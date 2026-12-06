@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-04, P-05, P-11, P-18]
 state: verified
 tasks: []
-checked_by: [core/domain/model/planning/Sprint_test.go, core/application/service/planning/Sprints_test.go, test/integration/sprint_repository_test.go, apps/webapp/src/lib/data/sprints.test.ts, apps/webapp/e2e/sprints.test.mjs, test/architecture/doorsalike_test.go, core/application/service/planning/SprintDoors_test.go]
+checked_by: [core/domain/model/planning/Sprint_test.go, core/application/service/planning/Sprints_test.go, test/integration/sprint_repository_test.go, apps/webapp/src/lib/data/sprints.test.ts, apps/webapp/e2e/sprints.test.mjs, test/architecture/doorsalike_test.go, core/application/service/planning/SprintDoors_test.go, apps/webapp/e2e/levelviews.test.mjs]
 ---
 
 # Plan a sprint, run it and close it
@@ -32,8 +32,8 @@ four entries are done; the lead closes the sprint and carries the two open ones 
    points or hours; a hub has no sprints (`sprints.collection_required`).
 2. Entries of the sprint's collection join a planned or running sprint and leave it again; an entry
    is in one open sprint at a time (`sprints.entry_in_another_sprint`), an entry of another
-   collection is refused with `sprints.entry_elsewhere`, and the backlog lists the collection's open
-   entries no open sprint holds.
+   collection is refused with `sprints.entry_elsewhere`, and the backlog lists the open entries of
+   the board's level that no open sprint holds, grouped by their parent.
 3. Starting a sprint records its commitment - how many entries it holds and their estimate sum -
    and one sprint runs per collection at a time (`sprints.another_running`); an entry joining a
    running sprint widens its scope, not its commitment. Closing it records its result - the entries

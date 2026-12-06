@@ -54,6 +54,7 @@
   import PointsChip from '../lib/planning/PointsChip.svelte';
   import EntryKey from '../lib/entries/EntryKey.svelte';
   import PeopleMarks from '../lib/people/PeopleMarks.svelte';
+  import ObjectHistory from '../lib/history/ObjectHistory.svelte';
   import CreateDialog from '../lib/product/CreateDialog.svelte';
   import { createPlaces } from '../lib/product/places.svelte.ts';
 
@@ -318,8 +319,12 @@
     ...(isOneColumn && list ? list.filter((s) => s.id !== chosen?.id).map((s, at) => ({ id: `show:${s.id}`, label: t('app.sprints.show_sprint', { name: s.name }), hasSeparatorBefore: at === 0 && mayWrite })) : []),
     ...(mayWrite && chosen && chosen.state !== 'CLOSED' ? [{ id: 'edit', label: t('app.sprints.edit'), icon: 'pencil' as const, hasSeparatorBefore: isOneColumn }] : []),
     ...(mayWrite ? [{ id: 'plan', label: t('app.sprints.plan'), icon: 'plus' as const }] : []),
+    ...(chosen ? [{ id: 'history', label: t('app.history.show'), icon: 'clock' as const, hasSeparatorBefore: mayWrite }] : []),
     ...(mayWrite && chosen?.state === 'PLANNED' ? [{ id: 'delete', label: t('app.sprints.delete'), icon: 'trash' as const, hasSeparatorBefore: true }] : []),
   ]);
+
+  let isHistoryOpen = $state(false);
+  const historyName = (field: string, value: string) => (field === 'collection_id' ? containers.find(value)?.name : undefined);
 
   function onMenu(id: string) {
     const sprint = chosen;
@@ -329,6 +334,7 @@
     if (id === 'close') askClose();
     if (id === 'start') startSprint(sprint);
     if (id === 'edit') openPlan(sprint);
+    if (id === 'history') isHistoryOpen = true;
     if (id === 'delete') {
       chosenId = '';
       void act(() => sprints.remove(collectionId, zone, sprint.id), t('app.sprints.deleted'));
@@ -538,6 +544,8 @@
     {/if}
   {/if}
 </WorkPage>
+
+{#if chosen}<ObjectHistory kind="sprint" id={chosen.id} name={chosen.name} nameOf={historyName} bind:isOpen={isHistoryOpen} />{/if}
 
 {#if isPlanning}
   <CreateDialog

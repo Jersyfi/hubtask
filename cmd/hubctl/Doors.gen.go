@@ -16,6 +16,7 @@ var generatedGroups = map[string]string{
 	"file":              "an entry's files and folders in a file store: Nextcloud, SharePoint, OneDrive, WebDAV",
 	"goal":              "goals with key results, linked entries and check-ins, and their progress as the caller sees it",
 	"goal-period":       "the workspace's goal periods: quarters and years, closed with every goal graded",
+	"level":             "the workspace's levels: the rungs entries stand on, of one shape each, in one rank order",
 	"link":              "an entry's links to other entries, and references resolved",
 	"link-type":         "the kinds of link between entries: blocks, relates to, duplicates",
 	"page":              "a hub's pages: write, find, move, version, comment on and export them",
@@ -640,6 +641,16 @@ var generatedCommands = []door{
 			{Name: "name", Kind: "string", Help: "", Required: true},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name"}},
+	{Group: "board", Verb: "columns-add", OperationID: "addColumns", Method: "POST", Path: "/containers/{containerId}/columns:add", Summary: "Give a list columns",
+		PathParams: []doorParam{
+			{Name: "containerId", Kind: "uuid", Help: "", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "version"}},
+	{Group: "board", Verb: "columns-remove", OperationID: "removeColumns", Method: "POST", Path: "/containers/{containerId}/columns:remove", Summary: "Take a list's columns off",
+		PathParams: []doorParam{
+			{Name: "containerId", Kind: "uuid", Help: "", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "version"}},
 	{Group: "board", Verb: "switch", OperationID: "switchBoard", Method: "POST", Path: "/containers/{containerId}/board:switch", Summary: "Show a collection's tasks as a board, or as a list again",
 		PathParams: []doorParam{
 			{Name: "containerId", Kind: "uuid", Help: "", Required: true},
@@ -854,6 +865,14 @@ var generatedCommands = []door{
 			{Name: "review_months", Kind: "integer", Help: "How far the next review moves on from today; 12 when not given", Required: false},
 		},
 		HasBody: true, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "status", "version"}},
+	{Group: "ci", Verb: "copy", OperationID: "copyCi", Method: "POST", Path: "/cis/{ciId}:copy", Summary: "Copy an object",
+		PathParams: []doorParam{
+			{Name: "ciId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "name", Kind: "string", Help: "The copy's name; omitted keeps the object's", Required: false},
+		},
+		HasBody: true, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "status", "version"}},
 	{Group: "ci", Verb: "create", OperationID: "createCi", Method: "POST", Path: "/hubs/{hubId}/cis", Summary: "Make an object by hand",
 		PathParams: []doorParam{
 			{Name: "hubId", Kind: "uuid", Help: "", Required: true},
@@ -886,6 +905,16 @@ var generatedCommands = []door{
 			{Name: "survivor_id", Kind: "uuid", Help: "The object that stays; absent says the objects are distinct", Required: false},
 		},
 		HasBody: true, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "version"}},
+	{Group: "ci", Verb: "export", OperationID: "exportCis", Method: "POST", Path: "/hubs/{hubId}/cis:export", Summary: "A hub's objects, as a file",
+		PathParams: []doorParam{
+			{Name: "hubId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "class_key", Kind: "string", Help: "An object type; its descendants are included", Required: false},
+			{Name: "format", Kind: "string", Help: "", Required: true},
+			{Name: "include_retired", Kind: "boolean", Help: "Also the objects in the stages RETIRED and DISPOSED", Required: false},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"count", "generated_at", "truncated"}},
 	{Group: "ci", Verb: "files", OperationID: "listCiAttachments", Method: "GET", Path: "/cis/{ciId}/attachments", Summary: "An object's files",
 		PathParams: []doorParam{
 			{Name: "ciId", Kind: "uuid", Help: "", Required: true},
@@ -1106,7 +1135,7 @@ var generatedCommands = []door{
 			{Name: "base_url", Kind: "string", Help: "", Required: false},
 			{Name: "collection_id", Kind: "uuid", Help: "", Required: false},
 			{Name: "enabled", Kind: "boolean", Help: "", Required: false},
-			{Name: "every_minutes", Kind: "integer", Help: "", Required: false},
+			{Name: "every_minutes", Kind: "integer", Help: "How often it pulls on its own; 0 never", Required: false},
 			{Name: "kind", Kind: "string", Help: "", Required: true},
 			{Name: "settings", Kind: "json", Help: "", Required: false},
 			{Name: "source", Kind: "string", Help: "", Required: true},
@@ -1252,7 +1281,7 @@ var generatedCommands = []door{
 		Body: []doorParam{
 			{Name: "acknowledge", Kind: "boolean", Help: "", Required: false},
 			{Name: "collection_id", Kind: "uuid", Help: "A collection taking a template's collection part; its document is its hub's, which `hub_id` names …", Required: false},
-			{Name: "document", Kind: "json", Help: "Sections of building blocks by stable key (`types`, `workflows`, `roles`, `fields`, `link_types`, …", Required: false},
+			{Name: "document", Kind: "json", Help: "Sections of building blocks by stable key (`levels`, `types`, `workflows`, `roles`, `fields`, …", Required: false},
 			{Name: "from_sandbox", Kind: "boolean", Help: "Promotes the sandbox - what it changed since its copy - instead of a document", Required: false},
 			{Name: "hub_id", Kind: "uuid", Help: "A hub, for the hub's own document (its modules, structure, workflow scheme and business calendars); …", Required: false},
 			{Name: "mode", Kind: "string", Help: "", Required: false},
@@ -1329,8 +1358,10 @@ var generatedCommands = []door{
 		},
 		Body: []doorParam{
 			{Name: "narrowing", Kind: "string", Help: "What happens to the entries the change hides by their level; absent is `HIDE`", Required: false},
+			{Name: "planned_levels", Kind: "json", Help: "Levels not yet made that the change is previewed as if they were, in the order they would be …", Required: false},
 			{Name: "preset", Kind: "string", Help: "", Required: false},
 			{Name: "preset_id", Kind: "uuid", Help: "A saved preset to copy instead - the workspace's, the installation's or the caller's own; any other …", Required: false},
+			{Name: "removed_levels", Kind: "json", Help: "Per level the new ladder leaves out where entries stand on it, `HIDE` or the key of a level of the …", Required: false},
 			{Name: "reset", Kind: "strings", Help: "", Required: false},
 			{Name: "settings", Kind: "json", Help: "How much structure a hub or collection has: nine settings", Required: false},
 		},
@@ -1414,12 +1445,26 @@ var generatedCommands = []door{
 			{Name: "dashboardId", Kind: "uuid", Help: "A dashboard", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "version"}},
+	{Group: "dashboard", Verb: "history", OperationID: "listDashboardHistory", Method: "GET", Path: "/dashboards/{dashboardId}/history", Summary: "A dashboard's history",
+		PathParams: []doorParam{
+			{Name: "dashboardId", Kind: "uuid", Help: "A dashboard", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "size", Kind: "integer", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id"}},
 	{Group: "dashboard", Verb: "ls", OperationID: "listDashboards", Method: "GET", Path: "/dashboards", Summary: "The dashboards the caller sees",
 		Query: []doorParam{
 			{Name: "hub_id", Kind: "uuid", Help: "Only this hub's dashboards", Required: false},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "name", "version"}},
-	{Group: "dashboard", Verb: "rm", OperationID: "deleteDashboard", Method: "DELETE", Path: "/dashboards/{dashboardId}", Summary: "Delete a dashboard",
+	{Group: "dashboard", Verb: "restore", OperationID: "restoreDashboard", Method: "POST", Path: "/dashboards/{dashboardId}:restore", Summary: "Bring a dashboard back from the trash",
+		PathParams: []doorParam{
+			{Name: "dashboardId", Kind: "uuid", Help: "A dashboard", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "version"}},
+	{Group: "dashboard", Verb: "rm", OperationID: "deleteDashboard", Method: "DELETE", Path: "/dashboards/{dashboardId}", Summary: "Put a dashboard in the trash",
 		PathParams: []doorParam{
 			{Name: "dashboardId", Kind: "uuid", Help: "A dashboard", Required: true},
 		},
@@ -1440,7 +1485,7 @@ var generatedCommands = []door{
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
 		},
-		HasBody: false, BodyRequired: false, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "status", "version"}},
+		HasBody: false, BodyRequired: false, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "field", Verb: "copy-here", OperationID: "copyCustomFieldHere", Method: "POST", Path: "/custom-fields/{fieldId}:copy-here", Summary: "Make a copy of a shared custom field at a hub",
 		PathParams: []doorParam{
 			{Name: "fieldId", Kind: "uuid", Help: "", Required: true},
@@ -1539,11 +1584,30 @@ var generatedCommands = []door{
 			{Name: "goalId", Kind: "uuid", Help: "A goal", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "status"}},
+	{Group: "goal", Verb: "copy", OperationID: "copyGoal", Method: "POST", Path: "/goals/{goalId}:copy", Summary: "Copy a goal",
+		PathParams: []doorParam{
+			{Name: "goalId", Kind: "uuid", Help: "A goal", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "period_id", Kind: "uuid", Help: "The copy's period; omitted keeps the goal's", Required: false},
+			{Name: "title", Kind: "string", Help: "The copy's title; omitted keeps the goal's", Required: false},
+			{Name: "with_key_results", Kind: "boolean", Help: "Whether the key results come along", Required: false},
+		},
+		HasBody: true, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "title", "status", "version"}},
 	{Group: "goal", Verb: "get", OperationID: "readGoal", Method: "GET", Path: "/goals/{goalId}", Summary: "A goal",
 		PathParams: []doorParam{
 			{Name: "goalId", Kind: "uuid", Help: "A goal", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "title", "status", "version"}},
+	{Group: "goal", Verb: "history", OperationID: "listGoalHistory", Method: "GET", Path: "/goals/{goalId}/history", Summary: "A goal's history",
+		PathParams: []doorParam{
+			{Name: "goalId", Kind: "uuid", Help: "A goal", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "size", Kind: "integer", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id"}},
 	{Group: "goal", Verb: "link", OperationID: "linkGoalEntries", Method: "POST", Path: "/goals/{goalId}/entries", Summary: "Link entries to a goal",
 		PathParams: []doorParam{
 			{Name: "goalId", Kind: "uuid", Help: "A goal", Required: true},
@@ -1561,7 +1625,12 @@ var generatedCommands = []door{
 			{Name: "workspace_only", Kind: "boolean", Help: "Only the workspace's own goals", Required: false},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "title", "status", "version"}},
-	{Group: "goal", Verb: "rm", OperationID: "deleteGoal", Method: "DELETE", Path: "/goals/{goalId}", Summary: "Delete a goal",
+	{Group: "goal", Verb: "restore", OperationID: "restoreGoal", Method: "POST", Path: "/goals/{goalId}:restore", Summary: "Bring a goal back from the trash",
+		PathParams: []doorParam{
+			{Name: "goalId", Kind: "uuid", Help: "A goal", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "title", "status", "version"}},
+	{Group: "goal", Verb: "rm", OperationID: "deleteGoal", Method: "DELETE", Path: "/goals/{goalId}", Summary: "Put a goal in the trash",
 		PathParams: []doorParam{
 			{Name: "goalId", Kind: "uuid", Help: "A goal", Required: true},
 		},
@@ -1649,7 +1718,7 @@ var generatedCommands = []door{
 		Body: []doorParam{
 			{Name: "account_id", Kind: "uuid", Help: "The account to assign", Required: true},
 		},
-		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "status", "version"}},
+		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "item", Verb: "cis", OperationID: "listEntryCis", Method: "GET", Path: "/items/{itemId}/cis", Summary: "The objects an entry names as affected",
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
@@ -1662,7 +1731,7 @@ var generatedCommands = []door{
 		Body: []doorParam{
 			{Name: "cascade_children", Kind: "boolean", Help: "", Required: false},
 		},
-		HasBody: true, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "title", "status", "version"}},
+		HasBody: true, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "item", Verb: "drop", OperationID: "dropItemOnColumn", Method: "POST", Path: "/items/{itemId}:drop", Summary: "Drop an entry onto a board's column",
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
@@ -1672,6 +1741,16 @@ var generatedCommands = []door{
 			{Name: "step", Kind: "string", Help: "", Required: false},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"outcome"}},
+	{Group: "item", Verb: "drop-group", OperationID: "dropItemOnGroup", Method: "POST", Path: "/items/{itemId}:drop-on-group", Summary: "Drop an entry onto a group of a board",
+		PathParams: []doorParam{
+			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "field", Kind: "string", Help: "is_completed, assignee_id, labels, due_bucket, custom_fields.<key>, parent, entry_type", Required: true},
+			{Name: "from", Kind: "string", Help: "The group it came from; labels and several choices remove it", Required: false},
+			{Name: "to", Kind: "string", Help: "The group it lands in; null for the group without a value", Required: true},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "item", Verb: "estimate", OperationID: "setEntryEstimate", Method: "PUT", Path: "/items/{itemId}/estimate", Summary: "Say how big an entry is",
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
@@ -1687,6 +1766,14 @@ var generatedCommands = []door{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "title", "status", "version"}},
+	{Group: "item", Verb: "level", OperationID: "changeEntryLevel", Method: "PUT", Path: "/items/{itemId}/level", Summary: "Move an entry to another level of the same shape",
+		PathParams: []doorParam{
+			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "level", Kind: "string", Help: "", Required: true},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "item", Verb: "merge", OperationID: "mergeWorkItems", Method: "POST", Path: "/items/{itemId}:merge", Summary: "Merge the entry into another",
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
@@ -1695,6 +1782,28 @@ var generatedCommands = []door{
 			{Name: "into_id", Kind: "uuid", Help: "The entry this one is taken into; it stays open", Required: true},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"into_id", "link_id", "merged_id"}},
+	{Group: "item", Verb: "part-of", OperationID: "setEntryPartOf", Method: "PUT", Path: "/items/{itemId}/part-of", Summary: "Give an entry a parent in another place",
+		PathParams: []doorParam{
+			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "parent_id", Kind: "uuid", Help: "", Required: true},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
+	{Group: "item", Verb: "part-of-clear", OperationID: "clearEntryPartOf", Method: "DELETE", Path: "/items/{itemId}/part-of", Summary: "Remove an entry's parent in another place",
+		PathParams: []doorParam{
+			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
+	{Group: "item", Verb: "parts", OperationID: "listEntryParts", Method: "GET", Path: "/items/{itemId}/parts", Summary: "The parts of an entry in other places, as the reader may see them",
+		PathParams: []doorParam{
+			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "size", Kind: "integer", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "item", Verb: "provenance", OperationID: "listValueProvenance", Method: "GET", Path: "/items/{itemId}/provenance", Summary: "Where an entry's AI-originated values came from",
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
@@ -1728,7 +1837,7 @@ var generatedCommands = []door{
 			{Name: "step", Kind: "string", Help: "", Required: false},
 			{Name: "to_status", Kind: "string", Help: "", Required: false},
 		},
-		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "status", "version"}},
+		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "item", Verb: "steps", OperationID: "listEntrySteps", Method: "GET", Path: "/items/{itemId}/steps", Summary: "The entry's status and the steps the person may take",
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
@@ -1744,12 +1853,21 @@ var generatedCommands = []door{
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
 		},
-		HasBody: false, BodyRequired: false, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "status", "version"}},
+		HasBody: false, BodyRequired: false, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "item", Verb: "unestimate", OperationID: "clearEntryEstimate", Method: "DELETE", Path: "/items/{itemId}/estimate", Summary: "Remove an entry's estimate",
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string(nil)},
+	{Group: "item", Verb: "write-note", OperationID: "writeNoteAboutEntry", Method: "POST", Path: "/items/{itemId}:write-note", Summary: "Write a note about an entry",
+		PathParams: []doorParam{
+			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "hub_id", Kind: "uuid", Help: "The hub the note joins; the entry's own when absent", Required: false},
+			{Name: "title", Kind: "string", Help: "The note's title; the entry's when absent", Required: false},
+		},
+		HasBody: true, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "title", "version"}},
 	{Group: "job", Verb: "cancel", OperationID: "cancelJob", Method: "POST", Path: "/jobs/{jobId}:cancel", Summary: "Stop a piece of background work",
 		PathParams: []doorParam{
 			{Name: "jobId", Kind: "uuid", Help: "", Required: true},
@@ -1762,6 +1880,8 @@ var generatedCommands = []door{
 		Body: []doorParam{
 			{Name: "bucket_id", Kind: "uuid", Help: "The board column, when the destination has a board", Required: false},
 			{Name: "collection_id", Kind: "uuid", Help: "The destination", Required: true},
+			{Name: "level", Kind: "string", Help: "The key of a level of the destination's ladder", Required: false},
+			{Name: "parent_id", Kind: "uuid", Help: "The entry the item sits under, in the destination collection; the item create checks it against the …", Required: false},
 			{Name: "title", Kind: "string", Help: "The item's title", Required: false},
 			{Name: "type", Kind: "string", Help: "", Required: false},
 		},
@@ -1785,6 +1905,15 @@ var generatedCommands = []door{
 			{Name: "status", Kind: "string", Help: "Narrow to one state", Required: false},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "channel", "sender", "raw_subject", "status"}},
+	{Group: "jumble", Verb: "note", OperationID: "fileJumbleEntryAsNote", Method: "POST", Path: "/jumble/entries/{entryId}:file-as-note", Summary: "File an entry as a note",
+		PathParams: []doorParam{
+			{Name: "entryId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "hub_id", Kind: "uuid", Help: "The hub the note joins", Required: true},
+			{Name: "title", Kind: "string", Help: "The note's title", Required: false},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "status", "target_page_id"}},
 	{Group: "jumble", Verb: "submit", OperationID: "submitJumbleEntry", Method: "POST", Path: "/jumble/entries", Summary: "Put something in the jumble",
 		Body: []doorParam{
 			{Name: "attachments", Kind: "strings", Help: "Sealed media objects to carry", Required: false},
@@ -1794,6 +1923,69 @@ var generatedCommands = []door{
 			{Name: "sender", Kind: "string", Help: "Optional provenance text, e.g", Required: false},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "status"}},
+	{Group: "level", Verb: "create", OperationID: "createLevel", Method: "POST", Path: "/levels", Summary: "Add a level of the workspace's own, or of a hub's own",
+		Body: []doorParam{
+			{Name: "board", Kind: "boolean", Help: "", Required: false},
+			{Name: "children", Kind: "strings", Help: "", Required: false},
+			{Name: "hub_id", Kind: "uuid", Help: "", Required: false},
+			{Name: "icon", Kind: "string", Help: "", Required: true},
+			{Name: "key", Kind: "string", Help: "", Required: true},
+			{Name: "name", Kind: "string", Help: "", Required: true},
+			{Name: "nests", Kind: "integer", Help: "", Required: false},
+			{Name: "plural_name", Kind: "string", Help: "", Required: false},
+			{Name: "position", Kind: "integer", Help: "The rank to insert at among the levels in use the list answers with this level's hub_id, as …", Required: false},
+			{Name: "shape", Kind: "string", Help: "Extensible; /meta/capabilities returns the valid values", Required: true},
+			{Name: "standalone", Kind: "boolean", Help: "", Required: false},
+			{Name: "translations", Kind: "json", Help: "The name and plural in further languages by BCP 47 tag", Required: false},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"key", "name", "version"}},
+	{Group: "level", Verb: "ls", OperationID: "listLevels", Method: "GET", Path: "/levels", Summary: "The workspace's levels in rank order",
+		Query: []doorParam{
+			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "hub_id", Kind: "uuid", Help: "", Required: false},
+			{Name: "include_archived", Kind: "boolean", Help: "", Required: false},
+			{Name: "limit", Kind: "integer", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"key", "name", "version"}},
+	{Group: "level", Verb: "preview", OperationID: "previewLevelChange", Method: "POST", Path: "/levels/{key}:change-preview", Summary: "What a change of rank would break, without writing",
+		PathParams: []doorParam{
+			{Name: "key", Kind: "string", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "archived", Kind: "boolean", Help: "", Required: false},
+			{Name: "board", Kind: "boolean", Help: "", Required: false},
+			{Name: "children", Kind: "strings", Help: "", Required: false},
+			{Name: "icon", Kind: "string", Help: "", Required: false},
+			{Name: "name", Kind: "string", Help: "", Required: false},
+			{Name: "nests", Kind: "integer", Help: "", Required: false},
+			{Name: "plural_name", Kind: "string", Help: "", Required: false},
+			{Name: "position", Kind: "integer", Help: "The rank to move to, counted as the level's listed position counts it", Required: false},
+			{Name: "standalone", Kind: "boolean", Help: "", Required: false},
+			{Name: "translations", Kind: "json", Help: "The name and plural in further languages by BCP 47 tag", Required: false},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"ladders_broken", "parents_broken"}},
+	{Group: "level", Verb: "rm", OperationID: "deleteLevel", Method: "DELETE", Path: "/levels/{key}", Summary: "Delete a level nothing names",
+		PathParams: []doorParam{
+			{Name: "key", Kind: "string", Help: "", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string(nil)},
+	{Group: "level", Verb: "set", OperationID: "changeLevel", Method: "PATCH", Path: "/levels/{key}", Summary: "Change a level",
+		PathParams: []doorParam{
+			{Name: "key", Kind: "string", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "archived", Kind: "boolean", Help: "", Required: false},
+			{Name: "board", Kind: "boolean", Help: "", Required: false},
+			{Name: "children", Kind: "strings", Help: "", Required: false},
+			{Name: "icon", Kind: "string", Help: "", Required: false},
+			{Name: "name", Kind: "string", Help: "", Required: false},
+			{Name: "nests", Kind: "integer", Help: "", Required: false},
+			{Name: "plural_name", Kind: "string", Help: "", Required: false},
+			{Name: "position", Kind: "integer", Help: "The rank to move to, counted as the level's listed position counts it", Required: false},
+			{Name: "standalone", Kind: "boolean", Help: "", Required: false},
+			{Name: "translations", Kind: "json", Help: "The name and plural in further languages by BCP 47 tag", Required: false},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"key", "name", "version"}},
 	{Group: "link", Verb: "add", OperationID: "linkEntries", Method: "POST", Path: "/items/{itemId}/links", Summary: "Link the entry to another",
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
@@ -1887,6 +2079,37 @@ var generatedCommands = []door{
 			{Name: "containerId", Kind: "uuid", Help: "", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{}},
+	{Group: "module", Verb: "option", OperationID: "setModuleOption", Method: "PUT", Path: "/tenant/modules/{module}/options/{option}", Summary: "Add an option of a product, leave it out, or leave it to the level above",
+		PathParams: []doorParam{
+			{Name: "module", Kind: "string", Help: "", Required: true},
+			{Name: "option", Kind: "string", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "collection_id", Kind: "uuid", Help: "The collection to write it for, for an option a collection may leave out", Required: false},
+			{Name: "hub_id", Kind: "uuid", Help: "The hub to write it for; omitted is the workspace", Required: false},
+			{Name: "hub_ids", Kind: "strings", Help: "With `ON` or `AVAILABLE` at the workspace: the existing hubs the option is added in as well", Required: false},
+			{Name: "value", Kind: "string", Help: "The value to store, or INHERIT to leave it to the level above", Required: true},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: true, Columns: []string{"kind"}},
+	{Group: "module", Verb: "option-reach", OperationID: "previewModuleOptionReach", Method: "GET", Path: "/tenant/modules/{module}/options/{option}/reach", Summary: "What leaving an option out would hide",
+		PathParams: []doorParam{
+			{Name: "module", Kind: "string", Help: "", Required: true},
+			{Name: "option", Kind: "string", Help: "", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "collection_id", Kind: "uuid", Help: "", Required: false},
+			{Name: "hub_id", Kind: "uuid", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"collection_id", "hub_id", "module", "on", "option"}},
+	{Group: "module", Verb: "options", OperationID: "listModuleOptions", Method: "GET", Path: "/tenant/modules/{module}/options", Summary: "The options of a product at the workspace, a hub or a collection",
+		PathParams: []doorParam{
+			{Name: "module", Kind: "string", Help: "", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "collection_id", Kind: "uuid", Help: "", Required: false},
+			{Name: "hub_id", Kind: "uuid", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"kind"}},
 	{Group: "module", Verb: "reach", OperationID: "previewModuleReach", Method: "GET", Path: "/tenant/modules/{module}/reach", Summary: "How many people switching a module off would leave without it",
 		PathParams: []doorParam{
 			{Name: "module", Kind: "string", Help: "", Required: true},
@@ -1895,7 +2118,15 @@ var generatedCommands = []door{
 			{Name: "hub_id", Kind: "uuid", Help: "", Required: false},
 			{Name: "switch", Kind: "string", Help: "OFF, the default, or INHERIT to leave the module to the level above", Required: false},
 		},
-		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"hub_id", "module", "on", "people", "rules"}},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"collection_id", "hub_id", "module", "on", "option"}},
+	{Group: "module", Verb: "standard-set", OperationID: "setModuleStandardSet", Method: "PUT", Path: "/tenant/modules/{module}/standard-set", Summary: "Save which options a hub gets when it adds a product",
+		PathParams: []doorParam{
+			{Name: "module", Kind: "string", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "options", Kind: "json", Help: "Each option's key and whether it is in the standard set", Required: true},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: true, Columns: []string{"kind"}},
 	{Group: "oauth", Verb: "client ls", OperationID: "listOauthClients", Method: "GET", Path: "/oauth/clients", Summary: "The workspace's registered third-party apps",
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "name"}},
 	{Group: "oauth", Verb: "client rm", OperationID: "deleteOauthClient", Method: "DELETE", Path: "/oauth/clients/{clientId}", Summary: "Remove a third-party app",
@@ -2093,6 +2324,17 @@ var generatedCommands = []door{
 			{Name: "templates", Kind: "boolean", Help: "", Required: false},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "title", "version"}},
+	{Group: "page", Verb: "make-entry", OperationID: "makeEntryFromNote", Method: "POST", Path: "/pages/{pageId}:make-entry", Summary: "Make an entry from a note",
+		PathParams: []doorParam{
+			{Name: "pageId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "collection_id", Kind: "uuid", Help: "The collection the entry joins", Required: true},
+			{Name: "level", Kind: "string", Help: "The key of a level of the collection's ladder", Required: false},
+			{Name: "parent_id", Kind: "uuid", Help: "The entry it sits under, in that collection", Required: false},
+			{Name: "type", Kind: "string", Help: "Extensible; /meta/capabilities returns the valid values", Required: false},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "page", Verb: "move", OperationID: "movePage", Method: "POST", Path: "/pages/{pageId}:move", Summary: "Move a page",
 		PathParams: []doorParam{
 			{Name: "pageId", Kind: "uuid", Help: "", Required: true},
@@ -2102,6 +2344,24 @@ var generatedCommands = []door{
 			{Name: "parent_id", Kind: "uuid", Help: "The page it moves under; absent for the top of the space", Required: false},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "version"}},
+	{Group: "page", Verb: "move-to-hub", OperationID: "movePageToHub", Method: "POST", Path: "/pages/{pageId}:move-to-hub", Summary: "Move a page to another hub",
+		PathParams: []doorParam{
+			{Name: "pageId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "after_id", Kind: "uuid", Help: "The page or whiteboard at the top of the target space it follows; absent to place it first", Required: false},
+			{Name: "target_hub_id", Kind: "uuid", Help: "The hub the page moves to", Required: true},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "version"}},
+	{Group: "page", Verb: "move-to-hub preview", OperationID: "previewPageMoveToHub", Method: "POST", Path: "/pages/{pageId}:move-to-hub-preview", Summary: "Preview a page's move to another hub",
+		PathParams: []doorParam{
+			{Name: "pageId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "after_id", Kind: "uuid", Help: "The page or whiteboard at the top of the target space it follows; absent to place it first", Required: false},
+			{Name: "target_hub_id", Kind: "uuid", Help: "The hub the page moves to", Required: true},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"movable"}},
 	{Group: "page", Verb: "personal", OperationID: "readPersonalSpace", Method: "GET", Path: "/pages:personal", Summary: "My own notes' space",
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"hub_id"}},
 	{Group: "page", Verb: "publish", OperationID: "publishPageToPortal", Method: "POST", Path: "/pages/{pageId}/articles", Summary: "Publish a page to a service's portal",
@@ -2467,6 +2727,7 @@ var generatedCommands = []door{
 			{Name: "portfolioId", Kind: "uuid", Help: "A portfolio", Required: true},
 		},
 		Query: []doorParam{
+			{Name: "level", Kind: "string", Help: "The key of the level whose entries are the bars; the entries without a parent without", Required: false},
 			{Name: "zone", Kind: "string", Help: "An IANA time zone the days are local to; UTC without", Required: false},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"name", "status"}},
@@ -2533,6 +2794,15 @@ var generatedCommands = []door{
 			{Name: "pageId", Kind: "uuid", Help: "", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"title", "state"}},
+	{Group: "post", Verb: "history", OperationID: "listPostHistory", Method: "GET", Path: "/posts/{pageId}/history", Summary: "A post's settings history",
+		PathParams: []doorParam{
+			{Name: "pageId", Kind: "uuid", Help: "", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "size", Kind: "integer", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id"}},
 	{Group: "post", Verb: "list", OperationID: "listHubPosts", Method: "GET", Path: "/hubs/{hubId}/posts", Summary: "A hub's posts",
 		PathParams: []doorParam{
 			{Name: "hubId", Kind: "uuid", Help: "", Required: true},
@@ -2655,6 +2925,15 @@ var generatedCommands = []door{
 			{Name: "releaseId", Kind: "uuid", Help: "", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{}},
+	{Group: "release", Verb: "history", OperationID: "listReleaseHistory", Method: "GET", Path: "/releases/{releaseId}/history", Summary: "A release's history",
+		PathParams: []doorParam{
+			{Name: "releaseId", Kind: "uuid", Help: "", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "size", Kind: "integer", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id"}},
 	{Group: "release", Verb: "ls", OperationID: "listReleases", Method: "GET", Path: "/hubs/{hubId}/releases", Summary: "A hub's releases",
 		PathParams: []doorParam{
 			{Name: "hubId", Kind: "uuid", Help: "", Required: true},
@@ -2681,7 +2960,12 @@ var generatedCommands = []door{
 			{Name: "item_ids", Kind: "strings", Help: "", Required: true},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "state", "version"}},
-	{Group: "release", Verb: "rm", OperationID: "deleteRelease", Method: "DELETE", Path: "/releases/{releaseId}", Summary: "Delete a planned release",
+	{Group: "release", Verb: "restore", OperationID: "restoreRelease", Method: "POST", Path: "/releases/{releaseId}:restore", Summary: "Bring a release back from the trash",
+		PathParams: []doorParam{
+			{Name: "releaseId", Kind: "uuid", Help: "", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "state", "version"}},
+	{Group: "release", Verb: "rm", OperationID: "deleteRelease", Method: "DELETE", Path: "/releases/{releaseId}", Summary: "Put a planned release in the trash",
 		PathParams: []doorParam{
 			{Name: "releaseId", Kind: "uuid", Help: "", Required: true},
 		},
@@ -2800,7 +3084,7 @@ var generatedCommands = []door{
 		PathParams: []doorParam{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
 		},
-		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "title", "status", "version"}},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "title", "level", "status", "version"}},
 	{Group: "retention", Verb: "rm", OperationID: "deleteRetentionPolicy", Method: "DELETE", Path: "/retention-policies/{policyId}", Summary: "Withdraw a retention rule",
 		PathParams: []doorParam{
 			{Name: "policyId", Kind: "uuid", Help: "", Required: true},
@@ -3006,6 +3290,15 @@ var generatedCommands = []door{
 			{Name: "zone", Kind: "string", Help: "An IANA time zone, when no calendar names one; UTC without", Required: false},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{}},
+	{Group: "sprint", Verb: "history", OperationID: "listSprintHistory", Method: "GET", Path: "/sprints/{sprintId}/history", Summary: "A sprint's history",
+		PathParams: []doorParam{
+			{Name: "sprintId", Kind: "uuid", Help: "", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "size", Kind: "integer", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id"}},
 	{Group: "sprint", Verb: "ls", OperationID: "listSprints", Method: "GET", Path: "/collections/{collectionId}/sprints", Summary: "A collection's sprints",
 		PathParams: []doorParam{
 			{Name: "collectionId", Kind: "uuid", Help: "The collection - a team's board - the sprints belong to", Required: true},
@@ -3024,7 +3317,12 @@ var generatedCommands = []door{
 			{Name: "item_ids", Kind: "strings", Help: "", Required: true},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "state", "version"}},
-	{Group: "sprint", Verb: "rm", OperationID: "deleteSprint", Method: "DELETE", Path: "/sprints/{sprintId}", Summary: "Delete a planned sprint",
+	{Group: "sprint", Verb: "restore", OperationID: "restoreSprint", Method: "POST", Path: "/sprints/{sprintId}:restore", Summary: "Bring a sprint back from the trash",
+		PathParams: []doorParam{
+			{Name: "sprintId", Kind: "uuid", Help: "", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "name", "state", "version"}},
+	{Group: "sprint", Verb: "rm", OperationID: "deleteSprint", Method: "DELETE", Path: "/sprints/{sprintId}", Summary: "Put a planned sprint in the trash",
 		PathParams: []doorParam{
 			{Name: "sprintId", Kind: "uuid", Help: "", Required: true},
 		},
@@ -3106,6 +3404,15 @@ var generatedCommands = []door{
 			{Name: "to", Kind: "string", Help: "", Required: true},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"truncated"}},
+	{Group: "time", Verb: "history", OperationID: "listTimeRecordHistory", Method: "GET", Path: "/time-records/{recordId}/history", Summary: "A time record's history",
+		PathParams: []doorParam{
+			{Name: "recordId", Kind: "uuid", Help: "A time record", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "size", Kind: "integer", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id"}},
 	{Group: "time", Verb: "log", OperationID: "logTime", Method: "POST", Path: "/time-records", Summary: "Record time spent",
 		Body: []doorParam{
 			{Name: "billable", Kind: "boolean", Help: "The kind of work's flag without", Required: false},
@@ -3145,7 +3452,12 @@ var generatedCommands = []door{
 			{Name: "to", Kind: "string", Help: "", Required: true},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"minutes", "withheld_groups", "withheld_minutes", "withheld_minutes_hidden"}},
-	{Group: "time", Verb: "rm", OperationID: "deleteTimeRecord", Method: "DELETE", Path: "/time-records/{recordId}", Summary: "Remove a record of one's own",
+	{Group: "time", Verb: "restore", OperationID: "restoreTimeRecord", Method: "POST", Path: "/time-records/{recordId}:restore", Summary: "Bring a record of one's own back from the trash",
+		PathParams: []doorParam{
+			{Name: "recordId", Kind: "uuid", Help: "A time record", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"id", "version"}},
+	{Group: "time", Verb: "rm", OperationID: "deleteTimeRecord", Method: "DELETE", Path: "/time-records/{recordId}", Summary: "Put a record of one's own in the trash",
 		PathParams: []doorParam{
 			{Name: "recordId", Kind: "uuid", Help: "A time record", Required: true},
 		},
@@ -3376,6 +3688,15 @@ var generatedCommands = []door{
 			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "version"}},
+	{Group: "whiteboard", Verb: "copy", OperationID: "copyWhiteboard", Method: "POST", Path: "/whiteboards/{whiteboardId}:copy", Summary: "Copy a whiteboard",
+		PathParams: []doorParam{
+			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "target_hub_id", Kind: "uuid", Help: "The hub the copy goes to; omitted keeps the board's", Required: false},
+			{Name: "title", Kind: "string", Help: "The copy's title; omitted keeps the board's", Required: false},
+		},
+		HasBody: true, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{}},
 	{Group: "whiteboard", Verb: "create", OperationID: "createWhiteboard", Method: "POST", Path: "/hubs/{hubId}/whiteboards", Summary: "Make a new whiteboard",
 		PathParams: []doorParam{
 			{Name: "hubId", Kind: "uuid", Help: "", Required: true},
@@ -3421,6 +3742,22 @@ var generatedCommands = []door{
 			{Name: "parent_page_id", Kind: "uuid", Help: "The page of the same hub it moves under; absent or null for the top of the space", Required: false},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "version"}},
+	{Group: "whiteboard", Verb: "move-to-hub", OperationID: "moveWhiteboardToHub", Method: "POST", Path: "/whiteboards/{whiteboardId}:move-to-hub", Summary: "Move a whiteboard to another hub",
+		PathParams: []doorParam{
+			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "target_hub_id", Kind: "uuid", Help: "The hub the board moves to", Required: true},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "title", "version"}},
+	{Group: "whiteboard", Verb: "move-to-hub preview", OperationID: "previewWhiteboardMoveToHub", Method: "POST", Path: "/whiteboards/{whiteboardId}:move-to-hub-preview", Summary: "Preview a whiteboard's move to another hub",
+		PathParams: []doorParam{
+			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "target_hub_id", Kind: "uuid", Help: "The hub the board moves to", Required: true},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"movable"}},
 	{Group: "whiteboard", Verb: "place-file", OperationID: "attachWhiteboardMedia", Method: "POST", Path: "/whiteboards/{whiteboardId}/media", Summary: "Place an uploaded file on a whiteboard",
 		PathParams: []doorParam{
 			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},
@@ -3582,8 +3919,10 @@ var generatedCommands = []door{
 			{Name: "default_preset", Kind: "string", Help: "The preset a hub created without one starts from; null removes it", Required: false},
 			{Name: "default_preset_id", Kind: "uuid", Help: "A workspace preset as the one a hub created without one starts from instead; null removes it, as …", Required: false},
 			{Name: "locks", Kind: "strings", Help: "The whole set of locks after the change", Required: false},
+			{Name: "planned_levels", Kind: "json", Help: "Levels not yet made that the change is previewed as if they were, in the order they would be …", Required: false},
 			{Name: "preset", Kind: "string", Help: "", Required: false},
 			{Name: "preset_id", Kind: "uuid", Help: "A saved preset to copy instead - the workspace's, the installation's or the caller's own; any other …", Required: false},
+			{Name: "removed_levels", Kind: "json", Help: "Per level the new ladder leaves out where entries stand on it, `HIDE` or the key of a level of the …", Required: false},
 			{Name: "reset", Kind: "strings", Help: "", Required: false},
 			{Name: "settings", Kind: "json", Help: "How much structure a hub or collection has: nine settings", Required: false},
 		},

@@ -14,7 +14,7 @@ import { join, dirname } from 'node:path';
 import { chromium } from 'playwright';
 
 import { serve } from './serve.mjs';
-import { COLLECTION, MANIFEST, signedIn, stub } from './fixture.mjs';
+import { COLLECTION, MANIFEST, modulesAt, signedIn, stub } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -33,7 +33,7 @@ test('chromium: an empty plan brings a project file in through a check said in w
       const request = route.request();
       const path = new URL(request.url()).pathname.replace(/^.*\/api\/v1/, '');
       // The collection's Timeline draws the plan's schedule where its planning module is on (§6.3).
-      if (path === `/containers/${COLLECTION.id}/modules`) return route.fulfill({ json: { modules_on: ['PLANNING'] } });
+      if (path === `/containers/${COLLECTION.id}/modules`) return route.fulfill({ json: modulesAt(['PLANNING']) });
       if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: ['PLANNING'] } });
       if (path === `/plans/${COLLECTION.id}/schedule`) return route.fulfill({ json: EMPTY });
       if (path === `/plans/${COLLECTION.id}/baselines`) return route.fulfill({ json: { data: [] } });

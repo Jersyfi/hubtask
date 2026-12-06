@@ -17,6 +17,7 @@ import { chromium } from 'playwright';
 
 import { ACCOUNT, HUB, ITEMS, MANIFEST, OTHER, stub, forgetUnstubbed } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { choose, labelsOffered, offeredOptions } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -92,12 +93,11 @@ test('chromium: the owner places a hold on a person, picked by name', async () =
     assert.equal(await page.getByRole('button', { name: 'Lift it' }).count(), 2);
     const form = await placeHold(page);
     // Exactly the four scopes a hold can be placed on (UC-LIF-06 check 8), nothing else.
-    const scopes = await form.getByLabel('What it covers').locator('option')
-      .evaluateAll((options) => options.map((option) => option.value));
+    const scopes = (await offeredOptions(form.getByLabel('What it covers'))).map((option) => option.value);
     assert.deepEqual([...scopes].sort(), ['ACCOUNT', 'CONTAINER', 'ITEM', 'TENANT'], scopes.join(', '));
 
-    await form.getByLabel('What it covers').selectOption('ACCOUNT');
-    await form.getByLabel('Whose data').selectOption({ label: OTHER.display_name });
+    await choose(form.getByLabel('What it covers'), 'ACCOUNT');
+    await choose(form.getByLabel('Whose data'), { label: OTHER.display_name });
     await form.getByLabel('Why').fill('Pending litigation');
     await form.getByRole('button', { name: 'Place it' }).click();
     for (let waited = 0; written.length === 0 && waited < 5000; waited += 50) await page.waitForTimeout(50);
@@ -105,8 +105,8 @@ test('chromium: the owner places a hold on a person, picked by name', async () =
 
     // A hub is picked from the tree, not typed.
     const again = await placeHold(page);
-    await again.getByLabel('What it covers').selectOption('CONTAINER');
-    assert.ok((await again.getByLabel('Which hub or collection').locator('option').allTextContents()).includes(HUB.name));
+    await choose(again.getByLabel('What it covers'), 'CONTAINER');
+    assert.ok((await labelsOffered(again.getByLabel('Which hub or collection'))).includes(HUB.name));
     assert.deepEqual(failures, []);
     await close();
   } finally {
@@ -123,10 +123,10 @@ test('chromium: the owner holds one entry found by its title, and the list names
     assert.equal(await page.getByText(ITEMS[1].id).count(), 0, 'no identifier on the screen');
 
     const form = await placeHold(page);
-    await form.getByLabel('What it covers').selectOption('ITEM');
-    assert.equal(await form.locator('input:not([type="search"])').count(), 0, 'no box to type an identifier into');
+    await choose(form.getByLabel('What it covers'), 'ITEM');
+    assert.equal(await form.locator('input:not([type="search"]):not([type="hidden"]):not([type="radio"])').count(), 0, 'no box to type an identifier into');
     await form.getByLabel('Which entry').fill('tiles');
-    await form.getByRole('button', { name: ITEMS[0].title }).click();
+    await form.getByRole('radio', { name: ITEMS[0].title }).click();
     await form.getByText(`Chosen: ${ITEMS[0].title}`).waitFor();
     await form.getByLabel('Why').fill('Pending litigation');
     await form.getByRole('button', { name: 'Place it' }).click();
@@ -174,8 +174,8 @@ test('chromium: the rules and the form name each class of data in words', async 
     await page.locator('.name', { hasText: 'AI suggestions' }).waitFor();
     const text = await page.locator('main').innerText();
     await page.getByRole('button', { name: 'Write a rule' }).click();
-    const options = await page.getByRole('dialog', { name: 'Write a rule' }).getByLabel('What it applies to').locator('option').allTextContents();
-    assert.ok(options.includes('Completed tasks, work packages and activities'), options.join(' | '));
+    const options = await labelsOffered(page.getByRole('dialog', { name: 'Write a rule' }).getByLabel('What it applies to'));
+    assert.ok(options.includes('Completed entries'), options.join(' | '));
     assert.ok(options.includes('AI suggestions'), options.join(' | '));
     for (const key of ['AI_SUGGESTION', 'COMPLETED_ITEM']) assert.ok(!text.includes(key), `${key} is on the screen`);
     assert.deepEqual(failures, []);

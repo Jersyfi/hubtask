@@ -117,6 +117,22 @@ func (q *Queries) CountHubWhiteboards(ctx context.Context, hubID pgtype.UUID) (i
 	return column_1, err
 }
 
+const countWhiteboardCommentsReach = `-- name: CountWhiteboardCommentsReach :one
+SELECT count(*)::int AS comments FROM whiteboard_comment c
+JOIN whiteboard w ON w.tenant_id = c.tenant_id AND w.id = c.whiteboard_id
+WHERE c.tenant_id = current_tenant_id() AND c.deleted_at IS NULL AND w.deleted_at IS NULL
+  AND ($1::uuid IS NULL OR w.hub_id = $1::uuid)
+`
+
+// What leaving Whiteboards' Comments out hides at the workspace, or at one hub: the comments not
+// deleted on its boards outside the trash.
+func (q *Queries) CountWhiteboardCommentsReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countWhiteboardCommentsReach, hubID)
+	var comments int32
+	err := row.Scan(&comments)
+	return comments, err
+}
+
 const countWhiteboardMedia = `-- name: CountWhiteboardMedia :one
 SELECT count(*)::int FROM whiteboard_media
 WHERE tenant_id = current_tenant_id() AND whiteboard_id = $1
@@ -710,6 +726,42 @@ SELECT pg_advisory_xact_lock(hashtextextended('whiteboards/' || $1::uuid::text, 
 func (q *Queries) LockHubWhiteboards(ctx context.Context, hubID pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, lockHubWhiteboards, hubID)
 	return err
+}
+
+const moveWhiteboardToHub = `-- name: MoveWhiteboardToHub :execrows
+UPDATE whiteboard SET hub_id = $1, parent_page_id = $2,
+  order_key = $3, updated_by = $4, updated_at = $5,
+  version = version + 1
+WHERE tenant_id = current_tenant_id() AND id = $6 AND version = $7
+  AND deleted_at IS NULL
+`
+
+type MoveWhiteboardToHubParams struct {
+	HubID           pgtype.UUID
+	ParentPageID    pgtype.UUID
+	OrderKey        *string
+	UpdatedBy       pgtype.UUID
+	UpdatedAt       pgtype.Timestamptz
+	ID              pgtype.UUID
+	ExpectedVersion int32
+}
+
+// A board's move to another hub (contract §8): its hub and place, at the version read; zero rows is
+// a board changed meanwhile. Its versions, comments, files and references are keyed by the board.
+func (q *Queries) MoveWhiteboardToHub(ctx context.Context, arg MoveWhiteboardToHubParams) (int64, error) {
+	result, err := q.db.Exec(ctx, moveWhiteboardToHub,
+		arg.HubID,
+		arg.ParentPageID,
+		arg.OrderKey,
+		arg.UpdatedBy,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.ExpectedVersion,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const nameWhiteboardVersion = `-- name: NameWhiteboardVersion :execrows

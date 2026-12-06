@@ -14,6 +14,7 @@
   // closes the sheet; with `grabLabel` the grabber is also a button that closes it.
   import { untrack, type Snippet } from 'svelte';
 
+  import CheckMark from './CheckMark.svelte';
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import Reason from './_Reason.svelte';
@@ -21,7 +22,7 @@
   import { escapeHandler, focusReturn } from './focus.ts';
   import { layers, type DismissibleLayer } from './layers.ts';
   import { closeName } from './media.ts';
-  import type { MenuItem } from './overlay.ts';
+  import { MENU_ROWS, menuItemRole, menuRuns, type MenuItem } from './overlay.ts';
   import { scrollEdges } from './scrollEdges.ts';
 
   interface Props {
@@ -100,6 +101,11 @@
 
   function choose(item: MenuItem) {
     if (item.disabledReason !== undefined) return;
+    // One of several on or off: the sheet stays, as the anchored menu does.
+    if (item.kind === 'checkbox') {
+      onselect?.(item.id);
+      return;
+    }
     close();
     onselect?.(item.id);
   }
@@ -116,7 +122,7 @@
     // A list of actions is a menu: focus starts on its first row, not on the grabber or the close
     // button, so the arrows move among the rows at once - never on a destructive one.
     if (untrack(() => (items?.length ?? 0) > 0)) {
-      const rows = [...sheet.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      const rows = [...sheet.querySelectorAll<HTMLElement>(MENU_ROWS)];
       (rows.find((row) => !row.hasAttribute('data-destructive') && row.getAttribute('aria-disabled') !== 'true') ?? rows[0])?.focus();
     }
     const handle = layers.open(untrack(() => layer), close);
@@ -133,7 +139,7 @@
 
   /** Up, Down, Home and End move among the action rows, the ends wrapping round. */
   function moveAmongItems(event: KeyboardEvent): void {
-    const rows = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    const rows = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(MENU_ROWS)];
     const at = rows.indexOf(document.activeElement as HTMLElement);
     const to = event.key === 'ArrowDown' ? (at + 1) % rows.length
       : event.key === 'ArrowUp' ? (at - 1 + rows.length) % rows.length
@@ -144,6 +150,37 @@
     rows[to]?.focus();
   }
 </script>
+
+<!-- One row of a list of actions: a menu item, or a choice heard as checked with its mark at the end. -->
+{#snippet itemRow(item: MenuItem)}
+  {@const locked = item.disabledReason !== undefined}
+  <li role="none">
+    <button
+      type="button"
+      role={menuItemRole(item)}
+      aria-checked={item.kind ? item.checked === true : undefined}
+      class="item"
+      data-destructive={item.isDestructive ? '' : undefined}
+      data-separated={item.hasSeparatorBefore ? '' : undefined}
+      aria-disabled={locked ? 'true' : undefined}
+      aria-describedby={[locked ? `${titleId}-${item.id}` : undefined, item.description ? `${titleId}-${item.id}-description` : undefined].filter(Boolean).join(' ') || undefined}
+      onclick={() => choose(item)}
+      bind:this={rows[item.id]}
+    >
+      {#if item.icon}<Icon name={item.icon} size="sm" />{/if}
+      <span class="item-text">
+        <span class="label">{item.label}</span>
+        {#if item.description}<span class="description" id={`${titleId}-${item.id}-description`}>{item.description}</span>{/if}
+      </span>
+      {#if locked}<span class="mark" data-reason-mark="" aria-hidden="true"><Icon name="info" size="sm" /></span>{/if}
+      {#if item.kind === 'checkbox'}
+        <span class="check" aria-hidden="true"><CheckMark checked={item.checked === true} isUnavailable={locked} /></span>
+      {:else if item.kind === 'radio'}
+        <span class="check" aria-hidden="true">{#if item.checked}<Icon name="check" size="sm" />{/if}</span>
+      {/if}
+    </button>
+  </li>
+{/snippet}
 
 <dialog
   class="sheet"
@@ -190,28 +227,17 @@
              arrows move between them as in the anchored menu (WAI-ARIA menu pattern). -->
         <div class="frame items-frame">
         <ul class="items" role="menu" aria-labelledby={titleId} onkeydown={moveAmongItems} {@attach scrollEdges}>
-          {#each items as item (item.id)}
-            {@const locked = item.disabledReason !== undefined}
-            <li role="none">
-              <button
-                type="button"
-                role="menuitem"
-                class="item"
-                data-destructive={item.isDestructive ? '' : undefined}
-                data-separated={item.hasSeparatorBefore ? '' : undefined}
-                aria-disabled={locked ? 'true' : undefined}
-                aria-describedby={[locked ? `${titleId}-${item.id}` : undefined, item.description ? `${titleId}-${item.id}-description` : undefined].filter(Boolean).join(' ') || undefined}
-                onclick={() => choose(item)}
-                bind:this={rows[item.id]}
-              >
-                {#if item.icon}<Icon name={item.icon} size="sm" />{/if}
-                <span class="item-text">
-                  <span class="label">{item.label}</span>
-                  {#if item.description}<span class="description" id={`${titleId}-${item.id}-description`}>{item.description}</span>{/if}
-                </span>
-                {#if locked}<span class="mark" data-reason-mark="" aria-hidden="true"><Icon name="info" size="sm" /></span>{/if}
-              </button>
-            </li>
+          {#each menuRuns(items) as run (run.items[0]?.item.id)}
+            {#if run.isGroup}
+              <!-- A set of radio items among plain ones is a group of its own, as in the anchored menu. -->
+              <li role="none">
+                <ul role="group" class="run">
+                  {#each run.items as { item } (item.id)}{@render itemRow(item)}{/each}
+                </ul>
+              </li>
+            {:else}
+              {#each run.items as { item } (item.id)}{@render itemRow(item)}{/each}
+            {/if}
           {/each}
         </ul>
         <!-- A locked row's reason is a bubble above it on a tap or on focus (design-system.md §4,
@@ -274,6 +300,7 @@
   /* A list of actions is the scroller itself, so the menu stands inside the screen, not only its body. */
   .body:has(> .items-frame) { display: flex; flex-direction: column; }
   .items-frame { flex: 0 1 auto; }
+  .run { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
   .items { flex: 0 1 auto; min-block-size: 0; overflow: auto; scrollbar-gutter: var(--scrollbar-gutter); }
   /* The frames reach the sheet's sides, and its foot where nothing stands below, and the panel's
      padding moves inside the scroller: a shade runs edge to edge instead of stopping hard at the
@@ -391,6 +418,8 @@
   .description { font-size: var(--fs-075); color: var(--text-secondary); }
   /* The ⓘ at the row's end: there is a reason, and a tap says it. */
   .mark { display: inline-flex; flex: none; color: var(--text-subtle); }
+  /* A choice's mark at the row's end, as in the anchored menu. */
+  .check { display: inline-grid; flex: none; place-items: center; min-inline-size: var(--fs-100); color: var(--text-brand); }
 
   .actions { display: flex; gap: var(--sp-150); margin-block-start: var(--sp-150); }
   .actions :global(> :last-child) { flex: 1; }

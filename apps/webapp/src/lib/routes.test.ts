@@ -56,6 +56,7 @@ test('the administration area is exactly these screens, by name', () => {
     'groups',
     'identity-provider',
     'legal',
+    'levels',
     'link-types',
     'machines',
     'mail',
@@ -305,7 +306,10 @@ test('the former hub tabs open the place that took their role (UC-WRK-36 check 1
   assert.equal(moved('/hubs/h1/workload'), '/hubs/h1/time/workload');
   assert.equal(moved('/hubs/h1/whiteboards'), '/hubs/h1/contents?kind=whiteboards');
   assert.equal(moved('/goals?hub=h1'), '/hubs/h1/goals');
-  assert.equal(moved('/goals?hub=h1&tab=dashboards'), '/hubs/h1/goals/dashboards');
+  assert.equal(moved('/goals?hub=h1&tab=dashboards'), '/hubs/h1/insight');
+  // UC-WRK-50 check 15: the dashboards left Goals for Insight; an old link reaches them there.
+  assert.equal(moved('/goals?tab=dashboards'), '/insight');
+  assert.equal(moved('/hubs/h1/goals/dashboards'), '/hubs/h1/insight');
   assert.equal(moved('/goals'), undefined, 'the workspace\'s goals stay the product\'s home');
   assert.equal(moved('/collections/c1/plan'), '/collections/c1/timeline');
   // The plan's former views are its bar's tabs; what had no dates is the schedule's fold.

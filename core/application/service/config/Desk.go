@@ -15,6 +15,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -93,6 +94,9 @@ type Desk struct {
 	// as shipped.
 	Words      i18n.Renderer
 	Workspaces WorkspaceReader
+	// Floor is the release gate: a template version that needs a migration the floor has not
+	// reached is neither offered nor taken; nil reaches none.
+	Floor persistence.CompatibilityFloor
 }
 
 // WorkspaceReader reads the workspace the transaction is bound to, for the language it declared.
@@ -389,6 +393,9 @@ type plan struct {
 	// ownRules are the identifiers of the rules the document holds, which the plan's target
 	// counts as it sets them.
 	ownRules map[string]bool
+	// removedLevels are the ladder blocks' removed_levels by the change's path: taken out of the
+	// target, so they are never compared as a value in force, and given to the ladder's write.
+	removedLevels map[string]any
 }
 
 // switchedOnBy names the withheld sections whose module the desired document switches on: they
@@ -461,6 +468,7 @@ func (d Desk) planOf(now current, desired domain.Document, mode domain.Mode) pla
 			}
 		}
 	}
+	desired, p.removedLevels = withoutRemovedLevels(desired, &p)
 	if len(p.Refusals) > 0 {
 		return p
 	}
@@ -478,7 +486,7 @@ func (d Desk) planOf(now current, desired domain.Document, mode domain.Mode) pla
 			}
 		}
 	}
-	changes := domain.Diff(now.Document, p.Target)
+	changes := calculatedLast(inPositionOrder(domain.Diff(now.Document, p.Target)))
 	var removals []operation
 	var settingChanges []domain.BlockChange
 	for _, s := range append(now.sections(), section{name: sectionSettings}) {
@@ -510,6 +518,13 @@ func (d Desk) planOf(now current, desired domain.Document, mode domain.Mode) pla
 			if err != nil {
 				p.Refusals = append(p.Refusals, fieldsOf(err, change.Path())...)
 				continue
+			}
+			if removed, held := p.removedLevels[change.Path()]; held && change.Op != domain.OpRemove {
+				for i := range ops {
+					if _, ladder := ops[i].Input["settings"]; ladder {
+						ops[i].Input[removedLevelsAttribute] = removed
+					}
+				}
 			}
 			for i := range ops {
 				ops[i].Input = withoutEmpty(ops[i].Input, change.Op == domain.OpAdd)
@@ -550,9 +565,67 @@ func (d Desk) planOf(now current, desired domain.Document, mode domain.Mode) pla
 	}
 	p.Ops = append(p.Ops, removals...)
 	if len(p.Refusals) == 0 {
-		p.Hash = domain.PlanHash(p.Base, p.Target)
+		p.Hash = domain.PlanHash(p.Base, withRemovedLevels(p.Target, p.removedLevels))
 	}
 	return p
+}
+
+// withoutRemovedLevels takes removed_levels out of the desired document's ladder blocks, by their
+// path, and refuses it on any other block of a structure section.
+func withoutRemovedLevels(desired domain.Document, p *plan) (domain.Document, map[string]any) {
+	removed := map[string]any{}
+	out, cloned := desired, false
+	for _, name := range []string{sectionStructure, sectionCollectionStructure} {
+		for key, block := range desired[name] {
+			value, held := block[removedLevelsAttribute]
+			if !held {
+				continue
+			}
+			inner := key
+			if name == sectionCollectionStructure {
+				_, inner, _ = strings.Cut(key, ".")
+			}
+			path := name + "." + key
+			if inner != structureLadder {
+				p.Refusals = append(p.Refusals, domain.Refusal("config.attribute_unknown", path+"."+removedLevelsAttribute, nil))
+				continue
+			}
+			if !cloned {
+				out, cloned = maps.Clone(desired), true
+			}
+			if value != nil {
+				removed[path] = value
+			}
+			section := maps.Clone(out[name])
+			kept := maps.Clone(block)
+			delete(kept, removedLevelsAttribute)
+			section[key] = kept
+			out[name] = section
+		}
+	}
+	return out, removed
+}
+
+// withRemovedLevels is the target with the ladder blocks' removed_levels back, so a plan's hash
+// binds what its apply moves as well as what it sets.
+func withRemovedLevels(target domain.Document, removed map[string]any) domain.Document {
+	if len(removed) == 0 {
+		return target
+	}
+	out := maps.Clone(target)
+	for path, value := range removed {
+		name, key, _ := strings.Cut(path, ".")
+		block, held := out[name][key]
+		if !held {
+			continue
+		}
+		section := maps.Clone(out[name])
+		with := maps.Clone(block)
+		with[removedLevelsAttribute] = value
+		section[key] = with
+		out[name] = section
+	}
+	return out
 }
 
 // check holds one change to its section's declaration.
@@ -871,4 +944,88 @@ func (d Desk) trail(ctx context.Context, actor appshared.ActorContext, action au
 		Context: audit.Context{RequestID: correlation.RequestIDFrom(ctx)},
 		Changes: audit.Changes(changes...),
 	})
+}
+
+// inPositionOrder runs the new levels in the order of their position: each is inserted at its
+// position among the levels in use then, so a template's levels land where it places them, not
+// in the order of their keys.
+func inPositionOrder(changes []domain.BlockChange) []domain.BlockChange {
+	var slots []int
+	var added []domain.BlockChange
+	for i, change := range changes {
+		if change.Section == sectionLevels && change.Op == domain.OpAdd {
+			slots, added = append(slots, i), append(added, change)
+		}
+	}
+	slices.SortStableFunc(added, func(a, b domain.BlockChange) int {
+		return levelPosition(a.After) - levelPosition(b.After)
+	})
+	for i, slot := range slots {
+		changes[slot] = added[i]
+	}
+	return changes
+}
+
+// calculatedLast defines a section's new CALCULATED fields after its other new fields: a formula
+// is compiled against the fields that exist when it is defined, and it reads the document's own.
+func calculatedLast(changes []domain.BlockChange) []domain.BlockChange {
+	for _, section := range []string{sectionFields, sectionCollectionFields} {
+		var slots []int
+		var added []domain.BlockChange
+		for i, change := range changes {
+			if change.Section == section && change.Op == domain.OpAdd {
+				slots, added = append(slots, i), append(added, change)
+			}
+		}
+		slices.SortStableFunc(added, func(a, b domain.BlockChange) int {
+			return calculated(a.After) - calculated(b.After)
+		})
+		for i, slot := range slots {
+			changes[slot] = added[i]
+		}
+	}
+	return changes
+}
+
+func calculated(block domain.Block) int {
+	if block["kind"] == "CALCULATED" {
+		return 1
+	}
+	return 0
+}
+
+// levelPosition is a new level's position; one that names none is inserted after those that do.
+func levelPosition(block domain.Block) int {
+	if position, held := block["position"].(float64); held {
+		return int(position)
+	}
+	if position, held := block["position"].(int); held {
+		return position
+	}
+	return maxPlannedPosition
+}
+
+// maxPlannedPosition orders a new level without a position after every level that has one.
+const maxPlannedPosition = 1 << 20
+
+// plannedLevels are the levels the plan creates, as the structure previews take them:
+// a ladder naming one of them is previewed before it exists.
+func plannedLevels(p *plan) []any {
+	var out []any
+	for _, change := range p.Changes {
+		if change.Section != sectionLevels || change.Op != domain.OpAdd {
+			continue
+		}
+		level := map[string]any{"key": change.Key}
+		for _, attribute := range []string{"shape", "position", "children", "standalone", "nests", "board"} {
+			if value, held := change.After[attribute]; held && value != nil {
+				level[attribute] = value
+			}
+		}
+		if !p.Hub.IsZero() {
+			level["hub_id"] = p.Hub.String()
+		}
+		out = append(out, level)
+	}
+	return out
 }

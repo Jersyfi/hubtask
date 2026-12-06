@@ -1,10 +1,14 @@
 {
   "key": "classic_project",
-  "version": 5,
+  "version": 6,
+  "requires_floor": 451,
   "document": {
     "modules": {
       "workflows": {
-        "switch": "ON"
+        "switch": "ON",
+        "options": {
+          "own_levels": "ON"
+        }
       },
       "planning": {
         "switch": "ON"
@@ -48,6 +52,74 @@
         ],
         "applies_to": [
           "TASK"
+        ]
+      },
+      "raid_kind": {
+        "name": "Kind",
+        "kind": "SELECT",
+        "applies_to": [
+          "TASK"
+        ],
+        "options": [
+          "Risk",
+          "Assumption",
+          "Issue",
+          "Dependency"
+        ]
+      },
+      "raid_owner": {
+        "name": "Owner",
+        "kind": "USER",
+        "applies_to": [
+          "TASK"
+        ]
+      },
+      "raid_likelihood": {
+        "name": "Likelihood",
+        "kind": "NUMBER",
+        "applies_to": [
+          "TASK"
+        ]
+      },
+      "raid_impact": {
+        "name": "Impact",
+        "kind": "NUMBER",
+        "applies_to": [
+          "TASK"
+        ]
+      },
+      "raid_score": {
+        "name": "Score",
+        "kind": "CALCULATED",
+        "applies_to": [
+          "TASK"
+        ],
+        "formula": "entry.custom_fields.raid_likelihood * entry.custom_fields.raid_impact"
+      },
+      "raid_response": {
+        "name": "Response",
+        "kind": "RICH_TEXT",
+        "applies_to": [
+          "TASK"
+        ]
+      },
+      "raid_review_on": {
+        "name": "Review on",
+        "kind": "DATE",
+        "applies_to": [
+          "TASK"
+        ]
+      },
+      "raid_status": {
+        "name": "Status",
+        "kind": "STATUS",
+        "applies_to": [
+          "TASK"
+        ],
+        "options": [
+          "Open",
+          "In hand",
+          "Closed"
         ]
       }
     },
@@ -160,6 +232,72 @@
             {
               "key": "notes",
               "section": "work"
+            }
+          ]
+        }
+      },
+      "raid_item": {
+        "level": "TASK",
+        "name": "RAID item",
+        "icon": "shield",
+        "color_token": "amber",
+        "record": true,
+        "completable": false,
+        "schedulable": false,
+        "workflow": false,
+        "form": {
+          "sections": [
+            {
+              "key": "raid",
+              "name": "RAID item"
+            },
+            {
+              "key": "assessment",
+              "name": "Assessment"
+            }
+          ],
+          "fields": [
+            {
+              "key": "title",
+              "section": "raid",
+              "required": true
+            },
+            {
+              "key": "custom_fields.raid_kind",
+              "section": "raid",
+              "required": true
+            },
+            {
+              "key": "custom_fields.raid_owner",
+              "section": "raid"
+            },
+            {
+              "key": "custom_fields.raid_status",
+              "section": "raid"
+            },
+            {
+              "key": "custom_fields.raid_likelihood",
+              "section": "assessment"
+            },
+            {
+              "key": "custom_fields.raid_impact",
+              "section": "assessment"
+            },
+            {
+              "key": "custom_fields.raid_score",
+              "section": "assessment"
+            },
+            {
+              "key": "custom_fields.raid_response",
+              "section": "assessment"
+            },
+            {
+              "key": "custom_fields.raid_review_on",
+              "section": "assessment"
+            },
+            {
+              "key": "notes",
+              "section": "assessment"
             }
           ]
         }
@@ -366,12 +504,25 @@
           ]
         }
       }
+    },
+    "levels": {
+      "log_entry": {
+        "shape": "TASK",
+        "name": "Log entry",
+        "plural_name": "RAID log",
+        "icon": "list",
+        "position": 1,
+        "standalone": true
+      }
     }
   },
   "hub": {
     "modules": {
       "workflows": {
-        "switch": "ON"
+        "switch": "ON",
+        "options": {
+          "own_levels": "ON"
+        }
       },
       "planning": {
         "switch": "ON"
@@ -413,6 +564,145 @@
           ],
           "default": "TIMELINE"
         }
+      },
+      "ladder": {
+        "value": [
+          {
+            "key": "task",
+            "shape": "TASK",
+            "name": "Phase",
+            "plural_name": "Phases",
+            "done_name": null,
+            "children": [
+              "work_package"
+            ],
+            "standalone": true,
+            "nests": 3,
+            "board": true,
+            "entry_types": [
+              "task",
+              "deliverable"
+            ]
+          },
+          {
+            "key": "log_entry",
+            "shape": "TASK",
+            "name": "Log entry",
+            "plural_name": "Log entries",
+            "done_name": null,
+            "children": [],
+            "standalone": true,
+            "nests": 0,
+            "board": false,
+            "entry_types": [
+              "raid_item",
+              "risk",
+              "issue",
+              "change_request"
+            ]
+          },
+          {
+            "key": "work_package",
+            "shape": "WORK_PACKAGE",
+            "name": "Work package",
+            "plural_name": "Work packages",
+            "done_name": null,
+            "children": [
+              "activity"
+            ],
+            "standalone": false,
+            "nests": 0,
+            "board": false,
+            "entry_types": [
+              "work_package"
+            ]
+          },
+          {
+            "key": "activity",
+            "shape": "ACTIVITY",
+            "name": "Activity",
+            "plural_name": "Activities",
+            "done_name": null,
+            "children": [],
+            "standalone": false,
+            "nests": 0,
+            "board": false,
+            "entry_types": [
+              "activity"
+            ]
+          }
+        ]
+      }
+    },
+    "views": {
+      "tree": {
+        "name": "Tree with numbers",
+        "layout": "LIST_COLLAPSED",
+        "query": {
+          "scope_container_id": "@hub",
+          "sort": [
+            {
+              "field": "order_key"
+            }
+          ],
+          "filter": {
+            "op": "NOT",
+            "nodes": [
+              {
+                "field": "level",
+                "op": "EQ",
+                "value": "log_entry"
+              }
+            ]
+          }
+        }
+      },
+      "timeline": {
+        "name": "Phase plan",
+        "layout": "TIMELINE",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "task"
+          }
+        }
+      },
+      "by_phase": {
+        "name": "By phase",
+        "layout": "LIST_COLLAPSED",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "work_package"
+          }
+        },
+        "grouping": {
+          "field": "parent"
+        }
+      }
+    },
+    "samples": {
+      "initiation": {
+        "title": "Initiation"
+      },
+      "requirements": {
+        "title": "Requirements specification",
+        "entry_type": "deliverable"
+      },
+      "supplier_late": {
+        "title": "The supplier may miss the delivery date",
+        "entry_type": "risk"
+      }
+    },
+    "template_pages": {
+      "how_we_run_this_project": {
+        "title": "How we run this project",
+        "icon": "🧭",
+        "body": "This hub plans a project in phases, as PRINCE2 and the PMBOK describe it.\n\n- A **phase** may hold phases; its **work packages** are what a person or a supplier is given to deliver, broken into **activities**.\n- *Tree with numbers* is the work breakdown structure; *Phase plan* shows the phases on the timeline; *By phase* lists the work packages under their phase.\n- Risks, assumptions, issues, dependencies and change requests are entries of the **RAID log**, not phases: record each where it is found.\n\nChange this page as your way of working changes: it is yours now, and a newer version of the template never rewrites it."
       }
     }
   }

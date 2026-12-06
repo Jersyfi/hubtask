@@ -40,6 +40,11 @@
     objectKey: ObjectKey;
     /** The entry type or kind beside the key: *Story*, *Incident*, *Application service*. */
     type?: { label: string; icon?: IconName };
+    /**
+     * A symbol before the title: an entry's level, as scene #s7 draws it. Not read aloud - the
+     * level is named where it can be changed.
+     */
+    mark?: { icon: IconName; color?: string };
     /** One quiet line after the type: *· Backlog · target 4.3.0 · created 3 Nov by Clara*. */
     meta?: string;
     title: string;
@@ -84,6 +89,7 @@
 
   const {
     objectKey,
+    mark,
     type,
     meta,
     title,
@@ -216,6 +222,7 @@
     {:else}
       <!-- A compact head stands inside a page that has its own h1 (a pane, a preview). -->
       <svelte:element this={isCompact ? 'h2' : 'h1'} class="title">
+        {#if mark}<span class="title-mark" data-title-mark><ProductTile icon={mark.icon} color={mark.color} /></span>{/if}
         {#if canEdit}
           <!-- The words take a pointer's press too; the keyboard's way in is the pencil beside them. -->
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -277,6 +284,8 @@
   .meta::before { content: '·'; margin-inline-end: var(--sp-050); }
 
   .title-row { display: flex; align-items: flex-start; gap: var(--sp-050); }
+  /* The scene's tile before the words, centred on the title's first line. */
+  .title-mark { display: inline-flex; vertical-align: middle; margin-inline-end: var(--sp-100); }
   .title-ends { display: inline-flex; align-self: center; align-items: center; gap: var(--sp-100); margin-inline-start: auto; }
 
   /* Set as a page head's title (H-5): one face, size and weight for every head. */

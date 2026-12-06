@@ -311,9 +311,13 @@ func (r ContainerRepository) moveThroughTheTrash(
 
 // List returns one page of the trash, newest deletion first.
 func (r TrashRepository) List(
-	ctx context.Context, page repository.Page, kind work.TrashKind,
+	ctx context.Context, page repository.Page, kind work.TrashKind, reader shared.ID,
 ) (repository.TrashPage, error) {
 	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return repository.TrashPage{}, err
+	}
+	readerKey, err := optionalUUID(reader)
 	if err != nil {
 		return repository.TrashPage{}, err
 	}
@@ -331,6 +335,7 @@ func (r TrashRepository) List(
 		CursorDeletedAt: boundary.deletedAt,
 		CursorID:        boundary.id,
 		Kind:            only,
+		ReaderID:        readerKey,
 		PageSize:        pageProbe(page.Size),
 	})
 	if err != nil {

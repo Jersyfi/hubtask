@@ -15,7 +15,7 @@
 
   import { untrack } from 'svelte';
 
-  import { Button, Checkbox, Dialog, Kbd, LabelChip, Menu, Textarea, anchorTo } from '@hubtask/design-system/components';
+  import { Button, Checkbox, Dialog, Kbd, LabelChip, Menu, SegmentedControl, Textarea, anchorTo } from '@hubtask/design-system/components';
   import { DEFAULT_TIMEOUT_MS, type Container, type TransportError, type WorkItem } from '@hubtask/sync-engine';
 
   import { capture, type Door, type Mode } from './capture.svelte.ts';
@@ -239,7 +239,7 @@
   const entryType = $derived(chosenType ?? doorTypes?.[0] ?? topLevelOf(settings, rootTypes()));
   /** The entry types the level offers, where the workflows module is on (UC-FLW-01 checks 3, 8). */
   const kinds = $derived(typesShown(manifest.value) && entryType ? offeredTypes(entryTypes.all, entryType, entryTypesOffered(settings, entryType), hubHere) : []);
-  const kind = $derived(kinds.find((each) => each.key === chosenKind) ?? kinds[0]);
+  const kind = $derived(kinds.find((each) => each.key === (chosenKind ?? (doorTypes ? door?.kind : undefined))) ?? kinds[0]);
   const kindName = (each: (typeof kinds)[number]) => each.name ?? offerLevelName(each.level);
   /** The target type's form, where it has one: unfolded under the line (UC-FLW-01 check 2). */
   const formed = $derived(kind && hasForm(kind.form) && collection ? kind : undefined);
@@ -694,13 +694,15 @@
   }
 
   /**
-   * The four ways of adding are tabs of this one dialog (design-system.md §11.8): a template and an
-   * import stay here, under the same chips, so the person always sees where it lands.
+   * The four ways of adding are one choice of this dialog (design-system.md §11.8): a template and
+   * an import stay here, under the same chips, so the person always sees where it lands. A way
+   * chosen by the pointer puts the caret in the field; one walked to by the arrows keeps focus on
+   * the choice, or the next arrow would move the caret instead.
    */
-  function chooseMode(next: Mode) {
+  function chooseMode(next: Mode, source: 'pointer' | 'keyboard') {
     mode = next;
     if (next === 'import') isImportOpen = true;
-    if (next === 'one' || next === 'lines') void Promise.resolve().then(() => field?.querySelector('textarea')?.focus());
+    if (source === 'pointer' && (next === 'one' || next === 'lines')) void Promise.resolve().then(() => field?.querySelector('textarea')?.focus());
   }
 
   /** The modes on offer here: a template and an import only into a collection, an import only to who may shape it. */
@@ -715,19 +717,6 @@
   $effect(() => {
     if (modeReason(mode)) untrack(() => (mode = 'one'));
   });
-
-  /** Roving focus over the mode tabs: the arrows move and choose, as a tab list does. */
-  function modeKey(event: KeyboardEvent) {
-    const at = modes.indexOf(mode);
-    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-    if (step === 0) return;
-    event.preventDefault();
-    const direction = getComputedStyle(event.currentTarget as Element).direction === 'rtl' ? -step : step;
-    const next = modes[(at + direction + modes.length) % modes.length];
-    if (!next) return;
-    chooseMode(next);
-    void Promise.resolve().then(() => (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>(`[data-mode='${next}']`)?.focus());
-  }
 
   // A door sets what it knows when the field opens; the person's own choices start fresh.
   $effect(() => {
@@ -779,26 +768,9 @@
          the way is chosen before anything is written - several lines change the field, a
          template and a file replace it. *One entry* is chosen, so a quick capture costs nothing. -->
     {#if !inPlace}
-    <div class="modes" role="tablist" aria-label={t('app.capture.modes')} tabindex="-1" onkeydown={modeKey}>
-      {#each modes as each (each)}
-        <button
-          type="button"
-          class="mode"
-          role="tab"
-          id={`${listId}-tab-${each}`}
-          data-mode={each}
-          aria-selected={mode === each}
-          aria-controls={`${listId}-mode`}
-          tabindex={mode === each ? 0 : -1}
-          aria-disabled={modeReason(each) ? 'true' : undefined}
-          aria-describedby={modeReason(each) ? `${listId}-why-${each}` : undefined}
-          title={modeReason(each)}
-          onclick={() => {
-            if (!modeReason(each)) chooseMode(each);
-          }}
-        >{t(`app.capture.mode_${each}`)}{#if modeReason(each)}<span class="why" id={`${listId}-why-${each}`}>{modeReason(each)}</span>{/if}</button>
-      {/each}
-    </div>
+    <SegmentedControl label={t('app.capture.modes')} size="sm" isJustified idAttribute="mode"
+      segments={modes.map((each) => ({ id: each, label: t(`app.capture.mode_${each}`), unavailableReason: modeReason(each) }))}
+      selected={mode} onselect={(id, source) => chooseMode(id as Mode, source)} />
     {/if}
 
     <!-- Where it goes, as pills at the top rather than a sentence under the field: the place, the
@@ -855,7 +827,7 @@
       {/if}
     </div>
 
-    <div class="panel" id={`${listId}-mode`} role="tabpanel" aria-labelledby={`${listId}-tab-${mode}`}>
+    <div class="panel">
     {#if mode === 'one' || mode === 'lines'}
     <Textarea
       label={t('app.capture.field')}
@@ -1163,40 +1135,6 @@
   .token:hover { color: var(--text-primary); border-style: solid; }
   .token b { color: var(--text-brand); font-family: var(--font-mono); }
 
-  /* The modes as tabs with an underline, the chosen one marked by it. */
-  .modes {
-    display: flex;
-    padding: var(--sp-025);
-    border-radius: var(--r-md);
-    background: var(--bg-recess);
-    box-shadow: inset 0 0 0 var(--bw-hairline) var(--border-subtle);
-  }
-
-  .mode {
-    position: relative;
-    flex: 1;
-    min-width: 0;
-    padding: var(--sp-050) var(--sp-100);
-    border: 0;
-    border-radius: var(--r-sm);
-    background: transparent;
-    color: var(--text-secondary);
-    font: inherit;
-    font-size: var(--fs-075);
-    font-weight: var(--fw-medium);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    cursor: pointer;
-  }
-
-  .mode:hover:not([aria-disabled='true']) { color: var(--text-primary); }
-  /* A way not open here: drawn, quieter, its reason said to a screen reader and shown on hover. */
-  .mode[aria-disabled='true'] { color: var(--text-subtle); cursor: not-allowed; }
-  .why { position: absolute; inline-size: var(--sp-025); block-size: var(--sp-025); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-  .mode[aria-selected='true'] { background: var(--bg-surface); color: var(--text-primary); font-weight: var(--fw-semibold); box-shadow: var(--shadow-raised); }
-
   /* The footer: keep capturing said quietly, the one button at the end at the small size. */
   .actions { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-150); }
   .keep { color: var(--text-secondary); }
@@ -1206,8 +1144,7 @@
 
   .pill:focus-visible,
   .pill-x:focus-visible,
-  .token:focus-visible,
-  .mode:focus-visible {
+  .token:focus-visible {
     outline: var(--bw-ring) solid var(--focus-ring);
     outline-offset: var(--sp-025);
   }
@@ -1216,7 +1153,6 @@
      reaches layout.target, by its own height or beyond its drawn box. */
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (pointer: coarse), (width < 600px) {
-    .mode { min-block-size: var(--layout-target); }
     button.pill { position: relative; }
     button.pill::after { content: ''; position: absolute; inset-block: min(0%, calc((100% - var(--layout-target)) / 2)); inset-inline: min(0%, calc((100% - var(--layout-target)) / 2)); }
     .token { position: relative; }

@@ -548,7 +548,7 @@ func TestTheFigureLeavesOutWhatTheEntryGateHides(t *testing.T) {
 			offered := work.NewOffered(bound, work.EffectiveStructure{Values: work.StructureValues{Levels: levels}})
 			want := 0
 			for _, entry := range entries {
-				if !offered.Hidden(entry.itemType, entry.ancestors).Level {
+				if !offered.Hidden(entry.itemType, "", entry.ancestors).Level {
 					want++
 				}
 			}

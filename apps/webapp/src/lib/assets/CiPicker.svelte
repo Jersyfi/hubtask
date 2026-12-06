@@ -7,7 +7,7 @@
   // and never travel to the server.
 
   import { untrack } from 'svelte';
-  import { Input, Select, Spinner } from '@hubtask/design-system/components';
+  import { Input, RadioItem, Select, Spinner } from '@hubtask/design-system/components';
   import type { ConfigurationItem, ConfigurationItemList } from '@hubtask/sync-engine';
 
   import { cisPath, matchingCis } from '../data/cmdb.ts';
@@ -25,6 +25,7 @@
 
   const { chosen, onchoose, hubId: startHub }: Props = $props();
 
+  const uid = $props.id();
   const LIMIT = 8;
 
   const hubs = $derived(containers.hubs);
@@ -69,22 +70,17 @@
   {:else if hits.length === 0}
     <p class="quiet" role="status">{t('app.mentions.ci_none')}</p>
   {:else}
-    <ul class="hits" aria-label={t('app.mentions.ci_search')}>
+    <div role="radiogroup" aria-label={t('app.mentions.ci_search')}>
+    <ul class="hits">
       {#each hits as hit (hit.id)}
         <li>
-          <button
-            type="button"
-            class="hit"
-            data-ci-hit={hit.id}
-            aria-pressed={chosen?.id === hit.id}
-            aria-label={t('app.links.choose', { name: hit.name })}
-            onclick={() => onchoose(hit)}
-          >
+          <RadioItem name={`${uid}-cis`} value={hit.id} group={chosen?.id ?? ''} label={hit.name} layout="row" data-ci-hit={hit.id} onchange={() => onchoose(hit)}>
             <span class="title">{hit.name}</span>
-          </button>
+          </RadioItem>
         </li>
       {/each}
     </ul>
+    </div>
   {/if}
 </div>
 
@@ -92,14 +88,5 @@
   .picker { display: flex; flex-direction: column; gap: var(--sp-100); }
   .quiet { margin: 0; display: flex; align-items: center; gap: var(--sp-100); color: var(--text-secondary); }
   .hits { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-025); }
-  .hit {
-    display: flex; align-items: baseline; gap: var(--sp-100); inline-size: 100%;
-    padding-block: var(--density-row-block); padding-inline: var(--sp-100);
-    border: var(--bw-hairline) solid transparent; border-radius: var(--r-md);
-    background: transparent; color: var(--text-primary); font: inherit; text-align: start; cursor: pointer;
-  }
-  .hit:hover { background: var(--bg-surface-hover); }
-  .hit[aria-pressed='true'] { border-color: var(--accent-primary); background: var(--bg-surface-pressed); }
-  .hit:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
   .title { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

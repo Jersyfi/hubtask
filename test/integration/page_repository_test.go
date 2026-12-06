@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -57,7 +58,7 @@ func TestASpaceIsReadAsItWasWritten(t *testing.T) {
 	repo := postgres.NewPageRepository()
 	at := time.Date(2026, 10, 29, 10, 0, 0, 0, time.UTC)
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		tree, err := repo.List(ctx, hub, false, false, 100)
+		tree, err := repo.List(ctx, hub, false, false, false, 100)
 		if err != nil || len(tree) != 2 || tree[0].ID != root || tree[0].Body != "" || tree[1].Head != "Day one" {
 			t.Errorf("tree %+v, %v", tree, err)
 		}
@@ -76,7 +77,7 @@ func TestASpaceIsReadAsItWasWritten(t *testing.T) {
 		if n, err := repo.Trash(ctx, root, authorA, shared.ActorUser, at); err != nil || n != 2 {
 			t.Errorf("trashed %d, %v; want the page and the one under it", n, err)
 		}
-		if tree, _ := repo.List(ctx, hub, true, false, 100); len(tree) != 0 {
+		if tree, _ := repo.List(ctx, hub, true, false, false, 100); len(tree) != 0 {
 			t.Errorf("a trashed page stayed in the tree: %+v", tree)
 		}
 		if n, err := repo.Restore(ctx, root, authorA, at, at.Add(time.Minute)); err != nil || n != 2 {
@@ -104,7 +105,7 @@ func TestAPageIsInvisibleToTheWorkspaceNextDoor(t *testing.T) {
 		if err := repo.Update(ctx, knowledge.Page{ID: root, Title: "x", OrderKey: "a0", UpdatedBy: authorB, UpdatedAt: at}, 1); err == nil {
 			t.Error("the workspace next door wrote the page")
 		}
-		if tree, _ := repo.List(ctx, hub, true, false, 100); len(tree) != 0 {
+		if tree, _ := repo.List(ctx, hub, true, false, false, 100); len(tree) != 0 {
 			t.Error("the workspace next door read the tree")
 		}
 		if n, _ := repo.Count(ctx, hub); n != 0 {
@@ -894,5 +895,63 @@ func TestAPagesCoverIsReadAsWrittenInItsWorkspaceAlone(t *testing.T) {
 		return nil
 	}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Without the Wiki a hub's pages are its notes alone (specification "levels", application §3.3):
+// the flat list leaves out templates and language variants, the tree keeps them; a workspace next
+// door naming the hub reads nothing (gate SG-3).
+func TestAFlatListOfPagesLeavesTheWikisOut(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	tenant, author := seedOwnTenant(ctx, t)
+	foreign, _ := seedOwnTenant(ctx, t)
+	admin := adminPool(ctx, t)
+	hub, _ := hubWithCollection(ctx, t, tenant, author)
+	page := func(parent, source shared.ID, template bool) shared.ID {
+		t.Helper()
+		id := freshID(t)
+		var under, from, tag any
+		if !parent.IsZero() {
+			under = parent.String()
+		}
+		if !source.IsZero() {
+			from, tag = source.String(), "de"
+		}
+		if _, err := admin.Exec(ctx, `INSERT INTO page (id, tenant_id, hub_id, parent_id, title, order_key, template,
+			created_by, created_at, updated_by, updated_at, language_source_id, language_variant)
+			VALUES ($1, $2, $3, $4, 'P', $9, $5, $6, now(), $6, now(), $7, $8)`,
+			id.String(), tenant.String(), hub.String(), under, template, author.String(), from, tag, id.String()); err != nil {
+			t.Fatalf("writing a page: %v", err)
+		}
+		return id
+	}
+	root := page("", "", false)
+	child := page(root, "", false)
+	page("", "", true)
+	page("", root, false)
+
+	list := func(tenant shared.ID, flat bool) []shared.ID {
+		t.Helper()
+		var ids []shared.ID
+		if err := read(ctx, t, tenant, func(ctx context.Context) error {
+			pages, err := postgres.NewPageRepository().List(ctx, hub, false, false, flat, 100)
+			for _, p := range pages {
+				ids = append(ids, p.ID)
+			}
+			return err
+		}); err != nil {
+			t.Fatalf("listing the pages: %v", err)
+		}
+		return ids
+	}
+	if got := list(tenant, true); len(got) != 2 || !slices.Contains(got, root) || !slices.Contains(got, child) {
+		t.Errorf("the flat list holds %v, want the two notes", got)
+	}
+	if got := list(tenant, false); len(got) != 4 {
+		t.Errorf("the tree holds %v, want all four pages", got)
+	}
+	if got := list(foreign, false); len(got) != 0 {
+		t.Errorf("another workspace, naming the hub, reads %v", got)
 	}
 }

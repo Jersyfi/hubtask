@@ -16,6 +16,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { ACCOUNT, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -219,7 +220,7 @@ test('chromium: the export takes away its own period, not the one checked above 
   // The check's period is left empty: the export no longer reads it.
   await section.getByRole('textbox', { name: 'From' }).fill('2026-09-01T00:00');
   await section.getByRole('textbox', { name: 'To' }).fill('2026-09-30T23:59');
-  await section.getByLabel('Write it to').selectOption('bt-export');
+  await choose(section.getByLabel('Write it to'), 'bt-export');
   const asked = page.waitForRequest((request) => request.url().endsWith('/audit:export'));
   await section.getByRole('button', { name: 'Export the period' }).first().click();
   await asked;

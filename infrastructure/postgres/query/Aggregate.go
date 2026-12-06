@@ -29,6 +29,11 @@ func Aggregate(
 		return b.statement()
 	}
 
+	ordered := ordersRows(aggregation)
+	if ordered {
+		// The rows sort over the statement's own columns, so the key is written once.
+		b.write(`SELECT s.g, s.p, s.n, s.v FROM (`)
+	}
 	b.write(`SELECT `)
 	b.aggregateGroupKey(aggregation)
 	b.write(`, `)
@@ -36,11 +41,27 @@ func Aggregate(
 	b.write(`, count(*)::bigint, `)
 	b.aggregateValue(aggregation)
 	b.write(` FROM work_item wi`)
+	if aggregation.GroupBy.Name == view.FieldLabels {
+		// An entry counts in the row of each live label it wears, and once under the null key
+		// where it wears none (contract §5).
+		b.write(` LEFT JOIN (item_label il JOIN label l ON l.tenant_id = il.tenant_id AND l.id = il.label_id `,
+			`AND l.deleted_at IS NULL) ON il.tenant_id = wi.tenant_id AND il.item_id = wi.id`)
+	}
+	if key, _ := view.CustomField(aggregation.GroupBy.Name); aggregation.Grouping().Listed() {
+		// An entry counts in the row of each option it holds, the options bound as one array, and
+		// once under the null key where it holds none of them.
+		b.write(` LEFT JOIN LATERAL (SELECT k.g FROM unnest(`)
+		b.param(aggregation.Options)
+		b.write(`::text[]) AS k(g) WHERE EXISTS (SELECT 1 FROM `, customDefinitionJoin)
+		b.param(key)
+		b.write(`::text AND efv.text = k.g)) o ON true`)
+	}
 	if aggregation.CountsLinks() {
 		b.write(` JOIN entry_link lk ON lk.tenant_id = wi.tenant_id AND lk.source_id = wi.id`)
 	}
 	if aggregation.CountsTime() {
-		b.write(` JOIN time_record tr ON tr.tenant_id = wi.tenant_id AND tr.entry_id = wi.id`)
+		// A trashed record counts in no sum and as none of the people a withheld group waits for.
+		b.write(` JOIN time_record tr ON tr.tenant_id = wi.tenant_id AND tr.entry_id = wi.id AND tr.deleted_at IS NULL`)
 	}
 	b.write(` WHERE `)
 	b.predicates(search)
@@ -73,13 +94,55 @@ func Aggregate(
 		b.param(aggregation.Sight.Reader.String())
 		b.write(`::uuid)`)
 	}
-	if grouped {
+	if ordered {
+		b.write(`) s(g, p, n, v) ORDER BY `)
+		b.rowRank(aggregation)
+		b.write(`, s.p ASC NULLS LAST`)
+	} else if grouped {
 		b.write(` ORDER BY 1 ASC NULLS LAST, 2 ASC NULLS LAST`)
 	}
 	b.write(` LIMIT `)
 	b.param(int64(probe))
 
 	return b.statement()
+}
+
+// ordersRows reports whether a summary's grouping shows its rows in an order of its own rather
+// than by its key as text.
+func ordersRows(aggregation view.Aggregation) bool {
+	_, byAncestor := view.AncestorField(aggregation.GroupBy.Name)
+	switch aggregation.GroupBy.Name {
+	case view.FieldDueBucket, view.FieldLevel, view.FieldParent:
+		return true
+	}
+	return byAncestor
+}
+
+// rowRank writes the rank of a row of an ordered summary by its key s.g: the due buckets in the
+// enum's order, the levels in the ladder's rank as the use case answered them, and for a parent or
+// an ancestor UNAVAILABLE after the keyed rows and the rows without one last.
+func (b *builder) rowRank(aggregation view.Aggregation) {
+	if _, byAncestor := view.AncestorField(aggregation.GroupBy.Name); byAncestor || aggregation.GroupBy.Name == view.FieldParent {
+		b.write(`s.g = '`, view.GroupUnavailable, `' ASC NULLS LAST, s.g ASC NULLS LAST`)
+		return
+	}
+	switch aggregation.GroupBy.Name {
+	case view.FieldDueBucket:
+		b.write(`array_position(`)
+		b.param(view.DueBuckets())
+		b.write(`::text[], s.g)`)
+	case view.FieldLevel:
+		keys := make([]string, 0, len(aggregation.Levels))
+		for _, level := range aggregation.Levels {
+			keys = append(keys, level.Key)
+		}
+		// A key the ladder no longer names sorts after the ladder's, by its text.
+		b.write(`array_position(`)
+		b.param(keys)
+		b.write(`::text[], s.g) ASC NULLS LAST, s.g`)
+	default:
+		b.fail(errFieldNotCompilable(aggregation.GroupBy))
+	}
 }
 
 // pages compiles a pages summary: the live pages of the bound spaces - archived ones too where the
@@ -145,8 +208,19 @@ func (b *builder) aggregateGroupKey(aggregation view.Aggregation) {
 		b.write(`tr.account_id::text`)
 		return
 	}
+	if aggregation.Grouping().Listed() {
+		if aggregation.Options == nil {
+			b.fail(errNotAnswered(aggregation.GroupBy))
+			return
+		}
+		b.write(`o.g`)
+		return
+	}
 	if _, custom := view.CustomField(aggregation.GroupBy.Name); custom {
 		b.customGroupKey(aggregation.GroupBy)
+		return
+	}
+	if b.answeredGroupKey(aggregation) {
 		return
 	}
 	group, ok := column(aggregation.GroupBy, itemPrefix)
@@ -155,6 +229,62 @@ func (b *builder) aggregateGroupKey(aggregation view.Aggregation) {
 		return
 	}
 	b.write(group, `::text`)
+}
+
+// answeredGroupKey writes the key of a grouping by a field no column holds, and reports whether
+// it was one: the labels, the due bucket, the parent across places, the ancestor on a level. A part whose parent
+// is out of reach is keyed UNAVAILABLE, so no unreadable parent's id reaches a row; a CASE here is
+// fine, as SELECT and GROUP BY read no index (known-traps.md). Unanswered, it is refused.
+func (b *builder) answeredGroupKey(aggregation view.Aggregation) bool {
+	field := aggregation.GroupBy
+	_, byAncestor := view.AncestorField(field.Name)
+	switch {
+	case field.Name == view.FieldLabels:
+		b.write(`il.label_id::text`)
+	case field.Name == view.FieldDueBucket:
+		if aggregation.Due.IsZero() {
+			b.fail(errNotAnswered(field))
+			return true
+		}
+		b.dueKey(aggregation.Due)
+	case field.Name == view.FieldParent:
+		if aggregation.Readable == nil {
+			b.fail(errNotAnswered(field))
+			return true
+		}
+		b.write(`CASE WHEN wi.parent_id IS NOT NULL THEN wi.parent_id::text WHEN wi.part_of_id = ANY(`)
+		b.param(identifiers(aggregation.Shared))
+		b.write(`::uuid[]) THEN wi.part_of_id::text WHEN `)
+		b.unavailable(aggregation.Readable)
+		b.write(` THEN '`, view.GroupUnavailable, `' ELSE wi.part_of_id::text END`)
+	case byAncestor:
+		if aggregation.Readable == nil {
+			b.fail(errNotAnswered(field))
+			return true
+		}
+		ref, known := aggregation.Grouping().Ancestor()
+		b.write(`CASE WHEN `)
+		b.unavailable(aggregation.Readable)
+		b.write(` THEN '`, view.GroupUnavailable, `' ELSE (`)
+		b.ancestorKey(ref, known, aggregation.Readable)
+		b.write(`)::text END`)
+	default:
+		return false
+	}
+	return true
+}
+
+// UnavailableParents compiles the parents of the kept parts whose parent stands in none of the
+// readable collections, each once, in id order, at most limit.
+func UnavailableParents(search repository.ItemSearch, readable []shared.ID, limit int) (Statement, error) {
+	b := newBuilder(search)
+	b.write(`SELECT DISTINCT wi.part_of_id FROM work_item wi WHERE `)
+	b.predicates(search)
+	b.write(` AND `)
+	b.unavailable(readable)
+	b.write(` ORDER BY 1 LIMIT `)
+	b.param(int64(limit))
+	return b.statement()
 }
 
 func (b *builder) aggregateBucket(aggregation view.Aggregation, timeZone string) {

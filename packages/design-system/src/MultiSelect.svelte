@@ -23,6 +23,7 @@
   import { tick } from 'svelte';
 
   import Button from './Button.svelte';
+  import CheckMark from './CheckMark.svelte';
   import HelpTip from './HelpTip.svelte';
   import Icon from './Icon.svelte';
   import Popover from './Popover.svelte';
@@ -395,9 +396,10 @@
       press(option);
     }}
     onkeydown={onListKeydown}
+    data-check-host=""
     bind:this={rows[option.value]}
   >
-    <span class="box" aria-hidden="true">{#if isOn}<Icon name="check" size="sm" />{/if}</span>
+    <span class="box"><CheckMark checked={isOn} isUnavailable={isStuck} /></span>
     <span class="text">
       <span class="name">
         <span id={`${optionId}-label`}>{option.label}</span>
@@ -760,9 +762,14 @@
 
   .option:hover { background: var(--bg-surface-hover); }
 
+  /* The option is the control and the box its picture, as `Checkbox` is the input and its box:
+     focus turns the box's own edge into the focus colour (CheckMark, rule 5), and the row takes the
+     hover's surface so the keyboard's place reads across the whole line. The transparent outline
+     draws nothing until forced colours paint it. */
   .option:focus-visible {
-    outline: var(--bw-ring) solid var(--focus-ring);
-    outline-offset: var(--sp-025);
+    outline: var(--bw-ring) solid transparent;
+    outline-offset: calc(-1 * var(--bw-ring));
+    background: var(--bg-surface-hover);
   }
 
   .option[aria-disabled='true'] { cursor: not-allowed; }
@@ -770,28 +777,16 @@
 
   /* A thumb's target (design-system.md §9) where the list is the bottom sheet. */
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
-  @media (width < 600px) {
+  @media (pointer: coarse), (width < 600px) {
     .option { min-block-size: var(--layout-target); align-items: center; }
   }
 
-  /* Checkbox's box, drawn: the option is the control, the box its picture. */
+  /* CheckMark, the picture of the option's state: centred on the option's first line. */
   .box {
     display: inline-flex;
     flex: none;
-    align-items: center;
-    justify-content: center;
-    inline-size: var(--sp-250);
-    block-size: var(--sp-250);
-    margin-block-start: calc((1lh - var(--sp-250)) / 2);
-    border: var(--bw-thick) solid var(--border-strong);
-    border-radius: var(--r-xs);
-    background: var(--bg-surface);
-    color: var(--text-inverse);
+    margin-block-start: calc((1lh - var(--layout-switch-height)) / 2);
   }
-
-  .option[aria-selected='true'] .box { border-color: var(--accent-primary); background: var(--accent-primary); }
-  .option[aria-disabled='true'] .box { border-color: var(--border-subtle); background: var(--bg-surface-sunken); color: var(--text-subtle); }
-  .option[aria-disabled='true'][aria-selected='true'] .box { border-color: var(--border-default); background: var(--border-default); }
 
   .text { display: flex; flex-direction: column; gap: var(--sp-025); min-inline-size: 0; }
   .name { display: inline-flex; align-items: center; gap: var(--sp-050); overflow-wrap: anywhere; }

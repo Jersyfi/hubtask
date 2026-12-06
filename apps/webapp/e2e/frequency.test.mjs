@@ -16,6 +16,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { stub, forgetUnstubbed } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { choose, chosenValue } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -54,14 +55,14 @@ test('chromium: a backup schedule is chosen as weekly on Sunday at 22:30 and sen
   const form = page.getByRole('dialog', { name: 'Add a schedule' });
   await form.waitFor();
   const often = form.getByLabel('How often');
-  assert.equal(await often.inputValue(), 'DAILY', 'the default nightly rule reads as daily');
-  assert.equal(await form.getByLabel('At', { exact: true }).inputValue(), '03:00');
-  assert.equal(await form.getByLabel('Time zone').inputValue(), 'Europe/Berlin', 'the zone is the device\'s');
+  assert.equal(await chosenValue(often), 'DAILY', 'the default nightly rule reads as daily');
+  assert.equal(await chosenValue(form.getByLabel('At', { exact: true })), '03:00');
+  assert.equal(await chosenValue(form.getByLabel('Time zone')), 'Europe/Berlin', 'the zone is the device\'s');
   assert.equal(await form.getByLabel('The rule itself').isVisible(), false, 'the raw rule is behind Advanced');
 
-  await form.getByLabel('Write to').selectOption(TARGET.id);
-  await often.selectOption('WEEKLY');
-  await form.getByLabel('On which day').selectOption('SU');
+  await choose(form.getByLabel('Write to'), TARGET.id);
+  await choose(often, 'WEEKLY');
+  await choose(form.getByLabel('On which day'), 'SU');
   await form.getByLabel('At', { exact: true }).fill('22:30');
   await form.getByRole('button', { name: 'Add a schedule', exact: true }).click();
   for (let waited = 0; written.length === 0 && waited < 5000; waited += 50) await page.waitForTimeout(50);

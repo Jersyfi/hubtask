@@ -586,6 +586,9 @@ func (g GetCapabilities) Execute(ctx context.Context, actor appshared.ActorConte
 			// What one :export answers at most. A client that offers "download this view"
 			// reads it here rather than discovering the bound from a truncated file.
 			"max_export_rows": int64(view.MaxExportRows),
+			// How many entries a change of a board's level places in the structure write itself;
+			// above it the write answers 202 with the job (contract.md §4).
+			"max_relevel_sync": int64(work.MaxRelevelSync),
 		},
 		Features: map[string]bool{
 			// What is configured, not what is implemented. A client uses this to decide whether

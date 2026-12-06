@@ -108,7 +108,7 @@ func moduleSwitch(verb string, to openapi.ModuleSwitchSwitch) func(context.Conte
 }
 
 func moduleNames() string {
-	return "workflows, planning, knowledge, whiteboard, service_desk, assets, time, goals, agents"
+	return "workflows, planning, knowledge, posts, whiteboard, service_desk, assets, time, goals, insight, agents"
 }
 
 func moduleTable(list openapi.ModuleList) Table {
@@ -122,7 +122,15 @@ func moduleTable(list openapi.ModuleList) Table {
 		if state.LockedBy != nil {
 			locked = string(*state.LockedBy)
 		}
-		rows = append(rows, []string{strings.ToLower(string(state.Module)), on, string(state.Source), locked})
+		var inUse []string
+		if state.Options != nil {
+			for _, option := range *state.Options {
+				if option.On {
+					inUse = append(inUse, option.Option)
+				}
+			}
+		}
+		rows = append(rows, []string{strings.ToLower(string(state.Module)), on, string(state.Source), locked, strings.Join(inUse, ", ")})
 	}
-	return Table{Columns: []string{"module", "state", "decided by", "locked by"}, Rows: rows}
+	return Table{Columns: []string{"module", "state", "decided by", "locked by", "options"}, Rows: rows}
 }

@@ -7,6 +7,7 @@
   import type { Snippet } from 'svelte';
 
   import HelpTip from './HelpTip.svelte';
+  import VisuallyHidden from './VisuallyHidden.svelte';
 
   interface Props {
     title: string;
@@ -19,18 +20,26 @@
     /** More about it on demand, behind an ⓘ beside the heading (`HelpTip`): the why, not the how. */
     more?: string;
     acts?: Snippet;
+    /** Whether only assistive technology reads the name: where the page's title already says it. */
+    isTitleHidden?: boolean;
   }
 
-  const { title, level = 2, id, note, description, more, acts }: Props = $props();
+  const { title, level = 2, id, note, description, more, acts, isTitleHidden = false }: Props = $props();
 </script>
 
 <div class="region-head">
-  <div class="line">
-    <svelte:element this={`h${level}`} class="name" {id}>{title}</svelte:element>
-    {#if more}<HelpTip subject={title} text={more} />{/if}
-    {#if note}<span class="note">{note}</span>{/if}
-    {#if acts}<span class="acts">{@render acts()}</span>{/if}
-  </div>
+  {#if isTitleHidden}
+    <!-- The outline keeps its heading; a second visible one would repeat the page's title. -->
+    <VisuallyHidden as={`h${level}`} {id}>{title}</VisuallyHidden>
+  {/if}
+  {#if !isTitleHidden || more || note || acts}
+    <div class="line">
+      {#if !isTitleHidden}<svelte:element this={`h${level}`} class="name" {id}>{title}</svelte:element>{/if}
+      {#if more}<HelpTip subject={title} text={more} />{/if}
+      {#if note}<span class="note">{note}</span>{/if}
+      {#if acts}<span class="acts">{@render acts()}</span>{/if}
+    </div>
+  {/if}
   {#if description}<p class="description">{description}</p>{/if}
 </div>
 

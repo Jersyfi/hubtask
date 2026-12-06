@@ -174,3 +174,10 @@ func Detached(ctx context.Context, uow UnitOfWork) context.Context {
 	}
 	return ctx
 }
+
+// CompatibilityFloor answers whether the schema's compatibility floor has reached a migration: no
+// binary older than that migration still serves against the database. A write an older binary
+// cannot read right waits for it (the release gate, versioning-release.md §4).
+type CompatibilityFloor interface {
+	Reached(ctx context.Context, migration int64) (bool, error)
+}

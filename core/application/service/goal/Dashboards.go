@@ -11,6 +11,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/goal"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -24,6 +25,7 @@ const (
 	CreateDashboardName       = "CreateDashboard"
 	UpdateDashboardName       = "UpdateDashboard"
 	DeleteDashboardName       = "DeleteDashboard"
+	RestoreDashboardName      = "RestoreDashboard"
 	ReadDashboardFiguresName  = "ReadDashboardFigures"
 	DraftDashboardFiguresName = "DraftDashboardFigures"
 )
@@ -302,7 +304,7 @@ type ListDashboards struct{ Steward Steward }
 
 // Descriptor is the catalogue entry.
 func (h ListDashboards) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: ListDashboardsName, Permission: service.PermissionRead, ReadOnly: true,
 		Summary: "The dashboards the caller sees - their own, and the shared ones of the workspace and of the " +
 			"hubs they read -, by name, optionally of one hub.",
@@ -349,7 +351,7 @@ type ReadDashboard struct{ Steward Steward }
 
 // Descriptor is the catalogue entry.
 func (h ReadDashboard) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: ReadDashboardName, Permission: service.PermissionRead, ReadOnly: true,
 		Summary:     "One dashboard: its name, sharing and widgets as their queries. One the caller does not see answers not found.",
 		SideEffects: "None. Reads only.", TokenScope: containersRead,
@@ -375,7 +377,7 @@ type CreateDashboard struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h CreateDashboard) Descriptor() usecase.Descriptor {
 	input := append([]usecase.Field{{Name: "hub_id", Kind: usecase.KindID, Description: "The hub it belongs to; the workspace's without."}}, dashboardInput...)
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: CreateDashboardName, Permission: service.PermissionRead,
 		Summary: "Creates a dashboard at the workspace or in a hub, owned by the caller. A private one needs " +
 			"READ there, a shared one STRUCTURE, as a shared saved view does.",
@@ -426,7 +428,7 @@ func (h UpdateDashboard) Descriptor() usecase.Descriptor {
 		{Name: "dashboard_id", Kind: usecase.KindID, Required: true, Description: "The dashboard."},
 		{Name: "expected_version", Kind: usecase.KindAny, Required: true, CallerOnly: true, Description: "The version read."},
 	}, dashboardInput...)
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: UpdateDashboardName, Permission: service.PermissionRead,
 		Summary: "Replaces a dashboard's name, sharing and widgets, held to the version read. Its owner changes " +
 			"a private one with READ at its place; a shared one, or somebody else's, needs STRUCTURE there.",
@@ -479,16 +481,16 @@ func (h UpdateDashboard) Descriptor() usecase.Descriptor {
 	}, dashboardTarget)
 }
 
-// DeleteDashboard removes a dashboard held to the version read; the views it ran stay.
+// DeleteDashboard puts a dashboard in the trash held to the version read; the views it ran stay.
 type DeleteDashboard struct{ Steward Steward }
 
 // Descriptor is the catalogue entry.
 func (h DeleteDashboard) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: DeleteDashboardName, Permission: service.PermissionRead, Destructive: true,
-		Summary: "Deletes a dashboard, held to the version read; the saved views its widgets run stay. As " +
-			"changing it, its owner deletes a private one, STRUCTURE a shared one.",
-		SideEffects: "Deletes the dashboard and writes an audit entry.", TokenScope: containersWrite,
+		Summary: "Puts a dashboard in the trash, held to the version read; the saved views its widgets run " +
+			"stay. As changing it, its owner trashes a private one, STRUCTURE a shared one.",
+		SideEffects: "Trashes the dashboard and writes an audit entry.", TokenScope: containersWrite,
 		Input: []usecase.Field{
 			{Name: "dashboard_id", Kind: usecase.KindID, Required: true, Description: "The dashboard."},
 			{Name: "expected_version", Kind: usecase.KindAny, Required: true, CallerOnly: true, Description: "The version read."},
@@ -513,7 +515,7 @@ func (h DeleteDashboard) Descriptor() usecase.Descriptor {
 			}
 			now := s.Clock.Now()
 			if err := s.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-				if err := s.Store.DeleteDashboard(ctx, id, expected); err != nil {
+				if err := s.Store.TrashDashboard(ctx, id, expected, actor.AccountID, actor.Kind, now); err != nil {
 					return err
 				}
 				if err := s.changed(ctx, actor, DashboardEntity, id, current.HubID, nil); err != nil {
@@ -528,6 +530,84 @@ func (h DeleteDashboard) Descriptor() usecase.Descriptor {
 	}, dashboardTarget)
 }
 
+// RestoreDashboard brings a trashed dashboard back to who may change it.
+type RestoreDashboard struct{ Steward Steward }
+
+// Descriptor is the catalogue entry.
+func (h RestoreDashboard) Descriptor() usecase.Descriptor {
+	return descriptorInsight(usecase.Descriptor{
+		Name: RestoreDashboardName, Permission: service.PermissionRead, InTrash: true,
+		Summary: "Brings a dashboard back from the trash with its widgets and digests. As changing it, its " +
+			"owner restores a private one, STRUCTURE a shared one.",
+		SideEffects: "Restores the dashboard and writes an audit entry.", TokenScope: containersWrite,
+		Input: []usecase.Field{{Name: "dashboard_id", Kind: usecase.KindID, Required: true, Description: "The dashboard."}},
+		Audit: usecase.AuditDeclaration{Action: DashboardRestoredAction},
+		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
+			s := h.Steward
+			id, err := in.ID("dashboard_id")
+			if err != nil {
+				return nil, err
+			}
+			current, err := s.trashedDashboard(ctx, actor, id)
+			if err != nil {
+				return nil, err
+			}
+			if err := s.mayShape(ctx, actor, current, DashboardRestoredAction); err != nil {
+				return nil, err
+			}
+			now := s.Clock.Now()
+			restored := current
+			restored.Version = current.Version + 1
+			if err := s.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+				if err := s.Store.RestoreDashboard(ctx, id, now); err != nil {
+					if errors.Is(err, shared.ErrNotFound) {
+						return notFound("dashboards.not_found")
+					}
+					return err
+				}
+				if err := s.changed(ctx, actor, DashboardEntity, id, restored.HubID, DashboardOutput(restored)); err != nil {
+					return err
+				}
+				return s.record(ctx, actor, DashboardRestoredAction, dashboardTarget, id, now)
+			}); err != nil {
+				return nil, err
+			}
+			return DashboardOutput(restored), nil
+		}),
+	}, dashboardTarget)
+}
+
+// trashedDashboard reads a dashboard in the trash the reader would see outside it; any other is
+// not found.
+func (s Steward) trashedDashboard(ctx context.Context, actor appshared.ActorContext, id shared.ID) (domain.Dashboard, error) {
+	if err := person(actor); err != nil {
+		return domain.Dashboard{}, err
+	}
+	if err := actor.RequireScope(containersRead); err != nil {
+		return domain.Dashboard{}, err
+	}
+	var d domain.Dashboard
+	err := s.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		d, err = s.Store.TrashedDashboard(ctx, id)
+		return err
+	})
+	if errors.Is(err, shared.ErrNotFound) {
+		return domain.Dashboard{}, notFound("dashboards.not_found")
+	}
+	if err != nil {
+		return domain.Dashboard{}, err
+	}
+	seen, err := s.visible(ctx, actor, []domain.Dashboard{d})
+	if err != nil {
+		return domain.Dashboard{}, err
+	}
+	if !seen[0] {
+		return domain.Dashboard{}, notFound("dashboards.not_found")
+	}
+	return d, nil
+}
+
 // ReadDashboardFigures runs every widget for the reader: a view's or a document's summary through
 // the query's own use cases, goals through their progress. A widget the reader cannot run answers
 // its error code in place, and the others still draw - two readers of one shared dashboard see
@@ -536,7 +616,7 @@ type ReadDashboardFigures struct{ Steward Steward }
 
 // Descriptor is the catalogue entry.
 func (h ReadDashboardFigures) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: ReadDashboardFiguresName, Permission: service.PermissionRead, ReadOnly: true,
 		Summary: "Every widget's numbers for the caller, computed now: a VIEW or QUERY widget's rows exactly as " +
 			"POST /views/{viewId}:aggregate or POST /items:aggregate answers the caller, a GOALS widget's goals " +
@@ -567,7 +647,7 @@ type DraftDashboardFigures struct{ Steward Steward }
 func (h DraftDashboardFigures) Descriptor() usecase.Descriptor {
 	input := append([]usecase.Field{{Name: "dashboard_id", Kind: usecase.KindID, Required: true, Description: "The dashboard."}},
 		dashboardInput[3:]...)
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: DraftDashboardFiguresName, Permission: service.PermissionRead, ReadOnly: true,
 		Summary: "The numbers of widgets and a filter not saved yet, computed for the caller exactly as the saved " +
 			"ones are, with a save's checks; only on a dashboard the caller sees, and nothing is stored.",
@@ -600,8 +680,17 @@ func (s Steward) figures(ctx context.Context, actor appshared.ActorContext, d do
 	for _, w := range d.Widgets {
 		goals = append(goals, w.GoalIDs...)
 	}
-	var sight Sight
+	var (
+		sight    Sight
+		goalsOff string
+	)
 	if len(goals) > 0 {
+		var err error
+		if goalsOff, err = s.goalsOff(ctx, actor, d.HubID); err != nil {
+			return nil, err
+		}
+	}
+	if len(goals) > 0 && goalsOff == "" {
 		var err error
 		if sight, err = s.sight(ctx, actor, goals); err != nil {
 			return nil, err
@@ -630,6 +719,11 @@ func (s Steward) figures(ctx context.Context, actor appshared.ActorContext, d do
 		case domain.WidgetText:
 			out = usecase.Output{"data": []usecase.Output{}, "truncated": false}
 		case domain.WidgetGoals:
+			if goalsOff != "" {
+				row["error"] = goalsOff
+				widgets = append(widgets, row)
+				continue
+			}
 			data := []usecase.Output{}
 			for _, g := range w.GoalIDs {
 				if goal, ok := sight.Goals[g]; ok {
@@ -730,6 +824,15 @@ func nullable(text string) any {
 
 // refusedCode answers the code of a widget the reader cannot run, which draws in place; an error
 // that is not the reader's - unavailable, internal - fails the whole read.
+// goalsOff answers the code a goals widget carries where Goals is off at the dashboard's place,
+// empty where it is on.
+func (s Steward) goalsOff(ctx context.Context, actor appshared.ActorContext, hub shared.ID) (string, error) {
+	if s.Products == nil {
+		return module.OffCode, nil
+	}
+	return refusedCode(s.Products.RequireOption(ctx, actor, hub, "", module.OptionRef{Module: module.Goals}))
+}
+
 func refusedCode(err error) (string, error) {
 	if err == nil {
 		return "", nil

@@ -31,7 +31,7 @@ test('UC-WRK-36 check 1: the workspace level from the top, the foot pinned', asy
   const order = await heads(page);
   assert.deepEqual(order.map((each) => each.toLowerCase()), ['starred', 'products', 'hubs'], JSON.stringify(order));
   const productRows = await texts(side(page).locator('section').nth(1).getByRole('treeitem'));
-  assert.deepEqual(productRows, ['Plans', 'Pages', 'Whiteboards', 'Service desk', 'Inventory', 'Time', 'Goals', 'Agents']);
+  assert.deepEqual(productRows, ['Planning', 'Wiki', 'Whiteboards', 'Service desk', 'Assets', 'Time', 'Goals', 'Agents']);
   // 14 hubs: 12 shown, then *n more*.
   assert.equal(await side(page).locator('section').nth(2).getByRole('treeitem').count(), 12);
   await side(page).getByText('2 more hubs').waitFor();
@@ -196,7 +196,7 @@ test('UC-WRK-36 check 5: the contents mode is the person\'s, written to their pr
   const contents = side(page).getByRole('tree', { name: 'Contents of IT operations' });
   await contents.waitFor({ timeout: 10_000 });
   await side(page).getByRole('button', { name: 'Contents', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'A–Z' }).click();
+  await page.getByRole('menuitemradio', { name: 'A–Z' }).click();
   await page.waitForFunction(() => true);
   await contents.getByRole('treeitem', { name: 'Set up the VPN' }).waitFor({ timeout: 5_000 });
   assert.deepEqual(written.preferences.at(-1), { nav_contents_mode: 'NAME' });

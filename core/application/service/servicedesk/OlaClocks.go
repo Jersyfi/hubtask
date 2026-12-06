@@ -52,6 +52,8 @@ type OLAClocks struct {
 	Items        workrepo.Items
 	Timers       calendarservice.Clocks
 	IDs          clock.IDGenerator
+	// Options asks the desk's Promises at the entry's hub before a clock starts; nil starts none.
+	Options OptionsInUse
 }
 
 var _ eventbus.Subscriber = OLAClocks{}
@@ -178,7 +180,14 @@ func (s OLAClocks) arm(
 	if err != nil {
 		return err
 	}
-	for _, policy := range domain.OLAsFor(within, item.EntryType) {
+	olas := domain.OLAsFor(within, item.EntryType)
+	if len(olas) == 0 {
+		return nil
+	}
+	if inUse, err := promisesInUse(ctx, s.Containers, s.Options, item); err != nil || !inUse {
+		return err
+	}
+	for _, policy := range olas {
 		if slices.ContainsFunc(records, func(r domain.EntrySLA) bool { return r.PolicyKey == policy.Key }) {
 			continue
 		}
@@ -324,6 +333,9 @@ type OLAElapsed struct {
 	Items   workrepo.Items
 	Events  outbox.Events
 	IDs     clock.IDGenerator
+	// Containers and Options ask the desk's Promises at the entry's hub, as SLAElapsed does.
+	Containers workrepo.Containers
+	Options    OptionsInUse
 }
 
 var _ calendarservice.TimerElapsed = OLAElapsed{}
@@ -345,6 +357,16 @@ func (e OLAElapsed) Elapsed(ctx context.Context, _ appshared.ActorContext, timer
 		return nil
 	}
 	now := *timer.FiredAt
+	item, err := e.Items.Find(ctx, record.ItemID)
+	if errors.Is(err, shared.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if inUse, err := promisesInUse(ctx, e.Containers, e.Options, item); err != nil || !inUse {
+		return err
+	}
 	if warn {
 		if record.AtRiskAt != nil {
 			return nil
@@ -354,13 +376,6 @@ func (e OLAElapsed) Elapsed(ctx context.Context, _ appshared.ActorContext, timer
 		record = record.Follow(timer, now)
 	}
 	if err := e.Records.SaveOLA(ctx, record, now); err != nil {
-		return err
-	}
-	item, err := e.Items.Find(ctx, record.ItemID)
-	if errors.Is(err, shared.ErrNotFound) {
-		return nil
-	}
-	if err != nil {
 		return err
 	}
 	announce := event.NewItemSLABreached

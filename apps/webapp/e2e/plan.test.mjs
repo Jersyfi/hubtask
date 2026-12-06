@@ -14,8 +14,9 @@ import { join, dirname } from 'node:path';
 import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
-import { COLLECTION, MANIFEST, ITEMS, signedIn, stub } from './fixture.mjs';
+import { COLLECTION, ITEMS, MANIFEST, modulesAt, signedIn, stub } from './fixture.mjs';
 import { describedBy } from './several.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -57,20 +58,24 @@ const SCHEDULE = {
 const BASELINE = { id: '01a0e2e0-0000-7000-8000-0000000f1b01', plan_id: COLLECTION.id, name: 'Agreed 1 Oct', taken_at: '2026-10-01T09:00:00Z', taken_by: null, entry_count: 3 };
 
 /** The collection's plan, with every write recorded and answered with what it makes. */
-async function plan(browser, width = 1280, schedule = SCHEDULE, { extra = () => undefined, at = `/collections/${COLLECTION.id}/plan` } = {}) {
+async function plan(browser, width = 1280, schedule = SCHEDULE, { extra = () => undefined, at = `/collections/${COLLECTION.id}/plan`, optionsOn } = {}) {
   const written = [];
+  const read = [];
   const { page, failures, context, unstubbed } = await signedIn(browser, width, 900, { timezoneId: 'UTC' });
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace(/^.*\/api\/v1/, '');
     // The collection's Timeline draws the plan's schedule where its planning module is on (§6.3).
-    if (path === `/containers/${COLLECTION.id}/modules`) return route.fulfill({ json: { modules_on: ['PLANNING'] } });
+    if (path === `/containers/${COLLECTION.id}/modules`) {
+      return route.fulfill({ json: optionsOn ? { modules_on: ['PLANNING'], options_on: optionsOn } : modulesAt(['PLANNING']) });
+    }
     if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: ['PLANNING'] } });
     if (path === `/collections/${COLLECTION.id}/sprints`) return route.fulfill({ json: { data: [], runs_sprints: false } });
     const method = request.method();
     const body = request.postDataJSON();
     if (method !== 'GET') written.push({ method, path, body });
+    else read.push(path);
     const answer = extra(path, method);
     if (answer !== undefined) return route.fulfill({ json: answer });
     if (path === `/plans/${COLLECTION.id}/schedule`) return route.fulfill({ json: schedule });
@@ -106,9 +111,9 @@ async function plan(browser, width = 1280, schedule = SCHEDULE, { extra = () => 
   });
   await page.goto(`${served.origin}${at}`);
   await page.locator('.timeline .scroller').waitFor({ timeout: 15_000 });
-  await page.getByRole('group', { name: 'Zoom' }).getByRole('button', { name: 'Days' }).click();
+  await page.getByRole('radiogroup', { name: 'Zoom' }).getByRole('radio', { name: 'Days' }).click();
   await page.waitForTimeout(200);
-  return { page, failures, written, close: () => context.close(), unstubbed };
+  return { page, failures, written, read, close: () => context.close(), unstubbed };
 }
 
 /** A pointer press carried from one point to another, in steps, as a hand would. */
@@ -245,7 +250,7 @@ test('chromium: 1280 px — the table writes what the chart draws, from the keyb
   // An entry made manual: choosing writes nothing - a closed select changes on every arrow key
   // (SC 3.2.2) - and the apply beside it writes the mode.
   const scheduling = page.getByLabel(`Scheduling of ${FIRST.title}`);
-  await scheduling.selectOption('MANUAL');
+  await choose(scheduling, 'MANUAL');
   await page.waitForTimeout(300);
   assert.equal(written.some((each) => each.path.endsWith('/scheduling')), false, 'choosing a mode wrote it');
   await page.getByRole('button', { name: `Apply the scheduling of ${FIRST.title}` }).click();
@@ -271,8 +276,8 @@ test('chromium: 1280 px — a dependency is added and removed without a pointer 
   await page.locator('[data-add-dependency-open]').focus();
   await page.keyboard.press('Enter');
   const adding = page.locator('[data-add-dependency]');
-  await adding.getByLabel('Waiting entry').selectOption(THIRD.id);
-  await adding.getByLabel('Waits for').selectOption(FIRST.id);
+  await choose(adding.getByLabel('Waiting entry'), THIRD.id);
+  await choose(adding.getByLabel('Waits for'), FIRST.id);
   await adding.getByRole('radio', { name: 'Start to start' }).focus();
   await page.keyboard.press('Enter');
   await adding.getByLabel('Lag in working days').fill('2');
@@ -446,6 +451,15 @@ test('chromium: 1280 px — the plan fits, names its critical chain, trays the u
 
 // §7.5 on a phone, the chart first: each title stands above its bar as wide as the screen and
 // stays in view while the chart scrolls within itself; the bars start at the screen's start.
+test('chromium: 1280 px — a plan whose place uses no baselines, sprints or releases asks for none of them', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures, read, close } = await plan(browser, 1280, SCHEDULE, { optionsOn: ['planning.estimates'] });
+  t.after(close);
+  await rowOf(page, FIRST).waitFor({ timeout: 5_000 });
+  assert.deepEqual(read.filter((path) => /\/(baselines|tolerance|sprints|releases)$/.test(path)), [], 'an option that is off is asked and refused');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: 375 px — the chart takes the width and its titles stand above the bars', async (t) => {
   const browser = await sharedChromium(t);
   const { page, close } = await plan(browser, 375);
@@ -550,7 +564,7 @@ test('chromium: 1280 px — the plan\'s query line says the release by name over
   t.after(close);
 
   const chips = page.locator('[data-plan-query] [data-query-chips]');
-  await chips.getByText('plan.release: Spring', { exact: true }).waitFor({ timeout: 5_000 });
+  await chips.getByText('Release: Spring', { exact: true }).waitFor({ timeout: 5_000 });
   assert.doesNotMatch(await page.locator('[data-plan-query]').textContent(), new RegExp(SPRING, 'u'), 'a chip shows the release\'s id');
   const asked = written.filter((each) => each.path === '/items:query').map((each) => JSON.stringify(each.body));
   assert.ok(asked.some((body) => body.includes(SPRING)), `the read did not send the release's id: ${asked.join(' | ')}`);
@@ -559,9 +573,9 @@ test('chromium: 1280 px — the plan\'s query line says the release by name over
   // *Filter* opens the panel, which offers Release among the groupings, pressed.
   await page.locator('[data-plan-query]').getByRole('button', { name: 'Filter' }).click();
   const panel = page.locator('[data-plan-view-panel]');
-  assert.equal(await panel.locator('[data-plan-chip="group:release"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await panel.locator('[data-chip="group:release"]').getAttribute('aria-checked'), 'true');
   // Taking the chip away takes the condition out of the line.
-  await chips.getByRole('button', { name: 'Remove plan.release: Spring' }).click();
+  await chips.getByRole('button', { name: 'Remove Release: Spring' }).click();
   assert.equal(await page.locator('[data-plan-query] [data-query-chips]').count(), 0);
 
   assert.deepEqual(failures, []);

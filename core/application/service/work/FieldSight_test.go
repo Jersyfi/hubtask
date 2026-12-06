@@ -177,6 +177,33 @@ func TestAQueryOverAHiddenFieldIsRefusedToWhoeverMayNotSeeIt(t *testing.T) {
 	}
 }
 
+// UC-ID-27 check 3: a rollup over a hidden field is refused as a filter over it is - the sum over
+// one child is the child's value - and answered for the field's reader.
+func TestARollupOverAHiddenFieldIsRefusedToWhoeverMayNotSeeIt(t *testing.T) {
+	ctx := context.Background()
+	rollup, err := view.ParseRollups([]any{map[string]any{"function": "SUM", "field": "custom_fields.cost"}}, "/rollup")
+	if err != nil {
+		t.Fatalf("parsing the rollup: %v", err)
+	}
+	spec := view.Spec{Rollup: rollup}
+	collection := domain.Container{ID: collectionID, TenantID: tenantID}
+
+	member := QueryItems{Gate: EntryGate{Sight: sightFor(roleOf{role: identity.RoleMember}, repository.FieldHiding{Key: "cost"})},
+		UnitOfWork: &unitOfWork{}}
+	_, err = member.lens(ctx, itemActor(), collection, spec)
+	refusal := formRefusal(t, err, FieldReadRestrictedCode)
+	if refusal.Params["key"] != "cost" {
+		t.Fatalf("the refusal names %v", refusal.Params)
+	}
+
+	finance := QueryItems{Gate: EntryGate{Sight: sightFor(roleOf{custom: []string{"finance"},
+		permissions: []service.Permission{service.FieldRead("cost")}}, repository.FieldHiding{Key: "cost"})},
+		UnitOfWork: &unitOfWork{}}
+	if _, err := finance.lens(ctx, itemActor(), collection, spec); err != nil {
+		t.Fatalf("the field's reader was refused: %v", err)
+	}
+}
+
 // UC-ID-27 check 3: the entry's history names a hidden field's step without what it held.
 func TestTheHistoryLeavesOutAHiddenFieldsValues(t *testing.T) {
 	ctx := context.Background()

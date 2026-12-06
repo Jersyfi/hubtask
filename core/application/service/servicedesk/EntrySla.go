@@ -12,6 +12,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/servicedesk"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -107,6 +108,7 @@ func (h ReadEntrySla) Execute(ctx context.Context, actor appshared.ActorContext,
 func (h ReadEntrySla) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ReadEntrySLAName, Permission: service.PermissionRead,
+		Option: module.Promises,
 		Summary: "How an entry's SLA goals stand: per goal its policy, target in working seconds, whether it " +
 			"runs, stands still, was met or breached, when it falls due and when it was at risk - the " +
 			"requester's promise and, beside it, each assignee group's OLA.",
@@ -164,7 +166,9 @@ func (h ReportSla) Execute(ctx context.Context, actor appshared.ActorContext, fr
 // Descriptor is the catalogue entry.
 func (h ReportSla) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReportSLAName, Permission: service.PermissionStructure,
+		Name:              ReportSLAName,
+		Option:            module.Promises,
+		JudgedAtWorkspace: "a report over the workspace's requests, across hubs.", Permission: service.PermissionStructure,
 		Summary: "Counts the SLA goals armed in a period - at most a year - per policy, goal and standing: met, " +
 			"breached, running, standing still; the OLAs' beside the requester's. Names no entry.",
 		SideEffects: "None. Reads only.",

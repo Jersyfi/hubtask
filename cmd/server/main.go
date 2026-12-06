@@ -59,6 +59,7 @@ import (
 	jobservice "github.com/Jersyfi/hubtask/core/application/service/job"
 	jumbleservice "github.com/Jersyfi/hubtask/core/application/service/jumble"
 	knowledgeservice "github.com/Jersyfi/hubtask/core/application/service/knowledge"
+	levelservice "github.com/Jersyfi/hubtask/core/application/service/level"
 	"github.com/Jersyfi/hubtask/core/application/service/lifecycle"
 	mailservice "github.com/Jersyfi/hubtask/core/application/service/mail"
 	mediaservice "github.com/Jersyfi/hubtask/core/application/service/media"
@@ -89,6 +90,7 @@ import (
 	importdomain "github.com/Jersyfi/hubtask/core/domain/model/importer"
 	integrationmodel "github.com/Jersyfi/hubtask/core/domain/model/integration"
 	knowledgedomain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
+	moduledomain "github.com/Jersyfi/hubtask/core/domain/model/module"
 	realtimedomain "github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	servicedeskdomain "github.com/Jersyfi/hubtask/core/domain/model/servicedesk"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -830,6 +832,7 @@ func run() error {
 	structures := work.StructureResolver{
 		Containers: containers, Structures: postgres.NewStructureRepository(), Profiles: profiles,
 		Presets: presets, Installation: installationPresets,
+		Levels: postgres.NewLevelRepository(), Settings: postgres.SettingRepository{},
 	}
 	starter := work.Starter{
 		Starts: postgres.NewStarterRepository(), Permits: authorizer, Authorizer: authorizer,
@@ -866,9 +869,15 @@ func run() error {
 	// What a reader may not see of an entry's fields (UC-ID-27 check 3): every read and every
 	// answer, the change stream included, narrows through it.
 	fieldSight := work.FieldSight{Hidings: customFields, Containers: containers, Roles: authorizer, Compiler: celexpression.New()}
+	// The release gate of the levels (data.md §7) is the migration that brought them, read from
+	// the embedded files once; an entry's own level waits for it as a level and a ladder do.
+	levelsMigration, err := dbfiles.LevelsMigration()
+	if err != nil {
+		return err
+	}
 	entryGate := work.EntryGate{Structure: structures, Types: items, EntryTypes: entryTypes, Forms: work.FormGate{
 		Types: entryTypes, Fields: customFields, Compiler: celexpression.New(), Roles: authorizer,
-	}, Sight: fieldSight}
+	}, Sight: fieldSight, Release: work.LadderGate{Floor: schemaLedger, GateMigration: levelsMigration}}
 	// The bookmark shelf: stored queries, interpreted by nobody on this side of a client.
 	savedViews := postgres.NewSavedViewRepository()
 	// The subscriptions over those bookmarks. Its own hasher, derived from the
@@ -1002,6 +1011,17 @@ func run() error {
 	// value rather than two fields per writer, so that what the history says about a change cannot
 	// depend on which use case made it (work.ActivityJournal).
 	journal := work.ActivityJournal{Entries: history, IDs: ids}
+	// The parent in another place and progress, per reader (UC-WRK-48).
+	partsReading := work.PartsReading{
+		Items: items, Parts: items, Batch: items, Containers: containers, Anchored: authorizer, Reader: authorizer,
+		Figures: items, Gate: entryGate, UnitOfWork: unitOfWork,
+	}
+	partOfWriter := work.PartOfWriter{
+		Items: items, Parts: items, Containers: containers, Profiles: profiles, Gate: entryGate,
+		Authorizer: authorizer, Permits: authorizer, Reading: partsReading, Events: outbox,
+		Changes: changes, Audit: auditSink, Activity: journal, UnitOfWork: unitOfWork,
+		Clock: clockadapter.System{}, IDs: ids, HLC: hybrid,
+	}
 
 	// Both directions of completion share one dependency set. The two operations are the same walk in
 	// opposite directions, and wiring them separately would be two places to get one of eleven fields
@@ -1011,8 +1031,11 @@ func run() error {
 	workflows := postgres.NewWorkflowRepository()
 	workflowGate := work.WorkflowGate{Workflows: workflows, Compiler: celexpression.New(), Roles: authorizer, Groups: groups}
 	// One reading of a board for every door that moves a column, a completion or a status
-	// (domain-model.md §3.5a).
-	boards := work.Boards{Buckets: buckets, Statuses: postgres.NewBucketStatusRepository()}
+	// (domain-model.md §3.5a), on the level the collection's ladder puts in the columns.
+	boards := work.Boards{
+		Buckets: buckets, Statuses: postgres.NewBucketStatusRepository(),
+		Containers: containers, Ladders: work.Ladders{Profiles: profiles, Structure: structures},
+	}
 	completion := work.CompletionWriter{
 		Workflow: workflowGate,
 		Boards:   boards,
@@ -1036,6 +1059,7 @@ func run() error {
 	flowGate := work.FlowGate{Buckets: buckets, Fields: customFields}
 	placement := work.PlacementWriter{
 		Gate:       entryGate,
+		Levels:     items,
 		Flow:       flowGate,
 		Workflow:   workflowGate,
 		Statuses:   work.StatusMover{Workflows: workflows, Activity: journal, Changes: changes, HLC: hybrid, Boards: boards},
@@ -1054,6 +1078,9 @@ func run() error {
 		Restrictions: privacyStore,
 		Events:       outbox, Audit: auditSink, Clock: clockadapter.System{}, IDs: ids,
 		TombstoneWindow: cfg.Retention.TombstoneWindow, BatchSize: cfg.Retention.BatchSize,
+		PartsCleared: lifecycle.PartsCleared{
+			Parts: trash, Items: items, History: history, Changes: changes, HLC: hybrid,
+		},
 	}
 
 	// The rule model of data-retention.md §2. One set for the three use cases, so that the
@@ -1111,6 +1138,19 @@ func run() error {
 		},
 	}
 
+	// A structure write that moves a board's level places its entries, inline up to
+	// limits.max_relevel_sync, above by a job (contract.md §4).
+	boardPlacement := work.BoardPlacement{
+		Boards: boards, Structure: structures, Items: items, Events: outbox, Changes: changes,
+		HLC: hybrid, IDs: ids, Jobs: jobs,
+	}
+	// A structure write whose ladder leaves a level out hides its entries or moves them to the level
+	// named (L-8), inline up to limits.max_relevel_sync, above by a job.
+	applyLadderChange := work.ApplyLadderChange{
+		Ladders: work.Ladders{Profiles: profiles, Structure: structures}, Levels: items, Items: items,
+		Events: outbox, Changes: changes, HLC: hybrid, IDs: ids, Activity: journal, Jobs: jobs,
+		Placement: boardPlacement,
+	}
 	// Every verb that changes an existing column shares one dependency set: they read the same
 	// bucket, ask the same permission question of the same collection, and owe the same four writes
 	// (work.BucketWriter).
@@ -1955,6 +1995,7 @@ func run() error {
 		Journal:  postgres.NewInstanceJournal(cursors),
 		Accounts: accounts, Redemption: signInStore, Grants: grants,
 		Containers: containers, Buckets: buckets, Labels: labels, Structure: structures,
+		Notes:  postgres.NewPageRepository(),
 		Events: outbox, Changes: changes, Audit: auditSink, Renderer: renderer,
 		Domains: domains, Text: forms,
 		UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, HLC: hybrid,
@@ -2017,6 +2058,13 @@ func run() error {
 		Hold:   postgres.NewConfigRepository(),
 		// A switch reaches the other devices as a change record (offline-sync.md §3.1).
 		Changes: changes, HLC: hybrid,
+		Hubs: postgres.SettingRepository{},
+		// Drafts leaves a hub only once no draft waits there.
+		Drafts: postgres.NewPageDraftRepository(),
+		// ModuleState.bundle reads the template that switched a product on from its applied record.
+		Bundles: configservice.TakenTemplates{Store: postgres.NewConfigRepository()},
+		// A collection leaves out Types and forms beside the desk unless a type reaches its portal.
+		PortalTypes: servicedeskservice.PortalOffer{EntryTypes: entryTypes, Gate: entryGate},
 	}
 	// A change of the workspace's name or look reaches the other devices as the same record
 	// (ADR-0112).
@@ -2036,6 +2084,8 @@ func run() error {
 		// A Hubtask template's names in the applying account's language, else the workspace's
 		// (user-experience.md §4, i18n-l10n.md §2).
 		Words: renderer, Workspaces: postgres.NewWorkspaceSettingsRepository(),
+		// A reworked shipped template waits for the release gate (data.md §7).
+		Floor: schemaLedger,
 	}
 	// The first start keeps the configuration as it left it as a version (configuration.md §5).
 	starterKept := starter
@@ -2044,8 +2094,17 @@ func run() error {
 	entryTypeRegistry := workflowservice.Registry{
 		Types: entryTypes, Authorizer: authorizer, Changes: changes, Audit: auditSink,
 		UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, HLC: hybrid, Text: forms,
-		Hubs: containers, Visibility: authorizer,
+		Hubs: containers, Visibility: authorizer, Levels: postgres.NewLevelRepository(),
 	}
+	// The workspace's levels (UC-WRK-47), shared by their use cases.
+	levelRegistry := levelservice.Registry{
+		Levels: postgres.NewLevelRepository(), Authorizer: authorizer, Visibility: authorizer, Hubs: containers,
+		Changes: changes, Audit: auditSink, UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids,
+		HLC: hybrid, Text: forms, Floor: schemaLedger, GateMigration: levelsMigration, Options: modules,
+		Settings: postgres.SettingRepository{},
+	}
+	// A structure write's ladder: Own levels and the release gate, as for the levels themselves.
+	ladderGate := work.LadderGate{Options: modules, Floor: schemaLedger, GateMigration: levelsMigration}
 	// The workflows' designer, publish and scheme (UC-FLW-02, UC-FLW-04 check 5, UC-FLW-05).
 	workflowDesk := workflowservice.Desk{
 		Workflows: workflows, Containers: containers, Items: items,
@@ -2053,7 +2112,7 @@ func run() error {
 		Gate:  workflowGate, Compiler: celexpression.New(), Authorizer: authorizer, Changes: changes,
 		Audit: auditSink, UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, HLC: hybrid, Text: forms,
 		Roles: customRoles.Store, Groups: groups, Visibility: authorizer,
-		Boards: work.SchemeBoards{Columns: bucketWriter, Types: entryTypes},
+		Boards: work.SchemeBoards{Columns: bucketWriter, Types: entryTypes}, Options: modules,
 	}
 	linkTypeRegistry := work.LinkTypeRegistry{
 		Types: postgres.NewLinkTypeRepository(), Authorizer: authorizer, Audit: auditSink,
@@ -2068,7 +2127,7 @@ func run() error {
 		Permits: authorizer, Events: outbox, Audit: auditSink, UnitOfWork: unitOfWork,
 		Clock: clockadapter.System{}, IDs: ids, Changes: changes, HLC: hybrid, Activity: journal,
 	}
-	// The knowledge module's pages (M3): a hub's space, judged at the hub.
+	// The Knowledge context's pages (M3): a hub's notes, judged at the hub.
 	// A verified page's review clock (UC-DOC-12 check 4): a durable timer, its firing told to the
 	// page's owner by the timer pass below.
 	reviewClocks := calendarservice.Clocks{
@@ -2092,6 +2151,10 @@ func run() error {
 		// A page published to a service's portal (UC-DOC-13).
 		Articles: postgres.NewPageArticleRepository(),
 		Variants: postgres.PageLanguageVariantRepository{},
+		// A template's page keeps its mark where it moves (configuration.md §6).
+		Marks: postgres.TemplatePageRepository{},
+		// A portal reads a variant only where the page's hub uses Translations.
+		Options: modules,
 		// A page's pictures and files (UC-DOC-14).
 		Media: mediaObjects,
 		// A space's drafts until they are published (UC-DOC-15).
@@ -2120,6 +2183,10 @@ func run() error {
 		Changes: changes, HLC: hybrid,
 		// The people a comment names who read the board are told (UC-CNV-09).
 		People: authorizer,
+		// A copy's target hub, which the gate does not read from the input, is judged here.
+		Products: modules,
+		// Whom a move to another hub's preview asks whether they read the board there.
+		Reaching: postgres.NewPostRepository(),
 		Mentions: notification.RecordWhiteboardMention{
 			Notifications: notifications, Accounts: accounts, Preferences: notificationPreferences,
 			Jobs: jobs, IDs: ids, Signals: metrics,
@@ -2142,7 +2209,8 @@ func run() error {
 		Organisations: serviceDeskStore.Organisations(),
 		HubCalendars:  serviceDeskStore.HubCalendars(), Containers: containers, Authorizer: authorizer, Audit: auditSink,
 		UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, Text: forms, Visibility: authorizer, Domains: domains,
-		Rules: automationservice.RulesNaming{Rules: postgres.NewAutomationRuleRepository(cursors)},
+		Rules:   automationservice.RulesNaming{Rules: postgres.NewAutomationRuleRepository(cursors)},
+		Options: modules,
 	}
 	// The requester portal (UC-SVC-05): it raises and answers through the entry use cases in the
 	// registry, on the PORTAL door.
@@ -2152,7 +2220,7 @@ func run() error {
 		Entries: portalEntries, Items: items, Containers: containers, Comments: postgres.NewCommentRepository(cursors),
 		EntryTypes: entryTypes, Fields: customFields, Gate: entryGate, Desk: serviceDesk, Accounts: accounts,
 		Logos: postgres.DeskLogoRepository{}, Links: entryLinks, Permits: authorizer, Forms: publicFormLinks,
-		Workflow: workflowGate, Paces: serviceDeskStore.Paces(),
+		Workflow: workflowGate, Paces: serviceDeskStore.Paces(), Options: modules,
 	}
 	// A collection's public form (UC-SVC-13): requests raised without signing in, filed as the
 	// link's maker; the proof of work is signed under its own purpose label.
@@ -2189,12 +2257,14 @@ func run() error {
 	// entries; an accepted move goes through UpdateWorkItem in the registry.
 	planMoves := &deferredCatalogue{}
 	planningStore := postgres.NewPlanningRepository()
+	// `expand=estimate` (#s6): an entry's estimate where its hub uses Estimates.
+	partsReading.Estimates = work.EstimateReading{Estimates: planningStore.Sprints(), Options: modules, Containers: containers, UnitOfWork: unitOfWork}
 	planner := planningservice.Planner{
-		Plans: planningStore, Baselines: planningStore.Baselines(), Sprints: planningStore.Sprints(), Releases: planningStore.Releases(), Settings: postgres.SettingRepository{}, Items: items, Containers: containers,
+		Plans: planningStore, Baselines: planningStore.Baselines(), Sprints: planningStore.Sprints(), Releases: planningStore.Releases(), Settings: postgres.SettingRepository{}, Items: items, Containers: containers, Options: modules,
 		LinkTypes: linkTypeRegistry.Types, Links: entryLinks, References: entryLinks, Workflows: workflows,
 		Calendars: servicedeskservice.WithInstallation{Calendars: serviceDeskStore.Calendars(), Installation: installationCalendars},
 		Templates: configservice.TakenTemplates{Store: postgres.NewConfigRepository()},
-		Catalogue: planMoves, Authorizer: authorizer, Reader: authorizer,
+		Catalogue: planMoves, Authorizer: authorizer, Reader: authorizer, Boards: boards, Heads: partsReading,
 		Audit: auditSink, UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, Text: forms,
 		Changes: changes, HLC: hybrid,
 		Exceptions: notification.RecordPlanException{
@@ -2220,19 +2290,30 @@ func run() error {
 	queryGroups := identity.GroupPeople{Members: authorizer, Groups: postgres.GroupPeopleRepository{}, UnitOfWork: unitOfWork}
 	queryTime := timeservice.TimeReach{Keeper: keeper, Modules: modules}
 	queryCritical := planningservice.CriticalEntries{Planner: planner}
+	queryLevels := postgres.NewLevelRepository()
+	queryGoalPlaces := postgres.NewGoalRepository()
+	// due_bucket's week ends by the hub's SLA calendar, else the workspace's.
+	queryWeeks := servicedeskservice.WeekCalendars{
+		Policies: serviceDeskStore.Policies(), Calendars: serviceDeskStore.Calendars(),
+		HubCalendars: serviceDeskStore.HubCalendars(),
+	}
+	// A drop on a group hands its write to the entry's own operation in the registry (D-15).
+	groupDrops := &deferredCatalogue{}
 	// The goals and insight module (M8): every number it shows is POST /items:aggregate's or a
 	// saved view's summary, run as the reader.
 	goalSummaries := work.AggregateItems{
 		Query: work.QueryItems{
-			Groups: queryGroups, Time: queryTime, Critical: queryCritical,
+			Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels, Weeks: queryWeeks,
+			Collections: containers, Reader: authorizer, Parts: partsReading, GoalPlaces: queryGoalPlaces, GoalsInUse: modules,
 			Gate:  entryGate,
 			Items: items, Containers: containers, Fields: customFields,
 			Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 		},
 		Aggregates: items, Collections: containers, Reader: authorizer,
 		Shared: postgres.NewMembershipRepository(), Workflows: workflows, Time: timeservice.TimeReach{Keeper: keeper, Modules: modules},
-		Pages: knowledgeservice.PageReach{Space: pageSpace, Modules: modules},
+		Pages: knowledgeservice.PageReach{Space: pageSpace},
 	}
+	moduleGate := settingservice.ModuleGate{Modules: modules, Items: items, Objects: moduleObjects(items), Trashed: trashedObjects()}
 	steward := goalservice.Steward{
 		Store: postgres.NewGoalRepository(), References: entryLinks, Containers: containers, Workflows: workflows,
 		Summaries: goalSummaries.Descriptor().Handler,
@@ -2241,13 +2322,15 @@ func run() error {
 			Views: savedViews, Containers: containers, Permits: authorizer, UnitOfWork: unitOfWork,
 			Aggregate: goalSummaries,
 		}.Descriptor().Handler,
-		Budgets:    timeservice.ReadBudget{Keeper: keeper}.Descriptor().Handler,
+		Budgets:    portfolioBudgets(moduleGate, timeservice.ReadBudget{Keeper: keeper}.Descriptor()),
 		Schedules:  planningservice.ReadPlanSchedule{Planner: planner}.Descriptor().Handler,
+		Heads:      partsReading,
 		Authorizer: authorizer, Reader: authorizer, Audit: auditSink, UnitOfWork: unitOfWork,
 		Clock: clockadapter.System{}, IDs: ids, Text: forms, Jobs: jobs, Changes: changes, HLC: hybrid,
 		// A dashboard shared with groups reaches their members only.
 		Groups: postgres.NewSnapshotRepository(),
 		// A portfolio roadmap's public link (UC-GOL-03 check 15), a page link's way.
+		Products: modules,
 		Public: goalservice.RoadmapLinking{
 			Links:    postgres.NewPortfolioPublicLinkRepository(security.NewRoadmapLinkHasher(cfg.SecretKey)),
 			Settings: postgres.SettingRepository{}, Entropy: clockadapter.CryptoRandom{},
@@ -2282,7 +2365,7 @@ func run() error {
 		Preferences: notificationPreferences, Jobs: jobs, Clock: clockadapter.System{}, IDs: ids,
 	}
 	connectors := cmdbservice.Connectors{
-		Inventory: inventory, Store: postgres.NewCmdbConnectorRepository(),
+		Inventory: inventory, Store: postgres.NewCmdbConnectorRepository(), Options: modules,
 		Pullers: connectoradapter.Pullers{
 			Client: outboundClient.WithTracer(tracing.Tracer("connector")),
 			Breakers: &connectoradapter.BreakerPool{New: func(string) connectoradapter.Breaker {
@@ -2320,7 +2403,8 @@ func run() error {
 			Export: work.ExportView{
 				Views: savedViews, Containers: containers, Permits: authorizer,
 				Query: work.QueryItems{
-					Groups: queryGroups, Time: queryTime, Critical: queryCritical,
+					Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels, Weeks: queryWeeks,
+					Collections: containers, Reader: authorizer, Parts: partsReading, GoalPlaces: queryGoalPlaces, GoalsInUse: modules,
 					Gate:  entryGate,
 					Items: items, ItemLabels: itemLabels, Containers: containers, Fields: customFields,
 					Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
@@ -2384,6 +2468,8 @@ func run() error {
 		Sources: integrationservice.ReadAiSource{Writer: aiSourceWriter}.Descriptor().Handler,
 		Audit:   auditSink, UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, Text: forms,
 		Queue: jobs, Changes: changes, HLC: hybrid, Settings: postgres.SettingRepository{},
+		// Every act approved is read where the act's input places it, as the module gate reads it.
+		Products: moduleGate,
 		// An act run with its owner told tells them, once an hour (NOTIFY).
 		Notices: notification.RecordAgentNotice{
 			Notifications: notifications, Accounts: accounts, Preferences: notificationPreferences,
@@ -2518,7 +2604,7 @@ func run() error {
 	useCases, err := usecase.NewRegistry(
 		// Every act of a registered agent passes its governance first (UC-AGT-02).
 		agentservice.Gate{Desk: agentDesk}.Wrap(
-			settingservice.ModuleGate{Modules: modules, Items: items, Objects: moduleObjects()}.Wrap(entitlementGate.Wrap(observer.Registry()))),
+			moduleGate.Wrap(entitlementGate.Wrap(observer.Registry()))),
 		agentservice.RegisterAgentModel{Desk: agentDesk}.Descriptor(),
 		agentservice.ListAgentModels{Desk: agentDesk}.Descriptor(),
 		agentservice.ChangeAgentModel{Desk: agentDesk}.Descriptor(),
@@ -2548,6 +2634,8 @@ func run() error {
 		agentservice.StartAgentJob{Desk: agentDesk}.Descriptor(),
 		agentservice.ListAgentJobs{Desk: agentDesk}.Descriptor(),
 		knowledgeservice.CreatePage{Space: pageSpace}.Descriptor(),
+		knowledgeservice.MakeEntryFromNote{Space: pageSpace, Catalogue: ruleCatalogue}.Descriptor(),
+		knowledgeservice.WriteNoteAboutEntry{Space: pageSpace, Catalogue: ruleCatalogue}.Descriptor(),
 		knowledgeservice.CopyPage{Space: pageSpace}.Descriptor(),
 		knowledgeservice.PublishPage{Space: pageSpace}.Descriptor(),
 		knowledgeservice.DiscardPageDraft{Space: pageSpace}.Descriptor(),
@@ -2560,6 +2648,8 @@ func run() error {
 		knowledgeservice.ListPages{Space: pageSpace}.Descriptor(),
 		knowledgeservice.UpdatePage{Space: pageSpace}.Descriptor(),
 		knowledgeservice.MovePage{Space: pageSpace}.Descriptor(),
+		knowledgeservice.MovePageToHub{Space: pageSpace}.Descriptor(),
+		knowledgeservice.PreviewPageMoveToHub{Space: pageSpace}.Descriptor(),
 		knowledgeservice.TrashPage{Space: pageSpace}.Descriptor(),
 		knowledgeservice.RestorePage{Space: pageSpace}.Descriptor(),
 		knowledgeservice.ListTrashedPages{Space: pageSpace}.Descriptor(),
@@ -2591,6 +2681,7 @@ func run() error {
 		knowledgeservice.ListUnreadPosts{Space: pageSpace}.Descriptor(),
 		knowledgeservice.CreatePost{Space: pageSpace}.Descriptor(),
 		knowledgeservice.ReadPost{Space: pageSpace}.Descriptor(),
+		knowledgeservice.ListPostHistory{Space: pageSpace, History: auditservice.ObjectHistory{Trail: auditTrail}}.Descriptor(),
 		knowledgeservice.SetPostSettings{Space: pageSpace}.Descriptor(),
 		knowledgeservice.PublishPost{Space: pageSpace}.Descriptor(),
 		knowledgeservice.MarkPostSeen{Space: pageSpace}.Descriptor(),
@@ -2623,6 +2714,9 @@ func run() error {
 		whiteboardservice.UpdateWhiteboard{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.TrashWhiteboard{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.RestoreWhiteboard{Studio: boardStudio}.Descriptor(),
+		whiteboardservice.CopyWhiteboard{Studio: boardStudio}.Descriptor(),
+		whiteboardservice.MoveWhiteboardToHub{Studio: boardStudio}.Descriptor(),
+		whiteboardservice.PreviewWhiteboardMoveToHub{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.ExportWhiteboard{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.ListWhiteboardVersions{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.ReadWhiteboardVersion{Studio: boardStudio}.Descriptor(),
@@ -2640,7 +2734,8 @@ func run() error {
 		servicedeskservice.ListHubQueues{
 			Desk: serviceDesk, Views: savedViews, EntryTypes: entryTypes, Gate: entryGate,
 			Query: work.QueryItems{
-				Groups: queryGroups, Time: queryTime, Critical: queryCritical,
+				Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels, Weeks: queryWeeks,
+				Collections: containers, Reader: authorizer, Parts: partsReading, GoalPlaces: queryGoalPlaces, GoalsInUse: modules,
 				Gate: entryGate, Items: items, Containers: containers, Fields: customFields, Counter: items,
 				Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 			},
@@ -2699,12 +2794,14 @@ func run() error {
 		planningservice.SetPlanTolerance{Planner: planner}.Descriptor(),
 		planningservice.ReadWorkspaceTolerance{Planner: planner}.Descriptor(),
 		planningservice.SetWorkspaceTolerance{Planner: planner}.Descriptor(),
-		planningservice.ImportPlan{Planner: planner}.Descriptor(),
+		planningservice.ImportPlan{Planner: planner, Ladders: work.Ladders{Profiles: profiles, Structure: structures}}.Descriptor(),
 		planningservice.CreateRelease{Planner: planner}.Descriptor(),
 		planningservice.UpdateRelease{Planner: planner}.Descriptor(),
 		planningservice.ListReleases{Planner: planner}.Descriptor(),
 		planningservice.ReadRelease{Planner: planner}.Descriptor(),
 		planningservice.DeleteRelease{Planner: planner}.Descriptor(),
+		planningservice.RestoreRelease{Planner: planner}.Descriptor(),
+		planningservice.ListReleaseHistory{Planner: planner, History: auditservice.ObjectHistory{Trail: auditTrail}}.Descriptor(),
 		planningservice.AddReleaseEntries{Planner: planner}.Descriptor(),
 		planningservice.RemoveReleaseEntries{Planner: planner}.Descriptor(),
 		planningservice.PublishRelease{Planner: planner}.Descriptor(),
@@ -2713,6 +2810,8 @@ func run() error {
 		planningservice.ListSprints{Planner: planner}.Descriptor(),
 		planningservice.ReadSprint{Planner: planner}.Descriptor(),
 		planningservice.DeleteSprint{Planner: planner}.Descriptor(),
+		planningservice.RestoreSprint{Planner: planner}.Descriptor(),
+		planningservice.ListSprintHistory{Planner: planner, History: auditservice.ObjectHistory{Trail: auditTrail}}.Descriptor(),
 		planningservice.AddSprintEntries{Planner: planner}.Descriptor(),
 		planningservice.RemoveSprintEntries{Planner: planner}.Descriptor(),
 		planningservice.StartSprint{Planner: planner}.Descriptor(),
@@ -2725,6 +2824,8 @@ func run() error {
 		timeservice.LogTime{Keeper: keeper}.Descriptor(),
 		timeservice.UpdateTimeRecord{Keeper: keeper}.Descriptor(),
 		timeservice.DeleteTimeRecord{Keeper: keeper}.Descriptor(),
+		timeservice.RestoreTimeRecord{Keeper: keeper}.Descriptor(),
+		timeservice.ListTimeRecordHistory{Keeper: keeper, History: auditservice.ObjectHistory{Trail: auditTrail}}.Descriptor(),
 		timeservice.CorrectTimeRecord{Keeper: keeper}.Descriptor(),
 		timeservice.ListTimeRecords{Keeper: keeper}.Descriptor(),
 		timeservice.StartTimer{Keeper: keeper}.Descriptor(),
@@ -2768,8 +2869,11 @@ func run() error {
 		goalservice.ListGoals{Steward: steward}.Descriptor(),
 		goalservice.ReadGoal{Steward: steward}.Descriptor(),
 		goalservice.CreateGoal{Steward: steward}.Descriptor(),
+		goalservice.CopyGoal{Steward: steward}.Descriptor(),
 		goalservice.UpdateGoal{Steward: steward}.Descriptor(),
 		goalservice.DeleteGoal{Steward: steward}.Descriptor(),
+		goalservice.RestoreGoal{Steward: steward}.Descriptor(),
+		goalservice.ListGoalHistory{Steward: steward, History: auditservice.ObjectHistory{Trail: auditTrail}}.Descriptor(),
 		goalservice.LinkGoalEntries{Steward: steward}.Descriptor(),
 		goalservice.UnlinkGoalEntry{Steward: steward}.Descriptor(),
 		goalservice.CheckInGoal{Steward: steward}.Descriptor(),
@@ -2793,6 +2897,8 @@ func run() error {
 		goalservice.CreateDashboard{Steward: steward}.Descriptor(),
 		goalservice.UpdateDashboard{Steward: steward}.Descriptor(),
 		goalservice.DeleteDashboard{Steward: steward}.Descriptor(),
+		goalservice.RestoreDashboard{Steward: steward}.Descriptor(),
+		goalservice.ListDashboardHistory{Steward: steward, History: auditservice.ObjectHistory{Trail: auditTrail}}.Descriptor(),
 		goalservice.ReadDashboardFigures{Steward: steward}.Descriptor(),
 		goalservice.DraftDashboardFigures{Steward: steward}.Descriptor(),
 		goalservice.ReadDashboardDigest{Steward: steward}.Descriptor(),
@@ -2805,8 +2911,10 @@ func run() error {
 		cmdbservice.ListCiSources{Inventory: inventory}.Descriptor(),
 		cmdbservice.DefineCiSource{Inventory: inventory}.Descriptor(),
 		cmdbservice.ListCis{Inventory: inventory}.Descriptor(),
+		cmdbservice.ExportCis{Inventory: inventory}.Descriptor(),
 		cmdbservice.ReadCi{Inventory: inventory}.Descriptor(),
 		cmdbservice.CreateCi{Inventory: inventory}.Descriptor(),
+		cmdbservice.CopyCi{Inventory: inventory}.Descriptor(),
 		cmdbservice.UpdateCi{Inventory: inventory}.Descriptor(),
 		cmdbservice.SetCiCompliance{Inventory: inventory}.Descriptor(),
 		cmdbservice.RelateCis{Inventory: inventory}.Descriptor(),
@@ -2921,6 +3029,12 @@ func run() error {
 		settingservice.ListModules{Modules: modules}.Descriptor(),
 		settingservice.ListContainerModules{Modules: modules}.Descriptor(),
 		settingservice.SetModule{Modules: modules}.Descriptor(),
+		settingservice.ListModuleOptions{Modules: modules}.Descriptor(),
+		settingservice.SetModuleOption{Modules: modules}.Descriptor(),
+		settingservice.SetModuleStandardSet{Modules: modules}.Descriptor(),
+		settingservice.PreviewModuleOptionReach{
+			Modules: modules, People: postgres.NewMembershipRepository(), Objects: postgres.OptionReachRepository{},
+		}.Descriptor(),
 		settingservice.PreviewModuleReach{
 			Modules: modules, People: postgres.NewMembershipRepository(),
 			Rules: postgres.NewAutomationRuleRepository(cursors), Actions: ruleCatalogue,
@@ -2957,6 +3071,11 @@ func run() error {
 		configservice.ListConfigDrafts{Desk: configDesk}.Descriptor(),
 		configservice.SaveConfigDraft{Desk: configDesk}.Descriptor(),
 		configservice.DiscardConfigDraft{Desk: configDesk}.Descriptor(),
+		levelservice.ListLevels{Registry: levelRegistry}.Descriptor(),
+		levelservice.CreateLevel{Registry: levelRegistry}.Descriptor(),
+		levelservice.ChangeLevel{Registry: levelRegistry}.Descriptor(),
+		levelservice.DeleteLevel{Registry: levelRegistry}.Descriptor(),
+		levelservice.PreviewLevelChange{Registry: levelRegistry}.Descriptor(),
 		workflowservice.ListEntryTypes{Registry: entryTypeRegistry}.Descriptor(),
 		workflowservice.CreateEntryType{Registry: entryTypeRegistry}.Descriptor(),
 		workflowservice.ChangeEntryType{Registry: entryTypeRegistry}.Descriptor(),
@@ -2964,6 +3083,10 @@ func run() error {
 		workflowservice.CopyEntryTypeHere{Registry: entryTypeRegistry}.Descriptor(),
 		workflowservice.SetEntryTypeForm{Registry: entryTypeRegistry, Desk: workflowservice.FormDesk{
 			Fields: customFields, Compiler: celexpression.New(),
+			// A portal channel is refused where a collection leaves out Types and forms beside the desk.
+			Portal: servicedeskservice.PortalForms{
+				Collections: postgres.SettingRepository{}, Containers: containers, Modules: modules, Gate: entryGate,
+			},
 		}}.Descriptor(),
 		work.EvaluateEntryForm{
 			Items: items, Containers: containers, Gate: entryGate, Authorizer: authorizer, UnitOfWork: unitOfWork,
@@ -2979,7 +3102,7 @@ func run() error {
 		workflowservice.SetWorkflowScheme{Desk: workflowDesk}.Descriptor(),
 		workflowservice.MakeBoardWorkflow{Desk: workflowDesk}.Descriptor(),
 		workflowservice.TryWorkflowStep{Desk: workflowDesk}.Descriptor(),
-		work.TakeStep{Completion: completion, Rules: stepRules, Approvals: stepApprovals}.Descriptor(),
+		work.TakeStep{Completion: completion, Rules: stepRules, Approvals: stepApprovals, Options: modules}.Descriptor(),
 		work.ListEntrySteps{Completion: completion}.Descriptor(),
 		work.SetItemEntryType{
 			Gate:  entryGate,
@@ -2988,6 +3111,17 @@ func run() error {
 			Clock: clockadapter.System{}, HLC: hybrid, Forms: entryGate.Forms, Recurrences: recurrences,
 			Workflow: workflowGate, Activity: journal,
 			Statuses: work.StatusMover{Workflows: workflows, Activity: journal, Changes: changes, HLC: hybrid, Boards: boards},
+		}.Descriptor(),
+		work.ChangeEntryLevel{
+			Gate: entryGate, Items: items, Levels: items, Containers: containers, Profiles: profiles, Boards: boards,
+			Authorizer: authorizer, Events: outbox, Changes: changes, Audit: auditSink, Activity: journal,
+			UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, HLC: hybrid,
+		}.Descriptor(),
+		work.SetEntryPartOf{Writer: partOfWriter}.Descriptor(),
+		work.ClearEntryPartOf{Writer: partOfWriter}.Descriptor(),
+		work.ListEntryParts{
+			Items: items, Containers: containers, Authorizer: authorizer, Reading: partsReading,
+			UnitOfWork: unitOfWork,
 		}.Descriptor(),
 		identity.InviteAccount{
 			Accounts: accounts, Authorizer: authorizer, Notifier: jobs, Audit: auditSink,
@@ -3059,7 +3193,7 @@ func run() error {
 		}.Descriptor(),
 		identity.UpdateAccountPreferences{
 			Accounts: accounts, Authorizer: authorizer, Audit: auditSink,
-			UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+			UnitOfWork: unitOfWork, Clock: clockadapter.System{}, Floor: schemaLedger, GateMigration: levelsMigration,
 		}.Descriptor(),
 		identity.UpdateOwnAccount{
 			Accounts: accounts, Names: accounts, Audit: auditSink,
@@ -3430,6 +3564,7 @@ func run() error {
 		jumbleservice.ConvertJumbleEntry{
 			Writer: jumbleWriter, Catalogue: ruleCatalogue, Origins: items,
 		}.Descriptor(),
+		jumbleservice.FileJumbleEntryAsNote{Writer: jumbleWriter, Catalogue: ruleCatalogue}.Descriptor(),
 		jumbleservice.DismissJumbleEntry{Writer: jumbleWriter}.Descriptor(),
 		jumbleservice.SuggestFromJumbleEntry{
 			Writer: jumbleWriter,
@@ -3467,6 +3602,8 @@ func run() error {
 		}.Descriptor(),
 		createContainer.Descriptor(),
 		work.CreateWorkItem{
+			Options:      modules,
+			PartOf:       partOfWriter,
 			Workflow:     workflowGate,
 			Gate:         entryGate,
 			Items:        items,
@@ -3499,31 +3636,39 @@ func run() error {
 		updateWorkItem.Descriptor(),
 		work.DropItemOnColumn{
 			Update: updateWorkItem,
-			Step:   work.TakeStep{Completion: completion, Rules: stepRules, Approvals: stepApprovals},
+			Step:   work.TakeStep{Completion: completion, Rules: stepRules, Approvals: stepApprovals, Options: modules},
+		}.Descriptor(),
+		work.DropItemOnGroup{
+			Items: items, Containers: containers, Fields: customFields, Weeks: queryWeeks,
+			Operations: groupDrops, Authorizer: authorizer, Audit: auditSink, UnitOfWork: unitOfWork,
+			Clock: clockadapter.System{},
 		}.Descriptor(),
 		work.RenameContainer{Writer: containerWriter}.Descriptor(),
 		work.UpdateContainerPolicies{Writer: containerWriter}.Descriptor(),
 		work.SetContainerStructure{
 			Writer: containerWriter, Structure: structures, Epochs: postgres.NewEpochRepository(),
-			Labels: labels,
+			Labels: labels, Ladders: ladderGate, Placement: boardPlacement, Apply: applyLadderChange,
 			Flatten: work.StructureFlattener{
 				Placement: placement, Labels: itemLabelWriter, NewLabels: createLabel, Shapes: items, Flat: items,
 			},
 		}.Descriptor(),
 		work.PreviewContainerStructure{
 			Set: work.SetContainerStructure{
-				Writer: containerWriter, Structure: structures, Labels: labels,
+				Writer: containerWriter, Structure: structures, Labels: labels, Ladders: ladderGate,
+				Apply: applyLadderChange,
 			},
-			Shapes: items,
+			Shapes: items, Reader: authorizer,
 		}.Descriptor(),
 		work.SetWorkspaceStructure{
 			Structure: structures, Authorizer: authorizer, Changes: changes,
 			Epochs: postgres.NewEpochRepository(), Audit: auditSink, UnitOfWork: unitOfWork,
-			Clock: clockadapter.System{}, HLC: hybrid, Text: forms,
+			Clock: clockadapter.System{}, HLC: hybrid, Text: forms, Ladders: ladderGate,
+			Placement: boardPlacement, Apply: applyLadderChange,
 		}.Descriptor(),
 		work.PreviewWorkspaceStructure{
 			Set: work.SetWorkspaceStructure{
-				Structure: structures, Authorizer: authorizer, UnitOfWork: unitOfWork, Text: forms,
+				Structure: structures, Authorizer: authorizer, UnitOfWork: unitOfWork, Text: forms, Ladders: ladderGate,
+				Apply: applyLadderChange,
 			},
 			Shapes: items, Reader: authorizer,
 		}.Descriptor(),
@@ -3569,9 +3714,9 @@ func run() error {
 		}.Descriptor(),
 		work.ArchiveContainer{Writer: containerWriter}.Descriptor(),
 		work.UnarchiveContainer{Writer: containerWriter}.Descriptor(),
-		work.MoveContainer{Writer: containerWriter, Revocations: revocations, Structure: structures, EntryTypes: entryTypes, Workflows: workflows}.Descriptor(),
+		work.MoveContainer{Writer: containerWriter, Revocations: revocations, Structure: structures, EntryTypes: entryTypes, Workflows: workflows, Levels: postgres.NewLevelRepository()}.Descriptor(),
 		work.PreviewContainerMove{
-			Move:    work.MoveContainer{Writer: containerWriter, Revocations: revocations, Structure: structures, EntryTypes: entryTypes, Workflows: workflows},
+			Move:    work.MoveContainer{Writer: containerWriter, Revocations: revocations, Structure: structures, EntryTypes: entryTypes, Workflows: workflows, Levels: postgres.NewLevelRepository()},
 			Permits: authorizer, Leftovers: postgres.MovePreviewRepository{},
 		}.Descriptor(),
 		work.ReorderContainer{Writer: containerWriter}.Descriptor(),
@@ -3638,7 +3783,7 @@ func run() error {
 		work.GetWorkItem{
 			Gate:  entryGate,
 			Items: items, ItemLabels: itemLabels, Containers: containers,
-			Authorizer: authorizer, UnitOfWork: unitOfWork,
+			Authorizer: authorizer, UnitOfWork: unitOfWork, Parts: partsReading,
 		}.Descriptor(),
 		// The entry in another language: a read through the entry's own read, then the
 		// budgeted provider - so a workspace without consent, without a provider or without
@@ -3659,44 +3804,47 @@ func run() error {
 		work.ListWorkItems{
 			Gate:  entryGate,
 			Items: items, ItemLabels: itemLabels, Containers: containers,
-			Authorizer: authorizer, UnitOfWork: unitOfWork,
+			Authorizer: authorizer, UnitOfWork: unitOfWork, Parts: partsReading,
 		}.Descriptor(),
 		work.QueryItems{
-			Groups: queryGroups, Time: queryTime, Critical: queryCritical,
+			Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels, Weeks: queryWeeks,
+			Collections: containers, Reader: authorizer, Parts: partsReading, GoalPlaces: queryGoalPlaces, GoalsInUse: modules,
 			Gate:  entryGate,
 			Items: items, ItemLabels: itemLabels, Tallies: postgres.NewItemTallyRepository(), Containers: containers, Fields: customFields,
 			Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 		}.Descriptor(),
 		work.AggregateItems{
 			Query: work.QueryItems{
-				Groups: queryGroups, Time: queryTime, Critical: queryCritical,
+				Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels, Weeks: queryWeeks,
+				Collections: containers, Reader: authorizer, Parts: partsReading, GoalPlaces: queryGoalPlaces, GoalsInUse: modules,
 				Gate:  entryGate,
 				Items: items, Containers: containers, Fields: customFields,
 				Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 			},
 			Aggregates: items, Collections: containers, Reader: authorizer,
 			Shared: postgres.NewMembershipRepository(), Workflows: workflows, Time: timeservice.TimeReach{Keeper: keeper, Modules: modules},
-			Pages: knowledgeservice.PageReach{Space: pageSpace, Modules: modules},
+			Pages: knowledgeservice.PageReach{Space: pageSpace},
 		}.Descriptor(),
 		work.AggregateView{
 			Views: savedViews, Containers: containers, Permits: authorizer, UnitOfWork: unitOfWork,
 			Aggregate: work.AggregateItems{
 				Query: work.QueryItems{
-					Groups: queryGroups, Time: queryTime, Critical: queryCritical,
+					Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels, Weeks: queryWeeks,
+					Collections: containers, Reader: authorizer, Parts: partsReading, GoalPlaces: queryGoalPlaces, GoalsInUse: modules,
 					Gate:  entryGate,
 					Items: items, Containers: containers, Fields: customFields,
 					Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 				},
 				Aggregates: items, Collections: containers, Reader: authorizer,
 				Shared: postgres.NewMembershipRepository(), Workflows: workflows, Time: timeservice.TimeReach{Keeper: keeper, Modules: modules},
-				Pages: knowledgeservice.PageReach{Space: pageSpace, Modules: modules},
+				Pages: knowledgeservice.PageReach{Space: pageSpace},
 			},
 		}.Descriptor(),
 		// The authorisation service under three names, because a search asks the question in three
 		// shapes: about a hub the client named, about how far the caller reaches into a collection,
 		// and about each row of an unanchored page (SearchItems.reach).
 		work.SearchItems{
-			Groups: queryGroups, Time: queryTime, Critical: queryCritical,
+			Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels, Weeks: queryWeeks,
 			Gate:     entryGate,
 			Searcher: items, Containers: containers, Fields: customFields,
 			Authorizer: authorizer, Anchored: authorizer, Reader: authorizer,
@@ -3717,8 +3865,13 @@ func run() error {
 		}.Descriptor(),
 		work.SwitchBoard{
 			Columns: bucketWriter, Workflow: workflowGate,
-			Workspaces: postgres.NewWorkspaceSettingsRepository(), Renderer: renderer,
+			Workspaces: postgres.NewWorkspaceSettingsRepository(), Renderer: renderer, Placement: boardPlacement,
 		}.Descriptor(),
+		work.AddColumns{
+			Columns: bucketWriter, Workflow: workflowGate,
+			Workspaces: postgres.NewWorkspaceSettingsRepository(), Renderer: renderer, Placement: boardPlacement,
+		}.Descriptor(),
+		work.RemoveColumns{Columns: bucketWriter, Workflow: workflowGate}.Descriptor(),
 		work.ListActivity{
 			History: history, Items: items, Containers: containers,
 			Authorizer: authorizer, UnitOfWork: unitOfWork, Sight: fieldSight,
@@ -3907,23 +4060,25 @@ func run() error {
 		work.ExportView{
 			Views: savedViews, Containers: containers, Permits: authorizer,
 			Query: work.QueryItems{
-				Groups: queryGroups, Time: queryTime, Critical: queryCritical,
+				Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels, Weeks: queryWeeks,
+				Collections: containers, Reader: authorizer, Parts: partsReading, GoalPlaces: queryGoalPlaces, GoalsInUse: modules,
 				Gate:  entryGate,
 				Items: items, ItemLabels: itemLabels, Containers: containers, Fields: customFields,
 				Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 			},
 			ItemLabels: itemLabels, Audit: auditSink, UnitOfWork: unitOfWork,
-			Clock: clockadapter.System{},
+			Clock: clockadapter.System{}, Renderer: renderer, Structure: structures,
 		}.Descriptor(),
 		work.ExportItems{
 			Query: work.QueryItems{
-				Groups: queryGroups, Time: queryTime, Critical: queryCritical,
+				Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels, Weeks: queryWeeks,
+				Collections: containers, Reader: authorizer, Parts: partsReading, GoalPlaces: queryGoalPlaces, GoalsInUse: modules,
 				Gate:  entryGate,
 				Items: items, ItemLabels: itemLabels, Containers: containers, Fields: customFields,
 				Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 			},
 			ItemLabels: itemLabels, Audit: auditSink, UnitOfWork: unitOfWork,
-			Clock: clockadapter.System{},
+			Clock: clockadapter.System{}, Renderer: renderer, Structure: structures,
 		}.Descriptor(),
 		work.CreateCalendarFeed{Writer: calendarFeedWriter}.Descriptor(),
 		work.ListCalendarFeeds{Writer: calendarFeedWriter}.Descriptor(),
@@ -4161,6 +4316,7 @@ func run() error {
 	agentCatalogue.catalogue = useCases
 	portalEntries.catalogue = useCases
 	approvalSteps.catalogue = useCases
+	groupDrops.catalogue = useCases
 	personalHubs.catalogue = useCases
 	planMoves.catalogue = useCases
 	suggestionCatalogue.catalogue = useCases
@@ -4229,7 +4385,8 @@ func run() error {
 		}
 		// A resolution mail's satisfaction link, the same way (UC-SVC-07 check 6).
 		controller.Feeds.Satisfaction = servicedeskservice.AnswerSatisfactionLink{
-			Links: satisfactionLinks, Items: items, Ratings: serviceDesk.Ratings, Audit: auditSink,
+			Links: satisfactionLinks, Items: items, Containers: containers, Options: modules,
+			Ratings: serviceDesk.Ratings, Audit: auditSink,
 			IDs: ids, Clock: clockadapter.System{}, UnitOfWork: unitOfWork,
 		}
 		controller.Feeds.Calendar = work.ReadCalendarFeed{
@@ -4237,7 +4394,8 @@ func run() error {
 			Export: work.ExportView{
 				Views: savedViews, Containers: containers, Permits: authorizer,
 				Query: work.QueryItems{
-					Groups: queryGroups, Time: queryTime, Critical: queryCritical,
+					Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels, Weeks: queryWeeks,
+					Collections: containers, Reader: authorizer, Parts: partsReading, GoalPlaces: queryGoalPlaces, GoalsInUse: modules,
 					Gate:  entryGate,
 					Items: items, ItemLabels: itemLabels, Containers: containers, Fields: customFields,
 					Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
@@ -4254,7 +4412,8 @@ func run() error {
 			Export: work.ExportView{
 				Views: savedViews, Containers: containers, Permits: authorizer,
 				Query: work.QueryItems{
-					Groups: queryGroups, Time: queryTime, Critical: queryCritical,
+					Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels, Weeks: queryWeeks,
+					Collections: containers, Reader: authorizer, Parts: partsReading, GoalPlaces: queryGoalPlaces, GoalsInUse: modules,
 					Gate:  entryGate,
 					Items: items, ItemLabels: itemLabels, Containers: containers, Fields: customFields,
 					Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
@@ -4262,6 +4421,7 @@ func run() error {
 				ItemLabels: itemLabels, Audit: auditSink, UnitOfWork: unitOfWork,
 				Clock: clockadapter.System{},
 			},
+			Parts:      partsReading,
 			UnitOfWork: unitOfWork,
 		}
 		// The public inbound-webhook route, for the same reason and with the same discipline: it
@@ -4320,6 +4480,9 @@ func run() error {
 			UnitOfWork: unitOfWork, Cursors: streamCursors,
 			// A group's grant of a custom role reaches its members' devices only.
 			Groups: postgres.NewSnapshotRepository(),
+			// A parent in another place is judged where it stands now, not where it stood
+			// when the record was written.
+			Parents: postgres.NewSnapshotRepository(),
 			// The workspace's synchronisation epoch: a restore advances it, and a cursor
 			// minted before is refused.
 			Epochs: postgres.NewEpochRepository(),
@@ -4347,7 +4510,7 @@ func run() error {
 						whiteboarddomain.DocumentKind: whiteboardservice.Locator{Studio: boardStudio},
 						domainwork.PresenceKind:       work.PresenceLocator{Items: items, Containers: containers},
 					},
-					Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+					Authorizer: authorizer, Modules: modules, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 				},
 				Wakeups:         changeListener,
 				DocumentWakeups: changeListener,
@@ -4475,7 +4638,8 @@ func run() error {
 				Views: work.ExportView{
 					Views: savedViews, Containers: containers, Permits: authorizer,
 					Query: work.QueryItems{
-						Groups: queryGroups, Time: queryTime, Critical: queryCritical,
+						Groups: queryGroups, Time: queryTime, Critical: queryCritical, Levels: queryLevels, Weeks: queryWeeks,
+						Collections: containers, Reader: authorizer, Parts: partsReading, GoalPlaces: queryGoalPlaces, GoalsInUse: modules,
 						Gate:  entryGate,
 						Items: items, ItemLabels: itemLabels, Containers: containers, Fields: customFields,
 						Authorizer: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
@@ -4875,6 +5039,7 @@ func run() error {
 				Timers:     calendarservice.Clocks{Timers: postgres.NewTimerRepository(), Jobs: jobs, IDs: ids},
 				Requesters: postgres.RequesterRepository{IDs: ids},
 				Accounts:   accounts, Organisations: serviceDeskStore.Organisations(),
+				Options: modules,
 			},
 			// The teams' promises beside the requester's (UC-SVC-02 checks 10 to 12).
 			servicedeskservice.OLAClocks{
@@ -4882,7 +5047,7 @@ func run() error {
 				Policies:     serviceDeskStore.Policies(),
 				HubCalendars: serviceDeskStore.HubCalendars(), Containers: containers,
 				Records: serviceDeskStore.Records(), Groups: servicedeskservice.HeldGroups{Groups: groups},
-				Items: items, IDs: ids,
+				Items: items, IDs: ids, Options: modules,
 				Timers: calendarservice.Clocks{Timers: postgres.NewTimerRepository(), Jobs: jobs, IDs: ids},
 			},
 			// A public reply mailed to the requesters an entry was filed for by mail (UC-SVC-12):
@@ -5422,6 +5587,7 @@ func run() error {
 			Runs: importRuns, Objects: mediaObjects, Store: mediaStore, Converters: importConverters,
 			Containers: containers, Buckets: buckets, Labels: labels, Items: items,
 			Applier: backupApplier, Forms: entryGate.Forms, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+			Ladders: work.Ladders{Profiles: profiles, Structure: structures}, Options: modules,
 			MaxBytes: cfg.Request.MaxUploadBytes, SchemaVersion: schemaVersion(), ProductVersion: version,
 			Statuses: work.StatusSettler{
 				Workflow: workflowGate,
@@ -5440,12 +5606,15 @@ func run() error {
 			Elapsed: map[calendardomain.Purpose]calendarservice.TimerElapsed{
 				calendardomain.PurposeSLA: servicedeskservice.SLAElapsed{
 					Records: slaRecords, Items: items, Events: outbox, IDs: ids,
+					Containers: containers, Options: modules,
 				},
 				calendardomain.PurposeOLA: servicedeskservice.OLAElapsed{
 					Records: serviceDeskStore.Records(), Items: items, Events: outbox, IDs: ids,
+					Containers: containers, Options: modules,
 				},
 				calendardomain.PurposeApproval: servicedeskservice.ApprovalElapsed{
 					Store: deskApprovals, Notify: approvalNotice,
+					Items: items, Containers: containers, Options: modules,
 				},
 				calendardomain.PurposePostPublish: knowledgeservice.PostPublishElapsed{
 					Pages: postgres.NewPageRepository(), Posts: postgres.NewPostRepository(),
@@ -5453,7 +5622,8 @@ func run() error {
 					Published: pageSpace.ScheduledPostPublished,
 				},
 				calendardomain.PurposePageReview: knowledgeservice.PageReviewElapsed{
-					Pages: postgres.NewPageRepository(), Timers: reviewClocks, Clock: clockadapter.System{},
+					Pages: postgres.NewPageRepository(), Timers: reviewClocks, Clock: clockadapter.System{}, Options: modules,
+					Readers: pageSpace,
 					Notify: notification.RecordPageReview{
 						Notifications: notifications, Accounts: accounts, Preferences: notificationPreferences,
 						Jobs: jobs, Clock: clockadapter.System{}, IDs: ids, Signals: metrics,
@@ -5525,6 +5695,9 @@ func run() error {
 		// One workspace's search documents brought current, batch by batch, at an
 		// administrator's request (ADR-0034). Detached like the embedding pass, so that
 		// each batch commits on its own; unlike it, the walk finishes.
+		// A board's new level placed a batch per run, in the runner's transaction (contract.md §4).
+		queueport.KindBoardPlacement: worker.BoardPlacing{Placement: boardPlacement, Clock: clockadapter.System{}},
+		queueport.KindLevelMove:      worker.LevelMoving{Apply: applyLadderChange, Clock: clockadapter.System{}},
 		queueport.KindSearchReindex: worker.SearchReindex{
 			Rebuild: work.RebuildSearchIndex{
 				Index: postgres.NewSearchIndexRepository(), UnitOfWork: unitOfWork,
@@ -5600,7 +5773,8 @@ func run() error {
 		}},
 		// A resolved entry's satisfaction question mailed to its requesters by mail (UC-SVC-07).
 		queueport.KindRequesterSatisfaction: worker.SatisfactionQuestion{Questions: servicedeskservice.SendSatisfactionQuestion{
-			Items: items, Requesters: postgres.RequesterRepository{IDs: ids}, Keys: mailIntake, Links: satisfactionLinks,
+			Items: items, Containers: containers, Options: modules,
+			Requesters: postgres.RequesterRepository{IDs: ids}, Keys: mailIntake, Links: satisfactionLinks,
 			Address: workspaceAddress(cfg), Replies: mailservice.Replies{Writer: mailWriter},
 			Workspaces: postgres.NewWorkspaceSettingsRepository(), FallbackLocale: cfg.Locale.DefaultLocale,
 			Entropy: clockadapter.CryptoRandom{}, Clock: clockadapter.System{}, Mail: mailSender, Renderer: renderer,
@@ -6195,9 +6369,16 @@ func (m mailboxAddresses) MailboxAddress(ctx context.Context, id shared.ID) (str
 	return box.Address, err
 }
 
+// portfolioBudgets is Time's ReadBudget as a portfolio runs it for the reader, past the registry:
+// through the module gate, so a budget where the plan's hub leaves Rates and budgets out is never
+// answered.
+func portfolioBudgets(gate settingservice.ModuleGate, budget usecase.Descriptor) usecase.Handler {
+	return gate.Wrap(nil)(budget, budget.Handler)
+}
+
 // moduleObjects finds the hub of a page, a board, a configuration item or a goal, so that an operation naming only one is
 // judged where its hub narrowed the module (UC-INS-21 check 3).
-func moduleObjects() map[string]settingservice.GateObject {
+func moduleObjects(items settingservice.GateItems) map[string]settingservice.GateObject {
 	pages, boards := postgres.NewPageRepository(), postgres.NewWhiteboardRepository()
 	page := func(ctx context.Context, id shared.ID) (shared.ID, error) {
 		found, err := pages.Find(ctx, id)
@@ -6209,13 +6390,102 @@ func moduleObjects() map[string]settingservice.GateObject {
 			found, err := boards.Find(ctx, id)
 			return found.HubID, err
 		},
+		// A page comment is judged at its page's hub, a board comment at its board's.
+		settingservice.GateObjectKey(moduledomain.Knowledge, "comment_id"): func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			comment, err := pages.FindComment(ctx, id)
+			if err != nil {
+				return "", err
+			}
+			found, err := pages.Find(ctx, comment.PageID)
+			return found.HubID, err
+		},
+		settingservice.GateObjectKey(moduledomain.Whiteboard, "comment_id"): func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			comment, err := boards.FindComment(ctx, id)
+			if err != nil {
+				return "", err
+			}
+			found, err := boards.Find(ctx, comment.BoardID)
+			return found.HubID, err
+		},
 		"ci_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
 			found, err := postgres.NewCmdbRepository().FindCI(ctx, id, false)
 			return found.HubID, err
 		},
-		// A workspace's goal has no hub, and is judged at the workspace.
+		// Discovery's connectors, runs, holds and duplicates are judged at their hub; run_id and
+		// hold_id name other modules' objects as well.
+		settingservice.GateObjectKey(moduledomain.Assets, "connector_id"): func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewCmdbConnectorRepository().FindConnector(ctx, id, false)
+			return found.HubID, err
+		},
+		settingservice.GateObjectKey(moduledomain.Assets, "run_id"): func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewCmdbRepository().FindRun(ctx, id)
+			return found.HubID, err
+		},
+		settingservice.GateObjectKey(moduledomain.Assets, "hold_id"): func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewCmdbRepository().FindHold(ctx, id)
+			return found.HubID, err
+		},
+		settingservice.GateObjectKey(moduledomain.Assets, "duplicate_id"): func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewCmdbRepository().FindDuplicate(ctx, id)
+			return found.HubID, err
+		},
+		settingservice.GateObjectKey(moduledomain.Assets, "campaign_id"): func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewCmdbAssuranceRepository().FindCampaign(ctx, id)
+			return found.HubID, err
+		},
+		// A workspace's goal or dashboard has no hub, and is judged at the workspace.
 		"goal_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
 			found, err := postgres.NewGoalRepository().Goal(ctx, id)
+			return found.HubID, err
+		},
+		"dashboard_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewGoalRepository().Dashboard(ctx, id)
+			return found.HubID, err
+		},
+		"release_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewPlanningRepository().Releases().Find(ctx, id)
+			return found.HubID, err
+		},
+		// A baseline is judged at its plan, a hub or a collection.
+		"baseline_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewPlanningRepository().Baselines().Find(ctx, id)
+			return found.PlanID, err
+		},
+		// A sprint and an approval are judged at their collection, an option a collection may
+		// leave out included.
+		"sprint_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewPlanningRepository().Sprints().Find(ctx, id)
+			return found.CollectionID, err
+		},
+		"approval_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewServiceDeskRepository().Approvals().Find(ctx, id)
+			if err != nil {
+				return "", err
+			}
+			item, err := items.Find(ctx, found.ItemID)
+			return item.CollectionID, err
+		},
+	}
+}
+
+// trashedObjects finds the hub or collection of an object in the trash, for its restore and its
+// history, so that both are judged where the object was rather than refused as unfound.
+func trashedObjects() map[string]settingservice.GateObject {
+	return map[string]settingservice.GateObject{
+		"goal_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewGoalRepository().TrashedGoal(ctx, id)
+			return found.HubID, err
+		},
+		"dashboard_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewGoalRepository().TrashedDashboard(ctx, id)
+			return found.HubID, err
+		},
+		"sprint_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewPlanningRepository().Sprints().Trashed(ctx, id)
+			return found.CollectionID, err
+		},
+		"release_id": func(ctx context.Context, id shared.ID) (shared.ID, error) {
+			found, err := postgres.NewPlanningRepository().Releases().Trashed(ctx, id)
 			return found.HubID, err
 		},
 	}

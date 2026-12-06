@@ -133,10 +133,12 @@ type PullChanges struct {
 	Switches ModuleRecords
 }
 
-// ModuleRecords answers the record of the workspace's module switches and of each hub named,
-// keyed by the place, inside the caller's transaction.
+// ModuleRecords answers the record of the workspace's module switches and of each hub named, and
+// of each collection named that stores an option of its own, keyed by the place, inside the
+// caller's transaction.
 type ModuleRecords interface {
 	Records(ctx context.Context, actor appshared.ActorContext, hubs []shared.ID) (map[shared.ID]map[string]any, error)
+	CollectionRecords(ctx context.Context, actor appshared.ActorContext, collections []work.Container) (map[shared.ID]map[string]any, error)
 }
 
 // Pull answers one page.

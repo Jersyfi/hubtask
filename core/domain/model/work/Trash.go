@@ -22,10 +22,18 @@ const (
 	TrashItemKind       TrashKind = "ITEM"
 	TrashPageKind       TrashKind = "PAGE"
 	TrashWhiteboardKind TrashKind = "WHITEBOARD"
+	TrashGoalKind       TrashKind = "GOAL"
+	TrashDashboardKind  TrashKind = "DASHBOARD"
+	TrashSprintKind     TrashKind = "SPRINT"
+	TrashReleaseKind    TrashKind = "RELEASE"
+	TrashTimeRecordKind TrashKind = "TIME_RECORD"
 )
 
 // TrashKinds is every kind the trash lists, in the contract's order.
-var TrashKinds = []TrashKind{TrashContainerKind, TrashItemKind, TrashPageKind, TrashWhiteboardKind}
+var TrashKinds = []TrashKind{
+	TrashContainerKind, TrashItemKind, TrashPageKind, TrashWhiteboardKind, TrashGoalKind,
+	TrashDashboardKind, TrashSprintKind, TrashReleaseKind, TrashTimeRecordKind,
+}
 
 // ParseTrashKind answers the kind a filter names; empty is no filter. Anything else is refused,
 // so a misspelt filter is a 400 rather than an empty trash.

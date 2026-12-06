@@ -109,15 +109,32 @@ func TestOnlyTheGoalsNarrowTheReplica(t *testing.T) {
 	}
 }
 
-// A desk is entry types and their workflows, a post a page of the hub's space: the service desk
-// cannot be on without Workflows, posts not without Knowledge, and no other module needs another.
-func TestOnlyTheServiceDeskAndPostsNeedAnotherModule(t *testing.T) {
-	want := map[module.Key]module.Key{module.ServiceDesk: module.Workflows, module.Posts: module.Knowledge}
+// A desk is entry types and their workflows: the service desk cannot be on without Workflows, and
+// no other module needs another - a post's page is a note, and notes are the base.
+func TestOnlyTheServiceDeskNeedsAnotherModule(t *testing.T) {
+	want := map[module.Key]module.Key{module.ServiceDesk: module.Workflows}
 	for _, key := range module.Keys() {
 		got := key.Needs()
 		if needed, ok := want[key]; ok {
 			if len(got) != 1 || got[0] != needed {
 				t.Errorf("%s needs %v, want [%s]", key, got, needed)
+			}
+			continue
+		}
+		if len(got) != 0 {
+			t.Errorf("%s needs %v, want none", key, got)
+		}
+	}
+}
+
+// A desk's requests are typed entries with their forms: the desk needs Workflows' Types and forms
+// in use (specification "levels", application §3.1), and no other product needs an option.
+func TestOnlyTheServiceDeskNeedsAnOption(t *testing.T) {
+	for _, key := range module.Keys() {
+		got := key.NeedsOptions()
+		if key == module.ServiceDesk {
+			if len(got) != 1 || got[0] != module.TypesForms {
+				t.Errorf("the desk needs %v, want [%v]", got, module.TypesForms)
 			}
 			continue
 		}

@@ -378,6 +378,15 @@ read `restore_run` for the result instead.
   live hash chain is a rewrite, not a restore ([audit.md](./audit.md) §3).
 * **Retention rules are not in the archive**: `EXPORT_THEN_DELETE` names an egress a restore does not
   recreate.
+* **A restore during a rollout loses what the release before does not know.** A workspace
+  administrator starts a restore (§8.3), and any worker claims its job, a pod of the release before
+  included. An import lists the columns its binary knows, so such a pod drops the rest. In the
+  levels' rollout, with its release gate still closed, that is an entry type's `level_key`, the
+  trash columns of goals, dashboards, sprints, releases and time records (0461, 0464: a trashed goal
+  comes back live) and a jumble entry's `target_page_id`; an entry's `level` and `part_of_id` and
+  the `level` rows only once the gate has opened. Nothing refuses such a restore, and the operator
+  has no switch to hold one: the release notes ask administrators not to restore until every pod
+  runs the new release.
 
 ### 8.5 The operator procedure: point-in-time recovery
 
@@ -557,6 +566,13 @@ needs; the stack starts, `migrate` bringing the schema up to the release `.env` 
 `hubtask_app` its login again; and once `/readyz` answers, the drill record A-20 reads is written.
 Afterwards read `/meta/health` on the operations port, sign in and open one attachment.
 
+A restore by hand, without `restore.sh`, goes into a database created empty as well. A database
+that still holds the table `hubtask_new_installation` - left by a first run of `migrate` that
+failed - has it dropped first (`DROP TABLE IF EXISTS hubtask_new_installation`): the migrator takes
+that mark for a new installation and raises the compatibility floor to its newest migration
+(`versioning-release.md` §4), which would close the restored installation to the binaries of the
+release before. `restore.sh` creates the database empty, so no mark is left there.
+
 A backup of a later release than `.env` names does not start: the older binary refuses a schema
 past its compatibility floor (`config.binary_older_than_schema`, deployment.md §5). Set
 `HUBTASK_VERSION` to the backup's `release` or later.
@@ -620,7 +636,7 @@ or, with `collection_id`, a collection of that hub the entries land in; a conver
 | Trello | A board export |
 | Google Tasks | Google Takeout's `Tasks.json` |
 | Microsoft To Do | The Graph API's JSON, **fetched by the person** (`hubctl import todo` shows the requests) — a live connection would need a token this product would have to hold. Windows zone names are mapped by CLDR's `windowsZones`; a row with an unknown zone is refused, not guessed |
-| Jira (`JIRA`) | The issue search's JSON with `names`, `schema` and `changelog` expanded, or a ZIP of such answers with the attachments under `attachments/<attachment id>/` (UC-IMP-04). Each project a collection with its configuration: issue types as entry types, the statuses with their categories as a workflow (`imported_<project key>`, every status reachable from any) bound to the collection, custom fields of a kind the product has plus priority, components, versions, key, assignee and reporter as the collection's fields, the change log as `item.history_imported` steps, comments, links (`blocks`, `duplicates`, workspace link types, an epic as `implements`), attachments with their bytes. A ZIP's workflow search answer (`values` with `transitions`) makes the transitions the workflow's steps and a board's configuration (`columnConfig`) orders its statuses and becomes a `KANBAN` view of the collection by status; the sprint field becomes the collection's sprints with each issue's membership and outcome, story points the entries' estimates (UC-IMP-07). Into a collection the workflow is not carried and no imported sprint is active |
+| Jira (`JIRA`) | The issue search's JSON with `names`, `schema` and `changelog` expanded, or a ZIP of such answers with the attachments under `attachments/<attachment id>/` (UC-IMP-04). Each project a collection with its configuration: issue types as entry types, the statuses with their categories as a workflow (`imported_<project key>`, every status reachable from any) bound to the collection, custom fields of a kind the product has plus priority, components, versions, key, assignee and reporter as the collection's fields, the change log as `item.history_imported` steps, comments, links (`blocks`, `duplicates`, workspace link types; an epic of the same project the parent of its issues, their sub-tasks the activities below, an epic in another project what its issue implements), attachments with their bytes. A ZIP's workflow search answer (`values` with `transitions`) makes the transitions the workflow's steps and a board's configuration (`columnConfig`) orders its statuses and becomes a `KANBAN` view of the collection by status; the sprint field becomes the collection's sprints with each issue's membership and outcome, story points the entries' estimates (UC-IMP-07). Into a collection the workflow is not carried and no imported sprint is active |
 | Confluence (`CONFLUENCE`) | A space's HTML export as a ZIP (UC-IMP-05): the pages in their breadcrumb's tree under the hub, the content as Markdown, a link between pages a `hubtask:page/` reference; it lands pages only and takes no `collection_id` (`imports.kind_takes_no_collection`); a page's attachments become its files. A ZIP holding `entities.xml` is the space's XML export (UC-IMP-06): each page's earlier versions as its history, its comments and replies with the author named in the text, the newest version of each attachment |
 | Markdown (`MARKDOWN`) | A ZIP of Markdown files (UC-IMP-05 check 6): each file a page, its folders the tree (a folder's page is the file of its name beside it, its `index.md` or `README.md`), a link to another file a page reference, a picture in the ZIP the page's file; it lands pages only |
 | HTML (`HTML`) | One HTML file or a ZIP of them, a notes app's HTML export included (UC-IMP-05 check 7): as `MARKDOWN`, each file's body read into Markdown in the wiki's grammar, its title its `<title>` |
@@ -640,6 +656,11 @@ Rules:
   read where it landed. Its job is `import.into_collection`, a kind of its own, so that a process of
   a release without it never claims one; a collection that left the hub before the job ran fails
   the run with `imports.not_in_hub`.
+* **Each entry is held to its place's ladder** before the archive is written: one deeper than
+  twelve stands beside its parent under the parent's own parent, one on a level its place leaves
+  out takes the default level there, and each is named by its row (`imports.row_relevelled`, the
+  level in `fields`); one no level takes is refused (`imports.row_level_refused`) with the work
+  under it.
 * **Into a collection, each entry is held to its type's form** before the archive is written
   (UC-IMP-04 check 8): through the `IMPORT` channel, as the importing person, by
   `FormGate.HoldImported`. A refused entry is taken out whole - with the work under it

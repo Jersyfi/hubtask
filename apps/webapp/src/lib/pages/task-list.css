@@ -1,0 +1,100 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Copyright (c) 2026 Jérôme Bastian Winkel */
+
+/*
+ * A task list in a page, an entry's description or a note: the editor's own checkbox, drawn as
+ * CheckMark's box (design-system.md §4, wave 1) so every box in the product has one size, one
+ * border, one fill and one tick. The native input stays, transparent over the box: it keeps the
+ * editor's data model, the Space key and the reader's checkbox; the box beside it is a picture.
+ */
+.page-body ul[data-type='taskList'] { list-style: none; padding-inline-start: var(--sp-050); }
+.page-body ul[data-type='taskList'] li { display: flex; gap: var(--sp-100); align-items: flex-start; }
+
+/* Centred on the item's first line, as Checkbox's box is. */
+.page-body ul[data-type='taskList'] > li > label {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  margin-block-start: calc((1lh - var(--layout-switch-height)) / 2);
+}
+
+.page-body ul[data-type='taskList'] > li > label > input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* The box is the label's own picture: the editor's span beside the input is the item's hidden name. */
+.page-body ul[data-type='taskList'] > li > label::before {
+  content: '';
+  box-sizing: border-box;
+  inline-size: var(--layout-switch-height);
+  block-size: var(--layout-switch-height);
+  border: var(--bw-thick) solid var(--border-default);
+  border-radius: var(--r-sm);
+  background: var(--bg-surface);
+  pointer-events: none;
+  transition:
+    background-color var(--motion-state-duration) var(--motion-state-easing),
+    border-color var(--motion-state-duration) var(--motion-state-easing);
+}
+
+.page-body ul[data-type='taskList'] > li > label:has(> input:hover:not(:disabled))::before { border-color: var(--accent-primary); }
+.page-body ul[data-type='taskList'] > li > label:has(> input:checked)::before { background: var(--accent-primary); border-color: var(--accent-primary); }
+
+/* The tick, drawn of two borders of the inverse text colour over the box: no picture to load. */
+.page-body ul[data-type='taskList'] > li > label:has(> input:checked)::after {
+  content: '';
+  position: absolute;
+  inset-block-start: calc((var(--layout-switch-height) - var(--sp-100)) / 2 - var(--bw-hairline));
+  inset-inline-start: calc((var(--layout-switch-height) - var(--sp-050)) / 2 - var(--bw-hairline));
+  box-sizing: border-box;
+  inline-size: calc(var(--sp-050) + var(--bw-thick));
+  block-size: calc(var(--sp-100) + var(--bw-hairline));
+  border: solid var(--text-inverse);
+  border-width: 0 var(--bw-ring) var(--bw-ring) 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+/* Rule 5, as CheckMark's: the box's own border takes the focus colour; ticked, a ring of the surface. */
+.page-body ul[data-type='taskList'] > li > label:has(> input:focus-visible)::before {
+  outline: var(--bw-ring) solid transparent;
+  border-color: var(--focus-ring);
+  box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring);
+}
+.page-body ul[data-type='taskList'] > li > label:has(> input:checked:focus-visible)::before { box-shadow: inset 0 0 0 var(--bw-thick) var(--bg-surface); }
+
+.page-body ul[data-type='taskList'] > li > label > input:disabled { cursor: default; }
+
+/* Printed - a page's PDF is the browser's print - the fill and the tick are the mark; a browser
+   leaves backgrounds out of a print unless the box asks for its colours exactly. */
+@media print {
+  .page-body ul[data-type='taskList'] > li > label::before,
+  .page-body ul[data-type='taskList'] > li > label::after { print-color-adjust: exact; }
+}
+
+@media (forced-colors: active) {
+  .page-body ul[data-type='taskList'] > li > label::before { border-color: CanvasText; }
+  .page-body ul[data-type='taskList'] > li > label:has(> input:checked)::before { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
+  .page-body ul[data-type='taskList'] > li > label:has(> input:checked)::after { forced-color-adjust: none; border-color: HighlightText; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-body ul[data-type='taskList'] > li > label::before { transition-duration: var(--dur-instant); }
+}
+
+/* A thumb's target (§7): where the pointer is coarse or the window a phone's, each item is as tall
+   as the press and the input reaches layout.target beyond the drawn box. */
+/* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
+@media (pointer: coarse), (width < 600px) {
+  /* Room at the start for the press: a folded section clips what stands past its edge. */
+  .page-body ul[data-type='taskList'] { padding-inline-start: var(--sp-200); }
+  .page-body ul[data-type='taskList'] li { padding-block: max(0%, calc((var(--layout-target) - 1lh) / 2)); }
+  .page-body ul[data-type='taskList'] > li > label { z-index: var(--z-raised); }
+  .page-body ul[data-type='taskList'] > li > label > input { inset: calc((var(--layout-switch-height) - var(--layout-target)) / 2); inline-size: auto; block-size: auto; }
+}

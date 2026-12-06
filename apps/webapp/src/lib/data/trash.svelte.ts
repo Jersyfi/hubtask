@@ -23,7 +23,7 @@
 import type { PurgeSummary, TrashEntry, TrashPage, TransportError } from '@hubtask/sync-engine';
 
 import { engine } from './engine.ts';
-import type { TrashKind } from './lifecycle.ts';
+import { objectRestorePath, type TrashKind } from './lifecycle.ts';
 import { ANY_ENTRY_DOCUMENT, ENTRY_LISTS } from './touches.ts';
 
 const PATH = '/trash';
@@ -97,6 +97,18 @@ class Trash {
       this.#error = error as TransportError;
       this.#status = 'failed';
     }
+  }
+
+  /**
+   * Puts back a goal, a dashboard, a sprint, a release or a time record, each through its own
+   * `:restore`; the lists of its kind and the trash are read again.
+   */
+  async restoreObject(kind: TrashKind, id: string): Promise<void> {
+    const path = objectRestorePath(kind, id);
+    if (!path) return;
+    await engine.mutate<unknown>('POST', path, undefined, {
+      invalidates: [...TOUCHES, '/goals', '/dashboards', '/sprints', '/releases', '/time-records', '/collections'],
+    });
   }
 
   /**

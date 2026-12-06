@@ -48,7 +48,7 @@
   follow<ItemQueryResult>(() => '/items:query', (data) => (entries = data.data.slice(0, SHOWN)),
     () => ({ scope: { container_id: hubId, include_descendants: true }, sort: [{ field: 'updated_at', dir: 'DESC' }], page: { size: SHOWN } }));
   let pages = $state<PageList['data']>([]);
-  follow<PageList>(() => (modulesOn.includes('KNOWLEDGE') ? pagesPath(hubId) : undefined), (data) => (pages = data.data));
+  follow<PageList>(() => pagesPath(hubId), (data) => (pages = data.data));
   let boards = $state<WhiteboardList['data']>([]);
   follow<WhiteboardList>(() => (modulesOn.includes('WHITEBOARD') ? boardsPath(hubId) : undefined), (data) => (boards = data.data));
 
@@ -87,6 +87,12 @@
     return t(messages.has(code) ? code : 'app.activity.actor_someone');
   }
 
+  /** The face's name: the person's own, never "You", whose initials would read *Y*. */
+  function faceOf(each: Happening): string {
+    const isYou = each.actorId !== undefined && each.actorId === actor.account?.id;
+    return (isYou ? actor.account?.display_name || accounts.nameOf(each.actorId) : undefined) ?? whoOf(each);
+  }
+
   /** The sentence around its object, split where the object stands, so the object is a link. */
   function partsOf(each: Happening): [string, string] {
     const marker = '\u0001';
@@ -101,11 +107,12 @@
     return at < 0 ? [said, ''] : [said.slice(0, at), said.slice(at + marker.length)];
   }
 
-  const TILES: Record<Happening['kind'], { icon: IconName; product?: 'pages' | 'whiteboards' }> = {
+  // Without the Wiki a page is a note, the base's, and draws no product's tile.
+  const TILES = $derived<Record<Happening['kind'], { icon: IconName; product?: 'pages' | 'whiteboards' }>>({
     entry: { icon: 'square-check' },
-    page: { icon: 'book-open', product: 'pages' },
-    board: { icon: 'layout-template', product: 'whiteboards' },
-  };
+    page: modulesOn.includes('KNOWLEDGE') ? { icon: 'book-open', product: 'pages' } : { icon: 'file-text' },
+    board: { icon: 'frame', product: 'whiteboards' },
+  });
   const colourOf = (each: Happening) => (each.collectionId ? containers.find(each.collectionId)?.color_token ?? 'brand' : 'brand');
 </script>
 
@@ -120,7 +127,7 @@
       {#each happenings as each (each.kind + each.id)}
         {@const [before, after] = partsOf(each)}
         <li data-recent-entry={each.kind === 'entry' ? each.id : undefined} data-recent={each.kind}>
-          <span class="face" aria-hidden="true"><Avatar name={whoOf(each)} src={each.actorId ? accounts.pictureOf(each.actorId) : undefined} size="sm" /></span>
+          <span class="face" aria-hidden="true"><Avatar name={faceOf(each)} src={each.actorId ? accounts.pictureOf(each.actorId) : undefined} size="sm" /></span>
           <span class="said">{before}<a href={each.href}><span class="tile"><ProductTile icon={TILES[each.kind].icon} product={TILES[each.kind].product} color={colourOf(each)} size="sm" /></span><span class="title">{each.title}</span></a>{after}</span>
           <span class="when">{formatRelative(each.at, messages.locale)}</span>
         </li>

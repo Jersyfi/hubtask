@@ -148,9 +148,11 @@ test('chromium: the administration is a section, and the tree is not in it', asy
   assert.equal(await page.getByRole('navigation', { name: 'Workspace' }).count(), 0, 'the workspace tree is drawn inside the section');
   assert.equal(await page.getByRole('treeitem', { name: HUB.name }).count(), 0, 'a hub is drawn inside the section');
 
-  // The way out is the first row, and the row the reader is on is announced as current.
+  // The way out is the first row and names the workspace it leads to (#s3), and the row the
+  // reader is on is announced as current.
+  await section.getByRole('link', { name: 'Walk', exact: true }).waitFor({ timeout: 10_000 });
   const rows = (await section.getByRole('link').allTextContents()).map((row) => row.trim());
-  assert.equal(rows[0], 'The workspace', `the first row is ${JSON.stringify(rows[0])}`);
+  assert.equal(rows[0], 'Walk', `the first row is ${JSON.stringify(rows[0])}`);
   // The way out, the overview and the screens of the suite's groups a workspace without its modules
   // holds ("Link types", "Changes" and "Address" among them): the number moves when the section
   // gains a screen, which is what this assertion is for.
@@ -159,7 +161,7 @@ test('chromium: the administration is a section, and the tree is not in it', asy
   assert.equal(await section.getByRole('link', { name: 'People', exact: true }).getAttribute('aria-current'), 'page');
 
   // And it leads out: back to the overview, where the tree is again.
-  await section.getByRole('link', { name: 'The workspace', exact: true }).click();
+  await section.getByRole('link', { name: 'Walk', exact: true }).click();
   await page.waitForFunction(() => location.pathname === '/', null, { timeout: 5_000 });
   await page.getByRole('treeitem', { name: HUB.name }).waitFor({ timeout: 10_000 });
 

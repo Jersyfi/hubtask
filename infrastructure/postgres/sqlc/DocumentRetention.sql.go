@@ -235,6 +235,46 @@ func (q *Queries) DeleteThinnedPageVersions(ctx context.Context, arg DeleteThinn
 	return result.RowsAffected(), nil
 }
 
+const deleteTrashedDashboards = `-- name: DeleteTrashedDashboards :execrows
+DELETE FROM dashboard d
+WHERE d.tenant_id = current_tenant_id() AND d.id = ANY($1::uuid[])
+  AND d.deleted_at IS NOT NULL AND d.deleted_at < $2::timestamptz
+`
+
+type DeleteTrashedDashboardsParams struct {
+	Ids    []pgtype.UUID
+	Cutoff pgtype.Timestamptz
+}
+
+// Takes its digests with it (cascade).
+func (q *Queries) DeleteTrashedDashboards(ctx context.Context, arg DeleteTrashedDashboardsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteTrashedDashboards, arg.Ids, arg.Cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteTrashedGoals = `-- name: DeleteTrashedGoals :execrows
+DELETE FROM goal g
+WHERE g.tenant_id = current_tenant_id() AND g.id = ANY($1::uuid[])
+  AND g.deleted_at IS NOT NULL AND g.deleted_at < $2::timestamptz
+`
+
+type DeleteTrashedGoalsParams struct {
+	Ids    []pgtype.UUID
+	Cutoff pgtype.Timestamptz
+}
+
+// Takes its check-ins and its links to entries with it (cascades).
+func (q *Queries) DeleteTrashedGoals(ctx context.Context, arg DeleteTrashedGoalsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteTrashedGoals, arg.Ids, arg.Cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteTrashedPages = `-- name: DeleteTrashedPages :execrows
 DELETE FROM page p
 WHERE p.tenant_id = current_tenant_id() AND p.id = ANY($1::uuid[])
@@ -251,6 +291,64 @@ type DeleteTrashedPagesParams struct {
 // (cascades and migration 0267's trigger).
 func (q *Queries) DeleteTrashedPages(ctx context.Context, arg DeleteTrashedPagesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteTrashedPages, arg.Ids, arg.Cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteTrashedReleases = `-- name: DeleteTrashedReleases :execrows
+DELETE FROM release r
+WHERE r.tenant_id = current_tenant_id() AND r.id = ANY($1::uuid[])
+  AND r.deleted_at IS NOT NULL AND r.deleted_at < $2::timestamptz
+`
+
+type DeleteTrashedReleasesParams struct {
+	Ids    []pgtype.UUID
+	Cutoff pgtype.Timestamptz
+}
+
+func (q *Queries) DeleteTrashedReleases(ctx context.Context, arg DeleteTrashedReleasesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteTrashedReleases, arg.Ids, arg.Cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteTrashedSprints = `-- name: DeleteTrashedSprints :execrows
+DELETE FROM sprint s
+WHERE s.tenant_id = current_tenant_id() AND s.id = ANY($1::uuid[])
+  AND s.deleted_at IS NOT NULL AND s.deleted_at < $2::timestamptz
+`
+
+type DeleteTrashedSprintsParams struct {
+	Ids    []pgtype.UUID
+	Cutoff pgtype.Timestamptz
+}
+
+// Takes its ended memberships with it (cascade).
+func (q *Queries) DeleteTrashedSprints(ctx context.Context, arg DeleteTrashedSprintsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteTrashedSprints, arg.Ids, arg.Cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteTrashedTimeRecords = `-- name: DeleteTrashedTimeRecords :execrows
+DELETE FROM time_record t
+WHERE t.tenant_id = current_tenant_id() AND t.id = ANY($1::uuid[])
+  AND t.deleted_at IS NOT NULL AND t.deleted_at < $2::timestamptz
+`
+
+type DeleteTrashedTimeRecordsParams struct {
+	Ids    []pgtype.UUID
+	Cutoff pgtype.Timestamptz
+}
+
+func (q *Queries) DeleteTrashedTimeRecords(ctx context.Context, arg DeleteTrashedTimeRecordsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteTrashedTimeRecords, arg.Ids, arg.Cutoff)
 	if err != nil {
 		return 0, err
 	}
@@ -274,6 +372,96 @@ func (q *Queries) DeleteTrashedWhiteboards(ctx context.Context, arg DeleteTrashe
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const expiredTrashedDashboards = `-- name: ExpiredTrashedDashboards :many
+SELECT d.id, d.hub_id, (CASE WHEN d.sharing = 'SCOPE' THEN NULL ELSE d.owner_id END)::uuid AS owner_id
+FROM dashboard d
+WHERE d.tenant_id = current_tenant_id()
+  AND d.deleted_at IS NOT NULL AND d.deleted_at < $1::timestamptz
+  AND NOT (d.id = ANY(coalesce($2::uuid[], '{}')))
+ORDER BY d.deleted_at, d.id
+LIMIT $3::int
+FOR UPDATE OF d SKIP LOCKED
+`
+
+type ExpiredTrashedDashboardsParams struct {
+	Cutoff pgtype.Timestamptz
+	Passed []pgtype.UUID
+	Batch  int32
+}
+
+type ExpiredTrashedDashboardsRow struct {
+	ID      pgtype.UUID
+	HubID   pgtype.UUID
+	OwnerID pgtype.UUID
+}
+
+// One not shared with its place is its owner's alone, who alone empties it from the trash.
+func (q *Queries) ExpiredTrashedDashboards(ctx context.Context, arg ExpiredTrashedDashboardsParams) ([]ExpiredTrashedDashboardsRow, error) {
+	rows, err := q.db.Query(ctx, expiredTrashedDashboards, arg.Cutoff, arg.Passed, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExpiredTrashedDashboardsRow{}
+	for rows.Next() {
+		var i ExpiredTrashedDashboardsRow
+		if err := rows.Scan(&i.ID, &i.HubID, &i.OwnerID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const expiredTrashedGoals = `-- name: ExpiredTrashedGoals :many
+
+SELECT g.id, g.hub_id
+FROM goal g
+WHERE g.tenant_id = current_tenant_id()
+  AND g.deleted_at IS NOT NULL AND g.deleted_at < $1::timestamptz
+  AND NOT (g.id = ANY(coalesce($2::uuid[], '{}')))
+ORDER BY g.deleted_at, g.id
+LIMIT $3::int
+FOR UPDATE OF g SKIP LOCKED
+`
+
+type ExpiredTrashedGoalsParams struct {
+	Cutoff pgtype.Timestamptz
+	Passed []pgtype.UUID
+	Batch  int32
+}
+
+type ExpiredTrashedGoalsRow struct {
+	ID    pgtype.UUID
+	HubID pgtype.UUID
+}
+
+// The five kinds trashed on their own beside pages and boards (concept §7.3): each read with the
+// hub, and a sprint's or a time record's collection, that a hold names it by; the delete repeats the
+// read's conditions, so one restored meanwhile stays.
+func (q *Queries) ExpiredTrashedGoals(ctx context.Context, arg ExpiredTrashedGoalsParams) ([]ExpiredTrashedGoalsRow, error) {
+	rows, err := q.db.Query(ctx, expiredTrashedGoals, arg.Cutoff, arg.Passed, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExpiredTrashedGoalsRow{}
+	for rows.Next() {
+		var i ExpiredTrashedGoalsRow
+		if err := rows.Scan(&i.ID, &i.HubID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const expiredTrashedPages = `-- name: ExpiredTrashedPages :many
@@ -314,7 +502,8 @@ type ExpiredTrashedPagesRow struct {
 }
 
 // What the retention pass removes of the knowledge and whiteboard modules (data-retention.md §3):
-// trashed pages and boards past the trash period (TRASH) and page versions thinned out
+// trashed pages and boards past the trash period (TRASH), with goals, dashboards, sprints,
+// releases and time records trashed on their own, and page versions thinned out
 // (PAGE_VERSION). The tenant is the transaction's in every statement (ADR-0010).
 //
 // A page is removed from the bottom up: one with a page under it - trashed or not, due or not -
@@ -337,6 +526,144 @@ func (q *Queries) ExpiredTrashedPages(ctx context.Context, arg ExpiredTrashedPag
 			&i.HubID,
 			&i.DeletedAt,
 			&i.Contributors,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const expiredTrashedReleases = `-- name: ExpiredTrashedReleases :many
+SELECT r.id, r.hub_id
+FROM release r
+WHERE r.tenant_id = current_tenant_id()
+  AND r.deleted_at IS NOT NULL AND r.deleted_at < $1::timestamptz
+  AND NOT (r.id = ANY(coalesce($2::uuid[], '{}')))
+ORDER BY r.deleted_at, r.id
+LIMIT $3::int
+FOR UPDATE OF r SKIP LOCKED
+`
+
+type ExpiredTrashedReleasesParams struct {
+	Cutoff pgtype.Timestamptz
+	Passed []pgtype.UUID
+	Batch  int32
+}
+
+type ExpiredTrashedReleasesRow struct {
+	ID    pgtype.UUID
+	HubID pgtype.UUID
+}
+
+func (q *Queries) ExpiredTrashedReleases(ctx context.Context, arg ExpiredTrashedReleasesParams) ([]ExpiredTrashedReleasesRow, error) {
+	rows, err := q.db.Query(ctx, expiredTrashedReleases, arg.Cutoff, arg.Passed, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExpiredTrashedReleasesRow{}
+	for rows.Next() {
+		var i ExpiredTrashedReleasesRow
+		if err := rows.Scan(&i.ID, &i.HubID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const expiredTrashedSprints = `-- name: ExpiredTrashedSprints :many
+SELECT s.id, c.parent_id AS hub_id, s.collection_id
+FROM sprint s
+JOIN container c ON c.tenant_id = s.tenant_id AND c.id = s.collection_id
+WHERE s.tenant_id = current_tenant_id()
+  AND s.deleted_at IS NOT NULL AND s.deleted_at < $1::timestamptz
+  AND NOT (s.id = ANY(coalesce($2::uuid[], '{}')))
+ORDER BY s.deleted_at, s.id
+LIMIT $3::int
+FOR UPDATE OF s SKIP LOCKED
+`
+
+type ExpiredTrashedSprintsParams struct {
+	Cutoff pgtype.Timestamptz
+	Passed []pgtype.UUID
+	Batch  int32
+}
+
+type ExpiredTrashedSprintsRow struct {
+	ID           pgtype.UUID
+	HubID        pgtype.UUID
+	CollectionID pgtype.UUID
+}
+
+func (q *Queries) ExpiredTrashedSprints(ctx context.Context, arg ExpiredTrashedSprintsParams) ([]ExpiredTrashedSprintsRow, error) {
+	rows, err := q.db.Query(ctx, expiredTrashedSprints, arg.Cutoff, arg.Passed, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExpiredTrashedSprintsRow{}
+	for rows.Next() {
+		var i ExpiredTrashedSprintsRow
+		if err := rows.Scan(&i.ID, &i.HubID, &i.CollectionID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const expiredTrashedTimeRecords = `-- name: ExpiredTrashedTimeRecords :many
+SELECT t.id, t.account_id, tc.parent_id AS hub_id, ti.collection_id
+FROM time_record t
+LEFT JOIN work_item ti ON ti.tenant_id = t.tenant_id AND ti.id = t.entry_id
+LEFT JOIN container tc ON tc.tenant_id = ti.tenant_id AND tc.id = ti.collection_id
+WHERE t.tenant_id = current_tenant_id()
+  AND t.deleted_at IS NOT NULL AND t.deleted_at < $1::timestamptz
+  AND NOT (t.id = ANY(coalesce($2::uuid[], '{}')))
+ORDER BY t.deleted_at, t.id
+LIMIT $3::int
+FOR UPDATE OF t SKIP LOCKED
+`
+
+type ExpiredTrashedTimeRecordsParams struct {
+	Cutoff pgtype.Timestamptz
+	Passed []pgtype.UUID
+	Batch  int32
+}
+
+type ExpiredTrashedTimeRecordsRow struct {
+	ID           pgtype.UUID
+	AccountID    pgtype.UUID
+	HubID        pgtype.UUID
+	CollectionID pgtype.UUID
+}
+
+// A record is its person's own words, and lies where its entry lies.
+func (q *Queries) ExpiredTrashedTimeRecords(ctx context.Context, arg ExpiredTrashedTimeRecordsParams) ([]ExpiredTrashedTimeRecordsRow, error) {
+	rows, err := q.db.Query(ctx, expiredTrashedTimeRecords, arg.Cutoff, arg.Passed, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExpiredTrashedTimeRecordsRow{}
+	for rows.Next() {
+		var i ExpiredTrashedTimeRecordsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.HubID,
+			&i.CollectionID,
 		); err != nil {
 			return nil, err
 		}

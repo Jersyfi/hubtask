@@ -31,6 +31,14 @@ type ListContainerModules struct{ Modules Modules }
 
 // Execute reads the place, asks for READ on it and resolves its hub's modules.
 func (h ListContainerModules) Execute(ctx context.Context, actor appshared.ActorContext, containerID shared.ID) (module.Set, error) {
+	on, _, err := h.Here(ctx, actor, containerID)
+	return on, err
+}
+
+// Here is Execute with the options in use at the place: at the hub, or at the collection itself.
+func (h ListContainerModules) Here(
+	ctx context.Context, actor appshared.ActorContext, containerID shared.ID,
+) (module.Set, []module.OptionRef, error) {
 	var container work.Container
 	err := h.Modules.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		found, err := h.Modules.Containers.Find(ctx, containerID)
@@ -38,20 +46,38 @@ func (h ListContainerModules) Execute(ctx context.Context, actor appshared.Actor
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := h.Modules.Authorizer.Authorize(ctx, actor, access.Request{
 		Permission: service.PermissionRead, Path: service.ContainerScopes(container),
 		Action: ModulesReadAction, TokenScope: containersReadScope,
 		TargetType: containerTarget, TargetID: container.ID,
 	}); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	hubID := container.ID
+	if h.Modules.Settings == nil || actor.TenantID.IsZero() {
+		return module.Set{}, nil, nil
+	}
+	where := GatePlace{Hub: container.ID}
 	if container.Type != work.ContainerHub {
-		hubID = container.ParentID
+		where = GatePlace{Hub: container.ParentID, Collection: container.ID}
 	}
-	return h.Modules.On(ctx, actor, hubID)
+	var on module.Set
+	var options []module.OptionRef
+	err = h.Modules.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		found, layers, err := h.Modules.at(ctx, actor, where, flagsOf()...)
+		if err != nil {
+			return err
+		}
+		on = found
+		for _, option := range module.Options() {
+			if module.ResolveOption(option, on.Has(option.Module), layers...).InUse {
+				options = append(options, option.Ref())
+			}
+		}
+		return nil
+	})
+	return on, options, err
 }
 
 // Descriptor is ListContainerModules' catalogue entry.
@@ -60,7 +86,8 @@ func (h ListContainerModules) Descriptor() usecase.Descriptor {
 		Name:       ListContainerModulesName,
 		Permission: service.PermissionRead,
 		Summary: "Lists the modules of the suite on at a hub, or at the hub a collection is in: what " +
-			"its screens, menus and fields are drawn for. A hub narrows the workspace.",
+			"its screens, menus and fields are drawn for, with the options in use there - at a " +
+			"collection, at the collection itself. A hub narrows the workspace.",
 		SideEffects: "None. Reads only.",
 		ReadOnly:    true,
 		TokenScope:  containersReadScope,
@@ -76,7 +103,7 @@ func (h ListContainerModules) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			on, err := h.Execute(ctx, actor, id)
+			on, options, err := h.Here(ctx, actor, id)
 			if err != nil {
 				return nil, err
 			}
@@ -84,7 +111,11 @@ func (h ListContainerModules) Descriptor() usecase.Descriptor {
 			for _, key := range on {
 				keys = append(keys, string(key))
 			}
-			return usecase.Output{"modules_on": keys}, nil
+			names := make([]string, 0, len(options))
+			for _, option := range options {
+				names = append(names, option.String())
+			}
+			return usecase.Output{"modules_on": keys, "options_on": names}, nil
 		}),
 	}
 }

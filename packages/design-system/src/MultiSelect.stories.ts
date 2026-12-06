@@ -98,7 +98,7 @@ export const few: Story = {
 export const dense: Story = {
   name: 'Ticks in a setting row',
   about:
-    'Five levels at `size="sm"`: the structure panel’s denser rows. *Work packages* is refused with its reason: a bubble at the box on hover, focus and tap.',
+    'The levels of a ladder at `size="sm"`: the structure panel’s denser rows. *Sub-tasks* is refused with its reason: a bubble at the box on hover, focus and tap.',
   args: { mode: 'dense' },
 };
 

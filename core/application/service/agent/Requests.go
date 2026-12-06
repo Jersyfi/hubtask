@@ -30,9 +30,10 @@ type ListAgentRequests struct{ Desk Desk }
 
 func (h ListAgentRequests) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name:       ListAgentRequestsName,
-		Module:     moduleOf(),
-		Permission: service.PermissionManageMembers,
+		Name:              ListAgentRequestsName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		Module:            moduleOf(),
+		Permission:        service.PermissionManageMembers,
 		Summary: "The acts agents attempted that wait for a person, newest first, with the use case and " +
 			"its input - the preview of what approving would do. Whoever administers agents reads all of " +
 			"them; anybody else the requests of the agents acting for them.",
@@ -93,9 +94,10 @@ type DecideAgentRequest struct{ Desk Desk }
 
 func (h DecideAgentRequest) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name:       DecideAgentRequestName,
-		Module:     moduleOf(),
-		Permission: service.PermissionManageMembers,
+		Name:              DecideAgentRequestName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		Module:            moduleOf(),
+		Permission:        service.PermissionManageMembers,
 		Summary: "Approves or declines an act an agent attempted that waits for a person. Approving " +
 			"performs it as the approving person, with their rights and their audit entries, and " +
 			"answers what it answered; one their rights refuse is recorded FAILED with the refusal's " +
@@ -235,9 +237,10 @@ type ListAgentActions struct{ Desk Desk }
 
 func (h ListAgentActions) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name:       ListAgentActionsName,
-		Module:     moduleOf(),
-		Permission: service.PermissionManageMembers,
+		Name:              ListAgentActionsName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		Module:            moduleOf(),
+		Permission:        service.PermissionManageMembers,
 		Summary: "An agent's ledger, newest first: every act it attempted - the use case, its class, " +
 			"whether it ran, ran with its owner told, waited or was refused and why, and the tokens a " +
 			"run spent. Never an input or an answer. Its owner and whoever administers agents read it.",
@@ -294,9 +297,10 @@ type ReadAgentMetering struct{ Desk Desk }
 
 func (h ReadAgentMetering) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name:       ReadAgentMeteringName,
-		Module:     moduleOf(),
-		Permission: service.PermissionManageMembers,
+		Name:              ReadAgentMeteringName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		Module:            moduleOf(),
+		Permission:        service.PermissionManageMembers,
 		Summary: "Per agent and day over the last days (30 without, at most 90): the acts that ran, " +
 			"waited and were refused, and the tokens spent. Needs MANAGE_MEMBERS at the workspace.",
 		SideEffects: "None. Reads only.",

@@ -17,9 +17,19 @@ import (
 	"github.com/Jersyfi/hubtask/infrastructure/postgres/sqlc"
 )
 
-// DocumentTrash is the pages' and boards' trash the retention pass removes (TRASH); the statements
-// are db/queries/DocumentRetention.sql, bounded to the transaction's tenant.
+// DocumentTrash is the trash of what goes on its own - pages, boards, goals, dashboards, sprints,
+// releases and time records - that the retention pass removes (TRASH); the statements are
+// db/queries/DocumentRetention.sql, bounded to the transaction's tenant.
 type DocumentTrash struct{}
+
+// The change log's entities of the kinds whose trash already told the devices.
+const (
+	goalEntity       = "goal"
+	dashboardEntity  = "dashboard"
+	sprintEntity     = "sprint"
+	releaseEntity    = "release"
+	timeRecordEntity = "time_record"
+)
 
 // PageVersionThinning removes the page versions PAGE_VERSION lets go.
 type PageVersionThinning struct{}
@@ -31,7 +41,7 @@ func documentRetentionFailed(what string, err error) error {
 	return shared.ErrUnavailable.WithDetail("postgres.query_failed").WithCause(fmt.Errorf("%s: %w", what, err))
 }
 
-// Expired answers the pages first, then the boards, up to batch together.
+// Expired answers the pages first, then the boards, then the other kinds, up to batch together.
 func (DocumentTrash) Expired(
 	ctx context.Context, cutoff time.Time, passed []shared.ID, batch int,
 ) ([]lifecycle.TrashedDocument, error) {
@@ -73,6 +83,102 @@ func (DocumentTrash) Expired(
 		}
 		documents = append(documents, document)
 	}
+	return expiredOthers(ctx, queries, documents, cutoff, skip, batch)
+}
+
+// expiredOthers adds the goals, dashboards, sprints, releases and time records due, while the
+// batch has room.
+func expiredOthers(
+	ctx context.Context, queries *sqlc.Queries, documents []lifecycle.TrashedDocument, cutoff time.Time,
+	skip []pgtype.UUID, batch int,
+) ([]lifecycle.TrashedDocument, error) {
+	// person is a time record's, whose own words go with it; owner a dashboard's not shared with its
+	// place. Only either empties the row from the trash.
+	type row struct{ id, hub, collection, person, owner pgtype.UUID }
+	kinds := []struct {
+		entity string
+		read   func(limit int32) ([]row, error)
+	}{
+		{goalEntity, func(limit int32) ([]row, error) {
+			rows, err := queries.ExpiredTrashedGoals(ctx, sqlc.ExpiredTrashedGoalsParams{Cutoff: timestampOf(cutoff), Passed: skip, Batch: limit})
+			out := make([]row, 0, len(rows))
+			for _, r := range rows {
+				out = append(out, row{id: r.ID, hub: r.HubID})
+			}
+			return out, err
+		}},
+		{dashboardEntity, func(limit int32) ([]row, error) {
+			rows, err := queries.ExpiredTrashedDashboards(ctx, sqlc.ExpiredTrashedDashboardsParams{Cutoff: timestampOf(cutoff), Passed: skip, Batch: limit})
+			out := make([]row, 0, len(rows))
+			for _, r := range rows {
+				out = append(out, row{id: r.ID, hub: r.HubID, owner: r.OwnerID})
+			}
+			return out, err
+		}},
+		{sprintEntity, func(limit int32) ([]row, error) {
+			rows, err := queries.ExpiredTrashedSprints(ctx, sqlc.ExpiredTrashedSprintsParams{Cutoff: timestampOf(cutoff), Passed: skip, Batch: limit})
+			out := make([]row, 0, len(rows))
+			for _, r := range rows {
+				out = append(out, row{id: r.ID, hub: r.HubID, collection: r.CollectionID})
+			}
+			return out, err
+		}},
+		{releaseEntity, func(limit int32) ([]row, error) {
+			rows, err := queries.ExpiredTrashedReleases(ctx, sqlc.ExpiredTrashedReleasesParams{Cutoff: timestampOf(cutoff), Passed: skip, Batch: limit})
+			out := make([]row, 0, len(rows))
+			for _, r := range rows {
+				out = append(out, row{id: r.ID, hub: r.HubID})
+			}
+			return out, err
+		}},
+		{timeRecordEntity, func(limit int32) ([]row, error) {
+			rows, err := queries.ExpiredTrashedTimeRecords(ctx, sqlc.ExpiredTrashedTimeRecordsParams{Cutoff: timestampOf(cutoff), Passed: skip, Batch: limit})
+			out := make([]row, 0, len(rows))
+			for _, r := range rows {
+				out = append(out, row{id: r.ID, hub: r.HubID, collection: r.CollectionID, person: r.AccountID})
+			}
+			return out, err
+		}},
+	}
+	for _, kind := range kinds {
+		if batch > 0 && len(documents) >= batch {
+			break
+		}
+		rows, err := kind.read(boundedInt32(batch - len(documents)))
+		if err != nil {
+			return nil, documentRetentionFailed("reading expired trashed "+kind.entity+" rows", err)
+		}
+		for _, r := range rows {
+			id, err := idFrom(r.id)
+			if err != nil {
+				return nil, err
+			}
+			hub, err := optionalID(r.hub)
+			if err != nil {
+				return nil, err
+			}
+			collection, err := optionalID(r.collection)
+			if err != nil {
+				return nil, err
+			}
+			document := lifecycle.TrashedDocument{Entity: kind.entity, ID: id, HubID: hub, CollectionID: collection, Told: true}
+			if r.person.Valid {
+				person, err := idFrom(r.person)
+				if err != nil {
+					return nil, err
+				}
+				document.Contributors, document.PersonID = []shared.ID{person}, person
+			}
+			if r.owner.Valid {
+				owner, err := idFrom(r.owner)
+				if err != nil {
+					return nil, err
+				}
+				document.PersonID = owner
+			}
+			documents = append(documents, document)
+		}
+	}
 	return documents, nil
 }
 
@@ -92,7 +198,7 @@ func trashedDocument(entity string, id, hub pgtype.UUID, contributors []pgtype.U
 	return lifecycle.TrashedDocument{Entity: entity, ID: documentID, HubID: hubID, Contributors: who}, nil
 }
 
-// Remove deletes what the pass judged, pages and boards apart.
+// Remove deletes what the pass judged, each kind by its own statement.
 func (DocumentTrash) Remove(
 	ctx context.Context, documents []lifecycle.TrashedDocument, cutoff time.Time,
 ) (int, error) {
@@ -100,34 +206,50 @@ func (DocumentTrash) Remove(
 	if err != nil {
 		return 0, err
 	}
-	var pages, boards []shared.ID
+	byEntity := map[string][]shared.ID{}
 	for _, document := range documents {
-		if document.Entity == whiteboard.DocumentKind {
-			boards = append(boards, document.ID)
-		} else {
-			pages = append(pages, document.ID)
-		}
+		byEntity[document.Entity] = append(byEntity[document.Entity], document.ID)
+	}
+	at := timestampOf(cutoff)
+	statements := []struct {
+		entity string
+		delete func(ids []pgtype.UUID) (int64, error)
+	}{
+		{knowledge.DocumentKind, func(ids []pgtype.UUID) (int64, error) {
+			return queries.DeleteTrashedPages(ctx, sqlc.DeleteTrashedPagesParams{Ids: ids, Cutoff: at})
+		}},
+		{whiteboard.DocumentKind, func(ids []pgtype.UUID) (int64, error) {
+			return queries.DeleteTrashedWhiteboards(ctx, sqlc.DeleteTrashedWhiteboardsParams{Ids: ids, Cutoff: at})
+		}},
+		{goalEntity, func(ids []pgtype.UUID) (int64, error) {
+			return queries.DeleteTrashedGoals(ctx, sqlc.DeleteTrashedGoalsParams{Ids: ids, Cutoff: at})
+		}},
+		{dashboardEntity, func(ids []pgtype.UUID) (int64, error) {
+			return queries.DeleteTrashedDashboards(ctx, sqlc.DeleteTrashedDashboardsParams{Ids: ids, Cutoff: at})
+		}},
+		{sprintEntity, func(ids []pgtype.UUID) (int64, error) {
+			return queries.DeleteTrashedSprints(ctx, sqlc.DeleteTrashedSprintsParams{Ids: ids, Cutoff: at})
+		}},
+		{releaseEntity, func(ids []pgtype.UUID) (int64, error) {
+			return queries.DeleteTrashedReleases(ctx, sqlc.DeleteTrashedReleasesParams{Ids: ids, Cutoff: at})
+		}},
+		{timeRecordEntity, func(ids []pgtype.UUID) (int64, error) {
+			return queries.DeleteTrashedTimeRecords(ctx, sqlc.DeleteTrashedTimeRecordsParams{Ids: ids, Cutoff: at})
+		}},
 	}
 	removed := 0
-	if len(pages) > 0 {
-		ids, err := uuidsOf(pages)
+	for _, statement := range statements {
+		going := byEntity[statement.entity]
+		if len(going) == 0 {
+			continue
+		}
+		ids, err := uuidsOf(going)
 		if err != nil {
 			return 0, err
 		}
-		n, err := queries.DeleteTrashedPages(ctx, sqlc.DeleteTrashedPagesParams{Ids: ids, Cutoff: timestampOf(cutoff)})
+		n, err := statement.delete(ids)
 		if err != nil {
-			return 0, documentRetentionFailed("removing trashed pages", err)
-		}
-		removed += int(n)
-	}
-	if len(boards) > 0 {
-		ids, err := uuidsOf(boards)
-		if err != nil {
-			return 0, err
-		}
-		n, err := queries.DeleteTrashedWhiteboards(ctx, sqlc.DeleteTrashedWhiteboardsParams{Ids: ids, Cutoff: timestampOf(cutoff)})
-		if err != nil {
-			return 0, documentRetentionFailed("removing trashed boards", err)
+			return 0, documentRetentionFailed("removing trashed "+statement.entity+" rows", err)
 		}
 		removed += int(n)
 	}

@@ -32,10 +32,7 @@ type RecordPageReview struct {
 // PageReviewDue writes the owner's record and queues the delivery. A page without an owner is
 // told to whoever verified it; one with neither tells nobody.
 func (r RecordPageReview) PageReviewDue(ctx context.Context, page knowledge.Page) error {
-	recipient := page.OwnerID
-	if recipient.IsZero() {
-		recipient = page.VerifiedBy
-	}
+	recipient := page.ReviewedBy()
 	if recipient.IsZero() {
 		return nil
 	}

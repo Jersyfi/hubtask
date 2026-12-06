@@ -10,6 +10,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/cmdb"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -100,7 +101,8 @@ type ListCiClasses struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h ListCiClasses) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListCiClassesName, Permission: service.PermissionRead,
+		Name:              ListCiClassesName,
+		JudgedAtWorkspace: "the workspace's asset vocabulary.", Permission: service.PermissionRead,
 		Summary: "Lists the object types: the hierarchy Hubtask ships (hardware, virtual and " +
 			"cloud resources, software, business and technical services with their offerings, application " +
 			"services, locations, contracts, processes, information objects) and the workspace's own, each " +
@@ -149,7 +151,8 @@ func attributesOf(in usecase.Input) []domain.Attribute {
 // Descriptor is the catalogue entry.
 func (h DefineCiClass) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: DefineCiClassName, Permission: service.PermissionStructure,
+		Name:              DefineCiClassName,
+		JudgedAtWorkspace: "the workspace's asset vocabulary.", Permission: service.PermissionStructure,
 		Summary: "Adds an object type of the workspace's own beneath a shipped or an own object type, or " +
 			"changes an own object type: its name, icon, whether it is abstract, its typed attributes (text, number, " +
 			"boolean, date, choice, url, group, account; optional, recommended or required; identifying or " +
@@ -256,7 +259,8 @@ type ListCiRelationTypes struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h ListCiRelationTypes) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListCiRelationTypesName, Permission: service.PermissionRead,
+		Name:              ListCiRelationTypesName,
+		JudgedAtWorkspace: "the workspace's asset vocabulary.", Permission: service.PermissionRead,
 		Summary: "Lists the relation types between objects - the shipped catalogue (depends on, " +
 			"runs on, hosted on, installed on, contains, connects to, member of, offering of) and the " +
 			"workspace's own - each with which end suffers when the other fails and the object types it may join.",
@@ -290,7 +294,8 @@ type DefineCiRelationType struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h DefineCiRelationType) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: DefineCiRelationTypeName, Permission: service.PermissionStructure,
+		Name:              DefineCiRelationTypeName,
+		JudgedAtWorkspace: "the workspace's asset vocabulary.", Permission: service.PermissionStructure,
 		Summary: "Adds a relation type of the workspace's own between objects, or changes one: its " +
 			"words both ways, which end suffers when the other fails (impact NONE, SOURCE, TARGET or BOTH - " +
 			"what impact analysis walks and protection need is inherited against) and the object type pairs it may " +
@@ -403,7 +408,9 @@ type ListCiSources struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h ListCiSources) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListCiSourcesName, Permission: service.PermissionRead,
+		Name:              ListCiSourcesName,
+		Option:            module.Discovery,
+		JudgedAtWorkspace: "the workspace's asset vocabulary.", Permission: service.PermissionRead,
 		Summary: "Lists the sources objects come from - people (`manual`), files, programs and " +
 			"connectors - by precedence, a lower rank first, with the object types each may write, whether it may " +
 			"make new objects, a file source's mapping and when it last ran.",
@@ -437,7 +444,9 @@ type DefineCiSource struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h DefineCiSource) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: DefineCiSourceName, Permission: service.PermissionStructure,
+		Name:              DefineCiSourceName,
+		Option:            module.Discovery,
+		JudgedAtWorkspace: "the workspace's asset vocabulary.", Permission: service.PermissionStructure,
 		Summary: "Adds or changes a source objects come from: a file, a program or a connector, its " +
 			"rank (a lower number wins an attribute a higher one last wrote, until the winner has gone silent " +
 			"for the object type's staleness period), the object types it may write, whether it may make new objects, and a " +

@@ -18,6 +18,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { HUB, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { choose, chosenValue, labelsOffered } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -94,7 +95,7 @@ for (const file of FILES) {
 
     const nameColumn = page.getByLabel('Name column', { exact: false });
     await nameColumn.waitFor({ timeout: 5_000 });
-    const offered = await nameColumn.locator('option').allInnerTexts();
+    const offered = await labelsOffered(nameColumn);
     assert.ok(offered.includes('Hostname') && offered.includes('Serial'), `the columns are not offered: ${offered}`);
     assert.deepEqual(failures, []);
   });
@@ -123,9 +124,9 @@ test('chromium: a new configuration item asks for its class attributes', async (
   await page.goto(`${served.origin}/hubs/${HUB.id}/assets`);
   await page.getByRole('button', { name: 'New object', exact: true }).first().click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Object type', { exact: false }).first().selectOption('server');
+  await choose(dialog.getByLabel('Object type', { exact: false }).first(), 'server');
   await dialog.getByLabel('serial', { exact: false }).waitFor({ timeout: 5_000 });
-  assert.equal(await dialog.getByLabel('rack', { exact: false }).inputValue(), '');
+  assert.equal(await chosenValue(dialog.getByLabel('rack', { exact: false })), '');
   assert.deepEqual(failures, []);
 });
 
@@ -158,9 +159,9 @@ test('chromium: a configuration item refined to a narrower class asks for the at
 
   await page.goto(`${served.origin}/cis/${SERVER.id}`);
   await page.locator('[data-edit-attributes]').click();
-  await page.getByLabel('More specific object type').selectOption('blade');
+  await choose(page.getByLabel('More specific object type'), 'blade');
   await page.getByLabel('slot', { exact: false }).waitFor({ timeout: 5_000 });
-  assert.equal(await page.getByLabel('serial', { exact: false }).inputValue(), 'SN1');
+  assert.equal(await chosenValue(page.getByLabel('serial', { exact: false })), 'SN1');
   assert.deepEqual(failures, []);
 });
 
@@ -205,9 +206,9 @@ test('chromium: a new connector asks for its program settings', async (t) => {
   await page.goto(`${served.origin}/hubs/${HUB.id}/assets/connectors`);
   await page.getByRole('button', { name: 'New connector' }).first().click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Program').selectOption('ENTRA');
+  await choose(dialog.getByLabel('Program'), 'ENTRA');
   await dialog.getByLabel('Client ID').waitFor({ timeout: 5_000 });
-  assert.equal(await dialog.getByLabel('Client ID').inputValue(), '');
+  assert.equal(await chosenValue(dialog.getByLabel('Client ID')), '');
   assert.deepEqual(failures, []);
 });
 

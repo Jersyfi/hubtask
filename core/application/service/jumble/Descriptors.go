@@ -233,6 +233,16 @@ func (h ConvertJumbleEntry) Descriptor() usecase.Descriptor {
 				Enum:        []string{"TASK", "WORK_PACKAGE", "ACTIVITY"},
 				Description: "What the entry becomes. TASK when absent.",
 			},
+			{
+				Name: "level", Kind: usecase.KindString,
+				Description: "The key of a level of the destination's ladder. Omitted: the level " +
+					"the item create chooses for the type and the parent.",
+			},
+			{
+				Name: "parent_id", Kind: usecase.KindID,
+				Description: "The entry the item sits under, in the destination collection. " +
+					"The item create checks it against the ladder.",
+			},
 		},
 		Audit: usecase.AuditDeclaration{
 			Action: EntryConvertedAction, TargetType: entryTarget,
@@ -296,6 +306,14 @@ func (h ConvertJumbleEntry) invoke(
 		}
 		cmd.BucketID = bucketID
 	}
+	if in.Present("parent_id") {
+		parentID, err := in.ID("parent_id")
+		if err != nil {
+			return nil, err
+		}
+		cmd.ParentID = parentID
+	}
+	cmd.Level = in.String("level")
 
 	entry, err := h.Execute(ctx, actor, cmd)
 	if err != nil {

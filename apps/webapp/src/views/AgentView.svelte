@@ -325,7 +325,7 @@
             {#if labelsFrom}
               <Select label={t('app.agents.evaluation_collection')} size="sm" options={collectionOptions} bind:value={evaluationCollection} />
             {/if}
-            <Button
+            <Button size="sm"
               icon="play"
               disabledReason={answersItself === 'hub' && !evaluationHub ? t('app.agents.evaluation_hub_needed') : undefined}
               onclick={evaluate}
@@ -356,7 +356,7 @@
     <!-- One head for every object (WB-1): its state, putting it live as the next step, changing it
          beside, the budget as its fact; the other presses in ⋯, retiring in the danger zone. -->
     <ObjectHead hasActsOnPhone
-      objectKey={{ label: t('app.agents.record_kind'), icon: 'zap', product: 'agents' }}
+      objectKey={{ label: t('app.agents.record_kind'), icon: 'bot', product: 'agents' }}
       type={{ label: t(`app.agents.kind.${shown.kind}`) }}
       {meta}
       title={shown.name}

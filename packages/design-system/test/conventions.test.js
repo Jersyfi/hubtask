@@ -84,9 +84,28 @@ test('no component writes a physical inline side', () => {
 test('every interactive component has a visible focus ring', () => {
   // Rule 5: "the app is fully operable by keyboard or it is not". One control out of eight with no
   // ring is the failure this catches, and it is the one nobody notices with a mouse.
+  // A box or a radio is drawn by its picture, CheckMark or RadioMark, which answers the focus of
+  // the control that carries `data-check-host`: the ring is the picture's, held to rule 5 here.
+  const PICTURES = ['CheckMark.svelte', 'RadioMark.svelte'];
   for (const component of ALL) {
-    if (!INTERACTIVE.test(component.source)) continue;
+    const isPicture = PICTURES.includes(component.name);
+    if (!INTERACTIVE.test(component.source) && !isPicture) continue;
     if (component.name.startsWith('_')) continue; // a part draws no ring of its own
+    const markup = component.source.slice(component.source.indexOf('</script>'));
+    const controls = markup.match(/<(button|input|select|textarea|a\s)[^>]*>/g) ?? [];
+    if (!isPicture && controls.length > 0 && controls.every((tag) => tag.includes('data-check-host'))) {
+      // The picture answers its host only where its selectors reach: the element right after a
+      // host that holds nothing (an input), or inside a host that holds content (a row).
+      for (const { 0: tag, index } of markup.matchAll(/<(button|input|select|textarea|a\s)[^>]*>/g)) {
+        const after = markup.slice(index + tag.length);
+        const isEmpty = tag.endsWith('/>') || tag.startsWith('<input');
+        const reach = isEmpty
+          ? after.replace(/^(\s|<!--[\s\S]*?-->)*/, '').slice(0, 12)
+          : after.slice(0, after.indexOf(`</${tag.slice(1).match(/^\w+/)[0]}>`));
+        assert.match(reach, isEmpty ? /^<(CheckMark|RadioMark)\b/ : /<(CheckMark|RadioMark)\b/, `${component.relative}: a data-check-host whose CheckMark or RadioMark is neither right after it nor inside it draws no focus`);
+      }
+      continue;
+    }
     const style = styleOf(component.source);
     assert.match(
       style,
@@ -323,4 +342,17 @@ test('a component names its parts by ids that are the same on every render', () 
   const table = ALL.find((component) => component.name === 'Table.svelte');
   assert.ok(table, 'Table.svelte was not read');
   assert.match(scriptOf(table.source), /\$props\.id\(\)/, 'Table.svelte no longer names itself through $props.id()');
+});
+
+test('a component keeps its own class beside the one a caller passes', () => {
+  // An element that writes its own class and then spreads the caller's attributes after it loses
+  // that class to a caller's `class`: the Field's stack drew no gap, and every story that named a
+  // stack `form` lost the stack's gap with it. The own class and the caller's go into one list.
+  const offenders = ALL.filter((component) => {
+    // A component whose props refuse `class` cannot lose its own to one.
+    if (/Omit<[^>]*'class'/.test(scriptOf(component.source))) return false;
+    const markup = component.source.slice(component.source.indexOf('</script>'));
+    return /<[a-z:]+\b[^>]*\sclass="[^"]*"[^>]*\{\.\.\.rest\}/s.test(markup);
+  }).map((component) => component.relative);
+  assert.deepEqual(offenders, [], 'these spread the caller\'s attributes over their own class - take `class` from the props and write class={[own, extra]}');
 });

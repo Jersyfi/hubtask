@@ -19,6 +19,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/event"
 	"github.com/Jersyfi/hubtask/core/domain/model/calendar"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/servicedesk"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -61,6 +62,8 @@ type SLAClocks struct {
 	// (UC-SVC-02 check 9); either nil reads every requester as of none.
 	Accounts      identityrepo.Accounts
 	Organisations repository.Organisations
+	// Options asks the desk's Promises at the entry's hub before a clock starts; nil starts none.
+	Options OptionsInUse
 }
 
 var _ eventbus.Subscriber = SLAClocks{}
@@ -264,6 +267,9 @@ func (s SLAClocks) arm(
 	if err != nil || !covered {
 		return err
 	}
+	if inUse, err := promisesInUse(ctx, s.Containers, s.Options, item); err != nil || !inUse {
+		return err
+	}
 	cal, err := s.calendarOf(ctx, policy, item)
 	if errors.Is(err, shared.ErrNotFound) {
 		// The calendar is gone - an instance file no longer offering its key. The entry is kept and
@@ -389,6 +395,9 @@ func (s SLAClocks) awaitNext(
 	goal, wanted := policy.Goal(domain.GoalNextResponse)
 	if !wanted {
 		return nil
+	}
+	if inUse, err := promisesInUse(ctx, s.Containers, s.Options, item); err != nil || !inUse {
+		return err
 	}
 	record := domain.EntrySLA{
 		ID: s.IDs.NewID(), TenantID: item.TenantID, ItemID: item.ID, Goal: goal.Kind, PolicyKey: policy.Key,
@@ -586,6 +595,10 @@ type SLAElapsed struct {
 	Items   workrepo.Items
 	Events  outbox.Events
 	IDs     clock.IDGenerator
+	// Containers and Options ask the desk's Promises at the entry's hub before a goal runs out:
+	// out of use, or without them, nothing is recorded or announced.
+	Containers workrepo.Containers
+	Options    OptionsInUse
 }
 
 var _ calendarservice.TimerElapsed = SLAElapsed{}
@@ -614,6 +627,16 @@ func (e SLAElapsed) Elapsed(ctx context.Context, _ appshared.ActorContext, timer
 	if now == nil {
 		return nil
 	}
+	item, err := e.Items.Find(ctx, record.ItemID)
+	if errors.Is(err, shared.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if inUse, err := promisesInUse(ctx, e.Containers, e.Options, item); err != nil || !inUse {
+		return err
+	}
 	if warn {
 		if record.AtRiskAt != nil {
 			return nil
@@ -623,13 +646,6 @@ func (e SLAElapsed) Elapsed(ctx context.Context, _ appshared.ActorContext, timer
 		record = record.Follow(timer, *now)
 	}
 	if err := e.Records.Save(ctx, record, *now); err != nil {
-		return err
-	}
-	item, err := e.Items.Find(ctx, record.ItemID)
-	if errors.Is(err, shared.ErrNotFound) {
-		return nil
-	}
-	if err != nil {
 		return err
 	}
 	moment := event.SLAMoment{
@@ -645,4 +661,26 @@ func (e SLAElapsed) Elapsed(ctx context.Context, _ appshared.ActorContext, timer
 		return err
 	}
 	return e.Events.Append(ctx, envelope)
+}
+
+// promisesInUse asks the desk's Promises at the entry's collection and its hub as the system, as
+// a reminder of an approval asks Approvals: a clock is the workspace's, not a reader's. A refusal,
+// or a collection gone, is no failure; without the ports nothing is in use.
+func promisesInUse(ctx context.Context, containers workrepo.Containers, options OptionsInUse, item work.WorkItem) (bool, error) {
+	if containers == nil || options == nil {
+		return false, nil
+	}
+	collection, err := containers.Find(ctx, item.CollectionID)
+	if errors.Is(err, shared.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	system := appshared.ActorContext{Kind: appshared.ActorSystem, TenantID: item.TenantID}
+	err = options.RequireOption(ctx, system, collection.ParentID, collection.ID, module.Promises)
+	if errors.Is(err, shared.ErrForbidden) {
+		return false, nil
+	}
+	return err == nil, err
 }

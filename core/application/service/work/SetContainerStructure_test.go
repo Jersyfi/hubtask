@@ -221,6 +221,28 @@ func TestALockRefusesTheSettingAndKeepsItUnderAPreset(t *testing.T) {
 	}
 }
 
+// UC-WRK-47 check 9: an administrator locks the ladder for the workspace, and a hub's or a
+// collection's own ladder is refused and nothing is written.
+func TestALockedLadderRefusesAPlacesOwnLadder(t *testing.T) {
+	for _, place := range []shared.ID{hubID, collectionID} {
+		h := newStructureHarness(t)
+		h.store.workspace = domain.WorkspaceStructure{Locks: map[domain.LockKey]shared.ID{"levels": accountID}}
+
+		_, err := h.invoke(t, usecase.Input{
+			"container_id": place.String(),
+			"settings":     map[string]any{"levels": []any{map[string]any{"type": "TASK", "name": "Story"}}},
+		})
+		refusal := shared.AsError(err)
+		if refusal == nil || refusal.DetailCode != "structure.setting_locked" ||
+			refusal.Params["origin"] != "WORKSPACE" || refusal.Params["setting"] != "levels" {
+			t.Errorf("%s: refused as %v", place, err)
+		}
+		if len(h.store.written) != 0 || len(h.audit.entries) != 0 || len(h.events.appended) != 0 {
+			t.Errorf("%s: a refused ladder left something behind", place)
+		}
+	}
+}
+
 // A reset is asked for by name, and a collection's reset completion is its stored key removed.
 func TestAResetGoesBackToTheLayerAbove(t *testing.T) {
 	h := newStructureHarness(t)

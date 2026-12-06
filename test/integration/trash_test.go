@@ -381,7 +381,7 @@ func listTrash(
 	var result repository.TrashPage
 	if err := read(ctx, t, tenant, func(ctx context.Context) error {
 		var err error
-		result, err = trashRepo().List(ctx, page, "")
+		result, err = trashRepo().List(ctx, page, "", shared.ID(""))
 		return err
 	}); err != nil {
 		t.Fatalf("reading the trash: %v", err)
@@ -793,7 +793,7 @@ func TestTheOneTrashListsPagesAndWhiteboardsWithinTheirWorkspace(t *testing.T) {
 	var boards repository.TrashPage
 	if err := read(ctx, t, tenantA, func(ctx context.Context) error {
 		var err error
-		boards, err = trashRepo().List(ctx, repository.Page{Size: 200}, work.TrashWhiteboardKind)
+		boards, err = trashRepo().List(ctx, repository.Page{Size: 200}, work.TrashWhiteboardKind, shared.ID(""))
 		return err
 	}); err != nil {
 		t.Fatalf("reading the boards in the trash: %v", err)

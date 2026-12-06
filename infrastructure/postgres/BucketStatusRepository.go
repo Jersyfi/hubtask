@@ -86,9 +86,9 @@ func (r BucketStatusRepository) Replace(ctx context.Context, collectionID shared
 	return nil
 }
 
-// PlaceByStatus puts a collection's top-level tasks in one status into a column.
+// PlaceByStatus puts the entries of a collection's board level in one status into a column.
 func (r BucketStatusRepository) PlaceByStatus(
-	ctx context.Context, collectionID shared.ID, status string, column shared.ID, at time.Time,
+	ctx context.Context, collectionID shared.ID, level, status string, column shared.ID, at time.Time,
 ) ([]repository.MovedEntry, error) {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
@@ -103,7 +103,7 @@ func (r BucketStatusRepository) PlaceByStatus(
 		return nil, err
 	}
 	rows, err := queries.PlaceWorkItemsByStatus(ctx, sqlc.PlaceWorkItemsByStatusParams{
-		BucketID: bucket, UpdatedAt: timestampOf(at), CollectionID: collection, Status: status,
+		BucketID: bucket, UpdatedAt: timestampOf(at), CollectionID: collection, BoardLevel: level, Status: status,
 	})
 	if err != nil {
 		return nil, shared.ErrUnavailable.WithDetail("postgres.query_failed").
@@ -112,10 +112,10 @@ func (r BucketStatusRepository) PlaceByStatus(
 	return placedEntries(len(rows), func(i int) (pgtype.UUID, int32) { return rows[i].ID, rows[i].Version })
 }
 
-// PlaceByCompletion puts a collection's top-level tasks without a status, of one completion, into
-// a column.
+// PlaceByCompletion puts the entries of a collection's board level without a status, of one
+// completion, into a column.
 func (r BucketStatusRepository) PlaceByCompletion(
-	ctx context.Context, collectionID shared.ID, completed bool, from, column shared.ID, at time.Time,
+	ctx context.Context, collectionID shared.ID, level string, completed bool, from, column shared.ID, at time.Time,
 ) ([]repository.MovedEntry, error) {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
@@ -135,7 +135,7 @@ func (r BucketStatusRepository) PlaceByCompletion(
 	}
 	rows, err := queries.PlaceWorkItemsByCompletion(ctx, sqlc.PlaceWorkItemsByCompletionParams{
 		BucketID: bucket, UpdatedAt: timestampOf(at), CollectionID: collection,
-		IsCompleted: completed, FromBucket: source,
+		BoardLevel: level, IsCompleted: completed, FromBucket: source,
 	})
 	if err != nil {
 		return nil, shared.ErrUnavailable.WithDetail("postgres.query_failed").
@@ -157,9 +157,9 @@ func placedEntries(n int, row func(int) (pgtype.UUID, int32)) ([]repository.Move
 	return out, nil
 }
 
-// CompleteInColumn completes the open top-level tasks without a status in a column.
+// CompleteInColumn completes the board level's open entries without a status in a column.
 func (r BucketStatusRepository) CompleteInColumn(
-	ctx context.Context, collectionID, column, by shared.ID, at time.Time,
+	ctx context.Context, collectionID shared.ID, level string, column, by shared.ID, at time.Time,
 ) ([]repository.MovedEntry, error) {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
@@ -170,7 +170,7 @@ func (r BucketStatusRepository) CompleteInColumn(
 		return nil, err
 	}
 	rows, err := queries.CompleteWorkItemsInColumn(ctx, sqlc.CompleteWorkItemsInColumnParams{
-		At: timestampOf(at), CompletedBy: ids[2], CollectionID: ids[0], BucketID: ids[1],
+		At: timestampOf(at), CompletedBy: ids[2], CollectionID: ids[0], BucketID: ids[1], BoardLevel: level,
 	})
 	if err != nil {
 		return nil, shared.ErrUnavailable.WithDetail("postgres.query_failed").
@@ -179,10 +179,10 @@ func (r BucketStatusRepository) CompleteInColumn(
 	return placedEntries(len(rows), func(i int) (pgtype.UUID, int32) { return rows[i].ID, rows[i].Version })
 }
 
-// PlaceUnplaced puts a collection's top-level tasks without a status and without a column, of one
-// completion, into a column.
+// PlaceUnplaced puts the entries of a collection's board level without a status and without a
+// column, of one completion, into a column.
 func (r BucketStatusRepository) PlaceUnplaced(
-	ctx context.Context, collectionID shared.ID, completed bool, column shared.ID, at time.Time,
+	ctx context.Context, collectionID shared.ID, level string, completed bool, column shared.ID, at time.Time,
 ) ([]repository.MovedEntry, error) {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
@@ -193,7 +193,8 @@ func (r BucketStatusRepository) PlaceUnplaced(
 		return nil, err
 	}
 	rows, err := queries.PlaceUnplacedWorkItems(ctx, sqlc.PlaceUnplacedWorkItemsParams{
-		BucketID: ids[1], UpdatedAt: timestampOf(at), CollectionID: ids[0], IsCompleted: completed,
+		BucketID: ids[1], UpdatedAt: timestampOf(at), CollectionID: ids[0], BoardLevel: level,
+		IsCompleted: completed,
 	})
 	if err != nil {
 		return nil, shared.ErrUnavailable.WithDetail("postgres.query_failed").
@@ -202,8 +203,11 @@ func (r BucketStatusRepository) PlaceUnplaced(
 	return placedEntries(len(rows), func(i int) (pgtype.UUID, int32) { return rows[i].ID, rows[i].Version })
 }
 
-// Cells counts a board's top-level tasks by status, column and completion.
-func (r BucketStatusRepository) Cells(ctx context.Context, collectionID shared.ID) ([]work.BoardCell, error) {
+// ClearBoardColumns takes the column off at most limit of the collection's tasks on a level
+// other than the board level.
+func (r BucketStatusRepository) ClearBoardColumns(
+	ctx context.Context, collectionID shared.ID, level string, limit int, at time.Time,
+) ([]repository.MovedEntry, error) {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
 		return nil, err
@@ -212,7 +216,107 @@ func (r BucketStatusRepository) Cells(ctx context.Context, collectionID shared.I
 	if err != nil {
 		return nil, err
 	}
-	rows, err := queries.CountBoardCells(ctx, collection)
+	rows, err := queries.ClearBoardColumnsBatch(ctx, sqlc.ClearBoardColumnsBatchParams{
+		UpdatedAt: timestampOf(at), CollectionID: collection, BoardLevel: level, BatchSize: batchSize(limit),
+	})
+	if err != nil {
+		return nil, shared.ErrUnavailable.WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("clearing the columns of a former board level: %w", err))
+	}
+	return leftEntries(len(rows), func(i int) (pgtype.UUID, int32, pgtype.UUID) {
+		return rows[i].ID, rows[i].Version, rows[i].FromBucket
+	})
+}
+
+// PlaceByStatusBatch puts at most limit of the board level's entries in one status into a column.
+func (r BucketStatusRepository) PlaceByStatusBatch(
+	ctx context.Context, collectionID shared.ID, level, status string, column shared.ID, limit int, at time.Time,
+) ([]repository.MovedEntry, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	collection, err := uuidOf(collectionID)
+	if err != nil {
+		return nil, err
+	}
+	bucket, err := optionalUUID(column)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.PlaceBoardLevelByStatusBatch(ctx, sqlc.PlaceBoardLevelByStatusBatchParams{
+		BucketID: bucket, UpdatedAt: timestampOf(at), CollectionID: collection, BoardLevel: level,
+		Status: status, BatchSize: batchSize(limit),
+	})
+	if err != nil {
+		return nil, shared.ErrUnavailable.WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("placing a batch of entries by status: %w", err))
+	}
+	return leftEntries(len(rows), func(i int) (pgtype.UUID, int32, pgtype.UUID) {
+		return rows[i].ID, rows[i].Version, rows[i].FromBucket
+	})
+}
+
+// PlaceUnplacedBatch puts at most limit of the board level's entries without a status and without
+// a column, of one completion, into a column.
+func (r BucketStatusRepository) PlaceUnplacedBatch(
+	ctx context.Context, collectionID shared.ID, level string, completed bool, column shared.ID, limit int, at time.Time,
+) ([]repository.MovedEntry, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := uuidsOf([]shared.ID{collectionID, column})
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.PlaceUnplacedBoardLevelBatch(ctx, sqlc.PlaceUnplacedBoardLevelBatchParams{
+		BucketID: ids[1], UpdatedAt: timestampOf(at), CollectionID: ids[0], BoardLevel: level,
+		IsCompleted: completed, BatchSize: batchSize(limit),
+	})
+	if err != nil {
+		return nil, shared.ErrUnavailable.WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("placing a batch of entries without a column: %w", err))
+	}
+	return placedEntries(len(rows), func(i int) (pgtype.UUID, int32) { return rows[i].ID, rows[i].Version })
+}
+
+// batchSize is a batch's bound as the statement takes it; the caller's bound is a few hundred.
+func batchSize(limit int) int32 {
+	if limit <= 0 {
+		return 0
+	}
+	return int32(min(limit, 1<<30))
+}
+
+func leftEntries(n int, row func(int) (pgtype.UUID, int32, pgtype.UUID)) ([]repository.MovedEntry, error) {
+	out := make([]repository.MovedEntry, 0, n)
+	for i := range n {
+		raw, version, left := row(i)
+		id, err := idFrom(raw)
+		if err != nil {
+			return nil, err
+		}
+		from, err := optionalID(left)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, repository.MovedEntry{ID: id, Version: int(version), From: from})
+	}
+	return out, nil
+}
+
+// Cells counts the entries of a board level by status, column and completion.
+func (r BucketStatusRepository) Cells(ctx context.Context, collectionID shared.ID, level string) ([]work.BoardCell, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	collection, err := uuidOf(collectionID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.CountBoardCells(ctx, sqlc.CountBoardCellsParams{CollectionID: collection, BoardLevel: level})
 	if err != nil {
 		return nil, shared.ErrUnavailable.WithDetail("postgres.query_failed").
 			WithCause(fmt.Errorf("counting the board's entries by column: %w", err))
@@ -228,10 +332,10 @@ func (r BucketStatusRepository) Cells(ctx context.Context, collectionID shared.I
 	return out, nil
 }
 
-// SetStatusInColumn gives a status to the top-level tasks without one standing in a column, or,
-// with no column, to those of one completion standing in none.
+// SetStatusInColumn gives a status to the board level's entries without one standing in a
+// column, or, with no column, to those of one completion standing in none.
 func (r BucketStatusRepository) SetStatusInColumn(
-	ctx context.Context, collectionID, column shared.ID, completed bool, status string, at time.Time,
+	ctx context.Context, collectionID shared.ID, level string, column shared.ID, completed bool, status string, at time.Time,
 ) ([]repository.MovedEntry, error) {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
@@ -246,7 +350,8 @@ func (r BucketStatusRepository) SetStatusInColumn(
 		return nil, err
 	}
 	rows, err := queries.SetWorkItemStatusInColumn(ctx, sqlc.SetWorkItemStatusInColumnParams{
-		Status: status, UpdatedAt: timestampOf(at), CollectionID: collection, BucketID: bucket, IsCompleted: completed,
+		Status: status, UpdatedAt: timestampOf(at), CollectionID: collection, BoardLevel: level,
+		BucketID: bucket, IsCompleted: completed,
 	})
 	if err != nil {
 		return nil, shared.ErrUnavailable.WithDetail("postgres.query_failed").

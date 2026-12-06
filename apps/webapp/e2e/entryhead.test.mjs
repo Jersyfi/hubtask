@@ -16,7 +16,7 @@ import { join, dirname } from 'node:path';
 
 import { chromium } from 'playwright';
 
-import { ACCOUNT, COLLECTION, ITEMS, LABELS, MANIFEST, OTHER, PERMISSIONS, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, COLLECTION, ITEMS, LABELS, MANIFEST, OTHER, PAGE, PERMISSIONS, signedIn, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -44,13 +44,14 @@ const BOARD = [
   { id: '00000000-0000-4000-8000-00000000c003', name: 'Shipped', completes: true },
 ];
 
-async function open(width, { runs, asks = false, requires = false, path = `/items/${ENTRY.id}`, title, board, patches = [], extra }) {
+async function open(width, { runs, asks = false, requires = false, path = `/items/${ENTRY.id}`, title, board, patches = [], extra, hold }) {
   const browser = await chromium.launch();
   const { context, page } = await signedIn(browser, width, 900);
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', async (route) => {
     const request = route.request();
     const read = new URL(request.url()).pathname.replace(/^.*\/api\/v1/, '');
+    if (hold && /\/containers\/[^/]+\/modules$/.test(read)) await hold;
     if (runs && read === '/meta/capabilities') {
       return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WORKFLOWS'], workspace_permissions: PERMISSIONS.OWNER } });
     }
@@ -58,7 +59,7 @@ async function open(width, { runs, asks = false, requires = false, path = `/item
     // otherwise), so a board whose steps it answers is such a place.
     if (board === true && !runs && read === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WORKFLOWS'] } });
     if (board === true && !runs && /\/containers\/[^/]+\/modules$/.test(read)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WORKFLOWS'] } });
-    const answered = extra?.(read, request.method());
+    const answered = extra?.(read, request.method(), new URL(request.url()));
     if (answered) return route.fulfill({ json: answered });
     if (title && read === `/items/${ENTRY.id}`) return route.fulfill({ json: { ...ENTRY, title } });
     if (runs && /\/containers\/[^/]+\/modules$/.test(read)) return route.fulfill({ json: { modules_on: ['WORKFLOWS'] } });
@@ -315,6 +316,40 @@ test('chromium: All mixes the history between the posts by time, the reader\'s o
     // Each tab says how many it holds (the scene's *Alles · 21 · Kommentare · 13 · Verlauf · 8*).
     const tabs = (await thread.getByRole('tab').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim());
     assert.deepEqual(tabs, ['Alles 3', 'Kommentare 2', 'Verlauf 1']);
+  } finally {
+    await close();
+  }
+});
+
+// The history names what a person reads: a status and a step by the workflow, a comment as one,
+// where the entry was moved to; never a key or an id.
+test('chromium: the history names statuses and steps by the workflow and never shows a key or an id', { timeout: 60_000 }, async () => {
+  const at = '2026-11-10T09:00:00Z';
+  const history = [
+    { id: '01a0e2e0-0000-7000-8000-00000000ac11', code: 'activity.item_commented', occurred_at: at, actor: { type: 'USER', id: OTHER.id }, change_set: { comment_id: { to: '01a237bd-bae1-7cc6-9248-76a806361725' } } },
+    { id: '01a0e2e0-0000-7000-8000-00000000ac12', code: 'activity.item_step_taken', occurred_at: at, actor: { type: 'USER', id: ACCOUNT.id }, change_set: { step: { to: 'start' }, status: { from: 'new', to: 'in_progress' } } },
+    { id: '01a0e2e0-0000-7000-8000-00000000ac13', code: 'activity.item_step_taken', occurred_at: at, actor: { type: 'USER', id: OTHER.id }, change_set: { step: { to: 'resolve' }, status: { from: 'in_progress', to: 'resolved' } } },
+  ];
+  const { page, close } = await open(1280, {
+    runs: true,
+    extra: (read, method) => {
+      if (method !== 'GET') return undefined;
+      if (read === `/items/${ENTRY.id}/activity`) return { data: history, page: { has_more: false, next_cursor: null } };
+      return undefined;
+    },
+  });
+  try {
+    const thread = page.locator('#entry-conversation');
+    await thread.waitFor({ timeout: 10_000 });
+    const tab = thread.getByRole('tab', { name: /^History/ });
+    if (await tab.count()) await tab.click();
+    await thread.getByText('You moved this entry to In progress').waitFor({ timeout: 10_000 });
+    const text = (await thread.innerText()).replace(/\s+/g, ' ');
+    assert.match(text, /New → In progress/, 'the status by the workflow\'s names');
+    assert.match(text, /set to Start work/, 'the step by its name');
+    assert.match(text, /moved this entry to Resolved .*set to Resolved/, 'a step without a name by the status it leads to');
+    assert.match(text, /Comment added/, 'a comment as one');
+    assert.doesNotMatch(text, /01a237bd|in_progress|set to start\b/, 'a key or an id reached the reader');
   } finally {
     await close();
   }
@@ -657,6 +692,31 @@ test('chromium: a collection\'s Workflow settings name the workflow in force', {
   }
 });
 
+// #s5: the collection's head names the workflows its types run, a spaced dot between two names.
+test('chromium: a collection\'s head names its workflows with a spaced dot between them (#s5)', { timeout: 60_000 }, async () => {
+  const bug = { ...WORKFLOW, key: 'bug', name: 'Bug' };
+  const { page, close } = await open(1280, {
+    runs: true,
+    path: `/collections/${ENTRY.collection_id}`,
+    // The head's figure carries the line: the hub's collections read with what they count.
+    extra: (read, method, url) => {
+      if (read === '/workflows') {
+        return { data: [WORKFLOW, bug], scheme: [{ container_id: ENTRY.collection_id, entry_type: null, workflow: 'incident' }, { container_id: ENTRY.collection_id, entry_type: 'bug', workflow: 'bug' }] };
+      }
+      const figured = { ...COLLECTION, figure: { kind: 'OPEN', today: new Date().toISOString().slice(0, 10), open: 3 } };
+      if (read === '/containers' && url.searchParams.get('parent_id') === COLLECTION.parent_id) return { ...PAGE, data: [figured] };
+      return read === `/containers/${COLLECTION.id}` ? figured : undefined;
+    },
+  });
+  try {
+    const line = page.locator('[data-collection-workflows]');
+    await line.waitFor({ timeout: 15_000 });
+    assert.equal((await line.innerText()).trim(), 'Workflow: Incident · Bug');
+  } finally {
+    await close();
+  }
+});
+
 // §5.6 on a phone: the key stands on its own line above the title, so a long title takes the
 // head's width rather than a column between the checkbox and the key, one word a line.
 test('chromium 375: a long title takes the head\'s width beside its key', { timeout: 60_000 }, async () => {
@@ -789,6 +849,36 @@ test('chromium 1280: the affected items are named as their jump mark, both with 
   }
 });
 
+// The place's own products answer after the entry: until then nothing the place may rule out is
+// asked, so Goals and Assets, on in the workspace and off here, are never asked.
+test('chromium 1280: an entry asks nothing of Goals or Assets where its place has them off, even before the place answers', { timeout: 60_000 }, async () => {
+  const asked = [];
+  let release;
+  const hold = new Promise((resolve) => { release = resolve; });
+  const { page, close } = await open(1280, {
+    runs: false,
+    hold,
+    extra: (read, method) => {
+      if (method !== 'GET') return undefined;
+      asked.push(read);
+      if (read === '/meta/capabilities') return { ...MANIFEST, modules_on: ['GOALS', 'ASSETS', 'TIME'] };
+      if (/^\/containers\/[^/]+\/modules$/.test(read)) return { modules_on: [], options_on: [] };
+      return undefined;
+    },
+  });
+  try {
+    await page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 10_000 });
+    release();
+    await page.waitForLoadState('networkidle');
+    assert.ok(asked.some((read) => /\/containers\/[^/]+\/modules$/.test(read)), 'the place\'s products were asked');
+    assert.deepEqual(asked.filter((read) => /\/(goals|cis)$/.test(read)), [], 'nothing the place rules out');
+    assert.equal(await page.locator('#entry-affected').count(), 0, 'and no section of Assets');
+  } finally {
+    release();
+    await close();
+  }
+});
+
 test('chromium 1280: the rail groups the fields as the type\'s form does, the empty ones under More fields (ET-1, task.d)', { timeout: 60_000 }, async () => {
   const form = {
     sections: [{ key: 'acceptance', name: 'Acceptance' }, { key: 'planning', name: 'Planning' }],
@@ -834,6 +924,54 @@ test('chromium 1280: the rail groups the fields as the type\'s form does, the em
     assert.doesNotMatch(await due.innerText(), /→|2026/, 'the dates are the long form');
     const box = await due.boundingBox();
     assert.ok(box && box.height <= 40, `the dates wrap: ${box?.height}`);
+  } finally {
+    await close();
+  }
+});
+
+// A field name of one long word stays in its column, clear of *Add*, which stands in the name's
+// middle: the longest one-word field names of the shipped German templates, at the rail's width.
+test('chromium 1280: a long field name wraps inside its column and Add stands in its middle', { timeout: 60_000 }, async () => {
+  const field = (n, key, name) => ({ id: `01a0e2e0-0000-7000-8000-0000000004e${n}`, collection_id: null, hub_id: null, key, name, kind: 'TEXT', options: [], is_required: false, restricted: false, read_restricted: false, applies_to: ['TASK'] });
+  const names = ['Eintrittswahrscheinlichkeit', 'Informationssicherheitsrisiko', 'Wirksamkeitsprüfung'];
+  const { page, close } = await open(1280, {
+    runs: false,
+    extra: (read, method) => {
+      if (read === '/custom-fields' && method === 'GET') return names.map((name, n) => field(n + 1, `f${n + 1}`, name));
+      return undefined;
+    },
+  });
+  try {
+    const rail = page.locator('aside.rail').first();
+    await rail.getByRole('button', { name: /^Unfold More fields, \d+$/ }).click({ timeout: 10_000 });
+    for (const n of [1, 2, 3]) {
+      const row = rail.locator(`[data-more-fields] [data-detail="field-f${n}"]`);
+      await row.waitFor({ timeout: 5_000 });
+      const [key, add, whole] = [await row.locator('.key').boundingBox(), await row.locator('.add').boundingBox(), await row.boundingBox()];
+      const label = names[n - 1];
+      const overflow = await row.locator('.key').evaluate((element) => element.scrollWidth - element.clientWidth);
+      assert.ok(overflow <= 0, `${label} runs ${overflow} px past its column`);
+      assert.ok(key.x + key.width <= add.x, `${label} ends at ${key.x + key.width}, Add starts at ${add.x}`);
+      assert.ok(Math.abs((key.y + key.height / 2) - (add.y + add.height / 2)) <= 1, `${label}: Add stands at ${add.y}–${add.y + add.height}, the name at ${key.y}–${key.y + key.height}`);
+      assert.ok(key.x + key.width <= whole.x + whole.width, `${label} leaves the row`);
+    }
+  } finally {
+    await close();
+  }
+});
+
+// A section of the rail stands only where it holds something: an entry with no code link and no
+// value from AI draws neither *Code* nor *Origin* (railsections.test.ts holds the rule for every
+// section).
+test('chromium 1280: an entry without code and without a value from AI draws no Code and no Origin', { timeout: 60_000 }, async () => {
+  const { page, close } = await open(1280, { runs: false });
+  try {
+    const rail = page.locator('aside.rail').first();
+    await rail.locator('section .title').first().waitFor({ timeout: 10_000 });
+    await page.waitForLoadState('networkidle');
+    const titles = await rail.locator('section .title').evaluateAll((all) => all.map((each) => each.textContent.trim()));
+    assert.ok(titles.length > 0, 'the rail is drawn');
+    assert.deepEqual(titles.filter((title) => /^(Code|Origin)/.test(title)), [], `the rail: ${titles}`);
   } finally {
     await close();
   }

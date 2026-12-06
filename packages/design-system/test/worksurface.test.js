@@ -120,6 +120,15 @@ test('a folded section says what it hides and opens when focus arrives inside it
   assert.match(section, /tabindex="-1"/, 'a jump mark can move focus to it');
 });
 
+test('a section done in parts draws a short bar its count names, the success accent once all are done', () => {
+  const section = source('FoldingSection.svelte');
+  assert.match(section, /progress\?: \{ readonly done: number; readonly total: number \}/, 'the prop (scene #s7)');
+  assert.match(section, /<ProgressBar label=\{count\} value=\{meter\.percent\} size="sm" \/>/, 'the count names the bar');
+  assert.match(section, /progress\.total > 0/, 'no bar over none');
+  assert.match(section, /\.meter \{[^}]*inline-size: var\(--layout-level-bar\)/, 'the short bar of a head');
+  assert.match(section, /\.meter\[data-done\] :global\(\.bar::-webkit-progress-value\) \{ background: var\(--status-success-accent\); \}/);
+});
+
 // --- the swipe ------------------------------------------------------------------------------
 
 test('a gesture more upright than level is the page’s scroll, not the row’s swipe', () => {
@@ -381,9 +390,20 @@ test('a ruled task row is a line of one region, not a card, and keeps its whole 
   assert.match(row, /title=\{isOneLine \|\| isRuled \? title : undefined\}/, 'a title cut to one line keeps its words on hover');
 });
 
-test('a view switcher\'s targets reach layout.target on a phone or a coarse pointer (§7)', () => {
-  const css = source('ViewSwitcher.svelte');
-  assert.match(css, /@media \(pointer: coarse\), \(width < 600px\) \{\s*\.view \{ min-block-size: var\(--layout-target\); min-inline-size: var\(--layout-target\); \}/u);
+test('a segmented control\'s targets reach layout.target on a phone or a coarse pointer (§7)', () => {
+  const css = source('SegmentedControl.svelte');
+  assert.match(css, /@media \(pointer: coarse\), \(width < 600px\) \{\s*\.segment,\s*\.track\[data-icon-only\] \.segment \{ min-block-size: var\(--layout-target\); min-inline-size: var\(--layout-target\); \}/u);
+  assert.match(source('ViewSwitcher.svelte'), /<SegmentedControl [^>]*size="sm"/u, 'the view switcher draws with it, at the small size');
+});
+
+// In an entry's head the panel switch stands as tall as the ··· beside it.
+test('an icon-only segmented control is as tall as an icon button of its size beside it', () => {
+  const css = source('SegmentedControl.svelte');
+  const button = source('IconButton.svelte');
+  assert.match(button, /\.icon-button\[data-size='sm'\] \{\s*width: var\(--density-control-sm-min\);\s*height: var\(--density-control-sm-min\);/, 'the button: a square of control-sm');
+  assert.match(css, /\.track\[data-size='sm'\] \{ min-block-size: var\(--density-control-sm-min\); \}/, 'the track: control-sm high');
+  assert.match(css, /\.track\[data-icon-only\]\[data-size='sm'\] \.segment \{ inline-size: calc\(var\(--density-control-sm-min\) - 2 \* var\(--track-inset\)\); \}/, 'each segment square inside the track\'s inset');
+  assert.match(css, /--track-inset: var\(--sp-025\);/, 'the track\'s inset');
 });
 
 // --- InsertList ------------------------------------------------------------------------------

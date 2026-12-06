@@ -3,11 +3,13 @@
 
 // The list, board and workflow model (build-plan §5) on screen: the state control by level on the
 // list row, the card and the phone's row and sheet - L0 the mark, L1 the mark and a column chip, L2
-// the mark and a status chip (UC-WRK-05 check 11, UC-WRK-04 check 1), a board moving its cards with Workflows off (UC-FLW-06 check 5) -; at L2 the columns
+// the mark and a status chip (UC-WRK-05 check 11, UC-WRK-04 check 1, UC-FLW-03 check 1), a board moving its cards with Workflows off (UC-FLW-06 check 5) -; at L2 the columns
 // name the statuses they show, the statuses no column shows stand folded in *Ohne Spalte*; a drop
 // several steps reach asks which (`CHOOSE`); a column a carried card may not enter dims with its
 // reason; the done column stands folded. Columns a collection keeps without offering a board are
-// named in its settings with *Remove columns*, confirmed as final (UC-WRK-05 check 13).
+// named in its settings with *Remove columns*, confirmed as final (UC-WRK-05 check 13). While a new
+// board level's entries are placed, the board says so and the unplaced ones stand in *Without
+// column* (UC-WRK-47 check 13).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +20,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { pressArea } from './press.mjs';
 import { serve } from './serve.mjs';
-import { BUCKETS, COLLECTION, ITEMS, MANIFEST, PERMISSIONS, signedIn, stub, chooseView } from './fixture.mjs';
+import { BUCKETS, COLLECTION, ITEMS, MANIFEST, PAGE, PERMISSIONS, signedIn, stub, chooseView } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -44,13 +46,13 @@ const WORKFLOW = {
 };
 
 /** The fixture's collection at a level, with every write recorded and `:drop` answered by `drop`. */
-async function at(browser, level, { width = 1280, view = 'List', drop, workflowsOn = level === 'WORKFLOW', answer, types = {}, columnless = [] } = {}) {
+async function at(browser, level, { width = 1280, view = 'List', drop, workflowsOn = level === 'WORKFLOW', answer, types = {}, statuses = {}, columnless = [], structure } = {}) {
   const written = [];
   const tab = await signedIn(browser, width, 900);
   const columns = level === 'WORKFLOW'
     ? [{ ...BUCKETS[0], statuses: ['open'] }, { ...BUCKETS[1], statuses: ['doing', 'review'] }, { ...BUCKETS[2], statuses: ['done'] }]
     : BUCKETS.map((bucket) => ({ ...bucket, statuses: [] }));
-  const entries = ITEMS.map((item, n) => ({ ...item, bucket_id: (n === 3 && level === 'WORKFLOW') || columnless.includes(item.id) ? null : BUCKETS[n % 2].id, ...(level === 'WORKFLOW' ? { status: n === 3 ? 'parked' : 'open' } : {}), ...(types[item.id] ? { entry_type: types[item.id], status: 'open' } : {}) }));
+  const entries = ITEMS.map((item, n) => ({ ...item, bucket_id: (n === 3 && level === 'WORKFLOW') || columnless.includes(item.id) ? null : BUCKETS[n % 2].id, ...(level === 'WORKFLOW' ? { status: n === 3 ? 'parked' : 'open' } : {}), ...(types[item.id] ? { entry_type: types[item.id], status: statuses[item.id] ?? 'open' } : {}) }));
   await tab.context.unroute('**/api/v1/**');
   await tab.context.route('**/api/v1/**', async (route) => {
     const request = route.request();
@@ -58,7 +60,7 @@ async function at(browser, level, { width = 1280, view = 'List', drop, workflows
     if (request.method() !== 'GET') written.push({ method: request.method(), path, query: new URL(request.url()).search, body: request.postDataJSON() });
     const particular = answer?.(request, path);
     if (particular) return route.fulfill(particular);
-    if (request.method() === 'GET' && path === `/containers/${COLLECTION.id}`) return route.fulfill({ json: { ...COLLECTION, state_mode: level } });
+    if (request.method() === 'GET' && path === `/containers/${COLLECTION.id}`) return route.fulfill({ json: { ...COLLECTION, state_mode: level, ...(structure ? { structure } : {}) } });
     if (workflowsOn && request.method() === 'GET' && path === '/meta/capabilities') {
       return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WORKFLOWS'], workspace_permissions: PERMISSIONS.OWNER } });
     }
@@ -91,7 +93,7 @@ async function at(browser, level, { width = 1280, view = 'List', drop, workflows
     const placed = (value) => Array.isArray(value)
       ? value.map(placed)
       : value && typeof value === 'object'
-        ? Object.fromEntries(Object.entries(byId.has(value.id) ? { ...value, bucket_id: byId.get(value.id).bucket_id, status: byId.get(value.id).status, entry_type: byId.get(value.id).entry_type ?? value.entry_type } : value).map(([key, each]) => [key, placed(each)]))
+        ? Object.fromEntries(Object.entries(byId.has(value.id) ? { ...value, bucket_id: byId.get(value.id).bucket_id, status: byId.get(value.id).status, entry_type: byId.get(value.id).entry_type ?? value.entry_type } : structure && value.id === COLLECTION.id && value.type === 'COLLECTION' ? { ...value, structure } : value).map(([key, each]) => [key, placed(each)]))
         : value;
     return stub(new Proxy(route, { get: (target, name) => name === 'fulfill' ? (answer) => target.fulfill(answer?.json ? { ...answer, json: placed(answer.json) } : answer) : target[name].bind(target) }));
   });
@@ -103,6 +105,17 @@ async function at(browser, level, { width = 1280, view = 'List', drop, workflows
 // UC-WRK-05 check 11 and UC-FLW-06 check 5, with the Workflows module off (it is off in this
 // suite unless a level runs a workflow): the row's mark and its column chip; a column is the base
 // product's write, `PATCH bucket_id`, never the module's `:drop`; the mark completes (E6).
+// A list draws a state, not a board's place: an entry that stands in no column reads Open in its
+// row, never the board's *No column* as if it were a status (classic's open phases, #s9).
+test('chromium: L1 - a task row in no column reads Open, not No column', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context } = await at(browser, 'COLUMNS', { columnless: [ITEMS[3].id] });
+  t.after(() => context.close());
+  const chip = page.locator(`[data-row="${ITEMS[3].id}"] [data-state-chip]`);
+  await chip.waitFor({ timeout: 15_000 });
+  assert.equal((await chip.textContent())?.trim(), 'Open');
+});
+
 test('chromium: L1 - a task row shows the mark and its column chip; a column is written by PATCH with Workflows off', async (t) => {
   const browser = await sharedChromium(t);
   const { page, written, context } = await at(browser, 'COLUMNS');
@@ -114,9 +127,9 @@ test('chromium: L1 - a task row shows the mark and its column chip; a column is 
   const mark = row.getByRole('checkbox', { name: `Mark ${ITEMS[0].title} as done` });
   assert.equal(await mark.count(), 1, 'the mark beside the column chip');
   await chip.click();
-  const choices = await page.getByRole('menuitem').allTextContents();
+  const choices = await page.getByRole('menuitemradio').allTextContents();
   assert.deepEqual(choices.map((each) => each.trim()), BUCKETS.map((bucket) => bucket.name));
-  await page.getByRole('menuitem', { name: BUCKETS[2].name }).click();
+  await page.getByRole('menuitemradio', { name: BUCKETS[2].name }).click();
   await page.waitForTimeout(300);
   const move = written.find((each) => each.method === 'PATCH' && each.path === `/items/${ITEMS[0].id}`);
   assert.equal(move?.body?.bucket_id, BUCKETS[2].id);
@@ -161,8 +174,8 @@ test('chromium: L1 - ↓ on a row\'s or a card\'s mark opens the column menu; at
   await page.keyboard.press('ArrowDown');
   const menu = page.getByRole('menu');
   await menu.waitFor({ timeout: 5_000 });
-  assert.deepEqual((await menu.getByRole('menuitem').allTextContents()).map((each) => each.trim()), BUCKETS.map((bucket) => bucket.name));
-  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('role')), 'menuitem', 'the focus is not in the menu');
+  assert.deepEqual((await menu.getByRole('menuitemradio').allTextContents()).map((each) => each.trim()), BUCKETS.map((bucket) => bucket.name));
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('role')), 'menuitemradio', 'the focus is not in the menu');
   await page.keyboard.press('Escape');
   assert.equal(await mark.evaluate((node) => node === document.activeElement), true, 'Escape did not give the focus back to the mark');
 
@@ -283,7 +296,9 @@ for (const level of ['COLUMNS', 'WORKFLOW']) {
     assert.ok(Math.abs(c.height - m.height) < 1, `the chip is ${c.height} px beside a ${m.height} px mark`);
   });
 
-  test(`chromium: ${tier} - at 390 px a row holds mark, chip and title on one line; the chip opens the sheet`, async (t) => {
+  // #s6 and #s9 at 390: the title takes the row's width beside the mark, the chip
+  // stands under it on the meta line beside the key (UC-WRK-45 check 9).
+  test(`chromium: ${tier} - at 390 px a row holds mark and title on one line, the chip under the title; the chip opens the sheet`, async (t) => {
     const browser = await sharedChromium(t);
     const { page, context } = await at(browser, level, { width: 390 });
     t.after(() => context.close());
@@ -293,17 +308,13 @@ for (const level of ['COLUMNS', 'WORKFLOW']) {
     const chip = row.locator('[data-state-chip]');
     const title = row.getByRole('link', { name: ITEMS[0].title });
     const [m, c, ti] = await Promise.all([mark.boundingBox(), chip.boundingBox(), title.boundingBox()]);
-    assert.ok(c.x > m.x && c.x - (m.x + m.width) <= 12, `the chip is ${Math.round(c.x - (m.x + m.width))} px from the mark`);
-    assert.ok(Math.abs((m.y + m.height / 2) - (c.y + c.height / 2)) < 3, 'mark and chip are not on one line');
-    assert.ok(ti.x > c.x + c.width - 1, 'the title does not follow the chip');
-    // The title's first line: the top of its words and half a line.
-    const line = await title.evaluate((node) => { const words = node.querySelector('.title') ?? node; return words.getBoundingClientRect().y + parseFloat(getComputedStyle(words).lineHeight) / 2; });
-    assert.ok(Math.abs((c.y + c.height / 2) - line) < 4, 'the chip is not on the title\'s first line');
-    assert.ok(ti.x > 0);
+    assert.ok(ti.x > m.x + m.width - 1 && ti.x - (m.x + m.width) <= 16, `the title does not follow the mark: ${JSON.stringify({ m, ti })}`);
+    assert.equal(await row.locator('.phone-meta [data-state-chip]').count(), 1, 'the chip is not on the meta line');
+    assert.ok(c.y >= ti.y + ti.height - 1, `the chip is not under the title: ${JSON.stringify({ c, ti })}`);
     await chip.click();
     const sheet = page.getByRole('dialog');
     await sheet.waitFor({ timeout: 5_000 });
-    const choices = (await sheet.getByRole('menuitem').allTextContents()).map((each) => each.trim());
+    const choices = (await sheet.getByRole(level === 'COLUMNS' ? 'menuitemradio' : 'menuitem').allTextContents()).map((each) => each.trim());
     assert.deepEqual(choices, level === 'COLUMNS' ? BUCKETS.map((bucket) => bucket.name) : ['Start', 'Ask for review'], 'the sheet does not hold the choices');
   });
 }
@@ -353,6 +364,222 @@ for (const width of [1280, 820]) {
   });
 }
 
+// UC-WRK-05 check 11, UC-FLW-03 check 1: a collection mixing the board level's entries with entries
+// of another level (a project's phases beside its RAID log). Each list chip reads what the entry's
+// head reads, and its menu offers that type's own steps: a risk runs the risks' workflow, an issue
+// the server's levels do not list runs its own, and a RAID item without one is a list - never the
+// tasks' columns, nor the steps of the first workflow the collection runs.
+const PHASES = {
+  key: 'phases', name: 'Phases', system: false, hub_id: null, version: 1,
+  published: {
+    initial: 'planned',
+    statuses: [
+      { key: 'planned', name: 'Planned', category: 'TODO' },
+      { key: 'working', name: 'Working', category: 'IN_PROGRESS' },
+      { key: 'accepted', name: 'Accepted', category: 'DONE' },
+    ],
+    steps: [{ key: 'begin', name: 'Begin', from: ['planned'], to: 'working' }, { key: 'accept', name: 'Accept', from: ['working'], to: 'accepted' }],
+  },
+};
+const RISKS = {
+  key: 'risks', name: 'Risks', system: false, hub_id: null, version: 1,
+  published: {
+    initial: 'identified',
+    statuses: [
+      { key: 'identified', name: 'Identified', category: 'TODO' },
+      { key: 'mitigating', name: 'Mitigating', category: 'IN_PROGRESS' },
+      { key: 'closed', name: 'Closed', category: 'DONE' },
+    ],
+    steps: [{ key: 'mitigate', name: 'Mitigate', from: ['identified'], to: 'mitigating' }, { key: 'close', name: 'Close', from: [], to: 'closed' }],
+  },
+};
+
+// An entry whose type the server leaves out of `state_modes` - archived, or no level offers it any
+// more - and that stands on the board level keeps the collection's columns, as its head reads it,
+// although a workflow is mapped to its type (`archived`).
+for (const { level, modes, types, statuses, archived = [] } of [
+  { level: 'COLUMNS', modes: { task: 'COLUMNS', risk: 'WORKFLOW', raid_item: 'NONE' }, types: { [ITEMS[1].id]: 'risk', [ITEMS[2].id]: 'issue', [ITEMS[3].id]: 'raid_item' }, statuses: {}, archived: ['issue'] },
+  { level: 'WORKFLOW', modes: { task: 'WORKFLOW', deliverable: 'WORKFLOW', risk: 'WORKFLOW' }, types: { [ITEMS[0].id]: 'deliverable', [ITEMS[1].id]: 'risk' }, statuses: { [ITEMS[0].id]: 'planned' } },
+]) {
+  test(`chromium: ${level === 'COLUMNS' ? 'L1' : 'L2'} with entries of another level - each list chip reads the entry's head and offers its type's steps`, async (t) => {
+    const browser = await sharedChromium(t);
+    const flows = { deliverable: PHASES, risk: RISKS, issue: RISKS };
+    const flowOf = (id) => (archived.includes(types[id]) ? undefined : flows[types[id] ?? 'task']);
+    const statusOf = (id) => statuses[id] ?? (flowOf(id) ? 'identified' : null);
+    const answer = (request, path) => {
+      if (request.method() !== 'GET') return undefined;
+      if (path === `/containers/${COLLECTION.id}`) return { json: { ...COLLECTION, state_mode: level, state_modes: modes } };
+      if (path === '/workflows') {
+        return { json: { data: [PHASES, RISKS], scheme: Object.entries(flows).map(([type, flow]) => ({ container_id: COLLECTION.id, entry_type: type, workflow: flow.key })) } };
+      }
+      const steps = path.match(/^\/items\/([^/]+)\/steps$/);
+      if (!steps) return undefined;
+      const flow = flowOf(steps[1]);
+      if (flow) {
+        const from = statusOf(steps[1]);
+        const out = flow.published.steps.filter((step) => step.from.length === 0 || step.from.includes(from));
+        return { json: { state_mode: 'WORKFLOW', workflow: flow.key, status: from, steps: out.map((step) => ({ ...step, asks: [], allowed: true })), blocked: [], done_route: [], picture: flow.published, by_default: false, may_design: false } };
+      }
+      if (types[steps[1]] === 'raid_item') return { json: { state_mode: 'NONE', workflow: null, status: null, steps: [], blocked: [], done_route: [], by_default: true, may_design: false } };
+      return { json: { state_mode: 'COLUMNS', columns: BUCKETS.map((each) => ({ id: each.id, name: each.name, completes: each.is_done_bucket })), column_id: BUCKETS[0].id, workflow: null, status: null, steps: [], blocked: [], done_route: [], by_default: true, may_design: false } };
+    };
+    const offLevel = Object.keys(types).filter((id) => types[id] !== 'deliverable' && !archived.includes(types[id]));
+    const placedStatuses = Object.fromEntries(Object.keys(types).map((id) => [id, statusOf(id)]));
+    const { page, context, entries } = await at(browser, level, { workflowsOn: true, answer, types, statuses: placedStatuses, columnless: offLevel });
+    t.after(() => context.close());
+    for (const item of level === 'COLUMNS' ? ITEMS.slice(0, 4) : ITEMS.filter((each) => types[each.id])) {
+      const chip = page.locator(`[data-row="${item.id}"] [data-state-chip]`);
+      await page.locator(`[data-row="${item.id}"]`).waitFor({ timeout: 15_000 });
+      if (types[item.id] === 'raid_item') {
+        assert.equal(await chip.count(), 0, 'a RAID item without a workflow draws a chip');
+        continue;
+      }
+      await chip.waitFor({ timeout: 15_000 });
+      const listed = (await chip.textContent())?.trim();
+      const flow = flowOf(item.id);
+      if (archived.includes(types[item.id])) assert.equal(listed, BUCKETS.find((each) => each.id === entries.find((entry) => entry.id === item.id)?.bucket_id)?.name, `${types[item.id]}: an archived type on the board level reads ${listed}, not its column`);
+      if (flow) {
+        assert.equal(listed, flow.published.statuses.find((each) => each.key === statusOf(item.id))?.name, `${types[item.id]}: the chip reads ${listed}`);
+        await chip.click();
+        const offered = (await page.getByRole('menuitem').allTextContents()).map((each) => each.trim());
+        const own = flow.published.steps.filter((step) => step.from.length === 0 || step.from.includes(statusOf(item.id))).map((step) => step.name);
+        assert.deepEqual(offered, own, `${types[item.id]}: the chip offers another type's steps`);
+        await page.keyboard.press('Escape');
+      }
+      const head = await context.newPage();
+      await head.goto(`${served.origin}/items/${item.id}`);
+      const status = head.locator('[data-tour="entry"] [data-steps]');
+      await status.waitFor({ timeout: 15_000 });
+      const name = await status.getByRole('button', { name: /^Status: / }).first().getAttribute('aria-label') ?? (await status.getByRole('button', { name: /^Status: / }).first().textContent());
+      assert.ok(name?.includes(`Status: ${listed}.`), `${types[item.id] ?? 'task'}: the list reads ${listed}, the head ${name}`);
+      await head.close();
+    }
+  });
+}
+
+// A RAID log made under a hub whose phases run a workflow, then given a ladder of the log level
+// alone and the list's views (the showcase's *Risiken & Offene Punkte*): no board, none of the
+// hub's phase views beside the one of its own level, the head naming the workflows of its own
+// types only, and each chip the entry's status. Every view of its bar opens.
+test('chromium: L2 - a RAID log of the log level alone offers its list, not the phases\' board, views or workflow', async (t) => {
+  const browser = await sharedChromium(t);
+  const structure = {
+    preset: 'LIST',
+    settings: {
+      levels: [], fields: {}, counts: { figure: 'OPEN', field_key: null }, completion: 'MANUAL', capture: [], celebration: 'ALL', automation: [],
+      ladder: [{ key: 'log_entry', shape: 'TASK', name: 'RAID entry', children: [], standalone: true, nests: 0, board: true, entry_types: ['raid_item', 'risk', 'issue'] }],
+      views: { offered: ['LIST_EXPANDED', 'LIST_COLLAPSED'], default: 'LIST_EXPANDED' },
+    },
+    sources: { levels: 'COLLECTION', views: 'COLLECTION' }, locks: {}, counts_clipped: null,
+  };
+  const level = (value) => ({ field: 'level', op: 'EQ', value });
+  const view = (n, name, layout, filter) => ({
+    id: `01a0e2e0-0000-7000-8000-0000000009${n}0`, key: '', scope_type: 'HUB', scope_id: COLLECTION.parent_id, owner_id: COLLECTION.id, name, layout,
+    query: { scope_container_id: COLLECTION.parent_id, filter }, grouping: {}, visible_fields: [], sharing: 'SCOPE', queue: false, queue_position: null, version: 1,
+  });
+  const views = [
+    view(1, 'Phase plan', 'TIMELINE', level('task')),
+    view(2, 'By phase', 'LIST_COLLAPSED', level('work_package')),
+    view(3, 'Tree with numbers', 'LIST_COLLAPSED', { op: 'NOT', nodes: [level('log_entry')] }),
+    view(4, 'Open risks', 'LIST_EXPANDED', { op: 'AND', nodes: [level('log_entry'), { field: 'entry_type', op: 'EQ', value: 'risk' }] }),
+  ];
+  const types = { [ITEMS[0].id]: 'risk', [ITEMS[1].id]: 'risk', [ITEMS[2].id]: 'issue' };
+  const statuses = { [ITEMS[0].id]: 'mitigating', [ITEMS[1].id]: 'identified', [ITEMS[2].id]: 'identified' };
+  const answer = (request, path) => {
+    if (request.method() !== 'GET') return undefined;
+    // The head's figure carries the workflow line: the hub's collections read with what they count.
+    const raid = { ...COLLECTION, structure, figure: { kind: 'OPEN', today: new Date().toISOString().slice(0, 10), open: 3 } };
+    if (path === '/containers' && new URL(request.url()).searchParams.get('parent_id') === COLLECTION.parent_id) return { json: { ...PAGE, data: [raid] } };
+    if (path === `/containers/${COLLECTION.id}`) return { json: { ...raid, state_mode: 'WORKFLOW', state_modes: { raid_item: 'NONE', risk: 'WORKFLOW', issue: 'WORKFLOW' } } };
+    if (path === `/containers/${COLLECTION.id}/buckets`) return { json: [] };
+    if (path === '/views') return { json: views };
+    if (path === '/workflows') {
+      return { json: { data: [PHASES, RISKS], scheme: [
+        { container_id: COLLECTION.parent_id, entry_type: 'deliverable', workflow: PHASES.key },
+        { container_id: COLLECTION.parent_id, entry_type: 'risk', workflow: RISKS.key },
+        { container_id: COLLECTION.parent_id, entry_type: 'issue', workflow: RISKS.key },
+      ] } };
+    }
+    return undefined;
+  };
+  const { page, context, failures } = await at(browser, 'WORKFLOW', { workflowsOn: true, answer, structure, types, statuses, columnless: ITEMS.map((each) => each.id) });
+  t.after(() => context.close());
+
+  const bar = page.locator('[data-tour="layouts"]').getByRole('link');
+  await page.locator('[data-tour="layouts"]').getByRole('link', { name: 'Open risks', exact: true }).waitFor({ timeout: 15_000 });
+  const names = (await bar.allTextContents()).map((each) => each.trim());
+  assert.equal(names.includes('Board'), false, `a board the RAID log does not offer: ${names.join(', ')}`);
+  for (const phases of ['Phase plan', 'By phase', 'Tree with numbers']) assert.equal(names.includes(phases), false, `${phases} shows no entry of the log level: ${names.join(', ')}`);
+  assert.equal(new Set(names).size, names.length, `a name twice in the bar: ${names.join(', ')}`);
+  assert.equal(await page.locator('[data-collection-workflows]').getAttribute('data-collection-workflows'), RISKS.key, 'the head names a workflow of the hub\'s phases');
+  // The views menu, as the palette lists it, opens the views the bar shows and no other.
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox', { name: 'Search everything' }).fill('Show');
+  const offered = page.locator('#search-menu').getByRole('option');
+  await offered.filter({ hasText: 'Show Open risks' }).first().waitFor({ timeout: 15_000 });
+  const rows = (await offered.allTextContents()).join(' | ');
+  for (const phases of ['Phase plan', 'By phase', 'Tree with numbers']) assert.equal(rows.includes(`Show ${phases}`), false, `the views menu opens ${phases}: ${rows}`);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  for (const item of ITEMS.slice(0, 3)) {
+    const chip = page.locator(`[data-row="${item.id}"] [data-state-chip]`);
+    await chip.waitFor({ timeout: 15_000 });
+    assert.equal((await chip.textContent())?.trim(), RISKS.published.statuses.find((each) => each.key === statuses[item.id])?.name);
+  }
+  // Every view of the bar opens, and its address is the one it names.
+  for (const name of names) {
+    const link = page.locator('[data-tour="layouts"]').getByRole('link', { name, exact: true });
+    const href = await link.getAttribute('href');
+    await link.click();
+    await page.waitForURL((url) => `${url.pathname}${url.search}` === href, { timeout: 15_000 });
+  }
+  assert.deepEqual(failures, []);
+});
+
+// A log under a hub whose phases run a workflow, whose board level's own type runs none: its board,
+// opened by its address, names the statuses of its ladder's types and never the phases', as its
+// head names their workflows only.
+test('chromium: L2 - a log\'s board by its address shows no status of the hub\'s phases', async (t) => {
+  const browser = await sharedChromium(t);
+  const rung = (key, board, entryTypes) => ({ key, shape: 'TASK', name: key, children: [], standalone: true, nests: 0, board, entry_types: entryTypes });
+  const structure = {
+    preset: 'LIST',
+    settings: {
+      levels: [], fields: {}, counts: { figure: 'OPEN', field_key: null }, completion: 'MANUAL', capture: [], celebration: 'ALL', automation: [],
+      ladder: [rung('log_entry', true, ['raid_item']), rung('risk_entry', false, ['risk', 'issue'])],
+      views: { offered: ['LIST_EXPANDED', 'LIST_COLLAPSED', 'KANBAN'], default: 'LIST_EXPANDED' },
+    },
+    sources: { levels: 'COLLECTION', views: 'COLLECTION' }, locks: {}, counts_clipped: null,
+  };
+  const types = { [ITEMS[0].id]: 'risk', [ITEMS[1].id]: 'issue' };
+  const statuses = { [ITEMS[0].id]: 'identified', [ITEMS[1].id]: 'identified' };
+  const answer = (request, path) => {
+    if (request.method() !== 'GET') return undefined;
+    const log = { ...COLLECTION, structure };
+    if (path === '/containers' && new URL(request.url()).searchParams.get('parent_id') === COLLECTION.parent_id) return { json: { ...PAGE, data: [log] } };
+    if (path === `/containers/${COLLECTION.id}`) return { json: { ...log, state_mode: 'WORKFLOW', state_modes: { raid_item: 'NONE', risk: 'WORKFLOW', issue: 'WORKFLOW' } } };
+    if (path === `/containers/${COLLECTION.id}/buckets`) return { json: [{ ...BUCKETS[0], statuses: ['identified'] }, { ...BUCKETS[2], statuses: ['closed'] }] };
+    if (path === '/workflows') {
+      return { json: { data: [PHASES, RISKS], scheme: [
+        { container_id: COLLECTION.parent_id, entry_type: 'deliverable', workflow: PHASES.key },
+        { container_id: COLLECTION.parent_id, entry_type: 'risk', workflow: RISKS.key },
+        { container_id: COLLECTION.parent_id, entry_type: 'issue', workflow: RISKS.key },
+      ] } };
+    }
+    return undefined;
+  };
+  const { page, context, failures } = await at(browser, 'WORKFLOW', { workflowsOn: true, answer, structure, types, statuses });
+  t.after(() => context.close());
+  await page.goto(`${page.url().split('?')[0]}?layout=board`);
+  const unmapped = page.locator('[data-column-zone="none"]');
+  await unmapped.locator('.unfold').click({ timeout: 15_000 });
+  await unmapped.locator('.statuses').waitFor({ timeout: 15_000 });
+  const board = (await page.locator('[data-column-zone]').allTextContents()).join(' ');
+  for (const phase of PHASES.published.statuses) assert.equal(board.includes(phase.name), false, `the board shows the phases' status ${phase.name}: ${board}`);
+  assert.equal((await unmapped.locator('.statuses').textContent())?.trim(), 'Mitigating', 'the risks\' status no column shows stands in Without column');
+  assert.deepEqual(failures, []);
+});
+
 // A board whose tasks keep columns, carrying a card whose type runs its own workflow: the columns
 // it may not enter are read from its own steps, as its drop is written by them (`:drop`).
 test('chromium: L1 - a carried card whose type runs a workflow dims the column no step of it reaches', async (t) => {
@@ -388,9 +615,24 @@ test('chromium: L1 - a carried card whose type runs a workflow dims the column n
   assert.equal(written.filter((each) => each.path.endsWith(':drop') || each.method === 'PATCH').length, 0, `a refused column was written: ${JSON.stringify(written)}`);
 });
 
+/**
+ * How a column is marked while a card is carried over it: whether its column draws the accent ring
+ * inside its edge, and whether the zone draws an outline of its own (the dashed one with a gap).
+ */
+const dropMark = (zone) => zone.evaluate((element) => {
+  const probe = document.createElement('i');
+  probe.style.color = 'var(--accent-primary)';
+  document.body.append(probe);
+  const accent = getComputedStyle(probe).color;
+  probe.remove();
+  const shadow = getComputedStyle(element.querySelector('.column')).boxShadow;
+  return { accentRing: shadow.includes(accent) && shadow.includes('inset'), outline: getComputedStyle(element).outlineStyle };
+});
+
 // The other columns a carried card may not enter: *Ohne Spalte* on a board whose tasks keep
-// columns, and a column that shows no status under a workflow. Each dims while carried, and a drop
-// there says why and writes nothing.
+// columns, and a column that shows no status under a workflow. Each dims while carried and draws
+// no drop ring, and a drop there says why and writes nothing. The column the card would enter draws
+// the accent ring inside its edge, with no gap.
 for (const { level, reason, into, columns, columnless } of [
   { level: 'COLUMNS', reason: 'Choose a column.', into: 'none', columnless: [ITEMS[3].id] },
   { level: 'WORKFLOW', reason: 'This column shows no status yet.', into: BUCKETS[1].id, columns: [{ ...BUCKETS[0], statuses: ['open'] }, { ...BUCKETS[1], statuses: [] }, { ...BUCKETS[2], statuses: ['done'] }] },
@@ -411,15 +653,55 @@ for (const { level, reason, into, columns, columnless } of [
     // A folded column opens once a card is carried, so the target is measured after the lift.
     const refused = zone.locator('[data-refused]').filter({ hasText: reason });
     await refused.waitFor({ timeout: 5_000 }).catch(() => assert.fail('the column the card may not enter is not dimmed'));
+    if (level === 'COLUMNS') {
+      const open = page.locator(`[data-column-zone="${BUCKETS[1].id}"]`);
+      const over = await open.boundingBox();
+      for (let step = 1; step <= 6; step += 1) await page.mouse.move(start.x + 20 + ((over.x + over.width / 2 - start.x - 20) * step) / 6, start.y);
+      await open.and(page.locator('[data-target]')).waitFor({ timeout: 5_000 }).catch(() => assert.fail('the column under the card is not the target'));
+      assert.deepEqual(await dropMark(open), { accentRing: true, outline: 'none' }, 'the target column draws the accent ring inside its edge, no outline with a gap');
+      // Forced colours paint no shadow: the ring is an outline there, inside the column's edge.
+      await page.emulateMedia({ forcedColors: 'active' });
+      const forced = await open.locator('.column').evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { style: style.outlineStyle, painted: style.outlineColor !== 'rgba(0, 0, 0, 0)', inside: parseFloat(style.outlineOffset) < 0 };
+      });
+      assert.deepEqual(forced, { style: 'solid', painted: true, inside: true }, 'in forced colours the target column draws its ring as an outline inside its edge');
+      await page.emulateMedia({ forcedColors: 'none' });
+    }
     await zone.scrollIntoViewIfNeeded();
     const to = await zone.boundingBox();
     for (let step = 1; step <= 12; step += 1) await page.mouse.move(start.x + 20 + ((to.x + to.width / 2 - start.x - 20) * step) / 12, start.y);
+    assert.deepEqual(await dropMark(zone), { accentRing: false, outline: 'none' }, 'a column the card may not enter draws no drop mark');
     await page.mouse.up();
     await page.getByRole('alert').filter({ hasText: reason }).waitFor({ timeout: 5_000 })
       .catch(() => assert.fail('the drop onto the dimmed column does not say why it was refused'));
     assert.equal(written.filter((each) => each.path.endsWith(':drop') || each.method === 'PATCH').length, 0, `a refused column was written: ${JSON.stringify(written)}`);
   });
 }
+
+// The board scrolls sideways, and its last item is Create column: focused at the scroller's end,
+// its focus ring stands whole inside the scroller rather than cut by its edge.
+test('chromium: Create column, focused at the end of a board that scrolls sideways, shows its whole focus ring', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context } = await at(browser, 'COLUMNS', { view: 'Board', width: 700 });
+  t.after(() => context.close());
+  const create = page.getByRole('button', { name: 'Create column', exact: true });
+  await create.waitFor({ timeout: 15_000 });
+  await create.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  const measured = await create.evaluate((element) => {
+    const board = element.closest('.board');
+    board.scrollLeft = board.scrollWidth;
+    const style = getComputedStyle(element);
+    const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    const box = element.getBoundingClientRect();
+    const edge = board.getBoundingClientRect().left + board.clientLeft + board.clientWidth;
+    return { scrolls: board.scrollWidth > board.clientWidth, focused: element.matches(':focus-visible'), ringEnd: box.right + ring, edge };
+  });
+  assert.ok(measured.scrolls && measured.focused, `the board scrolls and the button shows focus: ${JSON.stringify(measured)}`);
+  assert.ok(measured.ringEnd <= measured.edge + 0.5, `the focus ring ends inside the scroller: ${JSON.stringify(measured)}`);
+});
 
 // UC-FLW-03 check 8: a drop several steps reach offers them and writes nothing until one is chosen.
 test('chromium: L2 - a drop several steps reach asks which, and sends the one chosen', async (t) => {
@@ -460,6 +742,31 @@ test('chromium: L1 - Alt and an arrow carry a card into the next column by keybo
   assert.equal(written.filter((each) => each.path.endsWith(':drop')).length, 0);
   // The card carries the mark and its column chip in its foot (UC-WRK-05 check 11).
   assert.equal(await card.getByRole('checkbox', { name: `Mark ${ITEMS[0].title} as done` }).count(), 1, 'the card has no mark');
+});
+
+// UC-WRK-47 check 13: the ladder's level in the columns changed, and the server is placing its
+// entries (`board_placing`); the board says so, and an entry not yet placed has no column.
+test('chromium: L1 - while a new board level is placed the board says so, the unplaced entries in Without column', async (t) => {
+  const browser = await sharedChromium(t);
+  // The rung carries no name of its own, as a ladder's rungs normally do not: the workspace's level names it.
+  const settings = { ...COLLECTION.structure.settings, ladder: [{ key: 'story', shape: 'TASK', name: null, board: true }], board_placing: true };
+  const story = {
+    key: 'story', shape: 'TASK', system: false, name: 'Story', plural_name: null, translations: {}, icon: 'flag', rank: 0, children: [],
+    standalone: true, nests: 0, board: true, hub_id: null, archived: false, version: 1,
+  };
+  const answer = (request, path) => (request.method() === 'GET' && path === '/levels' ? { json: { data: [story], release_waiting: false } } : undefined);
+  const { page, context } = await at(browser, 'COLUMNS', { view: 'Board', columnless: [ITEMS[1].id], structure: { ...COLLECTION.structure, settings }, answer });
+  t.after(() => context.close());
+  const notice = page.locator('[data-board-placing]');
+  await notice.waitFor({ timeout: 15_000 });
+  // The workspace's levels arrive after the board: the message names the level once they have.
+  const named = await notice.getByText('Placing the entries on Story in the columns.').waitFor({ timeout: 5_000 }).then(() => true, () => false);
+  assert.equal(named, true, 'the level is named from the workspace\'s levels');
+  await notice.getByText('The board shows the entries not yet placed in Without column.').waitFor();
+  assert.equal(await notice.locator('b').filter({ hasText: 'Placing the entries on Story in the columns.' }).count(), 1, 'the message leads with its words in bold, as scene #s4 says it');
+  const unplaced = page.locator('[data-column-zone="none"]');
+  await unplaced.waitFor({ timeout: 5_000 });
+  assert.match((await unplaced.textContent()) ?? '', /Without column/);
 });
 
 /** Opens the collection's own menu and one of its items. */

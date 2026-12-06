@@ -138,7 +138,7 @@ func (h AttachPageMedia) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"media_id": object.String()}, nil
 		}),
-	})
+	}, base)
 }
 
 // readsAnyPage answers, without a record, whether the actor reads one of the pages: admitted by

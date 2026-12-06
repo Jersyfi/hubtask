@@ -97,6 +97,7 @@ func olaFixture(t *testing.T) (fixture, OLAClocks, *olaStore) {
 	clocks := OLAClocks{
 		Calendars: f.clocks.Calendars, Policies: policies, Records: store, Items: f.items, IDs: f.ids,
 		Groups: groupStore{networkGroup: {networker}}, Timers: calendarservice.Clocks{Timers: f.timers, IDs: f.ids},
+		Containers: f.clocks.Containers, Options: f.promises,
 	}
 	return f, clocks, store
 }
@@ -199,7 +200,7 @@ func TestAnOlaBreachIsAnnouncedWithItsGroup(t *testing.T) {
 	f, clocks, olas := olaFixture(t)
 	f.items.item.AssigneeID = networker
 	deliverTo(t, f, clocks, event.ItemCreated, monday, nil)
-	elapsed := OLAElapsed{Records: olas, Items: f.items, Events: f.events, IDs: f.ids}
+	elapsed := OLAElapsed{Records: olas, Items: f.items, Events: f.events, IDs: f.ids, Containers: clocks.Containers, Options: f.promises}
 	firing := calendarservice.FireTimers{
 		Timers: f.timers, Clock: at(monday.Add(3 * time.Hour)), BatchSize: 10,
 		Elapsed: map[calendar.Purpose]calendarservice.TimerElapsed{calendar.PurposeOLA: elapsed},
@@ -303,5 +304,39 @@ func TestAnOlaFollowsTheAssignmentEvents(t *testing.T) {
 		if got := olas.goal(kind); got.Standing != domain.StandingMet {
 			t.Errorf("%s: taken off the group, the team's goal is %+v", kind, got)
 		}
+	}
+}
+
+// A team's promise is one of the desk's Promises, as the requester's is: where the hub leaves them
+// out, no OLA clock starts and one running from before records no breach and announces nothing.
+func TestWherePromisesAreOutOfUseNoOlaStartsOrRunsOut(t *testing.T) {
+	f, clocks, olas := olaFixture(t)
+	f.items.item.AssigneeID = networker
+	f.promises.off = true
+	deliverTo(t, f, clocks, event.ItemCreated, monday, nil)
+	if len(olas.rows) != 0 {
+		t.Errorf("with Promises out of use the OLA measured the entry: %+v", olas.rows)
+	}
+
+	f.promises.off = false
+	deliverTo(t, f, clocks, event.ItemCreated, monday, nil)
+	if olas.goal(domain.GoalFirstResponse).Standing != domain.StandingRunning {
+		t.Fatal("with Promises in use the OLA did not start")
+	}
+	f.promises.off = true
+	firing := calendarservice.FireTimers{
+		Timers: f.timers, Clock: at(monday.Add(3 * time.Hour)), BatchSize: 10,
+		Elapsed: map[calendar.Purpose]calendarservice.TimerElapsed{calendar.PurposeOLA: OLAElapsed{
+			Records: olas, Items: f.items, Events: f.events, IDs: f.ids, Containers: clocks.Containers, Options: f.promises,
+		}},
+	}
+	if _, err := firing.Execute(context.Background(), appshared.ActorContext{TenantID: tenantID}); err != nil {
+		t.Fatalf("firing: %v", err)
+	}
+	if got := olas.goal(domain.GoalFirstResponse); got.Standing != domain.StandingRunning {
+		t.Errorf("with Promises out of use the team's first response ran out as %+v", got)
+	}
+	if len(f.events.events) != 0 {
+		t.Errorf("with Promises out of use %d moments were announced, want none", len(f.events.events))
 	}
 }

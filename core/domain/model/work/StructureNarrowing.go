@@ -5,10 +5,12 @@ package work
 
 import "slices"
 
-// EntryShape is what a preview needs of an entry: its type, the types of the entries above it,
-// nearest first, and the capabilities it holds a value for. Never its values: a preview counts.
+// EntryShape is what a preview needs of an entry: its type and level (empty for the shape's
+// system level), the types of the entries above it, nearest first, and the capabilities it holds a
+// value for. Never its values: a preview counts.
 type EntryShape struct {
 	Type      ItemType
+	Level     string
 	Ancestors []ItemType
 	Holds     []Capability
 }
@@ -102,8 +104,8 @@ func NarrowingOf(
 			levels[entry.Type]++
 			continue
 		}
-		hiddenBefore := was.hiddenCapabilities(entry.Type)
-		hiddenAfter := will.hiddenCapabilities(entry.Type)
+		hiddenBefore := was.hiddenCapabilities(entry.Type, entry.Level)
+		hiddenAfter := will.hiddenCapabilities(entry.Type, entry.Level)
 		for _, capability := range entry.Holds {
 			if !slices.Contains(hiddenAfter, capability) || slices.Contains(hiddenBefore, capability) {
 				continue

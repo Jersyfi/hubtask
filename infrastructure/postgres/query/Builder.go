@@ -32,11 +32,13 @@ type builder struct {
 	// model is the embedding model a search's query vector came from, for the two places the
 	// statement reaches into item_embedding. On the builder for language's reason.
 	model string
+	// goals are the places a goals leaf reads goals in (view.Spec.Goals), for language's reason.
+	goalPlaces view.GoalPlaces
 }
 
 // newBuilder starts a statement for one query.
 func newBuilder(search repository.ItemSearch) *builder {
-	return &builder{language: search.Language}
+	return &builder{language: search.Language, goalPlaces: search.Spec.Goals}
 }
 
 // write appends constant text. Every argument is a literal of this package or a value returned by
@@ -200,6 +202,11 @@ func column(field view.Field, prefix string) (string, bool) {
 	case view.FieldEntryType:
 		// The stored key, or the level's system key when there is none (work.SystemEntryTypeKey).
 		return `coalesce(` + prefix + `entry_type, lower(` + prefix + `type::text))`, true
+	case view.FieldLevel:
+		// The stored key, or the shape's system key when there is none (work.SystemLevelKey). A
+		// CASE, not a COALESCE, as every level expression in this package (levelStored).
+		return `(CASE WHEN ` + prefix + `level IS NULL THEN lower(` + prefix + `type::text) ELSE ` +
+			prefix + `level END)`, true
 	case view.FieldParentID:
 		return prefix + `parent_id`, true
 	case view.FieldCollection:

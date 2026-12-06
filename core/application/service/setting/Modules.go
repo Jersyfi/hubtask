@@ -81,6 +81,37 @@ type Modules struct {
 	// them without a reload (UC-INS-21 check 12). A nil Changes records nothing.
 	Changes changelog.ChangeLog
 	HLC     clock.HLCSource
+	// Hubs counts the hubs using each module for the workspace's read (ModuleState.hubs_using).
+	// Nil counts nothing.
+	Hubs settingrepo.HubCounts
+	// Drafts counts the drafts waiting in a hub's space: Drafts leaves a hub only
+	// once none waits, as SetSpaceDrafts asks. Nil refuses leaving it.
+	Drafts PendingDrafts
+	// Bundles names the template that switched each product on at a place (ModuleState.bundle).
+	// Nil names none.
+	Bundles AppliedBundles
+	// PortalTypes answers whether a collection's types carry a portal channel: only there does the
+	// desk need Types and forms at the collection (UC-WRK-50 check 16). Nil counts every
+	// collection's types as reaching the portal.
+	PortalTypes PortalTypes
+}
+
+// PortalTypes answers whether a requester can raise one of a collection's types through the
+// portal. It reads inside the caller's unit of work and authorises nothing.
+type PortalTypes interface {
+	OffersThroughPortal(ctx context.Context, collection work.Container) (bool, error)
+}
+
+// AppliedBundles names, per product, the template@version whose applied part switched it on at a
+// hub or, with a zero place, at the workspace (config.TakenTemplates). It reads inside the
+// caller's unit of work and authorises nothing.
+type AppliedBundles interface {
+	Bundles(ctx context.Context, place shared.ID) (map[module.Key]string, error)
+}
+
+// PendingDrafts counts the drafts waiting in a hub's space (knowledge.Drafts).
+type PendingDrafts interface {
+	Pending(ctx context.Context, hubID shared.ID) (int, error)
 }
 
 // Holder holds the workspace's configuration until the transaction ends.
@@ -99,6 +130,8 @@ type place struct {
 	walk   []settingrepo.Place
 	path   []identity.Scope
 	target shared.ID
+	// collection is the collection the place is, where it is one.
+	collection work.Container
 }
 
 func (m Modules) placeOf(ctx context.Context, actor appshared.ActorContext, hubID shared.ID) (place, error) {
@@ -142,17 +175,63 @@ func (m Modules) read(ctx context.Context, actor appshared.ActorContext, hubID s
 	return where, err
 }
 
-// layers reads every layer a place resolves through, top-down.
-func (m Modules) layers(ctx context.Context, walk []settingrepo.Place) ([]domain.Layer, error) {
-	instance, plan, err := m.Settings.Above(ctx, module.Area+".")
+// layers reads every layer a place resolves through, top-down: the modules and their options, and
+// each flag named - a flag option is stored under its flag's own key, outside the module area.
+func (m Modules) layers(ctx context.Context, walk []settingrepo.Place, flags ...domain.Key) ([]domain.Layer, error) {
+	read := func(prefix string) ([]domain.Layer, error) {
+		instance, plan, err := m.Settings.Above(ctx, prefix)
+		if err != nil {
+			return nil, err
+		}
+		stored, err := m.Settings.At(ctx, walk, prefix)
+		if err != nil {
+			return nil, err
+		}
+		return append([]domain.Layer{instance, plan}, settingrepo.LayersOf(walk, stored)...), nil
+	}
+	layers, err := read(module.Area + ".")
 	if err != nil {
 		return nil, err
 	}
-	stored, err := m.Settings.At(ctx, walk, module.Area+".")
-	if err != nil {
-		return nil, err
+	for _, flag := range flags {
+		more, err := read(string(flag))
+		if err != nil {
+			return nil, err
+		}
+		for index := range layers {
+			if layers[index].Entries == nil {
+				layers[index].Entries = map[domain.Key]domain.Entry{}
+			}
+			if entry, held := more[index].Entries[flag]; held {
+				layers[index].Entries[flag] = entry
+			}
+		}
 	}
-	return append([]domain.Layer{instance, plan}, settingrepo.LayersOf(walk, stored)...), nil
+	return layers, nil
+}
+
+// flagsOf answers the flag keys of the options of the modules named, or of every module where none
+// is named.
+func flagsOf(keys ...module.Key) []domain.Key {
+	var flags []domain.Key
+	for _, option := range module.Options() {
+		if option.IsFlag() && (len(keys) == 0 || slices.Contains(keys, option.Module)) {
+			flags = append(flags, option.FlagKey)
+		}
+	}
+	return flags
+}
+
+// flagsAsked answers the flag keys a gated call's options are stored under: only an operation whose
+// option is a flag reads more than the module area.
+func flagsAsked(refs ...module.OptionRef) []domain.Key {
+	var flags []domain.Key
+	for _, ref := range refs {
+		if option, known := module.LookupOption(ref); known && option.IsFlag() && !slices.Contains(flags, option.FlagKey) {
+			flags = append(flags, option.FlagKey)
+		}
+	}
+	return flags
 }
 
 // On answers the modules on at a place - the workspace, or the hub when one is named - in the
@@ -178,8 +257,28 @@ func (m Modules) On(ctx context.Context, actor appshared.ActorContext, hubID sha
 // is left to the place below (patterns A1, A2).
 type ListModules struct{ Modules Modules }
 
+// ModuleRow is one module at a place with its options there.
+type ModuleRow struct {
+	State   module.State
+	Options []OptionRow
+	// HubsUsing is how many live hubs use the module, counted at the workspace only.
+	HubsUsing *int
+	// Bundle is the template@version that switched the module on at the place, while it is on.
+	Bundle string
+}
+
 // Execute reads the modules at the place.
 func (h ListModules) Execute(ctx context.Context, actor appshared.ActorContext, hubID shared.ID) ([]module.State, error) {
+	rows, err := h.Rows(ctx, actor, hubID)
+	states := make([]module.State, 0, len(rows))
+	for _, row := range rows {
+		states = append(states, row.State)
+	}
+	return states, err
+}
+
+// Rows reads the modules at the place, each with its options there, from one read of the layers.
+func (h ListModules) Rows(ctx context.Context, actor appshared.ActorContext, hubID shared.ID) ([]ModuleRow, error) {
 	where, err := h.Modules.read(ctx, actor, hubID)
 	if err != nil {
 		return nil, err
@@ -191,13 +290,66 @@ func (h ListModules) Execute(ctx context.Context, actor appshared.ActorContext, 
 	}); err != nil {
 		return nil, err
 	}
-	var states []module.State
+	var rows []ModuleRow
 	err = h.Modules.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		layers, err := h.Modules.layers(ctx, where.walk)
-		states = module.Resolve(layers...)
-		return err
+		layers, err := h.Modules.layers(ctx, where.walk, flagsOf()...)
+		if err != nil {
+			return err
+		}
+		bundles := map[module.Key]string{}
+		if h.Modules.Bundles != nil {
+			if bundles, err = h.Modules.Bundles.Bundles(ctx, hubID); err != nil {
+				return err
+			}
+		}
+		for _, state := range module.Resolve(layers...) {
+			row := ModuleRow{State: state, Options: optionRows(state.Module, layers)}
+			if state.On() {
+				row.Bundle = bundles[state.Module]
+			}
+			rows = append(rows, row)
+		}
+		if !hubID.IsZero() || h.Modules.Hubs == nil {
+			return nil
+		}
+		return h.Modules.countHubsUsing(ctx, layers, rows)
 	})
-	return states, err
+	return rows, err
+}
+
+// countHubsUsing counts, per module, the live hubs it is on in: one statement counts what the hubs
+// store, and each of a stored true, a stored false and nothing resolves through the layers above,
+// so a lock above the hubs decides as it does for one hub.
+func (m Modules) countHubsUsing(ctx context.Context, workspace []domain.Layer, rows []ModuleRow) error {
+	keys := make([]domain.Key, 0, len(rows))
+	for _, row := range rows {
+		keys = append(keys, row.State.Module.SettingKey())
+	}
+	counts, err := m.Hubs.CountHubs(ctx, keys)
+	if err != nil {
+		return err
+	}
+	onWith := func(key module.Key, stored map[domain.Key]domain.Entry) bool {
+		hub := domain.Layer{Level: domain.LevelHub, Entries: stored}
+		on, _ := domain.Resolve(key.Definition(), append(slices.Clone(workspace), hub)...).Effective.(bool)
+		return on
+	}
+	for i, row := range rows {
+		key := row.State.Module
+		count := counts[key.SettingKey()]
+		using := 0
+		if onWith(key, map[domain.Key]domain.Entry{key.SettingKey(): {Value: true, Hold: domain.HoldSet}}) {
+			using += count.StoredOn
+		}
+		if onWith(key, map[domain.Key]domain.Entry{key.SettingKey(): {Value: false, Hold: domain.HoldSet}}) {
+			using += count.StoredOff
+		}
+		if onWith(key, map[domain.Key]domain.Entry{}) {
+			using += count.Hubs - count.StoredOn - count.StoredOff
+		}
+		rows[i].HubsUsing = &using
+	}
+	return nil
 }
 
 // Switch is what a place says about one module: on, off, or left to the level above.
@@ -299,7 +451,7 @@ func (h SetModule) Execute(ctx context.Context, actor appshared.ActorContext, cm
 				return err
 			}
 		}
-		if layers, err = m.layers(ctx, where.walk); err != nil {
+		if layers, err = m.layers(ctx, where.walk, flagsOf()...); err != nil {
 			return err
 		}
 		states = module.Resolve(layers...)
@@ -311,13 +463,16 @@ func (h SetModule) Execute(ctx context.Context, actor appshared.ActorContext, cm
 		if err := m.switchOnChosen(ctx, actor, chosen, cmd.Module, after, now); err != nil {
 			return err
 		}
+		if err := m.pinAddedOptions(ctx, actor, cmd, where, layers, chosen, now); err != nil {
+			return err
+		}
 		if err := m.resynchronise(ctx, cmd, before, after); err != nil {
 			return err
 		}
 		if err := m.recordAudit(ctx, actor, where, cmd, before, after, reach{pinned: pinned, chosen: chosen}, now); err != nil {
 			return err
 		}
-		if err := m.announce(ctx, actor, where.target, where.at, states); err != nil {
+		if err := m.announce(ctx, actor, where.target, where.at, states, layers); err != nil {
 			return err
 		}
 		return m.announceHubs(ctx, actor, append(written, pinned...), chosen)
@@ -386,7 +541,7 @@ func (m Modules) keepHubs(
 	if err != nil || len(hubs) == 0 {
 		return nil, err
 	}
-	pin := settingrepo.HubPin{Key: key.SettingKey(), On: was, Hubs: make([]settingrepo.PinnedHub, 0, len(hubs))}
+	pin := settingrepo.HubPin{Key: key.SettingKey(), Value: was, Hubs: make([]settingrepo.PinnedHub, 0, len(hubs))}
 	for _, hub := range hubs {
 		pin.Hubs = append(pin.Hubs, settingrepo.PinnedHub{RowID: m.IDs.NewID(), HubID: hub})
 	}
@@ -427,12 +582,83 @@ func (m Modules) switchOnChosen(
 	return nil
 }
 
+// pinAddedOptions pins the options of the module a switch turns on, and of each it needs, at the
+// hub the switch is for and at each chosen hub; layers are the place's after the switch.
+func (m Modules) pinAddedOptions(
+	ctx context.Context, actor appshared.ActorContext, cmd SetModuleCommand, where place, layers []domain.Layer, chosen []shared.ID, now time.Time,
+) error {
+	if cmd.Switch != SwitchOn {
+		return nil
+	}
+	hubs := slices.Clone(chosen)
+	if where.at.Level == domain.LevelHub {
+		hubs = append(hubs, where.at.ScopeID)
+	}
+	for _, key := range append([]module.Key{cmd.Module}, cmd.Module.Needs()...) {
+		if err := m.pinOptions(ctx, key, layers[:3], hubs, now); err != nil {
+			return err
+		}
+	}
+	return m.addNeededOptions(ctx, actor, cmd.Module, layers[:3], hubs, now)
+}
+
+// addNeededOptions writes ON, at each hub the module is switched on in, every option the module
+// needs (UC-WRK-50 check 6: the desk adds Types and forms), and refuses the switch where the
+// workspace or a level above does not allow one.
+func (m Modules) addNeededOptions(
+	ctx context.Context, actor appshared.ActorContext, key module.Key, workspace []domain.Layer, hubs []shared.ID, now time.Time,
+) error {
+	for _, ref := range key.NeedsOptions() {
+		option, known := module.LookupOption(ref)
+		if !known {
+			return module.OptionRefusal(ref, module.OptionOffCode)
+		}
+		if err := module.ResolveOption(option, true, workspace...).Require(); err != nil {
+			return err
+		}
+		entry := domain.Entry{Value: module.ValueOn, Hold: domain.HoldSet, By: actor.AccountID}
+		for _, hub := range hubs {
+			if err := m.Settings.Put(ctx, m.IDs.NewID(), settingrepo.Place{Level: domain.LevelHub, ScopeID: hub}, option.SettingKey(), entry, now); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// pinOptions writes, at each hub the product is switched on in, every option's value in force
+// there as the hub's own where it stores none (application §3.2, *Pinning*): a hub gets the
+// standard set as it stands when it adds the product, and a later change of the set leaves it.
+func (m Modules) pinOptions(ctx context.Context, key module.Key, workspace []domain.Layer, hubs []shared.ID, now time.Time) error {
+	if len(hubs) == 0 {
+		return nil
+	}
+	for _, option := range key.Options() {
+		if option.IsFlag() {
+			continue
+		}
+		value := module.ValueOff
+		if module.ResolveOption(option, true, append(slices.Clone(workspace), emptyHub)...).InUse {
+			value = module.ValueOn
+		}
+		pin := settingrepo.HubPin{Key: option.SettingKey(), Value: value, Hubs: make([]settingrepo.PinnedHub, 0, len(hubs))}
+		for _, hub := range hubs {
+			pin.Hubs = append(pin.Hubs, settingrepo.PinnedHub{RowID: m.IDs.NewID(), HubID: hub})
+		}
+		if _, err := m.Settings.PinHubs(ctx, pin, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // announce records a place's switches as they now stand: filed under the hub for a hub's, under
 // no container for the workspace's, which every member receives.
 func (m Modules) announce(
 	ctx context.Context, actor appshared.ActorContext, target shared.ID, at settingrepo.Place, states []module.State,
+	layers []domain.Layer,
 ) error {
-	return m.record(ctx, actor, target, at, SwitchesRecord(at, states))
+	return m.record(ctx, actor, target, at, SwitchesRecord(at, states, layers))
 }
 
 func (m Modules) record(
@@ -445,7 +671,7 @@ func (m Modules) record(
 		TenantID: actor.TenantID, Entity: Entity, EntityID: target, Op: changelog.Upsert,
 		ActorID: actor.AccountID, HLC: m.HLC.Next(), Payload: payload,
 	}
-	if at.Level == domain.LevelHub {
+	if at.Level == domain.LevelHub || at.Level == domain.LevelCollection {
 		change.ContainerID = target
 	}
 	return m.Changes.Record(ctx, change)
@@ -492,20 +718,132 @@ func (m Modules) announceHubs(ctx context.Context, actor appshared.ActorContext,
 	return nil
 }
 
-// SwitchesRecord is a place's module switches as a device holds them: each module and whether it
-// is on there - what the capabilities and ListContainerModules answer whoever reads the place.
-// Keys and booleans only: which level decided or locked a module is ListModules' to answer, to
-// whoever may shape the place.
-func SwitchesRecord(at settingrepo.Place, states []module.State) map[string]any {
-	rows := make([]any, 0, len(states))
-	for _, state := range states {
-		rows = append(rows, map[string]any{"module": string(state.Module), "on": state.On()})
-	}
-	out := map[string]any{"hub_id": nil, "modules": rows}
+// SwitchesRecord is a place's module switches as a device holds them: each module, whether it is
+// on there and each of its options with whether it is in use there - what the capabilities and
+// ListContainerModules answer whoever reads the place. Keys and booleans only: which level decided
+// or locked a module is ListModules' to answer, to whoever may shape the place. layers run from
+// the installation to the place, the flag options' keys among them.
+func SwitchesRecord(at settingrepo.Place, states []module.State, layers []domain.Layer) map[string]any {
+	out := map[string]any{"hub_id": nil, "collection_id": nil, "modules": moduleRows(states, layers, nil)}
 	if at.Level == domain.LevelHub {
 		out["hub_id"] = at.ScopeID.String()
 	}
 	return out
+}
+
+// CollectionRecord is a collection's switches as a device holds them, filed under the collection
+// and naming its hub: each module as the collection resolves it, with only the options a
+// collection may decide (contract §16 of the levels concept); the rest it answers as its hub.
+func CollectionRecord(hubID, collectionID shared.ID, states []module.State, layers []domain.Layer) map[string]any {
+	return map[string]any{
+		"hub_id": hubID.String(), "collection_id": collectionID.String(),
+		"modules": moduleRows(states, layers, func(option module.Option) bool { return option.Collection }),
+	}
+}
+
+// moduleRows is each module with whether it is on and its options with whether each is in use,
+// the options kept by keep where it is given.
+func moduleRows(states []module.State, layers []domain.Layer, keep func(module.Option) bool) []any {
+	rows := make([]any, 0, len(states))
+	for _, state := range states {
+		options := make([]any, 0, len(state.Module.Options()))
+		for _, option := range state.Module.Options() {
+			if keep != nil && !keep(option) {
+				continue
+			}
+			options = append(options, map[string]any{
+				"option": option.Key, "on": module.ResolveOption(option, state.On(), layers...).InUse,
+			})
+		}
+		rows = append(rows, map[string]any{"module": string(state.Module), "on": state.On(), "options": options})
+	}
+	return rows
+}
+
+// announcePlace records the switches of the place an option's write changed, as they now stand.
+func (m Modules) announcePlace(ctx context.Context, actor appshared.ActorContext, where place) error {
+	if m.Changes == nil {
+		return nil
+	}
+	layers, err := m.layers(ctx, where.walk, flagsOf()...)
+	if err != nil {
+		return err
+	}
+	states := module.Resolve(layers...)
+	payload := SwitchesRecord(where.at, states, layers)
+	if where.at.Level == domain.LevelCollection {
+		payload = CollectionRecord(where.collection.ParentID, where.target, states, layers)
+	}
+	return m.record(ctx, actor, where.target, where.at, payload)
+}
+
+// CollectionRecords answers the record of each collection named that stores an option of its own,
+// keyed by the collection, inside the caller's transaction: what a device starting from nothing is
+// handed beside its hub's. One read decides which store one; a collection
+// storing none answers as its hub, so it has no record.
+func (m Modules) CollectionRecords(
+	ctx context.Context, actor appshared.ActorContext, collections []work.Container,
+) (map[shared.ID]map[string]any, error) {
+	if len(collections) == 0 {
+		return nil, nil
+	}
+	places := make([]settingrepo.Place, 0, len(collections))
+	for _, collection := range collections {
+		places = append(places, settingrepo.Place{Level: domain.LevelCollection, ScopeID: collection.ID})
+	}
+	stored, err := m.Settings.At(ctx, places, module.Area+".")
+	if err != nil {
+		return nil, err
+	}
+	decides := map[domain.Key]bool{}
+	var flags []domain.Key
+	for _, option := range module.Options() {
+		if option.Collection {
+			decides[option.SettingKey()] = true
+			if option.IsFlag() {
+				flags = append(flags, option.FlagKey)
+			}
+		}
+	}
+	own := map[shared.ID]bool{}
+	for _, row := range stored {
+		if decides[row.Key] {
+			own[row.Place.ScopeID] = true
+		}
+	}
+	if len(own) == 0 {
+		return nil, nil
+	}
+	walk := []settingrepo.Place{{Level: domain.LevelWorkspace, ScopeID: actor.TenantID}}
+	hubAt := map[shared.ID]int{}
+	for _, collection := range collections {
+		if _, known := hubAt[collection.ParentID]; own[collection.ID] && !known {
+			hubAt[collection.ParentID] = len(walk)
+			walk = append(walk, settingrepo.Place{Level: domain.LevelHub, ScopeID: collection.ParentID})
+		}
+	}
+	collectionAt := map[shared.ID]int{}
+	for _, collection := range collections {
+		if own[collection.ID] {
+			collectionAt[collection.ID] = len(walk)
+			walk = append(walk, settingrepo.Place{Level: domain.LevelCollection, ScopeID: collection.ID})
+		}
+	}
+	layers, err := m.layers(ctx, walk, flags...)
+	if err != nil {
+		return nil, err
+	}
+	// The walk's place i is layer i+2, the installation and the plan first.
+	above := layers[:3]
+	records := make(map[shared.ID]map[string]any, len(own))
+	for _, collection := range collections {
+		if !own[collection.ID] {
+			continue
+		}
+		chain := append(slices.Clone(above), layers[2+hubAt[collection.ParentID]], layers[2+collectionAt[collection.ID]])
+		records[collection.ID] = CollectionRecord(collection.ParentID, collection.ID, module.Resolve(chain...), chain)
+	}
+	return records, nil
 }
 
 // Records answers the switches' record of the workspace and of each hub named, keyed by the
@@ -518,19 +856,16 @@ func (m Modules) Records(ctx context.Context, actor appshared.ActorContext, hubs
 	for _, hub := range hubs {
 		places = append(places, settingrepo.Place{Level: domain.LevelHub, ScopeID: hub})
 	}
-	instance, plan, err := m.Settings.Above(ctx, module.Area+".")
+	layers, err := m.layers(ctx, places, flagsOf()...)
 	if err != nil {
 		return nil, err
 	}
-	stored, err := m.Settings.At(ctx, places, module.Area+".")
-	if err != nil {
-		return nil, err
-	}
-	layers := settingrepo.LayersOf(places, stored)
+	above := layers[:3]
 	records := make(map[shared.ID]map[string]any, len(places))
-	records[actor.TenantID] = SwitchesRecord(workspace, module.Resolve(instance, plan, layers[0]))
+	records[actor.TenantID] = SwitchesRecord(workspace, module.Resolve(above...), above)
 	for i, hub := range hubs {
-		records[hub] = SwitchesRecord(places[i+1], module.Resolve(instance, plan, layers[0], layers[i+1]))
+		chain := append(slices.Clone(above), layers[3+i])
+		records[hub] = SwitchesRecord(places[i+1], module.Resolve(chain...), chain)
 	}
 	return records, nil
 }
@@ -660,7 +995,7 @@ func (h ListModules) Descriptor() usecase.Descriptor {
 		Name:       ListModulesName,
 		Permission: service.PermissionStructure,
 		Summary: "Lists every module of the suite at the workspace, or at one hub, with whether it " +
-			"is on, which level decided it, and which level locked it.",
+			"is on, which level decided it, which level locked it, and its options there.",
 		ReadOnly:   true,
 		TokenScope: workspaceReadScope,
 		Input: []usecase.Field{
@@ -675,13 +1010,34 @@ func (h ListModules) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			states, err := h.Execute(ctx, actor, hubID)
+			rows, err := h.Rows(ctx, actor, hubID)
 			if err != nil {
 				return nil, err
 			}
-			return StatesOutput(states), nil
+			return RowsOutput(rows), nil
 		}),
 	}
+}
+
+// RowsOutput is ListModules' answer: StatesOutput's rows, each with its options.
+func RowsOutput(rows []ModuleRow) usecase.Output {
+	states := make([]module.State, 0, len(rows))
+	for _, row := range rows {
+		states = append(states, row.State)
+	}
+	out := StatesOutput(states)
+	modules, _ := out["modules"].([]usecase.Output)
+	for i, row := range modules {
+		row["options"] = OptionsOutput(rows[i].Options)["data"]
+		if rows[i].HubsUsing != nil {
+			row["hubs_using"] = *rows[i].HubsUsing
+		}
+		row["bundle"] = nil
+		if rows[i].Bundle != "" {
+			row["bundle"] = rows[i].Bundle
+		}
+	}
+	return out
 }
 
 // Descriptor is SetModule's catalogue entry.
@@ -701,7 +1057,8 @@ func (h SetModule) Descriptor() usecase.Descriptor {
 			"installation locks is refused as setting.locked.",
 		SideEffects: "Stores the switch and writes an audit entry. Where the workspace's switch " +
 			"turns the module on or off, stores each hub's state as the hub's own value where it " +
-			"has none. Switching off hides the module and deletes none of its data.",
+			"has none. A hub it switches on stores the standard set of the module's options as its own. " +
+			"Switching off hides the module and deletes none of its data.",
 		TokenScope: workspaceWriteScope,
 		Input: []usecase.Field{
 			{Name: "module", Kind: usecase.KindString, Required: true, Enum: modules,
@@ -770,26 +1127,32 @@ func optionalID(in usecase.Input, field string) (shared.ID, error) {
 	return in.ID(field)
 }
 
-// ModuleGate refuses an operation whose module is off where it acts (UC-INS-21 checks 3 and 5):
-// one place, on the registry every door comes through - REST, MCP, `hubctl` and a rule's action -
-// with one message code, the way the plan's EntitlementGate refuses a feature.
+// ModuleGate refuses an operation whose module or option is out of use where it acts (UC-INS-21
+// checks 3 and 5; specification "levels", application §3.2): one place, on the registry every
+// door comes through - REST, MCP, `hubctl` and a rule's action - with one message code each, the
+// way the plan's EntitlementGate refuses a feature.
 //
-// Where it acts is the hub the operation's input names, directly or through a collection or an
-// entry in it (placeFields); an operation that names none is judged at the workspace. A place
-// that cannot be found is judged at the workspace too, and the handler answers for it - the gate
-// is no second way to learn whether something exists.
+// Where it acts is the hub or collection the operation's input names, directly or through an entry
+// or a module's own object (GateFields); an operation that names none is judged at the workspace.
+// A module whose place cannot be found is judged at the workspace too, and the handler answers for
+// it - the gate is no second way to learn whether something exists. An option is not: a lookup
+// that fails refuses it (T-35).
 type ModuleGate struct {
 	Modules Modules
-	// Items finds the collection an entry is in. Nil judges an operation that names only an entry
-	// at the workspace.
+	// Items finds the collection an entry is in. Nil leaves an operation that names only an entry
+	// unlocated.
 	Items GateItems
-	// Objects finds the hub of a module's own object by the input field naming it (a page, a
-	// board), read after the places: an operation that names only its object is judged at that
-	// object's hub, not the workspace.
+	// Objects finds the container a module's own object is in by the input field naming it, read
+	// after the places: one entry per key of GateObjectFields.
 	Objects map[string]GateObject
+	// Trashed finds the container of an object in the trash, for an operation that names one there
+	// (usecase.Descriptor.InTrash): one entry per key of GateTrashFields. The other operations'
+	// lookups keep the trash out, so a trashed object stays unfound to them.
+	Trashed map[string]GateObject
 }
 
-// GateObject answers the hub an object is in.
+// GateObject answers the container an object is in: its hub, or its collection where it belongs
+// to one. Empty with no error is an object of the workspace itself.
 type GateObject func(ctx context.Context, id shared.ID) (shared.ID, error)
 
 // GateItems is the one read of the item store the gate needs.
@@ -797,18 +1160,96 @@ type GateItems interface {
 	Find(ctx context.Context, id shared.ID) (work.WorkItem, error)
 }
 
+// GatePlace is where an operation acts: the workspace with both empty, a hub, or a collection and
+// its hub.
+type GatePlace struct {
+	Hub, Collection shared.ID
+}
+
 // placeFields are the input fields that locate an operation's place, in the order they are read:
 // a hub, a container (a collection, or a plan that is a hub or a collection), an entry.
 var placeFields = []struct {
-	name string
-	kind string
+	name       string
+	kind       string
+	collection bool
 }{
-	{"hub_id", "container"}, {"collection_id", "container"}, {"container_id", "container"},
-	{"plan_id", "container"}, {"item_id", "item"}, {"entry_id", "item"},
+	{"hub_id", "container", false}, {"collection_id", "container", true}, {"container_id", "container", false},
+	{"plan_id", "container", false}, {"item_id", "item", true}, {"entry_id", "item", true},
 }
 
-// hubOf answers the hub an operation's input locates, or empty for the workspace.
-func (g ModuleGate) hubOf(ctx context.Context, descriptor usecase.Descriptor, in usecase.Input) shared.ID {
+// objectFields are the module objects the composition root's Objects resolves; collection marks
+// those always in a collection, of those whose name another module's objects share as well, such
+// as a comment's.
+var objectFields = []struct {
+	name       string
+	collection bool
+	of         module.Key
+}{
+	{"page_id", false, ""}, {"source_page_id", false, ""}, {"whiteboard_id", false, ""}, {"ci_id", false, ""},
+	{"goal_id", false, ""}, {"release_id", false, ""}, {"dashboard_id", false, ""}, {"baseline_id", false, ""},
+	{"sprint_id", true, ""}, {"approval_id", true, ""}, {"comment_id", false, module.Whiteboard},
+	{"comment_id", false, module.Knowledge},
+	{"connector_id", false, module.Assets}, {"run_id", false, module.Assets}, {"hold_id", false, module.Assets},
+	{"duplicate_id", false, module.Assets}, {"campaign_id", false, module.Assets},
+}
+
+// trashFields are the objects of objectFields the composition root's Trashed finds in the trash.
+var trashFields = []string{"goal_id", "dashboard_id", "sprint_id", "release_id"}
+
+// GateTrashFields is the keys Trashed must answer.
+func GateTrashFields() []string { return slices.Clone(trashFields) }
+
+// GateObjectKey is the key of Objects that resolves the field for an operation of the module: the
+// field's name, or for a field of one module's objects alone the module and the name.
+func GateObjectKey(of module.Key, field string) string {
+	if of == "" {
+		return field
+	}
+	return string(of) + "." + field
+}
+
+// GateObjectFields is the keys Objects must answer.
+func GateObjectFields() []string {
+	out := make([]string, 0, len(objectFields))
+	for _, field := range objectFields {
+		out = append(out, GateObjectKey(field.of, field.name))
+	}
+	return out
+}
+
+// GateFields answers the input fields the gate locates an operation of the module by, and of them
+// those that always locate a collection - what an option a collection may leave out needs.
+func GateFields(of module.Key) (place, collection []string) {
+	for _, field := range placeFields {
+		place = append(place, field.name)
+		if field.collection {
+			collection = append(collection, field.name)
+		}
+	}
+	for _, field := range objectFields {
+		if field.of != "" && field.of != of {
+			continue
+		}
+		place = append(place, field.name)
+		if field.collection {
+			collection = append(collection, field.name)
+		}
+	}
+	return place, collection
+}
+
+// declaresCollection reports whether the operation declares an input that always locates a
+// collection.
+func declaresCollection(descriptor usecase.Descriptor) bool {
+	_, collection := GateFields(descriptor.Module)
+	return slices.ContainsFunc(descriptor.Input, func(field usecase.Field) bool {
+		return slices.Contains(collection, field.Name)
+	})
+}
+
+// placeOf answers the place an operation's input locates, and false where it names one the gate
+// cannot find.
+func (g ModuleGate) placeOf(ctx context.Context, descriptor usecase.Descriptor, in usecase.Input) (GatePlace, bool) {
 	declared := map[string]bool{}
 	for _, field := range descriptor.Input {
 		declared[field.Name] = true
@@ -819,80 +1260,257 @@ func (g ModuleGate) hubOf(ctx context.Context, descriptor usecase.Descriptor, in
 		}
 		id, err := in.ID(field.name)
 		if err != nil {
-			return ""
+			return GatePlace{}, false
 		}
 		if field.kind == "item" {
 			if g.Items == nil {
-				return ""
+				return GatePlace{}, false
 			}
 			item, err := g.Items.Find(ctx, id)
 			if err != nil {
-				return ""
+				return GatePlace{}, false
 			}
 			id = item.CollectionID
 		}
-		container, err := g.Modules.Containers.Find(ctx, id)
-		if err != nil {
-			return ""
-		}
-		if container.Type == work.ContainerHub {
-			return container.ID
-		}
-		return container.ParentID
+		return g.containerPlace(ctx, id)
 	}
 	for _, field := range descriptor.Input {
-		find, ok := g.Objects[field.Name]
+		find, ok := g.Objects[GateObjectKey(descriptor.Module, field.Name)]
+		if !ok {
+			find, ok = g.Objects[field.Name]
+		}
 		if !ok || in.String(field.Name) == "" {
 			continue
 		}
 		id, err := in.ID(field.Name)
 		if err != nil {
-			return ""
+			return GatePlace{}, false
 		}
-		hubID, err := find(ctx, id)
+		container, err := find(ctx, id)
+		if trashed, ok := g.trashedFind(descriptor, field.Name); err != nil && ok {
+			container, err = trashed(ctx, id)
+		}
 		if err != nil {
-			return ""
+			return GatePlace{}, false
 		}
-		return hubID
+		if container.IsZero() {
+			return GatePlace{}, true
+		}
+		return g.containerPlace(ctx, container)
 	}
-	return ""
+	return GatePlace{}, true
 }
 
-// answer reads the place the operation acts at and the modules on there in one transaction: On
-// joins it, so a gated call costs one pool acquisition before the handler's own, not two.
-func (g ModuleGate) answer(
-	ctx context.Context, actor appshared.ActorContext, descriptor usecase.Descriptor, in usecase.Input,
-) (module.Set, error) {
-	if g.Modules.UnitOfWork == nil || actor.TenantID.IsZero() {
-		return g.Modules.On(ctx, actor, "")
+// trashedFind is the lookup of a trashed object the field names, for an operation that declares
+// it reaches the trash.
+func (g ModuleGate) trashedFind(descriptor usecase.Descriptor, field string) (GateObject, bool) {
+	if !descriptor.InTrash {
+		return nil, false
 	}
-	var on module.Set
-	err := g.Modules.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		var hubID shared.ID
-		if g.Modules.Containers != nil {
-			hubID = g.hubOf(ctx, descriptor, in)
-		}
-		var err error
-		on, err = g.Modules.On(ctx, actor, hubID)
+	find, ok := g.Trashed[GateObjectKey(descriptor.Module, field)]
+	if !ok {
+		find, ok = g.Trashed[field]
+	}
+	return find, ok
+}
+
+func (g ModuleGate) containerPlace(ctx context.Context, id shared.ID) (GatePlace, bool) {
+	container, err := g.Modules.Containers.Find(ctx, id)
+	if err != nil {
+		return GatePlace{}, false
+	}
+	if container.Type == work.ContainerHub {
+		return GatePlace{Hub: container.ID}, true
+	}
+	return GatePlace{Hub: container.ParentID, Collection: container.ID}, true
+}
+
+// at reads the modules on at a place and the layers its options resolve through, in the caller's
+// transaction: modules and options are one prefix read.
+func (m Modules) at(
+	ctx context.Context, actor appshared.ActorContext, where GatePlace, flags ...domain.Key,
+) (module.Set, []domain.Layer, error) {
+	walk := []settingrepo.Place{{Level: domain.LevelWorkspace, ScopeID: actor.TenantID}}
+	if !where.Hub.IsZero() {
+		walk = append(walk, settingrepo.Place{Level: domain.LevelHub, ScopeID: where.Hub})
+	}
+	if !where.Collection.IsZero() {
+		walk = append(walk, settingrepo.Place{Level: domain.LevelCollection, ScopeID: where.Collection})
+	}
+	layers, err := m.layers(ctx, walk, flags...)
+	if err != nil {
+		return nil, nil, err
+	}
+	return module.SetOf(module.Resolve(layers...)), layers, nil
+}
+
+// optionAt refuses an option out of use at a place; found false is a place nobody could find. A
+// reference naming a product alone is refused where the product is off, as a module is. closed
+// says the operation declares an input that locates a collection.
+func optionAt(ref module.OptionRef, on module.Set, layers []domain.Layer, where GatePlace, found, closed bool) error {
+	if ref.Option == "" && ref.Module != "" {
+		return on.Require(ref.Module)
+	}
+	option, known := module.LookupOption(ref)
+	if !known {
+		return module.OptionRefusal(ref, module.OptionOffCode)
+	}
+	return optionIn(option, on, layers, where, found, closed)
+}
+
+// optionIn is optionAt for an option already looked up. An option a collection may leave out is
+// judged at the collection the input names; where the operation declares such an input and the
+// call names none it is refused, never answered by the hub. An operation that declares none acts
+// above the collections and is judged at its hub or the workspace.
+func optionIn(option module.Option, on module.Set, layers []domain.Layer, where GatePlace, found, closed bool) error {
+	if !found || (option.Collection && closed && where.Collection.IsZero()) {
+		return module.OptionRefusal(option.Ref(), module.OptionOffCode)
+	}
+	if err := module.ResolveOption(option, on.Has(option.Module), layers...).Require(); err != nil {
 		return err
+	}
+	// A product it needs may be switched off after the option was chosen; no switch refuses that,
+	// so the gate does.
+	for _, need := range option.Needs {
+		if need.Option == "" {
+			if err := on.Require(need.Module); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// RequireOption refuses an option out of use at a hub or a collection of it, or at the workspace
+// with both empty: the question of a use case whose place the gate cannot read from its input.
+func (m Modules) RequireOption(ctx context.Context, actor appshared.ActorContext, hubID, collectionID shared.ID, ref module.OptionRef) error {
+	if m.Settings == nil || m.UnitOfWork == nil || actor.TenantID.IsZero() {
+		return module.OptionRefusal(ref, module.OptionOffCode)
+	}
+	where := GatePlace{Hub: hubID, Collection: collectionID}
+	return m.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		on, layers, err := m.at(ctx, actor, where, flagsAsked(ref)...)
+		if err != nil {
+			return err
+		}
+		return optionAt(ref, on, layers, where, true, false)
 	})
-	return on, err
+}
+
+// OptionAtPlace answers whether an option is in use where an operation's input places it, read as
+// the gate reads a descriptor's place: the question of a use case that asks an option no operation
+// carries. At the workspace it is in use where it is in the standard set. located is false where the
+// input names a place nobody can find.
+func (g ModuleGate) OptionAtPlace(
+	ctx context.Context, actor appshared.ActorContext, descriptor usecase.Descriptor, in usecase.Input, ref module.OptionRef,
+) (inUse, located bool, err error) {
+	if g.Modules.Settings == nil || g.Modules.UnitOfWork == nil || actor.TenantID.IsZero() {
+		return false, false, nil
+	}
+	err = g.Modules.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		where := GatePlace{}
+		located = true
+		if g.Modules.Containers != nil {
+			where, located = g.placeOf(ctx, descriptor, in)
+		}
+		if !located {
+			return nil
+		}
+		on, layers, err := g.Modules.at(ctx, actor, where, flagsAsked(ref)...)
+		if err != nil {
+			return err
+		}
+		if where.Hub.IsZero() {
+			// An act of the workspace uses what a hub storing nothing would: the standard set, not
+			// merely what is allowed, which the gate asks of an operation there.
+			layers = append(layers, domain.Layer{Level: domain.LevelHub})
+		}
+		refusal := optionAt(ref, on, layers, where, true, declaresCollection(descriptor))
+		if errors.Is(refusal, shared.ErrForbidden) {
+			return nil
+		}
+		inUse = refusal == nil
+		return refusal
+	})
+	return inUse, located, err
+}
+
+// admit reads the place the operation acts at and what is in use there in one transaction, so a
+// gated call costs one pool acquisition before the handler's own, not two.
+func (g ModuleGate) admit(
+	ctx context.Context, actor appshared.ActorContext, descriptor usecase.Descriptor, in usecase.Input,
+	fields []usecase.Field,
+) error {
+	if g.Modules.Settings == nil || g.Modules.UnitOfWork == nil || actor.TenantID.IsZero() {
+		return g.judge(descriptor, fields, module.Set{}, nil, GatePlace{}, false)
+	}
+	return g.Modules.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		where, found := GatePlace{}, true
+		if g.Modules.Containers != nil {
+			where, found = g.placeOf(ctx, descriptor, in)
+		}
+		judged := where
+		if !found {
+			judged = GatePlace{}
+		}
+		refs := []module.OptionRef{descriptor.Option}
+		for _, field := range fields {
+			refs = append(refs, field.Option)
+		}
+		on, layers, err := g.Modules.at(ctx, actor, judged, flagsAsked(refs...)...)
+		if err != nil {
+			return err
+		}
+		return g.judge(descriptor, fields, on, layers, where, found)
+	})
+}
+
+func (g ModuleGate) judge(
+	descriptor usecase.Descriptor, fields []usecase.Field, on module.Set, layers []domain.Layer, where GatePlace, found bool,
+) error {
+	if descriptor.Module != "" {
+		if err := on.Require(descriptor.Module); err != nil {
+			return err
+		}
+	}
+	if !descriptor.Option.IsZero() {
+		if err := optionAt(descriptor.Option, on, layers, where, found, declaresCollection(descriptor)); err != nil {
+			return err
+		}
+	}
+	for _, field := range fields {
+		if err := optionAt(field.Option, on, layers, where, found, declaresCollection(descriptor)); err != nil {
+			var refusal *shared.Error
+			if errors.As(err, &refusal) {
+				return refusal.WithFields(shared.FieldError{Path: "/" + field.Name, Code: refusal.DetailCode})
+			}
+			return err
+		}
+	}
+	return nil
 }
 
 // Wrap puts the gate inside the composition root's middleware.
 func (g ModuleGate) Wrap(observe usecase.Middleware) usecase.Middleware {
 	return func(descriptor usecase.Descriptor, next usecase.Handler) usecase.Handler {
 		handler := next
-		if descriptor.Module != "" {
-			key := descriptor.Module
+		var optioned []usecase.Field
+		for _, field := range descriptor.Input {
+			if !field.Option.IsZero() {
+				optioned = append(optioned, field)
+			}
+		}
+		if descriptor.Module != "" || !descriptor.Option.IsZero() || len(optioned) > 0 {
 			handler = usecase.HandlerFunc(func(
 				ctx context.Context, actor appshared.ActorContext, in usecase.Input,
 			) (usecase.Output, error) {
-				on, err := g.answer(ctx, actor, descriptor, in)
-				if err != nil && !errors.Is(err, shared.ErrNotFound) {
-					return nil, err
+				var present []usecase.Field
+				for _, field := range optioned {
+					if in.Present(field.Name) {
+						present = append(present, field)
+					}
 				}
-				if err := on.Require(key); err != nil {
+				if err := g.admit(ctx, actor, descriptor, in, present); err != nil {
 					return nil, err
 				}
 				return next.Invoke(ctx, actor, in)

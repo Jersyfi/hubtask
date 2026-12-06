@@ -142,6 +142,19 @@ export function headParts(facts: {
   return parts;
 }
 
+/** Each row's outline number - "1.1.2" - from rows in tree order with their depth (scene #s9). */
+export function outlineNumbers(rows: readonly { readonly id: string; readonly depth: number }[]): ReadonlyMap<string, string> {
+  const numbers = new Map<string, string>();
+  const at: number[] = [];
+  for (const row of rows) {
+    const depth = Math.max(0, Math.min(row.depth, at.length));
+    at.length = depth + 1;
+    at[depth] = (at[depth] ?? 0) + 1;
+    numbers.set(row.id, at.join('.'));
+  }
+  return numbers;
+}
+
 /** The rows a line and the done switch keep: those found, and every summary above one of them. */
 export function keptRows<T extends { readonly id: string; readonly parentId?: string; readonly isDone?: boolean }>(
   rows: readonly T[],
@@ -215,7 +228,33 @@ export function scheduleOfEntries(
   zone: string,
 ) {
   const ids = new Set(entries.map((entry) => entry.id));
-  const parents = new Set(entries.map((entry) => entry.parent_id).filter((id): id is string => typeof id === 'string' && ids.has(id)));
+  const own = new Map<string, { first: string; last: string }>();
+  for (const entry of entries) {
+    const due = entry.due_at ? dayOf(entry.due_at) : undefined;
+    const start = entry.start_at ? dayOf(entry.start_at) : undefined;
+    const last = due ?? start;
+    if (last) own.set(entry.id, { first: start ?? last, last });
+  }
+  // A parent without dates of its own spans what is below it, at every depth (UC-WRK-49 check 5);
+  // one with its own keeps them, as the scene's work packages do.
+  const children = new Map<string, string[]>();
+  for (const entry of entries) {
+    if (entry.parent_id && ids.has(entry.parent_id)) children.set(entry.parent_id, [...(children.get(entry.parent_id) ?? []), entry.id]);
+  }
+  const spans = new Map<string, { first: string; last: string } | undefined>();
+  const spanOf = (id: string, seen: Set<string>): { first: string; last: string } | undefined => {
+    if (spans.has(id)) return spans.get(id);
+    if (seen.has(id)) return undefined;
+    seen.add(id);
+    let span = own.get(id);
+    for (const child of children.get(id) ?? []) {
+      const below = spanOf(child, seen);
+      if (!below) continue;
+      span = span ? { first: below.first < span.first ? below.first : span.first, last: below.last > span.last ? below.last : span.last } : below;
+    }
+    spans.set(id, span);
+    return span;
+  };
   const dated: {
     item_id: string; title: string; parent_id: string | null; collection_id: string; start: string; finish: string;
     duration_days: number; moved: boolean; total_float_days: number; free_float_days: number; critical: boolean;
@@ -224,21 +263,21 @@ export function scheduleOfEntries(
   const undated: { item_id: string; title: string }[] = [];
   let finish: string | undefined;
   for (const entry of entries) {
-    const due = entry.due_at ? dayOf(entry.due_at) : undefined;
     const start = entry.start_at ? dayOf(entry.start_at) : undefined;
-    const last = due ?? start;
-    if (!last) {
+    const isSpanned = !own.has(entry.id);
+    const dates = own.get(entry.id) ?? spanOf(entry.id, new Set());
+    if (!dates) {
       undated.push({ item_id: entry.id, title: entry.title });
       continue;
     }
-    const first = start ?? last;
+    const { first, last } = dates;
     if (!finish || last > finish) finish = last;
     dated.push({
       item_id: entry.id, title: entry.title, parent_id: entry.parent_id && ids.has(entry.parent_id) ? entry.parent_id : null,
       collection_id: entry.collection_id, start: first, finish: last,
       duration_days: Math.round((Date.parse(`${last}T00:00:00Z`) - Date.parse(`${first}T00:00:00Z`)) / 86_400_000) + 1,
-      moved: false, total_float_days: 0, free_float_days: 0, critical: false, summary: parents.has(entry.id), external: false,
-      mode: 'MANUAL', milestone: false, done: entry.completion?.is_completed === true, due_only: start === undefined,
+      moved: false, total_float_days: 0, free_float_days: 0, critical: false, summary: isSpanned, external: false,
+      mode: 'MANUAL', milestone: false, done: entry.completion?.is_completed === true, due_only: !isSpanned && start === undefined,
     });
   }
   const shown = new Set(dated.map((each) => each.item_id));

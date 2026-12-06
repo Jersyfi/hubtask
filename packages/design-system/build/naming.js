@@ -19,6 +19,7 @@ export const PRIMITIVE_PREFIX = {
   fontFamily: 'font',
   fontWeight: 'fw',
   fontSize: 'fs',
+  letterSpacing: 'ls',
   lineHeight: 'lh',
   duration: 'dur',
   easing: 'ease',

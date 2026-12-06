@@ -64,7 +64,8 @@ type ReadAgentPolicy struct{ Desk Desk }
 
 func (h ReadAgentPolicy) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name: ReadAgentPolicyName, Module: moduleOf(), Permission: service.PermissionManageMembers,
+		Name:              ReadAgentPolicyName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.", Module: moduleOf(), Permission: service.PermissionManageMembers,
 		Summary: "Answers whether the workspace takes registered agents only on MCP, the level that " +
 			"decided it and the level that locked it.",
 		SideEffects: "None. Reads only.",
@@ -94,7 +95,8 @@ type SetAgentPolicy struct{ Desk Desk }
 
 func (h SetAgentPolicy) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name: SetAgentPolicyName, Module: moduleOf(), Permission: service.PermissionManageMembers,
+		Name:              SetAgentPolicyName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.", Module: moduleOf(), Permission: service.PermissionManageMembers,
 		Summary: "Switches whether the workspace takes registered agents only on MCP: on, a person's " +
 			"own token or a service account no agent names is refused there with " +
 			"agents.registration_required. Off by default; a level above may lock it on.",

@@ -157,7 +157,9 @@ test('chromium: the administration lists the private hubs - whose and how big, n
   await table.getByRole('cell', { name: OTHER.display_name, exact: true }).waitFor({ timeout: 5_000 });
   await table.getByRole('cell', { name: 'Nobody — its last member left', exact: true }).waitFor();
   assert.ok((await table.textContent()).includes('In the trash, removed for good on'));
-  assert.equal(await page.getByRole('link', { name: /House|Diary/ }).count(), 0, 'no hub is named or linked');
+  // The administration's way back names the workspace, House as the fixture's hub: the page's own
+  // content names no hub.
+  assert.equal(await page.locator('main').getByRole('link', { name: /House|Diary/ }).count(), 0, 'no hub is named or linked');
   assert.deepEqual(failures, []);
   assert.deepEqual(unstubbed(), []);
 });
@@ -570,9 +572,12 @@ test('chromium: 1280 px - the notice waits while the person types, and comes onc
   assert.deepEqual(failures, []);
 });
 
-test('chromium: 1280 px - a newcomer whose tour would start is told first, and the tour starts once the notice is closed (UC-ID-16 check 11)', async (t) => {
+// The tour never starts by itself (concept §7.8); a tab loaded anew in its middle goes on, after the
+// notice.
+test('chromium: 1280 px - a tab in the middle of the tour is told first, and the tour goes on once the notice is closed (UC-ID-16 check 11)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, failures, context } = await signedIn(browser, 1280, 860);
+  await context.addInitScript(() => sessionStorage.setItem('hubtask.tour', 'at:0'));
   t.after(() => context.close());
   await notices(context, [told(HUB, 2 * 60 * MINUTE)]);
   await context.route('**/api/v1/accounts/me', (route) => (route.request().method() === 'GET' ? route.fulfill({ json: { ...ACCOUNT, onboarding_completed_at: null } }) : route.fallback()));

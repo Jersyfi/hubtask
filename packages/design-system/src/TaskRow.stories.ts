@@ -72,3 +72,31 @@ export const anywhere: Story = {
     'Rows gathered from many places - *Today*, a search - open nothing in place, so they leave the twist out (`hasTwist={false}`) and the mark starts at the row’s edge. A level keeps the twist’s place on every row, so its titles line up whether or not a row has children; compare with the first story. Each row carries its key before the title (`entryKey`), because a list that mixes collections is where a person quotes one.',
   args: { mode: 'anywhere' },
 };
+
+export const twelve: Story = {
+  name: 'Twelve levels',
+  about:
+    'A phase nesting in itself down to an activity twelve deep (L-3): the indent grows one step a level and stops at twelve (`rowIndentOf` in structure.ts), so a row the server places deeper still leaves its title room. In a narrow tree the step is smaller and stops at the third level, as before.',
+  args: { mode: 'twelve' },
+};
+
+export const numbered: Story = {
+  name: 'Numbered',
+  about:
+    'The classic project tree of scene #s9: each row’s outline number (`outlineNumber`) in a column of its own before the indent, so the titles of a level line up however long the numbers grow; a number too long for the column loses its end and keeps its whole text as the title. Each row draws its level’s tile in the colour the caller gives (`colorToken`); without one, the grey mark below the top. As #s9 draws it, the rows are a flat table ruled across the number too (`isRuled`) and a phase’s title is bold (`hasStrongTitle`). Unlike #s9 every row keeps its round state mark, which wave 7 puts on every level (`StateMark`); the timeline beside it is the view’s.',
+  args: { mode: 'numbered' },
+};
+
+export const numberedPhone: Story = {
+  name: 'Numbered at a phone’s width',
+  about:
+    'Scene #s9 at 390: in a narrow tree a numbered row drops its indent, which its number already says, so a phase’s title keeps the width the number, the twist and the tile leave. A compound word too long for the line breaks at a syllable with a hyphen, by the language the caller names for the title (`titleLang`, German here in an English page), never in the middle of a syllable.',
+  args: { mode: 'numberedphone' },
+};
+
+export const scrum: Story = {
+  name: 'Levels with their own symbols',
+  about:
+    'Scene #s6c: a Scrum list of an epic, its stories and a story’s sub-tasks. Each row draws its level’s tile, the level’s own symbol (`icon`) in the level’s colour (`colorToken`), on every row the top included, so an epic and a story read apart though both are tasks underneath. Without `icon` the tile holds the type’s mark.',
+  args: { mode: 'scrum' },
+};

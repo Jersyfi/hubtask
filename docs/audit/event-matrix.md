@@ -246,6 +246,8 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 
 | Action | Use case | Target | Severity | Recorded |
 |---|---|---|---|---|
+| `board.columns_added` | AddColumns | `container` | INFO | Every time |
+| `board.columns_removed` | RemoveColumns | `container` | INFO | Every time |
 | `board.switched` | SwitchBoard | `container` | INFO | Every time |
 
 ## Business_calendar
@@ -295,6 +297,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `cmdb.ci_changed` | SetCiCompliance | `cmdb_ci` | INFO | Every time |
 | `cmdb.ci_changed` | UpdateCi | `cmdb_ci` | INFO | Every time |
 | `cmdb.ci_confirmed` | ConfirmCi | `cmdb_ci` | INFO | Every time |
+| `cmdb.ci_created` | CopyCi | `cmdb_ci` | INFO | Every time |
 | `cmdb.ci_created` | CreateCi | `cmdb_ci` | INFO | Every time |
 | `cmdb.ci_file_attached` | AttachCiMedia | `cmdb_ci` | INFO | Every time |
 | `cmdb.ci_file_removed` | DetachCiMedia | `cmdb_ci` | INFO | Every time |
@@ -321,6 +324,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `cmdb.ci_read` | ReadCmdbHealth | `cmdb_ci` | INFO | When refused |
 | `cmdb.ci_read` | ReadServiceMap | `cmdb_ci` | INFO | When refused |
 | `cmdb.ci_unaffected` | UnaffectEntryCi | `work_item` | INFO | Every time |
+| `cmdb.cis_exported` | ExportCis | `container` | INFO | Every time |
 | `cmdb.class_defined` | DefineCiClass | `cmdb_class` | INFO | Every time |
 | `cmdb.configuration_read` | ListCiClasses | `cmdb_class` | INFO | When refused |
 | `cmdb.configuration_read` | ListCiRelationTypes | `cmdb_relation_type` | INFO | When refused |
@@ -381,10 +385,12 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `dashboard.digest_removed` | DeleteDashboardDigest | `dashboard` | INFO | Every time |
 | `dashboard.digest_set` | SetDashboardDigest | `dashboard` | INFO | Every time |
 | `dashboard.read` | DraftDashboardFigures | `dashboard` | INFO | When refused |
+| `dashboard.read` | ListDashboardHistory | `dashboard` | INFO | When refused |
 | `dashboard.read` | ListDashboards | `dashboard` | INFO | When refused |
 | `dashboard.read` | ReadDashboard | `dashboard` | INFO | When refused |
 | `dashboard.read` | ReadDashboardDigest | `dashboard` | INFO | When refused |
 | `dashboard.read` | ReadDashboardFigures | `dashboard` | INFO | When refused |
+| `dashboard.restored` | RestoreDashboard | `dashboard` | INFO | Every time |
 | `dashboard.updated` | UpdateDashboard | `dashboard` | INFO | Every time |
 
 ## Data: comments
@@ -412,6 +418,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `item.cover_cleared` | ClearCover | `item` | INFO | Every time |
 | `item.cover_set` | SetCover | `item` | INFO | Every time |
 | `item.created` | CreateWorkItem | `item` | INFO | Every time |
+| `item.created` | MakeEntryFromNote | `item` | INFO | Every time |
 | `item.custom_field_set` | SetCustomField | `item` | INFO | Every time |
 | `item.dropped` | DropItemOnColumn | `item` | INFO | Every time |
 | `item.due_cleared` | ClearDueDate | `item` | INFO | Every time |
@@ -421,20 +428,25 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `item.entry_type_set` | SetItemEntryType | `item` | INFO | Every time |
 | `item.estimated` | ClearEntryEstimate | `item` | INFO | Every time |
 | `item.estimated` | SetEntryEstimate | `item` | INFO | Every time |
+| `item.group_drop` | DropItemOnGroup | `item` | INFO | Every time |
 | `item.label_added` | AddLabel | `item` | INFO | Every time |
 | `item.label_removed` | RemoveLabel | `item` | INFO | Every time |
+| `item.level_changed` | ChangeEntryLevel | `item` | INFO | Every time |
 | `item.linked` | LinkEntries | `entry_link` | INFO | Every time |
 | `item.member_added` | AddMember | `item` | INFO | Every time |
 | `item.member_removed` | RemoveMember | `item` | INFO | Every time |
 | `item.merged` | MergeWorkItems | `item` | INFO | Every time |
 | `item.moved` | MoveWorkItem | `item` | INFO | Every time |
 | `item.moved` | ReorderWorkItem | `item` | INFO | Every time |
+| `item.part_of_cleared` | ClearEntryPartOf | `item` | INFO | Every time |
+| `item.part_of_set` | SetEntryPartOf | `item` | INFO | Every time |
 | `item.purged` | PurgeWorkItem | `item` | WARNING | Every time |
 | `item.read` | AggregateItems | `item` | INFO | When refused |
 | `item.read` | AggregateView | `item` | INFO | When refused |
 | `item.read` | EvaluateEntryForm | `item` | INFO | When refused |
 | `item.read` | GetWorkItem | `item` | INFO | When refused |
 | `item.read` | ListEntryLinks | `item` | INFO | When refused |
+| `item.read` | ListEntryParts | `item` | INFO | When refused |
 | `item.read` | ListLinksAmong | `item` | INFO | When refused |
 | `item.read` | ListWorkItems | `item` | INFO | When refused |
 | `item.read` | QueryItems | `item` | INFO | When refused |
@@ -607,14 +619,17 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | Action | Use case | Target | Severity | Recorded |
 |---|---|---|---|---|
 | `goal.checked_in` | CheckInGoal | `goal` | INFO | Every time |
+| `goal.copied` | CopyGoal | `goal` | INFO | Every time |
 | `goal.created` | CreateGoal | `goal` | INFO | Every time |
 | `goal.deleted` | DeleteGoal | `goal` | INFO | Every time |
 | `goal.entries_linked` | LinkGoalEntries | `goal` | INFO | Every time |
 | `goal.entry_unlinked` | UnlinkGoalEntry | `goal` | INFO | Every time |
 | `goal.read` | ListEntryGoals | `goal` | INFO | When refused |
 | `goal.read` | ListGoalCheckIns | `goal` | INFO | When refused |
+| `goal.read` | ListGoalHistory | `goal` | INFO | When refused |
 | `goal.read` | ListGoals | `goal` | INFO | When refused |
 | `goal.read` | ReadGoal | `goal` | INFO | When refused |
+| `goal.restored` | RestoreGoal | `goal` | INFO | Every time |
 | `goal.updated` | UpdateGoal | `goal` | INFO | Every time |
 
 ## Goal_period
@@ -717,6 +732,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `jumble.entry_read` | GetJumbleEntry | `jumble_entry` | INFO | When refused |
 | `jumble.entry_read` | ListJumbleEntries | `jumble_entry` | INFO | When refused |
 | `jumble.entry_submitted` | SubmitJumbleEntry | `jumble_entry` | INFO | Every time |
+| `jumble.filed` | FileJumbleEntryAsNote | `jumble_entry` | INFO | Every time |
 | `jumble.intake_rotated` | RotateJumbleIntake | `jumble_entry` | WARNING | Every time |
 | `jumble.suggestion_asked` | SuggestFromJumbleEntry | `jumble_entry` | NOTICE | Every time |
 
@@ -727,6 +743,16 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `kudos.given` | GiveKudos | `item` | INFO | When refused |
 | `kudos.read` | ReadKudos | `item` | INFO | When refused |
 | `kudos.taken_back` | TakeBackKudos | `item` | INFO | When refused |
+
+## Level
+
+| Action | Use case | Target | Severity | Recorded |
+|---|---|---|---|---|
+| `level.changed` | ChangeLevel | `level` | INFO | Every time |
+| `level.created` | CreateLevel | `level` | INFO | Every time |
+| `level.deleted` | DeleteLevel | `level` | INFO | Every time |
+| `level.read` | ListLevels | `level` | INFO | When refused |
+| `level.read` | PreviewLevelChange | `level` | INFO | When refused |
 
 ## Link_type
 
@@ -756,9 +782,13 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 
 | Action | Use case | Target | Severity | Recorded |
 |---|---|---|---|---|
+| `module.option_reach_previewed` | PreviewModuleOptionReach | `module` | INFO | When refused |
+| `module.option_switched` | SetModuleOption | `module` | INFO | Every time |
 | `module.reach_previewed` | PreviewModuleReach | `module` | INFO | When refused |
 | `module.read` | ListContainerModules | `container` | INFO | When refused |
+| `module.read` | ListModuleOptions | `module` | INFO | When refused |
 | `module.read` | ListModules | `module` | INFO | When refused |
+| `module.standard_set_changed` | SetModuleStandardSet | `module` | INFO | Every time |
 | `module.switched` | SetModule | `module` | INFO | Every time |
 
 ## Notifications
@@ -824,12 +854,15 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `page.created` | CopyPage | `page` | INFO | Every time |
 | `page.created` | CreatePage | `page` | INFO | Every time |
 | `page.created` | OpenDailyNote | `page` | INFO | Every time |
+| `page.created` | WriteNoteAboutEntry | `page` | INFO | Every time |
 | `page.draft_discarded` | DiscardPageDraft | `page` | INFO | Every time |
 | `page.exported` | ExportPage | `page` | INFO | Every time |
 | `page.language_linked` | LinkPageLanguageVariant | `page` | INFO | Every time |
 | `page.language_unlinked` | UnlinkPageLanguageVariant | `page` | INFO | Every time |
 | `page.media_attached` | AttachPageMedia | `page` | INFO | Every time |
 | `page.moved` | MovePage | `page` | INFO | Every time |
+| `page.moved_to_hub` | MovePageToHub | `page` | INFO | Every time |
+| `page.moved_to_hub` | PreviewPageMoveToHub | `page` |  | When refused |
 | `page.public_link_created` | CreatePagePublicLink | `page` | NOTICE | Every time |
 | `page.public_link_deleted` | DeletePagePublicLink | `page` | NOTICE | Every time |
 | `page.published` | PublishPage | `page` | INFO | Every time |
@@ -966,6 +999,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `post.followed` | FollowHubPosts | `post` | INFO | When refused |
 | `post.published` | PublishPost | `post` | INFO | Every time |
 | `post.read` | ListHubPosts | `post` | INFO | When refused |
+| `post.read` | ListPostHistory | `post` | INFO | When refused |
 | `post.read` | ListPostReplies | `post` | INFO | When refused |
 | `post.read` | ListUnreadPosts | `post` | INFO | When refused |
 | `post.read` | ReadPost | `post` | INFO | When refused |
@@ -1053,8 +1087,10 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `release.entries_added` | AddReleaseEntries | `release` | INFO | Every time |
 | `release.entries_removed` | RemoveReleaseEntries | `release` | INFO | Every time |
 | `release.published` | PublishRelease | `release` | INFO | Every time |
+| `release.read` | ListReleaseHistory | `release` | INFO | When refused |
 | `release.read` | ListReleases | `release` | INFO | When refused |
 | `release.read` | ReadRelease | `release` | INFO | When refused |
+| `release.restored` | RestoreRelease | `release` | INFO | Every time |
 | `release.updated` | UpdateRelease | `release` | INFO | Every time |
 
 ## Reply_template
@@ -1134,9 +1170,11 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `sprint.entries_added` | AddSprintEntries | `sprint` | INFO | Every time |
 | `sprint.entries_removed` | RemoveSprintEntries | `sprint` | INFO | Every time |
 | `sprint.read` | ListMyRunningSprints | `sprint` | INFO | When refused |
+| `sprint.read` | ListSprintHistory | `sprint` | INFO | When refused |
 | `sprint.read` | ListSprints | `sprint` | INFO | When refused |
 | `sprint.read` | ReadSprint | `sprint` | INFO | When refused |
 | `sprint.read` | ReadSprintBacklog | `sprint` | INFO | When refused |
+| `sprint.restored` | RestoreSprint | `sprint` | INFO | Every time |
 | `sprint.started` | StartSprint | `sprint` | INFO | Every time |
 | `sprint.updated` | UpdateSprint | `sprint` | INFO | Every time |
 | `sprint.velocity_read` | ReadVelocity | `sprint` | INFO | When refused |
@@ -1266,7 +1304,9 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `time_record.deleted` | DeleteTimeRecord | `time_record` | INFO | Every time |
 | `time_record.exported` | ExportTimeRecords | `time_record` | INFO | Every time |
 | `time_record.logged` | LogTime | `time_record` | INFO | Every time |
+| `time_record.read` | ListTimeRecordHistory | `time_record` | INFO | When refused |
 | `time_record.read` | ListTimeRecords | `time_record` | INFO | When refused |
+| `time_record.restored` | RestoreTimeRecord | `time_record` | INFO | Every time |
 | `time_record.updated` | UpdateTimeRecord | `time_record` | INFO | Every time |
 
 ## Time_report
@@ -1357,10 +1397,13 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | Action | Use case | Target | Severity | Recorded |
 |---|---|---|---|---|
 | `whiteboard.changed` | UpdateWhiteboard | `whiteboard` | INFO | Every time |
+| `whiteboard.copied` | CopyWhiteboard | `whiteboard` | INFO | Every time |
 | `whiteboard.created` | CreateWhiteboard | `whiteboard` | INFO | Every time |
 | `whiteboard.exported` | ExportWhiteboard | `whiteboard` | INFO | Every time |
 | `whiteboard.media_placed` | AttachWhiteboardMedia | `whiteboard` | INFO | Every time |
 | `whiteboard.moved` | MoveWhiteboard | `whiteboard` | INFO | Every time |
+| `whiteboard.moved_to_hub` | MoveWhiteboardToHub | `whiteboard` | INFO | Every time |
+| `whiteboard.moved_to_hub` | PreviewWhiteboardMoveToHub | `whiteboard` |  | When refused |
 | `whiteboard.read` | ListWhiteboardBacklinks | `whiteboard` | INFO | When refused |
 | `whiteboard.read` | ListWhiteboardComments | `whiteboard` | INFO | When refused |
 | `whiteboard.read` | ListWhiteboardVersions | `whiteboard` | INFO | When refused |

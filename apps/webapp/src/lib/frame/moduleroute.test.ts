@@ -13,13 +13,19 @@ test('a module page whose module is off says so before it reads anything', () =>
   assert.equal(offModuleOf('workflows', []), 'WORKFLOWS');
   assert.equal(offModuleOf('service-desk', undefined), undefined, 'a manifest not read yet withholds nothing');
   assert.equal(offModuleOf('webhooks', []), undefined, 'a page of no module');
-  // The approvals waiting for the reader are the desk's, the notes the pages': off, each is refused.
-  assert.equal(offModuleOf('approvals', []), 'SERVICE_DESK');
-  assert.equal(offModuleOf('notes', ['WORKFLOWS']), 'KNOWLEDGE');
-  // A hub's posts are their own module, and need the pages they are written as.
+  // The approvals waiting for the reader are Workflows'; the notes are the base's, never off
+  // (UC-DOC-19 check 1).
+  assert.equal(offModuleOf('approvals', []), 'WORKFLOWS');
+  assert.equal(offModuleOf('approvals', ['WORKFLOWS']), undefined, 'the approvals need no service desk');
+  assert.equal(offModuleOf('notes', []), undefined);
+  // A hub's posts are their own module and need nothing but the base's notes (UC-WRK-50 check 5).
   assert.equal(offModuleOf('hub-posts', ['KNOWLEDGE']), 'POSTS');
-  assert.equal(offModuleOf('hub-posts', ['POSTS']), 'KNOWLEDGE');
-  assert.equal(offModuleOf('hub-posts', ['KNOWLEDGE', 'POSTS']), undefined);
+  assert.equal(offModuleOf('hub-posts', ['POSTS']), undefined);
+  assert.equal(offModuleOf('posts-home', ['POSTS']), undefined);
+  // UC-WRK-50 check 15: a hub's dashboards are Insight's and need no Goals.
+  assert.equal(offModuleOf('hub-insight', ['GOALS']), 'INSIGHT');
+  assert.equal(offModuleOf('hub-insight', ['INSIGHT']), undefined);
+  assert.equal(offModuleOf('insight', ['INSIGHT']), undefined);
 });
 
 test('a module section is drawn only once the module is known to be on', () => {

@@ -168,7 +168,7 @@ LIMIT 50;
 
 -- name: ListMediaReferencingPages :many
 -- The pages that hold an object, for GetMedia's authorisation: whoever may read one of those pages
--- may read the object, which the knowledge module decides. A trashed page serves nothing until it
+-- may read the object, which the Knowledge context decides. A trashed page serves nothing until it
 -- is restored.
 SELECT DISTINCT g.page_id
 FROM page_media g JOIN page p ON p.tenant_id = g.tenant_id AND p.id = g.page_id

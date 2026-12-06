@@ -17,10 +17,20 @@ import { sharedChromium } from './browser.mjs';
 
 import { ACCOUNT, DEFAULT_STRUCTURE, MANIFEST, OTHER, PAGE, PERMISSIONS, forgetUnstubbed, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { chosenValue } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
 test.after(() => served.close());
+
+/**
+ * The hub's plan, once the workspace has taken its part: the bundle sheet folds the workflow it adds
+ * under *Everything it adds*, opened to read it.
+ */
+async function seesTheWorkflow(dialog) {
+  await dialog.getByRole('button', { name: /^Everything it adds \(/u }).click({ timeout: 10_000 });
+  await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 5_000 });
+}
 
 const NEW_HUB = '01a0e2e0-0000-7000-8000-0000000004d1';
 const template = (key, modules) => ({
@@ -107,12 +117,12 @@ test('chromium: an empty product home offers its templates, and one makes the hu
   // §8.11: the chosen template names the hub until the reader types a name; another choice
   // renames it, a typed name stays.
   const hubName = dialog.getByRole('textbox', { name: 'Hub name' });
-  assert.equal(await hubName.inputValue(), 'Scrum team');
+  assert.equal(await chosenValue(hubName), 'Scrum team');
   await dialog.getByRole('radio', { name: /^Kanban team/u }).check();
-  assert.equal(await hubName.inputValue(), 'Kanban team');
+  assert.equal(await chosenValue(hubName), 'Kanban team');
   await hubName.fill('Delivery');
   await scrum.check();
-  assert.equal(await hubName.inputValue(), 'Delivery');
+  assert.equal(await chosenValue(hubName), 'Delivery');
   // §5.2: what the template sets up is said before the press - the workspace part, which the
   // workspace has not taken - and nothing is made yet.
   await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
@@ -214,7 +224,7 @@ test('chromium: a product on in a hub that holds nothing of it offers its create
   const failures = [];
   page.on('pageerror', (error) => failures.push(String(error)));
   await page.goto(`${served.origin}/pages`);
-  await page.getByText('Nothing in Pages yet').waitFor({ timeout: 15_000 });
+  await page.getByText('Nothing here yet in Wiki').waitFor({ timeout: 15_000 });
   const main = page.locator('#main');
   await main.getByRole('button', { name: 'Scrum team', exact: true }).waitFor({ timeout: 10_000 });
   assert.equal(await main.getByRole('button', { name: 'New page', exact: true }).count(), 1, 'the create act is not offered once');
@@ -403,7 +413,7 @@ test('chromium: a template the workspace has not taken is planned for the worksp
   await dialog.locator('[data-template-workspace-first]').waitFor({ timeout: 15_000 });
   await dialog.getByRole('button', { name: 'Take template' }).click();
   await dialog.locator('[data-template-workspace-first]').waitFor({ state: 'detached', timeout: 10_000 });
-  await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
+  await seesTheWorkflow(dialog);
   assert.deepEqual(applied, [''], 'the workspace part was not applied first, alone');
   assert.deepEqual(plans, [NEW_HUB, '', NEW_HUB], 'the plans were not hub, workspace, hub');
   assert.deepEqual(failures, []);
@@ -465,7 +475,7 @@ test('chromium: a template the workspace has not taken is planned for the worksp
   await dialog.locator('[data-template-workspace-first]').waitFor({ timeout: 15_000 });
   await dialog.getByRole('button', { name: 'Take template' }).click();
   await dialog.locator('[data-template-workspace-first]').waitFor({ state: 'detached', timeout: 10_000 });
-  await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
+  await seesTheWorkflow(dialog);
   assert.deepEqual(applied, [''], 'the workspace part was not applied first, alone');
   assert.deepEqual(plans, ['', NEW_HUB], 'the plans were not workspace, then hub');
   assert.deepEqual(failures, []);

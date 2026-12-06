@@ -95,7 +95,7 @@ test('only a value set here is handed back to the level above', () => {
   assert.equal(isSetHere(state({ on: true, source: 'PLAN' }), 'WORKSPACE'), false);
   assert.equal(isSetHere(state({ on: false, source: 'HUB' }), 'HUB'), true);
   assert.deepEqual(moduleCodes(state({ module: 'SERVICE_DESK' })), {
-    name: 'app.modules.name_service_desk', hint: 'app.modules.hint_service_desk',
+    name: 'app.products.service_desk.name', hint: 'app.modules.hint_service_desk',
   });
 });
 

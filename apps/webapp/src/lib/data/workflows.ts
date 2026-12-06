@@ -6,7 +6,9 @@
  * category, a board's columns, and the designer's draft edits. Pure functions, tested beside.
  */
 
-import type { Workflow, WorkflowList, WorkflowShape, WorkflowStatus, WorkflowStep } from '@hubtask/sync-engine';
+import type { LadderLevel, StateMode, Workflow, WorkflowList, WorkflowShape, WorkflowStatus, WorkflowStep } from '@hubtask/sync-engine';
+
+import { humanise } from '../i18n/messages.ts';
 
 /** The four categories, in the order a process runs through them. */
 export const CATEGORIES = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'DONE'] as const;
@@ -37,16 +39,50 @@ export function workflowFor(
 }
 
 /**
+ * Whether an entry stands on the ladder's board level, read as the server reads it: an entry
+ * without a level - none, or the empty one a system level is stored as - stands on its shape's
+ * system level (`EffectiveLevel`). A ladder without a board level has every entry on it.
+ */
+export function standsOnBoardLevel(boardRung: string | undefined, entryLevel: string | null | undefined, shape: string): boolean {
+  return boardRung === undefined || (entryLevel || shape.toLowerCase()) === boardRung;
+}
+
+/**
+ * An entry type's own level and workflow in a collection (UC-WRK-05 check 11): the server's answer
+ * per type, else - a type it does not list, an archived one or one no level offers any more - the
+ * collection's on the board level, as the entry's head reads it, and elsewhere its own workflow
+ * where one runs, else a list. Under a workflow the type's own shape comes along, never another
+ * type's. Undefined while the levels are unread, and where the type takes the collection's own
+ * level without a workflow.
+ */
+export function typeLevelIn(
+  list: WorkflowList | undefined,
+  collectionId: string,
+  hubId: string | undefined,
+  modes: Readonly<Record<string, StateMode>> | undefined,
+  collectionMode: StateMode | undefined,
+  entryType: string,
+  isOnBoardLevel = false,
+): { readonly mode: StateMode; readonly workflow: WorkflowShape | undefined } | undefined {
+  if (!modes) return undefined;
+  const own = workflowFor(list, collectionId, hubId, entryType)?.published ?? undefined;
+  const mode = modes[entryType] ?? (isOnBoardLevel && collectionMode ? collectionMode : own ? 'WORKFLOW' : 'NONE');
+  if (mode === collectionMode && mode !== 'WORKFLOW') return undefined;
+  return { mode, workflow: mode === 'WORKFLOW' ? own : undefined };
+}
+
+/**
  * Every workflow a type runs in a collection, each once: the collection's row for a type before
  * its hub's, as `workflowFor`. Templates map their own types (story, bug) and not `task`, so
  * asking for one type's workflow finds none there.
  */
-export function workflowsIn(list: WorkflowList | undefined, collectionId: string, hubId: string | undefined): readonly Workflow[] {
+export function workflowsIn(list: WorkflowList | undefined, collectionId: string, hubId: string | undefined, types?: readonly string[]): readonly Workflow[] {
   if (!list) return [];
   const chosen = new Map<string, string>();
   for (const container of [collectionId, hubId]) {
     for (const row of list.scheme) {
       const type = row.entry_type ?? '';
+      if (types && type !== '' && !types.includes(type)) continue;
       if (container && row.container_id === container && !chosen.has(type)) chosen.set(type, row.workflow);
     }
   }
@@ -56,11 +92,22 @@ export function workflowsIn(list: WorkflowList | undefined, collectionId: string
 }
 
 /**
- * A board's columns where its collection runs workflows (UC-FLW-03 check 2): every status of every
- * workflow of `workflowsIn`, each key once, in the order of the four categories.
+ * The entry types a collection's ladder names, for `workflowsIn`: a collection of the log level
+ * alone runs its risks' workflows, not the phases' of its hub. Undefined where the ladder is empty
+ * or a rung names none, which then takes every type of its shape.
  */
-export function boardShapeIn(list: WorkflowList | undefined, collectionId: string, hubId: string | undefined): WorkflowShape | undefined {
-  const shapes = workflowsIn(list, collectionId, hubId)
+export function ladderTypes(ladder: readonly LadderLevel[]): readonly string[] | undefined {
+  if (ladder.length === 0 || ladder.some((rung) => !rung.entry_types || rung.entry_types.length === 0)) return undefined;
+  return [...new Set(ladder.flatMap((rung) => rung.entry_types ?? []))];
+}
+
+/**
+ * A board's columns where its collection runs workflows (UC-FLW-03 check 2): every status of every
+ * workflow of `workflowsIn`, each key once, in the order of the four categories. A board of one
+ * level names its types, so the epics' statuses are no columns of a board of stories (#s5).
+ */
+export function boardShapeIn(list: WorkflowList | undefined, collectionId: string, hubId: string | undefined, types?: readonly string[]): WorkflowShape | undefined {
+  const shapes = workflowsIn(list, collectionId, hubId, types)
     .map((workflow) => workflow.published)
     .filter((shape): shape is WorkflowShape => shape !== undefined && shape !== null);
   const [first] = shapes;
@@ -122,6 +169,34 @@ export function stepLabel(step: Pick<WorkflowStep, 'name' | 'to'>, shape: Workfl
   if (step.name) return step.name;
   const target = shape.statuses.find((status) => status.key === step.to);
   return target ? statusLabel(target, t) : step.to;
+}
+
+/**
+ * The published shapes that may name an entry's status or step: its own workflow first, then
+ * every other, since a status the own workflow no longer holds was named by one.
+ */
+export function shapesFor(list: WorkflowList | undefined, collectionId: string | undefined, hubId: string | undefined, entryType: string): WorkflowShape[] {
+  const own = collectionId ? workflowFor(list, collectionId, hubId, entryType) : undefined;
+  return [own, ...(list?.data ?? [])].flatMap((workflow) => (workflow?.published ? [workflow.published] : []));
+}
+
+/** A status kept by its key, by its name in the first shape that holds it; never the key itself. */
+export function statusNamed(key: string, shapes: readonly WorkflowShape[], t: (code: string) => string): string {
+  for (const shape of shapes) {
+    const status = shape.statuses.find((candidate) => candidate.key === key);
+    if (status) return statusLabel(status, t);
+  }
+  if (key === 'todo' || key === 'in_progress' || key === 'done') return t(`workflows.status.${key}`);
+  return humanise(key);
+}
+
+/** A step kept by its key, by its label in the first shape that holds it; never the key itself. */
+export function stepNamed(key: string, shapes: readonly WorkflowShape[], t: (code: string) => string): string {
+  for (const shape of shapes) {
+    const step = shape.steps.find((candidate) => candidate.key === key);
+    if (step) return stepLabel(step, shape, t);
+  }
+  return humanise(key);
 }
 
 /** Whether entering a status completes the entry (UC-FLW-03 check 4). */

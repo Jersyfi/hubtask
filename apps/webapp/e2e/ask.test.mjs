@@ -25,6 +25,7 @@ import { chromium } from 'playwright';
 
 import { AI_MANIFEST, ASK_GONE, ASK_JOB, ASK_PLACE, ASK_SOURCES, COLLECTION, ITEMS, MANIFEST, OTHER, signedIn } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { choose, chosenValue } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -126,11 +127,11 @@ for (const [width, size] of process.env.EVIDENCE ? [[1280, 'large'], [800, 'medi
         // Check 4: the chips, each changeable or removable, and the view they save.
         await dialog.locator('[data-chip="place"]').getByText(ASK_PLACE.name).waitFor();
         await dialog.locator('[data-chip="assignee"]').getByText(OTHER.display_name).waitFor();
-        assert.equal(await dialog.getByRole('combobox', { name: 'State' }).inputValue(), 'false');
-        assert.equal(await dialog.getByRole('combobox', { name: 'Due' }).inputValue(), 'next_7_days');
+        assert.equal(await chosenValue(dialog.getByRole('combobox', { name: 'State' })), 'false');
+        assert.equal(await chosenValue(dialog.getByRole('combobox', { name: 'Due' })), 'next_7_days');
         await dialog.locator('[data-chip="place"]').scrollIntoViewIfNeeded();
         await evidence(page, `${size}-${scheme}-chips.png`);
-        await dialog.getByRole('combobox', { name: 'Due' }).selectOption('today');
+        await choose(dialog.getByRole('combobox', { name: 'Due' }), 'today');
         await dialog.getByRole('button', { name: 'Remove A person' }).click();
         assert.equal(await dialog.locator('[data-chip="assignee"]').count(), 0);
         await dialog.getByLabel('Name of the view').fill('Müller GmbH today');

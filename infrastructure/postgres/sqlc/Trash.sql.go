@@ -11,6 +11,52 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const clearPartsOfPurged = `-- name: ClearPartsOfPurged :many
+UPDATE work_item w SET
+  part_of_id = NULL,
+  updated_at = $1,
+  version    = w.version + 1
+FROM work_item was
+WHERE was.tenant_id = w.tenant_id AND was.id = w.id
+  AND w.tenant_id = current_tenant_id() AND w.part_of_id = ANY($2::uuid[])
+  AND NOT (w.id = ANY($2::uuid[]))
+RETURNING w.id, was.part_of_id::uuid AS was_part_of_id
+`
+
+type ClearPartsOfPurgedParams struct {
+	UpdatedAt pgtype.Timestamptz
+	Ids       []pgtype.UUID
+}
+
+type ClearPartsOfPurgedRow struct {
+	ID          pgtype.UUID
+	WasPartOfID pgtype.UUID
+}
+
+// The parts naming entries about to be removed for good lose that parent first, in the same
+// transaction, so each part's history and change record can say so (data.md §4.3); the reference's
+// ON DELETE SET NULL is only the net for a path that forgets. The self-join answers the parent each
+// part had: it reads the row as it was before this statement.
+func (q *Queries) ClearPartsOfPurged(ctx context.Context, arg ClearPartsOfPurgedParams) ([]ClearPartsOfPurgedRow, error) {
+	rows, err := q.db.Query(ctx, clearPartsOfPurged, arg.UpdatedAt, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ClearPartsOfPurgedRow{}
+	for rows.Next() {
+		var i ClearPartsOfPurgedRow
+		if err := rows.Scan(&i.ID, &i.WasPartOfID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTrash = `-- name: ListTrash :many
 SELECT kind, id, trash_batch_id, deleted_at, deleted_by_type, deleted_by_id, title, subtype,
        hub_id, collection_id, parent_id, version
@@ -70,17 +116,81 @@ FROM (
   FROM whiteboard w
   WHERE w.tenant_id = current_tenant_id()
     AND w.deleted_at IS NOT NULL
+
+  UNION ALL
+
+  -- A goal goes alone, its goals moving up to its parent, so each trashed goal is a root keyed on
+  -- itself.
+  SELECT
+    'GOAL'::text, g.id, g.id, g.deleted_at, g.deleted_by_type, g.deleted_by_id,
+    g.title, 'GOAL'::text,
+    g.hub_id, NULL::uuid, g.parent_id, g.version
+  FROM goal g
+  WHERE g.tenant_id = current_tenant_id()
+    AND g.deleted_at IS NOT NULL
+
+  UNION ALL
+
+  -- A dashboard goes alone. One that is not shared with its place is listed to its owner alone,
+  -- as it is seen outside the trash; one shared with groups too, since who is in them is not
+  -- this list's to read.
+  SELECT
+    'DASHBOARD'::text, d.id, d.id, d.deleted_at, d.deleted_by_type, d.deleted_by_id,
+    d.name, 'DASHBOARD'::text,
+    d.hub_id, NULL::uuid, NULL::uuid, d.version
+  FROM dashboard d
+  WHERE d.tenant_id = current_tenant_id()
+    AND d.deleted_at IS NOT NULL
+    AND (d.sharing = 'SCOPE' OR d.owner_id = $1::uuid)
+
+  UNION ALL
+
+  -- A sprint goes alone, only while planned, and sits in its collection; its hub is the
+  -- collection's.
+  SELECT
+    'SPRINT'::text, s.id, s.id, s.deleted_at, s.deleted_by_type, s.deleted_by_id,
+    s.name, 'SPRINT'::text,
+    sc.parent_id, s.collection_id, NULL::uuid, s.version
+  FROM sprint s
+  JOIN container sc ON sc.tenant_id = s.tenant_id AND sc.id = s.collection_id
+  WHERE s.tenant_id = current_tenant_id()
+    AND s.deleted_at IS NOT NULL
+
+  UNION ALL
+
+  SELECT
+    'RELEASE'::text, r.id, r.id, r.deleted_at, r.deleted_by_type, r.deleted_by_id,
+    r.name, 'RELEASE'::text,
+    r.hub_id, NULL::uuid, NULL::uuid, r.version
+  FROM release r
+  WHERE r.tenant_id = current_tenant_id()
+    AND r.deleted_at IS NOT NULL
+
+  UNION ALL
+
+  -- A time record is its person's alone (T-04): listed to them, judged at no place as its own
+  -- endpoints are, and named by its note rather than its entry, whose place the person may no
+  -- longer read.
+  SELECT
+    'TIME_RECORD'::text, t.id, t.id, t.deleted_at, t.deleted_by_type, t.deleted_by_id,
+    t.note, 'TIME_RECORD'::text,
+    NULL::uuid, NULL::uuid, NULL::uuid, t.version
+  FROM time_record t
+  WHERE t.tenant_id = current_tenant_id()
+    AND t.deleted_at IS NOT NULL
+    AND t.account_id = $1::uuid
 ) entries
 WHERE (
-  $1::timestamptz IS NULL
-  OR (deleted_at, id) < ($1::timestamptz, $2::uuid)
+  $2::timestamptz IS NULL
+  OR (deleted_at, id) < ($2::timestamptz, $3::uuid)
 )
-  AND ($3::text IS NULL OR kind = $3::text)
+  AND ($4::text IS NULL OR kind = $4::text)
 ORDER BY deleted_at DESC, id DESC
-LIMIT $4
+LIMIT $5
 `
 
 type ListTrashParams struct {
+	ReaderID        pgtype.UUID
 	CursorDeletedAt pgtype.Timestamptz
 	CursorID        pgtype.UUID
 	Kind            *string
@@ -123,11 +233,12 @@ type ListTrashRow struct {
 // Every branch reads through its table's partial trash index, and the joins are primary key
 // lookups.
 //
-// The keyset is (deleted_at, id) descending, which is the order the page is in. A UNION of four
+// The keyset is (deleted_at, id) descending, which is the order the page is in. A UNION of several
 // tables cannot be walked by an index alone, so the sort is real - bounded by the size of the trash,
 // which is bounded in turn by the retention period that empties it.
 func (q *Queries) ListTrash(ctx context.Context, arg ListTrashParams) ([]ListTrashRow, error) {
 	rows, err := q.db.Query(ctx, listTrash,
+		arg.ReaderID,
 		arg.CursorDeletedAt,
 		arg.CursorID,
 		arg.Kind,
@@ -478,6 +589,39 @@ FROM whiteboard w
 WHERE w.tenant_id = current_tenant_id()
   AND w.deleted_at IS NOT NULL
   AND w.id = ANY($1::uuid[])
+UNION ALL
+SELECT 'GOAL'::text, g.id, g.id, g.hub_id, NULL::uuid, ''::text, '{}'::uuid[]
+FROM goal g
+WHERE g.tenant_id = current_tenant_id()
+  AND g.deleted_at IS NOT NULL
+  AND g.id = ANY($1::uuid[])
+UNION ALL
+SELECT 'DASHBOARD'::text, d.id, d.id, d.hub_id, NULL::uuid, ''::text, '{}'::uuid[]
+FROM dashboard d
+WHERE d.tenant_id = current_tenant_id()
+  AND d.deleted_at IS NOT NULL
+  AND d.id = ANY($1::uuid[])
+UNION ALL
+SELECT 'SPRINT'::text, s.id, s.id, sc.parent_id, s.collection_id, ''::text, '{}'::uuid[]
+FROM sprint s
+JOIN container sc ON sc.tenant_id = s.tenant_id AND sc.id = s.collection_id
+WHERE s.tenant_id = current_tenant_id()
+  AND s.deleted_at IS NOT NULL
+  AND s.id = ANY($1::uuid[])
+UNION ALL
+SELECT 'RELEASE'::text, r.id, r.id, r.hub_id, NULL::uuid, ''::text, '{}'::uuid[]
+FROM release r
+WHERE r.tenant_id = current_tenant_id()
+  AND r.deleted_at IS NOT NULL
+  AND r.id = ANY($1::uuid[])
+UNION ALL
+SELECT 'TIME_RECORD'::text, t.id, t.id, tc.parent_id, ti.collection_id, ''::text, ARRAY[t.account_id]::uuid[]
+FROM time_record t
+LEFT JOIN work_item ti ON ti.tenant_id = t.tenant_id AND ti.id = t.entry_id
+LEFT JOIN container tc ON tc.tenant_id = ti.tenant_id AND tc.id = ti.collection_id
+WHERE t.tenant_id = current_tenant_id()
+  AND t.deleted_at IS NOT NULL
+  AND t.id = ANY($1::uuid[])
 `
 
 type TrashBatchMembersRow struct {
@@ -501,6 +645,7 @@ type TrashBatchMembersRow struct {
 // A page's deletion is keyed on the page: its members are it and every trashed page below it,
 // since the pass removes a page only once nothing is left under it (DocumentRetention.sql). The
 // contributors are the pass's own: the creator and the authors of its versions and comments.
+// A time record is held by its entry's place and by its person.
 func (q *Queries) TrashBatchMembers(ctx context.Context, batchIds []pgtype.UUID) ([]TrashBatchMembersRow, error) {
 	rows, err := q.db.Query(ctx, trashBatchMembers, batchIds)
 	if err != nil {

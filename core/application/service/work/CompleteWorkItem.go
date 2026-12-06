@@ -103,7 +103,7 @@ func (w CompletionWriter) completionOf(
 	return effective.Values.Completion.OrDefault(), nil
 }
 
-// CompleteWorkItem marks a task, work package or activity done.
+// CompleteWorkItem marks an entry on any level done.
 //
 // Where the collection's policy rolls up, completing the last open child completes the item above it, and
 // so on upwards until something is still open or the top is reached (invariant I-W5).
@@ -383,17 +383,16 @@ func (w CompletionWriter) rollUp(
 			return err
 		}
 
-		// The parent's event is caused by the child's - the same correlation, one level deeper. That chain
-		// is how a consumer tells a roll-up from a click without a second event type, and it is what the
-		// loop protection reads: a tree deeper than the causation limit stops here rather than emitting an
-		// event nobody may deliver (automation.md §2).
-		written, announcement, err := w.write(
-			ctx, actor, parent, wanted, parent.Version, directionOf(wanted), now, because.CausedBy())
+		// Every parent's event is caused by the first event - the same correlation, one level deeper,
+		// however many ancestors the walk reaches (D-12). That is how a consumer tells a roll-up from a
+		// click without a second event type, and a tree twelve deep stays inside the causation limit.
+		written, _, err := w.write(
+			ctx, actor, parent, wanted, parent.Version, directionOf(wanted), now, because.RolledUp())
 		if err != nil {
 			return err
 		}
 
-		parentID, because = written.ParentID, announcement
+		parentID = written.ParentID
 	}
 	return nil
 }
@@ -629,7 +628,7 @@ func (h CompleteWorkItem) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
 		Permission: service.PermissionWriteItems,
 		Name:       CompleteWorkItemName,
-		Summary: "Marks a task, work package or activity done. Idempotent: completing an item that is " +
+		Summary: "Marks an entry on any level done. Idempotent: completing an item that is " +
 			"already done succeeds and changes nothing. Where the collection is configured to roll up, " +
 			"completing the last open child also completes the item above it, and so on upwards until " +
 			"something is still open.",
@@ -650,7 +649,7 @@ func (h ReopenWorkItem) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
 		Permission: service.PermissionWriteItems,
 		Name:       ReopenWorkItemName,
-		Summary: "Marks a completed task, work package or activity open again. Idempotent: reopening an " +
+		Summary: "Marks a completed entry on any level open again. Idempotent: reopening an " +
 			"item that is already open succeeds and changes nothing. Where the collection is configured " +
 			"to roll up, reopening an item also reopens the completed items above it.",
 		SideEffects: "Writes the completion, announces " + string(event.ItemReopened) +

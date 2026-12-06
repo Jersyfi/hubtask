@@ -179,7 +179,8 @@
       if (isContainer(row.kind)) await containers.restore(row.id, crypto.randomUUID());
       else if (row.kind === 'PAGE') await pages.restore(row.hub_id ?? '', row.id);
       else if (row.kind === 'WHITEBOARD') await whiteboards.restore({ id: row.id, hub_id: row.hub_id ?? '' });
-      else await items.restore(row.id, crypto.randomUUID());
+      else if (row.kind === 'ITEM') await items.restore(row.id, crypto.randomUUID());
+      else await trash.restoreObject(row.kind, row.id);
       announcer.say(t('app.trash.restored', { title: row.title }));
       await trash.load(kind);
     } catch (error) {
@@ -268,7 +269,7 @@
           id: 'purge',
           label: t('app.trash.purge'),
           isDestructive: true,
-          disabledReason: isPurgeableAlone(row.kind) ? undefined : t(isContainer(row.kind) ? 'app.trash.purge_container' : 'app.trash.purge_document'),
+          disabledReason: isPurgeableAlone(row.kind) ? undefined : t(isContainer(row.kind) ? 'app.trash.purge_container' : row.kind === 'PAGE' || row.kind === 'WHITEBOARD' ? 'app.trash.purge_document' : 'app.trash.purge_object'),
         },
       ],
     };

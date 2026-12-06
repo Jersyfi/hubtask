@@ -84,3 +84,44 @@ func TestTheConversionEventNamesTheProvenance(t *testing.T) {
 		t.Errorf("payload %v", envelope.Payload)
 	}
 }
+
+// The filing event names the entry, its channel, the note and its hub and no captured text (rule
+// 10), and refuses an entry that was not filed or a filing without a hub: the writer and the event
+// may not disagree.
+func TestTheFilingEventNamesTheNoteAndItsHub(t *testing.T) {
+	entry := jumbleEntry(t)
+	note := shared.ID("01936f2a-7c1e-7000-8000-000000000f18")
+	hub := shared.ID("01936f2a-7c1e-7000-8000-000000000f19")
+	id := shared.ID("01936f2a-7c1e-7000-8000-000000000f1a")
+	actor := event.Actor{Kind: shared.ActorUser}
+
+	filed, err := entry.FileAsNote(note, entry.ReceivedAt.Add(time.Hour))
+	if err != nil {
+		t.Fatalf("filing: %v", err)
+	}
+	for name, c := range map[string]struct {
+		entry jumble.Entry
+		hub   shared.ID
+	}{"an unfiled entry": {entry, hub}, "no hub": {filed, ""}} {
+		if _, err := event.NewJumbleEntryFiled(id, c.entry, c.hub, actor, entry.ReceivedAt, event.Cause{}); err == nil {
+			t.Errorf("%s: a filing event was built", name)
+		}
+	}
+
+	envelope, err := event.NewJumbleEntryFiled(id, filed, hub, actor, entry.ReceivedAt, event.Cause{})
+	if err != nil {
+		t.Fatalf("building the event: %v", err)
+	}
+	if envelope.Type != event.JumbleEntryFiled || envelope.Subject != "jumble_entry/"+entry.ID.String() {
+		t.Errorf("type %s, subject %q", envelope.Type, envelope.Subject)
+	}
+	if envelope.Payload["target_page_id"] != note.String() || envelope.Payload["hub_id"] != hub.String() ||
+		envelope.Payload["channel"] != "WEBHOOK" || envelope.Payload["id"] != entry.ID.String() {
+		t.Errorf("payload %v", envelope.Payload)
+	}
+	for _, name := range []string{"raw_subject", "raw_body", "sender", "title"} {
+		if _, leaked := envelope.Payload[name]; leaked {
+			t.Errorf("the payload carries %s", name)
+		}
+	}
+}

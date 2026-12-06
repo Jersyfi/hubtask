@@ -72,7 +72,8 @@ func (d Desk) reachOf(ctx context.Context, actor appshared.ActorContext, p *plan
 	doors := &doorReads{}
 	for _, change := range p.Changes {
 		switch {
-		case change.Section == sectionModules && slices.Contains([]string{"OFF", "INHERIT"}, text(change.After[switchAttribute])):
+		case change.Section == sectionModules && slices.Contains(change.Fields, switchAttribute) &&
+			slices.Contains([]string{"OFF", "INHERIT"}, text(change.After[switchAttribute])):
 			in := usecase.Input{"module": strings.ToUpper(change.Key), "switch": text(change.After[switchAttribute])}
 			if !p.Hub.IsZero() {
 				in["hub_id"] = p.Hub.String()
@@ -419,6 +420,9 @@ func (d Desk) structureReach(ctx context.Context, actor appshared.ActorContext, 
 	}
 	if len(reset) > 0 {
 		in["reset"] = reset
+	}
+	if planned := plannedLevels(p); len(planned) > 0 {
+		in["planned_levels"] = planned
 	}
 	answer, err := d.preview(ctx, asked, actor, in)
 	if err != nil {

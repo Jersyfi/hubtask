@@ -339,3 +339,13 @@ test('a write refused for want of a connection is told apart from a refusal', ()
   assert.equal(needsConnection(new TransportError('timeout', {})), false);
   assert.equal(needsConnection(new TransportError('problem', { status: 409, code: 'conflict', detailCode: 'pages.parent_other_space' })), false);
 });
+
+test('an option out of use is named as the products settings name it, never by its key', () => {
+  const rendered = renderProblem(
+    new TransportError('problem', { status: 403, code: 'forbidden', detailCode: 'module.option_off', params: { module: 'PLANNING', option: 'releases' } }),
+    messages,
+  );
+  assert.equal(rendered.message.split('.')[0], 'Releases is not switched on here');
+  const refusal = renderRefusal({ code: 'module.option_not_in_hub', params: { module: 'TIME', option: 'capacity' } }, messages);
+  assert.ok(refusal.startsWith('Capacity and absences is not in use'), refusal);
+});

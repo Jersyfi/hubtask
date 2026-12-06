@@ -14,19 +14,10 @@ import (
 // without signing in (UC-GOL-03 check 15; the owner's fourth answers, item 9).
 const PublicRoadmapsKey setting.Key = "goals.public_roadmaps"
 
-// PublicRoadmapsDefinition is its declaration, a page's public links' again: off by default; the
-// installation and a plan may set and lock it, the workspace switches it inside that.
-func PublicRoadmapsDefinition() setting.Definition {
-	return setting.Definition{
-		Key: PublicRoadmapsKey, Kind: setting.KindFlag,
-		Levels:   []setting.Level{setting.LevelInstance, setting.LevelPlan, setting.LevelWorkspace},
-		Lockable: true, May: setting.MayReplace, Default: false,
-		Writers: map[setting.Level]string{
-			setting.LevelInstance: "admin:instance", setting.LevelPlan: "admin:instance",
-			setting.LevelWorkspace: "MANAGE_MEMBERS",
-		},
-	}
-}
+// PublicRoadmapsDefinition is its declaration (setting.PublicFlag): off by default; the
+// installation and a plan may set and lock it, the workspace switches it inside that, and a hub
+// only narrows it - Goals' option *Public roadmaps*.
+func PublicRoadmapsDefinition() setting.Definition { return setting.PublicFlag(PublicRoadmapsKey) }
 
 // PublicRoadmapsOf reads the resolved switch; anything but true is off.
 func PublicRoadmapsOf(r setting.Resolution) bool {

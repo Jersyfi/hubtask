@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { UNMAPPED, columnRefusals, mappedColumns, statusPlaces, unmappedStatuses } from './boardlevel.ts';
+import { UNMAPPED, columnPlan, columnRefusals, columnReorders, laneMayHoldMore, mappedColumns, stagesProblem, statusPlaces, unmappedStatuses } from './boardlevel.ts';
 
 const step = (to: string, allowed = true) => ({ key: `to_${to}`, name: null, to, requires: [], asks: [], allowed, missing: [], checks: [] }) as never;
 
@@ -58,4 +58,47 @@ test('a scheme preview\'s mapping: the proposal read, a status moved, sent per c
     { bucket_id: 'a', statuses: ['open'] },
     { bucket_id: 'b', statuses: ['doing', 'review'] },
   ]);
+});
+
+const made = [
+  { id: 'open', name: 'Open', is_done_bucket: false, version: 1 },
+  { id: 'done', name: 'Done', is_done_bucket: true, version: 1 },
+];
+
+test('the stages take the two columns the server made: the done stage its done, the first other its open (#s10d)', () => {
+  const plan = columnPlan([{ name: 'To do', isDone: false }, { name: 'Waiting for someone', isDone: false }, { name: 'Done', isDone: true }], made);
+  assert.deepEqual(plan.renames, [{ id: 'open', name: 'To do', version: 1 }], 'a name the server already wrote is not renamed');
+  assert.deepEqual(plan.creates, [{ index: 1, name: 'Waiting for someone' }]);
+  assert.deepEqual(plan.taken, ['open', undefined, 'done']);
+});
+
+test('the stage chosen as done takes the done column wherever it stands', () => {
+  const plan = columnPlan([{ name: 'Idea', isDone: false }, { name: 'Shipped', isDone: true }, { name: 'Later', isDone: false }], made);
+  assert.deepEqual(plan.renames, [{ id: 'open', name: 'Idea', version: 1 }, { id: 'done', name: 'Shipped', version: 1 }]);
+  assert.deepEqual(plan.creates, [{ index: 2, name: 'Later' }]);
+  assert.deepEqual(plan.taken, ['open', 'done', undefined]);
+});
+
+test('the columns move only where they do not stand in the stages\' order', () => {
+  assert.deepEqual(columnReorders(['open', 'done', 'wait'], ['open', 'wait', 'done']), [{ id: 'done', before: null }], 'one move puts the made column in place');
+  assert.deepEqual(columnReorders(['a', 'b', 'c'], ['a', 'b', 'c']), []);
+  assert.deepEqual(columnReorders(['done', 'open'], ['open', 'done']), [{ id: 'done', before: null }]);
+});
+
+test('every stage needs a name', () => {
+  assert.equal(stagesProblem([{ name: 'To do', isDone: false }, { name: 'Done', isDone: true }]), undefined);
+  assert.equal(stagesProblem([{ name: ' ', isDone: false }, { name: 'Done', isDone: true }]), 'app.view.columns_name_needed');
+});
+
+test('a lane may hold entries not read yet unless its group names every row and each is read', () => {
+  const rows = [{ id: 'a' }, { id: 'b' }];
+  // A lane by a field has no group of its own: what is not read may be in it.
+  assert.equal(laneMayHoldMore(undefined, new Set(['a', 'b'])), true);
+  // The group's whole page, every row read: nothing more.
+  assert.equal(laneMayHoldMore({ data: rows, page: { has_more: false } }, new Set(['a', 'b'])), false);
+  assert.equal(laneMayHoldMore({ count: 2, data: rows }, new Set(['a', 'b'])), false, 'a count the page holds whole');
+  // A row of the group not read yet: more.
+  assert.equal(laneMayHoldMore({ data: rows, page: { has_more: false } }, new Set(['a'])), true);
+  // A card added here is read but no row of the group: it does not stand for the row not read.
+  assert.equal(laneMayHoldMore({ count: 2, data: rows }, new Set(['a', 'new'])), true, 'a card added locally hid the plus');
 });

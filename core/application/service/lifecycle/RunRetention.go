@@ -67,7 +67,7 @@ type RunRetention struct {
 	// CONNECTOR_RUN): bookkeeping that would otherwise only grow.
 	Timers        ExpiringRows
 	ConnectorRuns ExpiringRows
-	// Documents are pages' and boards' trash, page versions and boards' history (TRASH,
+	// Documents are the trash of what goes on its own, page versions and boards' history (TRASH,
 	// PAGE_VERSION, WHITEBOARD_HISTORY).
 	Documents DocumentSweep
 	// Requesters is the record of requesters without an account (REQUESTER). Optional, the

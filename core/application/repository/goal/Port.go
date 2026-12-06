@@ -46,8 +46,14 @@ type Store interface {
 	Goal(ctx context.Context, id shared.ID) (domain.Goal, error)
 	InsertGoal(ctx context.Context, g domain.Goal, by shared.ID, at time.Time) error
 	UpdateGoal(ctx context.Context, g domain.Goal, expected int, by shared.ID, at time.Time) error
-	// DeleteGoal removes a goal, its links and check-ins, and hands the goals under it to its parent.
-	DeleteGoal(ctx context.Context, g domain.Goal, expected int) error
+	// TrashGoal puts a goal in the trash with its links and check-ins, and hands the goals under it
+	// to its parent.
+	TrashGoal(ctx context.Context, g domain.Goal, expected int, by shared.ID, kind shared.ActorKind, at time.Time) error
+	// TrashedGoal reads a goal in the trash; one outside it is shared.ErrNotFound.
+	TrashedGoal(ctx context.Context, id shared.ID) (domain.Goal, error)
+	// RestoreGoal brings a trashed goal back under its parent, or at the top where the parent is
+	// trashed or gone; a goal outside the trash is shared.ErrNotFound.
+	RestoreGoal(ctx context.Context, id shared.ID, at time.Time) error
 
 	// LinkedEntries answers the entries linked to each goal.
 	LinkedEntries(ctx context.Context, goals []shared.ID) (map[shared.ID][]shared.ID, error)
@@ -72,7 +78,13 @@ type Store interface {
 	Dashboard(ctx context.Context, id shared.ID) (domain.Dashboard, error)
 	InsertDashboard(ctx context.Context, d domain.Dashboard, at time.Time) error
 	UpdateDashboard(ctx context.Context, d domain.Dashboard, expected int, by shared.ID, at time.Time) error
-	DeleteDashboard(ctx context.Context, id shared.ID, expected int) error
+	// TrashDashboard puts a dashboard in the trash, by whom, held to the version read.
+	TrashDashboard(ctx context.Context, id shared.ID, expected int, by shared.ID, kind shared.ActorKind, at time.Time) error
+	// TrashedDashboard reads a dashboard in the trash; one outside it is shared.ErrNotFound.
+	TrashedDashboard(ctx context.Context, id shared.ID) (domain.Dashboard, error)
+	// RestoreDashboard brings a trashed dashboard back; one outside the trash is
+	// shared.ErrNotFound.
+	RestoreDashboard(ctx context.Context, id shared.ID, at time.Time) error
 
 	// Digest answers one person's digest of a dashboard; DigestByID one by its identifier.
 	Digest(ctx context.Context, dashboard, account shared.ID) (domain.Digest, error)

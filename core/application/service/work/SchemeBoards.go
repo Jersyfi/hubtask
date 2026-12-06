@@ -28,6 +28,25 @@ func (s SchemeBoards) Wired() bool {
 	return s.Columns.Boards.Wired() && s.Columns.Boards.Statuses != nil
 }
 
+// TypesOn answers the types among types whose entries stand on the collection's board: its board
+// level's alone where the build reads the collection's ladder (§3.5a), else every one.
+func (s SchemeBoards) TypesOn(ctx context.Context, collection domain.Container, types []string) ([]string, error) {
+	structure := s.Columns.Boards.Ladders.Structure
+	if !structure.Wired() {
+		return types, nil
+	}
+	reading := structure.within(repository.LayerRead)
+	bound, err := reading.Bound(ctx)
+	if err != nil {
+		return nil, err
+	}
+	effective, err := reading.Of(ctx, collection)
+	if err != nil {
+		return nil, err
+	}
+	return domain.NewOffered(bound, effective).OnBoardLevel(types), nil
+}
+
 // Plan answers what moving a collection's tasks from the workflow was to will - nil for none -
 // does to its board. Given is the mapping the person chose, across boards - a row without a status
 // names a column that shows none -: a board one of whose columns it names takes exactly its rows;
@@ -39,7 +58,7 @@ func (s SchemeBoards) Plan(
 	if err != nil {
 		return domain.BoardChange{}, err
 	}
-	after := domain.Board{Columns: board.Columns}
+	after := domain.Board{Columns: board.Columns, Level: board.Level}
 	if will != nil && len(board.Columns) > 0 {
 		mine, named := rowsOn(board, given)
 		switch {
@@ -55,7 +74,7 @@ func (s SchemeBoards) Plan(
 	}
 	var cells []domain.BoardCell
 	if len(board.Columns) > 0 {
-		if cells, err = s.Columns.Boards.Statuses.Cells(ctx, collectionID); err != nil {
+		if cells, err = s.Columns.Boards.Statuses.Cells(ctx, collectionID, board.Level); err != nil {
 			return domain.BoardChange{}, err
 		}
 	}
@@ -120,7 +139,7 @@ func (s SchemeBoards) Settle(
 	if will != nil {
 		for _, status := range will.Statuses {
 			column, _ := board.ColumnOfStatus(status.Key)
-			placed, err := w.Boards.Statuses.PlaceByStatus(ctx, collectionID, status.Key, column, now)
+			placed, err := w.Boards.Statuses.PlaceByStatus(ctx, collectionID, board.Level, status.Key, column, now)
 			if err != nil {
 				return err
 			}
@@ -159,7 +178,7 @@ func (s SchemeBoards) Settle(
 		completed    bool
 		from, column shared.ID
 	}{{true, "", done}, {false, done, first.ID}} {
-		placed, err := w.Boards.Statuses.PlaceByCompletion(ctx, collectionID, put.completed, put.from, put.column, now)
+		placed, err := w.Boards.Statuses.PlaceByCompletion(ctx, collectionID, board.Level, put.completed, put.from, put.column, now)
 		if err != nil {
 			return err
 		}
@@ -167,7 +186,7 @@ func (s SchemeBoards) Settle(
 			return err
 		}
 	}
-	placed, err := w.Boards.Statuses.PlaceUnplaced(ctx, collectionID, false, first.ID, now)
+	placed, err := w.Boards.Statuses.PlaceUnplaced(ctx, collectionID, board.Level, false, first.ID, now)
 	if err != nil {
 		return err
 	}

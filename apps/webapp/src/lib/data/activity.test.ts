@@ -4,6 +4,7 @@
 // The history, as arithmetic: what the change set carries, what it deliberately does not,
 // and who a step is attributed to when the contract gives the client no way to find out a name.
 
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -13,6 +14,9 @@ import {
   accountsNamedBy,
   actorCodes,
   changesOf,
+  customFieldKeyOf,
+  fieldCode,
+  HISTORY_FIELDS,
   mediaNamedBy,
   namesInstant,
   namesMedia,
@@ -204,4 +208,65 @@ test('the last change of a field is the newest step whose change set names it', 
   assert.deepEqual(lastChangeOf(page, 'amount'), { actorId: undefined, at: '2026-11-22T10:00:00Z' });
   assert.equal(lastChangeOf(page, 'bucket_id'), undefined);
   assert.equal(lastChangeOf([], 'notes'), undefined);
+});
+
+test('every field an entry’s history names has a word in each catalogue, never its key', () => {
+  for (const name of ['en.json', 'de.json']) {
+    const catalogue = JSON.parse(readFileSync(new URL(`../../../../../locales/${name}`, import.meta.url), 'utf8')) as Record<string, string>;
+    for (const field of HISTORY_FIELDS) {
+      const word = catalogue[fieldCode(field)];
+      assert.ok(word && word !== field, `${name}: ${field}`);
+    }
+  }
+});
+
+// The server's side of the list: every field the application layer writes into an entry's history,
+// read from its source. A field named there and missing here would reach a reader as its key.
+const repository = new URL('../../../../../', import.meta.url);
+
+function goSources(directory: URL): string[] {
+  const sources: string[] = [];
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    if (entry.isDirectory()) sources.push(...goSources(new URL(`${entry.name}/`, directory)));
+    else if (entry.name.endsWith('.go') && !entry.name.endsWith('_test.go')) {
+      sources.push(readFileSync(new URL(entry.name, directory), 'utf8'));
+    }
+  }
+  return sources;
+}
+
+/** The entry's field constants (`domain.FieldStatus` and the rest), which an update records by. */
+function entryFieldConstants(): Map<string, string> {
+  const item = readFileSync(new URL('core/domain/model/work/Item.go', repository), 'utf8');
+  return new Map([...item.matchAll(/^\s*(Field\w+)\s*=\s*"([^"]+)"/gm)].map((m) => [m[1] ?? '', m[2] ?? '']));
+}
+
+test('every field the server records in an entry’s history is one the history names', () => {
+  const constants = entryFieldConstants();
+  const recorded = new Set<string>(constants.values());
+  for (const source of goSources(new URL('core/application/service/', repository))) {
+    for (const m of source.matchAll(/activity\.Field\{\s*Name:\s*(?:"([^"]+)"|domain\.(Field\w+)|([\w.]+))/g)) {
+      if (m[1]) recorded.add(m[1]);
+      else if (m[2]) {
+        const name = constants.get(m[2]);
+        assert.ok(name, `domain.${m[2]} is not an entry field constant`);
+        recorded.add(name);
+      } else {
+        // An update's own changes and a custom field's path, both read above.
+        assert.ok(m[3] === 'change.Field', `a history field named by ${m[3]}`);
+      }
+    }
+  }
+  assert.ok(recorded.has('step') && recorded.has('comment_id'), 'the source was read');
+  for (const field of recorded) {
+    if (field === 'custom_fields' || customFieldKeyOf(field) !== undefined) continue;
+    assert.ok((HISTORY_FIELDS as readonly string[]).includes(field), `${field} has no word in the history`);
+  }
+});
+
+test('a custom field in the history is read by its key, every other field is not', () => {
+  assert.equal(customFieldKeyOf('custom_fields.severity'), 'severity');
+  assert.equal(customFieldKeyOf('custom_fields.'), undefined);
+  assert.equal(customFieldKeyOf('custom_fields'), undefined);
+  assert.equal(customFieldKeyOf('title'), undefined);
 });

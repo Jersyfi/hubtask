@@ -131,8 +131,9 @@ for (const [who, permissions, grants] of [['an owner', PERMISSIONS.OWNER, OWNER_
     await addPeople(page, WITHOUT_ADDRESS);
     assert.equal(await page.getByRole('heading', { name: GRANT }).count(), 0, 'two ways are open at once');
 
-    // Closed, the list is alone again and focus is back on the action that opened it.
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    // Closed by its Cancel - a foot with a way out draws no ✕ -, the list is alone again and focus
+    // is back on the action that opened it.
+    await wayDialog(page, WITHOUT_ADDRESS).getByRole('button', { name: 'Cancel', exact: true }).click();
     assert.equal(await page.getByRole('heading', { name: WITHOUT_ADDRESS }).count(), 0, 'the form stayed open');
     // The way was chosen from the list beside *Add people*: the focus returns to that control.
     assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Ways to add somebody');

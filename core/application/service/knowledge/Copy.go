@@ -109,5 +109,5 @@ func (h CopyPage) Descriptor() usecase.Descriptor {
 			}
 			return PageOutput(page, true, h.Space.Clock.Now()), nil
 		}),
-	})
+	}, base)
 }

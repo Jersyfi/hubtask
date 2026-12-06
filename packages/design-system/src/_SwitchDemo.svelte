@@ -6,8 +6,10 @@
   import Toast from './Toast.svelte';
   import Switch from './Switch.svelte';
   import Stack from './Stack.svelte';
+  import Checkbox from './Checkbox.svelte';
+  import Select from './Select.svelte';
 
-  const { mode = 'resting' }: { mode?: 'resting' | 'unavailable' | 'row' | 'table' | 'busy' | 'saving' } = $props();
+  const { mode = 'resting' }: { mode?: 'resting' | 'unavailable' | 'row' | 'table' | 'busy' | 'saving' | 'states' } = $props();
 
   let celebrations = $state(true);
   let digest = $state(false);
@@ -29,7 +31,23 @@
   }
 </script>
 
-{#if mode === 'row' || mode === 'table'}
+{#if mode === 'states'}
+  <!-- Every state at once, and beside the box and the field it sits with in a form. -->
+  <Stack gap="250">
+    <Switch label="Off" />
+    <Switch label="On" checked />
+    <Switch label="Off, unavailable" disabledReason="Your workspace decides this." />
+    <Switch label="On, unavailable" checked disabledReason="Your workspace decides this." />
+    <Switch label="Busy" isBusy busyLabel="Saving" />
+    <Switch label="On, busy" checked isBusy busyLabel="Saving" />
+    <Switch label="At the end of its row" isControlAtEnd hint="Takes effect at once." />
+    <div class="beside">
+      <Switch label="A switch" checked />
+      <Checkbox label="A box" checked />
+      <Select label="A field" options={[{ value: 'one', label: 'One' }, { value: 'two', label: 'Two' }]} value="one" />
+    </div>
+  </Stack>
+{:else if mode === 'row' || mode === 'table'}
   <InContext context={mode} reason="Your workspace switches this on for everybody.">
     {#snippet subject({ reason, onclick })}
       <Switch label="Celebrate a completed task" disabledReason={reason} {onclick} />
@@ -70,3 +88,7 @@
   {/if}
 </Stack>
 {/if}
+
+<style>
+  .beside { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-300); }
+</style>

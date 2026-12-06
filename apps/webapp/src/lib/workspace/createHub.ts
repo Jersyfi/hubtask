@@ -8,6 +8,7 @@
  * that decide what is offered and what is sent are tested without a browser.
  */
 
+import type { TemplateRung } from './templateLadder.ts';
 import type { IconName } from '@hubtask/design-system/components';
 
 import type { Family } from './hubGallery.ts';
@@ -32,6 +33,12 @@ export interface Start {
   readonly icon?: IconName;
   /** A quiet line: where the workspace stands with it. */
   readonly note?: string;
+  /** A method template's ladder, a note after it and the views it ships (#s13). */
+  readonly ladder?: readonly TemplateRung[];
+  readonly ladderNote?: string;
+  readonly views?: readonly string[];
+  /** An info message: the new version waits for the next update. */
+  readonly message?: string;
 }
 
 /**

@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-11, P-13, P-18]
 state: verified
 tasks: []
-checked_by: [core/domain/model/goal/Goal_test.go, core/domain/model/view/Aggregate_test.go, core/application/service/work/AggregateItems_test.go, infrastructure/postgres/query/Aggregate_test.go, test/integration/query_aggregate_test.go, core/domain/model/goal/Digest_test.go, core/application/service/goal/Goal_test.go, core/application/service/goal/Digests_test.go, infrastructure/mail/SMTP_test.go, test/integration/goal_repository_test.go, apps/webapp/src/lib/data/goals.test.ts, apps/webapp/src/lib/data/xlsx.test.ts, core/domain/model/goal/Running_test.go, test/architecture/doorsalike_test.go, apps/webapp/e2e/goalswalk.test.mjs, core/application/service/goal/DashboardFilter_test.go, core/domain/model/goal/Kinds_test.go, apps/webapp/src/lib/data/listhandoff.test.ts, apps/webapp/src/lib/data/viewquery.test.ts, test/integration/dashboard_draft_test.go]
+checked_by: [core/domain/model/goal/Goal_test.go, core/domain/model/view/Aggregate_test.go, core/application/service/work/AggregateItems_test.go, infrastructure/postgres/query/Aggregate_test.go, test/integration/query_aggregate_test.go, core/domain/model/goal/Digest_test.go, core/application/service/goal/Goal_test.go, core/application/service/goal/Digests_test.go, infrastructure/mail/SMTP_test.go, test/integration/goal_repository_test.go, apps/webapp/src/lib/data/goals.test.ts, apps/webapp/src/lib/data/xlsx.test.ts, core/domain/model/goal/Running_test.go, test/architecture/doorsalike_test.go, apps/webapp/e2e/goalswalk.test.mjs, core/application/service/goal/DashboardFilter_test.go, core/domain/model/goal/Kinds_test.go, apps/webapp/src/lib/data/listhandoff.test.ts, apps/webapp/src/lib/data/viewquery.test.ts, test/integration/dashboard_draft_test.go, core/application/service/goal/Insight_test.go]
 ---
 
 # Put the numbers I watch on a dashboard
@@ -17,6 +17,7 @@ checked_by: [core/domain/model/goal/Goal_test.go, core/domain/model/view/Aggrega
 A person puts the summaries they watch - counts per status, created against resolved week by week,
 lead time, goals' progress - on a dashboard of their own or shares it with a hub or the workspace,
 and every reader sees the numbers their own reading allows, the same numbers the lists show.
+Dashboards are the product Insight's, so a hub has them without Goals.
 
 ## Story
 
@@ -84,6 +85,9 @@ says he may not see it. Ana's own dashboard *Mine* is hers alone.
 23. While a widget is edited, it stands large on the grid and its figure is computed from the
     definition being edited, as the reader and held to a save's checks; nothing is stored until it
     is applied, and only on a dashboard the reader sees.
+24. Dashboards are offered wherever the product Insight is in use, also in a hub that does not
+    use Goals; a workspace's own dashboard follows the workspace's Insight. Where Goals is off, a
+    widget of goals' progress answers `module.off` in its place and the others still draw.
 
 ## Where it ends
 

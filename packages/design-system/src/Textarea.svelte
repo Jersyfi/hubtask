@@ -46,7 +46,7 @@
     isRequired = false,
     rows = 3,
     value = $bindable(''),
-    ...rest
+    class: extra, ...rest
   }: Props = $props();
 
   /** The value cut at the marks, for the layer behind the field. */
@@ -81,7 +81,7 @@
     <textarea
       {id}
       {rows}
-      class="textarea"
+      class={['textarea', extra]}
       data-invalid={invalid ? '' : undefined}
       bind:value
       {...rest}

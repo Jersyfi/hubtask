@@ -111,7 +111,7 @@ type Objects interface {
 	ReferencingBoards(ctx context.Context, mediaID shared.ID) ([]shared.ID, error)
 
 	// ReferencingPages returns the pages that hold the object and are not trashed, bounded, for
-	// the authorisation question the knowledge module answers (UC-DOC-14).
+	// the authorisation question the Knowledge context answers (UC-DOC-14).
 	ReferencingPages(ctx context.Context, mediaID shared.ID) ([]shared.ID, error)
 
 	// ServesAvatar answers whether some account shows the object as its picture - which makes it

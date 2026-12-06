@@ -384,3 +384,30 @@ func TestHeldOnWorkspaceFailsWhenTheMembershipsCannotBeRead(t *testing.T) {
 		t.Errorf("error %v, want unavailable rather than an empty list", err)
 	}
 }
+
+// A batch of places in one hub asks storage about each place once: the hub every path names is
+// one identifier of the question, not one per path (the readable collections of a wide hub ask
+// about 2 000 paths at once).
+func TestABatchAsksAboutEachPlaceOnce(t *testing.T) {
+	authorizer, store, _, _ := serviceWith([]identity.Membership{
+		{AccountID: accountID, Scope: identity.TenantScope(), Role: identity.RoleOwner},
+	})
+	store.hubs = map[shared.ID]identityrepository.Hub{hubID: {ID: hubID}}
+	otherCollection := shared.MustParseID("0192f000-0000-7000-8000-0000000000cc")
+	paths := [][]identity.Scope{
+		{identity.TenantScope(), identity.HubScope(hubID), identity.CollectionScope(collectionID)},
+		{identity.TenantScope(), identity.HubScope(hubID), identity.CollectionScope(otherCollection)},
+		{identity.TenantScope(), identity.HubScope(hubID), identity.CollectionScope(collectionID)},
+	}
+
+	allowed, err := authorizer.Permitted(context.Background(), actorWithScopes(), Request{Permission: service.PermissionRead}, paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(allowed) != 3 || !allowed[0] || !allowed[1] || !allowed[2] {
+		t.Errorf("the owner was answered %v", allowed)
+	}
+	if len(store.asked) != 1 || len(store.asked[0]) != 3 {
+		t.Errorf("the hubs were asked %v, want one question naming the hub and the two collections once each", store.asked)
+	}
+}

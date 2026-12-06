@@ -10,6 +10,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -24,6 +25,30 @@ const (
 	PageLanguageLinkedAction   audit.Action = "page.language_linked"
 	PageLanguageUnlinkedAction audit.Action = "page.language_unlinked"
 )
+
+// OptionsInUse refuses an option out of use at a hub or a collection of it (setting.Modules).
+type OptionsInUse interface {
+	RequireOption(ctx context.Context, actor appshared.ActorContext, hubID, collectionID shared.ID, ref module.OptionRef) error
+}
+
+// inUse answers whether a hub uses the Wiki or an option of it, asked as the system: a portal's
+// reader need not read the hub. A refusal is no failure; without the port, nothing is
+// in use.
+func (s Space) inUse(ctx context.Context, tenant, hubID shared.ID, ref module.OptionRef) (bool, error) {
+	return optionInUse(ctx, s.Options, tenant, hubID, ref)
+}
+
+func optionInUse(ctx context.Context, options OptionsInUse, tenant, hubID shared.ID, ref module.OptionRef) (bool, error) {
+	if options == nil {
+		return false, nil
+	}
+	system := appshared.ActorContext{Kind: appshared.ActorSystem, TenantID: tenant}
+	err := options.RequireOption(ctx, system, hubID, "", ref)
+	if errors.Is(err, shared.ErrForbidden) {
+		return false, nil
+	}
+	return err == nil, err
+}
 
 // languagesOf is what a portal answers an actor in, preferred first.
 func (s Space) languagesOf(actor appshared.ActorContext) []string {
@@ -45,6 +70,9 @@ func (s Space) inLanguageOf(ctx context.Context, actor appshared.ActorContext, s
 	preferred := s.languagesOf(actor)
 	if len(preferred) == 0 {
 		return read, nil
+	}
+	if translates, err := s.inUse(ctx, actor.TenantID, source.HubID, module.Translations); err != nil || !translates {
+		return read, err
 	}
 	variants, err := s.Variants.VariantsOf(ctx, source.ID)
 	if err != nil {
@@ -152,7 +180,7 @@ func (h ListPageLanguageVariants) Descriptor() usecase.Descriptor {
 				"language": nilIfEmpty(languages.Language), "variants": variants,
 			}, nil
 		}),
-	})
+	}, module.Translations)
 }
 
 // LinkPageLanguageVariant makes a page the variant of another in one language: wherever the
@@ -264,7 +292,7 @@ func (h LinkPageLanguageVariant) Descriptor() usecase.Descriptor {
 			}
 			return variantOutput(domain.LanguageVariant{PageID: link.PageID, Language: link.Language}, link.SourceID), nil
 		}),
-	})
+	}, module.Translations)
 }
 
 // UnlinkPageLanguageVariant makes a language variant a page of its own again.
@@ -318,5 +346,5 @@ func (h UnlinkPageLanguageVariant) Descriptor() usecase.Descriptor {
 			}
 			return nil, h.Execute(ctx, actor, id)
 		}),
-	})
+	}, module.Translations)
 }

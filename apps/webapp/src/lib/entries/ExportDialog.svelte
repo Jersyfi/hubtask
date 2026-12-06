@@ -32,6 +32,8 @@
     /** What the file is called after, which is the collection's name. */
     readonly name: string;
     readonly query?: ItemsQuery;
+    /** The list shows everything as a tree: the file holds every depth. */
+    readonly isTree?: boolean;
   }
 
   interface Props {
@@ -72,7 +74,7 @@
     try {
       const document = view
         ? await views.export(view.id, { format, time_zone: actor.zone })
-        : await views.exportItems(itemExportOf(filtered?.query, filtered?.collectionId ?? '', format, actor.zone));
+        : await views.exportItems(itemExportOf(filtered?.query, filtered?.collectionId ?? '', format, actor.zone, filtered?.isTree === true));
       truncated = isTruncated(document.headers);
       // The server's own name where it gave one, and the view's name where it did not: a download
       // called `export` says nothing about which of somebody's six views it is.

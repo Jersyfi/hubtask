@@ -1149,6 +1149,49 @@ CREATE TABLE setting_value (
   CHECK ((allowed IS NOT NULL) = (hold = 'RESTRICT'))
 );
 
+-- The workspace's levels (migrations 0451-0457; UC-WRK-47): the rungs an entry stands on, each of
+-- one shape. The three system levels gain rows only with the workspace's first level of its own.
+-- The rank is one fractional order over every level of the workspace, compared COLLATE "C".
+CREATE TABLE level (
+  id            uuid PRIMARY KEY,
+  tenant_id     uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
+  hub_id        uuid,
+  key           text NOT NULL CHECK (key ~ '^[a-z][a-z0-9_]{0,49}$'),
+  system        boolean NOT NULL DEFAULT false,
+  shape         text NOT NULL CHECK (shape IN ('TASK', 'WORK_PACKAGE', 'ACTIVITY')),
+  -- A person's content (rule 10); empty only on a system level nobody named.
+  name          text NOT NULL CHECK (char_length(name) <= 60 AND (system OR btrim(name) <> '')),
+  plural_name   text NOT NULL DEFAULT '' CHECK (char_length(plural_name) <= 60),
+  translations  jsonb NOT NULL DEFAULT '{}'::jsonb
+                  CHECK (jsonb_typeof(translations) = 'object' AND pg_column_size(translations) <= 65536),
+  icon          text NOT NULL CHECK (icon ~ '^[a-z][a-z0-9-]{0,39}$'),
+  rank_key      text NOT NULL CHECK (char_length(rank_key) BETWEEN 1 AND 64),
+  children      text[] NOT NULL DEFAULT '{}' CHECK (cardinality(children) <= 30),
+  standalone    boolean NOT NULL DEFAULT false,
+  nests         smallint NOT NULL DEFAULT 0 CHECK (nests BETWEEN 0 AND 11),
+  board         boolean NOT NULL DEFAULT false,
+  archived_at   timestamptz,
+  created_at    timestamptz NOT NULL,
+  updated_at    timestamptz NOT NULL,
+  version       integer NOT NULL DEFAULT 1,
+  UNIQUE (tenant_id, id),
+  CONSTRAINT level_key_uq UNIQUE (tenant_id, key),
+  CONSTRAINT level_hub_fkey FOREIGN KEY (tenant_id, hub_id)
+    REFERENCES container (tenant_id, id) ON DELETE CASCADE,
+  CONSTRAINT level_system_check
+    CHECK (NOT system OR (key = lower(shape) AND hub_id IS NULL AND archived_at IS NULL)),
+  CONSTRAINT level_board_shape_check CHECK (NOT board OR shape = 'TASK'),
+  CONSTRAINT level_step_childless_check CHECK (shape <> 'ACTIVITY' OR cardinality(children) = 0)
+);
+CREATE UNIQUE INDEX level_system_uq ON level (tenant_id, shape) WHERE system;
+CREATE INDEX level_hub_idx ON level (tenant_id, hub_id) WHERE hub_id IS NOT NULL;
+CREATE INDEX level_rank_idx ON level (tenant_id, rank_key COLLATE "C");
+
+-- The ids on an entry's materialised path, its own last (migration 0451).
+CREATE OR REPLACE FUNCTION work_item_path_ids(path text) RETURNS uuid[]
+  LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
+  AS 'SELECT string_to_array(btrim($1, ''/''), ''/'')::uuid[]';
+
 -- The type registry (migrations 0216, 0217; UC-FLW-01): a workspace's own kinds of entries, each on
 -- one level. The three system types are declared in the domain and gain a row only once changed.
 CREATE TABLE entry_type (
@@ -1183,8 +1226,14 @@ CREATE TABLE entry_type (
   -- was copied from (0324, UC-FLW-01 check 10).
   hub_id           uuid,
   copied_from      text CHECK (copied_from IS NULL OR copied_from ~ '^[a-z][a-z0-9_]{0,49}$'),
+  -- The level the type sits on, null for every level of its shape (0452); only a level of the
+  -- workspace's own. That its shape is the type's is the application's, as work_item.level's is.
+  level_key        text,
   UNIQUE (tenant_id, id),
   CONSTRAINT entry_type_key_uq UNIQUE (tenant_id, key),
+  CONSTRAINT entry_type_level_key_check
+    CHECK (level_key IS NULL OR level_key NOT IN ('task', 'work_package', 'activity')),
+  CONSTRAINT entry_type_level_fkey FOREIGN KEY (tenant_id, level_key) REFERENCES level (tenant_id, key),
   CONSTRAINT entry_type_hub_fkey FOREIGN KEY (tenant_id, hub_id)
     REFERENCES container (tenant_id, id) ON DELETE CASCADE,
   CONSTRAINT entry_type_system_workspace_check CHECK (NOT system OR hub_id IS NULL),
@@ -1289,8 +1338,9 @@ CREATE TABLE work_item (
   updated_at         timestamptz NOT NULL DEFAULT now(),
   version            integer NOT NULL DEFAULT 1,
   CHECK (is_completed = (completed_at IS NOT NULL)),
-  CHECK ((type = 'TASK') = (parent_id IS NULL)),
-  CHECK (bucket_id IS NULL OR type = 'TASK'),
+  -- Named as PostgreSQL named it in 0001: its sibling work_item_check1, "a root is a task", was
+  -- dropped by 0454 (UC-WRK-47).
+  CONSTRAINT work_item_check2 CHECK (bucket_id IS NULL OR type = 'TASK'),
   -- A due date's qualifiers only beside a due date (migration 0023).
   CONSTRAINT wi_due_qualifiers_check
     CHECK (due_at IS NOT NULL OR (due_time_zone IS NULL AND NOT due_date_only)),
@@ -1314,7 +1364,19 @@ CREATE TABLE work_item (
   -- Its status in the workflow in force for it, null where none runs (migration 0223).
   status       text,
   CONSTRAINT work_item_entry_type_fkey
-    FOREIGN KEY (tenant_id, entry_type) REFERENCES entry_type (tenant_id, key)
+    FOREIGN KEY (tenant_id, entry_type) REFERENCES entry_type (tenant_id, key),
+  -- The entry's level, only a level of the workspace's own; null is the system level of its shape
+  -- (migrations 0451, 0455).
+  level        text,
+  -- Its parent in another place (UC-WRK-48); never beside a tree parent (0451, 0455).
+  part_of_id   uuid,
+  CONSTRAINT work_item_level_own_check
+    CHECK (level IS NULL OR (level ~ '^[a-z][a-z0-9_]{0,49}$'
+                             AND level NOT IN ('task', 'work_package', 'activity'))),
+  CONSTRAINT work_item_level_fkey
+    FOREIGN KEY (tenant_id, level) REFERENCES level (tenant_id, key),
+  CONSTRAINT work_item_part_of_or_parent_check CHECK (parent_id IS NULL OR part_of_id IS NULL),
+  CONSTRAINT work_item_part_of_not_self_check CHECK (part_of_id IS DISTINCT FROM id)
 );
 CREATE INDEX wi_entry_type_idx ON work_item (tenant_id, entry_type) WHERE entry_type IS NOT NULL;
 CREATE INDEX wi_status_idx ON work_item (tenant_id, collection_id, status) WHERE status IS NOT NULL;
@@ -1323,6 +1385,32 @@ CREATE UNIQUE INDEX wi_calendar_uid_uq ON work_item (tenant_id, calendar_uid)
   WHERE calendar_uid IS NOT NULL;
 ALTER TABLE work_item ADD CONSTRAINT work_item_parent_id_fkey
     FOREIGN KEY (tenant_id, parent_id) REFERENCES work_item (tenant_id, id) ON DELETE CASCADE;
+-- Deferrable: a restore may write a part before its parent (0455).
+ALTER TABLE work_item ADD CONSTRAINT work_item_part_of_fkey
+    FOREIGN KEY (tenant_id, part_of_id) REFERENCES work_item (tenant_id, id)
+    ON DELETE SET NULL (part_of_id) DEFERRABLE INITIALLY DEFERRED;
+-- The levels' reads (0453): the parts of a parent, the entries on a level, a board on its level.
+CREATE INDEX wi_part_of_idx ON work_item (tenant_id, part_of_id) WHERE part_of_id IS NOT NULL;
+CREATE INDEX wi_level_key_idx ON work_item (tenant_id, level) WHERE level IS NOT NULL;
+CREATE INDEX wi_by_level_idx
+  ON work_item (tenant_id, collection_id, type, (CASE WHEN level IS NULL THEN '' ELSE level END), order_key COLLATE "C", id)
+  WHERE deleted_at IS NULL;
+-- The entries on a level in a subtree, for the grouping by ancestor (0465): the type is left out,
+-- since an enum's equality is never an index condition under RLS.
+CREATE INDEX wi_by_level_path_idx
+  ON work_item (tenant_id, (CASE WHEN level IS NULL THEN '' ELSE level END), path text_pattern_ops)
+  INCLUDE (type, id) WHERE deleted_at IS NULL;
+-- The board's level, trashed entries included: the board statements move and count them too
+-- (migration 0458). A CASE, not a COALESCE, so the level is an index condition under RLS.
+CREATE INDEX wi_board_on_level_bucket_idx
+  ON work_item (tenant_id, collection_id, (CASE WHEN level IS NULL THEN '' ELSE level END), bucket_id, order_key COLLATE "C", id)
+  WHERE type = 'TASK';
+CREATE INDEX wi_board_on_level_status_idx
+  ON work_item (tenant_id, collection_id, (CASE WHEN level IS NULL THEN '' ELSE level END), status, order_key COLLATE "C", id)
+  WHERE type = 'TASK';
+-- The level's statistics: every index on it is partial, and the planner takes an expression's
+-- statistics only from a non-partial one (migration 0458).
+CREATE STATISTICS wi_level_key_stat ON (CASE WHEN level IS NULL THEN '' ELSE level END) FROM work_item;
 CREATE INDEX wi_board_idx    ON work_item (tenant_id, collection_id, bucket_id, order_key)
   WHERE deleted_at IS NULL AND archived_at IS NULL;
 -- A board's columns, by column or by status, archived entries included (migration 0371).
@@ -1332,6 +1420,9 @@ CREATE INDEX wi_board_status_idx ON work_item (tenant_id, collection_id, status,
   WHERE deleted_at IS NULL AND parent_id IS NULL;
 CREATE INDEX wi_due_idx      ON work_item (tenant_id, collection_id, due_at)
   WHERE deleted_at IS NULL AND archived_at IS NULL AND is_completed = false;
+-- An open entry with a deadline, by tenant and date: the due announcements (migration 0442).
+CREATE INDEX wi_due_open_idx ON work_item (tenant_id, due_at)
+  WHERE due_at IS NOT NULL AND deleted_at IS NULL AND archived_at IS NULL AND is_completed = false;
 -- A collection's figure: its open rows directly under it (OPEN, FIELD_SUM), and its completions
 -- from a moment on (RHYTHM). Migration 0187.
 CREATE INDEX wi_figure_open_idx ON work_item (tenant_id, collection_id)
@@ -1596,7 +1687,7 @@ CREATE INDEX realtime_snapshot_superseded_idx ON realtime_snapshot (tenant_id, s
   WHERE superseded_at IS NOT NULL;
 GRANT SELECT, INSERT, UPDATE, DELETE ON realtime_snapshot TO hubtask_app;
 
--- Pages of the knowledge module (migration 0238, M3).
+-- Pages of the Knowledge context (migration 0238, M3).
 CREATE TABLE page (
   id               uuid PRIMARY KEY,
   tenant_id        uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
@@ -2526,6 +2617,8 @@ CREATE TABLE jumble_entry (
   suggestion   jsonb,
   status       text NOT NULL DEFAULT 'NEW' CHECK (status IN ('NEW','PROCESSED','DISMISSED')),
   target_item_id uuid,
+  -- The note a captured line was filed as (migration 0462), as target_item_id names the item.
+  target_page_id uuid,
   received_at  timestamptz NOT NULL DEFAULT now(),
   processed_at timestamptz,
   -- The account that submitted the entry, where an account did; empty for a mail or a webhook
@@ -4098,7 +4191,7 @@ BEGIN
     'backup_schedule','backup_run','restore_run','deletion_journal','retention_run',
     'retention_rule','retention_cursor',
     'legal_hold','tombstone','sync_device','sync_op_log','set_element','field_clock',
-    'import_run','quota_reached','setting_value','entry_type','entry_field_value',
+    'import_run','quota_reached','setting_value','entry_type','level','entry_field_value',
     'link_type','entry_link','entry_reference','workflow','workflow_scheme',
     'custom_role','custom_role_grant',
     'config_revision','config_proposal','config_template','config_template_use',
@@ -6355,11 +6448,16 @@ CREATE TABLE sprint (
   created_by      uuid,
   updated_at      timestamptz NOT NULL,
   version         integer NOT NULL DEFAULT 1,
+  deleted_at      timestamptz,
+  -- Who trashed it (migration 0464), as on page.
+  deleted_by_type text,
+  deleted_by_id uuid,
   UNIQUE (tenant_id, id),
   CHECK (end_on >= start_on AND end_on - start_on < 92),
   CONSTRAINT sprint_collection_fkey
     FOREIGN KEY (tenant_id, collection_id) REFERENCES container (tenant_id, id) ON DELETE CASCADE
 );
+CREATE INDEX sprint_trashed_idx ON sprint (tenant_id, deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX sprint_collection_idx ON sprint (tenant_id, collection_id, start_on);
 CREATE UNIQUE INDEX sprint_one_active_idx ON sprint (tenant_id, collection_id)
   WHERE state = 'ACTIVE';
@@ -6447,9 +6545,14 @@ CREATE TABLE time_record (
   created_at timestamptz NOT NULL,
   updated_at timestamptz NOT NULL,
   version    integer NOT NULL DEFAULT 1,
+  deleted_at timestamptz,
+  -- Who trashed it (migration 0464), as on page.
+  deleted_by_type text,
+  deleted_by_id uuid,
   CHECK ((source = 'CORRECTION') = (corrects IS NOT NULL)),
   CHECK (source = 'CORRECTION' OR minutes > 0)
 );
+CREATE INDEX time_record_trashed_idx ON time_record (tenant_id, deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX time_record_person_idx ON time_record (tenant_id, account_id, day);
 CREATE INDEX time_record_day_idx ON time_record (tenant_id, day);
 CREATE INDEX time_record_entry_idx ON time_record (tenant_id, entry_id) WHERE entry_id IS NOT NULL;
@@ -6664,12 +6767,17 @@ CREATE TABLE goal (
   updated_at  timestamptz NOT NULL,
   updated_by  uuid,
   version     integer NOT NULL DEFAULT 1,
+  deleted_at  timestamptz,
+  -- Who trashed it (migration 0464), as on page.
+  deleted_by_type text,
+  deleted_by_id uuid,
   UNIQUE (tenant_id, id),
   CONSTRAINT goal_period_fkey
     FOREIGN KEY (tenant_id, period_id) REFERENCES goal_period (tenant_id, id),
   CONSTRAINT goal_hub_fkey
     FOREIGN KEY (tenant_id, hub_id) REFERENCES container (tenant_id, id) ON DELETE CASCADE
 );
+CREATE INDEX goal_trashed_idx ON goal (tenant_id, deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX goal_period_idx ON goal (tenant_id, period_id);
 CREATE INDEX goal_parent_idx ON goal (tenant_id, parent_id) WHERE parent_id IS NOT NULL;
 ALTER TABLE goal ENABLE ROW LEVEL SECURITY;
@@ -6809,11 +6917,16 @@ CREATE TABLE dashboard (
   updated_at timestamptz NOT NULL,
   updated_by uuid,
   version    integer NOT NULL DEFAULT 1,
+  deleted_at timestamptz,
+  -- Who trashed it (migration 0464), as on page.
+  deleted_by_type text,
+  deleted_by_id uuid,
   -- The groups a GROUPS dashboard is shared with (migration 0281).
   group_ids  uuid[] NOT NULL DEFAULT '{}' CHECK (cardinality(group_ids) <= 20),
   CONSTRAINT dashboard_hub_fkey
     FOREIGN KEY (tenant_id, hub_id) REFERENCES container (tenant_id, id) ON DELETE CASCADE
 );
+CREATE INDEX dashboard_trashed_idx ON dashboard (tenant_id, deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX dashboard_hub_idx ON dashboard (tenant_id, hub_id);
 CREATE UNIQUE INDEX dashboard_tenant_id_uq ON dashboard (tenant_id, id);
 ALTER TABLE dashboard ENABLE ROW LEVEL SECURITY;
@@ -7589,11 +7702,16 @@ CREATE TABLE release (
   created_by    uuid,
   updated_at    timestamptz NOT NULL,
   version       integer NOT NULL DEFAULT 1,
+  deleted_at    timestamptz,
+  -- Who trashed it (migration 0464), as on page.
+  deleted_by_type text,
+  deleted_by_id uuid,
   UNIQUE (tenant_id, id),
   CHECK ((state = 'RELEASED') = (released_at IS NOT NULL)),
   CONSTRAINT release_hub_fkey
     FOREIGN KEY (tenant_id, hub_id) REFERENCES container (tenant_id, id) ON DELETE CASCADE
 );
+CREATE INDEX release_trashed_idx ON release (tenant_id, deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX release_hub_idx ON release (tenant_id, hub_id, release_on);
 ALTER TABLE release ENABLE ROW LEVEL SECURITY;
 ALTER TABLE release FORCE ROW LEVEL SECURITY;
@@ -8153,17 +8271,17 @@ CREATE POLICY tenant_isolation ON mail_undeliverable
 GRANT SELECT, INSERT, UPDATE, DELETE ON mail_undeliverable TO hubtask_app;
 ALTER TABLE agent_request ADD COLUMN performing boolean NOT NULL DEFAULT false;
 
--- Migration 0383: the products whose first-visit mark the person has seen.
+-- Migrations 0383 and 0466: the products whose first-visit mark the person has seen, one per module.
 ALTER TABLE account ADD COLUMN products_seen text[] NOT NULL DEFAULT '{}',
-  ADD CONSTRAINT account_products_seen_bound CHECK (cardinality(products_seen) <= 9);
+  ADD CONSTRAINT account_products_seen_modules CHECK (cardinality(products_seen) <= 11);
 
--- Migrations 0387, 0388: the sidebar's personal preferences.
+-- Migrations 0387, 0388 and 0466: the sidebar's personal preferences.
 ALTER TABLE account ADD COLUMN nav_products text[] NOT NULL DEFAULT '{}',
   ADD COLUMN nav_products_hidden text[] NOT NULL DEFAULT '{}',
   ADD COLUMN nav_hubs_order text,
   ADD COLUMN nav_contents_mode text,
-  ADD CONSTRAINT account_nav_bound CHECK (
-    cardinality(nav_products) <= 9 AND cardinality(nav_products_hidden) <= 9
+  ADD CONSTRAINT account_nav_modules CHECK (
+    cardinality(nav_products) <= 11 AND cardinality(nav_products_hidden) <= 11
     AND (nav_hubs_order IS NULL OR nav_hubs_order IN ('MANUAL', 'RECENT', 'NAME'))
     AND (nav_contents_mode IS NULL OR nav_contents_mode IN ('TREE', 'RECENT', 'NAME')));
 

@@ -76,7 +76,7 @@ export function pagePartFile(document: Readonly<Record<string, unknown>>, part: 
 
 /**
  * Each workspace settings page's part of the document, by its address. *Changes* shows the whole
- * document and *Modules* its own values (`asFile`), so neither is listed here.
+ * document, so it is not listed here.
  */
 export const PAGE_PARTS: Readonly<Record<string, PagePart>> = {
   '/administration/sign-in': { sections: [], settings: ['sign_in'] },
@@ -87,6 +87,7 @@ export const PAGE_PARTS: Readonly<Record<string, PagePart>> = {
   '/agents/settings': { sections: [], settings: ['agents'] },
   '/time/settings': { sections: [], settings: ['time'] },
   '/administration/rules': { sections: ['rules'] },
+  '/administration/modules': { sections: ['modules'], settings: ['planning'] },
 };
 
 /** A page's part by its address; a page not listed has none. */

@@ -39,12 +39,22 @@ type structureSettingsDocument struct {
 	CaptureSet bool `json:"capture_set,omitempty"`
 	// EntryTypes is a pointer, because the empty map ("every type") is a decision.
 	EntryTypes *map[string][]string `json:"entry_types,omitempty"`
+	// BoardPlacing is the ladder's mark while a new board level is placed (contract.md §4).
+	BoardPlacing bool `json:"board_placing,omitempty"`
 }
 
+// levelDocument is one rung. An old rung names its shape alone; a ladder's rung names its level by
+// key, with what the ladder says of it - the keys LevelInLadder and ListLadders read.
 type levelDocument struct {
-	Type     string `json:"type"`
-	Name     string `json:"name,omitempty"`
-	DoneName string `json:"done_name,omitempty"`
+	Type       string   `json:"type"`
+	Key        string   `json:"key,omitempty"`
+	Name       string   `json:"name,omitempty"`
+	PluralName string   `json:"plural_name,omitempty"`
+	DoneName   string   `json:"done_name,omitempty"`
+	Children   []string `json:"children,omitempty"`
+	Standalone bool     `json:"standalone,omitempty"`
+	Nests      int      `json:"nests,omitempty"`
+	Board      bool     `json:"board,omitempty"`
 }
 
 type levelFieldsDocument struct {
@@ -73,7 +83,8 @@ func valuesDocument(values work.StructureValues) *structureSettingsDocument {
 	}
 	for _, level := range values.Levels {
 		document.Levels = append(document.Levels, levelDocument{
-			Type: string(level.Type), Name: level.Name, DoneName: level.DoneName,
+			Type: string(level.Type), Key: level.Key, Name: level.Name, PluralName: level.PluralName, DoneName: level.DoneName,
+			Children: level.Children, Standalone: level.Standalone, Nests: level.Nests, Board: level.Board,
 		})
 	}
 	if values.Fields != nil {
@@ -120,6 +131,7 @@ func valuesDocument(values work.StructureValues) *structureSettingsDocument {
 		}
 		document.EntryTypes = &offered
 	}
+	document.BoardPlacing = values.BoardPlacing && values.Levels != nil
 	return document
 }
 
@@ -134,11 +146,19 @@ func valuesFrom(document *structureSettingsDocument) work.StructureValues {
 		Celebration: work.CelebrationStyle(document.Celebration),
 	}
 	if document.Levels != nil {
+		values.BoardPlacing = document.BoardPlacing
 		values.Levels = make([]work.Level, 0, len(document.Levels))
 		for _, level := range document.Levels {
-			values.Levels = append(values.Levels, work.Level{
-				Type: work.ItemType(level.Type), Name: level.Name, DoneName: level.DoneName,
-			})
+			rung := work.Level{
+				Type: work.ItemType(level.Type), Key: level.Key, Name: level.Name, PluralName: level.PluralName, DoneName: level.DoneName,
+				Children: level.Children, Standalone: level.Standalone, Nests: level.Nests, Board: level.Board,
+			}
+			if rung.Key != "" && rung.Children == nil {
+				// A ladder's rung stored with no children holds none; nil is "the level's own" only
+				// in a write.
+				rung.Children = []string{}
+			}
+			values.Levels = append(values.Levels, rung)
 		}
 	}
 	if document.Fields != nil {

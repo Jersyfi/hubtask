@@ -113,18 +113,19 @@ test('chromium: an empty workspace switches Workflows on and takes Scrum team', 
   assert.deepEqual(failures, []);
 });
 
-// §3.2: a GROUP question in an empty workspace offers *Create a group* in place, and the group made
-// there is the answer - the plan is asked again with it - so no part is left out for want of one.
-test('chromium: a group question makes its group in place and answers with it', async (t) => {
-  const browser = await sharedChromium(t);
+/**
+ * The ITIL template with one GROUP question, opened in the gallery of an empty workspace. `planOf`
+ * answers each plan request from its answers; every group, plan and apply is written down.
+ */
+async function groupTemplate(browser, { required = false, planOf = () => ({ json: { ...planned, template: 'itil_service_desk' } }) } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  t.after(() => context.close());
   forgetUnstubbed();
   const ITIL = { ...SCRUM, key: 'itil_service_desk', name: 'ITIL service desk', provenance: 'itil_service_desk@1',
-    questions: [{ key: 'first_group', kind: 'GROUP', required: false, options: [] }] };
+    questions: [{ key: 'first_group', kind: 'GROUP', required, options: [] }] };
   const GROUP = { id: '01a0e2e0-0000-7000-8000-0000000007a1', name: 'First line', description: null, version: 1, member_count: 0 };
   const groups = [];
   const plans = [];
+  const applied = [];
   await context.route('**/api/v1/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace(/^.*\/api\/v1/, '');
@@ -135,12 +136,16 @@ test('chromium: a group question makes its group in place and answers with it', 
     if (path === '/config/templates' && method === 'GET') return route.fulfill({ json: { data: [ITIL] } });
     if (path === `/config/templates/${ITIL.key}:plan`) {
       plans.push(request.postDataJSON());
-      return route.fulfill({ json: { ...planned, template: ITIL.key } });
+      return route.fulfill(planOf(request.postDataJSON().answers ?? {}));
     }
     if (path === '/groups' && method === 'GET') return route.fulfill({ json: { ...PAGE, data: groups } });
     if (path === '/groups' && method === 'POST') {
       groups.push({ ...GROUP, name: request.postDataJSON().name });
       return route.fulfill({ status: 201, json: groups[0] });
+    }
+    if (path === '/config:apply') {
+      applied.push(request.postDataJSON());
+      return route.fulfill({ json: { version: 2, applied: true } });
     }
     return stub(route);
   });
@@ -156,13 +161,127 @@ test('chromium: a group question makes its group in place and answers with it', 
   await card.waitFor({ timeout: 15_000 });
   await card.click();
   const dialog = page.getByRole('dialog');
-  const make = dialog.locator('[data-create-group="first_group"]');
-  await make.waitFor({ timeout: 5_000 });
-  await make.getByLabel('Or a new group').fill('First line');
-  await make.getByRole('button', { name: 'Create a group' }).click();
-  await page.waitForFunction(() => document.querySelector('[data-question="first_group"]')?.value?.length > 0, null, { timeout: 5_000 });
-  assert.equal(await dialog.locator('[data-question="first_group"] option:checked').textContent(), 'First line');
+  const field = dialog.getByRole('combobox', { name: 'Which group answers a P1 incident first?' });
+  await field.waitFor({ timeout: 5_000 });
+  /** Names the new group in place: typed, it matches no group, and Enter takes the one row. */
+  const name = async () => {
+    await field.fill('First line');
+    await page.getByRole('option', { name: 'Create “First line”' }).waitFor({ timeout: 5_000 });
+    await page.keyboard.press('Enter');
+  };
+  return { context, page, dialog, field, name, groups, plans, applied, failures, GROUP };
+}
+
+const take = (dialog) => dialog.getByRole('button', { name: /^(Take template|Add)$/u });
+
+// §3.2: a GROUP question in an empty workspace names a new group in place; the group is made with
+// the press that takes the template, and is the answer - the plan is asked again with it - so no
+// part is left out for want of one, and a cancelled dialog makes none.
+test('chromium: a group question names its group in place, makes it with the take and answers with it', async (t) => {
+  const browser = await sharedChromium(t);
+  const { context, dialog, field, name, groups, plans, applied, failures, GROUP } = await groupTemplate(browser);
+  t.after(() => context.close());
+  await name();
+  assert.equal(await field.inputValue(), 'First line');
+  assert.equal(await dialog.getByText('New', { exact: true }).isVisible(), true, 'the named group is not marked new');
+  assert.deepEqual(groups, [], 'the group was made before the take');
+  await take(dialog).click();
+  await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
+  assert.deepEqual(groups.map((group) => group.name), ['First line'], 'the group was not made once with the take');
   assert.equal(plans.at(-1)?.answers?.first_group, GROUP.id, 'the plan was not asked again with the new group');
+  assert.equal(applied.length, 1, 'the template was not applied');
+  assert.deepEqual(failures, []);
+});
+
+// The plan asked again with the new group is the one applied: refused, nothing is applied - not the
+// plan from before the group - and its refusal stands in the dialog.
+test('chromium: a plan refused after the new group is made applies nothing and says why', async (t) => {
+  const browser = await sharedChromium(t);
+  const unavailable = { status: 422, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'Refused', status: 422, code: 'validation.failed', detail_code: 'config.refused', field_errors: [{ path: '/answers/first_group', code: 'config.answer_unknown' }] } };
+  const { context, dialog, name, groups, applied, failures } = await groupTemplate(browser, {
+    planOf: (answers) => (answers.first_group ? unavailable : { json: { ...planned, template: 'itil_service_desk' } }),
+  });
+  t.after(() => context.close());
+  await name();
+  await take(dialog).click();
+  await dialog.getByRole('alert').first().waitFor({ timeout: 10_000 });
+  assert.deepEqual(groups.map((group) => group.name), ['First line']);
+  assert.deepEqual(applied, [], 'the plan from before the group was applied');
+  assert.equal(await dialog.isVisible(), true, 'the dialog closed over the refusal');
+  assert.deepEqual(failures, []);
+});
+
+// A plan asked again after the group is made and refused for a reason that is not the answers -
+// a conflict, the network - offers to ask again: the group stands, and nothing else would reach it.
+test('chromium: a plan refused after the group is made for another reason than the answers offers to try again', async (t) => {
+  const browser = await sharedChromium(t);
+  const conflict = { status: 409, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'Conflict', status: 409, code: 'version_conflict' } };
+  let isRefusing = true;
+  const { context, dialog, name, groups, applied, failures } = await groupTemplate(browser, {
+    planOf: (answers) => {
+      if (!answers.first_group || !isRefusing) return { json: { ...planned, template: 'itil_service_desk' } };
+      isRefusing = false;
+      return conflict;
+    },
+  });
+  t.after(() => context.close());
+  await name();
+  await take(dialog).click();
+  await dialog.getByRole('alert').first().waitFor({ timeout: 10_000 });
+  assert.deepEqual(applied, []);
+  const again = dialog.getByRole('button', { name: 'Try again' });
+  await again.waitFor({ timeout: 5_000 });
+  await again.click();
+  await take(dialog).waitFor({ timeout: 10_000 });
+  await take(dialog).click();
+  await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
+  assert.equal(applied.length, 1, 'the template was not applied after trying again');
+  assert.deepEqual(groups.map((group) => group.name), ['First line'], 'the group was made twice');
+  assert.deepEqual(failures, []);
+});
+
+// An acknowledgement is given for the plan shown: when the plan asked again with the new group
+// changes permissions where the one shown did not, nothing is applied until it is acknowledged.
+test('chromium: a plan that asks a new acknowledgement after the group is made asks it before applying', async (t) => {
+  const browser = await sharedChromium(t);
+  const { context, dialog, name, groups, applied, failures } = await groupTemplate(browser, {
+    planOf: (answers) => ({ json: { ...planned, template: 'itil_service_desk', ...(answers.first_group ? { plan_hash: 'p2', flags: { ...flags, changes_permissions: true } } : {}) } }),
+  });
+  t.after(() => context.close());
+  await name();
+  await take(dialog).click();
+  const box = dialog.getByRole('checkbox', { name: 'I have seen that this hides data or changes what people may do' });
+  await box.waitFor({ timeout: 10_000 });
+  assert.deepEqual(applied, [], 'a plan nobody acknowledged was applied');
+  assert.equal(await box.isChecked(), false);
+  await box.check();
+  await take(dialog).click();
+  await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
+  assert.equal(applied.length, 1);
+  assert.equal(applied[0].plan_hash, 'p2', 'the plan from before the group was applied');
+  assert.equal(applied[0].acknowledge, true);
+  assert.deepEqual(groups.map((group) => group.name), ['First line'], 'the group was made twice');
+  assert.deepEqual(failures, []);
+});
+
+// A required GROUP question without a default is answered by a new name alone: the take is offered,
+// makes the group, and shows the plan asked with it before anything is applied.
+test('chromium: a required group question answered by a new name offers the take', async (t) => {
+  const browser = await sharedChromium(t);
+  const required = { status: 422, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'Refused', status: 422, code: 'validation.failed', detail_code: 'config.refused', field_errors: [{ path: '/answers/first_group', code: 'config.answer_required' }] } };
+  const { context, dialog, name, groups, applied, failures } = await groupTemplate(browser, {
+    required: true,
+    planOf: (answers) => (answers.first_group ? { json: { ...planned, template: 'itil_service_desk' } } : required),
+  });
+  t.after(() => context.close());
+  await name();
+  await take(dialog).click();
+  await dialog.locator('[data-plan-changes]').waitFor({ timeout: 10_000 });
+  assert.deepEqual(groups.map((group) => group.name), ['First line']);
+  assert.deepEqual(applied, [], 'a plan nobody saw was applied');
+  await take(dialog).click();
+  await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
+  assert.equal(applied.length, 1);
   assert.deepEqual(failures, []);
 });
 
@@ -170,9 +289,9 @@ const PROJECT = { ...SCRUM, key: 'classic_project', name: 'Classic project', pro
 const GARDEN = { ...HUB, id: '01a0e2e0-0000-7000-8000-00000014b0a1', name: 'Garden', order_key: 'a1' };
 
 /**
- * Plans at the workspace and in its two hubs, kept as the server keeps them (ADR-0109): on at the
+ * Planning at the workspace and in its two hubs, kept as the server keeps them (ADR-0109): on at the
  * workspace changes no existing hub but those its switch names - `hub_ids`, or an apply's
- * `module_hub_ids` - and a hub's plan is refused while that hub has Plans off.
+ * `module_hub_ids` - and a hub's plan is refused while that hub has Planning off.
  */
 function hubTemplate({ workspaceOn, hubOff, workspaceTook }) {
   const on = workspaceOn ? ['PLANNING'] : [];
@@ -190,7 +309,6 @@ function hubTemplate({ workspaceOn, hubOff, workspaceTook }) {
   const answer = (method, path, query, body) => {
     if (path === '/containers' && method === 'GET') return { json: { ...PAGE, data: query.get('type') === 'HUB' ? hubs : [] } };
     if (path === '/config/templates' && method === 'GET') return { json: { data: [{ ...PROJECT, workspace_first: !took }] } };
-    if (path === `/hubs/${HUB.id}/sample-entries` && method === 'GET') return { json: { samples: [] } };
     if (path === `/config/templates/${PROJECT.key}:plan` && method === 'POST') {
       const hubId = body?.hub_id ?? null;
       const collectionId = body?.collection_id ?? null;
@@ -245,9 +363,23 @@ async function openForHub(browser, t, state, { isCollection = false, locale = 'e
   } else {
     await walk.page.goto(`${served.origin}/hubs/${HUB.id}/settings/template?template=${PROJECT.key}`);
   }
-  const dialog = walk.page.getByRole('dialog', { name });
+  // A hub's own part is a bundle (UC-WRK-50 check 12), titled *Add a bundle to this hub* once the
+  // workspace's part is in force: the hub's dialog is the one dialog, whatever its title.
+  const dialog = isCollection ? walk.page.getByRole('dialog', { name }) : walk.page.getByRole('dialog');
   await dialog.waitFor({ timeout: 15_000 });
   return { ...walk, dialog, hubHas: shared.hubHas, switches: () => walk.written.filter((each) => each.method === 'PUT').map((each) => ({ path: each.path, body: each.body })) };
+}
+
+/**
+ * The workflow the template adds, as its plan says it: a bundle's sheet folds it under *Everything
+ * it adds*, opened to read it; a whole template's plan lists it.
+ */
+async function seesTheWorkflow(dialog) {
+  const said = dialog.getByText('Adds the workflow “scrum”');
+  const fold = dialog.getByRole('button', { name: /^Everything it adds \(/u });
+  await said.or(fold).first().waitFor({ timeout: 10_000 });
+  if (await fold.count() > 0 && await fold.getAttribute('aria-expanded') === 'false') await fold.click();
+  await said.waitFor({ timeout: 5_000 });
 }
 
 test('chromium: a template taken for a hub names that hub in the workspace part\'s switch, so the hub takes its part (UC-INS-21 check 13)', async (t) => {
@@ -257,12 +389,12 @@ test('chromium: a template taken for a hub names that hub in the workspace part\
   await dialog.locator('[data-template-workspace-first]').waitFor({ timeout: 10_000 });
   await dialog.getByRole('button', { name: 'Take template' }).click();
   await dialog.locator('[data-template-workspace-first]').waitFor({ state: 'detached', timeout: 10_000 });
-  await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
+  await seesTheWorkflow(dialog);
   const applies = () => written.filter((each) => each.path === '/config:apply').map((each) => each.body);
   assert.deepEqual(applies()[0].module_hub_ids, [HUB.id], 'the workspace part left without the hub it was taken for');
   assert.equal(applies()[0].hub_id, undefined);
   assert.equal(await dialog.locator('[data-template-needs-modules]').count(), 0, 'the hub was left without the product its template switches on');
-  await dialog.getByRole('button', { name: 'Take template' }).click();
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
   await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
   assert.deepEqual(applies().map((each) => each.hub_id ?? ''), ['', HUB.id]);
   assert.equal(applies()[1].module_hub_ids, undefined, 'the hub\'s own part names hubs');
@@ -289,13 +421,13 @@ for (const [workspaceOn, expected, words, said] of [
 
     const banner = dialog.locator('[data-template-needs-modules]');
     await banner.waitFor({ timeout: 10_000 });
-    assert.equal((await banner.textContent()).replace(/\s+/gu, ' ').trim(), `Needs Plans, which is switched off here. ${said}`, 'the banner does not say what the press does');
-    await dialog.getByRole('button', { name: 'Switch on Plans and use this template' }).click();
-    await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
+    assert.equal((await banner.textContent()).replace(/\s+/gu, ' ').trim(), `Needs Planning, which is switched off here. ${said}`, 'the banner does not say what the press does');
+    await dialog.getByRole('button', { name: 'Switch on Planning and use this template' }).click();
+    await seesTheWorkflow(dialog);
     assert.deepEqual(switches(), [{ path: '/tenant/modules/PLANNING', body: { switch: 'ON', ...expected } }]);
     assert.equal(hubHas(HUB.id), true, 'the hub still lacks the product');
     assert.equal(hubHas(GARDEN.id), garden, 'a hub nobody chose changed');
-    await dialog.getByRole('button', { name: 'Take template' }).click();
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
     await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
     assert.deepEqual(errors(), []);
   });
@@ -303,8 +435,8 @@ for (const [workspaceOn, expected, words, said] of [
 
 // The banner in German, for both cases: the hub's own switch, and the workspace's naming the hub.
 for (const [workspaceOn, said] of [
-  [true, 'Braucht Pläne, das hier ausgeschaltet ist. Einschalten schaltet ihn in diesem Hub ein; kein anderer Hub ändert sich, und sonst nichts, bis du die Vorlage anwendest.'],
-  [false, 'Braucht Pläne, das hier ausgeschaltet ist. Einschalten schaltet ihn auch für den ganzen Arbeitsbereich ein: Er zeigt allen im Arbeitsbereich seine Ansichten, und Hubs, die ab jetzt entstehen, haben ihn. Von den bestehenden Hubs bekommt ihn nur dieser; sonst ändert sich nichts, bis du die Vorlage anwendest.'],
+  [true, 'Braucht Planung – hier ausgeschaltet. Einschalten schaltet das Produkt in diesem Hub ein; kein anderer Hub ändert sich, und sonst nichts, bis du die Vorlage anwendest.'],
+  [false, 'Braucht Planung – hier ausgeschaltet. Einschalten schaltet das Produkt auch für den ganzen Arbeitsbereich ein: Das Produkt zeigt allen im Arbeitsbereich die Ansichten des Produkts, und Hubs, die ab jetzt entstehen, haben das Produkt. Von den bestehenden Hubs bekommt nur dieser das Produkt; sonst ändert sich nichts, bis du die Vorlage anwendest.'],
 ]) {
   test(`chromium: in German, the hub's banner says what switching on does - ${workspaceOn ? 'in this hub only' : 'at the workspace as well'}`, async (t) => {
     const browser = await sharedChromium(t);
@@ -325,11 +457,11 @@ test('chromium: a hub owner who may not shape the workspace switches the product
   const banner = dialog.locator('[data-template-needs-modules]');
   await banner.waitFor({ timeout: 10_000 });
   assert.match(await banner.textContent(), /turns it on in this hub; no other hub changes/u);
-  await dialog.getByRole('button', { name: 'Switch on Plans and use this template' }).click();
-  await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
+  await dialog.getByRole('button', { name: 'Switch on Planning and use this template' }).click();
+  await seesTheWorkflow(dialog);
   assert.deepEqual(switches(), [{ path: '/tenant/modules/PLANNING', body: { switch: 'ON', hub_id: HUB.id } }]);
   assert.equal(hubHas(HUB.id), true);
-  await dialog.getByRole('button', { name: 'Take template' }).click();
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
   await dialog.waitFor({ state: 'hidden', timeout: 10_000 });
   assert.deepEqual(errors(), []);
 });
@@ -343,7 +475,7 @@ test('chromium: a hub owner who may not shape the workspace is not offered the w
   const banner = dialog.locator('[data-template-needs-modules]');
   await banner.waitFor({ timeout: 10_000 });
   assert.match(await banner.textContent(), /Ask an administrator of this workspace to switch it on/u);
-  assert.equal(await dialog.getByRole('button', { name: 'Switch on Plans and use this template' }).count(), 0, 'the reader is offered a switch the server refuses');
+  assert.equal(await dialog.getByRole('button', { name: 'Switch on Planning and use this template' }).count(), 0, 'the reader is offered a switch the server refuses');
   assert.deepEqual(switches(), []);
   assert.deepEqual(errors(), []);
 });
@@ -357,7 +489,7 @@ test('chromium: a template taken for a collection names the collection\'s hub in
   await dialog.locator('[data-template-workspace-first]').waitFor({ timeout: 10_000 });
   await dialog.getByRole('button', { name: 'Take template' }).click();
   await dialog.locator('[data-template-workspace-first]').waitFor({ state: 'detached', timeout: 10_000 });
-  await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
+  await seesTheWorkflow(dialog);
   const applies = () => written.filter((each) => each.path === '/config:apply').map((each) => each.body);
   assert.deepEqual(applies()[0].module_hub_ids, [HUB.id], 'the workspace part left without the collection\'s hub');
   assert.equal(await dialog.locator('[data-template-needs-modules]').count(), 0, 'the collection\'s hub was left without the product');
@@ -380,9 +512,9 @@ for (const [workspaceOn, expected, words, said] of [
 
     const banner = dialog.locator('[data-template-needs-modules]');
     await banner.waitFor({ timeout: 10_000 });
-    assert.equal((await banner.textContent()).replace(/\s+/gu, ' ').trim(), `Needs Plans, which is switched off here. ${said}`);
-    await dialog.getByRole('button', { name: 'Switch on Plans and use this template' }).click();
-    await dialog.getByText('Adds the workflow “scrum”').waitFor({ timeout: 10_000 });
+    assert.equal((await banner.textContent()).replace(/\s+/gu, ' ').trim(), `Needs Planning, which is switched off here. ${said}`);
+    await dialog.getByRole('button', { name: 'Switch on Planning and use this template' }).click();
+    await seesTheWorkflow(dialog);
     assert.deepEqual(switches(), [{ path: '/tenant/modules/PLANNING', body: { switch: 'ON', ...expected } }]);
     assert.equal(hubHas(HUB.id), true, 'the collection\'s hub still lacks the product');
     assert.equal(hubHas(GARDEN.id), garden, 'a hub nobody chose changed');

@@ -8,6 +8,7 @@
   // sentence held to two, chips and state - so a catalogue stays a few screens long (§4.4).
   import Badge from './Badge.svelte';
   import Icon from './Icon.svelte';
+  import LadderLine, { type LadderRung } from './LadderLine.svelte';
   import type { IconName } from './icons/index.ts';
 
   interface Props {
@@ -17,6 +18,10 @@
     mark?: IconName;
     /** Up to three; a fourth is not drawn. */
     chips?: readonly string[];
+    /** A template's ladder, drawn as a `LadderLine` under the sentence, as the gallery's tile draws it (#s13). */
+    ladder?: readonly LadderRung[];
+    /** A quiet note after the ladder. */
+    ladderNote?: string;
     /** A state line: *In use · update*. */
     state?: { label: string; tone?: 'success' | 'warning' | 'danger' | 'info' | 'neutral' };
     /** The record's address. */
@@ -25,7 +30,7 @@
     onopen?: () => void;
   }
 
-  const { title, description, mark, chips = [], state, href, onopen }: Props = $props();
+  const { title, description, mark, chips = [], ladder = [], ladderNote, state, href, onopen }: Props = $props();
 </script>
 
 <li class="card">
@@ -40,6 +45,7 @@
     {/if}
   </h3>
   {#if description}<p class="description">{description}</p>{/if}
+  {#if ladder.length > 0}<span class="ladder"><LadderLine rungs={ladder} note={ladderNote} /></span>{/if}
   {#if chips.length > 0}
     <span class="chips">
       {#each chips.slice(0, 3) as chip (chip)}<Badge size="sm">{chip}</Badge>{/each}
@@ -95,6 +101,7 @@
 
   .description { margin: 0; color: var(--text-secondary); font-size: var(--fs-100); }
   .chips { display: flex; flex-wrap: wrap; gap: var(--sp-050); }
+  .ladder { min-inline-size: 0; }
   .state { justify-self: start; }
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
@@ -111,6 +118,7 @@
       line-clamp: 2;
       overflow: hidden;
     }
+    .ladder { flex-basis: 100%; }
     .chips, .state { flex: none; }
   }
 

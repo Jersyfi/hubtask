@@ -73,6 +73,11 @@ class Goals {
     return engine.mutate<Goal>('POST', '/goals', fields, { idempotencyKey: INTENT, invalidates: GOAL_READS });
   }
 
+  /** A new goal beside it, its key results back at their start, owned by the copier (a base function of every object). */
+  copy(goalId: string): Promise<Goal> {
+    return engine.mutate<Goal>('POST', `${goalPath(goalId)}:copy`, {}, { idempotencyKey: INTENT, invalidates: GOAL_READS });
+  }
+
   update(goal: Goal, fields: GoalWrite): Promise<Goal> {
     return engine.mutate<Goal>('PUT', goalPath(goal.id), fields, { ifMatch: etagFor(goal.version), invalidates: GOAL_READS });
   }

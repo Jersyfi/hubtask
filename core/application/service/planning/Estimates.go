@@ -9,6 +9,7 @@ import (
 
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -89,6 +90,7 @@ func valueText(e domain.Estimate, ok bool) string {
 func (h SetEntryEstimate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: SetEntryEstimateName, Permission: service.PermissionWriteItems,
+		Option: module.Estimates,
 		Summary: "Sets how big an entry is: POINTS or HOURS with a value of at most 10000 and two decimals, or a " +
 			"T-shirt SIZE (XS, S, M, L, XL, XXL) that counts as 1, 2, 3, 5, 8 or 13 points. Needs write access " +
 			"to the entry.",
@@ -168,6 +170,7 @@ func (h ClearEntryEstimate) Execute(ctx context.Context, actor appshared.ActorCo
 func (h ClearEntryEstimate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ClearEntryEstimateName, Permission: service.PermissionWriteItems,
+		Option:      module.Estimates,
 		Summary:     "Removes an entry's estimate; it then adds nothing to a commitment or a velocity. Needs write access to the entry.",
 		SideEffects: "Deletes the estimate and writes an audit entry.",
 		TokenScope:  itemsWrite,

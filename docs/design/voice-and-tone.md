@@ -69,7 +69,7 @@ loanword used as it is.
 do.
 
 **2.2 The verb and its object, where the object is not obvious from context.** `Delete` inside a
-task's own menu; `Delete work package` in a confirmation that could be about any of five levels.
+task's own menu; `Delete work package` in a confirmation that could be about any level.
 
 **2.3 The wording stays consistent through the whole flow.** What reads `Publish` reports
 `Published` afterwards and appears as `Published` in the activity stream.

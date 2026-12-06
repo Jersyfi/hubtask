@@ -9,6 +9,7 @@ import (
 
 	settingservice "github.com/Jersyfi/hubtask/core/application/service/setting"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/config"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/setting"
 )
@@ -54,7 +55,13 @@ func TestEveryHubAndCollectionSettingIsInTheHubsDocument(t *testing.T) {
 	}
 	at := map[setting.Level]map[string]string{
 		setting.LevelHub:        {"structure.": sectionStructure, "module.": sectionModules, planningPrefix: sectionTolerance, "knowledge.": sectionPages},
-		setting.LevelCollection: {"structure.": sectionCollectionStructure, planningPrefix: sectionCollectionTolerance},
+		setting.LevelCollection: {"structure.": sectionCollectionStructure, planningPrefix: sectionCollectionTolerance, "module.": sectionCollectionOptions},
+	}
+	// A flag option is stored under its flag's own key and written with the module's options.
+	for _, option := range module.Options() {
+		if option.IsFlag() {
+			at[setting.LevelHub][string(option.FlagKey)] = sectionModules
+		}
 	}
 	for level, prefixes := range at {
 		for _, definition := range catalogue.At(level) {

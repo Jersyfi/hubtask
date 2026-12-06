@@ -14,7 +14,7 @@
     mode = 'mixed',
     scale = 'day',
     isTrayFolded = false,
-  }: { isTrayFolded?: boolean; mode?: 'mixed' | 'undatedOnly' | 'empty' | 'locked' | 'actions' | 'dependencies' | 'gantt'; scale?: 'day' | 'week' | 'month' | 'quarter' | 'year' } = $props();
+  }: { isTrayFolded?: boolean; mode?: 'mixed' | 'undatedOnly' | 'empty' | 'locked' | 'actions' | 'dependencies' | 'gantt' | 'levels' | 'colours'; scale?: 'day' | 'week' | 'month' | 'quarter' | 'year' } = $props();
 
   // The entry open beside the timeline, and what a row's menu or a long press last asked for.
   let current = $state<string | undefined>('r2');
@@ -74,6 +74,38 @@
     drawnLinks = [...drawnLinks, { id: `l${drawnLinks.length + 1}`, ...link, label: `${title(link.to)} waits for ${title(link.from)}` }];
   }
 
+  // The classic project tree of scene #s9 on the light look: phases span what is below them
+  // (no dates of their own), work packages carry their own, an activity its one date.
+  const levels: TimelineRow[] = [
+    { id: 'p1', title: 'Preparation', start: '2026-09-07', due: '2026-09-16', kind: 'summary', isLocked: true, outlineNumber: '1', icon: 'flag', colorToken: 'amber', hasStrongTitle: true, note: 'from its parts', isOpen: true, foldLabel: 'Parts of Preparation' },
+    { id: 'p2', title: 'Lease and layout', start: '2026-09-07', due: '2026-09-12', kind: 'summary', isLocked: true, depth: 1, outlineNumber: '1.1', icon: 'flag', colorToken: 'amber', hasStrongTitle: true, tag: 'Phase in a phase', isOpen: true, foldLabel: 'Parts of Lease and layout' },
+    { id: 'w1', title: 'Sign the lease', start: '2026-09-07', due: '2026-09-10', depth: 2, outlineNumber: '1.1.1', icon: 'work-package', colorToken: 'teal', isOpen: true, foldLabel: 'Parts of Sign the lease' },
+    { id: 'a1', title: 'Collect the signatures', due: '2026-09-09', depth: 3, outlineNumber: '1.1.1.1', icon: 'activity', colorToken: 'slate' },
+    { id: 'w2', title: 'Order the furniture', start: '2026-09-11', due: '2026-09-16', depth: 1, outlineNumber: '1.2', icon: 'work-package', colorToken: 'teal' },
+    { id: 'p3', title: 'The move', start: '2026-09-17', due: '2026-09-20', outlineNumber: '2', icon: 'flag', colorToken: 'amber', hasStrongTitle: true },
+    { id: 'x1', title: 'Network in the new office', start: '2026-09-18', due: '2026-09-21', depth: 1, isLocked: true, icon: 'zap', colorToken: 'violet', place: { name: 'Platform', icon: 'hub', colorToken: 'blue' } },
+  ];
+  // Every label colour a level may wear, each a bar of its own dates, then a band spanning parts
+  // and an open and a done point: what the light look must keep readable in both themes.
+  const COLOURS = ['slate', 'blue', 'teal', 'green', 'lime', 'amber', 'orange', 'red', 'magenta', 'violet'];
+  const colours: TimelineRow[] = [
+    ...COLOURS.map((colour, at): TimelineRow => ({ id: `c${at}`, title: `A level in ${colour}`, start: `2026-09-${String(8 + at).padStart(2, '0')}`, due: `2026-09-${String(11 + at).padStart(2, '0')}`, icon: 'work-package', colorToken: colour })),
+    { id: 'cs', title: 'Spans its parts', start: '2026-09-08', due: '2026-09-20', kind: 'summary', isLocked: true, icon: 'flag', colorToken: 'amber', note: 'from its parts' },
+    { id: 'cp', title: 'One date, open', due: '2026-09-12', icon: 'activity', colorToken: 'slate' },
+    { id: 'cd', title: 'One date, done', due: '2026-09-14', icon: 'activity', colorToken: 'slate', isDone: true },
+  ];
+  // The workbench stands in for the caller, which knows the tree: a folded row hides what is below.
+  let folded = $state<string[]>([]);
+  const parentOf: Record<string, string> = { p2: 'p1', w1: 'p2', a1: 'w1', w2: 'p1' };
+  const isHidden = (id: string): boolean => {
+    const parent = parentOf[id];
+    return parent !== undefined && (folded.includes(parent) || isHidden(parent));
+  };
+  const levelRows = $derived(levels
+    .filter((row) => !isHidden(row.id))
+    .map((row) => (row.isOpen === undefined ? row : { ...row, isOpen: !folded.includes(row.id) })));
+  const fold = (id: string) => (folded = folded.includes(id) ? folded.filter((each) => each !== id) : [...folded, id]);
+
   // A reader who may change only what is on them: the fit-out and one undated entry are someone
   // else's, so they show where they are and cannot be carried.
   const LOCKED = new Set(['r1', 'r5']);
@@ -86,7 +118,11 @@
           ? rows.map((row) => ({ ...row, isLocked: LOCKED.has(row.id) }))
           : mode === 'gantt'
             ? gantt
-            : rows,
+            : mode === 'levels'
+              ? levelRows
+              : mode === 'colours'
+                ? colours
+                : rows,
   );
 
 
@@ -106,9 +142,14 @@
   to="2026-09-21"
   {scale}
   rows={shown}
+  look={mode === 'levels' || mode === 'colours' ? 'light' : undefined}
+  titleHead={mode === 'levels' ? 'Entry' : undefined}
+  numberHead={mode === 'levels' ? 'No.' : undefined}
+  onFold={mode === 'levels' ? fold : undefined}
   gridlines={mode === 'empty' ? [] : gridlines}
   today="2026-09-11"
   todayLabel="Today is Friday 11 September"
+  todayMark={mode === 'gantt' ? 'Today' : undefined}
   undatedLabel={isTrayFolded ? '2 without dates' : 'Not on the axis yet'}
   {isTrayFolded}
   emptyLabel="Nothing to place here. Give an entry a due date and it appears."

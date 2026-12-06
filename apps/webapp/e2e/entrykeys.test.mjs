@@ -49,7 +49,10 @@ test('a row, a card and the panel draw the key with the prefix, or the handle wh
       const card = page.locator(`[data-card="${ITEMS[0].id}"]`);
       await card.locator('[data-entry-key]').getByText(key, { exact: true }).waitFor({ timeout: 15_000 });
       await page.goto(`${served.origin}/items/${ITEMS[0].id}`);
-      await page.getByRole('button', { name: `Copy the key ${key}` }).waitFor({ timeout: 10_000 });
+      // The key stands above the title (UC-JUM-12 check 1); the head offers no copy of it.
+      await page.getByRole('heading', { name: ITEMS[0].title }).first().waitFor({ timeout: 10_000 });
+      await page.getByText(key, { exact: true }).first().waitFor({ timeout: 10_000 });
+      assert.equal(await page.getByRole('button', { name: /^Copy the key/ }).count(), 0, 'no copy of the key');
       assert.deepEqual(failures, []);
       await close();
     }
@@ -76,6 +79,27 @@ test('the settings change the prefix, typed in any case, and show what the keys 
     assert.equal(new URL(patch.url()).pathname, `/api/v1/containers/${COLLECTION.id}`);
     assert.deepEqual(patch.postDataJSON(), { key_prefix: 'INC' });
     assert.deepEqual(written.filter((write) => write.method === 'PATCH').length, 1);
+    assert.deepEqual(failures, []);
+    await close();
+  } finally {
+    await browser.close();
+  }
+});
+
+// The head's tools stand on one line of one height: the switch between the side panel and the
+// full page is as tall as the ··· beside it.
+test('the entry head\'s panel switch is as tall as its ··· menu', async () => {
+  const browser = await chromium.launch();
+  try {
+    const { page, failures, close } = await opened(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${served.origin}/items/${ITEMS[0].id}`);
+    const toggle = page.getByRole('radiogroup', { name: 'Open entries as' });
+    const menu = page.getByRole('button', { name: `Actions for ${ITEMS[0].title}`, exact: true }).first();
+    await toggle.waitFor({ timeout: 10_000 });
+    const [shown, more] = [await toggle.boundingBox(), await menu.boundingBox()];
+    assert.equal(shown.height, more.height, `the switch is ${shown.height} px tall, the ··· ${more.height} px`);
+    assert.equal(Math.round(shown.y + shown.height / 2), Math.round(more.y + more.height / 2), 'on one line');
     assert.deepEqual(failures, []);
     await close();
   } finally {

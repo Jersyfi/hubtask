@@ -114,6 +114,9 @@ test('chromium: a chosen note carries the bar above it in its order, and the car
   assert.equal((await card.locator('.open-key').textContent()).trim(), 'TAMA-1');
   assert.ok((await card.locator('g.state text').textContent()).includes('In progress'), 'the card does not say its status');
   assert.equal(await card.getByRole('checkbox').count(), 1, 'the card has no tick');
+  // Its box's rounded corners are the rect's own attribute, which every engine draws.
+  assert.equal(await card.locator('.tick rect').getAttribute('rx'), '6', 'the box\'s corners are a style property alone');
+  assert.equal(await card.locator('g.state rect').getAttribute('rx'), '4', 'the status\'s corners are not the small radius token');
 
   const note = await screenOf(page, 110, 105);
   await page.mouse.click(note.x, note.y);
@@ -127,6 +130,25 @@ test('chromium: a chosen note carries the bar above it in its order, and the car
   assert.equal(await bar.locator('[data-bar=task]').getAttribute('data-tone'), 'secondary', 'Make a task is not the bar\'s secondary');
   await bar.locator('[data-bar=task]').click();
   await page.locator('[data-board-make]').waitFor({ timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
+// A chosen card's outline is drawn in the accent; the rule reached the tick's path too, so a
+// chosen, done card drew its tick in the accent on the accent fill - the state Space leaves.
+test('chromium: a chosen, done card keeps its tick in the box\'s own colour', async (t) => {
+  const browser = await sharedChromium(t);
+  TARGET.completed = true;
+  t.after(() => { TARGET.completed = false; });
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  const card = canvas.locator('g.card').filter({ has: page.locator('[data-card-person]') });
+  await card.locator('.tick.done path').waitFor({ timeout: 20_000 });
+  const body = await screenOf(page, 200, 560);
+  await page.mouse.click(body.x, body.y);
+  await canvas.locator('g.card.chosen').waitFor({ timeout: 5_000 });
+  const [stroke, fill] = await card.locator('.tick').evaluate((g) => [getComputedStyle(g.querySelector('path')).stroke, getComputedStyle(g.querySelector('rect')).fill]);
+  assert.notEqual(stroke, fill, 'the tick is drawn in the colour of the box it stands in');
   assert.deepEqual(failures, []);
 });
 

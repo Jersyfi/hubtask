@@ -98,3 +98,21 @@ export function levelRefusal(
     ...(params.parent_type ? { parent: label(params.parent_type) } : {}),
   });
 }
+
+/** The parameters a refusal names a level by, as its key (contract F-1). */
+const LEVEL_PARAMS = ['level', 'parent_level', 'child_level'] as const;
+
+/**
+ * A refusal whose level keys are the reader's level names (contract F-1): the server names a
+ * level by its key, a person reads its name. A key without a name here stays as it came.
+ */
+export function withLevelNames<T extends { readonly params?: Readonly<Record<string, string>> }>(refusal: T, nameOf: (key: string) => string | undefined): T {
+  if (!refusal.params) return refusal;
+  const params: Record<string, string> = { ...refusal.params };
+  for (const name of LEVEL_PARAMS) {
+    const key = params[name];
+    const named = key === undefined ? undefined : nameOf(key);
+    if (named !== undefined) params[name] = named;
+  }
+  return { ...refusal, params };
+}

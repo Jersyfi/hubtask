@@ -77,6 +77,7 @@ func doorShape(group string) map[string]any {
 func TestAWorkflowRunsItsWholeLifeThroughTheDoors(t *testing.T) {
 	f := newDesk()
 	f.desk.Groups = groups{reviewers: true}
+	f.desk.Options = &approvalsAt{inUse: []shared.ID{""}}
 	doors := workflowDoors(t, f.desk)
 	ctx, who := t.Context(), actor()
 
@@ -148,6 +149,7 @@ func TestAWorkflowRunsItsWholeLifeThroughTheDoors(t *testing.T) {
 func TestTheDoorsRefuseAMalformedOrUnknownShape(t *testing.T) {
 	f := newDesk()
 	f.desk.Groups = groups{reviewers: true}
+	f.desk.Options = &approvalsAt{inUse: []shared.ID{""}}
 	doors := workflowDoors(t, f.desk)
 	ctx, who := t.Context(), actor()
 
@@ -202,6 +204,7 @@ func TestTheDoorsRefuseAMalformedOrUnknownShape(t *testing.T) {
 func TestEveryWorkflowWriteIsRefusedWithoutThePermission(t *testing.T) {
 	f := newDesk()
 	f.desk.Groups = groups{reviewers: true}
+	f.desk.Options = &approvalsAt{inUse: []shared.ID{""}}
 	doors := workflowDoors(t, f.desk)
 	ctx, who := t.Context(), actor()
 	if _, err := doors.Invoke(ctx, workflow.CreateWorkflowName, who, usecase.Input{

@@ -31,6 +31,14 @@ type Spec struct {
 	Cursor          string
 	Size            int
 	Count           CountMode
+	// WithAncestors answers, beside the rows the filter keeps, their ancestors within the scope
+	// and the reader's sight, marked not matched: the tree (contract §5).
+	WithAncestors bool
+	// Rollup asks, per entry answered, figures over the entries below it (contract §5).
+	Rollup []Rollup
+	// Goals are the places whose goals a goals leaf or grouping reads, answered by the use case
+	// (AnswerGoals).
+	Goals GoalPlaces
 }
 
 // MaxExportRows bounds one export of a view. Ten times the bulk bound of 500, and the largest
@@ -95,6 +103,78 @@ type GroupBy struct {
 	// LimitPerGroup is how many entries a group carries. A board column shows a screenful and
 	// pages for the rest, which is why this is per group rather than per query.
 	LimitPerGroup int
+	// Levels are the levels a grouping by level shows, in rank order, answered by the use case
+	// (Spec.AnswerLevels); for a grouping by ancestor the one level of its key (Ancestor); empty
+	// for every other field.
+	Levels []LevelRef
+	// Cursor continues the groups of a paged grouping after the last one answered (Paged);
+	// opaque here, signed and read by the adapter.
+	Cursor string
+	// Readable are the collections the reader reads, answered by the use case for a grouping by
+	// parent or by ancestor: a part follows its parent in another place only into one of them, and
+	// otherwise stands in GroupUnavailable. Nil reads none.
+	Readable []shared.ID
+	// Options are the groups of a grouping by a MULTI_SELECT field (Listed), in the definitions'
+	// order, answered by the use case (Spec.AnswerOptions).
+	Options []string
+	// Due are the reader's moments a grouping by due_bucket cuts its buckets at, answered by the
+	// use case (Spec.AnswerDue).
+	Due DueMoments
+}
+
+// GroupUnavailable is the key of the one group of entries whose parent is out of the reader's
+// reach (contract §5): no head, after the keyed groups and before the entries without a parent.
+const GroupUnavailable = "UNAVAILABLE"
+
+// Paged reports whether the groups themselves come in pages of at most MaxGroups: a grouping
+// whose groups are data without a bound, one per parent, per label or per goal (data.md §8.3). A grouping
+// by level keeps its branch per level and no page.
+func (g GroupBy) Paged() bool {
+	return g.Headed() || g.Field.Name == FieldLabels || g.Field.Name == FieldGoals
+}
+
+// Headed reports whether each group is an entry, answered as its head: grouped by parent or by
+// ancestor.
+func (g GroupBy) Headed() bool {
+	_, ancestor := AncestorField(g.Field.Name)
+	return g.Field.Name == FieldParentID || g.Field.Name == FieldParent || ancestor
+}
+
+// Unavailable reports whether the grouping has a GroupUnavailable group: a part follows its
+// parent in another place only where the reader reads it.
+func (g GroupBy) Unavailable() bool {
+	_, ancestor := AncestorField(g.Field.Name)
+	return g.Field.Name == FieldParent || ancestor
+}
+
+// Listed reports whether the groups are a MULTI_SELECT field's options: an entry stands in the
+// group of each option it holds, and the groups need no page (Spec.AnswerOptions).
+func (g GroupBy) Listed() bool {
+	_, custom := CustomField(g.Field.Name)
+	shape := g.Field.Custom
+	return custom && shape.Defined && !shape.Ambiguous && shape.Listed
+}
+
+// Keyed reports whether the statement names each row's group (group_key) rather than the row's own
+// value: the paged groupings and the options of a MULTI_SELECT field.
+func (g GroupBy) Keyed() bool { return g.Paged() || g.Listed() }
+
+// CountsGroups reports whether an exact count counts each group: where each entry stands in one
+// group by a value of its own row. Grouped by labels, by goals, by several choices, by the parent
+// across places or by ancestor, the count answers the total alone.
+func (g GroupBy) CountsGroups() bool {
+	_, ancestor := AncestorField(g.Field.Name)
+	return !g.IsZero() && !g.Listed() && !ancestor &&
+		g.Field.Name != FieldLabels && g.Field.Name != FieldParent && g.Field.Name != FieldGoals
+}
+
+// Ancestor is the level a grouping by ancestor groups on, answered by the use case; a key no level
+// has is none, and every entry then stands without an ancestor on it.
+func (g GroupBy) Ancestor() (LevelRef, bool) {
+	if _, ancestor := AncestorField(g.Field.Name); !ancestor || len(g.Levels) != 1 {
+		return LevelRef{}, false
+	}
+	return g.Levels[0], true
 }
 
 // IsZero reports whether the query is ungrouped.
@@ -122,6 +202,12 @@ const (
 	// DefaultGroupSize and MaxGroupSize bound a board column, as the contract states them.
 	DefaultGroupSize = 50
 	MaxGroupSize     = 200
+	// MaxGroups bounds the groups of one response where they are pages (GroupBy.Paged): a
+	// collection of 400 000 entries holds up to 10^5 parents (data.md §8.3).
+	MaxGroups = 200
+	// MaxAncestors bounds the ancestors WithAncestors answers on one page; a smaller page answers
+	// more (query.ancestors_too_many).
+	MaxAncestors = 200
 )
 
 // ParseScope reads the anchor and refuses a query that names none or names two.
@@ -274,7 +360,18 @@ func ParseGroupBy(raw any, path string) (GroupBy, error) {
 		}
 		limit = GroupSize(int(number))
 	}
-	return GroupBy{Field: target, LimitPerGroup: limit}, nil
+	group := GroupBy{Field: target, LimitPerGroup: limit}
+	if raw, present := document["groups_cursor"]; present && raw != nil {
+		cursor, ok := raw.(string)
+		if !ok {
+			return GroupBy{}, fieldError(path+"/groups_cursor", "query.value_type_invalid", nil)
+		}
+		// A grouping without pages has nothing to continue, so the cursor is not kept.
+		if group.Paged() {
+			group.Cursor = cursor
+		}
+	}
+	return group, nil
 }
 
 // GroupSize clamps a column's size into the contract's range, for the reason the page size is

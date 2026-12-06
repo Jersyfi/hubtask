@@ -108,7 +108,7 @@ func hiddenCatalogue(t *testing.T) *usecase.Registry {
 			},
 		}.Descriptor(),
 		work.PreviewContainerStructure{
-			Set: work.SetContainerStructure{Writer: writer, Structure: resolver}, Shapes: itemRepo(),
+			Set: work.SetContainerStructure{Writer: writer, Structure: resolver}, Shapes: itemRepo(), Reader: authoriser,
 		}.Descriptor(),
 		work.CreateWorkItem{
 			Items: itemRepo(), Containers: containers, Profiles: profiles, Gate: gate,

@@ -26,16 +26,21 @@
   import { tick, untrack } from 'svelte';
 
   import { Button, Dialog, Icon, Kbd, ProductTile, SearchField, Sheet, Spinner, VisuallyHidden, type IconName } from '@hubtask/design-system/components';
-  import type { Container, SettingDefinition, WorkItem } from '@hubtask/sync-engine';
+  import type { Container, ModuleList, ModuleState, SettingDefinition, WorkItem } from '@hubtask/sync-engine';
 
   import { palette } from './palette.svelte.ts';
   import { commands } from './commands.svelte.ts';
   import { groupOf, indexOfKey, keyOf, rank, rowId, step, type Candidate, type Group, type Row } from './rows.ts';
   import { collectionOffers, containerOffers, goToIcon, goToOffers, placeTabOffers, placeOffers, type Offer, type Placed, type Reach, type Target } from './sources.ts';
   import { frameActionOffers, recentOffers, settingOffers } from './registry.ts';
+  import { partOffers } from './partoffers.ts';
+  import { toast } from '../frame/toasts.svelte.ts';
+  import { renderProblem } from '../problem.ts';
+  import { productCodes } from '../product/catalogue.ts';
   import { land } from './landing.ts';
   import { catalogueOffers, type Place } from '../settings/catalogue.ts';
   import { settingsCatalogue } from '../data/settingsCatalogue.svelte.ts';
+  import { levelRows } from '../data/levelrows.svelte.ts';
   import type { AccountAction } from '../navigation.ts';
   import CreateCollectionDialog from '../workspace/CreateCollectionDialog.svelte';
   import { capture } from '../capture/capture.svelte.ts';
@@ -60,11 +65,12 @@
   import { content, parse, structural } from '../data/searchquery.ts';
   import { compactLine } from '../search/queryline.ts';
   import { views } from '../data/views.svelte.ts';
-  import { BAR_KINDS, arrange, keyIn, kindsOn, markWords, pathOf as hitPath, personLine, requestOf, saysItsKind, scopesOf, tileOf, type Answer, type Hit, type Scope } from '../search/everything.ts';
+  import { BAR_KINDS, arrange, keyIn, kindsOn, markWords, wikiIn, wordKind, pathOf as hitPath, personLine, requestOf, saysItsKind, scopesOf, tileOf, type Answer, type Hit, type Scope } from '../search/everything.ts';
   import { workspace } from '../data/workspace.svelte.ts';
   import { viewport } from '../frame/viewport.svelte.ts';
   import { DRAWABLE } from '../entries/layouts.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
+  import { optionsAnywhere } from '../data/optionsanywhere.svelte.ts';
 
   interface Props {
     host: 'bar' | 'dialog';
@@ -114,6 +120,8 @@
     hasAnyPrivateHub: privateHubs.hasAny,
     hasSeveralPeople: workspace.workspace?.several_people === true,
     modulesOn: manifest.value?.modules_on,
+    optionsOn: levelRows.optionsOn,
+    optionsAnywhere: optionsAnywhere.on,
   });
 
   const pathOf = (container: Container) => ({ hubId: container.parent_id ?? undefined, collectionId: container.id });
@@ -210,20 +218,45 @@
     here.item && hereCollection?.type === 'COLLECTION' ? [{ container: hereCollection, hub: hereHub }] : [],
   );
 
+  /** Whether the reader's role on the hub they stand in holds `STRUCTURE`; `false` while unknown. */
+  const mayShapeHereHub = $derived(
+    hereHub !== undefined &&
+      holds(people.roleOf({ hubId: hereHub.id }, actor.account?.id, roleOrder()) ?? undefined, 'STRUCTURE').status === 'permitted',
+  );
+
   /** The frame's actions: capture, a collection in this hub, a hub. */
   const frameActs = $derived(
     frameActionOffers(
       {
         hubCreation: hubCreationHere(),
         hub: hereHub,
-        mayShapeHub:
-          hereHub !== undefined &&
-          holds(people.roleOf({ hubId: hereHub.id }, actor.account?.id, roleOrder()) ?? undefined, 'STRUCTURE').status === 'permitted',
+        mayShapeHub: mayShapeHereHub,
         isOnHubPage: here.hub !== undefined,
         mayCapture: mayCaptureHere(),
         mayAsk: actor.portals.length > 0,
       },
       t,
+    ),
+  );
+
+  // The hub's products and options, read only once something is typed by a person who may shape
+  // the hub: what the search's offer to add a part is drawn from (concept §7.8).
+  let hereHubModules = $state<readonly ModuleState[] | undefined>(undefined);
+  const partsHubId = $derived(isOpen && words !== '' && mayShapeHereHub ? hereHub?.id : undefined);
+  $effect(() => {
+    const hubId = partsHubId;
+    hereHubModules = undefined;
+    if (!hubId) return;
+    return untrack(() => modules.at(hubId, (next) => {
+      if (next.status === 'ready') hereHubModules = (next.data as ModuleList).modules;
+    }));
+  });
+  const partActs = $derived(
+    partOffers(
+      { hub: hereHub, mayShapeHub: mayShapeHereHub, states: hereHubModules, workspaceOn: manifest.value?.modules_on, mayOpenToOutsiders: holdsHere('MANAGE_MEMBERS') === true },
+      words,
+      t,
+      messages.locale,
     ),
   );
 
@@ -234,6 +267,14 @@
       t,
     ),
   );
+
+  // Workflows' options decide the administration rows an option brings (*Levels*), so the palette
+  // reads them while it is open, as the frame does while the administration is. Through a boolean:
+  // `reach` holds the options, and an effect that read it would read them again on each answer.
+  const isReadingOptions = $derived(isOpen && reach.isAdministrationReachable);
+  $effect(() => {
+    if (isReadingOptions) return untrack(() => levelRows.watchOptions());
+  });
 
   /**
    * Every catalogue setting at each level the reader reaches (configuration/ui.md A7), read only
@@ -265,6 +306,7 @@
     ...containerOffers(placed),
     // The common actions first: with nothing typed they are what the list opens with.
     ...frameActs,
+    ...partActs,
     ...commands.all.map((act) => ({
       kind: 'action' as const,
       id: act.id,
@@ -305,6 +347,7 @@
   // ------------------------------------------------------------------------------------------
 
   const kinds = $derived(kindsOn(BAR_KINDS, manifest.value?.modules_on as readonly string[] | undefined));
+  const wikiOn = $derived(wikiIn(manifest.value?.modules_on as readonly string[] | undefined));
   const scopes = $derived(scopesOf(answer.facets, kinds, hereHub !== undefined));
   const arranged = $derived(isCommandsOnly ? { best: [], more: [] } : arrange(answer.data, kinds, scope === 'ALL' || scope === 'HERE' ? undefined : scope));
   const foundByKey = $derived(new Map(answer.data.map((hit) => [`${hit.kind}:${hit.id}`, hit])));
@@ -354,7 +397,7 @@
   const total = $derived(scopes[0]?.count ?? 0);
   /** A phone draws *Filter* and *Show all* as a foot under the hits, as thumbs reach them (palette m 4). */
   const hasPhoneFoot = $derived(host === 'dialog' && viewport.isCompact && words !== '' && !isCommandsOnly && allRow !== undefined);
-  const scopeName = (each: Scope) => (each.id === 'HERE' ? t('app.palette.scope_here', { name: hereHub?.name ?? '' }) : t('app.palette.scope', { kind: each.id }));
+  const scopeName = (each: Scope) => (each.id === 'HERE' ? t('app.palette.scope_here', { name: hereHub?.name ?? '' }) : t('app.palette.scope', { kind: wordKind(each.id, wikiOn) }));
 
   // ------------------------------------------------------------------------------------------
   // Reads the answer needs, while it is open
@@ -486,6 +529,7 @@
         isCreating = true;
       });
     }
+    if (target.kind === 'add-part') return finish(() => void addPart(target));
     if (target.kind === 'setting') {
       return finish(() => {
         onnavigate(target.path);
@@ -495,6 +539,30 @@
     const container = containers.find(target.containerId);
     if (target.layout || target.add) commands.intend({ containerId: target.containerId, layout: target.layout, add: target.add });
     finish(() => onnavigate(container?.type === 'HUB' ? `/hubs/${target.containerId}` : `/collections/${target.containerId}`));
+  }
+
+  /**
+   * Adds the part the search offered: the product where the hub does not use it, each need, then
+   * the option - as *Settings → Products* adds them -; the message says where it now is.
+   */
+  async function addPart(target: Extract<Target, { kind: 'add-part' }>) {
+    const module = target.module as ModuleState['module'];
+    const product = t(productCodes(module).name);
+    const what = target.option ? t('app.palette.product_with', { product, part: t(`app.products.${module.toLowerCase()}.${target.option}`) }) : product;
+    const hubName = containers.find(target.hubId)?.name ?? '';
+    try {
+      if (target.switchOn) await modules.switch(module, 'ON', target.hubId);
+      for (const need of target.needs) {
+        const [owner, key] = need.split('.');
+        if (key) await modules.setOption(owner!.toUpperCase() as ModuleState['module'], key, { value: 'ON', hub_id: target.hubId });
+        else await modules.switch(need as ModuleState['module'], 'ON', target.hubId);
+      }
+      if (target.option) await modules.setOption(module, target.option, { value: 'ON', hub_id: target.hubId });
+    } catch (error) {
+      toast.show({ text: `${t('app.products.add.refused', { product: what })} ${renderProblem(error as never, messages).message}`, tone: 'danger' });
+      return;
+    }
+    toast.show({ text: t('app.products.add.done', { product: what, hub: hubName }), tone: 'success' });
   }
 
   function pick(row: Row | undefined) {
@@ -599,6 +667,7 @@
     if (row.kind === 'recent') return 'clock';
     if (row.id === 'frame:capture') return 'plus';
     if (row.id.startsWith('goto:')) return goToIcon(row.id) as IconName;
+    if (row.id.startsWith('add-part:')) return 'plus';
     return 'zap';
   }
 
@@ -647,7 +716,7 @@
   function contextOf(hit: Hit): string {
     const place = hit.collection_id ? containers.find(hit.collection_id)?.name : hit.hub_id ? containers.find(hit.hub_id)?.name : undefined;
     const state = hit.state ? t('app.search.state', { state: hit.state }) : undefined;
-    return [saysItsKind(hit.kind) ? t('app.search.kind_one', { kind: hit.kind }) : undefined, place, state].filter(Boolean).join(' · ');
+    return [saysItsKind(hit.kind) ? t('app.search.kind_one', { kind: wordKind(hit.kind, wikiOn) }) : undefined, place, state].filter(Boolean).join(' · ');
   }
 </script>
 
@@ -705,7 +774,7 @@
 {#snippet found(row: Row)}
   {@const hit = row.kind === 'jump' ? answer.data.find((each) => each.id === row.id) : foundByKey.get(row.id)}
   {#if hit}
-    {@const tile = tileOf(hit)}
+    {@const tile = tileOf(hit, wikiOn)}
     {@const key = keyOf(row)}
     <button
       type="button"
@@ -729,7 +798,7 @@
         {#each markWords(hit.title, words) as piece, index (index)}{#if piece.isFound}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}
       </span>
       <span class="context">{contextOf(hit)}</span>
-      <VisuallyHidden>{t('app.search.kind_one', { kind: hit.kind })}</VisuallyHidden>
+      <VisuallyHidden>{t('app.search.kind_one', { kind: wordKind(hit.kind, wikiOn) })}</VisuallyHidden>
       {#if rows[active] !== undefined && keyOf(rows[active]!) === key}<span class="key" aria-hidden="true"><Kbd size="sm">↵</Kbd></span>{/if}
     </button>
   {/if}
@@ -827,7 +896,7 @@
           onclick={() => pick(allRow)}
         >
           <Icon name="search" />
-          <span class="title">{words === '' ? t('app.searchmenu.open') : t('app.palette.all_hits', { count: String(total) })}</span>
+          <span class="title">{words === '' ? t('app.searchmenu.open') : t('app.palette.all_hits', { count: total })}</span>
           <span class="key" aria-hidden="true"><Kbd size="sm">{words === '' ? '↵' : '⌘↵'}</Kbd></span>
           <VisuallyHidden><span id={enterHintId}>{t('app.palette.enter_hint')}</span></VisuallyHidden>
         </button>
@@ -892,7 +961,7 @@
       {#if hasPhoneFoot && allRow}
         <div class="phone-foot">
           {#if scopes.length > 1}<Button tone="secondary" icon="funnel" onclick={() => (isFilterOpen = true)}>{t('app.palette.filter')}</Button>{/if}
-          <Button tone="primary" onclick={() => pick(allRow)}>{t('app.palette.all_hits', { count: String(total) })}</Button>
+          <Button tone="primary" onclick={() => pick(allRow)}>{t('app.palette.all_hits', { count: total })}</Button>
         </div>
       {/if}
     </form>
@@ -900,7 +969,7 @@
       title={t('app.palette.filter')}
       closeLabel={t('app.palette.close')}
       bind:isOpen={isFilterOpen}
-      items={scopes.map((each) => ({ id: each.id, label: each.count !== undefined ? t('app.palette.scope_counted', { scope: scopeName(each), count: `${each.count}${each.more ? '+' : ''}` }) : scopeName(each), icon: scope === each.id ? 'check' : undefined }))}
+      items={scopes.map((each) => ({ id: each.id, label: each.count !== undefined ? t('app.palette.scope_counted', { scope: scopeName(each), count: `${each.count}${each.more ? '+' : ''}` }) : scopeName(each), kind: 'radio' as const, checked: scope === each.id }))}
       onselect={(id) => (scope = id as Scope['id'])}
     />
   </Dialog>

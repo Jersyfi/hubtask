@@ -14,8 +14,6 @@ const PHONE = '@media (pointer: coarse), (width < ';
 const TALL = 'min-block-size: var(--layout-target);';
 
 const CASES: readonly [string, string][] = [
-  ['./pages/PageStarts.svelte', 'button.link {'],
-  ['../views/PagesView.svelte', '.which button {'],
   ['../../../../packages/design-system/src/TrustLine.svelte', '.verify {'],
   ['./workspace/PlacePeople.svelte', '.members {'],
   ['../views/PlanView.svelte', '.what a {'],
@@ -66,5 +64,7 @@ test('the whiteboard\'s plus presses a circle of layout.target under the edge ha
 });
 
 test('a description\'s task box keeps its whole press inside a folded section and its item at a phone\'s width (N20)', () => {
-  assert.match(read('./entries/RichText.svelte'), /@media \(pointer: coarse\), \(width < \d+px\) \{\s*\/\*[^*]*\*\/\s*\.rich :global\(\.page-body ul\[data-type='taskList'\]\) \{ padding-inline-start: var\(--sp-200\); \}\s*\/\*[^*]*\*\/\s*\.rich :global\(\.page-body ul\[data-type='taskList'\] li\) \{ padding-block: max\(0%, calc\(\(var\(--layout-target\) - 1lh\) \/ 2\)\); \}\s*\.rich :global\(\.page-body ul\[data-type='taskList'\] li > label\) \{ position: relative; z-index: var\(--z-raised\); \}/u);
+  // The task list's own sheet holds the press for a description and a page alike.
+  assert.match(read('./pages/task-list.css'), /@media \(pointer: coarse\), \(width < \d+px\) \{\s*\/\*[^*]*\*\/\s*\.page-body ul\[data-type='taskList'\] \{ padding-inline-start: var\(--sp-200\); \}\s*\.page-body ul\[data-type='taskList'\] li \{ padding-block: max\(0%, calc\(\(var\(--layout-target\) - 1lh\) \/ 2\)\); \}\s*\.page-body ul\[data-type='taskList'\] > li > label \{ z-index: var\(--z-raised\); \}/u);
+  assert.match(read('./entries/RichText.svelte'), /import '\.\.\/pages\/task-list\.css';/u);
 });

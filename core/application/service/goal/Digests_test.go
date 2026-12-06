@@ -11,9 +11,11 @@ import (
 	"testing"
 	"time"
 
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/goal"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/notification"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/port/mail"
@@ -179,6 +181,7 @@ func TestADigestIsSetForADashboardTheSubscriberSees(t *testing.T) {
 // travel, and waits until it is owed.
 func TestADigestMailsTheSubscribersOwnTotals(t *testing.T) {
 	s, store, _, _ := newSteward(t)
+	s.Products = &insightAt{}
 	board := ok(t, CreateDashboard{s}.Descriptor(), admin, usecase.Input{"name": "Team", "sharing": "SCOPE", "widgets": digestWidgets()})
 	set := ok(t, SetDashboardDigest{s}.Descriptor(), ben, usecase.Input{"dashboard_id": board.String("id"), "cadence": "DAILY", "hour": 7})
 	var id shared.ID
@@ -285,5 +288,68 @@ func TestADigestTableIsANeutralCsv(t *testing.T) {
 	}
 	if got, want := string(files[0].Content), "group,period,value\r\n'=HYPERLINK(1),,-2.5\r\nDone,,3\r\n"; got != want {
 		t.Errorf("csv = %q, want %q", got, want)
+	}
+}
+
+// insightAt answers Insight off at the hubs it names and on elsewhere, every other product off,
+// recording by whom it was asked.
+type insightAt struct {
+	off    map[shared.ID]bool
+	asked  []shared.ID
+	actors []appshared.ActorContext
+}
+
+func (i *insightAt) RequireOption(_ context.Context, actor appshared.ActorContext, hub, _ shared.ID, ref module.OptionRef) error {
+	if ref != (module.OptionRef{Module: module.Insight}) {
+		return module.Set{}.Require(ref.Module)
+	}
+	i.asked, i.actors = append(i.asked, hub), append(i.actors, actor)
+	if i.off[hub] {
+		return module.Set{}.Require(module.Insight)
+	}
+	return nil
+}
+
+// A dashboard is Insight's (application.md §3.4): where Insight is off at the dashboard's place no
+// digest is mailed, asked as the system, and the schedule runs on, so the mail comes again once
+// Insight is back; without the port none is mailed.
+func TestADigestIsNotMailedWhereInsightIsOff(t *testing.T) {
+	s, store, _, _ := newSteward(t)
+	products := &insightAt{off: map[shared.ID]bool{hubA: true}}
+	s.Products = products
+	board := ok(t, CreateDashboard{s}.Descriptor(), ana, usecase.Input{"name": "Hub", "hub_id": hubA.String(), "widgets": digestWidgets()})
+	set := ok(t, SetDashboardDigest{s}.Descriptor(), ana, usecase.Input{"dashboard_id": board.String("id"), "cadence": "DAILY", "hour": 7})
+	var id shared.ID
+	for k := range store.digests {
+		id = k
+	}
+	box := &outbox{}
+	runner := DashboardDigests{
+		Steward: s, Accounts: people{ana: {ID: ana, Email: "ana@example.com", DisplayName: "Ana", Status: identity.AccountActive}},
+		Addresses: address{}, Mail: box, Renderer: echo{}, Background: inline{}, FallbackLocale: "en",
+	}
+	runner.Steward.Clock = later{set["next_at"].(time.Time)}
+	products.asked, products.actors = nil, nil
+	next, err := runner.RunScheduled(context.Background(), tenantID, id)
+	if err != nil || len(box.sent) != 0 {
+		t.Fatalf("with Insight off at the hub the digest was mailed: %v %v", box.sent, err)
+	}
+	if !next.After(set["next_at"].(time.Time)) {
+		t.Errorf("the schedule stopped at %v", next)
+	}
+	if len(products.asked) == 0 || products.asked[0] != hubA || products.actors[0].Kind != appshared.ActorSystem ||
+		products.actors[0].TenantID != tenantID {
+		t.Errorf("Insight asked at %v as %v, want at the hub as the system", products.asked, products.actors)
+	}
+
+	products.off = nil
+	runner.Steward.Clock = later{next}
+	if _, err := runner.RunScheduled(context.Background(), tenantID, id); err != nil || len(box.sent) != 1 {
+		t.Fatalf("with Insight on again %d digests were mailed: %v", len(box.sent), err)
+	}
+	runner.Steward.Products = nil
+	runner.Steward.Clock = later{store.digests[id].NextAt}
+	if _, err := runner.RunScheduled(context.Background(), tenantID, id); err != nil || len(box.sent) != 1 {
+		t.Fatalf("without the port a digest was mailed: %v %v", box.sent, err)
 	}
 }

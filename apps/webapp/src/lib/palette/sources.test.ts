@@ -196,7 +196,7 @@ test('the account\'s verbs are rows that perform them', () => {
 // user-experience.md §5.3: every product that is on contributes a source of its own, found by its
 // synonyms too; a product that is off contributes none.
 test('every product that is on is a place of the palette, found by its synonyms', () => {
-  const on = ['PLANNING', 'KNOWLEDGE', 'POSTS', 'WHITEBOARD', 'SERVICE_DESK', 'ASSETS', 'TIME', 'GOALS', 'AGENTS'];
+  const on = ['PLANNING', 'KNOWLEDGE', 'POSTS', 'WHITEBOARD', 'SERVICE_DESK', 'ASSETS', 'TIME', 'GOALS', 'INSIGHT', 'AGENTS'];
   const offers = placeOffers({ ...MEMBER_REACH, modulesOn: on }, t);
   for (const row of PRODUCTS) {
     const offer = offers.find((each) => each.target.kind === 'route' && each.target.path === row.path);
@@ -243,7 +243,7 @@ test('a collection named in the palette offers its views as Go to, by what its h
 // §6.11: before anything is typed, *Schnell* goes to Today, the inbox, what waits for one's yes
 // and each product switched on, by the routes the column uses.
 test('the quick go-tos are Today, the inbox, the approvals and the products on', () => {
-  const offers = goToOffers({ ...MEMBER_REACH, modulesOn: ['SERVICE_DESK', 'KNOWLEDGE', 'GOALS'] }, t);
+  const offers = goToOffers({ ...MEMBER_REACH, modulesOn: ['WORKFLOWS', 'SERVICE_DESK', 'KNOWLEDGE', 'GOALS'], optionsAnywhere: ['workflows.approvals'] }, t);
   assert.deepEqual(ids(offers), ['goto:workspace', 'goto:jumble', 'goto:approvals', 'goto:product:pages', 'goto:product:desk', 'goto:product:goals']);
   assert.ok(offers.every((offer) => offer.kind === 'action'));
   assert.deepEqual(offers.map((offer) => (offer.target.kind === 'route' ? offer.target.path : '')), ['/', '/jumble', '/approvals', '/pages', '/desk', '/goals']);

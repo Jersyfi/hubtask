@@ -102,9 +102,9 @@ type RequesterHistory interface {
 	ContactsSince(ctx context.Context, address string, since time.Time) (int, error)
 }
 
-// allowed resolves the workspace's switch inside the caller's transaction; without a settings
-// store it is off.
-func (f PublicForms) allowed(ctx context.Context, tenant shared.ID) (setting.Resolution, error) {
+// allowed resolves the switch inside the caller's transaction at the workspace, or at a hub where
+// one is named, which only narrows what the workspace allows; without a settings store it is off.
+func (f PublicForms) allowed(ctx context.Context, tenant, hubID shared.ID) (setting.Resolution, error) {
 	definition := domain.PublicFormsDefinition()
 	if f.Settings == nil {
 		return setting.Resolve(definition), nil
@@ -113,12 +113,15 @@ func (f PublicForms) allowed(ctx context.Context, tenant shared.ID) (setting.Res
 	if err != nil {
 		return setting.Resolution{}, err
 	}
-	workspace := settingrepo.Place{Level: setting.LevelWorkspace, ScopeID: tenant}
-	stored, err := f.Settings.At(ctx, []settingrepo.Place{workspace}, publicFormsPrefix)
+	walk := []settingrepo.Place{{Level: setting.LevelWorkspace, ScopeID: tenant}}
+	if !hubID.IsZero() {
+		walk = append(walk, settingrepo.Place{Level: setting.LevelHub, ScopeID: hubID})
+	}
+	stored, err := f.Settings.At(ctx, walk, publicFormsPrefix)
 	if err != nil {
 		return setting.Resolution{}, err
 	}
-	layers := append([]setting.Layer{instance, plan}, settingrepo.LayersOf([]settingrepo.Place{workspace}, stored)...)
+	layers := append([]setting.Layer{instance, plan}, settingrepo.LayersOf(walk, stored)...)
 	return setting.Resolve(definition, layers...), nil
 }
 
@@ -144,7 +147,8 @@ type ReadPublicFormsPolicy struct{ Forms PublicForms }
 // Descriptor is the catalogue entry.
 func (h ReadPublicFormsPolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReadPublicFormsPolicyName, Permission: service.PermissionManageMembers,
+		Name:              ReadPublicFormsPolicyName,
+		JudgedAtWorkspace: "the workspace's policy.", Permission: service.PermissionManageMembers,
 		Summary: "Answers whether the workspace lets a collection take requests through a public " +
 			"form without signing in, the level that decided it and the level that locked it.",
 		SideEffects: "None. Reads only.",
@@ -157,7 +161,7 @@ func (h ReadPublicFormsPolicy) Descriptor() usecase.Descriptor {
 			var r setting.Resolution
 			err := h.Forms.Portal.Desk.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 				var err error
-				r, err = h.Forms.allowed(ctx, actor.TenantID)
+				r, err = h.Forms.allowed(ctx, actor.TenantID, "")
 				return err
 			})
 			if err != nil {
@@ -201,7 +205,7 @@ func (h SetPublicFormsPolicy) Execute(ctx context.Context, actor appshared.Actor
 		if err := h.Forms.Settings.Put(ctx, desk.IDs.NewID(), place, domain.PublicFormsKey, entry, now); err != nil {
 			return err
 		}
-		if r, err = h.Forms.allowed(ctx, actor.TenantID); err != nil {
+		if r, err = h.Forms.allowed(ctx, actor.TenantID, ""); err != nil {
 			return err
 		}
 		return desk.record(ctx, actor, PublicFormsPolicySetAction, publicFormsPolicyTarget, actor.TenantID, now,
@@ -213,7 +217,8 @@ func (h SetPublicFormsPolicy) Execute(ctx context.Context, actor appshared.Actor
 // Descriptor is the catalogue entry.
 func (h SetPublicFormsPolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: SetPublicFormsPolicyName, Permission: service.PermissionManageMembers,
+		Name:              SetPublicFormsPolicyName,
+		JudgedAtWorkspace: "the workspace's policy.", Permission: service.PermissionManageMembers,
 		Summary: "Switches whether a collection of the workspace may take requests through a public " +
 			"form without signing in. Off by default; the installation or the plan may lock it. " +
 			"Switched off, every public form stops answering until it is switched on again.",
@@ -294,7 +299,7 @@ func (h CreatePublicForm) Execute(ctx context.Context, actor appshared.ActorCont
 	now := desk.Clock.Now()
 	var form domain.PublicForm
 	err = desk.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		r, err := h.Forms.allowed(ctx, actor.TenantID)
+		r, err := h.Forms.allowed(ctx, actor.TenantID, collection.ParentID)
 		if err != nil {
 			return err
 		}
@@ -326,6 +331,7 @@ func PublicFormOutput(form domain.PublicForm) usecase.Output {
 func (h CreatePublicForm) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: CreatePublicFormName, Permission: service.PermissionManageMembers,
+		Option: module.PublicForms,
 		Summary: "Makes a collection's public form and answers its token, once: whoever holds the " +
 			"link raises a request of a type whose form opens the PUBLIC channel, without signing " +
 			"in. A new link replaces the collection's previous one. Only where the workspace allows " +
@@ -382,6 +388,7 @@ func (h ReadPublicForm) Execute(ctx context.Context, actor appshared.ActorContex
 func (h ReadPublicForm) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ReadPublicFormName, Permission: service.PermissionManageMembers,
+		Option:      module.PublicForms,
 		Summary:     "Answers a collection's public form - who made it and when, never its token - or that it has none.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  deskRead, ReadOnly: true,
@@ -430,6 +437,7 @@ func (h DeletePublicForm) Execute(ctx context.Context, actor appshared.ActorCont
 func (h DeletePublicForm) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: DeletePublicFormName, Permission: service.PermissionManageMembers,
+		Option:      module.PublicForms,
 		Summary:     "Takes a collection's public form away; its link answers nothing from then on.",
 		SideEffects: "Removes the link and writes an audit entry.",
 		TokenScope:  deskWrite,
@@ -473,19 +481,19 @@ func (f PublicForms) open(ctx context.Context, token integration.FormLinkToken, 
 		if err != nil {
 			return err
 		}
-		r, err := f.allowed(ctx, token.TenantID())
-		if err != nil {
-			return err
-		}
-		if !domain.PublicFormsOf(r) {
-			return linkGone()
-		}
 		collection, err := f.Portal.Containers.Find(ctx, link.CollectionID)
 		if err != nil {
 			return err
 		}
 		if collection.Type != workdomain.ContainerCollection || collection.DeletedAt != nil ||
 			collection.ArchivedAt != nil || collection.ParentArchivedAt != nil {
+			return linkGone()
+		}
+		r, err := f.allowed(ctx, token.TenantID(), collection.ParentID)
+		if err != nil {
+			return err
+		}
+		if !domain.PublicFormsOf(r) {
 			return linkGone()
 		}
 		account, err := f.Accounts.Find(ctx, link.CreatedBy)

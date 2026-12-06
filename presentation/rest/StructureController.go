@@ -11,6 +11,11 @@ import (
 	"github.com/Jersyfi/hubtask/presentation/openapi"
 )
 
+// boardPlacementResponse maps a structure write whose boards' new level a job places: the job.
+func boardPlacementResponse(out usecase.Output) openapi.JobRef {
+	return openapi.JobRef{JobId: uuidValue(out.String("job_id")), Status: openapi.JobStatusQUEUED}
+}
+
 // containerStructureResponse maps a container after a structure change, with what a lock kept and the levels clipped.
 func containerStructureResponse(out usecase.Output) openapi.Container {
 	answer := containerResponse(out)

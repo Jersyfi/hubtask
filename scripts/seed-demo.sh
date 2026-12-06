@@ -30,7 +30,10 @@
 #
 # Environment:
 #   HUBTASK_ADMIN_TOKEN     a personal access token carrying `admin:tenants`, as
-#                           `scripts/dev-workspace.sh --bootstrap` prints it.
+#                           `scripts/dev-workspace.sh --bootstrap` prints it. Without it the
+#                           operator owner@example.org of the workspace 'demo' - as `make dev`
+#                           sets them up - signs in with HUBTASK_DEMO_PASSWORD and mints one for a
+#                           day behind a step-up.
 #   HUBTASK_HUBCTL          optional: a hubctl binary to run instead of building one with go.
 #   HUBTASK_DEMO_PASSWORD   every demo person's password, at least twelve characters. Sign in as
 #                           owner@<slug>.example.org, or as lukas.brandt@, amelia.hughes@,
@@ -45,6 +48,8 @@ API="${HUBTASK_API:-http://localhost:8080}"
 SLUG="demo"
 NAME=""
 EMPTY=false
+CONTENT="showcase"
+LADDERS=false
 
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -52,14 +57,16 @@ while [ $# -gt 0 ]; do
 		--slug) SLUG="$2"; shift 2 ;;
 		--name) NAME="$2"; shift 2 ;;
 		--empty) EMPTY=true; shift ;;
-		-h|--help) sed -n '5,37p' "$0"; exit 0 ;;
+		--content) CONTENT="$2"; shift 2 ;;
+		--ladders) LADDERS=true; shift ;;
+		-h|--help) sed -n '5,51p' "$0"; exit 0 ;;
 		*) echo "unknown argument: $1" >&2; exit 2 ;;
 	esac
 done
 
 die() { printf '%s\n' "$*" >&2; exit 1; }
 
-[ -n "${HUBTASK_ADMIN_TOKEN:-}" ] || die "HUBTASK_ADMIN_TOKEN is not set - run scripts/dev-workspace.sh --bootstrap first on a fresh installation"
+case "$CONTENT" in showcase|scrum|scaled|portfolio|classic) ;; *) die "--content is one of showcase, scrum, scaled, portfolio, classic" ;; esac
 PASSWORD="${HUBTASK_DEMO_PASSWORD:-}"
 [ -n "$PASSWORD" ] || die "HUBTASK_DEMO_PASSWORD is not set"
 [ "${#PASSWORD}" -ge 12 ] || die "the password is shorter than the twelve characters the server demands"
@@ -67,13 +74,25 @@ command -v python3 >/dev/null || die "python3 is needed"
 command -v go >/dev/null || [ -x "${HUBTASK_HUBCTL:-}" ] || die "go is needed to build hubctl (or HUBTASK_HUBCTL naming a hubctl binary)"
 # The server refuses a password holding the workspace's own words (auth.password_rule.context_words),
 # and it learns that only after the workspace was provisioned - so the slug is caught here.
-case "$(printf '%s' "$PASSWORD" | tr '[:upper:]' '[:lower:]')" in
-	*"$SLUG"*) die "the password contains the workspace's name '$SLUG', which the server refuses" ;;
-esac
+if [ "$LADDERS" = true ]; then SLUGS="scrum scaled portfolio classic empty"; else SLUGS="$SLUG"; fi
+for slug in $SLUGS; do
+	case "$(printf '%s' "$PASSWORD" | tr '[:upper:]' '[:lower:]')" in
+		*"$slug"*) die "the password contains the workspace's name '$slug', which the server refuses" ;;
+	esac
+done
 
-if [ -z "$NAME" ]; then
-	if [ "$EMPTY" = true ]; then NAME="Leerer Arbeitsbereich"; else NAME="Nordlicht GmbH (Demo)"; fi
-fi
+# name is a content set's workspace name, unless --name gave one.
+name() {
+	if [ -n "$NAME" ]; then printf '%s' "$NAME"; return; fi
+	case "$1" in
+		empty) printf 'Leerer Arbeitsbereich' ;;
+		scrum) printf 'Fjord Apps (Scrum)' ;;
+		scaled) printf 'Hanse Logistik (skaliert agil)' ;;
+		portfolio) printf 'Stadtwerke Elbtal (Portfolio)' ;;
+		classic) printf 'Gemeinde Weserhafen (klassisches Projekt)' ;;
+		*) printf 'Nordlicht GmbH (Demo)' ;;
+	esac
+}
 
 HUBCTL="${HUBTASK_HUBCTL:-}"
 if [ -z "$HUBCTL" ]; then
@@ -83,5 +102,21 @@ if [ -z "$HUBCTL" ]; then
 	go build -o "$HUBCTL" ./cmd/hubctl
 fi
 
-SEED_API="$API" SEED_SLUG="$SLUG" SEED_NAME="$NAME" SEED_EMPTY="$EMPTY" SEED_PASSWORD="$PASSWORD" \
-	SEED_ADMIN_TOKEN="$HUBTASK_ADMIN_TOKEN" SEED_HUBCTL="$HUBCTL" python3 -I scripts/seed-demo.py
+# seed makes one workspace: its slug, whether it stays empty, and its content set.
+seed() {
+	local key="$CONTENT"
+	if [ "$2" = true ]; then key=empty; elif [ "$LADDERS" = true ]; then key="$1"; fi
+	SEED_API="$API" SEED_SLUG="$1" SEED_NAME="$(name "$key")" SEED_EMPTY="$2" SEED_CONTENT="$3" SEED_PASSWORD="$PASSWORD" \
+		SEED_ADMIN_TOKEN="${HUBTASK_ADMIN_TOKEN:-}" SEED_HUBCTL="$HUBCTL" python3 -I scripts/seed-demo.py
+}
+
+if [ "$LADDERS" = false ]; then
+	seed "$SLUG" "$EMPTY" "$CONTENT"
+	exit
+fi
+failed=""
+for slug in scrum scaled portfolio classic; do
+	seed "$slug" false "$slug" || failed="$failed $slug"
+done
+seed empty true showcase || failed="$failed empty"
+[ -z "$failed" ] || die "refused in part:$failed - see the output above"

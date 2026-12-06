@@ -27,11 +27,13 @@
     Button,
     Checkbox,
     EmptyState,
+    FilterChips,
     Icon,
     Kbd,
     PageHeader,
     ProductTile,
     QueryLine,
+    SegmentedControl,
     Skeleton,
     Stack,
     TaskRow,
@@ -59,6 +61,8 @@
     scopesOf,
     sinceOf,
     tileOf,
+    wikiIn,
+    wordKind,
     wordsForUnknownKeys,
     type Answer,
     type Hit,
@@ -518,6 +522,8 @@
   $effect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !selection.isOn) return;
+      // An overlay that took the key - a select's open list - marks it; one press closes one layer.
+      if (event.defaultPrevented) return;
       if (document.querySelector('dialog[open], [role="dialog"], [role="menu"]')) return;
       selection.stop();
     };
@@ -552,6 +558,7 @@
 
   /** The kinds this installation answers, by its modules (P-17). */
   const kinds = $derived(kindsOn(PAGE_KINDS, manifest.value?.modules_on as readonly string[] | undefined));
+  const wikiOn = $derived(wikiIn(manifest.value?.modules_on as readonly string[] | undefined));
   /** The facet chosen; unchosen, a line of words shows every kind and a narrowing alone entries. */
   let chosenKind = $state<'ALL' | Kind | undefined>(undefined);
   const shownKind = $derived<'ALL' | Kind>(chosenKind ?? (hasWords || line.trim() === '' ? 'ALL' : 'ENTRY'));
@@ -777,14 +784,15 @@
     <EmptyState kind="unused" title={t('app.search.start')} icon="search" />
   {:else}
     {#if viewport.isCompact}
-      <!-- The phone's kinds as a strip of chips with counts (search m); the rest in the line's sheet. -->
-      <div class="strip" role="group" aria-label={t('app.search.facet_kind')}>
-        {#each scopes as scope (scope.id)}
-          <button type="button" class="chip" aria-pressed={shownKind === scope.id} data-facet={scope.id} onclick={() => { chosenKind = scope.id as 'ALL' | Kind; chosenHub = undefined; chosenAuthor = undefined; }}>
-            {t('app.palette.scope', { kind: scope.id })} {scope.count}{scope.more ? '+' : ''}
-          </button>
-        {/each}
-      </div>
+      <!-- The phone's kinds as a row of chips with counts (search m); the rest in the line's sheet. -->
+      <FilterChips
+        label={t('app.search.facet_kind')}
+        size="sm"
+        isOneLine
+        chips={scopes.map((scope) => ({ id: scope.id, label: `${t('app.palette.scope', { kind: wordKind(scope.id, wikiOn) })} ${scope.count}${scope.more ? '+' : ''}` }))}
+        selected={[shownKind]}
+        onchange={([id]) => { chosenKind = id as 'ALL' | Kind; chosenHub = undefined; chosenAuthor = undefined; }}
+      />
     {/if}
     <div class="body" data-compact={viewport.isCompact ? '' : undefined}>
       <!-- Facets with counts (§6.11, scene search 3): the kind from the server, the hub and the
@@ -798,10 +806,10 @@
               {#if scope.id === 'ALL'}
                 <Icon name="search" size="sm" />
               {:else}
-                {@const tile = tileOf({ kind: scope.id as Kind, state: null, on: null })}
+                {@const tile = tileOf({ kind: scope.id as Kind, state: null, on: null }, wikiOn)}
                 <ProductTile icon={tile.icon as IconName} product={tile.product} color={tile.color} size="sm" />
               {/if}
-              <span class="name">{t('app.palette.scope', { kind: scope.id })}</span><span class="n">{scope.count}{scope.more ? '+' : ''}</span>
+              <span class="name">{t('app.palette.scope', { kind: wordKind(scope.id, wikiOn) })}</span><span class="n">{scope.count}{scope.more ? '+' : ''}</span>
             </button>
           {/each}
         </section>
@@ -842,11 +850,9 @@
           <!-- A phone says the count once, beside its filters' sheet. -->
           {#if !viewport.isCompact}<p class="count"><b>{t('app.search.count', { count: shownCount })}</b> <span>{t('app.search.count_where')}</span></p>{/if}
           <div class="tools">
-            <div class="orders" role="group" aria-label={t('app.search.order')}>
-              {#each ['RELEVANCE', 'UPDATED', 'CREATED'] as const as each (each)}
-                <button type="button" aria-pressed={order === each} onclick={() => (order = each)}>{t('app.search.order_value', { order: each })}</button>
-              {/each}
-            </div>
+            <SegmentedControl label={t('app.search.order')} size="sm" idAttribute="order"
+              segments={(['RELEVANCE', 'UPDATED', 'CREATED'] as const).map((each) => ({ id: each, label: t('app.search.order_value', { order: each }) }))}
+              selected={order} onselect={(id) => (order = id as Order)} />
             <Button size="sm" tone="secondary" icon="star" onclick={() => void saveAsView()} isBusy={saving}>{t('app.search.save_view')}</Button>
             {#if shareable !== '' && canCopy(navigator.clipboard)}
               <Button size="sm" tone="subtle" icon="link" onclick={() => void copyLink()}>{t(copied ? 'app.search.link_copied' : 'app.search.copy_link')}</Button>
@@ -990,26 +996,6 @@
 
   .body[data-compact] .facets { display: none; }
 
-  .strip { display: flex; gap: var(--sp-100); overflow-x: auto; scrollbar-width: none; }
-
-  .chip {
-    flex: none;
-    min-block-size: var(--density-control-sm-min);
-    padding-inline: var(--sp-150);
-    border: var(--bw-hairline) solid var(--border-default);
-    border-radius: var(--r-full);
-    background: var(--bg-surface);
-    color: var(--text-primary);
-    font: inherit;
-    font-size: var(--fs-075);
-    cursor: pointer;
-  }
-
-  /* One chosen chip (T-2): the subtle tint every chip takes, never the primary's fill. */
-  .chip[aria-pressed='true'] { border-color: var(--accent-primary); background: var(--accent-primary-subtle); color: var(--text-brand); }
-
-  .chip:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
-
   .facets { display: flex; flex-direction: column; gap: var(--sp-300); }
 
   .facets section { display: flex; flex-direction: column; gap: var(--sp-025); }
@@ -1037,7 +1023,7 @@
 
   .facet[aria-pressed='true'] { background: var(--bg-surface-pressed); font-weight: var(--fw-semibold); }
 
-  .facet:focus-visible, .orders button:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+  .facet:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
 
   .n { color: var(--text-subtle); font-variant-numeric: tabular-nums; }
 
@@ -1051,12 +1037,6 @@
 
   .tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); }
 
-  .orders { display: inline-flex; padding: var(--sp-025); border-radius: var(--r-md); background: var(--bg-recess); }
-
-  .orders button { padding: var(--sp-050) var(--sp-150); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-secondary); font: inherit; font-size: var(--fs-075); cursor: pointer; }
-
-  .orders button[aria-pressed='true'] { background: var(--bg-surface); color: var(--text-primary); font-weight: var(--fw-semibold); }
-
   .list { border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-lg); background: var(--bg-surface); overflow: hidden; }
 
   /* As a list's row lays out its pick (`EntryList`): the row takes the rest of the line. */
@@ -1069,13 +1049,4 @@
   .hit[data-compact] { align-items: start; }
 
   .hit[data-compact] .pick { min-block-size: calc(var(--density-control-md-min) + 2 * var(--density-row-block)); }
-
-  /* A thumb's target (§7): where the pointer is coarse or the window a phone's, the control's press
-     reaches layout.target beyond its drawn box (P-2). */
-  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
-  @media (pointer: coarse), (width < 600px) {
-    .chip { position: relative; }
-    .chip::after { content: ''; position: absolute; inset-block: min(0%, calc((100% - var(--layout-target)) / 2)); inset-inline: min(0%, calc((100% - var(--layout-target)) / 2)); }
-    .orders button { min-block-size: var(--layout-target); }
-  }
 </style>

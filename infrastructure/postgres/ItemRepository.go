@@ -316,7 +316,8 @@ func (r ItemRepository) ShapesIn(
 		}
 		slices.Sort(holds)
 		shapes = append(shapes, repository.EntryShape{
-			ID: id, CollectionID: collectionID, Type: work.ItemType(row.Type), Path: row.Path, Holds: holds,
+			ID: id, CollectionID: collectionID, Type: work.ItemType(row.Type), Level: row.Level,
+			Path: row.Path, Holds: holds,
 		})
 	}
 	return shapes, nil
@@ -602,6 +603,118 @@ func (r ItemRepository) SetOrderKey(ctx context.Context, item work.WorkItem, exp
 			WithCause(fmt.Errorf("writing the rank of %s: %w", item.ID, err))
 	}
 	return versionConflictIfUntouched(affected, item.ID, expectedVersion)
+}
+
+var _ repository.ItemLevels = ItemRepository{}
+
+// SetLevel writes an entry's level alone, a system level as NULL (data.md §4.2).
+func (r ItemRepository) SetLevel(ctx context.Context, item work.WorkItem, expectedVersion int) error {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return err
+	}
+	id, err := uuidOf(item.ID)
+	if err != nil {
+		return err
+	}
+	bucket, err := optionalUUID(item.BucketID)
+	if err != nil {
+		return err
+	}
+	affected, err := queries.SetWorkItemLevel(ctx, sqlc.SetWorkItemLevelParams{
+		Level:     optionalText(work.StoredLevel(item.Level)),
+		BucketID:  bucket,
+		UpdatedAt: timestampOf(item.UpdatedAt),
+		ID:        id,
+		//nolint:gosec // G115: a version is a row counter, bounded by the number of updates a row has had
+		ExpectedVersion: int32(expectedVersion),
+	})
+	if err != nil {
+		return shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("writing the level of %s: %w", item.ID, err))
+	}
+	return versionConflictIfUntouched(affected, item.ID, expectedVersion)
+}
+
+// ChildLevels answers the levels the entry's children stand on, each once.
+func (r ItemRepository) ChildLevels(ctx context.Context, parentID shared.ID) ([]string, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuidOf(parentID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.ChildLevels(ctx, id)
+	if err != nil {
+		return nil, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("reading the levels under %s: %w", parentID, err))
+	}
+	levels := make([]string, 0, len(rows))
+	for _, row := range rows {
+		levels = append(levels, work.WorkItem{Type: work.ItemType(row.Type), Level: row.Level}.EffectiveLevel())
+	}
+	return levels, nil
+}
+
+// SubtreeShape answers the shape below item, item standing on level.
+func (r ItemRepository) SubtreeShape(ctx context.Context, item work.WorkItem, level string) (work.Subtree, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return work.Subtree{}, err
+	}
+	id, err := uuidOf(item.ID)
+	if err != nil {
+		return work.Subtree{}, err
+	}
+	rows, err := queries.SubtreeShape(ctx, sqlc.SubtreeShapeParams{ItemID: id, RootLevel: level})
+	if err != nil {
+		return work.Subtree{}, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("reading the shape below %s: %w", item.ID, err))
+	}
+	shape := work.Subtree{Height: 1}
+	for _, row := range rows {
+		shape.Height = max(shape.Height, int(row.Depth)-item.Depth+1)
+		shape.Links = append(shape.Links, work.SubtreeLink{
+			Parent: row.ParentLevel, Child: row.Level, Direct: row.Direct, Run: int(row.Run), FromRoot: row.FromRoot,
+		})
+	}
+	return shape, nil
+}
+
+// PartLevels answers the level of the entry's parent in another place and the parts' levels.
+func (r ItemRepository) PartLevels(ctx context.Context, itemID shared.ID) (string, []string, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	id, err := uuidOf(itemID)
+	if err != nil {
+		return "", nil, err
+	}
+	rows, err := queries.PartLevels(ctx, id)
+	if err != nil {
+		return "", nil, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("reading the part-of levels of %s: %w", itemID, err))
+	}
+	var (
+		partOf string
+		parts  []string
+	)
+	for _, row := range rows {
+		level := work.WorkItem{Type: work.ItemType(row.Type), Level: row.Level}.EffectiveLevel()
+		if row.Parent {
+			partOf = level
+			continue
+		}
+		parts = append(parts, level)
+	}
+	return partOf, parts, nil
 }
 
 // SetAssignee writes the one person the entry is on, set or cleared, or reports a version conflict.
@@ -916,6 +1029,7 @@ func (r ItemRepository) MoveSubtree(
 		//nolint:gosec // G115: a depth is bounded by the profile's MaxDepth
 		Depth:     int32(move.Item.Depth + move.DepthDelta),
 		OrderKey:  move.OrderKey,
+		Level:     optionalText(work.StoredLevel(move.Level)),
 		UpdatedAt: timestampOf(move.UpdatedAt),
 		ID:        id,
 		//nolint:gosec // G115: a version is a row counter, bounded by the number of updates a row has had
@@ -1137,6 +1251,7 @@ func (r ItemRepository) insert(ctx context.Context, item *work.WorkItem) error {
 		CreatedAt:       timestampOf(item.CreatedAt),
 		EntryType:       optionalText(item.EntryType),
 		Status:          optionalText(item.Status),
+		Level:           optionalText(work.StoredLevel(item.Level)),
 	})
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -1266,6 +1381,7 @@ func (r ItemRepository) InsertCopy(ctx context.Context, duplicate repository.Cop
 		ContentLanguage: optionalText(item.ContentLanguage),
 		EntryType:       optionalText(item.EntryType),
 		Status:          optionalText(item.Status),
+		Level:           optionalText(work.StoredLevel(item.Level)),
 		CreatedBy:       createdBy,
 		CreatedAt:       timestampOf(item.CreatedAt),
 	}
@@ -1374,6 +1490,10 @@ func itemFrom(row sqlc.FindWorkItemRow) (work.WorkItem, error) {
 	if err != nil {
 		return work.WorkItem{}, err
 	}
+	partOf, err := optionalID(row.PartOfID)
+	if err != nil {
+		return work.WorkItem{}, err
+	}
 	tenantID, err := idFrom(row.TenantID)
 	if err != nil {
 		return work.WorkItem{}, err
@@ -1468,6 +1588,8 @@ func itemFrom(row sqlc.FindWorkItemRow) (work.WorkItem, error) {
 		Number:             int64Of(row.Number),
 		EntryType:          stringFrom(row.EntryType),
 		Status:             stringFrom(row.Status),
+		Level:              stringFrom(row.Level),
+		PartOf:             partOf,
 	}, nil
 }
 

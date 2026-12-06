@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/setting"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
@@ -43,17 +44,42 @@ type Settings interface {
 	// HubsWithout answers every hub of the workspace that stores nothing under the key - archived
 	// and trashed hubs included.
 	HubsWithout(ctx context.Context, key domain.Key) ([]shared.ID, error)
-	// PinHubs writes a flag as its own value at each hub named that is one of the workspace's and
-	// stores none under the key, and answers the hubs written. It asks no writer's question: the
+	// PinHubs writes a value as its own at each hub named that is one of the workspace's and stores
+	// none under the key, and answers the hubs written. It asks no writer's question: the
 	// caller decides that the hubs may hold the value.
 	PinHubs(ctx context.Context, pin HubPin, at time.Time) ([]shared.ID, error)
 }
 
-// HubPin is the flag PinHubs writes at Hubs: On, except at a hub that stores on under one of
-// OnWhere, which gets on.
+// StoringCollections lists the workspace's collections by what they store as their own.
+type StoringCollections interface {
+	// CollectionsStoring answers the live collections that store the value under the key - trashed
+	// and archived collections left out.
+	CollectionsStoring(ctx context.Context, key domain.Key, value string) ([]shared.ID, error)
+}
+
+// HubCounts counts the workspace's hubs by what they store under keys.
+type HubCounts interface {
+	// CountHubs answers, per key, how many live hubs store true, how many false, and how many live
+	// hubs the workspace has - archived and trashed hubs left out.
+	CountHubs(ctx context.Context, keys []domain.Key) (map[domain.Key]HubCount, error)
+}
+
+// HubCount is the live hubs of a workspace by what they store under one key.
+type HubCount struct {
+	StoredOn, StoredOff, Hubs int
+}
+
+// OptionReach counts what an option holds at the workspace, a hub or a collection, per kind of
+// object (CountOptionReach); an option without a count of its own holds none.
+type OptionReach interface {
+	CountOptionReach(ctx context.Context, option module.OptionRef, hubID, collectionID shared.ID) (map[string]int, error)
+}
+
+// HubPin is the value PinHubs writes at Hubs - a module's flag, an option's ON or OFF - except at
+// a hub that stores true under one of OnWhere, which gets true.
 type HubPin struct {
 	Key     domain.Key
-	On      bool
+	Value   any
 	OnWhere []domain.Key
 	Hubs    []PinnedHub
 }

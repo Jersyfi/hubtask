@@ -62,3 +62,17 @@ func TestProvenance(t *testing.T) {
 		t.Errorf("provenance %q", got)
 	}
 }
+
+// An upgrade leaves to the level above an option the previous version named and the newer no
+// longer names, and keeps the place's own options neither version names.
+func TestAnUpgradeLeavesAnOptionTheNewerVersionDropsToTheLevelAbove(t *testing.T) {
+	base := Document{ModulesSection: Section{"planning": Block{OptionsAttribute: map[string]any{"sprints": "ON", "releases": "ON"}}}}
+	theirs := Document{ModulesSection: Section{"planning": Block{OptionsAttribute: map[string]any{"sprints": "ON"}}}}
+	ours := Document{ModulesSection: Section{"planning": Block{"switch": "ON",
+		OptionsAttribute: map[string]any{"sprints": "ON", "releases": "ON"}}}}
+	upgrade := UpgradeDocument(ThreeWay(base, ours, theirs), nil)
+	got := Resolve(ours, upgrade, ModeMerge)[ModulesSection]["planning"][OptionsAttribute]
+	if want := (map[string]any{"sprints": "ON"}); Canonical(got) != Canonical(want) {
+		t.Errorf("options %s, want %s", Canonical(got), Canonical(want))
+	}
+}

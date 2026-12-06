@@ -245,6 +245,28 @@ export type ModuleList = components['schemas']['ModuleList'];
 export type ModulesOn = components['schemas']['ModulesOn'];
 export type ModuleState = components['schemas']['ModuleState'];
 export type ModuleSwitch = components['schemas']['ModuleSwitch'];
+/** One option of a product at a place: whether it is on, where that comes from, what locks it. */
+export type ModuleOption = components['schemas']['ModuleOption'];
+/** Every option of a product at a place, as an option's write and the standard set answer. */
+export type ModuleOptionList = components['schemas']['ModuleOptionList'];
+/** An option's write: its value at the workspace, a hub or a collection, or INHERIT. */
+export type ModuleOptionSwitch = components['schemas']['ModuleOptionSwitch'];
+/** The product's standard set at the workspace, saved in one write. */
+export type ModuleStandardSet = components['schemas']['ModuleStandardSet'];
+/**
+ * A place's modules as the `setting` change record carries them (contract §16): each module with
+ * its options. `collection_id` is null at the workspace and a hub; a collection's record holds
+ * only its collection-marked options.
+ */
+export interface SettingRecord {
+  readonly hub_id: string | null;
+  readonly collection_id: string | null;
+  readonly modules: readonly {
+    readonly module: ModuleState['module'];
+    readonly on: boolean;
+    readonly options: readonly { readonly option: string; readonly on: boolean }[];
+  }[];
+}
 /** Whom and what switching a module off reaches, before the switch: counts only. */
 export type ModuleReach = components['schemas']['ModuleReach'];
 /** The configuration document and its plans, versions and proposals (F-6). */
@@ -486,6 +508,8 @@ export type CiAssetStep = components['schemas']['CiAssetStep'];
 export type CiAttachments = components['schemas']['CiAttachments'];
 export type CiHistoryPage = components['schemas']['CiHistoryPage'];
 export type CiHistoryStep = components['schemas']['CiHistoryStep'];
+export type ObjectHistoryPage = components['schemas']['ObjectHistoryPage'];
+export type ObjectHistoryStep = components['schemas']['ObjectHistoryStep'];
 export type SoftwareAlias = components['schemas']['SoftwareAlias'];
 export type SoftwareAliasList = components['schemas']['SoftwareAliasList'];
 export type SoftwareAliasDefine = components['schemas']['SoftwareAliasDefine'];
@@ -538,6 +562,22 @@ export type Container = components['schemas']['Container'];
  */
 export type EffectiveStructure = components['schemas']['EffectiveStructure'];
 export type StructureSettings = components['schemas']['StructureSettings'];
+/** One rung of a place's ladder: a level's key with its children, standalone, nests and board there. */
+export type LadderLevel = components['schemas']['LadderLevel'];
+/**
+ * A level of the workspace or a hub (domain-model.md §3.4): its key, shape, names, icon and rules.
+ * Levels are written online only, so `VocabularyEntity` names none.
+ */
+export type Level = components['schemas']['Level'];
+export type LevelList = components['schemas']['LevelList'];
+export type LevelCreate = components['schemas']['LevelCreate'];
+export type LevelChange = components['schemas']['LevelChange'];
+export type LevelChangePreview = components['schemas']['LevelChangePreview'];
+/**
+ * A level as its change record carries it (contract §16): the rank's key in place of the rank, so a
+ * device orders the levels it holds as the server does.
+ */
+export type LevelRecord = Omit<Level, 'rank'> & { readonly rank_key: string };
 export type StructureChange = components['schemas']['StructureChange'];
 export type StructurePreview = components['schemas']['StructurePreview'];
 export type WorkspaceStructure = components['schemas']['WorkspaceStructure'];
@@ -610,6 +650,18 @@ export type ItemMembers = components['schemas']['ItemMembers'];
 export type AutoAssignOutcome = components['schemas']['AutoAssignOutcome'];
 export type AutoAssignStrategy = components['schemas']['AutoAssignStrategy'];
 export type WorkItem = components['schemas']['WorkItem'];
+/** An entry's parent as the reader may see it; out of reach it is `available: false` and nothing else. */
+export type EntryParentRef = components['schemas']['EntryParentRef'];
+/** How many of an entry's children are done, as the reader may count them. */
+export type EntryProgress = components['schemas']['EntryProgress'];
+/** What of an entry its place hides: its level, capabilities, and how many entries below. */
+export type EntryHidden = components['schemas']['EntryHidden'];
+/**
+ * An entry as its change record carries it (contract §16): the parent in another place by its id,
+ * present only for a reader of that parent's collection; any other reader gets
+ * `part_of: {available: false}` and no id.
+ */
+export type WorkItemRecord = WorkItem & { readonly part_of_id?: string };
 export type Problem = components['schemas']['Problem'];
 export type Label = components['schemas']['Label'];
 export type Bucket = components['schemas']['Bucket'];

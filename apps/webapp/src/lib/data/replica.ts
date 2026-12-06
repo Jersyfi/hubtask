@@ -62,8 +62,18 @@ export interface BoundType {
 /** A container's structure in force, as far as the mark reads it: its levels and fields. */
 export interface StructureShape {
   readonly levels?: readonly { readonly type?: string }[];
+  /** The whole ladder, where the structure answers one; `levels` then shows its system levels only. */
+  readonly ladder?: readonly { readonly shape?: string }[];
   readonly fields?: Readonly<Record<string, { readonly capabilities?: readonly string[] } | undefined>>;
 }
+
+/**
+ * The shapes the structure offers: every rung's of its ladder, else those of its levels. The server
+ * offers by shape over the whole ladder (`NewOffered`), so an entry on a level of the workspace's
+ * own is shown where its shape is held.
+ */
+const offeredShapes = (structure: StructureShape): Set<string | undefined> =>
+  new Set(structure.ladder ? structure.ladder.map((rung) => rung.shape) : (structure.levels ?? []).map((level) => level.type));
 
 /** `WorkItem.hidden`, as the server answers it on every read the replica stands in for. */
 export interface EntryHidden {
@@ -97,7 +107,7 @@ export function belowOf(
 ): number {
   if (hiddenOf(entry.type, ancestors, structure, types).level) return 0;
   const held = new Set(types.map((row) => row.type));
-  const levels = new Set((structure.levels ?? []).map((level) => level.type));
+  const levels = offeredShapes(structure);
   const hides = (type: string) => held.has(type) && !levels.has(type);
   let count = 0;
   const walk = (id: string, hidden: boolean, depth: number): void => {
@@ -137,7 +147,7 @@ export function hiddenOf(
   types: readonly BoundType[],
 ): EntryHidden {
   const held = new Map(types.filter((row) => typeof row.type === 'string').map((row) => [row.type as string, row]));
-  const levels = new Set((structure.levels ?? []).map((level) => level.type));
+  const levels = offeredShapes(structure);
   const level = [type, ...ancestors].some((each) => held.has(each) && !levels.has(each));
   const offered = structure.fields?.[type]?.capabilities;
   const capabilities = offered === undefined
@@ -149,7 +159,7 @@ export function hiddenOf(
 /** The structure in force a container's record carries, or `undefined` for one from before it. */
 function structureOf(container: Document | undefined): StructureShape | undefined {
   const structure = container?.structure as { settings?: StructureShape } | undefined;
-  return structure?.settings?.levels ? structure.settings : undefined;
+  return structure?.settings?.levels || structure?.settings?.ladder ? structure.settings : undefined;
 }
 
 /**
@@ -208,6 +218,34 @@ function withSets(record: StoredRecord<Document>): Document {
     ...record.document,
     ...(sets.labels ? { label_ids: [...sets.labels] } : {}),
     ...(sets.members ? { member_ids: [...sets.members] } : {}),
+  };
+}
+
+/** A `setting` record's rows (offline-sync.md §3.1): each module, on or not, and its options in use. */
+type SwitchRows = readonly { readonly module: string; readonly on: boolean; readonly options?: readonly { readonly option: string; readonly on: boolean }[] }[];
+
+const rowsOf = (record: Document | undefined): SwitchRows | undefined =>
+  Array.isArray(record?.modules) ? (record.modules as SwitchRows) : undefined;
+
+/**
+ * What `GET /containers/{id}/modules` answers while the server is away (UC-WRK-50 checks 6 and 7):
+ * the hub's `setting` record as it was last written or walked - its modules on and their options
+ * in use, as `module.option` -, narrowed at a collection by the options its own record leaves out.
+ * Without the hub's record the server decides.
+ */
+async function modulesHeld(storage: Storage, containerId: string): Promise<unknown> {
+  const container = await one(storage, 'containers', containerId);
+  if (!container) return undefined;
+  const hubId = container.type === 'HUB' ? containerId : String(container.parent_id ?? '');
+  const hub = rowsOf(await one(storage, 'setting', hubId));
+  if (!hub) return undefined;
+  const leftOut = new Set((rowsOf(container.type === 'HUB' ? undefined : await one(storage, 'setting', containerId)) ?? [])
+    .flatMap((row) => (row.options ?? []).filter((option) => !option.on).map((option) => `${row.module.toLowerCase()}.${option.option}`)));
+  const on = hub.filter((row) => row.on);
+  return {
+    modules_on: on.map((row) => row.module),
+    options_on: on.flatMap((row) => (row.options ?? []).filter((option) => option.on).map((option) => `${row.module.toLowerCase()}.${option.option}`))
+      .filter((name) => !leftOut.has(name)),
   };
 }
 
@@ -341,6 +379,53 @@ async function level(storage: Storage, scope: { container_id?: string; item_id?:
   return own.sort(byOrderKey);
 }
 
+/**
+ * The rows with their estimates where the read asked `estimate`, from the copy's own estimates; the
+ * client asks only where the place uses Estimates, as the server answers only there (#s6).
+ */
+async function withEstimates(storage: Storage, rows: Document[], body: unknown): Promise<Document[]> {
+  const expand = (body as { expand?: unknown } | null)?.expand;
+  if (!Array.isArray(expand) || !expand.includes('estimate')) return rows;
+  const held = new Map((await documents(storage, 'entry_estimates')).map((each) => [each.item_id, each]));
+  return rows.map((row) => {
+    const estimate = held.get(row.id);
+    return estimate ? { ...row, estimate: { unit: estimate.unit, value: estimate.value, size: estimate.size ?? null } } : row;
+  });
+}
+
+/** An entry the server would count in a progress: neither trashed nor archived. */
+const isCounted = (item: Document): boolean => !item.deleted_at && !item.trashed_at && !item.archived_at;
+
+/**
+ * An entry as a read of one answers it, offline (clients.md §5): its parent in another place from
+ * the copy, with its place, and its progress over the children and parts the copy holds. The copy
+ * holds only what the account may read, so the figures count as the server counts for this reader,
+ * but only what reached this device: nothing is added for rows the copy does not hold. A parent the
+ * copy does not hold is left out rather than said to be out of reach (P-05).
+ */
+async function withParentAndProgress(storage: Storage, entry: Document, held?: readonly Document[]): Promise<Document> {
+  const items = held ?? (await documents(storage, 'items'));
+  const below = items.filter((item) => isCounted(item) && (item.parent_id === entry.id || item.part_of_id === entry.id));
+  const isDone = (item: Document) => (item.completion as { is_completed?: boolean } | undefined)?.is_completed === true;
+  const progress = { done: below.filter(isDone).length, total: below.length };
+  if (typeof entry.part_of_id !== 'string' || entry.part_of_id === '') return { ...entry, progress };
+  const rest: Document = { ...entry, progress };
+  delete rest.part_of;
+  const parent = items.find((item) => item.id === entry.part_of_id);
+  if (!parent) return rest;
+  const collection = await one(storage, 'containers', String(parent.collection_id));
+  return {
+    ...rest,
+    part_of: {
+      available: true, id: parent.id, title: parent.title, collection_id: parent.collection_id,
+      ...(typeof collection?.parent_id === 'string' ? { hub_id: collection.parent_id } : {}),
+      type: parent.type, ...(typeof parent.level === 'string' ? { level: parent.level } : {}),
+      is_completed: isDone(parent), trashed: Boolean(parent.deleted_at || parent.trashed_at),
+      ...((parent.hidden as { level?: boolean } | undefined)?.level ? { hidden: true } : {}),
+    },
+  };
+}
+
 /** The board: the same entries by column, the entries with no column last, as the API orders them. */
 async function board(storage: Storage, containerId: string): Promise<unknown> {
   const rows = await level(storage, { container_id: containerId });
@@ -354,6 +439,42 @@ async function board(storage: Storage, containerId: string): Promise<unknown> {
   const loose = rows.filter((row) => !row.bucket_id || !buckets.some((bucket) => bucket.id === row.bucket_id));
   groups.push({ key: null as unknown as string, count: loose.length, data: loose, page: { next_cursor: null, has_more: false } });
   return { data: [], groups, page: { next_cursor: null, has_more: false }, total: rows.length };
+}
+
+/**
+ * The three levels Hubtask ships, as `GET /levels` lists them where the workspace holds no row of
+ * its own (`SystemLevels` in `Level.go`); once it holds one, the rows arrive with it.
+ */
+const SYSTEM_LEVELS: readonly Document[] = [
+  { key: 'task', shape: 'TASK', icon: 'task', rank_key: 'a0', children: ['work_package', 'activity'], standalone: true, board: true },
+  { key: 'work_package', shape: 'WORK_PACKAGE', icon: 'work-package', rank_key: 'a4', children: ['activity'], standalone: false, board: false },
+  { key: 'activity', shape: 'ACTIVITY', icon: 'activity', rank_key: 'a8', children: [], standalone: false, board: false },
+].map((level) => ({ system: true, name: null, plural_name: null, translations: {}, nests: 0, hub_id: null, archived: false, version: 0, ...level }));
+
+/** `rank_key ASC` by code unit, as the server orders the keys `orderKeyBetween` mints. */
+const byRankKey = (a: Document, b: Document): number => {
+  const x = String(a.rank_key ?? '');
+  const y = String(b.rank_key ?? '');
+  return x < y ? -1 : x > y ? 1 : 0;
+};
+
+/**
+ * `GET /levels` from the copy (UC-WRK-47 check 1, clients.md §5): the workspace's levels and, with
+ * a hub, that hub's own, in the order of their rank keys, each with its rank among the levels in
+ * use, as `ListLevels` answers. Levels are written online only, so whether own levels wait for the
+ * next update is the server's to say: offline it is not claimed.
+ */
+async function levelsHeld(storage: Storage, hubId: string | null, withArchived: boolean): Promise<unknown> {
+  const held = await documents(storage, 'levels');
+  const shown = (held.length > 0 ? held : SYSTEM_LEVELS)
+    .filter((level) => level.hub_id === null || level.hub_id === undefined || (hubId !== null && level.hub_id === hubId))
+    .sort((a, b) => byRankKey(a, b) || (String(a.key) < String(b.key) ? -1 : 1));
+  const inUse = shown.filter((level) => level.archived !== true);
+  const data = (withArchived ? shown : inUse).map(({ rank_key: _rank, ...level }) => ({
+    ...level,
+    rank: (level.archived === true ? shown : inUse).findIndex((each) => each.key === level.key),
+  }));
+  return { data, release_waiting: false, page: { next_cursor: null, has_more: false } };
 }
 
 /** What a request's path says, split from its query. */
@@ -465,7 +586,7 @@ export async function storeFor(request: ResourceRequest, storage: Storage): Prom
     // not a container with nothing in it.
     if (scope.container_id && !(await storage.get('containers', scope.container_id))) return undefined;
     if (scope.group) return scope.container_id ? board(storage, scope.container_id) : undefined;
-    const rows = await level(storage, scope);
+    const rows = await withEstimates(storage, await level(storage, scope), request.body);
     return { data: rows, groups: [], page: { next_cursor: null, has_more: false }, total: rows.length };
   }
 
@@ -485,6 +606,9 @@ export async function storeFor(request: ResourceRequest, storage: Storage): Prom
   let match = /^\/containers\/([^/]+)$/.exec(pathname);
   if (match?.[1]) return one(storage, 'containers', match[1]);
 
+  match = /^\/containers\/([^/]+)\/modules$/.exec(pathname);
+  if (match?.[1]) return modulesHeld(storage, match[1]);
+
   match = /^\/containers\/([^/]+)\/(buckets|labels)$/.exec(pathname);
   if (match?.[1] && match[2]) {
     const collectionId = match[1];
@@ -493,7 +617,19 @@ export async function storeFor(request: ResourceRequest, storage: Storage): Prom
   }
 
   match = /^\/items\/([^/]+)$/.exec(pathname);
-  if (match?.[1]) return one(storage, 'items', match[1]);
+  if (match?.[1]) {
+    const found = await one(storage, 'items', match[1]);
+    return found && withParentAndProgress(storage, found);
+  }
+
+  match = /^\/items\/([^/]+)\/parts$/.exec(pathname);
+  if (match?.[1]) {
+    const partOf = match[1];
+    const items = await documents(storage, 'items');
+    const parts = items.filter((item) => item.part_of_id === partOf && isCounted(item));
+    const byPlace = (a: Document, b: Document) => String(a.collection_id).localeCompare(String(b.collection_id)) || byOrderKey(a, b);
+    return page(await Promise.all(parts.sort(byPlace).map((part) => withParentAndProgress(storage, part, items))));
+  }
 
   match = /^\/items\/([^/]+)\/comments$/.exec(pathname);
   if (match?.[1]) {
@@ -850,6 +986,8 @@ export async function storeFor(request: ResourceRequest, storage: Storage): Prom
     return { ...board, writable: false };
   }
 
+  if (pathname === '/levels') return levelsHeld(storage, query.get('hub_id'), query.get('include_archived') === 'true');
+
   if (pathname === '/entry-types') {
     // The server's order: by level as the levels run, then position, then key.
     const levels = ['TASK', 'WORK_PACKAGE', 'ACTIVITY'];
@@ -1073,8 +1211,9 @@ async function cmdbFor(pathname: string, query: URLSearchParams, storage: Storag
  * write that cannot be made offline and goes straight to the server as before. The kinds
  * (`offline-sync.md` §3.2, §4.2):
  *
- * - `POST /items` is an `ITEM_CREATE` with an identifier the client mints (§9.1: final). The
- *   direct path keeps the server's identifier, because a direct create is not a mutation.
+ * - `POST /items` is an `ITEM_CREATE` with an identifier the client mints (§9.1: final), where the
+ *   ladder offers its level there (`ladderAllows`). The direct path keeps the server's
+ *   identifier, because a direct create is not a mutation.
  * - `PATCH /items/{id}`, `:complete`, `:reopen`, `:assign`, `:unassign`, the due date set or
  *   cleared, and a custom field written are an `ITEM_PATCH`, one clock per field.
  * - `:move` and `:reorder` are a `MOVE`: the parent, and the rank as a key minted between the
@@ -1096,6 +1235,38 @@ async function cmdbFor(pathname: string, query: URLSearchParams, storage: Storag
  * container's structure, policies, privacy and place, a template's definition and views stay
  * online; and the administration's writes are §1's right column.
  */
+interface HeldRung {
+  readonly key?: string;
+  readonly children?: readonly string[] | null;
+  readonly standalone?: boolean | null;
+  readonly nests?: number | null;
+}
+
+/**
+ * Whether the ladder of the collection an entry is made in offers its level there (UC-WRK-47
+ * check 4, clients.md §5): on a rung, under a parent whose rung allows it or where the level nests,
+ * alone only where it stands alone. What the copy does not hold - no ladder, a parent or its level
+ * unknown, a rung's answer missing - is left to the server. A create it refuses is not queued, so
+ * offline it is refused where it is made, and online the server says why.
+ */
+async function ladderAllows(fields: Record<string, unknown>, storage: Storage): Promise<boolean> {
+  const level = text(fields.level);
+  if (!level) return true;
+  const parentId = text(fields.parent_id);
+  const parent = parentId ? (await storage.get<StoredRecord<Document>>('items', parentId))?.document : undefined;
+  const collectionId = text(fields.collection_id) ?? text(parent?.collection_id);
+  const container = collectionId ? (await storage.get<StoredRecord<Document>>('containers', collectionId))?.document : undefined;
+  const ladder = (container?.structure as { settings?: { ladder?: readonly HeldRung[] } } | undefined)?.settings?.ladder;
+  if (!ladder) return true;
+  const rung = ladder.find((each) => each.key === level);
+  if (!rung) return false;
+  if (!parentId) return rung.standalone !== false;
+  const above = ladder.find((each) => each.key === text(parent?.level));
+  if (!above) return true;
+  if (above.key === level && (rung.nests ?? 0) > 0) return true;
+  return !Array.isArray(above.children) || above.children.includes(level);
+}
+
 export async function mutationFor(
   method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
@@ -1106,6 +1277,7 @@ export async function mutationFor(
   const fields = (body ?? {}) as Record<string, unknown>;
 
   if (method === 'POST' && pathname === '/items') {
+    if (!(await ladderAllows(fields, helpers.storage))) return undefined;
     return { kind: 'ITEM_CREATE', itemId: helpers.mintId(), payload: fields };
   }
 

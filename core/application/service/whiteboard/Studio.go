@@ -90,6 +90,17 @@ type Studio struct {
 	// that it can be read without the server (UC-CNV-01 check 9). A nil Changes records nothing.
 	Changes changelog.ChangeLog
 	HLC     clock.HLCSource
+	// Products answers whether Whiteboard is in use at a hub the input does not locate: a copy's
+	// target. Nil refuses every such hub.
+	Products ProductsInUse
+	// Reaching answers the people who may reach a hub, whom a move's preview asks whether they
+	// read the board at the target; nil names nobody.
+	Reaching Reaching
+}
+
+// ProductsInUse is the module gate's question for a place the gate cannot read from the input.
+type ProductsInUse interface {
+	RequireOption(ctx context.Context, actor appshared.ActorContext, hubID, collectionID shared.ID, ref module.OptionRef) error
 }
 
 // announce records the board as it now stands, its scene included, filed under its hub; a trashed
@@ -189,7 +200,15 @@ func (s Studio) readable(ctx context.Context, actor appshared.ActorContext, id s
 
 // record writes the evidence: what changed by name, a board's words as fingerprints (rule 10).
 func (s Studio) record(ctx context.Context, actor appshared.ActorContext, action audit.Action, board domain.Board, fields []string) error {
-	changes := make([]audit.Change, 0, len(fields))
+	return s.recordWith(ctx, actor, action, board, fields)
+}
+
+// recordWith is record with changes of the act's own beside the board's fields.
+func (s Studio) recordWith(
+	ctx context.Context, actor appshared.ActorContext, action audit.Action, board domain.Board, fields []string,
+	extra ...audit.Change,
+) error {
+	changes := make([]audit.Change, 0, len(fields)+len(extra))
 	for _, field := range fields {
 		switch field {
 		case domain.FieldTitle:
@@ -200,6 +219,7 @@ func (s Studio) record(ctx context.Context, actor appshared.ActorContext, action
 			changes = append(changes, audit.Change{Field: field, Classification: audit.Open})
 		}
 	}
+	changes = append(changes, extra...)
 	return s.Audit.Append(ctx, audit.Entry{
 		TenantID: actor.TenantID, OccurredAt: s.Clock.Now(), Action: action,
 		Outcome: audit.OutcomeSuccess, Severity: audit.SeverityInfo,
@@ -403,6 +423,14 @@ var elementsField = usecase.Field{
 	Name: "elements", Kind: usecase.KindList,
 	Description: "The board's objects in drawing order, the last on top: sticky notes, shapes, text, " +
 		"connectors, frames, cards of entries, freehand strokes and web links (schema WhiteboardElement). Sent whole; at most 5000.",
+}
+
+// exportDescriptor is descriptor for the export: exporting is the base's, so no product refuses
+// it (P-03); it keeps its permissions.
+func exportDescriptor(d usecase.Descriptor) usecase.Descriptor {
+	d = descriptor(d)
+	d.Module = ""
+	return d
 }
 
 // descriptor fills what every board use case declares the same way.

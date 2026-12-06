@@ -2,9 +2,9 @@
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
   // A collection's *Backlog* tab (UC-PLN-06, UC-PLN-07; work-surface concept §6.2, scene backlog,
-  // E-22): the running sprint folded on top, the planned sprint against the velocity of the last
-  // three with *Start sprint*, and the backlog as a ranking to carry into it, with the line to type
-  // at its foot - the capture field in place (C-4). No per-person capacity (E-22).
+  // E-22; #s6d): the backlog as a ranking to carry into a sprint, with the line to type at its foot
+  // - the capture field in place (C-4) -, and beside it the running sprint folded and the planned
+  // sprint against the velocity of the last three with *Start sprint*. No per-person capacity (E-22).
   //
   // **Every drag has its keys** (WCAG 2.5.7): a row's handle ranks with Alt and the arrows, its
   // arrow plans it in; a mouse carrying a row onto another ranks it, onto the planned sprint plans
@@ -14,7 +14,7 @@
 
   import FailureNote from '../lib/frame/FailureNote.svelte';
   import {
-    Button, Icon, IconButton, Inline, Input, ProgressBar, Select, Skeleton, Textarea,
+    Button, GroupHead, Icon, IconButton, Inline, Input, ParentChip, ProgressBar, Select, Skeleton, StateLozenge, Textarea,
     hasLeftTheHandle, rankIntent, WorkPage,
   } from '@hubtask/design-system/components';
   import type { Estimate, Sprint, SprintBacklog, SprintDetail, SprintList, Velocity, WorkItem } from '@hubtask/sync-engine';
@@ -39,12 +39,20 @@
   import PeopleMarks from '../lib/people/PeopleMarks.svelte';
   import PointsChip from '../lib/planning/PointsChip.svelte';
   import { messages, t } from '../lib/i18n/i18n.svelte.ts';
+  import { nounInPhrase } from '../lib/i18n/text.ts';
   import { todayIn } from '../lib/i18n/zone.ts';
+  import { viewport } from '../lib/frame/viewport.svelte.ts';
   import { renderProblem } from '../lib/problem.ts';
   import CaptureDialog from '../lib/capture/CaptureDialog.svelte';
   import CollectionHead from '../lib/workspace/CollectionHead.svelte';
   import CreateDialog from '../lib/product/CreateDialog.svelte';
   import { createPlaces } from '../lib/product/places.svelte.ts';
+  import { levelRows } from '../lib/data/levelrows.svelte.ts';
+  import { levelColourIn, levelLooks, shapeIcon } from '../lib/entries/viewshow.ts';
+  import { cardParentOf } from '../lib/entries/cardparent.ts';
+  import { labelTokens } from '@hubtask/design-system';
+  import { boardShapeIn, statusLabel, workflows } from '../lib/data/workflows.svelte.ts';
+  import { groupTone } from '../lib/servicedesk/queues.ts';
 
   interface Props {
     /** The collection the backlog belongs to. */
@@ -76,6 +84,7 @@
 
   let list = $state<Sprint[] | undefined>(undefined);
   let backlog = $state<SprintBacklog['data']>([]);
+  let groups = $state<NonNullable<SprintBacklog['groups']>>([]);
   let velocity = $state<Velocity | undefined>(undefined);
   let refusal = $state<string | undefined>(undefined);
   $effect(() => {
@@ -86,7 +95,7 @@
           if (next.status === 'ready') { list = next.data.data; refusal = undefined; }
           if (next.status === 'failed') refusal = renderProblem(next.error, messages).message;
         }),
-        engine.subscribe<SprintBacklog>({ path: paths[1] }, (next) => { if (next.status === 'ready') backlog = next.data.data; }),
+        engine.subscribe<SprintBacklog>({ path: paths[1] }, (next) => { if (next.status === 'ready') { backlog = next.data.data; groups = next.data.groups ?? []; } }),
         engine.subscribe<Velocity>({ path: paths[2] }, (next) => { if (next.status === 'ready') velocity = next.data; }),
       ];
       return () => stops.forEach((stop) => stop());
@@ -174,6 +183,61 @@
     return !wanted || entry.title.toLocaleLowerCase().includes(wanted) || (ticketKeyOf(place, item?.number) ?? '').toLocaleLowerCase().includes(wanted);
   }
   const shownBacklog = $derived(isFiltered ? backlog.filter(isKept) : backlog);
+
+  // The board's level grouped by parent (scene #s6d, UC-WRK-49 check 6): where the ladder has a
+  // level above the board's, the backlog stands in the server's groups, each headed by its parent,
+  // then the entries without one. A row keeps its place in the whole backlog for the rank.
+  const ladder = $derived(place?.structure?.settings.ladder ?? []);
+  $effect(() => {
+    if (place?.type !== 'COLLECTION') return;
+    const at = place.parent_id ?? undefined;
+    return untrack(() => levelRows.open(at));
+  });
+  const looks = $derived(levelLooks(
+    ladder, levelRows.inUse, messages.locale, t,
+    levelColourIn(entryTypes.all, labelTokens),
+  ));
+  const boardAt = $derived(ladder.findIndex((rung) => rung.board));
+  const boardLook = $derived(boardAt >= 0 ? looks.get(ladder[boardAt]?.key ?? '') : undefined);
+  const aboveLook = $derived(boardAt > 0 ? looks.get(ladder[boardAt - 1]?.key ?? '') : undefined);
+  const isGrouped = $derived(boardAt > 0);
+  const sections = $derived.by(() => {
+    if (!isGrouped) return [];
+    const known = new Set(groups.map((group) => group.key));
+    const served = groups.map((group) => ({ key: group.key, head: group.head, entries: shownBacklog.filter((entry) => entry.group === group.key) }));
+    const without = { key: null, head: undefined, entries: shownBacklog.filter((entry) => !entry.group || !known.has(entry.group)) };
+    return [...served, without].filter((section) => section.entries.length > 0);
+  });
+  // The sprint's *Parent* column (#s6d): the chip a card carries, from one read of the heads of
+  // the board level's parents; a sprint holds entries the backlog's groups do not.
+  $effect(() => {
+    const id = collectionId;
+    const key = isGrouped ? ladder[boardAt]?.key : undefined;
+    if (!key) return;
+    return untrack(() => items.openParents(id, { filter: { field: 'level', op: 'EQ', value: key } }));
+  });
+  const parentHeads = $derived(isGrouped ? items.boardParents(collectionId) : undefined);
+  // The sprint's *Status* column (#s6d): an entry's status by its workflow's name and category,
+  // else Open or Done, as a group's head says it.
+  $effect(() => {
+    if (!isGrouped) return;
+    return untrack(() => workflows.open());
+  });
+  const workflow = $derived(isGrouped ? boardShapeIn(workflows.list, collectionId, place?.parent_id ?? undefined) : undefined);
+  function stateOf(item: WorkItem): { readonly label: string; readonly tone: 'success' | 'info' | 'neutral' } {
+    const status = item.status ? workflow?.statuses.find((each) => each.key === item.status) : undefined;
+    if (status) return { label: statusLabel(status, t), tone: groupTone(status.category) };
+    return item.completion.is_completed ? { label: t('app.view.done'), tone: 'success' } : { label: t('app.view.open'), tone: 'info' };
+  }
+  let folded = $state<readonly (string | null)[]>([]);
+  const toggleFold = (key: string | null) => (folded = folded.includes(key) ? folded.filter((each) => each !== key) : [...folded, key]);
+  /** *1 story · 8 points*: the group's count by the board level's name in the phrase, its estimate strong. */
+  function groupFigure(entries: readonly { estimate: Estimate | null | undefined }[]): readonly [string, string, string] {
+    const name = nounInPhrase((entries.length === 1 ? boardLook?.name : boardLook?.plural) ?? '', messages.locale);
+    const marker = '\u0001';
+    const [before = '', after = ''] = t('app.sprints.group_figure', { count: String(entries.length), name, value: marker, unit: t(`app.sprints.unit_${unit}`) }).split(marker);
+    return [before, String(valueOf(entries, unit)), after];
+  }
 
   function planIn(itemId: string) {
     const sprint = target;
@@ -291,16 +355,46 @@
   const startSprint = (sprint: Sprint) => void act(() => sprints.start(collectionId, zone, sprint.id), t('app.sprints.started', { name: sprint.name }));
 </script>
 
-{#snippet rowParts(entry: { item_id: string; title: string; estimate: Estimate | null | undefined })}
+{#snippet rowParts(entry: { item_id: string; title: string; estimate: Estimate | null | undefined }, withParent = false)}
   <!-- The row as scene backlog 4 draws it: the type's mark and the key, the title, then the type,
-       the points chip and the person at its end. -->
+       the points chip and the person at its end; in a place with levels as #s6d draws it, without
+       the key. -->
   {@const item = itemOf(entry.item_id)}
   {@const type = item ? typeOf(entryTypes.all, item.type, item.entry_type ?? undefined) : undefined}
-  <span class="mark"><Icon name={type ? iconOf(type) : 'square-check'} size="sm" />{#if item}<EntryKey collection={place} number={item.number} />{/if}</span>
+  <span class="mark"><Icon name={type ? iconOf(type) : 'square-check'} size="sm" />{#if item && !isGrouped}<EntryKey collection={place} number={item.number} />{/if}</span>
   <a class="title" href={`/items/${entry.item_id}`}>{entry.title}</a>
+  {#if withParent && item && parentHeads}
+    {@const named = cardParentOf(item, parentHeads.groups, parentHeads.isComplete)}
+    <span class="parent">
+      {#if named?.variant === 'parent'}
+        {@const parentLook = named.level ? looks.get(named.level) : undefined}
+        <ParentChip title={named.title} icon={parentLook?.icon ?? shapeIcon(named.type)} colorToken={parentLook?.colorToken} href={`/items/${named.id}`} onOpen={() => onnavigate(`/items/${named.id}`)} />
+      {:else if named}
+        <ParentChip variant={named.variant} title={t(named.variant === 'none' ? 'app.view.no_parent' : 'app.view.not_available')} />
+      {/if}
+    </span>
+    {@const state = stateOf(item)}
+    <span class="status" data-status><StateLozenge shape="round" label={state.label} tone={state.tone} /></span>
+  {/if}
   {#if typeName(item)}<span class="type" data-type>{typeName(item)}</span>{/if}
   <PointsChip title={entry.title} estimate={entry.estimate} isEditable={mayWrite} onsave={(input) => saveEstimate(entry.item_id, entry.title, input)} />
   <span class="person">{#if item?.assignee_id}<PeopleMarks assigneeId={item.assignee_id} />{/if}</span>
+{/snippet}
+
+{#snippet backlogRow(entry: SprintBacklog['data'][number], index: number)}
+  <li class="row" data-backlog-row={entry.item_id} data-card={entry.item_id}
+    data-dragging={dragging?.id === entry.item_id ? '' : undefined}
+    data-before={over?.before === entry.item_id && dragging?.from === 'backlog' && dragging.id !== entry.item_id ? '' : undefined}
+    onpointerdown={mayWrite ? (event) => beginDrag(event, entry.item_id, 'backlog') : undefined}>
+    {#if mayWrite}
+      <button type="button" class="handle" data-handle aria-label={t('app.sprints.rank_of', { title: entry.title })}
+        onkeydown={(event) => onHandleKey(event, entry.item_id, index)}><Icon name="grip-vertical" size="sm" /></button>
+    {/if}
+    {@render rowParts(entry)}
+    {#if mayWrite && target}
+      <IconButton size="sm" icon={viewport.isLarge ? 'arrow-right' : 'arrow-down'} label={t('app.sprints.into_planned_of', { title: entry.title, sprint: target.name })} onclick={() => planIn(entry.item_id)} />
+    {/if}
+  </li>
 {/snippet}
 
 <WorkPage>
@@ -332,110 +426,141 @@
       {#if mayWrite}<p class="quiet hint" data-backlog-hint>{t('app.sprints.backlog_hint')}</p>{/if}
     </div>
 
-    {#if running && running.id !== target?.id}
-      <!-- The running sprint folded (scene backlog 2): its name, days and load, and the way into it. -->
-      <section class="block" aria-label={t('app.sprints.running_region')} data-running>
+    <!-- The backlog beside the sprint it plans into (#s6d): the ranking on the left, the sprints on
+         the right; on a narrow page one above the other, in the same order. -->
+    <div class="sides" data-levels={isGrouped ? '' : undefined}>
+      <!-- The backlog as a ranking (scene backlog 4): the top comes first; a line to type at its foot. -->
+      <section class="block" aria-labelledby="backlog-heading" data-backlog data-drop="backlog" data-over={over?.zone === 'backlog' && dragging?.from === 'sprint' ? '' : undefined}>
         <div class="head">
-          <Icon name="chevron-right" size="sm" />
-          <b class="name">{running.name}</b>
-          <span class="state" data-state="ACTIVE">{t('app.sprints.state_ACTIVE')}</span>
-          <span class="quiet">{t('app.sprints.running_figure', { span: span(running), count: String(runningOpen.length), value: String(valueOf(runningOpen, running.unit)), unit: t(`app.sprints.unit_short_${running.unit}`) })}</span>
-          <span class="grow"></span>
-          <a class="open" href={`/collections/${collectionId}/sprint`}><Icon name="arrow-right" size="sm" />{t('app.sprints.open_sprint')}</a>
-        </div>
-        <p class="quiet folded">{t('app.sprints.folded', { count: String(runningOpen.length) })}</p>
-      </section>
-    {/if}
-
-    {#if target}
-      <!-- The sprint the backlog plans into (scene backlog 3): against the velocity, with its start. -->
-      <section class="block" aria-label={t('app.sprints.planned_region')} data-planned data-drop="sprint" data-over={over?.zone === 'sprint' && dragging?.from === 'backlog' ? '' : undefined}>
-        <div class="head">
-          <b class="name">{target.name}</b>
-          <span class="state" data-state={target.state}>{t(`app.sprints.state_${target.state}`)}</span>
-          <span class="quiet">{span(target)}</span>
-          <span class="grow"></span>
-          {#if load && velocity}
-            <span class="load" data-load data-over-velocity={load.isOver ? '' : undefined}>
-              <ProgressBar size="sm" label={t('app.sprints.load_label')} value={load.percent}
-                valueLabel={t('app.sprints.load', { planned: String(plannedValue), velocity: String(velocity.average), unit: unitShortLabel })} />
-              {#if load.isOver}<span class="over"><Icon name="triangle-alert" size="sm" />{t('app.sprints.load_over')}</span>{/if}
-            </span>
-          {/if}
-          {#if mayWrite}
-            <Button tone="subtle" icon="pencil" onclick={() => openPlan(target)}>{t('app.sprints.change')}</Button>
-            {#if target.state === 'PLANNED'}
-              <Button tone="primary" icon="play" disabledReason={running ? t('sprints.another_running') : undefined} onclick={() => startSprint(target)}>{t('app.sprints.start')}</Button>
-            {/if}
-          {/if}
-        </div>
-        {#if !targetDetail}
-          <div class="empty"><Skeleton lines={2} /></div>
-        {:else if targetOpen.length === 0}
-          <p class="quiet empty">{t('app.sprints.planned_empty')}</p>
-        {:else}
-          <ul class="rows">
-            {#each targetOpen as entry (entry.item_id)}
-              <li class="row" data-card={entry.item_id} data-dragging={dragging?.id === entry.item_id ? '' : undefined}
-                onpointerdown={mayWrite ? (event) => beginDrag(event, entry.item_id, 'sprint') : undefined}>
-                <span class="handle-space" aria-hidden="true"></span>
-                {@render rowParts(entry)}
-                {#if mayWrite}
-                  <IconButton size="sm" icon="arrow-down" label={t('app.sprints.to_backlog_of', { title: entry.title })} onclick={() => takeOut(entry.item_id)} />
-                {/if}
-              </li>
-            {/each}
-          </ul>
-        {/if}
-        {#if mayWrite && dragging?.from === 'backlog'}<p class="drop quiet" aria-hidden="true">{t('app.sprints.drop_here')}</p>{/if}
-      </section>
-    {:else}
-      <section class="block" aria-label={t('app.sprints.planned_region')} data-planned>
-        <div class="head">
-          <p class="quiet">{list.length === 0 ? t('app.sprints.none_hint') : t('app.sprints.no_planned')}</p>
+          <h2 id="backlog-heading" class="name">{t('app.sprints.backlog_column')}</h2>
+          <span class="quiet" data-backlog-figure>{t('app.sprints.backlog_figure', { count: String(backlog.length), value: String(backlogValue), unit: unitShortLabel, unestimated: String(unestimated) })}</span>
           <span class="grow"></span>
           {#if mayWrite}<Button tone="secondary" icon="plus" onclick={() => openPlan(undefined)}>{t('app.sprints.plan')}</Button>{/if}
         </div>
+        {#if backlog.length === 0}
+          <p class="quiet empty">{t('app.sprints.backlog_empty')}</p>
+        {:else if shownBacklog.length === 0}
+          <p class="quiet empty">{t('app.sprints.filtered_empty')}</p>
+        {:else}
+          {#if isGrouped}
+            {#each sections as section (section.key)}
+              {@const parent = section.head?.available ? section.head : undefined}
+              {@const look = parent?.level ? looks.get(parent.level) : undefined}
+              {@const title = parent?.title ?? (section.key === 'UNAVAILABLE' ? t('app.view.not_available') : t('app.view.without_level', { level: aboveLook?.name ?? '' }))}
+              {@const isOpen = !folded.includes(section.key)}
+              <div role="heading" aria-level="3" data-backlog-group={section.key ?? ''}>
+                <GroupHead
+                  {title}
+                  variant={parent ? 'parent' : section.key === 'UNAVAILABLE' ? 'not-available' : 'none'}
+                  icon={look?.icon}
+                  colorToken={look?.colorToken}
+                  href={parent?.id ? `/items/${parent.id}` : undefined}
+                  onOpen={parent?.id ? () => onnavigate(`/items/${parent.id}`) : undefined}
+                  done={parent?.progress?.done}
+                  total={parent?.progress?.total}
+                  progressLabel={parent?.progress ? t('app.view.progress', { done: String(parent.progress.done), total: String(parent.progress.total) }) : undefined}
+                  isExpanded={isOpen}
+                  toggleLabel={t(isOpen ? 'app.list.fold_group' : 'app.list.unfold_group', { group: title })}
+                  onToggle={() => toggleFold(section.key)}
+                >
+                  {#snippet summary()}
+                    {@const [before, value, after] = groupFigure(section.entries)}
+                    <span>{before}<b class="figure">{value}</b>{after}</span>
+                  {/snippet}
+                </GroupHead>
+              </div>
+              {#if isOpen}
+                <ol class="rows">
+                  {#each section.entries as entry (entry.item_id)}
+                    {@render backlogRow(entry, backlog.findIndex((each) => each.item_id === entry.item_id))}
+                  {/each}
+                </ol>
+              {/if}
+            {/each}
+          {:else}
+            <ol class="rows" aria-labelledby="backlog-heading">
+              {#each shownBacklog as entry, index (entry.item_id)}
+                {@render backlogRow(entry, index)}
+              {/each}
+            </ol>
+          {/if}
+        {/if}
+        {#if mayWrite}
+          <div class="capture" data-backlog-capture>
+            <CaptureDialog inPlace={{ collectionId, keepsOpen: true }} inPlaceLabel={t('app.entries.add_in', { group: t('app.sprints.backlog_column') })} oncreated={() => void rereadBacklog()} />
+          </div>
+        {/if}
       </section>
-    {/if}
+      <div class="sprint-side">
+        {#if running && running.id !== target?.id}
+          <!-- The running sprint folded (scene backlog 2): its name, days and load, and the way into it. -->
+          <section class="block" aria-label={t('app.sprints.running_region')} data-running>
+            <div class="head">
+              <Icon name="chevron-right" size="sm" />
+              <b class="name">{running.name}</b>
+              <span class="state" data-state="ACTIVE">{t('app.sprints.state_ACTIVE')}</span>
+              <span class="quiet">{t('app.sprints.running_figure', { span: span(running), count: String(runningOpen.length), value: String(valueOf(runningOpen, running.unit)), unit: t(`app.sprints.unit_short_${running.unit}`) })}</span>
+              <span class="grow"></span>
+              <a class="open" href={`/collections/${collectionId}/sprint`}><Icon name="arrow-right" size="sm" />{t('app.sprints.open_sprint')}</a>
+            </div>
+            <p class="quiet folded">{t('app.sprints.folded', { count: String(runningOpen.length) })}</p>
+          </section>
+        {/if}
 
-    <!-- The backlog as a ranking (scene backlog 4): the top comes first; a line to type at its foot. -->
-    <section class="block" aria-labelledby="backlog-heading" data-backlog data-drop="backlog" data-over={over?.zone === 'backlog' && dragging?.from === 'sprint' ? '' : undefined}>
-      <div class="head">
-        <h2 id="backlog-heading" class="name">{t('app.sprints.backlog_column')}</h2>
-        <span class="quiet" data-backlog-figure>{t('app.sprints.backlog_figure', { count: String(backlog.length), value: String(backlogValue), unit: unitShortLabel, unestimated: String(unestimated) })}</span>
-        <span class="grow"></span>
-        {#if mayWrite}<Button tone="secondary" icon="plus" onclick={() => openPlan(undefined)}>{t('app.sprints.plan')}</Button>{/if}
-      </div>
-      {#if backlog.length === 0}
-        <p class="quiet empty">{t('app.sprints.backlog_empty')}</p>
-      {:else if shownBacklog.length === 0}
-        <p class="quiet empty">{t('app.sprints.filtered_empty')}</p>
-      {:else}
-        <ol class="rows" aria-labelledby="backlog-heading">
-          {#each shownBacklog as entry, index (entry.item_id)}
-            <li class="row" data-backlog-row={entry.item_id} data-card={entry.item_id}
-              data-dragging={dragging?.id === entry.item_id ? '' : undefined}
-              data-before={over?.before === entry.item_id && dragging?.from === 'backlog' && dragging.id !== entry.item_id ? '' : undefined}
-              onpointerdown={mayWrite ? (event) => beginDrag(event, entry.item_id, 'backlog') : undefined}>
+        {#if target}
+          <!-- The sprint the backlog plans into (scene backlog 3): against the velocity, with its start. -->
+          <section class="block" aria-label={t('app.sprints.planned_region')} data-planned data-drop="sprint" data-over={over?.zone === 'sprint' && dragging?.from === 'backlog' ? '' : undefined}>
+            <div class="head">
+              <b class="name">{target.name}</b>
+              <span class="state" data-state={target.state}>{t(`app.sprints.state_${target.state}`)}</span>
+              <span class="quiet">{span(target)}</span>
+              <span class="grow"></span>
+              {#if load && velocity}
+                <span class="load" data-load data-over-velocity={load.isOver ? '' : undefined}>
+                  <ProgressBar size="sm" label={t('app.sprints.load_label')} value={load.percent}
+                    valueLabel={t('app.sprints.load', { planned: String(plannedValue), velocity: String(velocity.average), unit: unitShortLabel })} />
+                  {#if load.isOver}<span class="over"><Icon name="triangle-alert" size="sm" />{t('app.sprints.load_over')}</span>{/if}
+                </span>
+              {/if}
               {#if mayWrite}
-                <button type="button" class="handle" data-handle aria-label={t('app.sprints.rank_of', { title: entry.title })}
-                  onkeydown={(event) => onHandleKey(event, entry.item_id, index)}><Icon name="grip-vertical" size="sm" /></button>
+                <Button tone="subtle" icon="pencil" onclick={() => openPlan(target)}>{t('app.sprints.change')}</Button>
+                {#if target.state === 'PLANNED'}
+                  <Button tone="primary" icon="play" disabledReason={running ? t('sprints.another_running') : undefined} onclick={() => startSprint(target)}>{t('app.sprints.start')}</Button>
+                  {#if running}<span class="quiet" data-start-reason>{t('sprints.another_running')}</span>{/if}
+                {/if}
               {/if}
-              {@render rowParts(entry)}
-              {#if mayWrite && target}
-                <IconButton size="sm" icon="arrow-up" label={t('app.sprints.into_planned_of', { title: entry.title, sprint: target.name })} onclick={() => planIn(entry.item_id)} />
-              {/if}
-            </li>
-          {/each}
-        </ol>
-      {/if}
-      {#if mayWrite}
-        <div class="capture" data-backlog-capture>
-          <CaptureDialog inPlace={{ collectionId, keepsOpen: true }} inPlaceLabel={t('app.entries.add_in', { group: t('app.sprints.backlog_column') })} oncreated={() => void rereadBacklog()} />
-        </div>
-      {/if}
-    </section>
+            </div>
+            {#if !targetDetail}
+              <div class="empty"><Skeleton lines={2} /></div>
+            {:else if targetOpen.length === 0}
+              <p class="quiet empty">{t('app.sprints.planned_empty')}</p>
+            {:else}
+              <ul class="rows">
+                {#each targetOpen as entry (entry.item_id)}
+                  <li class="row" data-card={entry.item_id} data-dragging={dragging?.id === entry.item_id ? '' : undefined}
+                    onpointerdown={mayWrite ? (event) => beginDrag(event, entry.item_id, 'sprint') : undefined}>
+                    {#if !isGrouped}<span class="handle-space" aria-hidden="true"></span>{/if}
+                    {@render rowParts(entry, true)}
+                    {#if mayWrite}
+                      <IconButton size="sm" icon={viewport.isLarge ? 'arrow-left' : 'arrow-up'} label={t('app.sprints.to_backlog_of', { title: entry.title })} onclick={() => takeOut(entry.item_id)} />
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+            {#if mayWrite && dragging?.from === 'backlog'}<p class="drop quiet" aria-hidden="true">{t('app.sprints.drop_here')}</p>{/if}
+          </section>
+        {:else}
+          <section class="block" aria-label={t('app.sprints.planned_region')} data-planned>
+            <div class="head">
+              <p class="quiet">{list.length === 0 ? t('app.sprints.none_hint') : t('app.sprints.no_planned')}</p>
+              <span class="grow"></span>
+              {#if mayWrite}<Button tone="secondary" icon="plus" onclick={() => openPlan(undefined)}>{t('app.sprints.plan')}</Button>{/if}
+            </div>
+          </section>
+        {/if}
+      </div>
+    </div>
   {/if}
 </WorkPage>
 
@@ -475,6 +600,24 @@
   .type { flex: none; padding: 0 var(--sp-100); border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-sm); color: var(--text-secondary); font-size: var(--fs-075); }
   .person { display: inline-flex; flex: none; justify-content: center; min-inline-size: var(--sp-300); }
   .handle-space { flex: none; inline-size: var(--sp-300); }
+  /* #s6d: the backlog and the sprint side by side, the sprint the wider; stacked below the width
+     where the content holds both. */
+  .sides { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-200); align-items: start; }
+  .sprint-side { display: flex; flex-direction: column; gap: var(--sp-200); min-inline-size: 0; }
+  /* design-system-lint-ignore: `primitive.breakpoint.large` (1240px); a media query cannot read a custom property. */
+  @media (width >= 1240px) {
+    .sides { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+    /* Beside the backlog the sprint's load takes the head's second line. */
+    .sprint-side .load { order: 1; flex-basis: 100%; }
+  }
+  /* #s6d's rows keep one line, a long title loses its end; on a phone it wraps under its room. */
+  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
+  @media (width >= 600px) {
+    [data-levels] .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* The title and the parent share what the row leaves them. */
+    [data-levels] .row:has(.parent) .title { flex-basis: var(--layout-field-sm); }
+  }
+  [data-backlog-figure] { flex: 1 1 0; min-inline-size: 0; }
   .block { display: flex; flex-direction: column; min-width: 0; border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-lg); background: var(--bg-surface); }
   .block[data-over] { outline: var(--bw-ring) dashed var(--accent-primary); outline-offset: var(--sp-050); }
   .head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100) var(--sp-150); padding: var(--sp-150) var(--sp-200); }
@@ -498,10 +641,18 @@
   .empty { padding: var(--sp-100) var(--sp-200) var(--sp-150); }
   .capture { padding: var(--sp-100) var(--sp-200) var(--sp-150); border-block-start: var(--bw-hairline) solid var(--border-subtle); }
   .quiet { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
+  .figure { color: var(--text-primary); font-weight: var(--fw-semibold); }
+  /* The sprint's *Parent* column (#s6d): one width down the rows; a long title loses its end. */
+  .parent { display: inline-flex; flex: 0 1 var(--layout-field-sm); min-inline-size: 0; }
+  .status { display: inline-flex; flex: 0 0 var(--layout-field-xs); min-inline-size: 0; }
   .failure { margin: 0; color: var(--text-danger); font-size: var(--fs-075); }
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
     .head, .row { padding-inline: var(--sp-150); }
+    .row:has(.parent) { flex-wrap: wrap; }
+    /* On a phone the parent and the status take a line of their own under the row. */
+    .parent { order: 1; flex: 1 1 calc(100% - var(--layout-field-xs) - var(--sp-100) - var(--sp-300)); padding-inline-start: var(--sp-300); }
+    .status { order: 1; }
     .hint { text-align: start; }
     .row :global(button) { min-inline-size: var(--layout-target); min-block-size: var(--layout-target); }
   }

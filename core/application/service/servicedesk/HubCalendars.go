@@ -78,7 +78,7 @@ func (h ListHubCalendars) Execute(ctx context.Context, actor appshared.ActorCont
 
 // Descriptor is the catalogue entry.
 func (h ListHubCalendars) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return calendarDescriptor(usecase.Descriptor{
 		Name: ListHubCalendarsName, Permission: service.PermissionRead,
 		Summary: "Lists a hub's own business calendars: the hub's version of a workspace calendar under its key, " +
 			"which every SLA policy naming the key counts on for the hub's entries.",
@@ -168,7 +168,7 @@ func (h DefineHubCalendar) Execute(ctx context.Context, actor appshared.ActorCon
 
 // Descriptor is the catalogue entry.
 func (h DefineHubCalendar) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return calendarDescriptor(usecase.Descriptor{
 		Name: DefineHubCalendarName,
 		Summary: "Keeps a hub's own version of a workspace or installation business calendar under its key - working " +
 			"hours per weekday, holidays and a time zone - or replaces it. Every SLA policy naming the key counts " +
@@ -234,7 +234,7 @@ func (h DeleteHubCalendar) Execute(ctx context.Context, actor appshared.ActorCon
 
 // Descriptor is the catalogue entry.
 func (h DeleteHubCalendar) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return calendarDescriptor(usecase.Descriptor{
 		Name:        DeleteHubCalendarName,
 		Summary:     "Deletes a hub's own version of a business calendar; the hub's entries count on the workspace's calendar of the key again.",
 		SideEffects: "Deletes the hub's calendar and writes an audit entry.",

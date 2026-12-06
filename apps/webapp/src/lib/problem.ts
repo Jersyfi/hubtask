@@ -91,7 +91,8 @@ function candidates(error: TransportError): string[] {
  * The parameters as a reader reads them. A parameter named `*_at` is a moment - a spent AI budget's
  * `renews_at`, a running access's `ends_at` - and a message cannot format one, so it is written in
  * the reader's locale here, before the sentence takes it. A `permission` is named as the role editor
- * names it, a rate limit's `level` by what it guards (user-experience.md §5.8); a key this build has
+ * names it, a rate limit's `level` by what it guards (user-experience.md §5.8), a product's `option`
+ * as the products' settings name it; a key this build has
  * no name for stays as it arrived, which is still truer than nothing.
  */
 function readable(params: Readonly<Record<string, string>> | undefined, messages: Messages): MessageParams {
@@ -100,6 +101,7 @@ function readable(params: Readonly<Record<string, string>> | undefined, messages
     out[name] = name.endsWith('_at') ? formatDateTime(value, messages.locale)
       : name === 'permission' ? named(messages, `app.permissions.name.${value.toLowerCase()}`, value)
       : name === 'level' ? named(messages, `app.limit_level.${value}`, value)
+      : name === 'option' && params?.['module'] ? named(messages, `app.products.${params['module'].toLowerCase()}.${value}`, value)
       : value;
   }
   return out;

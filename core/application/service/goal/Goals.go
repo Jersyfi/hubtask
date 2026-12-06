@@ -29,6 +29,7 @@ const (
 	CreateGoalName       = "CreateGoal"
 	UpdateGoalName       = "UpdateGoal"
 	DeleteGoalName       = "DeleteGoal"
+	RestoreGoalName      = "RestoreGoal"
 	LinkGoalEntriesName  = "LinkGoalEntries"
 	UnlinkGoalEntryName  = "UnlinkGoalEntry"
 	CheckInGoalName      = "CheckInGoal"
@@ -52,7 +53,8 @@ type ListGoalPeriods struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h ListGoalPeriods) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListGoalPeriodsName, Permission: service.PermissionRead, ReadOnly: true,
+		Name:              ListGoalPeriodsName,
+		JudgedAtWorkspace: "the workspace's goal periods.", Permission: service.PermissionRead, ReadOnly: true,
 		Summary:     "The workspace's goal periods - quarters, years - the latest first, open and closed.",
 		SideEffects: "None. Reads only.", TokenScope: itemsRead,
 		Audit: usecase.AuditDeclaration{Action: PeriodsReadAction},
@@ -85,7 +87,8 @@ type DefineGoalPeriod struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h DefineGoalPeriod) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: DefineGoalPeriodName, Permission: service.PermissionStructure,
+		Name:              DefineGoalPeriodName,
+		JudgedAtWorkspace: "the workspace's goal periods.", Permission: service.PermissionStructure,
 		Summary: "Creates a goal period with a name and its first and last day, or - with period_id and " +
 			"the version read - changes an open one. At most two years long. Needs STRUCTURE at the workspace.",
 		SideEffects: "Writes the period and an audit entry.", TokenScope: itemsWrite,
@@ -166,7 +169,8 @@ type CloseGoalPeriod struct{ Steward Steward }
 // Descriptor is the catalogue entry.
 func (h CloseGoalPeriod) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: CloseGoalPeriodName, Permission: service.PermissionStructure,
+		Name:              CloseGoalPeriodName,
+		JudgedAtWorkspace: "the workspace's goal periods.", Permission: service.PermissionStructure,
 		Summary: "Closes an open goal period and grades each of its goals 0 to 1: the grade given per " +
 			"goal, else the goal's progress. Needs STRUCTURE at the workspace.",
 		SideEffects: "Closes the period, grades its goals and writes an audit entry.", TokenScope: itemsWrite,
@@ -607,54 +611,60 @@ func (h CreateGoal) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			if err := s.hub(ctx, actor, f.HubID); err != nil {
-				return nil, err
-			}
-			if err := s.authorize(ctx, actor, service.PermissionWriteItems, placePath(f.HubID), GoalCreatedAction, itemsWrite, goalTarget, ""); err != nil {
-				return nil, err
-			}
-			id := s.IDs.NewID()
-			if err := s.period(ctx, actor, f.PeriodID); err != nil {
-				return nil, err
-			}
-			if err := s.parent(ctx, actor, id, f.ParentID); err != nil {
-				return nil, err
-			}
-			if err := s.sources(ctx, actor, f.KeyResults); err != nil {
-				return nil, err
-			}
-			g := domain.Goal{
-				ID: id, PeriodID: f.PeriodID, HubID: f.HubID, ParentID: f.ParentID, Title: f.Title,
-				Description: f.Description, OwnerID: f.OwnerID, Status: f.Status, Confidence: -1, KeyResults: f.KeyResults,
-			}
-			if g.OwnerID.IsZero() {
-				g.OwnerID = actor.AccountID
-			}
-			now := s.Clock.Now()
-			if err := s.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-				if err := s.stillOpen(ctx, g.PeriodID); err != nil {
-					return err
-				}
-				held, err := s.Store.CountGoals(ctx)
-				if err != nil {
-					return err
-				}
-				if held >= maxGoals {
-					return shared.ErrConflict.WithDetail("goals.limit").WithParams(map[string]string{"maximum": strconv.Itoa(maxGoals)})
-				}
-				if err := s.Store.InsertGoal(ctx, g, actor.AccountID, now); err != nil {
-					return err
-				}
-				if err := s.goalsChanged(ctx, actor, id); err != nil {
-					return err
-				}
-				return s.record(ctx, actor, GoalCreatedAction, goalTarget, id, now)
-			}); err != nil {
-				return nil, err
-			}
-			return h.Steward.answer(ctx, actor, id)
+			return s.create(ctx, actor, f, GoalCreatedAction)
 		}),
 	}, goalTarget)
+}
+
+// create sets a goal from its fields as a new goal: WRITE_ITEMS at its place, an open period, a
+// parent and sources the writer reads, room under the ceiling; recorded under the action given.
+func (s Steward) create(ctx context.Context, actor appshared.ActorContext, f domain.GoalFields, action audit.Action, changes ...audit.Change) (usecase.Output, error) {
+	if err := s.hub(ctx, actor, f.HubID); err != nil {
+		return nil, err
+	}
+	if err := s.authorize(ctx, actor, service.PermissionWriteItems, placePath(f.HubID), action, itemsWrite, goalTarget, ""); err != nil {
+		return nil, err
+	}
+	id := s.IDs.NewID()
+	if err := s.period(ctx, actor, f.PeriodID); err != nil {
+		return nil, err
+	}
+	if err := s.parent(ctx, actor, id, f.ParentID); err != nil {
+		return nil, err
+	}
+	if err := s.sources(ctx, actor, f.KeyResults); err != nil {
+		return nil, err
+	}
+	g := domain.Goal{
+		ID: id, PeriodID: f.PeriodID, HubID: f.HubID, ParentID: f.ParentID, Title: f.Title,
+		Description: f.Description, OwnerID: f.OwnerID, Status: f.Status, Confidence: -1, KeyResults: f.KeyResults,
+	}
+	if g.OwnerID.IsZero() {
+		g.OwnerID = actor.AccountID
+	}
+	now := s.Clock.Now()
+	if err := s.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		if err := s.stillOpen(ctx, g.PeriodID); err != nil {
+			return err
+		}
+		held, err := s.Store.CountGoals(ctx)
+		if err != nil {
+			return err
+		}
+		if held >= maxGoals {
+			return shared.ErrConflict.WithDetail("goals.limit").WithParams(map[string]string{"maximum": strconv.Itoa(maxGoals)})
+		}
+		if err := s.Store.InsertGoal(ctx, g, actor.AccountID, now); err != nil {
+			return err
+		}
+		if err := s.goalsChanged(ctx, actor, id); err != nil {
+			return err
+		}
+		return s.record(ctx, actor, action, goalTarget, id, now, changes...)
+	}); err != nil {
+		return nil, err
+	}
+	return s.answer(ctx, actor, id)
 }
 
 // answer is a goal as its writer sees it after the write.
@@ -760,16 +770,17 @@ func (h UpdateGoal) Descriptor() usecase.Descriptor {
 	}, goalTarget)
 }
 
-// DeleteGoal removes a goal with its links and check-ins; the goals under it move to its parent.
+// DeleteGoal puts a goal in the trash with its links and check-ins; the goals under it move to its
+// parent.
 type DeleteGoal struct{ Steward Steward }
 
 // Descriptor is the catalogue entry.
 func (h DeleteGoal) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: DeleteGoalName, Permission: service.PermissionWriteItems, Destructive: true,
-		Summary: "Deletes a goal, its links to entries and its check-ins, held to the version read; the goals " +
-			"under it move up to its parent. The entries stay. Needs WRITE_ITEMS at the goal's place.",
-		SideEffects: "Deletes the goal and writes an audit entry.", TokenScope: itemsWrite,
+		Summary: "Puts a goal in the trash with its links to entries and its check-ins, held to the version " +
+			"read; the goals under it move up to its parent. The entries stay. Needs WRITE_ITEMS at the goal's place.",
+		SideEffects: "Trashes the goal and writes an audit entry.", TokenScope: itemsWrite,
 		Input: []usecase.Field{
 			{Name: "goal_id", Kind: usecase.KindID, Required: true, Description: "The goal."},
 			{Name: "expected_version", Kind: usecase.KindAny, Required: true, CallerOnly: true, Description: "The version read."},
@@ -796,7 +807,7 @@ func (h DeleteGoal) Descriptor() usecase.Descriptor {
 				if err != nil {
 					return err
 				}
-				if err := s.Store.DeleteGoal(ctx, g, expected); err != nil {
+				if err := s.Store.TrashGoal(ctx, g, expected, actor.AccountID, actor.Kind, now); err != nil {
 					return err
 				}
 				if err := s.changed(ctx, actor, GoalEntity, id, g.HubID, nil); err != nil {
@@ -816,6 +827,91 @@ func (h DeleteGoal) Descriptor() usecase.Descriptor {
 			return usecase.Output{"deleted": true}, nil
 		}),
 	}, goalTarget)
+}
+
+// RestoreGoal brings a trashed goal back under its parent, or at the top where that parent is in
+// the trash; the workspace's ceiling holds as for a new goal.
+type RestoreGoal struct{ Steward Steward }
+
+// Descriptor is the catalogue entry.
+func (h RestoreGoal) Descriptor() usecase.Descriptor {
+	return descriptor(usecase.Descriptor{
+		Name: RestoreGoalName, Permission: service.PermissionWriteItems, InTrash: true,
+		Summary: "Brings a goal back from the trash with its links and check-ins, under its parent where that " +
+			"parent is outside the trash, else at the top. A workspace at its goal ceiling takes none back. " +
+			"Needs WRITE_ITEMS at the goal's place.",
+		SideEffects: "Restores the goal and writes an audit entry.", TokenScope: itemsWrite,
+		Input: []usecase.Field{{Name: "goal_id", Kind: usecase.KindID, Required: true, Description: "The goal."}},
+		Audit: usecase.AuditDeclaration{Action: GoalRestoredAction},
+		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
+			s := h.Steward
+			id, err := in.ID("goal_id")
+			if err != nil {
+				return nil, err
+			}
+			g, err := s.trashedWritable(ctx, actor, id)
+			if err != nil {
+				return nil, err
+			}
+			now := s.Clock.Now()
+			if err := s.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+				held, err := s.Store.CountGoals(ctx)
+				if err != nil {
+					return err
+				}
+				if held >= maxGoals {
+					return shared.ErrConflict.WithDetail("goals.limit").WithParams(map[string]string{"maximum": strconv.Itoa(maxGoals)})
+				}
+				if err := s.Store.RestoreGoal(ctx, g.ID, now); err != nil {
+					if errors.Is(err, shared.ErrNotFound) {
+						return notFound("goals.not_found")
+					}
+					return err
+				}
+				if err := s.goalsChanged(ctx, actor, id); err != nil {
+					return err
+				}
+				return s.record(ctx, actor, GoalRestoredAction, goalTarget, id, now)
+			}); err != nil {
+				return nil, err
+			}
+			return s.answer(ctx, actor, id)
+		}),
+	}, goalTarget)
+}
+
+// trashedWritable reads a goal in the trash and asks WRITE_ITEMS at its place; a goal the caller
+// may not read is not found, as outside the trash.
+func (s Steward) trashedWritable(ctx context.Context, actor appshared.ActorContext, id shared.ID) (domain.Goal, error) {
+	if err := person(actor); err != nil {
+		return domain.Goal{}, err
+	}
+	if err := actor.RequireScope(itemsRead); err != nil {
+		return domain.Goal{}, err
+	}
+	var g domain.Goal
+	err := s.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		g, err = s.Store.TrashedGoal(ctx, id)
+		return err
+	})
+	if errors.Is(err, shared.ErrNotFound) {
+		return domain.Goal{}, notFound("goals.not_found")
+	}
+	if err != nil {
+		return domain.Goal{}, err
+	}
+	reads, err := s.readsPlaces(ctx, actor, []shared.ID{g.HubID}, itemsRead, goalTarget)
+	if err != nil {
+		return domain.Goal{}, err
+	}
+	if !reads[g.HubID] {
+		return domain.Goal{}, notFound("goals.not_found")
+	}
+	if err := s.authorize(ctx, actor, service.PermissionWriteItems, placePath(g.HubID), GoalRestoredAction, itemsWrite, goalTarget, g.ID); err != nil {
+		return domain.Goal{}, err
+	}
+	return g, nil
 }
 
 // LinkGoalEntries links entries the writer may read to a goal; its progress counts the share done.

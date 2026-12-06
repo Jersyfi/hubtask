@@ -29,19 +29,33 @@ UPDATE time_record SET
   started_at = sqlc.narg('started_at'), minutes = sqlc.arg('minutes'),
   note = normalize(sqlc.arg('note')::text, NFC), billable = sqlc.arg('billable'),
   updated_at = sqlc.arg('updated_at'), version = version + 1
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
   AND version = sqlc.arg('expected_version')::int;
 
--- name: DeleteTimeRecord :execrows
-DELETE FROM time_record
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid
+-- name: TrashTimeRecord :execrows
+-- Puts a record in the trash: no sum, report or export counts it while it is there.
+UPDATE time_record SET deleted_at = sqlc.arg('at'), updated_at = sqlc.arg('at'), version = version + 1,
+  deleted_by_type = NULLIF(sqlc.arg('by_type')::text, ''), deleted_by_id = sqlc.narg('by')::uuid
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
   AND version = sqlc.arg('expected_version')::int;
+
+-- name: RestoreTimeRecord :execrows
+UPDATE time_record SET deleted_at = NULL, updated_at = sqlc.arg('at'), version = version + 1,
+  deleted_by_type = NULL, deleted_by_id = NULL
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NOT NULL;
 
 -- name: FindTimeRecord :one
 SELECT id, account_id, entry_id, work_type, day, started_at, minutes, note, billable, source,
   corrects, created_at, updated_at, version
 FROM time_record
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid;
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL;
+
+-- name: FindTrashedTimeRecord :one
+-- A record in the trash, read for its restore.
+SELECT id, account_id, entry_id, work_type, day, started_at, minutes, note, billable, source,
+  corrects, created_at, updated_at, version
+FROM time_record
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NOT NULL;
 
 -- name: ListTimeRecords :many
 -- Records in a range of days, of one person or everybody, on one entry or any, in a collection or
@@ -52,7 +66,7 @@ SELECT r.id, r.account_id, r.entry_id, r.work_type, r.day, r.started_at, r.minut
 FROM time_record r
 LEFT JOIN work_item wi ON wi.tenant_id = r.tenant_id AND wi.id = r.entry_id
 LEFT JOIN container c ON c.tenant_id = wi.tenant_id AND c.id = wi.collection_id
-WHERE r.tenant_id = current_tenant_id()
+WHERE r.tenant_id = current_tenant_id() AND r.deleted_at IS NULL
   AND r.day BETWEEN sqlc.arg('from_day')::date AND sqlc.arg('to_day')::date
   AND (sqlc.narg('account_id')::uuid IS NULL OR r.account_id = sqlc.narg('account_id')::uuid)
   AND (sqlc.narg('entry_id')::uuid IS NULL OR r.entry_id = sqlc.narg('entry_id')::uuid)
@@ -70,7 +84,7 @@ SELECT r.account_id, r.entry_id, wi.collection_id, c.parent_id AS hub_id, r.work
 FROM time_record r
 LEFT JOIN work_item wi ON wi.tenant_id = r.tenant_id AND wi.id = r.entry_id
 LEFT JOIN container c ON c.tenant_id = wi.tenant_id AND c.id = wi.collection_id
-WHERE r.tenant_id = current_tenant_id()
+WHERE r.tenant_id = current_tenant_id() AND r.deleted_at IS NULL
   AND r.day BETWEEN sqlc.arg('from_day')::date AND sqlc.arg('to_day')::date
   AND (sqlc.narg('account_id')::uuid IS NULL OR r.account_id = sqlc.narg('account_id')::uuid)
   AND (sqlc.narg('collection_id')::uuid IS NULL OR wi.collection_id = sqlc.narg('collection_id')::uuid)
@@ -84,7 +98,8 @@ LIMIT sqlc.arg('max')::int;
 -- Every person's recorded minutes on each of the entries.
 SELECT entry_id, sum(minutes)::bigint AS minutes
 FROM time_record
-WHERE tenant_id = current_tenant_id() AND entry_id = ANY(sqlc.arg('entry_ids')::uuid[])
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
+  AND entry_id = ANY(sqlc.arg('entry_ids')::uuid[])
 GROUP BY entry_id;
 
 -- name: SumTimeCorrections :one
@@ -92,13 +107,13 @@ GROUP BY entry_id;
 SELECT coalesce(sum(minutes), 0)::bigint AS minutes
 FROM time_record
 WHERE tenant_id = current_tenant_id() AND account_id = sqlc.arg('account_id')::uuid
-  AND corrects = sqlc.arg('corrects')::uuid;
+  AND deleted_at IS NULL AND corrects = sqlc.arg('corrects')::uuid;
 
 -- name: SumTimeOfWeek :one
 SELECT coalesce(sum(minutes), 0)::bigint AS minutes
 FROM time_record
 WHERE tenant_id = current_tenant_id() AND account_id = sqlc.arg('account_id')::uuid
-  AND day BETWEEN sqlc.arg('from_day')::date AND sqlc.arg('to_day')::date;
+  AND deleted_at IS NULL AND day BETWEEN sqlc.arg('from_day')::date AND sqlc.arg('to_day')::date;
 
 -- name: FindTimeTimer :one
 SELECT id, account_id, entry_id, work_type, note, billable, started_at, version
@@ -169,3 +184,8 @@ UPDATE time_policy SET
   locked_through = sqlc.narg('locked_through'), visibility = sqlc.arg('visibility'),
   updated_at = sqlc.arg('updated_at'), updated_by = sqlc.narg('updated_by'), version = version + 1
 WHERE tenant_id = current_tenant_id() AND version = sqlc.arg('expected_version')::int;
+
+-- name: CountTimesheetsReach :one
+-- What leaving Time's Timesheets and approval out hides: the workspace's timesheets, at the
+-- workspace and at a hub alike, as a week's records lie in several hubs.
+SELECT count(*)::int AS timesheets FROM timesheet s WHERE s.tenant_id = current_tenant_id();

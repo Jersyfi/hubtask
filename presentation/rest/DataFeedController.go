@@ -67,7 +67,7 @@ func (c *FeedDoor) dataFeed(w http.ResponseWriter, r *http.Request, presented, f
 	rows := make([]odata.Entry, 0, len(exported.Items))
 	for _, item := range exported.Items {
 		e := odata.Entry{
-			ID: item.ID.String(), Number: item.Number, Level: string(item.Type), EntryType: item.EntryType,
+			ID: item.ID.String(), Number: item.Number, Level: string(item.Type), LevelKey: item.EffectiveLevel(), EntryType: item.EntryType,
 			Title: item.Title, Status: item.Status, Completed: item.Completion.IsCompleted,
 			CompletedAt: item.Completion.CompletedAt, StartAt: item.StartAt, CollectionID: item.CollectionID.String(),
 			CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt,
@@ -81,6 +81,9 @@ func (c *FeedDoor) dataFeed(w http.ResponseWriter, r *http.Request, presented, f
 		}
 		if !item.ParentID.IsZero() {
 			e.ParentID = item.ParentID.String()
+		}
+		if partOf, ok := exported.PartOf[item.ID]; ok {
+			e.PartOfID = partOf.String()
 		}
 		rows = append(rows, e)
 	}

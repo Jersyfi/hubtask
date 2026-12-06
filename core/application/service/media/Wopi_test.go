@@ -49,7 +49,7 @@ func (p *plainTokens) Read(token string, mediaID shared.ID, at time.Time) (wopi.
 	return grant, nil
 }
 
-// pageWriter answers as the knowledge module would, and remembers who asked about which pages.
+// pageWriter answers as the Knowledge context would, and remembers who asked about which pages.
 type pageWriter struct {
 	pageReader
 	writes  bool
@@ -81,7 +81,7 @@ func pageHeldDocument(writes bool) (WopiHost, *pageWriter, *plainTokens, shared.
 }
 
 // UC-MED-06: a page's office file is edited in the document server by whoever may write the
-// page - a question the knowledge module answers, asked with the page that holds the file - and
+// page - a question the Knowledge context answers, asked with the page that holds the file - and
 // by nobody else; the reader of the page still reads it.
 func TestAPagesFileIsEditedByWhoeverMayWriteThePage(t *testing.T) {
 	for _, writes := range []bool{true, false} {

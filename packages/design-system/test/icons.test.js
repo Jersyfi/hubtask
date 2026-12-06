@@ -118,7 +118,9 @@ test('every mark is drawn on the 24 grid the wrapper declares', () => {
 test('the domain nouns the specification names all have a mark', () => {
   // design-system.md §12 names these. A mark quietly dropped in a refactor is a domain noun the
   // product can no longer point at.
-  for (const noun of ['hub', 'collection', 'task', 'work-package', 'activity', 'jumble', 'bucket', 'capability']) {
+  for (const noun of ['collection', 'task', 'work-package', 'activity', 'jumble', 'bucket', 'capability']) {
     assert.ok(noun in CUSTOM_ICONS, `there is no mark for '${noun}'`);
   }
+  // The hub's mark is Lucide's, declared under our name.
+  assert.ok('hub' in BASE_ICONS, 'there is no mark for \'hub\'');
 });

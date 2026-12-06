@@ -9,8 +9,11 @@
   import { BASE_ICONS, CUSTOM_ICONS, type IconName } from './icons/index.ts';
 
   interface Props {
-    /** `all` is the sheet, `custom` the domain marks alone, `text` an icon inside a sentence. */
-    mode?: 'all' | 'custom' | 'text';
+    /**
+     * `all` is the sheet, `custom` the domain marks alone, `text` an icon inside a sentence,
+     * `products` each product's one mark.
+     */
+    mode?: 'all' | 'custom' | 'text' | 'products';
     size?: 'sm' | 'md';
   }
 
@@ -18,9 +21,24 @@
 
   const base = Object.keys(BASE_ICONS) as IconName[];
   const custom = Object.keys(CUSTOM_ICONS) as IconName[];
+  // Scene #s10g's catalogue, in its order: the base, then the eleven products.
+  const products: readonly [string, IconName][] = [
+    ['Lists', 'list'], ['Notes', 'file-text'], ['Workflows', 'git-branch'], ['Planning', 'gantt'],
+    ['Wiki', 'book'], ['Posts', 'megaphone'], ['Whiteboards', 'frame'], ['Service desk', 'headset'],
+    ['Assets', 'box'], ['Time', 'clock'], ['Goals', 'flag'], ['Insight', 'gauge'], ['Agents', 'bot'],
+  ];
 </script>
 
-{#if mode === 'text'}
+{#if mode === 'products'}
+  <div class="sheet">
+    {#each products as [label, name] (name)}
+      <figure class="cell">
+        <Icon {name} {size} />
+        <figcaption>{label}</figcaption>
+      </figure>
+    {/each}
+  </div>
+{:else if mode === 'text'}
   <Stack gap="200">
     <p class="prose">
       An icon is a word in a sentence: it takes the colour of the text around it

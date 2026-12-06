@@ -55,6 +55,23 @@ type QueryItems struct {
 	Time TimeReach
 	// Critical answers `plan.critical`; unwired, it is refused.
 	Critical CriticalPath
+	// Levels answers `level`, as a leaf and as a grouping; unwired, it is refused.
+	Levels repository.Levels
+	// Collections and Reader decide the collections whose parents in another place `parent`
+	// answers (UC-WRK-48); unwired, it is refused.
+	Collections repository.Collections
+	Reader      Reader
+	// Parts answers the head of each group of a grouping by parent, with its progress; unwired,
+	// a group answers no head.
+	Parts PartsReading
+	// Weeks answers the calendar `due_bucket`'s week ends by; unwired, Monday to Friday.
+	Weeks WeekCalendars
+	// GoalPlaces answers where the goals a `goals` leaf or grouping reads stand; with Reader it
+	// decides which the reader reads. Unwired, `goals` is refused.
+	GoalPlaces GoalPlaces
+	// GoalsInUse answers whether Goals is in use at a goal's place; a goal where it is off is read
+	// by no grouping or filter. Unwired, it refuses the field as GoalPlaces does.
+	GoalsInUse EstimateOptions
 }
 
 // Execute answers the query.
@@ -84,6 +101,13 @@ func (h QueryItems) Execute(
 	})
 	if err != nil {
 		return repository.ItemQueryResult{}, err
+	}
+	if result.Ancestors, err = h.ancestorsOf(ctx, actor, resolved, anchor, result); err != nil {
+		return repository.ItemQueryResult{}, err
+	}
+	if resolved.GroupBy.Field.Name == view.FieldDueBucket {
+		week := resolved.GroupBy.Due.Week
+		result.Week = &week
 	}
 	return h.narrowed(ctx, lens, result)
 }
@@ -141,6 +165,15 @@ func (h QueryItems) admitted(
 	if resolved.Filter, err = h.askedKeys(ctx, actor, resolved.Filter, anchor, container); err != nil {
 		return view.Spec{}, repository.Anchor{}, nil, err
 	}
+	if resolved, err = answerLevels(ctx, actor, h.UnitOfWork, h.Levels, resolved, hubOfAnchor(container)); err != nil {
+		return view.Spec{}, repository.Anchor{}, nil, err
+	}
+	if resolved, err = answerDue(ctx, actor, h.UnitOfWork, h.Clock, h.Weeks, resolved, hubOfAnchor(container)); err != nil {
+		return view.Spec{}, repository.Anchor{}, nil, err
+	}
+	if resolved, err = h.answerReadable(ctx, actor, resolved); err != nil {
+		return view.Spec{}, repository.Anchor{}, nil, err
+	}
 	lens, err := h.lens(ctx, actor, container, resolved)
 	if err != nil {
 		return view.Spec{}, repository.Anchor{}, nil, err
@@ -159,6 +192,9 @@ func (h QueryItems) search(
 	}
 	shaped, err := shapeCustomFields(ctx, h.Fields, resolved, scope)
 	if err != nil {
+		return repository.ItemSearch{}, err
+	}
+	if err := h.rollupAsked(ctx, resolved.Rollup, scope); err != nil {
 		return repository.ItemSearch{}, err
 	}
 	return repository.ItemSearch{
@@ -198,6 +234,9 @@ func (h QueryItems) narrowed(
 	}
 	var err error
 	if result.Items, err = lens.Items(ctx, h.UnitOfWork, result.Items); err != nil {
+		return repository.ItemQueryResult{}, err
+	}
+	if result.Ancestors, err = lens.Items(ctx, h.UnitOfWork, result.Ancestors); err != nil {
 		return repository.ItemQueryResult{}, err
 	}
 	groups := make([]repository.ItemGroup, len(result.Groups))
@@ -249,16 +288,9 @@ func resolveFilter(
 		return nil, nil
 	}
 
-	location := time.UTC
-	if actor.TimeZone != "" {
-		if loaded, err := time.LoadLocation(actor.TimeZone); err == nil {
-			location = loaded
-		}
-	}
-
 	resolved, err := filter.Resolve(view.Resolution{
 		Now:      source.Now(),
-		Location: location,
+		Location: actorLocation(actor),
 		ActorID:  actor.AccountID,
 		Groups:   groups,
 	}.WithWeekStart(actor.WeekStart), path)
@@ -360,7 +392,7 @@ func (h QueryItems) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
 		Name:       QueryItemsName,
 		Permission: service.PermissionRead,
-		Summary: "Searches tasks, work packages and activities inside one hub, collection or " +
+		Summary: "Searches entries on any level inside one hub, collection or " +
 			"entry: a filter of field, operator and value combined with AND, OR and NOT, an " +
 			"ordering, cursor paging, and an optional grouping into the columns a board draws. " +
 			"The fields and operators this installation serves are listed by /meta/capabilities " +
@@ -410,9 +442,11 @@ func (h QueryItems) Descriptor() usecase.Descriptor {
 			},
 			{
 				Name: "group_by", Kind: usecase.KindObject,
-				Description: "The board projection: field, and limit_per_group. Each group " +
-					"carries its own rows and its own cursor. A grouped query takes no cursor of " +
-					"its own - a column is paged by asking for that column.",
+				Description: "The board projection: field, limit_per_group and groups_cursor. Each " +
+					"group carries its own rows and its own cursor. A grouped query takes no cursor of " +
+					"its own - a column is paged by asking for that column. Grouped by parent, parent_id, " +
+					"ancestor.<key> or labels, a response holds at most 200 groups and " +
+					"groups_page.next_cursor, sent as groups_cursor, continues them.",
 			},
 			{
 				Name: "include_archived", Kind: usecase.KindBool,
@@ -447,6 +481,21 @@ func (h QueryItems) Descriptor() usecase.Descriptor {
 				Description: "Includes what each entry holds - its parts and how many are done, its " +
 					"comments, its attachments - counted for the whole result in one query. " +
 					"Omitted leaves the field out of the answer entirely.",
+			},
+			expandProgressField, expandPartOfField, expandPartsInField, expandEstimateField,
+			{
+				Name: "with_ancestors", Kind: usecase.KindBool,
+				Description: "The tree: also answers every ancestor of a kept entry within the " +
+					"scope and the reader's sight, before it and marked matched false - a parent " +
+					"in another place only where the reader may read it. At most 200 ancestors a " +
+					"page; more is refused, and a smaller page answers.",
+			},
+			{
+				Name: "rollup", Kind: usecase.KindList,
+				Description: "Figures over the entries below each answered entry, at most four, " +
+					"each an object of function and field: SUM, MIN or MAX of custom_fields.<key> " +
+					"holding a number, an amount or a duration; MIN or MAX of start_at or due_at. " +
+					"Counted as the reader may read them, over at most 10 000 below an entry.",
 			},
 		},
 		Audit: usecase.AuditDeclaration{
@@ -483,7 +532,122 @@ func (h QueryItems) invoke(
 	if err != nil {
 		return nil, err
 	}
-	return withCounts(queryOutput(result, spec, carried, marks), tallies), nil
+	heads, err := h.headsOf(ctx, actor, spec, result)
+	if err != nil {
+		return nil, err
+	}
+	if spec.GroupBy.Field.Name == view.FieldParent {
+		result = sharedParents(result, heads)
+	}
+	out := queryOutput(result, spec, carried, marks)
+	if groups, grouped := out["groups"].([]usecase.Output); grouped && spec.GroupBy.Paged() {
+		for _, group := range groups {
+			group["head"] = nil
+			if key, keyed := group["key"].(string); keyed {
+				if head, seen := heads[shared.ID(key)]; seen {
+					group["head"] = head
+				}
+			}
+		}
+	}
+	if out, err = h.Parts.Page(ctx, actor, Expanded(in), everyItem(result), withCounts(out, tallies)); err != nil {
+		return nil, err
+	}
+	return h.Parts.Rollups(ctx, actor, spec.Rollup, everyItem(result), out)
+}
+
+// rollupAsked refuses figures before a row is read: unwired, or over a custom field some
+// definition in the scope holds as no number, amount or duration.
+func (h QueryItems) rollupAsked(ctx context.Context, rollups []view.Rollup, scope shared.ID) error {
+	if len(rollups) == 0 {
+		return nil
+	}
+	if !h.Parts.AddsUp() {
+		return shared.ErrValidation.WithDetail("query.key_not_here").
+			WithParams(map[string]string{"field": "rollup"})
+	}
+	keys := view.RollupKeys(rollups)
+	if len(keys) == 0 {
+		return nil
+	}
+	if h.Fields == nil {
+		return shared.ErrInternal.WithDetail("query.custom_fields_unwired")
+	}
+	kinds, err := h.Fields.KindsByKey(ctx, keys, scope)
+	if err != nil {
+		return err
+	}
+	return view.CheckRollupKinds(rollups, kinds, "/rollup")
+}
+
+// headsOf reads the heads of a grouping by parent, every group of the page at once, and the
+// parents of the unavailable group's parts beside them, so that one Reader.Permitted batch asks
+// them all.
+func (h QueryItems) headsOf(
+	ctx context.Context, actor appshared.ActorContext, spec view.Spec, result repository.ItemQueryResult,
+) (map[shared.ID]usecase.Output, error) {
+	if !spec.GroupBy.Headed() {
+		return nil, nil
+	}
+	ids := make([]shared.ID, 0, len(result.Groups))
+	for _, group := range result.Groups {
+		if group.Key == view.GroupUnavailable && spec.GroupBy.Field.Name == view.FieldParent {
+			for _, item := range group.Items {
+				ids = append(ids, item.PartOf)
+			}
+			continue
+		}
+		if id, err := shared.ParseID(group.Key); err == nil && !group.Absent {
+			ids = append(ids, id)
+		}
+	}
+	return h.Parts.Heads(ctx, actor, ids)
+}
+
+// sharedParents moves the unavailable group's parts whose parent the reader may read after all -
+// a share of the parent itself, in a collection they cannot read - into a group of that parent
+// before it, as S1 shows the parent. Such a group holds the parts of this page; with
+// more parts unavailable it says has_more and carries no cursor: `parent.any:` reads it whole.
+func sharedParents(result repository.ItemQueryResult, heads map[shared.ID]usecase.Output) repository.ItemQueryResult {
+	at := -1
+	for index, group := range result.Groups {
+		if group.Key == view.GroupUnavailable {
+			at = index
+		}
+	}
+	if at < 0 {
+		return result
+	}
+	unavailable := result.Groups[at]
+	var moved []repository.ItemGroup
+	position := map[shared.ID]int{}
+	kept := make([]domain.WorkItem, 0, len(unavailable.Items))
+	for _, item := range unavailable.Items {
+		if _, seen := heads[item.PartOf]; !seen {
+			kept = append(kept, item)
+			continue
+		}
+		index, known := position[item.PartOf]
+		if !known {
+			index = len(moved)
+			position[item.PartOf] = index
+			moved = append(moved, repository.ItemGroup{
+				Key: item.PartOf.String(), Info: repository.PageInfo{HasMore: unavailable.Info.HasMore},
+			})
+		}
+		moved[index].Items = append(moved[index].Items, item)
+	}
+	if len(moved) == 0 {
+		return result
+	}
+	groups := append([]repository.ItemGroup{}, result.Groups[:at]...)
+	groups = append(groups, moved...)
+	if len(kept) > 0 || unavailable.Info.HasMore {
+		unavailable.Items = kept
+		groups = append(groups, unavailable)
+	}
+	result.Groups = append(groups, result.Groups[at+1:]...)
+	return result
 }
 
 // tallyOf counts what a page of entries holds, or nothing when the caller did not ask - read after
@@ -595,6 +759,10 @@ func specOf(in usecase.Input) (view.Spec, error) {
 	if err != nil {
 		return view.Spec{}, err
 	}
+	rollup, err := view.ParseRollups(in["rollup"], "/rollup")
+	if err != nil {
+		return view.Spec{}, err
+	}
 
 	spec := view.Spec{
 		Scope:           scope,
@@ -606,6 +774,8 @@ func specOf(in usecase.Input) (view.Spec, error) {
 		Cursor:          in.String("cursor"),
 		Size:            PageSize(in.Int("size")),
 		Count:           count,
+		WithAncestors:   in.Bool("with_ancestors"),
+		Rollup:          rollup,
 	}
 	if err := spec.Validate(""); err != nil {
 		return view.Spec{}, err
@@ -658,7 +828,7 @@ func SpecOfView(saved view.SavedView) (view.Spec, error) {
 // everyItem is the whole result as one slice: what the label expansion is asked about, whichever
 // shape the answer took.
 func everyItem(result repository.ItemQueryResult) []domain.WorkItem {
-	items := result.Items
+	items := append(append([]domain.WorkItem{}, result.Items...), result.Ancestors...)
 	for _, group := range result.Groups {
 		items = append(items, group.Items...)
 	}
@@ -674,8 +844,22 @@ func queryOutput(
 	result repository.ItemQueryResult, spec view.Spec, carried map[shared.ID][]shared.ID,
 	marks map[shared.ID]domain.EntryHidden,
 ) usecase.Output {
-	out := pageOutput(rowsOf(result.Items, carried, marks), result.Info)
-	out["groups"] = groupsOf(result, spec, carried, marks)
+	answered := map[shared.ID]usecase.Output{}
+	for _, row := range rowsOf(result.Ancestors, carried, marks) {
+		row["matched"] = false
+		answered[shared.ID(row.String("id"))] = row
+	}
+	tree := func(items []domain.WorkItem) []usecase.Output {
+		return withAncestorRows(rowsOf(items, carried, marks), items, result.Ancestors, answered, spec.WithAncestors)
+	}
+	out := pageOutput(tree(result.Items), result.Info)
+	out["groups"] = groupsOf(result, spec, tree)
+	if spec.GroupBy.Paged() {
+		out["groups_page"] = pageOutput(nil, result.GroupsInfo)["page"]
+	}
+	if result.Week != nil {
+		out["week"] = weekOutput(*result.Week)
+	}
 	out["total"] = nil
 	if spec.Count == view.CountExact && !result.Uncounted {
 		out["total"] = result.Total
@@ -683,20 +867,33 @@ func queryOutput(
 	return out
 }
 
+// weekOutput is the week a grouping by due_bucket is cut by: its last working day and whose
+// calendar decided it.
+func weekOutput(week view.DueWeek) usecase.Output {
+	by := "WORKSPACE"
+	if week.ByHub {
+		by = "HUB"
+	}
+	var ends any
+	if week.Worked {
+		ends = time.Date(week.Last.Year, week.Last.Month, week.Last.Day, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
+	}
+	return usecase.Output{"ends_on": ends, "by": by}
+}
+
 func groupsOf(
-	result repository.ItemQueryResult, spec view.Spec, carried map[shared.ID][]shared.ID,
-	marks map[shared.ID]domain.EntryHidden,
+	result repository.ItemQueryResult, spec view.Spec, tree func([]domain.WorkItem) []usecase.Output,
 ) []usecase.Output {
 	groups := make([]usecase.Output, 0, len(result.Groups))
 
 	for _, group := range result.Groups {
-		out := pageOutput(rowsOf(group.Items, carried, marks), group.Info)
+		out := pageOutput(tree(group.Items), group.Info)
 		out["key"] = nil
 		if !group.Absent {
 			out["key"] = group.Key
 		}
 		out["count"] = nil
-		if spec.Count == view.CountExact && !result.Uncounted {
+		if spec.Count == view.CountExact && !result.Uncounted && spec.GroupBy.CountsGroups() {
 			out["count"] = group.Total
 		}
 		groups = append(groups, out)

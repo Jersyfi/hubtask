@@ -83,6 +83,31 @@ type Desk struct {
 	// Boards plans and writes what a change of scheme does to the boards it reaches
 	// (domain-model.md §3.5a); unwired, boards are left as they are.
 	Boards workservice.SchemeBoards
+	// Options answers whether Approvals is in use at a workflow's place. Nil refuses a step's
+	// approval, as a build without it cannot tell (application §3.4).
+	Options workservice.LadderOptions
+}
+
+// approvalsAllowed refuses a shape whose step waits for an approval where Approvals is out of use
+// at the workflow's hub, or at the workspace for its own: an approval written there would hold
+// its step up for nobody to decide.
+func (d Desk) approvalsAllowed(ctx context.Context, actor appshared.ActorContext, hub shared.ID, shape domain.WorkflowShape) error {
+	for i, step := range shape.Steps {
+		if step.Approval == nil {
+			continue
+		}
+		err := module.OptionRefusal(module.Approvals, module.OptionOffCode)
+		if d.Options != nil {
+			err = d.Options.RequireOption(ctx, actor, hub, "", module.Approvals)
+		}
+		var refusal *shared.Error
+		if errors.As(err, &refusal) {
+			path := "/shape/steps/" + strconv.Itoa(i) + "/approval"
+			return refusal.WithFields(shared.FieldError{Path: path, Code: refusal.DetailCode})
+		}
+		return err
+	}
+	return nil
 }
 
 // GroupFinder finds one of the workspace's groups.
@@ -635,9 +660,16 @@ func workflowDescriptor(name, summary, sideEffects, scope string, readOnly bool,
 	if name == ListWorkflowsName {
 		permission = ""
 	}
+	judged := ""
+	switch name {
+	case ListWorkflowsName:
+		judged = "the workspace's workflows, read across its hubs."
+	case SaveWorkflowDraftName, PreviewWorkflowPublishName, PublishWorkflowName, DeleteWorkflowName:
+		judged = "names a workflow by its key, which the gate does not locate: judged at the workspace."
+	}
 	return usecase.Descriptor{
 		Name: name, Summary: summary, SideEffects: sideEffects, TokenScope: scope, ReadOnly: readOnly,
-		Module: module.Workflows, Input: input, Permission: permission,
+		Module: module.Workflows, Input: input, Permission: permission, JudgedAtWorkspace: judged,
 		Audit: usecase.AuditDeclaration{
 			Action: action, TargetType: WorkflowTarget, Severity: audit.SeverityInfo, Required: !readOnly,
 		},
@@ -734,6 +766,9 @@ func (h CreateWorkflow) ExecuteAt(ctx context.Context, actor appshared.ActorCont
 			return err
 		}
 		if err := h.Desk.knownGroups(ctx, created.Published); err != nil {
+			return err
+		}
+		if err := h.Desk.approvalsAllowed(ctx, actor, hub, created.Published); err != nil {
 			return err
 		}
 		if err := h.Desk.Workflows.Insert(ctx, created); err != nil {
@@ -841,6 +876,9 @@ func (h SaveWorkflowDraft) Execute(ctx context.Context, actor appshared.ActorCon
 				return err
 			}
 			if err := h.Desk.knownGroups(ctx, *next.Draft); err != nil {
+				return err
+			}
+			if err := h.Desk.approvalsAllowed(ctx, actor, next.HubID, *next.Draft); err != nil {
 				return err
 			}
 		}
@@ -1203,8 +1241,8 @@ func (d Desk) schemePlan(ctx context.Context, change SchemeChange) (schemeOutcom
 }
 
 // boardsReached plans each board that shows another union of workflows after the change - the
-// workflows of every entry type on it (domain.BoardShape), so a change for one type reaches the
-// boards its type stands on; a row of the mapping chosen that names no column of these boards is
+// workflows of every entry type on its board level (domain.BoardShape), so a change for one type
+// reaches the boards its type stands on; a row of the mapping chosen that names no column of these boards is
 // refused as buckets.not_found.
 func (d Desk) boardsReached(
 	ctx context.Context, collections []domain.Container, before, after []domain.WorkflowScheme,
@@ -1217,15 +1255,15 @@ func (d Desk) boardsReached(
 	if err != nil {
 		return nil, err
 	}
-	shapeOf := func(schemes []domain.WorkflowScheme, collection domain.Container) (string, *domain.WorkflowShape) {
-		shape, key := set.OnBoard(schemes, collection.ID, collection.ParentID, types)
-		return key, shape
-	}
 	used := map[shared.ID]bool{}
 	var out []boardOutcome
 	for _, collection := range collections {
-		wasKey, was := shapeOf(before, collection)
-		willKey, will := shapeOf(after, collection)
+		onBoard, err := d.Boards.TypesOn(ctx, collection, types)
+		if err != nil {
+			return nil, err
+		}
+		was, wasKey := set.OnBoard(before, collection.ID, collection.ParentID, onBoard)
+		will, willKey := set.OnBoard(after, collection.ID, collection.ParentID, onBoard)
 		if wasKey == willKey {
 			continue
 		}

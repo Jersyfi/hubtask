@@ -16,15 +16,57 @@ func structureValuesOutput(values domain.StructureValues) map[string]any {
 	for _, setting := range values.Decided() {
 		out[string(setting)] = structureSettingOutput(setting, values)
 	}
+	if values.Levels != nil {
+		out[ladderMember] = ladderOutput(values)
+		out[boardPlacingMember] = values.BoardPlacing
+	}
 	return out
+}
+
+// ladderOutput is the LadderLevel items of a value's ladder (contract.md §4), each with what it
+// carries where the value decides the fields, and the types it offers where it narrows them.
+func ladderOutput(values domain.StructureValues) []any {
+	ladder := domain.ReadLadder(values.Levels)
+	rungs := make([]any, 0, len(ladder))
+	for _, rung := range ladder {
+		children := make([]any, 0, len(rung.Children))
+		for _, child := range rung.Children {
+			children = append(children, child)
+		}
+		entry := map[string]any{
+			"key": rung.Key, "shape": string(rung.Type), "name": nil, "plural_name": nil, "done_name": nil,
+			"children": children, "standalone": rung.Standalone, "nests": rung.Nests, "board": rung.Board,
+		}
+		if rung.Name != "" {
+			entry["name"] = rung.Name
+		}
+		if rung.PluralName != "" {
+			entry["plural_name"] = rung.PluralName
+		}
+		if rung.DoneName != "" {
+			entry["done_name"] = rung.DoneName
+		}
+		if fields, held := values.FieldsOf(rung); held {
+			entry["fields"] = levelFieldsOutput(fields)
+		}
+		if keys, held := values.EntryTypesOf(rung); held {
+			entry["entry_types"] = textsOutput(keys)
+		}
+		rungs = append(rungs, entry)
+	}
+	return rungs
 }
 
 // structureSettingOutput is one setting's value as the contract spells it.
 func structureSettingOutput(setting domain.StructureSetting, values domain.StructureValues) any {
 	switch setting {
 	case domain.SettingLevels:
+		// The old member shows the ladder's system levels only, keyed and shaped as before (C-3).
 		levels := make([]any, 0, len(values.Levels))
 		for _, level := range values.Levels {
+			if !domain.IsSystemLevelKey(level.LevelKey()) || level.LevelKey() != domain.SystemLevelKey(level.Type) {
+				continue
+			}
 			entry := map[string]any{"type": string(level.Type), "name": nil, "done_name": nil}
 			if level.Name != "" {
 				entry["name"] = level.Name
@@ -36,17 +78,13 @@ func structureSettingOutput(setting domain.StructureSetting, values domain.Struc
 		}
 		return levels
 	case domain.SettingFields:
+		// The old members show the system levels only, keyed by their shapes (C-3); a level of the
+		// workspace's own is in its rung of the ladder.
 		fields := make(map[string]any, len(values.Fields))
 		for itemType, level := range values.Fields {
-			capabilities := make([]any, 0, len(level.Capabilities))
-			for _, capability := range level.Capabilities {
-				capabilities = append(capabilities, string(capability))
+			if itemType.Valid() {
+				fields[string(itemType)] = levelFieldsOutput(level)
 			}
-			categories := make([]any, 0, len(level.Categories))
-			for _, category := range level.Categories {
-				categories = append(categories, category.String())
-			}
-			fields[string(itemType)] = map[string]any{"capabilities": capabilities, "categories": categories}
 		}
 		return fields
 	case domain.SettingViews:
@@ -86,11 +124,9 @@ func structureSettingOutput(setting domain.StructureSetting, values domain.Struc
 	case domain.SettingEntryTypes:
 		offered := make(map[string]any, len(values.EntryTypes))
 		for level, keys := range values.EntryTypes {
-			listed := make([]any, 0, len(keys))
-			for _, key := range keys {
-				listed = append(listed, key)
+			if level.Valid() {
+				offered[string(level)] = textsOutput(keys)
 			}
-			offered[string(level)] = listed
 		}
 		return offered
 	}
@@ -151,4 +187,24 @@ func workspaceStructureOutput(effective domain.EffectiveStructure, workspace dom
 	out := effectiveStructureOutput(effective)
 	out["default_preset"], out["default_preset_id"] = keySplit(workspace.DefaultPreset)
 	return out
+}
+
+func levelFieldsOutput(level domain.LevelFields) map[string]any {
+	capabilities := make([]any, 0, len(level.Capabilities))
+	for _, capability := range level.Capabilities {
+		capabilities = append(capabilities, string(capability))
+	}
+	categories := make([]any, 0, len(level.Categories))
+	for _, category := range level.Categories {
+		categories = append(categories, category.String())
+	}
+	return map[string]any{"capabilities": capabilities, "categories": categories}
+}
+
+func textsOutput(texts []string) []any {
+	listed := make([]any, 0, len(texts))
+	for _, text := range texts {
+		listed = append(listed, text)
+	}
+	return listed
 }

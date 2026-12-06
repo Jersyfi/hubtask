@@ -14,6 +14,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { AI_SOURCE, WORKSPACE, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -68,7 +69,7 @@ test('chromium: AI for everybody needs its basis, and says how many people it to
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-invalid') === 'true');
   assert.equal(await basis.evaluate((field) => field === document.activeElement), true, 'the basis is not focused');
   assert.equal(sent.length, 0, 'saved without a basis');
-  await basis.selectOption('WORKS_AGREEMENT');
+  await choose(basis, 'WORKS_AGREEMENT');
   await section.getByLabel('Whom people may ask').fill('the works council');
   await save.click();
   await waitFor(() => sent.length === 1);

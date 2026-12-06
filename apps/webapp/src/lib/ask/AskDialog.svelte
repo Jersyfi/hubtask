@@ -213,7 +213,7 @@
           {#if isPlaceMissing}<p class="failure" role="alert" data-missing="place">{t('app.ask.place_missing')}</p>{/if}
           <div class="save">
             <Input label={t('app.ask.view_name')} bind:value={viewName} error={isNameMissing ? t('app.ask.view_name_missing') : undefined} />
-            <Button size="sm" tone="secondary" icon="plus" isBusy={isSaving} busyLabel={t('app.workspace.saving')} onclick={() => void saveView()}>
+            <Button tone="secondary" icon="plus" isBusy={isSaving} busyLabel={t('app.workspace.saving')} onclick={() => void saveView()}>
               {t('app.ask.save_view')}
             </Button>
           </div>

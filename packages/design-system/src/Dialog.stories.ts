@@ -14,13 +14,13 @@ export default {
 export const confirm: Story = {
   name: 'A question that has to be answered',
   about:
-    'Open it from the keyboard and Tab through it: focus is inside and stays there, everything behind it is inert, and closing it — by Escape, by the close button, or by an answer — puts focus back on the button that opened it. It is a native `<dialog>` in the top layer, so no stacking context can put anything over it.',
+    'Open it from the keyboard and Tab through it: focus is inside and stays there, everything behind it is inert, and closing it — by Escape, by *Cancel*, or by an answer — puts focus back on the button that opened it. It is a native `<dialog>` in the top layer, so no stacking context can put anything over it.',
 };
 
 export const alert: Story = {
   name: 'An alert: a consequence that interrupts',
   about:
-    '`isAlert` (APG Alert Dialog): announced as `alertdialog`, its body the description, and the focus starts on the safe answer placed first in the foot — *Keep it on* — rather than in the field below or on the destructive primary. On a phone’s full screen, where the foot goes, it starts on ✕. A click beside it does not close it; ✕ and Escape do.',
+    '`isAlert` (APG Alert Dialog): announced as `alertdialog`, its body the description, and the focus starts on the safe answer placed first in the foot — *Keep it on* — rather than in the field below or on the destructive primary. Its foot holds the way out, so its head draws no ✕; on a phone’s full screen, where the foot goes, the bar’s ✕ returns and the focus starts on it. A click beside it does not close it; *Keep it on* and Escape do.',
   args: { mode: 'alert' },
 };
 
@@ -60,7 +60,7 @@ export const sizeM: Story = {
 
 export const sizeL: Story = {
   name: 'Size L — a list to pick from',
-  about: 'Dialog L (`layout.dialog.l`): one list with search. The head and the foot stay; only the body scrolls. Full screen below `medium`.',
+  about: 'Dialog L (`layout.dialog.l`): one list with search. The head and the foot stay; only the body scrolls. Its foot holds *Cancel*, so its head draws no ✕; Escape still closes it. A footnote stands at the foot’s start, wrapping and centred on the buttons, which stay side by side. Full screen below `medium`.',
   args: { size: 'l' },
 };
 

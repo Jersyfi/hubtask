@@ -689,7 +689,7 @@ func TestADesksLogoIsReadByTheDesksRequesters(t *testing.T) {
 	}
 }
 
-// pageReader answers as the knowledge module would, and remembers what it was asked.
+// pageReader answers as the Knowledge context would, and remembers what it was asked.
 type pageReader struct {
 	reads bool
 	asked [][]shared.ID
@@ -700,7 +700,7 @@ func (p *pageReader) ReadsAny(_ context.Context, _ appshared.ActorContext, pages
 	return p.reads, nil
 }
 
-// UC-DOC-14 check 3: a picture a page holds is read by whoever the knowledge module says reads
+// UC-DOC-14 check 3: a picture a page holds is read by whoever the Knowledge context says reads
 // the page; somebody it does not is told the picture does not exist.
 func TestAPicturePageHoldsIsReadByThePagesReaders(t *testing.T) {
 	page := shared.MustParseID("01936f2a-7c1e-7000-8000-00000000d301")

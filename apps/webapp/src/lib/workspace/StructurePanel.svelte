@@ -20,10 +20,10 @@
 
   import { tick, untrack, type Snippet } from 'svelte';
 
-  import { Banner, Button, Checkbox, DataTable, Input, MultiSelect, SaveBar, Select, SettingRow, SettingsLayout, SettingsSection, SourceChip } from '@hubtask/design-system/components';
+  import { Banner, Button, Checkbox, DataTable, MultiSelect, SaveBar, Select, SettingRow, SettingsLayout, SettingsSection, SourceChip } from '@hubtask/design-system/components';
   import type { ChoiceGroup, ChoiceOption, MultiSelectPresentation } from '@hubtask/design-system/components';
   import type { DataColumn, PageHead, SectionLink } from '@hubtask/design-system/components';
-  import type { Container, CustomFieldDefinition, EffectiveStructure, EntryType, StructureChange, StructurePreview, StructureSettings, Workflow } from '@hubtask/sync-engine';
+  import type { Container, CustomFieldDefinition, EffectiveStructure, EntryType, StructureChange, StructurePreview, StructureSettings, TransportError, Workflow } from '@hubtask/sync-engine';
 
   import { announcer } from '../announce.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
@@ -32,12 +32,18 @@
   import { customFields } from '../data/customfields.svelte.ts';
   import { fieldName, fieldsAtHub } from '../data/customfields.ts';
   import { copyKeyFor, entryTypes, offeredTypes as typesOfLevel, typesAtHub, typesShown } from '../data/entrytypes.svelte.ts';
+  import { systemKeyOf } from '../data/entrytypes.ts';
   import { countsChange, figureOffer, isComplete, type FigureKind } from '../data/figureOffer.ts';
   import { levelWords } from '../data/levels.ts';
   import { presetName, presetOrigin, presets, presetValue } from '../data/presets.svelte.ts';
   import { shippedCopy, workflowCopyKey, workflowFor, workflows, workflowsAtHub } from '../data/workflows.svelte.ts';
   import CategoriesDialog from '../entries/CategoriesDialog.svelte';
-  import NarrowingDialog from './NarrowingDialog.svelte';
+  import LadderSection from './LadderSection.svelte';
+  import NarrowingDialog, { type Relevel } from './NarrowingDialog.svelte';
+  import { levelLabel, namedParams } from '../data/levelorder.ts';
+  import { levelRows } from '../data/levelrows.svelte.ts';
+  import { addRung, childrenOf, chooseBoard, moveTargets, withRemoved } from './ladderDraft.ts';
+  import { levelLooks } from '../entries/viewshow.ts';
   import { reachOf } from '../settings/reach.ts';
   import SavePresetDialog from './SavePresetDialog.svelte';
   import UnusedColumnsHint from './UnusedColumnsHint.svelte';
@@ -62,17 +68,15 @@
     ownChangeOf,
     rebase,
     toSave,
-    levelRefusal,
     lockOf,
-    renameLevel,
     resetSetting,
     chooseEntryTypesOf,
     chooseFieldsOf,
     setValue,
     startDraft,
+    afterJob,
     afterSave,
     followStructure,
-    toggleLevel,
     typesTopDown,
     type Draft,
     type SettingName,
@@ -278,7 +282,6 @@
     };
   }
 
-  const typeName = (type: string): string => t('app.item.type_name', { type });
   const levelName = (type: string): string => levelWords(values, type, t).label;
 
   /** The value in force, as a person reads it - what the chip's details say. */
@@ -327,7 +330,7 @@
     try {
       await entryTypes.copyHere(type.key, container.id, copyKeyFor(entryTypes.all, type.key), type.name ?? levelName(type.level));
     } catch (error) {
-      failure = renderProblem(error as never, messages);
+      failure = problemOf(error);
     } finally {
       copying = undefined;
     }
@@ -341,7 +344,7 @@
     try {
       await customFields.copyHere(definition.id, container.id);
     } catch (error) {
-      failure = renderProblem(error as never, messages);
+      failure = problemOf(error);
     } finally {
       copying = undefined;
     }
@@ -360,7 +363,7 @@
         await workflows.copyHere(workflow.key, container.id, key);
       }
     } catch (error) {
-      failure = renderProblem(error as never, messages);
+      failure = problemOf(error);
     } finally {
       copying = undefined;
     }
@@ -378,29 +381,6 @@
 
   const types = $derived(typesTopDown(manifest.value));
   const offeredTypes = $derived((values.levels ?? []).map((level) => level.type as string));
-
-  const levelOptions = $derived(
-    types.map((type) => {
-      const refusal = levelRefusal(manifest.value, offeredTypes, type);
-      return {
-        value: type,
-        label: typeName(type),
-        disabledReason: refusal === 'top' ? t('app.structure.level_top') : refusal === 'parent' ? t('app.structure.level_needs_parent') : undefined,
-      };
-    }),
-  );
-
-  function chooseLevels(selected: readonly string[]) {
-    if (!draft) return;
-    const toggled = types.find((type) => selected.includes(type) !== offeredTypes.includes(type));
-    if (!toggled) return;
-    draft = setValue(draft, 'levels', toggleLevel(manifest.value, values.levels, toggled));
-  }
-
-  function nameLevel(type: string, name: string) {
-    if (!draft) return;
-    draft = setValue(draft, 'levels', renameLevel(values.levels, type, name));
-  }
 
   /** What a level carries here: its own list, or everything the installation gives it. */
   function carried(type: string): readonly string[] {
@@ -524,6 +504,13 @@
   /** A change that would stop showing something, waiting for the person's choice (UC-WRK-24 check 2). */
   let narrowing = $state<{ change: StructureChange; preview: StructurePreview; version: number } | undefined>();
 
+  /** The level in the columns before and after the draft, where the draft changes it (UC-WRK-47 check 13). */
+  const boardChange = $derived.by(() => {
+    const before = structure?.settings.ladder?.find((rung) => rung.board)?.key;
+    const after = values.ladder?.find((rung) => rung.board)?.key;
+    return after !== undefined && after !== before ? { leaving: before === undefined ? undefined : rungName(before), entering: rungName(after) } : undefined;
+  });
+
   /**
    * Saves a change that offers as much or more at once (check 1); one that would stop showing
    * something is previewed first and waits for *Hide* or *Flatten*.
@@ -544,13 +531,13 @@
     try {
       const preview = await containers.previewStructure(container.id, wanted);
       if (behind) return;
-      if (preview.narrows) {
+      if (preview.narrows || (preview.relevel ?? []).length > 0 || boardChange) {
         narrowing = { change: wanted, preview, version };
         return;
       }
       await write(wanted, version);
     } catch (error) {
-      failure = renderProblem(error as never, messages);
+      failure = problemOf(error);
     } finally {
       isSaving = false;
     }
@@ -565,7 +552,7 @@
     document.querySelector<HTMLElement>('[data-setting="views"] [aria-invalid="true"]')?.focus();
   }
 
-  async function confirmNarrowing(choice: 'HIDE' | 'FLATTEN') {
+  async function confirmNarrowing(choice: 'HIDE' | 'FLATTEN', removed: Readonly<Record<string, string>> = {}) {
     if (!narrowing || isSaving) return;
     if (behind) {
       narrowing = undefined;
@@ -574,11 +561,11 @@
     isSaving = true;
     failure = undefined;
     try {
-      await write({ ...narrowing.change, narrowing: choice }, narrowing.version);
+      await write(withRemoved({ ...narrowing.change, narrowing: choice }, removed), narrowing.version);
       narrowing = undefined;
     } catch (error) {
       narrowing = undefined;
-      failure = renderProblem(error as never, messages);
+      failure = problemOf(error);
     } finally {
       isSaving = false;
     }
@@ -588,12 +575,72 @@
     const before = structure;
     const answered = await containers.setStructure(container.id, change, version);
     if (answered.structure) draft = afterSave(answered.structure, before, structure);
+    else if (draft) draft = afterJob(draft);
     const kept = answered.kept_by_lock ?? [];
     announcer.say(t('app.structure.saved_announced'));
     if (kept.length > 0) toast.show({ text: t('app.structure.kept_by_lock', { count: String(kept.length) }) });
   }
 
   const titleOf = (setting: SettingName): string => t(`app.structure.setting.${setting}`);
+
+  // ---------------------------------------------------------------------------------------------
+  // A level taken out of the ladder (UC-WRK-47 check 6)
+  // ---------------------------------------------------------------------------------------------
+
+  /** A level's name for this place: the ladder's own, else the workspace's in the reader's language. */
+  function rungName(key: string): string {
+    const named = [...(values.ladder ?? []), ...(structure?.settings.ladder ?? [])].find((rung) => rung.key === key)?.name?.trim();
+    if (named) return named;
+    const level = levelRows.inUse.find((each) => each.key === key);
+    return level ? levelLabel(level, messages.locale, t) : key;
+  }
+
+  /** A level's plural for this place, as *Show* and a group head say it. */
+  function rungPlural(key: string): string {
+    const ladder = [...(values.ladder ?? []), ...(structure?.settings.ladder ?? [])];
+    return levelLooks(ladder.filter((rung, index) => ladder.findIndex((each) => each.key === rung.key) === index), levelRows.inUse, messages.locale, t, () => 'slate').get(key)?.plural ?? rungName(key);
+  }
+
+  /** A refusal in words, each level key it carries said by the level's name (UC-WRK-47 check 7). */
+  function problemOf(error: unknown) {
+    const problem = error as TransportError;
+    const params = problem?.params ? namedParams(problem.params as Record<string, string>, levelRows.inUse, messages.locale, t) : undefined;
+    return renderProblem((params ? { ...problem, params } : problem) as TransportError, messages);
+  }
+  const sayRefusal = (error: unknown): string => problemOf(error).message;
+  /** A level's shape, as the ladder in force holds it: what the save bar's reach counts by. */
+  const shapeOfRung = (key: string): string | undefined => structure?.settings.ladder?.find((rung) => rung.key === key)?.shape;
+
+  const relevel = $derived<Relevel | undefined>(
+    narrowing && structure?.settings.ladder && values.ladder
+      ? {
+          nameOf: rungName,
+          pluralOf: rungPlural,
+          belowOf: (key) => childrenOf(key, structure?.settings.ladder ?? [], levelRows.inUse).map(rungPlural),
+          targetsOf: (key, hasChildren) => moveTargets(key, structure?.settings.ladder ?? [], values.ladder ?? [], levelRows.inUse, hasChildren),
+          isHub,
+          check: (choices) => {
+            const asked = narrowing?.change;
+            if (!asked) return Promise.resolve(undefined);
+            return containers.previewStructure(container.id, withRemoved(asked, choices)).then(() => undefined, sayRefusal);
+          },
+          onputback: (key) => {
+            const level = levelRows.inUse.find((each) => each.key === key);
+            narrowing = undefined;
+            const was = structure?.settings.ladder?.find((rung) => rung.key === key);
+            if (!draft || !level || !was) return;
+            // Back as it was here, its name and answers kept, in the columns again where it stood there.
+            const back = addRung(values.ladder ?? [], level, levelRows.inUse).map((rung) => (rung.key === key ? { ...was } : rung));
+            draft = setValue(draft, 'ladder', was.board ? chooseBoard(back, key) : back);
+          },
+        }
+      : undefined,
+  );
+
+  /** A refusal of the ladder is said under it, where it was made (`structure.ladder_required` among them). */
+  const LADDER_CODES = ['structure.ladder_required', 'structure.board_level_invalid'];
+  const isLadderRefusal = (code: string | undefined): boolean => code !== undefined && (LADDER_CODES.includes(code) || code.startsWith('levels.'));
+  const ladderRefusal = $derived(failure && isLadderRefusal(failure.code) ? failure.message : undefined);
 
   /** A structure section's state in the list: locked, set here, or the default (PS-9). */
   function groupStatus(group: StructureGroup): Pick<SectionLink, 'status' | 'statusTone'> {
@@ -637,8 +684,14 @@
       : offeredTypes.flatMap((level) => typesOfLevel(entryTypes.all, level, undefined, fileHub));
     return [...shown]
       .sort((a, b) => levelRank(a.level) - levelRank(b.level))
-      .map((type) => ({ type, name: type.name ?? levelName(type.level), level: levelName(type.level), source: typeSource(type) }));
+      .map((type) => ({ type, name: type.name ?? systemTypeName(type.level), level: levelOfType(type), source: typeSource(type) }));
   });
+  // On a ladder a type stands on its own level, or the system level of its shape, named as this
+  // place names that rung (#s4); a level's own type takes its shape's word, so it never doubles a
+  // type of the same name. Without a ladder the level's given name names both.
+  const hasLadder = $derived((values.ladder ?? structure?.settings.ladder ?? []).length > 0);
+  const levelOfType = (type: EntryType): string => (hasLadder ? rungName(type.level_key ?? systemKeyOf(type.level)) : levelName(type.level));
+  const systemTypeName = (shape: string): string => (hasLadder ? t('app.item.type_name', { type: shape }) : levelName(shape));
   const offeredKeys = (level: string): string[] => typesOfLevel(entryTypes.all, level, values.entry_types?.[level], fileHub).map((each) => each.key);
   function offerType(row: TypeRow, isOffered: boolean) {
     const keys = offeredKeys(row.type.level);
@@ -736,30 +789,14 @@
     savingLabel={t('app.workspace.saving')}
     onDiscard={discard}
     onSave={() => (behind ? applyMine() : void save())}
-    reachLabel={reach ? reachOf(reach.preview, t) : undefined}
+    reachLabel={reach ? reachOf(reach.preview, t, shapeOfRung) : undefined}
     planLabel={t('app.settings.show_plan')}
-    onPlan={reach?.preview.narrows ? () => (narrowing = reach) : undefined}
+    onPlan={reach?.preview.narrows || (reach?.preview.relevel ?? []).length > 0 ? () => (narrowing = reach) : undefined}
   />
 {/snippet}
 
 {#snippet typesAdvanced()}
   {#if draft}
-    {#each offeredTypes as type (type)}
-      <SettingRow label={t('app.structure.level_name', { type: typeName(type) })} fieldWidth="sm">
-        {#snippet control(nameId)}
-          <Input
-            label={t('app.structure.level_name', { type: typeName(type) })}
-            isLabelHidden
-            aria-labelledby={nameId}
-            placeholder={typeName(type)}
-            maxlength={60}
-            disabledReason={lockReason('levels')}
-            value={values.levels?.find((level) => level.type === type)?.name ?? ''}
-            oninput={(event: Event) => nameLevel(type, (event.currentTarget as HTMLInputElement).value)}
-          />
-        {/snippet}
-      </SettingRow>
-    {/each}
     <div data-setting="fields">
     {#each offeredTypes as type, index (type)}
       <SettingRow
@@ -807,7 +844,7 @@
         save={saveBar}
         advanced={group === 'types' && offeredTypes.length > 0 ? { label: t('app.settings.types_advanced'), description: t('app.settings.types_advanced_hint'), rows: typesAdvanced } : undefined}
       >
-        {#if failure}<p class="failure" role="alert">{failure.message}</p>{/if}
+        {#if failure && !(ladderRefusal && structure.settings.ladder)}<p class="failure" role="alert">{failure.message}</p>{/if}
         {#if behind}
           <div class="meanwhile" data-structure-meanwhile>
             <Banner tone="warning" title={t('app.structure.meanwhile.title')}>
@@ -848,7 +885,7 @@
                     bind:value={() => draft?.preset ?? presetInForce, (key) => choosePresetKey(key)}
                   />
                   <!-- What is saved is the structure the server holds, so it waits for the save bar. -->
-                  <Button size="sm" tone="subtle" disabledReason={changeCount > 0 ? t('app.presets.save_first') : undefined} onclick={() => (isSavingPreset = true)}>
+                  <Button tone="subtle" disabledReason={changeCount > 0 ? t('app.presets.save_first') : undefined} onclick={() => (isSavingPreset = true)}>
                     {t('app.presets.save_as')}
                   </Button>
                 </span>
@@ -868,14 +905,18 @@
         {#each rows as setting (setting)}
           <div class="setting" data-setting={setting}>
             {#if setting === 'levels'}
-              <SettingRow label={titleOf(setting)} help={t('app.structure.levels_hint')} fieldWidth="lg" lockReason={lockReason('levels')} isChanged={draft.reset.includes(setting)}>
-                {#snippet source()}{@render chipFor(setting)}{/snippet}
-                {#snippet control(nameId)}
-                  <span class="acts">
-                    {@render choices(nameId, 'levels', 'inline', { options: levelOptions }, offeredTypes, chooseLevels)}
-                  </span>
-                {/snippet}
-              </SettingRow>
+              {#if structure.settings.ladder}
+                <LadderSection
+                  {container}
+                  {structure}
+                  ladder={values.ladder ?? structure.settings.ladder}
+                  lockReason={lockReason('levels')}
+                  refusal={ladderRefusal}
+                  onchange={(ladder) => draft && (draft = setValue(draft, 'ladder', ladder))}
+                >
+                  {#snippet reset()}{@render resetOf('levels')}{/snippet}
+                </LadderSection>
+              {/if}
             {:else if setting === 'views'}
               <SettingRow label={t('app.structure.views_offered')} fieldWidth="lg" isRequired lockReason={lockReason('views')}>
                 {#snippet source()}{@render chipFor(setting)}{/snippet}
@@ -1130,7 +1171,9 @@
     preview={narrowing.preview}
     settings={structure?.settings}
     {isSaving}
-    onconfirm={(choice) => void confirmNarrowing(choice)}
+    {relevel}
+    board={boardChange}
+    onconfirm={(choice, removed) => void confirmNarrowing(choice, removed)}
     oncancel={() => (narrowing = undefined)}
   />
 {/if}

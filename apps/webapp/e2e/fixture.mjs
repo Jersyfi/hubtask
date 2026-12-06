@@ -13,7 +13,7 @@ import { guessed } from './record.mjs';
 const SETTINGS_CATALOGUE = JSON.parse(readFileSync(new URL('../src/lib/settings/catalogue.gen.json', import.meta.url), 'utf8'));
 
 /** Every product a home has, seen: a walk meets no first-visit mark unless it asks for one (user-experience.md §3.4). */
-export const ALL_PRODUCTS_SEEN = ['PLANNING', 'KNOWLEDGE', 'POSTS', 'WHITEBOARD', 'SERVICE_DESK', 'ASSETS', 'TIME', 'GOALS', 'AGENTS'];
+export const ALL_PRODUCTS_SEEN = ['PLANNING', 'KNOWLEDGE', 'POSTS', 'WHITEBOARD', 'SERVICE_DESK', 'ASSETS', 'TIME', 'GOALS', 'INSIGHT', 'AGENTS'];
 export const ACCOUNT = { id: '01a0e2e0-0000-7000-8000-000000000001', kind: 'USER', display_name: 'Jérôme Winkel', email: 'j@example.invalid', status: 'ACTIVE', locale: 'en', onboarding_completed_at: '2026-09-01T00:00:00Z', products_seen: ALL_PRODUCTS_SEEN };
 export const OTHER = { id: '01a0e2e0-0000-7000-8000-000000000011', kind: 'USER', display_name: 'Mara Lind', email: 'm@example.invalid', status: 'ACTIVE', locale: 'en' };
 /** Somebody invited who has not arrived yet: the row an invitation is renewed from (UC-ID-14 check 5). */
@@ -38,6 +38,30 @@ export const DEFAULT_STRUCTURE = {
   locks: {},
   counts_clipped: null,
 };
+/**
+ * The ladder a server answers beside the old `levels` member (`ReadLadder`): each system level of
+ * its shape, its children those of the system level the ladder holds, the first standing alone
+ * and the task the board's.
+ */
+const SYSTEM_RUNGS = {
+  TASK: { key: 'task', children: ['work_package', 'activity'], standalone: true, board: true },
+  WORK_PACKAGE: { key: 'work_package', children: ['activity'], standalone: false, board: false },
+  ACTIVITY: { key: 'activity', children: [], standalone: false, board: false },
+};
+export function ladderOf(levels) {
+  const keys = levels.map((level) => SYSTEM_RUNGS[level.type].key);
+  const ladder = levels.map((level) => {
+    const rung = SYSTEM_RUNGS[level.type];
+    return {
+      key: rung.key, shape: level.type, name: level.name ?? null, done_name: level.done_name ?? null,
+      children: rung.children.filter((child) => keys.includes(child)), standalone: rung.standalone, nests: 0, board: rung.board,
+    };
+  });
+  if (!ladder.some((rung) => rung.standalone)) ladder[0].standalone = true;
+  return ladder;
+}
+/** A structure's settings with the ladder the server answers for their levels. */
+const laddered = (settings) => ({ ...settings, ladder: ladderOf(settings.levels) });
 export const HUB = { id: '01a0e2e0-0000-7000-8000-000000000002', type: 'HUB', parent_id: null, name: 'House', order_key: 'a0', version: 1, structure: DEFAULT_STRUCTURE };
 export const COLLECTION = { id: '01a0e2e0-0000-7000-8000-000000000003', type: 'COLLECTION', parent_id: HUB.id, name: 'Kitchen', description: 'The renovation, room by room.', order_key: 'a0', version: 1, structure: DEFAULT_STRUCTURE, handle: 'kitchen' };
 /** One that was put aside: out of the tree, and the only thing the archive screen should find. */
@@ -60,6 +84,36 @@ export const BUCKETS = [
   { id: '01a0e2e0-0000-7000-8000-000000000022', collection_id: COLLECTION.id, name: 'Doing', order_key: 'a1', wip_limit: 2, is_done_bucket: false, version: 1 },
   { id: '01a0e2e0-0000-7000-8000-000000000023', collection_id: COLLECTION.id, name: 'Done', order_key: 'a2', wip_limit: null, is_done_bucket: true, version: 1 },
 ];
+const scrumLevel = (key, shape, name, plural, extra = {}) => ({
+  key, shape, system: false, name, plural_name: plural, translations: {}, icon: 'flag', rank: 0,
+  children: [], standalone: false, nests: 0, board: false, hub_id: null, archived: false, version: 1, ...extra,
+});
+/** A Scrum collection's levels, Epic → Story → Sub-task, the story the board's (scenes #s5, #s6). */
+export const SCRUM_LEVELS = [
+  scrumLevel('epic', 'TASK', 'Epic', 'Epics', { standalone: true, children: ['story'] }),
+  scrumLevel('story', 'TASK', 'Story', 'Stories', { standalone: true, children: ['sub_task'], board: true }),
+  scrumLevel('sub_task', 'WORK_PACKAGE', 'Sub-task', 'Sub-tasks'),
+].map((each, rank) => ({ ...each, rank }));
+// Each rung with its children, as the server answers a ladder.
+const SCRUM_LADDER = [
+  { key: 'epic', shape: 'TASK', name: null, children: ['story'], standalone: true, nests: 0, board: false },
+  { key: 'story', shape: 'TASK', name: null, children: ['sub_task'], standalone: true, nests: 0, board: true },
+  { key: 'sub_task', shape: 'WORK_PACKAGE', name: null, children: [], standalone: false, nests: 0, board: false },
+];
+/** The collection of `COLLECTION`'s id with that ladder. */
+export const SCRUM_APP = {
+  ...COLLECTION, name: 'App development',
+  structure: {
+    preset: null,
+    settings: {
+      levels: [{ type: 'TASK', name: null }, { type: 'WORK_PACKAGE', name: null }], fields: { TASK: { capabilities: ['COMPLETION'] }, WORK_PACKAGE: { capabilities: ['COMPLETION'] } },
+      ladder: SCRUM_LADDER, views: { offered: ['LIST_COLLAPSED', 'LIST_EXPANDED', 'KANBAN'], default: 'LIST_COLLAPSED' }, counts: { figure: 'OPEN', field_key: null },
+      completion: 'MANUAL', capture: [], celebration: 'ALL', automation: [],
+    },
+    sources: { levels: 'COLLECTION' }, locks: {}, counts_clipped: null,
+  },
+};
+
 const item = (n, title, extra = {}) => ({ id: `01a0e2e0-0000-7000-8000-0000000000${n}`, type: 'TASK', title, collection_id: COLLECTION.id, parent_id: null, depth: 0, order_key: `a${n}`, version: 1, number: Number(n), completion: { is_completed: false }, labels: [], label_ids: [], ...extra });
 
 /**
@@ -102,6 +156,28 @@ export const CHILDREN = {
  * walks that count the hub's collections are not disturbed. Its done entries are relative to now:
  * two ticked minutes ago (*In the trolley*), two days ago and earlier (*Recently*, by use).
  */
+/** Every option of a product, as `options_on` names it (module/Option.go's catalogue). */
+const OPTIONS_OF = {
+  WORKFLOWS: ['types_forms', 'approvals', 'own_levels'],
+  PLANNING: ['estimates', 'sprints', 'releases', 'baselines'],
+  KNOWLEDGE: ['comments', 'drafts', 'verification', 'public_links', 'translations', 'help_articles'],
+  WHITEBOARD: ['comments', 'sessions'],
+  SERVICE_DESK: ['promises', 'reply_templates', 'satisfaction', 'public_forms', 'organisations'],
+  ASSETS: ['discovery', 'attestation', 'register', 'software'],
+  TIME: ['timesheets', 'capacity', 'rates_budgets'],
+  GOALS: ['portfolios', 'public_roadmaps'],
+  AGENTS: ['approve_every_act'],
+};
+/**
+ * What `GET /containers/{id}/modules` answers for a place with `modulesOn`: every option of each,
+ * as a hub of a workspace that uses them all answers. The web app draws a view an option brings,
+ * and asks a sprint, a release or a baseline, only where its option is in `options_on`.
+ */
+export const modulesAt = (modulesOn) => ({
+  modules_on: modulesOn,
+  options_on: modulesOn.flatMap((module) => (OPTIONS_OF[module] ?? []).map((option) => `${module.toLowerCase()}.${option}`)),
+});
+
 export const GROCERY_LABELS = [
   { id: '01a0e2e0-0000-7000-8000-000000000081', name: 'Produce', color_token: 'label.green' },
   { id: '01a0e2e0-0000-7000-8000-000000000082', name: 'Dairy', color_token: 'label.blue' },
@@ -114,7 +190,8 @@ export const LIST_STRUCTURE = {
   settings: {
     levels: [{ type: 'TASK', name: null, done_name: 'In the trolley' }],
     fields: listFields(GROCERY_LABELS.map((label) => label.id)),
-    views: { offered: ['LIST_COLLAPSED'], default: 'LIST_COLLAPSED' },
+    // Every layout, as the server's List preset offers (`work.everyLayout`).
+    views: { offered: ['LIST_COLLAPSED', 'LIST_EXPANDED', 'KANBAN', 'TIMELINE', 'CALENDAR'], default: 'LIST_COLLAPSED' },
     counts: { figure: 'OPEN', field_key: null },
     completion: 'MANUAL',
     capture: ['LINES', 'AMOUNT'],
@@ -580,6 +657,7 @@ const structureOf = (levels, counts, extra = {}) => ({
     levels: levels.map((type) => ({ type, name: null })),
     fields: Object.fromEntries(levels.map((type) => [type, { capabilities: MANIFEST.item_types.find((t) => t.type === type).capabilities }])),
     counts,
+    ladder: ladderOf(levels.map((type) => ({ type, name: null }))),
   },
   sources: { levels: 'COLLECTION', fields: 'COLLECTION', views: 'DEFAULT', counts: 'COLLECTION', completion: 'DEFAULT', capture: 'DEFAULT', celebration: 'DEFAULT', automation: 'DEFAULT' },
   locks: {},
@@ -624,9 +702,9 @@ export const AMOUNT_FIELD = { id: '01a0e2e0-0000-7000-8000-000000000070', collec
  * dates the workspace locked (Mara Lind set the locks). Shown where a walk asks for it
  * (`showStructures`) or the preview is started with `HUBTASK_FIXTURE_STRUCTURES=1`.
  */
-export const SHAPE_HUB = { id: '01a0e2e0-0000-7000-8000-000000000081', type: 'HUB', parent_id: null, name: 'Errands', order_key: 'a3', version: 1, structure: DEFAULT_STRUCTURE };
+export const SHAPE_HUB = { id: '01a0e2e0-0000-7000-8000-000000000081', type: 'HUB', parent_id: null, name: 'Errands', order_key: 'a3', version: 1, structure: { ...DEFAULT_STRUCTURE, settings: laddered(DEFAULT_STRUCTURE.settings) } };
 const own = (extra = {}) => ({ levels: 'COLLECTION', fields: 'COLLECTION', views: 'COLLECTION', counts: 'COLLECTION', completion: 'COLLECTION', capture: 'COLLECTION', celebration: 'COLLECTION', automation: 'DEFAULT', ...extra });
-export const PRESET_SETTINGS = {
+const PRESET_VALUES = {
   LIST: {
     levels: [{ type: 'TASK', name: null }],
     fields: { TASK: { capabilities: ['COMPLETION', 'HISTORY', 'CUSTOM_FIELDS'] } },
@@ -650,6 +728,7 @@ export const PRESET_SETTINGS = {
     counts: { figure: 'FLOW', field_key: null }, completion: 'MANUAL', capture: ['DATE', 'PERSON', 'LABEL'], celebration: 'ALL', automation: ['REQUIRED_BEYOND_FIRST_COLUMN'],
   },
 };
+export const PRESET_SETTINGS = Object.fromEntries(Object.entries(PRESET_VALUES).map(([key, settings]) => [key, laddered(settings)]));
 /** A container's structure in force, as every read of it carries one (the settings screen draws it). */
 export const presetStructure = (preset) => ({ preset, settings: PRESET_SETTINGS[preset], sources: own(), locks: {}, counts_clipped: null });
 /** Hubtask's four presets, as `GET /presets` answers them. */
@@ -658,7 +737,7 @@ export const SHAPES = {
   list: {
     id: '01a0e2e0-0000-7000-8000-000000000082', type: 'COLLECTION', parent_id: SHAPE_HUB.id, name: 'Shopping', order_key: 'a0', version: 1,
     structure: {
-      preset: 'LIST', settings: { ...PRESET_SETTINGS.LIST, levels: [{ type: 'TASK', name: 'item' }] }, sources: own(), locks: {}, counts_clipped: null,
+      preset: 'LIST', settings: laddered({ ...PRESET_SETTINGS.LIST, levels: [{ type: 'TASK', name: 'item' }] }), sources: own(), locks: {}, counts_clipped: null,
     },
   },
   locked: {
@@ -715,8 +794,9 @@ function structureRoute(route, request, url, path) {
           // A hub names the collections that keep their own value (check 7): the list set its levels and views itself.
           keeping: previewed.type === 'HUB' ? [{ container_id: SHAPES.list.id, name: SHAPES.list.name, settings: ['levels', 'views'] }] : [],
           flatten: { entries: 15 },
+          relevel: [],
         }
-        : { narrows: false, levels: [], fields: [], views: [], automation: [], keeping: [], flatten: { entries: 0 } },
+        : { narrows: false, levels: [], fields: [], views: [], automation: [], keeping: [], flatten: { entries: 0 }, relevel: [] },
     });
   }
   const structured = [current(SHAPE_HUB), ...collections].find((c) => path.endsWith(`/api/v1/containers/${c.id}/structure`));
@@ -726,6 +806,7 @@ function structureRoute(route, request, url, path) {
     const change = request.postDataJSON();
     const settings = { ...structured.structure.settings, ...(change.preset ? PRESET_SETTINGS[change.preset] : {}), ...(change.settings ?? {}) };
     for (const name of change.reset ?? []) settings[name] = DEFAULT_STRUCTURE.settings[name];
+    if (change.settings?.levels || change.reset?.includes('levels')) settings.ladder = ladderOf(settings.levels);
     const kept = change.preset ? Object.keys(structured.structure.locks).filter((key) => !key.includes('.')) : [];
     for (const key of kept) settings[key] = structured.structure.settings[key];
     const written = { ...structured, version: structured.version + 1, structure: { ...structured.structure, preset: change.preset ?? structured.structure.preset, settings } };
@@ -1022,9 +1103,15 @@ export function stub(route) {
   if (figured) return figured;
   const celebrated = celebrationRoute(route, request, url, path);
   if (celebrated) return celebrated;
+  // The workspace's own levels and the workflows' options: none, the three levels Hubtask ships
+  // standing alone; a walk of levels answers its own.
+  if (path.endsWith('/api/v1/levels') && request.method() === 'GET') return route.fulfill({ json: { data: [], release_waiting: false } });
+  if (path.endsWith('/api/v1/tenant/modules/WORKFLOWS/options') && request.method() === 'GET') return route.fulfill({ json: { data: [] } });
+  // A hub's sample entries: none, as a hub that took no template's samples answers.
+  if (/\/api\/v1\/hubs\/[^/]+\/sample-entries$/.test(path) && request.method() === 'GET') return route.fulfill({ json: { samples: [] } });
   // A place's modules are the workspace's: a walk of the fixture switches none off below it.
   if (/\/api\/v1\/containers\/[^/]+\/modules$/.test(path) && request.method() === 'GET') {
-    return route.fulfill({ json: { modules_on: MANIFEST.modules_on ?? [] } });
+    return route.fulfill({ json: modulesAt(MANIFEST.modules_on ?? []) });
   }
   // The stream, **accepted and empty**: the connection is what the mark in the bar reads,
   // so a walk that refused it would draw *Reconnecting…* on every screenshot of every
@@ -1257,6 +1344,11 @@ export function fallback(route, request, path) {
   // The sidebar's own reads (the navigation concept): nobody starred anything, no hub has a queue.
   if (/^\/accounts\/[^/]+\/stars$/.test(read)) return route.fulfill({ json: { stars: [], version: 0 } });
   if (/^\/hubs\/[^/]+\/queues$/.test(read)) return route.fulfill({ json: { data: [] } });
+  // A hub with Assets in use reads its inventory's health for the overview and the sidebar's
+  // figure; a page there leaves `problems` undefined and the hub stops working.
+  if (/^\/hubs\/[^/]+\/cmdb-health$/.test(read)) {
+    return route.fulfill({ json: { total: 0, completeness: 1, correctness: 1, stale: 0, orphans: 0, duplicates: 0, without_owner: 0, review_overdue: 0, classes: [], problems: [], stale_relations: 0, services: [], sources: [] } });
+  }
 
   // Bringing a container back, which is what the archive is for. Answered with the container it
   // makes rather than with a page: a guess here would be a guess in the very walk whose subject
@@ -1381,6 +1473,12 @@ export function fallback(route, request, path) {
   if (/^\/items\/[^/]+\/steps$/u.test(read) && request.method() === 'GET') {
     return route.fulfill({ json: { workflow: null, status: null, steps: [] } });
   }
+  // Nothing waits for the reader's yes: read wherever Workflows is on (`listMyApprovals`).
+  if (read === '/approvals' && request.method() === 'GET') return route.fulfill({ json: { data: [], page: { next_cursor: null, has_more: false } } });
+  // No entry names one of these as its parent in another place (`listEntryParts`, UC-WRK-48).
+  if (/^\/items\/[^/]+\/parts$/u.test(read) && request.method() === 'GET') {
+    return route.fulfill({ json: { data: [], page: { next_cursor: null, has_more: false } } });
+  }
   if (read === '/workflows' && request.method() === 'GET') return route.fulfill({ json: { data: [], scheme: [] } });
   if (read === '/link-types' && request.method() === 'GET') return route.fulfill({ json: { data: [] } });
   if (read === '/entry-types' && request.method() === 'GET') return route.fulfill({ json: { data: [] } });
@@ -1389,6 +1487,9 @@ export function fallback(route, request, path) {
   // Pages, request forms and roadmaps open by a public link as the installation's default allows; no day locked, time seen in
   // full; no kind of work defined (`PublicLinksPolicy`, `TimePolicy`, `WorkTypeList`).
   if (read === '/pages:public-links' && request.method() === 'GET') return route.fulfill({ json: { allowed: true, source: 'DEFAULT' } });
+  // A hub's notes are the base's, read in every hub whatever is switched on (UC-DOC-19 check 1); a
+  // hub starts with none here (`PageList`).
+  if (/^\/hubs\/[^/]+\/pages$/.test(read) && request.method() === 'GET') return route.fulfill({ json: { data: [] } });
   // A hub's pages are a live document, as a hub starts (`PageSpaceDrafts`).
   if (/^\/hubs\/[^/]+\/page-drafts$/.test(read) && request.method() === 'GET') return route.fulfill({ json: { hub_id: read.split('/')[2], drafts: false } });
   if (read === '/public-forms:policy' && request.method() === 'GET') return route.fulfill({ json: { allowed: true, source: 'DEFAULT' } });
@@ -1587,3 +1688,27 @@ export const createKind = (page, kind) => page.getByRole('group', { name: 'Creat
  */
 export const kindChoice = (dialog, name) => dialog.getByRole('radiogroup', { name: 'How much structure' })
   .getByRole('radio', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}(\\s|$)`, 'u') });
+
+/**
+ * Starts the base tour from *Help*, as a person does: it never starts by itself (concept §7.8).
+ * The focus leaves any field first, where `?` would be typed.
+ */
+export async function takeTheTour(page) {
+  const help = page.getByRole('dialog', { name: 'Help and shortcuts' });
+  // The frame listens for `?` once the person is signed in: pressed again until it answers.
+  for (let attempt = 0; attempt < 40 && !(await help.isVisible()); attempt += 1) {
+    await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+    await page.keyboard.press('Shift+?');
+    await help.waitFor({ timeout: 250 }).catch(() => undefined);
+  }
+  await help.getByRole('button', { name: /^Take the tour( again)?$/ }).click({ timeout: 10_000 });
+}
+
+/** A workspace in which nobody wrote an entry yet: Today shows its first steps (user-experience.md §3.3). */
+export async function nothingWrittenYet(context, hubId) {
+  await context.route('**/api/v1/items:query', async (route) => {
+    const body = route.request().postDataJSON();
+    if (body?.scope?.container_id === hubId && body.page?.size === 1) return route.fulfill({ json: { data: [], groups: [], page: { next_cursor: null, has_more: false } } });
+    return route.fallback();
+  });
+}

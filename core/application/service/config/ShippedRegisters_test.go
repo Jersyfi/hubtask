@@ -23,7 +23,7 @@ import (
 // DefineCustomField accepts, on the level its types are. The risk's score is the likelihood times
 // the impact, from the template's own numbers.
 func TestTheRegisterTemplatesAreWholeRegisters(t *testing.T) {
-	templates, err := bundledTemplates()
+	templates, err := newestBundled()
 	if err != nil {
 		t.Fatal(err)
 	}

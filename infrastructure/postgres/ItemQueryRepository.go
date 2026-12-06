@@ -98,12 +98,13 @@ func (r ItemRepository) groups(
 	ctx context.Context, tx pgx.Tx, search repository.ItemSearch,
 ) (repository.ItemQueryResult, error) {
 	size := search.Spec.GroupBy.LimitPerGroup
-	statement, err := query.Groups(search, int(pageProbe(size)))
+	statement, err := r.groupsStatement(search, int(pageProbe(size)))
 	if err != nil {
 		return repository.ItemQueryResult{}, err
 	}
 
-	items, err := readItems(ctx, tx, statement)
+	paged, keyed := search.Spec.GroupBy.Paged(), search.Spec.GroupBy.Keyed()
+	items, positions, keys, err := readPositioned(ctx, tx, statement, keyed)
 	if err != nil {
 		return repository.ItemQueryResult{}, err
 	}
@@ -115,9 +116,17 @@ func (r ItemRepository) groups(
 	result := repository.ItemQueryResult{Items: []work.WorkItem{}, Groups: []repository.ItemGroup{}}
 	boundary := r.positionIn(search.Spec.Sort, derived)
 
-	for _, item := range items {
-		key, present := groupKeyOf(search.Spec.GroupBy.Field, item)
+	for index, item := range items {
+		key, present := groupKeyOf(search.Spec.GroupBy, item)
 		absent := !present
+		if keyed {
+			// A keyed grouping's key is the statement's (group_key): an ancestor is not on the row,
+			// and an entry holding several options stands in several groups.
+			key, absent = keys[index], keys[index] == ""
+			if absent && positions[index] == view.MaxGroups+2 && search.Spec.GroupBy.Unavailable() {
+				key, absent = view.GroupUnavailable, false
+			}
+		}
 
 		last := len(result.Groups) - 1
 		if last < 0 || result.Groups[last].Key != key || result.Groups[last].Absent != absent {
@@ -127,12 +136,62 @@ func (r ItemRepository) groups(
 		result.Groups[last].Items = append(result.Groups[last].Items, item)
 	}
 
+	if paged {
+		result.Groups, result.GroupsInfo = r.groupsPage(result.Groups)
+	}
 	for index, group := range result.Groups {
 		result.Groups[index].Items, result.Groups[index].Info = pageOf(
 			group.Items, size, r.cursors, boundary)
 	}
 	return result, nil
 }
+
+// groupsStatement compiles the grouping, continuing its groups after the cursor's head where they
+// come in pages.
+func (r ItemRepository) groupsStatement(search repository.ItemSearch, probe int) (query.Statement, error) {
+	if search.Spec.GroupBy.Listed() {
+		return query.OptionGroups(search, probe)
+	}
+	if !search.Spec.GroupBy.Paged() {
+		return query.Groups(search, probe)
+	}
+	var after shared.ID
+	if cursor := search.Spec.GroupBy.Cursor; cursor != "" {
+		position, err := r.cursors.Decode(cursor)
+		if err != nil {
+			return query.Statement{}, errGroupsCursorInvalid
+		}
+		after = position.ID
+	}
+	return query.PagedGroups(search, after, probe)
+}
+
+// groupsPage keeps at most view.MaxGroups keyed groups; the statement read one more, whose rows are
+// dropped here, so that the page knows another follows. The cursor names the last head answered.
+func (r ItemRepository) groupsPage(groups []repository.ItemGroup) ([]repository.ItemGroup, repository.PageInfo) {
+	keyed := 0
+	for _, group := range groups {
+		if !group.Absent && group.Key != view.GroupUnavailable {
+			keyed++
+		}
+	}
+	if keyed <= view.MaxGroups {
+		return groups, repository.PageInfo{}
+	}
+	kept := groups[:view.MaxGroups]
+	last, err := shared.ParseID(kept[len(kept)-1].Key)
+	if err != nil {
+		return kept, repository.PageInfo{}
+	}
+	return kept, repository.PageInfo{
+		HasMore: true, NextCursor: r.cursors.Encode(security.Position{ID: last}),
+	}
+}
+
+// errGroupsCursorInvalid refuses a groups' cursor this server did not sign, as a page's.
+var errGroupsCursorInvalid = shared.ErrValidation.
+	WithDetail("shared.cursor_invalid").
+	WithFields(shared.FieldError{Path: "/group_by/groups_cursor", Code: "shared.cursor_invalid"})
 
 // counted runs the second pass an exact count costs, and hands the numbers to whichever shape the
 // answer took.
@@ -225,7 +284,7 @@ func (r ItemRepository) count(
 	}
 	defer rows.Close()
 
-	grouped := !search.Spec.GroupBy.IsZero()
+	grouped := search.Spec.GroupBy.CountsGroups()
 	for rows.Next() {
 		var count int64
 		if !grouped {
@@ -276,16 +335,33 @@ func scanGroupKey(rows pgx.Rows, count *int64) (string, error) {
 // the mapping is the same itemFrom every other read in this adapter uses. A column added to one
 // and not the other fails on the first row rather than producing a wrong answer.
 func readItems(ctx context.Context, tx pgx.Tx, statement query.Statement) ([]work.WorkItem, error) {
+	items, _, _, err := readPositioned(ctx, tx, statement, false)
+	return items, err
+}
+
+// readPositioned is readItems that, where positioned, also reads each row's group_position and
+// group_key: the two columns a paged grouping answers beyond the entry's own.
+func readPositioned(
+	ctx context.Context, tx pgx.Tx, statement query.Statement, positioned bool,
+) ([]work.WorkItem, []int64, []string, error) {
 	rows, err := tx.Query(ctx, statement.SQL, statement.Args...)
 	if err != nil {
-		return nil, queryFailed("running the item query", err)
+		return nil, nil, nil, queryFailed("running the item query", err)
 	}
 	defer rows.Close()
 
 	items := make([]work.WorkItem, 0, 64)
+	var (
+		positions []int64
+		keys      []string
+	)
 	for rows.Next() {
-		var row sqlc.FindWorkItemRow
-		if err := rows.Scan(
+		var (
+			row      sqlc.FindWorkItemRow
+			position int64
+			key      *string
+		)
+		destinations := []any{
 			&row.ID, &row.TenantID, &row.CollectionID, &row.Type, &row.ParentID, &row.Path,
 			&row.Depth, &row.Title, &row.Amount, &row.Notes, &row.IsCompleted, &row.CompletedAt, &row.CompletedBy,
 			&row.CompletionCount,
@@ -297,20 +373,30 @@ func readItems(ctx context.Context, tx pgx.Tx, statement query.Statement) ([]wor
 			&row.RetentionBlockedBy,
 			&row.ArchivedAt, &row.DeletedAt,
 			&row.TrashBatchID, &row.CreatedBy, &row.CreatedAt, &row.UpdatedAt, &row.Version,
-			&row.Number, &row.EntryType, &row.Status,
-		); err != nil {
-			return nil, queryFailed("reading a queried item", err)
+			&row.Number, &row.EntryType, &row.Status, &row.Level, &row.PartOfID,
+		}
+		if positioned {
+			destinations = append(destinations, &position, &key)
+		}
+		if err := rows.Scan(destinations...); err != nil {
+			return nil, nil, nil, queryFailed("reading a queried item", err)
 		}
 		item, err := itemFrom(row)
 		if err != nil {
-			return nil, err
+			return nil, nil, nil, err
 		}
 		items = append(items, item)
+		positions = append(positions, position)
+		if key != nil {
+			keys = append(keys, *key)
+		} else {
+			keys = append(keys, "")
+		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, queryFailed("running the item query", err)
+		return nil, nil, nil, queryFailed("running the item query", err)
 	}
-	return items, nil
+	return items, positions, keys, nil
 }
 
 // boundary decodes the cursor the caller is continuing from.
@@ -383,13 +469,28 @@ func derivedKeys(
 // Text for every kind of field, because a group key travels to the client as text: the contract's
 // group key is a nullable string, and a board column is looked up by the identifier it was drawn
 // with (api-guidelines.md §3).
-func groupKeyOf(field view.Field, item work.WorkItem) (string, bool) {
+func groupKeyOf(grouping view.GroupBy, item work.WorkItem) (string, bool) {
+	field := grouping.Field
+	if field.Name == view.FieldDueBucket {
+		var due *time.Time
+		if item.Due != nil {
+			due = &item.Due.At
+		}
+		return grouping.Due.Bucket(due), true
+	}
 	if _, custom := view.CustomField(field.Name); custom {
 		return query.GroupKey(field, item)
 	}
 	switch field.Name {
 	case view.FieldBucketID:
 		return item.BucketID.String(), !item.BucketID.IsZero()
+	case view.FieldParentID:
+		return item.ParentID.String(), !item.ParentID.IsZero()
+	case view.FieldParent:
+		if item.ParentID.IsZero() {
+			return item.PartOf.String(), !item.PartOf.IsZero()
+		}
+		return item.ParentID.String(), true
 	case view.FieldCollection:
 		return item.CollectionID.String(), true
 	case view.FieldStatus:
@@ -403,6 +504,11 @@ func groupKeyOf(field view.Field, item work.WorkItem) (string, bool) {
 			return work.SystemEntryTypeKey(item.Type), true
 		}
 		return item.EntryType, true
+	case view.FieldLevel:
+		if item.Level == "" {
+			return work.SystemLevelKey(item.Type), true
+		}
+		return item.Level, true
 	case view.FieldAssigneeID:
 		return item.AssigneeID.String(), !item.AssigneeID.IsZero()
 	case view.FieldIsCompleted:
@@ -542,7 +648,7 @@ func readHits(
 			&row.RetentionBlockedBy,
 			&row.ArchivedAt, &row.DeletedAt,
 			&row.TrashBatchID, &row.CreatedBy, &row.CreatedAt, &row.UpdatedAt, &row.Version,
-			&row.Number, &row.EntryType, &row.Status,
+			&row.Number, &row.EntryType, &row.Status, &row.Level, &row.PartOfID,
 			&hub, &rank, &byMeaning,
 		); err != nil {
 			return nil, queryFailed("reading a search hit", err)
@@ -593,6 +699,42 @@ func rankKey(rank float32) string {
 }
 
 var _ repository.ItemAggregates = ItemRepository{}
+
+// UnavailableParents answers the parents out of the readable collections of the kept parts,
+// each once, in id order, at most limit.
+func (r ItemRepository) UnavailableParents(
+	ctx context.Context, search repository.ItemSearch, readable []shared.ID, limit int,
+) ([]shared.ID, error) {
+	tx, err := FromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	statement, err := query.UnavailableParents(search, readable, limit)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, statement.SQL, statement.Args...)
+	if err != nil {
+		return nil, queryFailed("reading the unavailable parents", err)
+	}
+	defer rows.Close()
+	parents := []shared.ID{}
+	for rows.Next() {
+		var value pgtype.UUID
+		if err := rows.Scan(&value); err != nil {
+			return nil, queryFailed("reading an unavailable parent", err)
+		}
+		id, err := idFrom(value)
+		if err != nil {
+			return nil, err
+		}
+		parents = append(parents, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, queryFailed("reading the unavailable parents", err)
+	}
+	return parents, nil
+}
 
 // Aggregate answers a summary of the entries the search keeps, one row per group and period.
 func (r ItemRepository) Aggregate(

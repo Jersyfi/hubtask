@@ -20,6 +20,7 @@ import { chromium } from 'playwright';
 
 import { ACCOUNT, MANIFEST, PERMISSIONS, PRIVACY_REQUESTS, stub, forgetUnstubbed, unstubbedSoFar } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -187,7 +188,7 @@ test('chromium: the extension starts on the bound the case answers and sends thr
     assert.equal(await until.getAttribute('max'), OPEN.extendable_until);
 
     await until.fill('2026-12-01');
-    await dialog.getByLabel('Why').selectOption('NUMBER_OF_REQUESTS');
+    await choose(dialog.getByLabel('Why'), 'NUMBER_OF_REQUESTS');
     await dialog.getByLabel('The day you told them').fill('2026-09-12');
     await dialog.getByRole('button', { name: 'Extend it' }).last().click();
 

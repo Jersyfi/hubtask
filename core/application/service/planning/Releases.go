@@ -15,6 +15,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -28,6 +29,7 @@ const (
 	ListReleasesName          = "ListReleases"
 	ReadReleaseName           = "ReadRelease"
 	DeleteReleaseName         = "DeleteRelease"
+	RestoreReleaseName        = "RestoreRelease"
 	AddReleaseEntriesName     = "AddReleaseEntries"
 	RemoveReleaseEntriesName  = "RemoveReleaseEntries"
 	PublishReleaseName        = "PublishRelease"
@@ -47,6 +49,7 @@ const (
 	ReleaseCreatedAction        audit.Action = "release.created"
 	ReleaseUpdatedAction        audit.Action = "release.updated"
 	ReleaseDeletedAction        audit.Action = "release.deleted"
+	ReleaseRestoredAction       audit.Action = "release.restored"
 	ReleasePublishedAction      audit.Action = "release.published"
 	ReleaseEntriesAddedAction   audit.Action = "release.entries_added"
 	ReleaseEntriesRemovedAction audit.Action = "release.entries_removed"
@@ -200,6 +203,7 @@ func releaseFieldInputs(required bool) []usecase.Field {
 func (h CreateRelease) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: CreateReleaseName, Permission: service.PermissionWriteItems,
+		Option: module.Releases,
 		Summary: "Plans a release of a hub: a name, a description and the day it is meant to go out. It starts " +
 			"PLANNED; entries of the hub's collections join it until it is released.",
 		SideEffects: "Writes the release and an audit entry.",
@@ -287,6 +291,7 @@ func (h UpdateRelease) Execute(ctx context.Context, actor appshared.ActorContext
 func (h UpdateRelease) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: UpdateReleaseName, Permission: service.PermissionWriteItems,
+		Option:      module.Releases,
 		Summary:     "Changes a planned release's name, description or day; a released one is history (releases.released).",
 		SideEffects: "Writes the release and an audit entry.",
 		TokenScope:  itemsWrite,
@@ -383,6 +388,7 @@ func (h ListReleases) Execute(ctx context.Context, actor appshared.ActorContext,
 func (h ListReleases) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ListReleasesName, Permission: service.PermissionRead,
+		Option: module.Releases,
 		Summary: "Lists a hub's releases, the latest day first, at most 200: their day, state, the page their notes " +
 			"went to and how many of their entries the reader may see are done and open.",
 		SideEffects: "None. Reads only.",
@@ -512,6 +518,7 @@ func (v ReleaseView) Output() usecase.Output {
 func (h ReadRelease) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ReadReleaseName, Permission: service.PermissionRead,
+		Option: module.Releases,
 		Summary: "Reads a release with the entries in it the reader may see - each with its title, its type's " +
 			"name, its key, its status as its workflow names it and whether it is done - and how many are done and open.",
 		SideEffects: "None. Reads only.",
@@ -534,11 +541,11 @@ func (h ReadRelease) Descriptor() usecase.Descriptor {
 	}, releaseTarget)
 }
 
-// DeleteRelease removes a planned release; its entries are in none afterwards (PLN-08). A
-// released one is the hub's record and stays.
+// DeleteRelease puts a planned release in the trash; its entries are in none afterwards (PLN-08).
+// A released one is the hub's record and stays.
 type DeleteRelease struct{ Planner Planner }
 
-// Execute deletes it.
+// Execute trashes it.
 func (h DeleteRelease) Execute(ctx context.Context, actor appshared.ActorContext, id shared.ID) error {
 	release, err := h.Planner.release(ctx, actor, id, service.PermissionWriteItems, ReleaseDeletedAction, itemsWrite)
 	if err != nil {
@@ -556,7 +563,7 @@ func (h DeleteRelease) Execute(ctx context.Context, actor appshared.ActorContext
 		if err != nil {
 			return err
 		}
-		if err := h.Planner.Releases.Delete(ctx, release.ID); err != nil {
+		if err := h.Planner.Releases.Trash(ctx, release.ID, actor.AccountID, actor.Kind, now); err != nil {
 			return err
 		}
 		if err := h.Planner.releaseMembersChanged(ctx, actor, release.HubID, "", memberIDs(members)); err != nil {
@@ -574,9 +581,10 @@ func (h DeleteRelease) Execute(ctx context.Context, actor appshared.ActorContext
 func (h DeleteRelease) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: DeleteReleaseName, Permission: service.PermissionWriteItems,
-		Summary: "Deletes a planned release; its entries are in no release afterwards and are otherwise " +
-			"unchanged. A released one is the hub's record and is not deleted (releases.released).",
-		SideEffects: "Deletes the release with its memberships and writes an audit entry.",
+		Option: module.Releases,
+		Summary: "Puts a planned release in the trash; its entries are in no release afterwards and are " +
+			"otherwise unchanged. A released one is the hub's record and is not deleted (releases.released).",
+		SideEffects: "Trashes the release, removes its memberships and writes an audit entry.",
 		TokenScope:  itemsWrite,
 		Input: []usecase.Field{
 			{Name: "release_id", Kind: usecase.KindID, Required: true, Description: "The release."},
@@ -652,6 +660,72 @@ func (p Planner) lockChangeable(ctx context.Context, id shared.ID) (domain.Relea
 		return domain.Release{}, err
 	}
 	return release, release.Changeable()
+}
+
+// RestoreRelease brings a trashed release back, planned and without the entries it held: they left
+// it when it went.
+type RestoreRelease struct{ Planner Planner }
+
+// Execute restores it.
+func (h RestoreRelease) Execute(ctx context.Context, actor appshared.ActorContext, id shared.ID) (domain.Release, error) {
+	if id.IsZero() {
+		return domain.Release{}, invalid("/release_id", "releases.id_required")
+	}
+	var release domain.Release
+	if err := h.Planner.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		found, err := h.Planner.Releases.Trashed(ctx, id)
+		release = found
+		return err
+	}); err != nil {
+		return domain.Release{}, err
+	}
+	if _, err := h.Planner.plan(ctx, actor, release.HubID, service.PermissionWriteItems, ReleaseRestoredAction, itemsWrite); err != nil {
+		return domain.Release{}, err
+	}
+	now := h.Planner.Clock.Now()
+	release.Version++
+	err := h.Planner.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		if err := h.Planner.Releases.Restore(ctx, release.ID, now); err != nil {
+			return err
+		}
+		if err := h.Planner.releaseChanged(ctx, actor, release, false); err != nil {
+			return err
+		}
+		return h.Planner.record(ctx, actor, ReleaseRestoredAction, releaseTarget, release.ID, now,
+			audit.Change{Field: "hub_id", Classification: audit.Open, To: release.HubID.String()})
+	})
+	if err != nil {
+		return domain.Release{}, err
+	}
+	return release, nil
+}
+
+// Descriptor is the catalogue entry.
+func (h RestoreRelease) Descriptor() usecase.Descriptor {
+	return descriptor(usecase.Descriptor{
+		Name: RestoreReleaseName, Permission: service.PermissionWriteItems,
+		Option: module.Releases, InTrash: true,
+		Summary: "Brings a release back from the trash, planned and without entries: the entries it held " +
+			"left it when it went.",
+		SideEffects: "Restores the release and writes an audit entry.",
+		TokenScope:  itemsWrite,
+		Input: []usecase.Field{
+			{Name: "release_id", Kind: usecase.KindID, Required: true, Description: "The release."},
+		},
+		Audit:    usecase.AuditDeclaration{Action: ReleaseRestoredAction},
+		Activity: usecase.ActivityDeclaration{Exempt: "restoring a release changes no entry."},
+		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
+			id, err := in.ID("release_id")
+			if err != nil {
+				return nil, err
+			}
+			release, err := h.Execute(ctx, actor, id)
+			if err != nil {
+				return nil, err
+			}
+			return ReleaseOutput(release), nil
+		}),
+	}, releaseTarget)
 }
 
 // AddReleaseEntries puts entries of the hub's collections into a planned release (PLN-08). An
@@ -745,6 +819,7 @@ func releaseEntriesHandler(execute func(context.Context, appshared.ActorContext,
 func (h AddReleaseEntries) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: AddReleaseEntriesName, Permission: service.PermissionWriteItems,
+		Option: module.Releases,
 		Summary: "Puts entries of the hub's collections into a planned release, all or none; a release holds at " +
 			"most 200. An entry is in one release at a time (releases.entry_in_another_release).",
 		SideEffects: "Writes the memberships and an audit entry.",
@@ -799,6 +874,7 @@ func (h RemoveReleaseEntries) Execute(ctx context.Context, actor appshared.Actor
 func (h RemoveReleaseEntries) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: RemoveReleaseEntriesName, Permission: service.PermissionWriteItems,
+		Option:      module.Releases,
 		Summary:     "Takes entries out of a planned release; an entry not in it is passed over.",
 		SideEffects: "Removes the memberships and writes an audit entry.",
 		TokenScope:  itemsWrite,
@@ -988,6 +1064,7 @@ func (h PublishRelease) writeNotes(
 func (h PublishRelease) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: PublishReleaseName, Permission: service.PermissionWriteItems,
+		Option: module.Releases,
 		Summary: "Marks a planned release as released. Its done entries ship in it; its open ones move into another " +
 			"planned release of the hub (carry_to) that can hold them (releases.too_many_entries) or out of it. With write_notes, its notes - the description and " +
 			"the done entries the caller may see, under their type's name - are written as a page of the hub's " +

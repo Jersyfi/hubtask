@@ -130,7 +130,7 @@
     target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     // The pill that led here is a warning about this field: the reader lands on the field itself,
     // not beside it (the owner's second testing round).
-    if (selection.kind === 'runas') target.querySelector('select')?.focus({ preventScroll: true });
+    if (selection.kind === 'runas') target.querySelector<HTMLElement>('[role="combobox"]')?.focus({ preventScroll: true });
   });
 
   const step = $derived(selection.kind === 'step' ? stepAt(draft.actions, selection.path) : undefined);

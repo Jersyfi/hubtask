@@ -31,9 +31,10 @@ type AddAgentCase struct{ Desk Desk }
 
 func (h AddAgentCase) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name:       AddAgentCaseName,
-		Module:     moduleOf(),
-		Permission: service.PermissionManageMembers,
+		Name:              AddAgentCaseName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		Module:            moduleOf(),
+		Permission:        service.PermissionManageMembers,
 		Summary: "Adds a golden case to an agent's evaluation set: a ticket's title and notes and what the " +
 			"agent should answer for them - a collection_id, labels, a ci_id, any key its answer carries. " +
 			"At most 500 cases. Needs MANAGE_MEMBERS at the workspace.",
@@ -96,9 +97,10 @@ type ListAgentCases struct{ Desk Desk }
 
 func (h ListAgentCases) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name:       ListAgentCasesName,
-		Module:     moduleOf(),
-		Permission: service.PermissionManageMembers,
+		Name:              ListAgentCasesName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		Module:            moduleOf(),
+		Permission:        service.PermissionManageMembers,
 		Summary: "An agent's evaluation set, oldest first: each case's words and expected answer. Whoever " +
 			"administers agents reads it, and so does the agent itself, before it is live, to answer it.",
 		SideEffects: "None. Reads only.",
@@ -146,12 +148,13 @@ type RemoveAgentCase struct{ Desk Desk }
 
 func (h RemoveAgentCase) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name:        RemoveAgentCaseName,
-		Module:      moduleOf(),
-		Permission:  service.PermissionManageMembers,
-		Summary:     "Takes a case out of an agent's evaluation set. Needs MANAGE_MEMBERS at the workspace.",
-		SideEffects: "Deletes the case and writes an audit entry.",
-		TokenScope:  scopeWrite,
+		Name:              RemoveAgentCaseName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		Module:            moduleOf(),
+		Permission:        service.PermissionManageMembers,
+		Summary:           "Takes a case out of an agent's evaluation set. Needs MANAGE_MEMBERS at the workspace.",
+		SideEffects:       "Deletes the case and writes an audit entry.",
+		TokenScope:        scopeWrite,
 		Input: []usecase.Field{
 			{Name: "agent_id", Kind: usecase.KindID, Required: true},
 			{Name: "case_id", Kind: usecase.KindID, Required: true},
@@ -196,9 +199,10 @@ type RecordAgentEvaluation struct{ Desk Desk }
 
 func (h RecordAgentEvaluation) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name:       RecordAgentEvaluationName,
-		Module:     moduleOf(),
-		Permission: service.PermissionManageMembers,
+		Name:              RecordAgentEvaluationName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		Module:            moduleOf(),
+		Permission:        service.PermissionManageMembers,
 		Summary: "Records an evaluation run of an agent: its answer to each case of its set, compared " +
 			"here with the expected answer - each expected key, a list as a set; a case left " +
 			"unanswered fails. The run counts for the model's revision as it now stands, and " +
@@ -485,9 +489,10 @@ type ListAgentEvaluations struct{ Desk Desk }
 
 func (h ListAgentEvaluations) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name:       ListAgentEvaluationsName,
-		Module:     moduleOf(),
-		Permission: service.PermissionManageMembers,
+		Name:              ListAgentEvaluationsName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		Module:            moduleOf(),
+		Permission:        service.PermissionManageMembers,
 		Summary: "An agent's evaluation runs, newest first: the model revision, cases, passed and " +
 			"accuracy, who ran it and when. Its owner and whoever administers agents read them.",
 		SideEffects: "None. Reads only.",

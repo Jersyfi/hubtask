@@ -21,6 +21,15 @@ FROM whiteboard
 WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')
 FOR UPDATE;
 
+-- name: MoveWhiteboardToHub :execrows
+-- A board's move to another hub (contract §8): its hub and place, at the version read; zero rows is
+-- a board changed meanwhile. Its versions, comments, files and references are keyed by the board.
+UPDATE whiteboard SET hub_id = sqlc.arg('hub_id'), parent_page_id = sqlc.narg('parent_page_id'),
+  order_key = sqlc.narg('order_key'), updated_by = sqlc.arg('updated_by'), updated_at = sqlc.arg('updated_at'),
+  version = version + 1
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id') AND version = sqlc.arg('expected_version')
+  AND deleted_at IS NULL;
+
 -- name: UpdateWhiteboard :execrows
 -- Optimistic: zero rows is a board changed meanwhile.
 UPDATE whiteboard SET
@@ -187,3 +196,11 @@ SELECT id FROM whiteboard
 WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
   AND parent_page_id = ANY(sqlc.arg('page_ids')::uuid[])
 ORDER BY order_key NULLS LAST, title COLLATE hubtask_name, id;
+
+-- name: CountWhiteboardCommentsReach :one
+-- What leaving Whiteboards' Comments out hides at the workspace, or at one hub: the comments not
+-- deleted on its boards outside the trash.
+SELECT count(*)::int AS comments FROM whiteboard_comment c
+JOIN whiteboard w ON w.tenant_id = c.tenant_id AND w.id = c.whiteboard_id
+WHERE c.tenant_id = current_tenant_id() AND c.deleted_at IS NULL AND w.deleted_at IS NULL
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR w.hub_id = sqlc.narg('hub_id')::uuid);

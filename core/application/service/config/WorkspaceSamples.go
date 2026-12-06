@@ -222,7 +222,7 @@ func (d Desk) removeSample(ctx context.Context, actor appshared.ActorContext, m 
 	}
 	in := usecase.Input{how.field: m.ObjectID}
 	if !m.Kind.Trashed() {
-		// No trash takes it back: only what still stands as it was made goes.
+		// Only what still stands as it was made goes.
 		if m.Version == nil {
 			return "config.sample_unversioned", nil
 		}

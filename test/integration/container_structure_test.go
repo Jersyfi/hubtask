@@ -319,6 +319,42 @@ func TestALevelNameReachesNoLogAndNoAuditEntryInClear(t *testing.T) {
 	}
 }
 
+// A rung's own plural (UC-WRK-47 check 5) is stored with the ladder, answered by the read, and held
+// as its name is: in no log line and in no audit entry in clear (rule 10).
+func TestARungsOwnPluralIsStoredAndHeldAsItsName(t *testing.T) {
+	ctx := context.Background()
+	seedMemberships(ctx, t)
+	registry := structureCatalogue(t)
+	plural := "Teilaufgaben " + freshName(t)
+
+	var captured bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&captured, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	hub := createIn(ctx, t, registry, usecase.Input{"type": "HUB", "name": freshName(t)})
+	document, _ := json.Marshal(map[string]any{"settings": map[string]any{
+		"ladder": []any{map[string]any{"key": "task", "shape": "TASK", "name": "Teilaufgabe", "plural_name": plural, "board": true, "standalone": true}},
+	}})
+	if recorder := restStructure(ctx, t, registry, structureActor(tenantA, authorA), hub, string(document)); recorder.Code != http.StatusOK {
+		t.Fatalf("naming answered %d %s", recorder.Code, recorder.Body)
+	}
+	settings, _ := structureOf(ctx, t, registry, hub)["settings"].(map[string]any)
+	ladder, _ := settings["ladder"].([]any)
+	if len(ladder) != 1 || ladder[0].(map[string]any)["plural_name"] != plural {
+		t.Errorf("the read answers %v", settings["ladder"])
+	}
+	var changes string
+	if err := adminPool(ctx, t).QueryRow(ctx,
+		`SELECT changes::text FROM audit_log WHERE target_id = $1 AND action = 'container.structure_updated'`, hub).
+		Scan(&changes); err != nil {
+		t.Fatalf("reading the audit entry: %v", err)
+	}
+	if strings.Contains(changes, plural) || strings.Contains(captured.String(), plural) {
+		t.Errorf("the plural is in clear: audit %s, log %s", changes, captured.String())
+	}
+}
+
 // forgetWorkspaceStructure leaves no lock behind for the next test of the package to meet.
 func forgetWorkspaceStructure(ctx context.Context, t *testing.T, tenant shared.ID) {
 	t.Helper()

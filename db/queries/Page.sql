@@ -1,4 +1,4 @@
--- The knowledge module's pages (migration 0238, M3). The tenant is the transaction's in every
+-- The Knowledge context's pages (migration 0238, M3). The tenant is the transaction's in every
 -- statement (ADR-0010).
 
 -- name: InsertPage :exec
@@ -54,6 +54,8 @@ WHERE page.tenant_id = current_tenant_id() AND page.hub_id = sqlc.arg('hub_id')
   AND deleted_at IS NULL
   AND (sqlc.arg('include_archived')::boolean OR archived_at IS NULL)
   AND (NOT sqlc.arg('templates_only')::boolean OR template)
+  -- Without the Wiki, a hub's notes alone: no template, no language variant.
+  AND (NOT sqlc.arg('flat')::boolean OR (NOT template AND language_source_id IS NULL))
   -- A post's page stands among the hub's posts, not in its tree.
   AND NOT EXISTS (SELECT 1 FROM post po WHERE po.tenant_id = page.tenant_id AND po.page_id = page.id)
 ORDER BY parent_id NULLS FIRST, order_key, id
@@ -118,6 +120,23 @@ WITH RECURSIVE down (id, depth) AS (
 UPDATE page AS t SET deleted_at = sqlc.arg('at'), updated_by = sqlc.arg('by'), updated_at = sqlc.arg('at'),
   deleted_by_type = NULLIF(sqlc.arg('by_type')::text, ''), deleted_by_id = sqlc.arg('by'), version = t.version + 1
 WHERE t.tenant_id = current_tenant_id() AND t.id IN (SELECT id FROM down) AND t.deleted_at IS NULL;
+
+-- name: MovePageSubtreeToHub :execrows
+-- Writes the target hub on the page and every page under it, trashed ones included, so that none is
+-- left in a space its parent has left; a daily note is one of its old space alone. A template's
+-- page keeps its mark in the hub it now stands in (configuration.md §6).
+WITH RECURSIVE down (id, depth) AS (
+  SELECT p.id, 0 FROM page p WHERE p.tenant_id = current_tenant_id() AND p.id = sqlc.arg('id')
+  UNION ALL
+  SELECT p.id, down.depth + 1 FROM page p JOIN down ON p.parent_id = down.id
+   WHERE p.tenant_id = current_tenant_id() AND down.depth < 16
+), marks AS (
+  UPDATE template_page AS m SET hub_id = sqlc.arg('hub_id')
+  WHERE m.tenant_id = current_tenant_id() AND m.page_id IN (SELECT id FROM down)
+)
+UPDATE page AS t SET hub_id = sqlc.arg('hub_id'), daily_for = NULL, updated_by = sqlc.arg('by'),
+  updated_at = sqlc.arg('at'), version = t.version + 1
+WHERE t.tenant_id = current_tenant_id() AND t.id IN (SELECT id FROM down);
 
 -- name: RestorePageSubtree :execrows
 -- Brings back the page and the pages trashed with it - at the same moment - and not a page under
@@ -519,6 +538,13 @@ WHERE tenant_id = current_tenant_id() AND language_source_id = sqlc.arg('source_
   AND deleted_at IS NULL AND language_variant IS NOT NULL
 ORDER BY lower(language_variant), id;
 
+-- name: CountPageLanguageLinksAcross :one
+-- The language links, trashed pages included, between a page among the ids and one outside them:
+-- a variant outside them of a page among them, or a page among them whose source is outside.
+SELECT count(*)::int FROM page p
+WHERE p.tenant_id = current_tenant_id() AND p.language_source_id IS NOT NULL
+  AND (p.id = ANY(sqlc.arg('ids')::uuid[])) <> (p.language_source_id = ANY(sqlc.arg('ids')::uuid[]));
+
 -- name: SetPageLanguageLink :execrows
 -- Links a page to its source under a tag, or unlinks it with both null.
 UPDATE page SET language_source_id = sqlc.narg('source_id'), language_variant = sqlc.narg('language')
@@ -574,3 +600,57 @@ FROM page
 WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
   AND verified_until > sqlc.arg('now') AND id > sqlc.arg('after_id')::uuid
 ORDER BY id LIMIT sqlc.arg('max_rows');
+
+-- name: CountTranslationsReach :one
+-- What leaving the Wiki's Translations out hides at the workspace, or at one hub: the language
+-- variants outside the trash, at a hub those of its pages.
+SELECT count(*)::int AS variants FROM page p
+WHERE p.tenant_id = current_tenant_id() AND p.language_source_id IS NOT NULL AND p.deleted_at IS NULL
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR p.hub_id = sqlc.narg('hub_id')::uuid);
+
+-- name: CountPageCommentsReach :one
+-- What leaving the Wiki's Comments out hides at the workspace, or at one hub: the comments not
+-- taken back on pages outside the trash, and the threads among them still open.
+SELECT count(*)::int AS comments,
+       count(*) FILTER (WHERE c.parent_id IS NULL AND c.resolved_at IS NULL)::int AS open
+FROM page_comment c
+JOIN page p ON p.tenant_id = c.tenant_id AND p.id = c.page_id AND p.deleted_at IS NULL
+WHERE c.tenant_id = current_tenant_id() AND c.deleted_at IS NULL
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR p.hub_id = sqlc.narg('hub_id')::uuid);
+
+-- name: CountDraftsReach :one
+-- What leaving the Wiki's Drafts out hides at the workspace, or at one hub: the drafts waiting, a
+-- page never published among them, on pages outside the trash.
+SELECT count(*)::int AS drafts FROM page_draft d
+JOIN page p ON p.tenant_id = d.tenant_id AND p.id = d.page_id AND p.deleted_at IS NULL
+WHERE d.tenant_id = current_tenant_id()
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR p.hub_id = sqlc.narg('hub_id')::uuid);
+
+-- name: CountVerificationReach :one
+-- What leaving the Wiki's Verification out hides at the workspace, or at one hub: the pages
+-- outside the trash with a verification.
+SELECT count(*)::int AS verified FROM page p
+WHERE p.tenant_id = current_tenant_id() AND p.verified_until IS NOT NULL AND p.deleted_at IS NULL
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR p.hub_id = sqlc.narg('hub_id')::uuid);
+
+-- name: CountPublicLinksReach :one
+-- What leaving the Wiki's Sharing outside out hides at the workspace, or at one hub: the public
+-- links of pages outside the trash.
+SELECT count(*)::int AS links FROM page_public_link l
+JOIN page p ON p.tenant_id = l.tenant_id AND p.id = l.page_id AND p.deleted_at IS NULL
+WHERE l.tenant_id = current_tenant_id()
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR p.hub_id = sqlc.narg('hub_id')::uuid);
+
+-- name: CountHelpArticlesReach :one
+-- What leaving the Wiki's Help articles out hides at the workspace, or at one hub: the articles
+-- of pages outside the trash and their ratings, at a hub those published to its services.
+SELECT count(*)::int AS articles,
+       coalesce(sum((SELECT count(*) FROM page_article_rating r
+                     WHERE r.tenant_id = a.tenant_id AND r.page_id = a.page_id
+                       AND r.collection_id = a.collection_id)), 0)::int AS ratings
+FROM page_article a
+JOIN page p ON p.tenant_id = a.tenant_id AND p.id = a.page_id AND p.deleted_at IS NULL
+WHERE a.tenant_id = current_tenant_id()
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR a.collection_id IN (
+    SELECT c.id FROM container c
+    WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid));

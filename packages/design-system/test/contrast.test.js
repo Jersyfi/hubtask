@@ -46,6 +46,10 @@ const ROLES = {
   'bg.recess': 'surface',
   'bg.surface-hover': 'surface',
   'bg.surface-pressed': 'surface',
+  'bg.action-hover': ['decorative', "a translucent step under a row's small action, which holds an icon and no words: measured over its rows, with its icon, by the action test below"],
+  'bg.action-pressed': ['decorative', "a translucent step under a row's small action, which holds an icon and no words: measured over its rows, with its icon, by the action test below"],
+  'bg.action-selected-hover': ['decorative', "a translucent step under a row's small action, which holds an icon and no words: measured over its rows, with its icon, by the action test below"],
+  'bg.action-selected-pressed': ['decorative', "a translucent step under a row's small action, which holds an icon and no words: measured over its rows, with its icon, by the action test below"],
   'bg.glass': 'surface',
   'bg.emphasis': 'fill',
   'bg.scrim': ['decorative', 'a dimmer laid over content that is deliberately no longer readable'],
@@ -413,6 +417,46 @@ for (const mode of MODES) {
       ratio(colour('bg.canvas'), colour('bg.raised')) >= ratio(colour('bg.canvas'), colour('bg.surface')),
       'bg.raised is closer to the canvas than bg.surface',
     );
+  });
+}
+
+/**
+ * A row's small action - a navigation row's ⋯ and ＋ - stands above the row it sits in by more
+ * than a hover stands above a card: the row is hovered whenever the action is, so a step of the
+ * hover's size is the difference nobody sees (design-system.md §11.3, the row's actions). Measured
+ * over the row as it is drawn on the navigation's plane. The walk `workbench-rowactions` reads the
+ * same in the browser.
+ */
+const ACTION_STEP = 1.2; // weakest measured: light 1.2930 (hover on a hovered row), dark 1.3640 (hover on a hovered row)
+
+/** Each action step: [what, the row's colour, the action laid on it]. */
+const ACTION_STEPS = [
+  ['on a row at rest', ['bg.surface'], 'bg.action-hover'],
+  ['on a hovered row', ['bg.surface', 'bg.surface-hover'], 'bg.action-hover'],
+  ['on the selected row', ['bg.surface', 'accent.primary-subtle'], 'bg.action-selected-hover'],
+];
+
+for (const mode of MODES) {
+  test(`${mode}: a row's action stands a step above its row, and its press above its hover`, () => {
+    const tokens = new Map(colourTokens(mode));
+    const layered = (names) => names.reduce((under, name) => over(parse(tokens.get(name)), under), parse(tokens.get('bg.canvas')));
+    const failures = [];
+    for (const [what, row, action] of ACTION_STEPS) {
+      const under = layered(row);
+      const hovered = over(parse(tokens.get(action)), under);
+      const pressed = over(parse(tokens.get(action.replace('hover', 'pressed'))), under);
+      const step = ratio(under, hovered);
+      const press = ratio(hovered, pressed);
+      console.log(`  ${step.toFixed(4).padStart(7)}:1  >= ${ACTION_STEP}  ${what}; press ${press.toFixed(4)}:1 >= ${VISIBLE_STEP}`);
+      if (step < ACTION_STEP) failures.push(`${action} ${what} is ${step.toFixed(4)}:1, needs ${ACTION_STEP}:1`);
+      if (press < VISIBLE_STEP) failures.push(`the press ${what} is ${press.toFixed(4)}:1 over the hover, needs ${VISIBLE_STEP}:1`);
+      // The action's icon is a graphic that identifies the control (SC 1.4.11).
+      for (const plane of [hovered, pressed]) {
+        const icon = ratio(over(parse(tokens.get('text.secondary')), plane), plane);
+        if (icon < NON_TEXT) failures.push(`the icon ${what} is ${icon.toFixed(2)}:1 on ${action}, needs ${NON_TEXT}:1`);
+      }
+    }
+    assert.deepEqual(failures, []);
   });
 }
 

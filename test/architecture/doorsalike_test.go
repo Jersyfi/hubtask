@@ -65,6 +65,19 @@ var doorsAlike = []struct {
 	{"UC-TIM-08/7", []string{"listBillingRates", "setBillingRate", "changeBillingRate", "listCostRates", "setCostRate", "changeCostRate", "readBudget", "setBudget"}},
 }
 
+// baseDoors names the operations the base gained with the levels build (contract §8 and §9, the
+// trash and the history of every object), which every door serves alike as well: none of them is a
+// use case check of its own that says so.
+var baseDoors = []struct {
+	check      string
+	operations []string
+}{
+	{"trash", []string{"restoreGoal", "restoreDashboard", "restoreSprint", "restoreRelease", "restoreTimeRecord"}},
+	{"history", []string{"listGoalHistory", "listDashboardHistory", "listSprintHistory", "listReleaseHistory", "listTimeRecordHistory", "listPostHistory"}},
+	{"contract §8", []string{"exportCis", "copyGoal", "copyCi", "copyWhiteboard", "previewPageMoveToHub", "movePageToHub", "previewWhiteboardMoveToHub", "moveWhiteboardToHub"}},
+	{"contract §9", []string{"makeEntryFromNote", "writeNoteAboutEntry", "fileJumbleEntryAsNote"}},
+}
+
 func TestTheDoorsServeTheseUseCasesAlike(t *testing.T) {
 	registry := useCaseCatalogue(t)
 	served := servedRoutes(t)
@@ -76,7 +89,7 @@ func TestTheDoorsServeTheseUseCasesAlike(t *testing.T) {
 	cli := cliOperations(t)
 	generated := string(readFile(t, "../../cmd/hubctl/Doors.gen.go"))
 
-	for _, c := range doorsAlike {
+	for _, c := range append(doorsAlike, baseDoors...) {
 		t.Run(c.check, func(t *testing.T) {
 			for _, op := range c.operations {
 				useCase := op
@@ -138,4 +151,36 @@ func cliOperations(t *testing.T) map[string]doorOperation {
 		}
 	}
 	return out
+}
+
+// The base's reads among them - every history, both move previews and the objects' export - are
+// read-only MCP tools, so an agent calls them without asking; its writes are not.
+func TestTheBasesReadsAreReadOnlyTools(t *testing.T) {
+	reads := map[string]bool{
+		"listGoalHistory": true, "listDashboardHistory": true, "listSprintHistory": true, "listReleaseHistory": true,
+		"listTimeRecordHistory": true, "listPostHistory": true, "previewPageMoveToHub": true, "previewWhiteboardMoveToHub": true,
+		"exportCis": true,
+	}
+	byOperation := map[string]bool{}
+	for _, tool := range mcp.ToolsOf(useCaseCatalogue(t).All()) {
+		byOperation[tool.Name] = tool.Annotations.ReadOnlyHint
+	}
+	judged := 0
+	for _, d := range useCaseCatalogue(t).All() {
+		op := d.RESTOperation()
+		for _, c := range baseDoors {
+			for _, named := range c.operations {
+				if named != op {
+					continue
+				}
+				judged++
+				if byOperation[d.MCPTool()] != reads[op] {
+					t.Errorf("%s: read-only %v, want %v", op, byOperation[d.MCPTool()], reads[op])
+				}
+			}
+		}
+	}
+	if judged != 22 {
+		t.Errorf("judged %d of the base's 22 operations", judged)
+	}
 }

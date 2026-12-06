@@ -26,6 +26,7 @@ async function removeItem(row) {
 
 import { stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -233,12 +234,12 @@ test('chromium: choosing Google fills its issuer, another provider takes it out'
   await page.getByRole('button', { name: 'Offer a provider' }).click();
   const kind = page.getByLabel('Which provider');
   const issuer = page.getByLabel(/^Issuer/);
-  await kind.selectOption('GOOGLE');
+  await choose(kind, 'GOOGLE');
   assert.equal(await issuer.inputValue(), 'https://accounts.google.com');
-  await kind.selectOption('MICROSOFT');
+  await choose(kind, 'MICROSOFT');
   assert.equal(await issuer.inputValue(), '');
   await issuer.fill('https://login.microsoftonline.com/1234/v2.0');
-  await kind.selectOption('GENERIC');
+  await choose(kind, 'GENERIC');
   assert.equal(await issuer.inputValue(), 'https://login.microsoftonline.com/1234/v2.0');
 });
 
@@ -252,7 +253,7 @@ test('chromium: the offer is made in the one provider form a workspace uses too'
   await page.goto(`${served.origin}/instance/providers`);
   await page.getByRole('button', { name: 'Offer a provider' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Which provider').selectOption('GENERIC');
+  await choose(dialog.getByLabel('Which provider'), 'GENERIC');
   const labels = await dialog.locator('label').allInnerTexts();
   const order = ['Which provider', 'Issuer', 'Name on the button', 'Client id', 'Client secret', 'Who may sign in through it?', 'Position'];
   const found = order.map((name) => labels.findIndex((label) => label.startsWith(name)));
@@ -280,7 +281,7 @@ test('chromium: a refusal about a provider names it in words', async (t) => {
 
   await page.goto(`${served.origin}/instance/providers`);
   await page.getByRole('button', { name: 'Offer a provider' }).click();
-  await page.getByLabel('Which provider').selectOption('GENERIC');
+  await choose(page.getByLabel('Which provider'), 'GENERIC');
   await page.getByLabel(/^Issuer/).fill('https://login.platform.example');
   await page.getByLabel(/^Client id/).fill('hubtask');
   await page.getByLabel(/^Client secret/).fill('s3cr3t');
@@ -306,7 +307,7 @@ test('chromium: the personal directory is refused in the installation provider l
   await page.goto(`${served.origin}/instance/providers`);
   await page.getByRole('button', { name: 'Offer a provider' }).click();
   const dialog = page.locator('dialog[open]');
-  await dialog.getByLabel('Which provider').selectOption('MICROSOFT');
+  await choose(dialog.getByLabel('Which provider'), 'MICROSOFT');
   await dialog.getByLabel(/^Issuer/).fill('https://login.microsoftonline.com/72f988bf-86f1-41af-91ab-2d7cd011db47/v2.0');
   await dialog.getByLabel(/^Client id/).fill('hubtask');
   await dialog.getByLabel(/^Client secret/).fill('s3cr3t');
@@ -314,7 +315,7 @@ test('chromium: the personal directory is refused in the installation provider l
   const save = dialog.getByRole('button', { name: 'Save the provider' });
   const refusal = /is where this provider's personal accounts live/;
 
-  await admission.selectOption('DOMAINS');
+  await choose(admission, 'DOMAINS');
   const directories = dialog.getByLabel(/^Microsoft directories that may sign in/);
   await directories.fill(' 9188040D-6C67-4C5B-B112-36A304B66DAD , 72f988bf-86f1-41af-91ab-2d7cd011db47');
   await dialog.getByText(refusal).first().waitFor({ timeout: 5_000 });
@@ -325,7 +326,7 @@ test('chromium: the personal directory is refused in the installation provider l
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-invalid') === 'true');
   assert.equal(posted, 0, 'the refused list was sent');
 
-  await admission.selectOption('INVITED_ONLY');
+  await choose(admission, 'INVITED_ONLY');
   assert.equal(await dialog.getByText(refusal).count(), 0, 'the sentence stands where the list only narrows');
   assert.equal(await save.isDisabled(), false);
   await save.click();

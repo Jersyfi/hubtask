@@ -154,7 +154,7 @@ func (h UpdateWorkItem) Execute(
 		// value the collection hides is kept rather than changed (domain-model.md §2). Clearing an
 		// amount the entry never had asks for the state it is already in.
 		if amount := cmd.Attributes.Amount; amount != nil && (*amount != "" || item.Amount != "") {
-			if err := ensureAmountOffered(ctx, h.Structure, collection, item.Type); err != nil {
+			if err := ensureAmountOffered(ctx, h.Structure, collection, item.Type, item.EffectiveLevel()); err != nil {
 				return err
 			}
 		}

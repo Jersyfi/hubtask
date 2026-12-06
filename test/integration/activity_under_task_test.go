@@ -150,13 +150,21 @@ func placed(ctx context.Context, t *testing.T, id string) domain.WorkItem {
 // overREST sends one request through the router as tenant B's writer.
 func overREST(ctx context.Context, t *testing.T, registry *usecase.Registry, method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
+	return overRESTAs(ctx, t, registry, levelWriter(tenantB, authorB), method, path, body)
+}
+
+// overRESTAs is overREST as the given actor.
+func overRESTAs(
+	ctx context.Context, t *testing.T, registry *usecase.Registry, actor appshared.ActorContext, method, path, body string,
+) *httptest.ResponseRecorder {
+	t.Helper()
 	controller := rest.NewRestController()
 	controller.UseCases = registry
 	controller.Meta = &rest.MetaDoor{Capabilities: meta.GetCapabilities{
 		Profiles: postgres.NewCapabilityProfileRepository(), Languages: postgres.NewTextLanguageRepository(),
 		UnitOfWork: postgres.NewUnitOfWork(appPool(ctx, t)),
 	}}
-	request := httptest.NewRequestWithContext(appshared.ContextWithActor(ctx, levelWriter(tenantB, authorB)),
+	request := httptest.NewRequestWithContext(appshared.ContextWithActor(ctx, actor),
 		method, rest.APIBasePath+path, strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	recorder := httptest.NewRecorder()

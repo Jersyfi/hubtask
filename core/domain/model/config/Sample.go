@@ -23,9 +23,10 @@ const (
 	SampleTimeRecord SampleKind = "TIME_RECORD"
 )
 
-// removalOrder is the order one act removes the samples in. The kinds without a trash go first,
-// while their hub still stands to be read through; then the containers, which take what lies in
-// them along; then whatever is left, which finds itself gone with its hub or is trashed alone.
+// removalOrder is the order one act removes the samples in. The kinds removed at their version go
+// first, while their hub still stands to be read through; then the containers, which take what
+// lies in them along; then whatever is left, which finds itself gone with its hub or is trashed
+// alone.
 var removalOrder = []SampleKind{
 	SampleTimeRecord, SampleDashboard, SamplePortfolio, SampleGoal,
 	SampleContainer, SampleWhiteboard, SamplePage, SampleEntry,
@@ -39,8 +40,8 @@ func ValidSampleKey(key string) bool { return sampleObjectKey.MatchString(key) }
 // Known reports whether the kind is one a mark can name.
 func (k SampleKind) Known() bool { return slices.Contains(removalOrder, k) }
 
-// Trashed reports whether removing an object of the kind moves it into the trash. One that is not
-// is deleted, and only while it stands at the version it was marked with.
+// Trashed reports whether removing an object of the kind takes it whatever its version. One that is
+// not is removed only while it stands at the version it was marked with.
 func (k SampleKind) Trashed() bool {
 	switch k {
 	case SampleContainer, SampleEntry, SamplePage, SampleWhiteboard:

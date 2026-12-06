@@ -21,7 +21,7 @@
   // to it, and with both the server answers what is left between them, a burndown.
 
   import { untrack } from 'svelte';
-  import { Button, Checkbox, Icon, Inline, Input, MultiSelect, Select, Stack, Tabs, Textarea } from '@hubtask/design-system/components';
+  import { Button, Checkbox, FilterChips, Inline, Input, MultiSelect, Select, Stack, Tabs, Textarea } from '@hubtask/design-system/components';
   import { READER_KEYS, type QueryKey } from '@hubtask/query';
   import type { DashboardWidgetWrite, Goal, SavedView } from '@hubtask/sync-engine';
 
@@ -126,6 +126,8 @@
     tab: 'data',
     released: [...(widget?.released ?? [])] as string[],
   });
+  const uid = $props.id();
+  const hintId = `${uid}-inherited-hint`;
   function toggleReleased(field: string) {
     draft.released = draft.released.includes(field) ? draft.released.filter((each) => each !== field) : [...draft.released, field];
   }
@@ -320,16 +322,21 @@
       options={[{ value: '', label: t('app.dashboards.scope_workspace') }, ...containers.hubs.map((each) => ({ value: each.id, label: each.name })), ...(draft.summarySource === 'pages' ? [] : everyCollection.map((each) => ({ value: each.id, label: each.name })))]} />
     {#if inherited.length > 0}
       <!-- The dashboard's conditions as chips (§6.5): locked while inherited, released to be ignored. -->
-      <div class="inherited" role="group" aria-label={t('app.dashboards.inherited')} data-inherited>
-        <span class="quiet">{t('app.dashboards.inherited')}</span>
-        <ul class="chips">
-          {#each inherited as chip (chip.field + chip.piece)}
-            {@const held = !draft.released.includes(chip.field)}
-            <li><button type="button" class="chip" aria-pressed={held} onclick={() => toggleReleased(chip.field)}
-              title={t(held ? 'app.dashboards.release' : 'app.dashboards.inherit')}>{#if held}<Icon name="lock" size="sm" />{/if}{chip.piece}</button></li>
-          {/each}
-        </ul>
-        <span class="quiet">{t('app.dashboards.inherited_hint')}</span>
+      <div class="inherited" data-inherited>
+        <span class="quiet" aria-hidden="true">{t('app.dashboards.inherited')}</span>
+        <FilterChips
+          label={t('app.dashboards.inherited')}
+          size="sm"
+          isMultiple
+          chips={inherited.map((chip) => ({ id: chip.field + chip.piece, label: chip.piece, describedBy: hintId }))}
+          selected={inherited.filter((chip) => !draft.released.includes(chip.field)).map((chip) => chip.field + chip.piece)}
+          onchange={(held) => {
+            // The pressed chip is the one whose held state changed; its field's other chips follow it.
+            const toggled = inherited.find((chip) => held.includes(chip.field + chip.piece) === draft.released.includes(chip.field));
+            if (toggled) toggleReleased(toggled.field);
+          }}
+        />
+        <span class="quiet" id={hintId}>{t('app.dashboards.inherited_hint')}</span>
       </div>
     {/if}
     {#if draft.summarySource !== 'pages'}
@@ -394,8 +401,5 @@
   .line-label { font-size: var(--fs-075); font-weight: var(--fw-semibold); color: var(--text-primary); }
   .error { margin: 0; color: var(--text-danger); font-size: var(--fs-075); }
   .inherited { display: flex; flex-direction: column; gap: var(--sp-050); }
-  .chips { display: flex; flex-wrap: wrap; gap: var(--sp-050); margin: 0; padding: 0; list-style: none; }
-  .chip { display: inline-flex; align-items: center; gap: var(--sp-050); padding: var(--sp-025) var(--sp-100); border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-sm); background: var(--bg-surface); color: var(--text-secondary); font: inherit; font-size: var(--fs-075); text-decoration: line-through; cursor: pointer; }
-  .chip[aria-pressed='true'] { border-color: var(--accent-primary); background: var(--accent-primary-subtle); color: var(--text-brand); text-decoration: none; }
   .quiet { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
 </style>

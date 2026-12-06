@@ -13,7 +13,7 @@
   // On a phone the same content is a sheet over the bottom bar (§7); the ＋ that opens it stays
   // in its place, and a long press on it makes the last kind (`AppFrame`).
   import { untrack } from 'svelte';
-  import { Dialog, Icon, Kbd, ProductTile, Sheet, type IconName } from '@hubtask/design-system/components';
+  import { Dialog, Icon, Kbd, ProductTile, Select, Sheet, type IconName } from '@hubtask/design-system/components';
   import FailureNote from '../frame/FailureNote.svelte';
   import type { TransportError } from '@hubtask/sync-engine';
 
@@ -143,7 +143,7 @@
 
   async function atOnce(kind: CreateKind, hubId: string): Promise<string> {
     const title = await defaultName('app.create.untitled', { kind });
-    if (kind === 'page') return `/pages/${(await pages.create(hubId, { title })).id}`;
+    if (kind === 'note') return `/pages/${(await pages.create(hubId, { title })).id}`;
     if (kind === 'whiteboard') return newBoardPath((await whiteboards.create(hubId, { title })).id);
     return `/dashboards/${(await goals.createDashboard({ hub_id: hubId, name: title })).id}`;
   }
@@ -185,9 +185,13 @@
     capture.open({ ...door, mode });
   }
 
-  /** A kind's letter jumps to it while the line is not being typed in (C-5). */
+  /**
+   * A kind's letter jumps to it while the line is not being typed in (C-5). A letter the place
+   * chip took - its type-ahead, its filter - is the chip's, not a kind's.
+   */
   function keydown(event: KeyboardEvent) {
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
+    if (event.target instanceof Element && event.target.closest('[role="combobox"], [role="listbox"]')) return;
     if (event.target instanceof HTMLInputElement && event.target.value !== '') return;
     const kind = event.key.length === 1 ? kindOfLetter(event.key, kinds) : undefined;
     if (!kind) return;
@@ -200,7 +204,7 @@
   {@const tile = TILES[kind]}
   {@const letter = LETTERS[kind]}
   <button type="button" class="kind" data-kind={kind} disabled={isBusy} aria-keyshortcuts={letter} onclick={() => void choose(kind)}>
-    <ProductTile icon={tile.icon as IconName} product={tile.product} color={tile.product ? undefined : 'brand'} size="sm" />
+    <ProductTile icon={tile.icon as IconName} product={tile.product} color={tile.product ? undefined : (tile.color ?? 'brand')} size="sm" />
     <span class="words">
       <span class="name">{t('app.create.kind', { kind })}</span>
       <span class="sub">{isLast ? (placeName ?? '') : t('app.create.kind_sub', { kind })}</span>
@@ -211,16 +215,10 @@
 
 {#snippet placeChip()}
   {#if placeOptions.length > 0}
-    <!-- The place as a chip one changes (C-2): a native list, so a phone and a keyboard both pick. -->
-    <label class="place">
-      <Icon name="hub" size="sm" />
-      <span>{placeName ? t('app.create.in', { name: placeName }) : t('app.create.place_none')}</span>
-      <Icon name="chevron-down" size="sm" />
-      <select aria-label={t('app.create.place')} value={placeValue} onchange={(event) => choosePlace((event.currentTarget as HTMLSelectElement).value)}>
-        {#if placeValue === ''}<option value="" disabled>{t('app.create.place_none')}</option>{/if}
-        {#each placeOptions as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
-      </select>
-    </label>
+    <!-- The place one changes (C-2): the design system's select, so a phone and a keyboard both pick. -->
+    <div class="place">
+      <Select label={t('app.create.place')} isLabelHidden size="sm" options={placeOptions} placeholder={t('app.create.place_none')} value={placeValue} onchange={(event) => choosePlace(event.currentTarget.value)} />
+    </div>
   {/if}
 {/snippet}
 
@@ -243,7 +241,7 @@
       <div class="grid phone" role="group" aria-label={t('app.create.kinds')}>
         {#each kinds as kind (kind)}
           <button type="button" class="tilebutton" data-kind={kind} disabled={isBusy} onclick={() => void choose(kind)}>
-            <ProductTile icon={TILES[kind].icon as IconName} product={TILES[kind].product} color={TILES[kind].product ? undefined : 'brand'} size="lg" />
+            <ProductTile icon={TILES[kind].icon as IconName} product={TILES[kind].product} color={TILES[kind].product ? undefined : (TILES[kind].color ?? 'brand')} size="lg" />
             <span>{t('app.create.kind', { kind })}</span>
           </button>
         {/each}
@@ -332,25 +330,7 @@
   .line:focus-within { border-color: var(--accent-primary); }
   .field { flex: 1 1 auto; min-inline-size: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; outline: none; }
 
-  .place {
-    display: inline-flex;
-    align-self: flex-start;
-    align-items: center;
-    gap: var(--sp-050);
-    flex: none;
-    padding: var(--sp-025) var(--sp-100);
-    border-radius: var(--r-md);
-    position: relative;
-    background: var(--accent-primary-subtle);
-    color: var(--text-primary);
-    font-size: var(--fs-075);
-    cursor: pointer;
-  }
-
-  /* The list lies over the chip, unseen: the chip is what is drawn, the list what is pressed. */
-  .place select { position: absolute; inset: 0; inline-size: 100%; opacity: 0; font: inherit; cursor: pointer; }
-
-  .place:focus-within { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+  .place { align-self: flex-start; flex: none; max-inline-size: 100%; }
 
   .head { margin: 0 0 var(--sp-050); color: var(--text-secondary); font-size: var(--fs-065); font-weight: var(--fw-medium); text-transform: uppercase; }
 

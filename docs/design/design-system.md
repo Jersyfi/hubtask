@@ -159,7 +159,8 @@ browser loads only what its text needs (decision #1625).
 | `label` | Plex Sans | 12 / `snug` (1.30) | 600 | Field names in a details column, group titles in a navigation — `text.subtle`, so the name reads as a name beside the value |
 
 The line heights are the four `lineHeight` tokens in `tokens.json`; `loose` (1.65) is for long
-prose on the website, such as the legal pages.
+prose on the website, such as the legal pages. Small capitals over a group, a column or a section
+take their letter spacing from `letterSpacing.caps` (`--ls-caps`), in em so it follows the size.
 
 Font files ship with the product (`THIRD-PARTY-LICENSES.md`), never from Google Fonts: a self-hosted
 Hubtask contacts no foreign domain on load, which `font-src 'self'` enforces.
@@ -219,15 +220,105 @@ attributes selected by a stylesheet, never as an inline `style`:
 [ADR-0028](../adr/ADR-0028-embedded-web-ui.md)'s `style-src 'self'` has no `'unsafe-inline'`, so a
 `style="gap: …"` is refused — silently, in production only. Every component inherits that.
 
-### Wave 1 — nothing works without these (≈ 25)
-Icon · Button · IconButton · Input · CodeField · Textarea · Select · Checkbox · CheckboxGroup · MultiSelect · Radio · ChoiceCards · Switch ·
+### Wave 1 — nothing works without these (33)
+Icon · Button · IconButton · Input · CodeField · Textarea · Select · CreatableSelect · Checkbox · CheckboxGroup · MultiSelect · Radio · RadioItem · ChoiceCards · Switch ·
+CheckMark · RadioMark · FilterChips · DoneMark · Swatch ·
 Tooltip · HelpTip · Menu · Popover · Dialog · Toast · Banner · Avatar · AvatarGroup · Badge · Spinner ·
 ProgressBar · Kbd
+
+`Button` carries an icon before its label (`icon`) and, where the press unfolds or opens what it
+controls, one after it (`iconEnd`): the chevron after *Options*. Both are decoration; the label says
+what happens and `aria-expanded` says whether it is open.
+
+**One picture per mark.** Every tick box in the product is `CheckMark` and every radio
+`RadioMark`: a box or a ring and nothing else - no input, no name, no click. Each is `border-box`,
+`md` as tall as a Switch's track (`layout.switch.height`), so a box, a radio and a switch stand
+level in a row, and `sm` the space step under it; the tick, the bar of *partly*, the dot, the
+spinner of *busy*, *invalid* and *unavailable* are drawn there once. Pointer and keyboard states are
+the control's (§5): the control carries `data-check-host` - the input just before the picture, or a
+row around it - and the picture answers its hover with the accent edge and its focus with its own
+edge in the focus colour (rule 5). `Checkbox`, `Radio`, `RadioItem`, `MultiSelect`'s list and a
+`Menu`'s checkable item draw them.
+
+`Checkbox` is a native input over a `CheckMark`. `isControlAtEnd` puts the box at the end of the
+first line, the label, its ⓘ and its hint at the start, as `Switch`'s does: a settings panel's
+column of boxes and switches shares one edge.
+
+`Radio` is one of a few answers, all visible, as a fieldset of native radios of one name. Its
+legend asks the question; where a panel already asks it as a section heading, `labelledBy` names
+the group by that heading and no legend is drawn, so the panel keeps one heading style; where the
+place around it asks, `isLabelHidden` keeps the legend as the name and draws it nowhere. `more`
+puts the question's *more about* behind an ⓘ beside it. `density="sm"` is a dense panel's or a
+table cell's. Busy, the chosen answer's ring turns and no other can be chosen. An answer
+of another kind than its neighbours (*Everything as a tree* below the levels) carries a symbol
+before its label. The chosen answer reads in semibold, not only by its dot.
+
+`RadioItem` is one radio of a group whose answers stand in a table's rows or a list's cards, where
+no fieldset can hold them (a ladder's *In the columns*, a board's *means done*): every item takes
+the group's `name` and binds its `group`, and the browser makes them one group with its arrows. Its
+label may be hidden where the row names the answer; unavailable, it stays focusable and says why
+in a bubble, as `Checkbox` does. As a `row` it is one line of a pick list - a search's hits, a folder's
+files, a page's versions, the hubs a collection may move to: the whole row is the press, tinted on
+hover and when chosen, and draws its own content while `label` stays its name. A list whose press
+acts at once (sets a parent, writes a field) is a list of buttons, not a pick list.
+
+`FilterChips` narrows what a page shows by chips: one of them (`radiogroup`, one stop, the arrows
+move and choose, as `SegmentedControl`) or several (`isMultiple`: toggle buttons, each its own stop,
+`aria-pressed`). One of them whose press acts at once - a post's template, which writes - is toggle
+buttons as well (`isAction`): an arrow that chose would act on every step. A chip is a pill of the
+scale's control height for its size, its own border the edge focus turns into the focus colour;
+chosen, it carries a tick before its label as well as the accent's subtle surface (rule 3); a
+template's emoji is a `mark` before the label, drawn and never heard; a count stands after the
+label; unavailable, it is dashed and says why in a bubble. A row above a phone's results keeps one
+line and scrolls sideways (`isOneLine`), with the product's thin scrollbar, so a mouse reaches its end
+too. **Two to five short answers are a `SegmentedControl`; more,
+a row that wraps or answers with counts are `FilterChips`; a list a person scrolls is a `Select` or
+a `MultiSelect`.**
+
+`DoneMark` says whether a step is done and is never pressed: a setup's first steps. It must not
+look like a control, so it is round where a box is square, a dashed ring while it waits where a
+radio's is solid, and done the success status with its tick where a ticked box is the accent.
+
+`Swatch` is one option of a picker whose answers are pictures - a colour round, a symbol or a cover
+square - a native radio over the tile, the picker's `name` and `group` on each. The chosen one
+carries one ring, its own hairline edge in the accent, inside its box; *none* is dashed. Focus is
+rule 5's ring outside the edge, because the edge is the chosen mark.
 
 `CheckboxGroup` is the fieldset `Radio` is, for several answers: a question that needs at least one
 is wrong as a group, so its error is said once under the group and every box is `aria-invalid`,
 which is where a form moves focus (case 3 below). Its boxes are `MultiSelect`'s inline ticks, so the
 two look and behave alike.
+
+`Select` is one of many: the WAI-ARIA select-only combobox, not the platform's list, whose popup
+follows none of the tokens and holds no filter. The closed field has `Input`'s shell (border, radius,
+the control height of its `size`, its focus), the chosen label or the placeholder, which is not an
+option, and a chevron. The open list is a listbox under the field, at least as wide as it, flipped
+above where there is no room, drawn above a dialog; at a phone's width it is the bottom sheet, rows a
+thumb's height. Focus stays on the field and `aria-activedescendant` names the row the keyboard is
+on: the arrows, Home, End and the page keys move, typed letters find a label, Enter chooses, Tab
+closes without choosing, and `Escape` closes the list first, so a second one reaches the dialog.
+From eleven options a filter stands above the list and takes focus with the same keys; its words are
+the application's, given once (`setListWords`). Groups are named by their heading; an option with a
+`disabledReason` stays in the list and cannot be chosen. A choice reaches the caller as the `change`
+and `input` events a native select fires, from a hidden input that carries the value and the `name`.
+The open list is rows, so that a row of another kind can join it.
+
+`CreatableSelect` is one of many or a new one named in place: the WAI-ARIA editable combobox with
+list autocomplete, in place of a select beside an input and a button. The field is `Input`'s shell
+with a chevron; typing narrows the list. When the trimmed text names no option, case folded, a last
+row with a plus offers `Create "…"`, its words the caller's; a case-only match offers the existing
+option and no create row. With no match the create row is the only row, so typing and Enter
+creates; with matches the first is where the keyboard is. Enter in the open list chooses and never
+submits the form; `Escape` closes the list, a second puts back what the field held, a third reaches
+the dialog. A new name shows a *New* badge and is made by the caller with its form, so a cancelled
+form leaves nothing. The caller's rule for a name stands under the field as the person types, and
+the create row then cannot be chosen. Text typed and left without a choice - Tab, a press elsewhere,
+the form's own button - takes the row the keyboard is on, the first match unless the arrows moved
+it, as list autocomplete does: typed text becomes a new name only when no option matches it.
+Cleared text left is the answer "none". A name the rule refuses stays typed beside its reason. An option with an empty value is the answer "none": the empty field
+shows its label as the placeholder, so typing starts a name. A click in the text moves the caret and
+keeps the list open; the chevron opens and closes it for a pointer. In both selects, a key that ends
+an input method's composition chooses nothing.
 
 `MultiSelect` is several of many, one option list in two presentations
 ([ADR-0110](../adr/ADR-0110-one-multi-select-two-presentations.md)). `inline` is visible ticks that
@@ -241,6 +332,8 @@ and from eight options a filter, *All* and *None* (which act on what the filter 
 It is as tall as its rows up to one height, `layout.rail`, in the popover and the sheet alike;
 past it the filter stays at the top and *All*, *None* and the count at the foot, and only the
 options scroll.
+An option's tick is a `CheckMark`; the option is its host, so focus on an option turns the box's
+edge into the focus colour and the row takes the hover's surface, as an inline tick's box does.
 An option with a `disabledReason` cannot change: ticked it is locked on, drawn with a lock and
 first among the chips; unticked it is refused; either way it stays focusable, an ⓘ at its end,
 and its reason is a bubble beside it (case 2 below). The whole control locked still opens, read-only. At a phone's width the list is
@@ -266,7 +359,9 @@ A start's template tiles are its grid: `layout="grid"` fills the width with tile
 `layout.gallery.card`, one per row on a phone; `mark="tick"` puts an empty ring in the top end
 corner that fills with the tick when chosen, and doubles the chosen edge inward; a tile carries a
 square mark, a summary cut after two lines and its products as neutral pills, and the start from
-nothing (`isBlank`) is dashed until it is chosen. `groups` are families: each a fieldset with its
+nothing (`isBlank`) is dashed until it is chosen. A method template's tile adds its ladder as a
+`LadderLine` and the views it ships as outlined pills; a version that waits for the next update is
+said in an info message with its mark at the tile's foot (#s13). `groups` are families: each a fieldset with its
 legend inside the one radio group, so the arrows walk and choose across them and Tab comes in on the
 chosen tile; a value whose tile a filter leaves out stays chosen; a chosen tile keeps its brand edge
 under the pointer, and a tile measures by its border. Where a heading above a search and a filter
@@ -285,10 +380,23 @@ attribute; it has an indeterminate case for a job that answers `progress: null`.
 
 `Icon` takes a name from one merged set (§12).
 
+**`Switch` sits with `Checkbox` and `Select`.** Its track is `layout.switch.width` by
+`layout.switch.height` — as tall as a checkbox's box, 1.8 times as long — and its knob
+`layout.switch.knob`, standing as far from the track's outer edge on every side, off and on; the
+knob alone travels, by `translate` (rule 6), not at all under reduced motion. Measured against four
+switch sizes of current design systems — 26 × 14 with the checkbox's own height, 32 × 16 and
+40 × 20 with a knob 4 px short of the track, 52 × 32 — it takes the checkbox's height and a
+proportion between theirs. Under a thumb its target is `layout.target` tall and wide.
+
 Three modules sit under the overlays: `anchor.ts` positions them (§6), `focus.ts` is the keyboard
 arithmetic, and `overlay.ts` is what opening a layer means, written once so `Menu` and `Popover`
 cannot disagree about what dismisses them. Focus is trapped in a `Dialog` and returned to the
-trigger on close; a `Menu` is operable with arrows, `Home`, `End` and type-ahead; `Escape` closes one
+trigger on close; a `Menu`'s item is an act or, with `kind`, a choice - `radio` one of its kind
+(`menuitemradio`, a tick at the end of the chosen one), `checkbox` on or off (`menuitemcheckbox`, a
+small `CheckMark` at the end, and the menu stays open after a press so a second is ticked at once),
+each `aria-checked`; a locked choice keeps its ⓘ before its mark, and a phone's sheet draws the same; a `Menu` is operable with arrows, `Home`, `End` and type-ahead, and is as wide as
+its longest item up to `layout.menu.max`, never wider than the window: a longer item or heading
+wraps inside it, so a menu never scrolls sideways; `Escape` closes one
 layer at a time, which is why `Dialog` refuses the platform's `cancel` and asks the register; a
 `Dialog` with `isAlert` is the APG Alert Dialog — a consequence that interrupts on purpose,
 announced as `alertdialog` and described by its body, the focus starting on the safe answer the
@@ -399,7 +507,8 @@ shrinks. An empty state keeps its one or two
 sentences — there they are the content — and `Callout` and `Banner` are status, not help.
 
 ### Wave 2 — structure (≈ 14)
-Breadcrumb *(five levels, collapsed to `Hub / … / Parent / Current` from `medium` down)* ·
+Breadcrumb *(whole up to five crumbs, collapsed beyond five to `Hub / … / Parent / Current`;
+the current crumb strong and dark)* ·
 Tabs · SideNav · Toolbar · Table · ListRow · Skeleton · EmptyState · ErrorState ·
 LoadMore *(cursor pagination — **no** page numbers, the API has none)* ·
 Drawer · SearchField · ReadOnlyNotice · SaveBar · Disclosure
@@ -429,7 +538,8 @@ stays with the node. The tree names the position; the caller writes it and annou
 in the rail. A collection's row is indented under its hub; a hub with nothing in it has no twist, and
 a row's *⋯* overhangs the row's padding rather than making the row taller.
 
-**`Drawer` at `block-end` keeps its head while its body scrolls.** With `isResizable` a handle above
+**`Drawer` at `block-end` keeps its head while its body scrolls.** The head stays on the drawer's
+own surface, above the body, so nothing scrolled under it shows through its title. With `isResizable` a handle above
 the head sizes it — by pointer, or by arrows, `Home` and `End` — between a third and nine tenths of
 the screen; a drag let go below the floor closes it. `size` is bindable: where a size is remembered
 is the caller's decision.
@@ -460,10 +570,17 @@ the rows and fields under it say nothing about it.
 
 | Component | Why it follows from the model |
 |---|---|
-| `TaskRow` | `TASK`, `WORK_PACKAGE`, `ACTIVITY`: `type` gives the mark and the indent, `expansion` whether the row hides anything. A type the manifest reports and the icon set has no mark for still gets a row. Which levels of a subtree are open is the device's (§11.10). A row waiting to synchronise takes a `pendingLabel` and the `pending` motion role, in opacity alone. It completes by the round `StateMark` (wave 7), the same mark a board card and every level's row carry |
-| `WorkItemCard` | Kanban, with `cover` as colour **or** image. A colour cover is a strip, not a filled card, because a label token's background was measured against its own foreground only. The card itself is what is dragged (§11.9) |
-| `BucketColumn` | `wipLimit` and `isDoneBucket` are **announced, never enforced** — the server accepts a card past the limit and completes nothing in a done column; the board acts, the component writes nothing |
+| `TaskRow` | `TASK`, `WORK_PACKAGE`, `ACTIVITY`: `type` gives the mark, `depth` the indent - one step a level to twelve and no deeper (`rowIndentOf`, L-3) -, `expansion` whether the row hides anything. A type the manifest reports and the icon set has no mark for still gets a row. Which levels of a subtree are open is the device's (§11.10). A row waiting to synchronise takes a `pendingLabel` and the `pending` motion role, in opacity alone. It completes by the round `StateMark` (wave 7), the same mark a board card and every level's row carry. A numbered tree hands each row its `outlineNumber` ("1.1.2"), drawn in a column of its own before the indent so the titles of a level line up. In a narrow tree a numbered row drops its indent, which the number says, and a title breaks a word too long for its line at a syllable (`hyphens`), by the title's language where the caller names it (`titleLang`, the content's: a German title in an English session breaks as German), else by the page's. Given the level's colour (`colorToken`, one of the ten label tokens, the caller's), the mark is the level's coloured tile on every row, the top included, holding the level's own symbol where the caller gives it (`icon`, scenes #s6 and #s6c) and the type's mark otherwise; without a colour, the grey mark below the top |
+| `WorkItemCard` | Kanban, with `cover` as colour **or** image. A colour cover is a strip, not a filled card, because a label token's background was measured against its own foreground only. The card itself is what is dragged (§11.9). The entry's level is a tile before the title (`levelIcon`, `levelColorToken`, the caller's colour); a card without a tile may start with the entry's round mark before the title (`state`, a `StateMark`; scene #s10c), never both; the footer starts with the parent as a `ParentChip` on a line of its own, then under it the children done of all - a short bar and *2 of 3*, its track set in, the sunken surface, so it shows at none done in both themes, the success accent once all are done - and keeps the people at its end. An entry without children draws no count and no bar (`cardProgressOf` in `levels.ts`), where a group's head says *0 of 0* |
+| `BucketColumn` | `wipLimit` and `isDoneBucket` are **announced, never enforced** — the server accepts a card past the limit and completes nothing in a done column; the board acts, the component writes nothing. Split across a board's lanes, the column is drawn in two parts (`part`): its head once above the lanes, and in each lane a cell of its cards without a head, named by the column and the lane; the board's grid gives both the width, every column an equal share. A head may draw its name as a state's lozenge (`title`), as a board grouped by status does; the region and a reader keep the name in words. With `doneTag` the done column says **in words** that it means done, a success badge in its head, folded or open, in place of the done mark: a list's own given columns hand it (scene #s10d), a workflow's columns and a board in lanes (scene #s5) do not |
 | `LabelChip` + `LabelPicker` | Ten `colorToken` values, each a **pair** (`bg`, `fg`) measured together. The picker is handed one collection's labels; the tick, not the colour, says which are on the entry |
+| `LevelChip` | A level named where an entry, a ladder or a view says which: the mark of its **shape** (a filled square for a task's, half filled for a work package's, a ring for an activity's; `shapeMark` in `levels.ts`) and the name, in a label pair the caller hands in, because a level carries no colour of its own; where the caller has the level's configured icon (`icon`, a template's ladder previewed before it is added), the icon stands in place of the shape's mark. A shape the client does not know gets the whole square. A level the place hides is drawn quiet with a dashed edge and the struck eye, and says so to a screen reader (`hiddenLabel`), never by colour alone |
+| `ParentChip` | An entry's parent on a card, a row or the entry's field: the type's tile and the title, a link to it; a parent in **another place** is the same chip with its place after a rule and the link mark, one field for both; in a narrow field the place wraps onto a line of its own before either part loses a letter, and a title longer than the field loses its end. A parent the reader may not read is *Not available* - dashed, the struck eye, **no link and no id**, whatever the caller hands in (`parentLink` in `levels.ts`, UC-WRK-48) -, and an entry without one says *No parent* in the same quiet shape. A trashed parent keeps its chip with the title struck; one whose level the place hides is dashed; each is announced after the title |
+| `GroupHead` | The head of a group whose key is a parent - a board's lane, a list's group: the twist, the parent's tile, its title as a link that opens it, its status as a round `StateLozenge` (`shape="round"`), and at the end how far it is - a bar with *n of m* (`progressOf` in `levels.ts`; the success accent once every child is done, the count saying it in words) - and what the group sums. *0 of 0* is an empty bar, not a done one. *Without <level>* and *Not available* are groups too, quiet and opening nothing. On a phone the status and the figures take a second line under the title |
+| `OptionRow` | One option of a product: its name and one line, its `Switch` at the end. Where a level above holds the value, its lozenge (a `StateLozenge` with the lock) and the reason stand under the name as text, never as a bubble; the switch stays focusable and points at that sentence. An option the place may not use stays visible, greyed, with *Not allowed* and its reason. Each option is its own row, *Drafts* and *Verification* too |
+| `ProductCard` | A product as a card, shared by *Settings → Products* and *Administration → Products*: the product's own `ProductTile`, unchanged and in the one colour the product wears everywhere - its sidebar row's label colour, through `product.<id>` where the product has one -, its name and one line, a lozenge at the head's end where the caller gives one. What switching it on brings along stands under the head as a lozenge (*Also adds Workflows*). The foot carries a note (*In use in 6 hubs*) and the caller's act at its end - a product's settings as a gear (`IconButton` with `href`, named *<Product> settings*) before *Options*; a long note wraps inside itself beside it, and the act alone, such as *Back to the standard set*, stands at the foot's start. The note and the act each stand a small control tall, so the area under the hairline is one height on every card, with an act or without. The card is never one button. A settings page puts its switch and options in the body |
+| `LadderLine` | A ladder in one line, as a template's tile shows it (#s13): the levels top down as their `LevelChip`s joined by arrows, a level offering more than one type a pill with the types beside its chip, a word after a level - that it nests, with the repeat mark, or that it may be skipped - and a level beside the chain (a log kept apart from the phases) after a dot. It wraps between chips; the arrows are marks, and a reader hears the names in order |
+| `LadderEditor` | A hub's or a collection's ladder, one to eight levels in order (`LADDER_MAX`, `canAddRung`): each rung's `LevelChip`, what may stand directly below it, whether it stands alone and under itself, and the one level in the columns - a radio among the work levels (`isBoardShape`), *Work levels only* in its place on any other. A level goes in above any rung - above or between - or below the last through the foot. A ninth is refused in words beside the button, the inserts and the button unavailable but focusable; any other refusal stands under the ladder as it came. Each rung is a group named by its level; where each answer comes from is the caller's `SourceChip`. On a phone a rung is a card, each answer on a line under its head |
 | `AssigneeControl` | `assigneeId` **or** `members[]`, by capability, drawn as *Responsible* and *Also on it* (§11.8) |
 | `DueDateControl` | `dueDateOnly` (all-day) vs. timed vs. differing `dueTimeZone`; it holds the start and the due together |
 | `RecurrenceEditor` | RRULE, `ON_SCHEDULE` vs. `ON_COMPLETION`. It shows the rule; no client expands an RRULE |
@@ -475,8 +592,9 @@ the rows and fields under it say nothing about it.
 | `CommentThread` | Nested, with "removed" as its own state; a system note (a kept version) drawn as a quiet row with its heading, and an addressed comment marked and focused |
 | `UploadField` | Moves no bytes: it hands the caller a `File` and renders the progress the caller reports. The native file input stays in the accessibility tree and the drop target is an addition, offered only where the pointer is fine - a finger drops nothing; the size limit is handed in and **announced**. Variant `button` draws the button alone, for a toolbar, and `icon` the paperclip alone with its words as the name, for a bar of icon buttons; no screen draws a native file input of its own (`apps/webapp/build/forms.test.js`) |
 | `ActivityFeed` | `verb` is an i18n code the component **never sees** — every sentence arrives resolved. An ordered list with a real `<time datetime>`; a step with no change set is a shorter sentence |
-| `Timeline` | A **schedule**: dated gridlines at the caller's `scale` (day · week · month · quarter · year), **today marked across every row**, a **span** where `start_at` and `due_at` exist and a **point** where only the due does; what it cannot place it **trays** beside the axis. The window opens where the work is. **A drag names columns, never dates.** A bar moves both ends, an end moves one, a trayed entry carried onto the axis asks for its first dates, and the span **redraws where it would land**. A bar one column wide has **no** end handles; a handle's target is the whole cell. The alternative to every drag is the row, which opens the date editor (§10, 2.5.7 and 2.5.8). One cell per column, a span *marks* its cells, because `style-src 'self'` refuses an inline `grid-column`. **A dependency is an arrow** from the end of the bar waited for to the start of the waiting one, measured off the two bars, dashed and tinted where the waiting entry starts too early, and said in words under the axis. **As a Gantt chart** (UC-PLN-02) a row is a milestone (a diamond), a summary (a thin, darker bar) or critical (tinted and **hatched in the surface's colour**, at 3:1 against a normal bar, and *critical* in the row's name through `criticalLabel`), may carry a **baseline** as a thin lane under its bar, is indented by its depth, and a dependency is **drawn by dragging** from the knob after a bar's end onto the waiting row; the keyboard path to the same link is the caller's table. The row under the pointer or the focus draws and says **its dependencies more strongly**, and its title is described by their words. With `resizeLabel` a **grip** between the titles and the axis sets the title column to one of four token steps, by the arrow keys or by carrying it |
+| `Timeline` | A **schedule**: dated gridlines at the caller's `scale` (day · week · month · quarter · year), **today marked across every row** (with `todayMark`, its word on a line of the axis of its own, under the ticks' labels), a **span** where `start_at` and `due_at` exist and a **point** where only the due does; what it cannot place it **trays** beside the axis. The window opens where the work is. **A drag names columns, never dates.** A bar moves both ends, an end moves one, a trayed entry carried onto the axis asks for its first dates, and the span **redraws where it would land**. A bar one column wide has **no** end handles; a handle's target is the whole cell. The alternative to every drag is the row, which opens the date editor (§10, 2.5.7 and 2.5.8). One cell per column, a span *marks* its cells, because `style-src 'self'` refuses an inline `grid-column`. **A dependency is an arrow** from the end of the bar waited for to the start of the waiting one, measured off the two bars, dashed and tinted where the waiting entry starts too early, and said in words under the axis. **As a Gantt chart** (UC-PLN-02) a row is a milestone (a diamond), a summary (a thin, darker bar) or critical (tinted and **hatched in the surface's colour**, at 3:1 against a normal bar, and *critical* in the row's name through `criticalLabel`), may carry a **baseline** as a thin lane under its bar, is indented by its depth, and a dependency is **drawn by dragging** from the knob after a bar's end onto the waiting row; the keyboard path to the same link is the caller's table. The row under the pointer or the focus draws and says **its dependencies more strongly**, and its title is described by their words. With `resizeLabel` a **grip** between the titles and the axis sets the title column to one of four token steps, by the arrow keys or by carrying it. **A tree by level** (scene #s9): a row may carry its outline number, drawn in a column before the indent under `numberHead`, its level's symbol in the level's tile and a bold title; on the light look a bar is **filled in its level's colour**, its end marks drawn only under the pointer and in the surface's colour, a parent without dates of its own spans what is below as a **hatched, dashed band**, and a date alone is a **ring** in that colour, filled once done; only the Gantt bands a summary row across the chart. A row with parts draws a **twist** where the caller takes `onFold`, out of the tab order: the arrow key towards the reading direction on its title opens it, the one against folds it; a row may carry a **tag** after its title, and a row standing in another place (#s8's part) that **place's small tile** after its full title, its name said and shown on hover, never a chip cut to a few letters. A numbered tree opens with the **widest title step**, and the chart scrolls rather than cut a title to a few letters; a row's menu shows under the pointer, the focus or its own open menu, never because the row's parts are open. On a phone a numbered row keeps its number at its own width and drops the indent, which the number says |
 | `ViewSwitcher` | A **radio group**, not a tab strip. List, board and timeline, with "show what is inside" a toggle within list; `LIST_COLLAPSED` and `LIST_EXPANDED` stay the stored values. A layout the manifest reports and the client cannot draw is shown **with the reason**. Switching keeps the selection (§11.9) |
+| `SegmentedControl` | One of **two to five** answers, every one in sight: a radio group on a recessed track, the chosen answer raised by **one indicator that slides** on `transform` (it jumps under reduced motion). `size` takes the control height of the scale, so the track lines up with fields and buttons. `ViewSwitcher` and every screen's segmented choice draw with it; more than five answers are a `Select` |
 | `QueryBuilder` | The query DSL made visible, knowing **no grammar** — fields, their comparisons and whether a comparison takes a value are handed in. Changing the field resets the comparison |
 | `JumbleInboxItem` | `NEW` / `PROCESSED` / `DISMISSED`, optionally with an AI suggestion. Subject, body and sender **arrived from outside**: drawn as text, never markup or a live link, the sender labelled as what the transport claimed; `{@html}` is refused package-wide. `PROCESSED` links to the result; `DISMISSED` is a state, not a deletion |
 | `AutomationRuleCard` | Name, trigger, action count, on/off, what it runs as, its health word, the check's first finding, its last run in one line, the consecutive failure count. No CEL and no action parameters — a card is not an editor |
@@ -504,7 +622,8 @@ The first four are built, for the API reference `hubtask.eu/developers/api/` ren
 contract; the other four wait for the 1.0 site. `CodeBlock` has **no highlighter**, and the copy
 control appears only when the caller passes `copyLabel`, so a page without JavaScript gets no dead
 button. `Callout` is **not a `Banner`**: documentation, true whenever read, `role="note"`, never
-dismissed. `ParameterTable` is a **`Table` underneath**, with *required* as a word (rule 3) and a
+dismissed; beside the four status tones it takes `neutral`, a note that reports no status (what a
+change reaches, where a hub started from), on the neutral surface without a rule. `ParameterTable` is a **`Table` underneath**, with *required* as a word (rule 3) and a
 deprecated field marked and kept.
 
 ### Wave 5 — the shell (17)
@@ -525,7 +644,10 @@ the mark the bar carries; how the product uses them is §11.
 * **`ViewBar`** — the views of one object (a product's home, a hub tool, a collection) as one bar
   under its head ([`user-experience.md`](../architecture/user-experience.md) §2.4, §5.1): a `nav` of links with `aria-current`, because each switches routes — not `Tabs`, for
   `BottomBar`'s reason. One tab stop, the arrows, Home and End between the links; the first link is
-  fixed, the others are dragged into order where the reader holds `STRUCTURE`; ＋ adds a view; tools
+  fixed, the others are dragged into order where the reader holds `STRUCTURE`; ＋ adds a view, a
+  square with a dashed edge, and with a caller's menu (`addMenu`) opens it in a `Popover` at itself,
+  solid in the accent while open, on `compact` from the sheet's add row; choosing or `Escape` puts
+  focus back on the ＋. Tools
   stand at its end. There is never a second bar. The tools never overlap the views: whole while
   both fit, as their marks - the words their name and tooltip - while the marks leave the views
   `layout.viewbar.views`, behind one ⋯ below that; the bar measures both drawings. A view is a
@@ -591,8 +713,12 @@ Every routed view renders exactly one page kind; the kinds take compositions in 
   `Sheet` on a phone), `DataTable` (a `Table` region: column priority 1–3 and `isHideable`, sort,
   the row as a link or a press, one quiet verb and a ⋯ menu, selection with `BulkBar`, rows
   grouped by day, the foot with the count, `LoadMore` and rows per page; list rows on a phone),
-  `ResourceGrid` and `ResourceCard` (items flat on the canvas), `SettingsSection` and `SettingRow`
-  (one region of rows, the control at its `layout.field.*` width), `BlockList` (one line per
+  `ResourceGrid` and `ResourceCard` (items flat on the canvas; a template's card draws its
+  ladder under the sentence as a `LadderLine`, as the gallery's tile does), `SettingsSection` and `SettingRow`
+  (one region of rows, the control at its `layout.field.*` width; the only section of a page keeps
+  its heading for assistive technology alone, `isTitleHidden`, so the page's title is not said
+  twice; a section of cards that carry their own hairline, `content="cards"`, sets them on the
+  canvas with no frame around them), `BlockList` (one line per
   block, a block opens its dialog), `FormLayout` and `FormSection` (one column in a dialog, regions
   of `SettingRow`s on a page), `RecordHead`, `DangerZone` and `SummaryCard`.
 * **L4 page kinds** — `ListPage`, `RecordPage`, `SettingsLayout`, `EditorPage`, `OverviewPage`,
@@ -640,14 +766,27 @@ work surface extends them rather than drawing its own. Every string is the calle
 and every behaviour a test can hold lives in a module beside them: `lozenge.ts`, `steps.ts`,
 `fold.ts`, `swipe.ts`, `density.ts`, `query.ts`.
 
-* **`StateLozenge`** — one square-cornered shape for every vocabulary of states: the status
-  categories, SLA, goal, health, agent, rule, release and sync. The tone and the glyph of a state
-  are decided once in `lozenge.ts` (`LOZENGE_VOCABULARIES`); the word is the caller's. A neutral
-  state carries no glyph, every other one does (UX-7). `bold` for the one state a screen must show
-  first, `md` where it stands alone, and a `brand` tone for the reader's own work (*Mine*), which
-  is no status. `hasChevron` draws a chevron after the word, inside its edge, where the lozenge is
-  the face of a control that opens the choices (a row's or a card's state chip). `Badge` stays the
-  system's vocabulary about itself.
+* **`StateLozenge`** — one component for every vocabulary of states: the status categories, SLA,
+  goal, health, agent, rule, release and sync. The tone and the glyph of a state are decided once
+  in `lozenge.ts` (`LOZENGE_VOCABULARIES`); the word is the caller's and always drawn, so a state
+  never rests on its colour (UX-7). A state keeps its tone in every form; its form says where it
+  stands (`shape`):
+  * the **lozenge** (`square`, the default): an edged chip with the state's glyph before the word,
+    a neutral state without one. `bold` for the one state a screen must show first, `md` where it
+    stands alone, and a `brand` tone for the reader's own work (*Mine*), which is no status.
+    `hasChevron` draws a chevron after the word, inside its edge, where the lozenge is the face of
+    a control that opens the choices (a row's or a card's state chip);
+  * the **round form** (`round`): a pill without an edge and a dot of the tone in place of the
+    glyph, for a parent's status at the head of its group (`GroupHead`, scene `#s5`). The scenes
+    draw a dot there; the glyph is left out because the word beside the dot carries the state;
+  * the **tag** (`tag`): mono capitals on the tone's surface, without an edge or the vocabulary's
+    glyph, for what a setting or a product stands under or brings - *Always on*, *Standard set*,
+    *2 changes*, *Locked by the plan*, *Not allowed*, *Needs nothing more*, *Also adds …* (scenes
+    `#s4`, `#s10e`, `#s10f`, `#s10h`). A lock goes before the word where the mark names a hold,
+    the caller's `icon`; the word carries the mark otherwise, and a reader hears it in its own
+    case.
+
+  `Badge` stays the system's vocabulary about itself.
 * **`StatusButton`** — the status as a lozenge button in its category's tone. Pressed (or ↓), it
   opens "from *X* on" (E-23): every allowed step with its target lozenge and what it asks, the
   steps the reader may not take as rows with their reason (focusable, `aria-disabled`, never
@@ -667,7 +806,8 @@ and every behaviour a test can hold lives in a module beside them: `lozenge.ts`,
   menu beside it; a mark alone in a list walks to the next row's mark instead.
 * **`ObjectHead`** — one head for entry, ticket, inventory object, goal, release, agent and
   portfolio (WB-1): the breadcrumb and the tools (hidden on a phone, where the bar carries them), the
-  key with its product's tile, the type lozenge and a meta line, the title edited in place (the
+  key with its product's tile, the type lozenge and a meta line, an entry's level as its symbol
+  before the title (`mark`, scene #s7; not read aloud), the title edited in place (the
   words or the pencil; Enter keeps, Escape gives the old title back, blur keeps), and the action
   bar — the status, the next step as the one primary, a second step the workflow offers (or
   *Reopen* with its arrow back once done; either step with its reason where it cannot be taken now), a
@@ -695,7 +835,10 @@ and every behaviour a test can hold lives in a module beside them: `lozenge.ts`,
 * **`FoldingSection`** — a section of the main column with its heading, count and tools that folds
   itself (ET-3): text clamped to 3, 5, 8 or 12 of its own lines, measured, so a short text shows no
   *Show more*; a list cut to its first rows or its newest ones (`foldWindow`), never hiding a single
-  row. Focus arriving inside the clamped text opens the fold, so it is never hidden (2.4.11).
+  row. Focus arriving inside the clamped text opens the fold, so it is never hidden (2.4.11). A
+  list that is done in parts carries its `progress` (scene #s7): a short bar between the title and
+  the count, which says the same in figures - *2 of 3* - and names the bar; the success accent once
+  all are done, no bar over none.
 * **`ProductBand`** — a product home's head (WB-2, WB-5): `PageHeader` with the product's tile
   (`ProductTile` `xl` through `product.<id>`) as its mark and the figures as its line, the first
   set bold. On a phone the tile is smaller, two figures stay, and the primary floats above the
@@ -720,7 +863,9 @@ and every behaviour a test can hold lives in a module beside them: `lozenge.ts`,
   with their counts (`suggest` in `query.ts`, Q-3); a count slot that answers while typing and an
   error at its chip with the spelling that fixes it (Q-4). It knows no grammar: the language
   (`QueryLanguage`: `parse`, `format`) and the `FieldCatalogue` are handed in, so the one parser on
-  the server (Q-1) brings the dialect and the line never invents one.
+  the server (Q-1) brings the dialect and the line never invents one. A chip shows the field's and
+  the values' names in the reader's words, never a key; a negated chip says the reader's *not*
+  before its values (`notLabel`: *Level · not · Log entry*), a minus only where no word is given.
 * **`DataTable`**, extended for a collection (WB-4, `kind="work"`): the head in small capitals, groups
   with a `groupHead` (a status's lozenge), their count and a twist that folds them, "+ Entry in …"
   as each group's last row (`add`, opening the capture there, C-4), `density` comfortable or
@@ -779,7 +924,9 @@ The status sheet's rows are 64 px with hairlines.
 **The work surface's tokens.** `product.<id>.surface` and `.ink` for the eight products alias the
 label pair `navigation.ts` gives each (plans orange, pages teal, whiteboards amber, desk magenta,
 assets slate, time lime, goals green, agents violet): a component names the product, never its
-colour (WB-2), and the contrast test measures each ink on its surface. `chart.categorical.1–7` are
+colour (WB-2), and the contrast test measures each ink on its surface. A product without an alias
+takes its row's label colour (Posts red, Insight blue); a product has that one colour on its row,
+its card, its head band and every tile of it. `chart.categorical.1–7` are
 a chart's series in a fixed order — indigo, sky, mint, amber, violet, raspberry, neutral —, the
 light theme's from the darker steps and the dark theme's from the lighter, each at least 3:1
 against every surface (1.4.11); beyond seven a chart groups the rest, and every chart has its table.
@@ -815,6 +962,11 @@ pointer is coarse (§11.9). The two multiply: `sm` in a compact region is the ti
 tokens allow, and it is still 24 px, WCAG 2.2 SC 2.5.8's floor. The token test fails any step
 below it.
 
+**One control height in a row.** Input, select, search field, segmented control and button share
+the height of their `size` — `density.<mode>.control.md.min` or `control.sm.min` — so controls that
+stand in one row take one size: a form `md`, a toolbar or a table cell `sm`. A button beside a field
+takes the field's size (`apps/webapp/src/lib/coherence.test.ts` fails a row that mixes them).
+
 ---
 
 ## 6. The six rules
@@ -840,8 +992,16 @@ below it.
    and a screen with several has misread it.
 4. **Everything grows by 40 %.** German, Finnish and Russian break any layout measured against
    English. No fixed widths outside genuine exceptions.
-5. **Focus is always visible.** 2 px ring, 2 px offset, `--focus-ring`; a text field, a select and a
-   search field instead turn their own border into the 2 px focus colour, the edge the person sees.
+5. **Focus is always visible.** 2 px ring, 2 px offset, `--focus-ring`; a control with a border of
+   its own — a text field, a select, a search field, a checkbox, a radio, a switch's track, a
+   segment of a segmented control and a filter chip — instead turns that border into the 2 px focus colour, the edge
+   the person sees, with no ring a gap outside it (the owner's word, feedback round 1; the switch,
+   feedback round 2). A ticked box, a chosen radio or a switch that is on, whose border is already
+   the accent, shows a ring of the surface inside its fill as well. Each of
+   them also carries a transparent outline, which draws nothing until forced colours paint it.
+   A box's and a radio's focus is drawn by its picture, `CheckMark` or `RadioMark`, from the
+   control that hosts it (§4, one picture per mark); `test/conventions.test.js` holds both
+   pictures to this rule.
    The app is fully operable by keyboard. A box sized in percent is `border-box`, and a scroll container keeps a gutter no
    narrower than the focus ring, or the container cuts the ring.
 6. **Motion only in `opacity` and `transform`.** Layout is never animated. A component animates
@@ -1045,15 +1205,15 @@ Not triggers: **randomness** (arbitrary, invites toggling tasks to roll the dice
 
 ## 8. The onboarding tour
 
-On first start a **guided click-through on the real interface** — coach marks, a spotlight on actual
-elements — gives one short, plain piece of information per feature. Never a slide show of
-screenshots.
+A **guided click-through on the real interface** — coach marks, a spotlight on actual elements —
+gives one short, plain piece of information per feature. Never a slide show of screenshots.
 
-* **It starts while the account's `onboarding_completed_at` is null.** Finishing or skipping writes
-  it; *Take the tour again* in *Help and shortcuts* (§11.4) clears it. The field is the account's
-  (`AccountPreferences`): having been shown the product is a fact about the person. It starts on
-  the overview, where its first step is: an address opened by link, bookmark or mail keeps its
-  screen, and the tour waits until the person first arrives on the overview.
+* **It never starts by itself** (levels concept §7.8: nothing before the first entry). Today's
+  first steps offer *Take a short tour* while the account's `onboarding_completed_at` is null, and
+  *Take the tour again* in *Help and shortcuts* (§11.4) starts it at any time; both clear the
+  field. Finishing or skipping writes it. The field is the account's (`AccountPreferences`): having
+  been shown the product is a fact about the person. An address opened by link, bookmark or mail
+  keeps its screen.
 * **Skippable at every step.** Progress in this tab is kept in `sessionStorage` and dies with it.
 * **The last step is the first celebration.** The tour ends by leading the user to create and
   complete a first task, which fires the tier-3 onboarding moment (§7). Reaching the end writes
@@ -1065,7 +1225,7 @@ screenshots.
   and interaction (next, back, skip, keyboard, visible focus). The steps are the client's, in
   `apps/webapp/src/lib/tour.ts`, anchored by `data-tour` attributes. Where a product is on, the
   second step, *Your products live here*, points at the products band's first row (user-experience.md
-  §3.4). The starter comes before the tour (user-experience.md §3.1).
+  §3.4). The tour and the starter never open together (user-experience.md §3.1).
 * **A product's tour** is three steps on the same pattern - where to create, where to find it,
   where to configure it -, in `apps/webapp/src/lib/product/producttour.ts`. The first visit of a
   product's home opens it at its first step, once per person: the products seen are the account's
@@ -1121,7 +1281,7 @@ below names its proof: a rule above, or a walk filed in `docs/evidence/`.
 | 2.1.1 / 2.1.2 Keyboard | Everything operable by keyboard, no trap; `Dialog` traps focus and returns it | Rule 5; `layers.ts` (§6); every route by `Tab` ([A11Y-keyboard-2026-09-16.md](../archive/evidence/A11Y-keyboard-2026-09-16.md)) |
 | 2.4.1 Bypass blocks | The frame's first stop is a skip link to `<main>`; every route renders exactly one `<main>` and one `h1` | The residue test; the keyboard walk |
 | 2.4.3 Focus order | DOM order is the sensible order; focus never falls to `body` after a write, an inline edit or a card changing column | Every route walked; `SyncEngine` keeps a `ready` state through a reload, and `focusFirst()` |
-| 2.4.7 / 2.4.11 Focus visible, not obscured | 2 px ring, 2 px offset, `--focus-ring`, never hidden by a sticky region | Rule 5; the layering scale (§6); every stop walked |
+| 2.4.7 / 2.4.11 Focus visible, not obscured | 2 px ring, 2 px offset, `--focus-ring`; a bordered control's own border in the focus colour instead, with a transparent outline for forced colours (rule 5); never hidden by a sticky region - a board's sticky heads keep their height free above a focused card | Rule 5; the layering scale (§6); every stop walked |
 | 2.5.7 Dragging movements | Every drag has a keyboard or button alternative | The row's menu, the card's menu, the collection's toolbar — announced, focus kept (§11.9) |
 | 2.5.8 Target size | 24 × 24 CSS px minimum in every density | `density` (§5) and its token test. **One exception**: a `Timeline` bar's end handles are one column wide — 24, 8, 4, 2 or 1 px at the day, week, month, quarter and year scales. This rests on SC 2.5.8's **Equivalent** clause: the row's title opens the entry, where `DueDateControl` sets both dates at full size |
 | 2.3.3 Animation from interactions | Reduced motion from the media query and from the product's own switch on *On this device* | Rule 6; `[data-motion="reduced"]`; `lib/motion.ts` |
@@ -1241,7 +1401,9 @@ of its own bars beside it (`page.takeScreen`). `WorkPage` and `DetailPage` — t
   a card take the region.
 * **A page that fills the region** (`page.fill()`) takes the content region whole, width and height,
   and draws its own edges: what scrolls inside it scrolls on its own, the page does not. The
-  automation rule editor is one and draws no border.
+  automation rule editor is one and draws no border. No filled page is bounded in a window less
+  high than `medium`'s width or narrower than `expanded`: there the page scrolls, its head with it,
+  so nothing above the canvas is cut off (WCAG 1.4.10).
 * **Insets.** `index.html` declares `viewport-fit=cover`; the bars read the safe-area insets into
   their padding and never write them.
 
@@ -1329,6 +1491,23 @@ position…*, *Archive* (taking effect at once and offering *Undo*), *Make priva
 settings' *General* section. Each is the page menu's own act: choosing it opens the place's page,
 which runs it with its own handler. The figure and the *⋯* share one cell
 at the end of the row, so a row with a menu wraps where one without does.
+
+**A row's actions stand out from their row.** The row is hovered whenever its *⋯* or *＋* is, so an
+action whose hover were the row's own would vanish into it. The action's background is a
+translucent step laid over whatever the row shows, the side navigation's pattern of a nested
+button on a neutral overlay, and on the selected row the accent's own overlay on the selection
+surface. Each stands at least 1.2:1 above its row, its press at least 1.08:1 above its hover
+(`ACTION_STEP` and `VISIBLE_STEP` in `test/contrast.test.js`; the walk `workbench-rowactions`):
+
+| The row | The action at rest | Under the pointer, or its menu open | Pressed |
+|---|---|---|---|
+| At rest | hidden (shown on touch, transparent) | — the row is hovered then | — |
+| Hovered, or focused from the keyboard | transparent: the row's colour | `bg.action-hover` over the row | `bg.action-pressed` |
+| Selected, hovered or not | transparent: the selection surface | `bg.action-selected-hover` over it | `bg.action-selected-pressed` |
+| Under forced colours | the system's | a hairline outline in the system's colour | as hovered |
+
+The action takes the primary ink while it is hovered; its own keyboard focus is rule 5's ring. A
+section head's *⋯* and *＋* (`NavGroup`) take the same steps.
 
 **The account group is not in the column.** It is the bar's account menu behind the avatar on
 every width, a menu from `medium` up and a sheet on `compact`. It holds only what is about the
@@ -1599,7 +1778,7 @@ archived container leaves the tree.
 
 **Create hub** is a create page of its own, `/hubs/new` ([ADR-0111](../adr/ADR-0111-creating-a-hub-is-a-page.md),
 [`user-experience.md`](../architecture/user-experience.md) §5.2): `CreatePage` filled, the details
-at `layout.pane.width` - mark and name, *Private* as a bordered box with its switch and sentence,
+at `layout.pane.width`, from `large` at `layout.pane.wide` - mark and name, *Private* as a bordered box with its switch and sentence,
 colour and symbol open (`LookFields`: round swatches, square symbols, "none" dashed), description,
 the start's summary - beside the starts: a heading, a search, the families as pills that are one
 radio group with their counts, the count as a status, and the tiles as `ChoiceCards`, *Empty hub*
@@ -1664,7 +1843,7 @@ links — draws no list: the section stands alone across the page, with no way b
 row, its name, source and help beside its control at the control's width (PS-11, PS-13). The sections are one list in one order
 (`user-experience.md` §5.7; `lib/workspace/placeSections.ts`, its test pinning the order per level):
 a collection's *General · Templates and presets · Types & forms · Fields · Labels · Entry templates · Workflow ·
-Views · Rules · People*, a hub's *General · Products · Templates and presets · Types & forms · Workflow · Views ·
+Views · From this hub's products · Rules · Policies · People*, a hub's *General · Products · Templates and presets · Types & forms · Workflow · Views ·
 Rules*, its working hours, code and chat, and *People*. *General* is the edit dialog's fields in
 place. The structure's preset and settings are spread over *Templates and presets* (the preset), *Types &
 forms* (levels, fields, entry types), *Workflow* (completion, a hub's workflows), *Views* (views,
@@ -1820,8 +1999,11 @@ fields in at most three titled groups, or one list to choose from with search, o
 beside a short form. *Create page* — more, or steps, or a table, or anything a person may leave
 and come back to. *Record page* — an existing object with lists of its own, opened by its row,
 whose head's *Edit* is a Dialog M of its own fields. A dialog holds no table, no tabs, no second
-dialog except *Discard changes?* and at most one `Disclosure`; M and L are full screen below
-`medium`, with ✕ at the start and the primary in its bar; one that is a step of the page under it
+dialog except *Discard changes?* and at most one `Disclosure`; ✕ or *Cancel*, never both: a
+dialog whose foot holds a way out (*Cancel*, *Close*) draws no ✕, and Escape still closes it; a
+sentence about the answer is the foot's `footnote`, at its start, wrapping and centred on the
+buttons, which stay side by side; M and
+L are full screen below `medium`, with ✕ at the start and the primary in its bar; one that is a step of the page under it
 (`isStep`: a choice made there is the page's at once) has *‹* named in words instead of ✕. A dialog is for doing, a page for
 having. A row carries one quiet verb and a ⋯ menu, destructive acts only there, in a Dialog S or
 a `DangerZone` (PS-6); a long list continues at its foot and says what is shown — *Showing 50 of
@@ -1875,10 +2057,11 @@ answers with `expand: ["counts"]` - at its start and the people at its end.
 
 **The board's card is the thing you move.** No grip. A press that travels past the threshold drags;
 one that does not opens the entry - anywhere on the card, not only on its title (a touch screen's
-press held still is the card's menu, ADR-0088). The board leaves room round its columns, so the
-dashed outline of the column under a carried card is never cut at the board's edge. The card's slot stays, unseen, and a copy fixed to the window
+press held still is the card's menu, ADR-0088). The board scrolls sideways within the page's own
+width, so a column past an edge ends under that edge's fade. The card's slot stays, unseen, and a copy fixed to the window
 follows the pointer on both axes, above every column and tilted a little, so no column can paint
-over it or cut it; the column under it is marked and grows by the gap. Columns are
+over it or cut it; the column it would land in draws the accent ring inside its edge and grows by
+the gap, and a column it may not enter draws no ring, dimmed and saying why. Columns are
 `layout.board.column` wide; more columns past an edge are said by a fade at that edge, and the last
 column is a dashed *Create column*. A card's *⋯* stands in its corner, drawn on hover and focus. **The cards it passes slide aside by
 its height**, so where it lands is a gap and no card is ever drawn over another; the column it left
@@ -1887,6 +2070,14 @@ where a transform drew it. Under reduced motion nothing travels or slides. The c
 column* stays as SC 2.5.7's alternative. **Entries without a column stand in *Ohne Spalte*,
 last and folded** (its count in the fold, never hidden; the work-surface build plan §5): the columns
 are the states, and a board with entries and no columns is that one lane.
+**A board in lanes is one scroller.** From `medium`, in a window at least as tall as `medium` is
+wide, it takes the rest of the page (`page.fill`) and scrolls both ways by itself, so what sticks
+sticks to it: the columns' heads at its top, each with its count across every lane, and a lane's
+head under them while its lane is in view and at its start while the columns scroll sideways. A
+card that takes focus stops below those heads, and a card carried over a head drops into the column
+beneath it. A lower window scrolls the page, the head with it (WCAG 1.4.10). A lane by parent folds by its twist or with all others at once;
+folded, it is its head and one line of counts under its columns - a plus where a column has more to
+read -, and the device keeps which lanes are folded (§11.10). Below `medium` the board shows one column at a time and the page scrolls.
 
 **Pointer and touch: one layout, two input rules.** Layout is width alone. What the pointer changes
 is written here and lives in `apps/webapp/src/lib/frame/viewport.svelte.ts` and the drag helper; no
@@ -1932,6 +2123,8 @@ write falls back in silence where storage is refused.
 | What was opened last, for *Today* and the sidebar's *Recent* | `localStorage` | `lib/recents.svelte.ts` |
 | Which levels of an entry's subtree are open | `sessionStorage`, per entry | `EntryList` |
 | The layout chosen for a collection — list, board, timeline — per person | `localStorage`, `hubtask.layout.<account>.<collection>`; a layout the collection no longer offers gives way to its default | `lib/entries/layoutmemory.ts`, `ContainerView` |
+| How a collection's list is arranged — its fields, grouping and where done entries stand — per person; a saved view's own arrangement is the view's and never written here | `localStorage`, `hubtask.list.<account>.<collection>` | `lib/entries/listview.ts`, `ContainerView` |
+| Which lanes of a board by parent are folded, per person | `localStorage`, `hubtask.lanes.<account>.<collection>`, the lanes' keys only (a parent's id, none, unavailable) and never a title (rule 10) | `lib/entries/layoutmemory.ts`, `Board` |
 | The words of a search | `sessionStorage`, under the address's handle | `lib/data/search.svelte.ts` |
 | A resizable sheet's size | wherever its caller keeps it — the rule editor uses `localStorage` | the caller, never `Drawer` |
 | The last sign-in method used | `localStorage` | `lib/signin/lastMethod.ts` |
@@ -1969,10 +2162,13 @@ another device ([`backlog/navigation/README.md`](../backlog/navigation/README.md
   otherwise the row takes the nearest existing mark. It is added by naming it in `build/icons.js`
   under the group that asks for it and running `make icons`; an upstream rename stops the build
   rather than dropping a glyph.
+* **A product has one mark** (scene #s10g): its catalogue card, its sidebar row and its home draw
+  the same glyph, from the group *The products* or one declared before it. The Wiki draws `book`,
+  Agents `bot`; `book-open` stays a space of pages and `zap` an event.
 * **Our own marks are domain nouns** from `domain-model.md`: the levels sharing one aggregate, the
-  two container types, the bucket, the jumble, the capability, and the relationships a general set
-  has no word for. Where Lucide already says a noun well — a label `tag`, a comment
-  `message-square`, a reminder `bell` — nothing is drawn.
+  collection, the bucket, the jumble, the capability, and the relationships a general set has no
+  word for. Where Lucide already says a noun well — a label `tag`, a comment `message-square`, a
+  reminder `bell`, a hub `gallery-vertical-end` under our name `hub` — nothing is drawn.
 * **A workspace's own symbol is data, not an icon**: a picture the workspace uploaded, drawn in a
   fixed square box (`WorkspaceSymbol`) with two letters where there is none or it fails to load,
   decorative wherever a name stands beside it - the switcher's row, a navigation row's mark

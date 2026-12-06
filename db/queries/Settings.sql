@@ -51,6 +51,32 @@ WHERE c.tenant_id = current_tenant_id()
 ORDER BY c.id
 LIMIT sqlc.arg('ceiling');
 
+-- name: ListStructureBoards :many
+-- The live collections with a board that inherit a layer: a hub's, or with no hub the workspace's.
+-- What a change of the board level reaches (contract.md §4); unbounded, since a board left out
+-- would keep its old level's entries in its columns. The column list is FindContainer's.
+SELECT
+  c.id, c.tenant_id, c.type, c.parent_id, c.name, c.description, c.icon, c.color_token, c.order_key,
+  coalesce(c.policies->>'completion_policy', '')::text AS completion_policy,
+  coalesce(c.policies->'structure', '{}'::jsonb)::text AS structure,
+  aap.strategy AS auto_assign_strategy,
+  aap.candidates AS auto_assign_candidates,
+  aap.enabled AS auto_assign_enabled,
+  c.archived_at, parent.archived_at AS parent_archived_at,
+  c.deleted_at, c.trash_batch_id, c.created_by, c.created_at, c.updated_at, c.version,
+  c.private, c.handle, c.key_prefix
+FROM container c
+LEFT JOIN container parent ON parent.id = c.parent_id
+LEFT JOIN auto_assign_policy aap ON aap.scope_type = 'COLLECTION' AND aap.scope_id = c.id
+WHERE c.tenant_id = current_tenant_id()
+  AND c.deleted_at IS NULL AND c.type = 'COLLECTION'
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR c.parent_id = sqlc.narg('hub_id')::uuid)
+  AND EXISTS (
+    SELECT 1 FROM bucket b
+    WHERE b.tenant_id = c.tenant_id AND b.collection_id = c.id AND b.deleted_at IS NULL
+  )
+ORDER BY c.id;
+
 -- name: FindWorkspaceStructure :one
 -- The workspace's layer and the row's version.
 SELECT coalesce(settings->'structure', '{}'::jsonb)::text AS structure, version

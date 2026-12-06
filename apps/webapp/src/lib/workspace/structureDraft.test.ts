@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import type { Capabilities, EffectiveStructure, Preset } from '@hubtask/sync-engine';
 
 import {
+  afterJob,
   afterSave,
   bothChanged,
   changeOf,
@@ -20,16 +21,13 @@ import {
   followStructure,
   isBehind,
   isOwn,
-  levelRefusal,
   ownChangeOf,
   rebase,
-  renameLevel,
   resetSetting,
   setValue,
   startAnswered,
   startDraft,
   toSave,
-  toggleLevel,
   typesTopDown,
 } from './structureDraft.ts';
 
@@ -119,33 +117,8 @@ test('only a value set here, and not locked, may be reset (UC-WRK-23 check 3)', 
   assert.equal(isOwn(project, 'completion', 'HUB'), false, "a hub's own is HUB");
 });
 
-test('the levels: the top always, a level only beneath one it belongs under', () => {
+test('the levels top-down, as the installation orders them', () => {
   assert.deepEqual(typesTopDown(manifest), ['TASK', 'WORK_PACKAGE', 'ACTIVITY']);
-  assert.equal(levelRefusal(manifest, ['TASK'], 'TASK'), 'top');
-  assert.equal(levelRefusal(manifest, ['TASK'], 'ACTIVITY'), undefined, 'an activity may sit under a task');
-
-  const withoutPackages = toggleLevel(manifest, project.settings.levels, 'WORK_PACKAGE');
-  assert.deepEqual(withoutPackages.map((level) => level.type), ['TASK', 'ACTIVITY']);
-  const again = toggleLevel(manifest, withoutPackages, 'WORK_PACKAGE');
-  assert.deepEqual(again.map((level) => level.type), ['TASK', 'WORK_PACKAGE', 'ACTIVITY'], 'the order is top-down');
-});
-
-test('a level that loses every level above it goes with it', () => {
-  const narrow = { item_types: [
-    { type: 'TASK', allowed_child_types: ['WORK_PACKAGE'] },
-    { type: 'WORK_PACKAGE', allowed_child_types: ['ACTIVITY'] },
-    { type: 'ACTIVITY', allowed_child_types: [] },
-  ] } as unknown as Capabilities;
-  const levels = [{ type: 'TASK', name: null }, { type: 'WORK_PACKAGE', name: null }, { type: 'ACTIVITY', name: null }] as never;
-  assert.deepEqual(toggleLevel(narrow, levels, 'WORK_PACKAGE').map((level) => level.type), ['TASK']);
-  assert.equal(levelRefusal(narrow, ['TASK'], 'ACTIVITY'), 'parent');
-});
-
-test('a level named, and its name taken away', () => {
-  const named = renameLevel(project.settings.levels, 'TASK', 'Item');
-  assert.equal(named[0]?.name, 'Item');
-  assert.deepEqual(changeOf(setValue(startDraft(project), 'levels', named), project, undefined), { settings: { levels: named } });
-  assert.equal(renameLevel(named, 'TASK', '  ')[0]?.name, null);
 });
 
 test('the fields checkboxes keep what they do not draw: the categories and an amount not offered here', () => {
@@ -193,6 +166,17 @@ test('a just-saved draft is not rolled back while the structure in force is stil
   // The refresh arrives: the draft follows it.
   const refreshed = { ...answered } as EffectiveStructure;
   assert.equal(followStructure(saved, refreshed, undefined, project).from, refreshed);
+});
+
+test('a save answered by a job starts again from the structure that follows it, not taken for a change elsewhere', () => {
+  const edited = setValue(startDraft(project), 'celebration', 'SUBTLE');
+  const waiting = afterJob(edited);
+  assert.equal(followStructure(waiting, project, undefined, project), waiting, 'kept while the structure in force is the one before');
+  const placed = { ...project, settings: { ...project.settings, celebration: 'SUBTLE' } } as unknown as EffectiveStructure;
+  const followed = followStructure(waiting, placed, undefined, project);
+  assert.equal(followed.from, placed);
+  assert.equal(isBehind(followed, placed, undefined), false);
+  assert.equal(changeOf(followed, placed, undefined), undefined, 'nothing left to save');
 });
 
 test('an edit undone after a change elsewhere follows the structure in force', () => {
@@ -244,6 +228,16 @@ test("behind, only the reader's own change is counted, and nothing is offered to
   assert.equal(toSave(edited, changed, undefined), undefined, 'a save would write the foreign settings back');
   assert.deepEqual(toSave(edited, project, undefined), { settings: { celebration: 'SUBTLE' } });
   assert.deepEqual(changedElsewhere(project, changed), ['completion', 'capture']);
+});
+
+test('a ladder changed elsewhere is the levels changed meanwhile, though the old member is unchanged (UC-WRK-23 check 10)', () => {
+  const rung = (key: string, shape: 'TASK' | 'WORK_PACKAGE') => ({ key, shape, name: null, standalone: key === 'epic', nests: 0, board: key === 'story' });
+  const before = elsewhere({ levels: [], ladder: [rung('epic', 'TASK'), rung('story', 'TASK')] });
+  const after = elsewhere({ levels: [], ladder: [rung('epic', 'TASK'), rung('feature', 'TASK'), rung('story', 'TASK')] });
+  assert.deepEqual(changedElsewhere(before, after), ['levels']);
+  const edited = setValue(startDraft(before), 'ladder', [rung('epic', 'TASK'), rung('story', 'TASK'), rung('sub_task', 'WORK_PACKAGE')]);
+  assert.equal(isBehind(edited, after, undefined), true, 'a save would write the other ladder away');
+  assert.deepEqual(bothChanged(edited, after, 'COLLECTION', undefined), ['levels'], 'both changed the ladder');
 });
 
 test("the re-base keeps the change made elsewhere and the reader's own (UC-WRK-23 check 10)", () => {

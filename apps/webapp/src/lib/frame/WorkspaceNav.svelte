@@ -13,6 +13,7 @@
     Button,
     Dialog,
     EmptyState,
+    FilterChips,
     Icon,
     Menu,
     NavFlyout,
@@ -98,6 +99,7 @@
     HUBS_SHOWN,
     QUEUES_SHOWN,
     contentsCount,
+    asNotes,
     contentsTree,
     figureCount,
     foot,
@@ -133,6 +135,7 @@
   import { isDueByTonight, productBandsOf, sprintDaysLeft, todayRowCountOf } from '../today.ts';
   import { webAppAddress, webAppHost } from '../webApp.ts';
   import type { Resolution } from '../router.ts';
+  import { optionsAnywhere } from '../data/optionsanywhere.svelte.ts';
 
   interface Props {
     route: Resolution;
@@ -156,7 +159,7 @@
 
   const workspaceOn = $derived(manifest.value?.modules_on);
   const hasJumble = $derived(holdsHere('READ') === true);
-  const topRows = $derived(forYou({ hasJumble, modulesOn: workspaceOn, besideBar: !hasForYou || step !== undefined }));
+  const topRows = $derived(forYou({ hasJumble, modulesOn: workspaceOn, optionsOn: optionsAnywhere.on, besideBar: !hasForYou || step !== undefined }));
   const footRows = $derived(foot({ isAdministrationReachable: reachesAdministrationArea() === true }));
 
   // What waits for the reader's yes - approvals, held agent acts, page reviews (§2.2).
@@ -242,12 +245,17 @@
 
   // The hub's own modules: the workspace's narrowed by the hub (UC-INS-21 check 11).
   let hubModules = $state<readonly string[] | undefined>(undefined);
+  // The options in use at the hub: a read of an option that is off is refused, so it is not asked.
+  let hubOptions = $state<readonly string[]>([]);
   $effect(() => {
     const at = hubId;
     hubModules = undefined;
+    hubOptions = [];
     if (!at) return;
     return untrack(() => modules.here(at, (next) => {
-      if (next.status === 'ready') hubModules = next.data.modules_on;
+      if (next.status !== 'ready') return;
+      hubModules = next.data.modules_on;
+      hubOptions = next.data.options_on ?? [];
     }));
   });
   const hereOn = $derived(hubModules === undefined ? [] : modulesHere(workspaceOn, hubModules));
@@ -263,11 +271,11 @@
   const hasDesk = $derived(collections.some(isDesk));
   const hubToolRows = $derived<readonly HubTool[]>(hubTools({ modulesOn: hereOn, hasDesk }));
 
-  // Which collections run sprints and their running sprint: one read each, only where planning is
-  // on at the hub. The same read answers the sprint mark, the collection's days and *Plan*'s figure.
+  // Which collections run sprints and their running sprint: one read each, only where the hub uses
+  // sprints. The same read answers the sprint mark, the collection's days and *Plan*'s figure.
   let sprinting = $state<Record<string, boolean>>({});
   let sprintsAt = $state<Record<string, SprintList['data']>>({});
-  const sprintIds = $derived(isOn('PLANNING') ? collections.map((each) => each.id).join(',') : '');
+  const sprintIds = $derived(isOn('PLANNING') && hubOptions.includes('planning.sprints') ? collections.map((each) => each.id).join(',') : '');
   $effect(() => {
     const ids = sprintIds === '' ? [] : sprintIds.split(',');
     return untrack(() => {
@@ -285,7 +293,7 @@
   // *Plan*'s figure (§2.4): the running sprint that ends first, else the next release.
   let releases = $state<ReleaseList['data']>([]);
   $effect(() => {
-    const at = isOn('PLANNING') ? hubId : undefined;
+    const at = isOn('PLANNING') && hubOptions.includes('planning.releases') ? hubId : undefined;
     releases = [];
     if (!at) return;
     return untrack(() => engine.subscribe<ReleaseList>({ path: releasesPath(at) }, (next) => {
@@ -361,12 +369,18 @@
   const queueName = (row: { name: string | null; key: string }) => row.name ?? t(`app.desk_queues.${row.key}`);
   const currentQueue = $derived(route.name === 'hub-desk' ? route.query['queue'] : undefined);
 
-  // The content tree: the hub's pages and boards, one read each (§2.4 part 3, the limits).
+  // The content tree: the hub's notes and boards, one read each (§2.4 part 3, the limits). Notes
+  // are the base's, read in every hub whatever is switched on (UC-DOC-19 check 1); the Wiki only
+  // calls them pages and nests them.
   let pageRows = $state<PageList['data']>([]);
   let boardRows = $state<WhiteboardList['data']>([]);
-  const hasContents = $derived(isOn('KNOWLEDGE') || isOn('WHITEBOARD'));
+  const isWiki = $derived(isOn('KNOWLEDGE'));
+  const pagesWord = $derived(isWiki ? 'app.nav.kind_pages' : 'app.nav.kind_notes');
+  // A hub of notes alone heads them *Notes*, as #s12 *Before* draws it; with the Wiki or boards the
+  // section holds more than notes and stays *Contents*.
+  const contentsWord = $derived(isWiki || isOn('WHITEBOARD') ? 'app.nav.contents' : 'app.notes.notes');
   $effect(() => {
-    const at = isOn('KNOWLEDGE') ? hubId : undefined;
+    const at = hubId;
     pageRows = [];
     if (!at) return;
     return untrack(() => engine.subscribe<PageList>({ path: pagesPath(at) }, (next) => {
@@ -418,14 +432,15 @@
   const postsAdd = $derived<RowAction | undefined>(mayWritePosts ? { label: t('app.posts.new'), onselect: () => void writePost() } : undefined);
   const postsMenu = $derived<RowAction>({ label: t('app.posts.nav_section'), items: [{ id: 'all', label: t('app.posts.nav_all') }], onselect: allPosts });
   const contentsMode = $derived<ContentsMode>((actor.account?.nav_contents_mode as ContentsMode | null | undefined) ?? 'TREE');
-  const contentNodes = $derived(contentsTree(pageRows, boardRows, contentsMode, messages.locale));
+  // Without the Wiki the tree sleeps: the notes read flat and none takes another below it (#s12).
+  const contentNodes = $derived(isWiki ? contentsTree(pageRows, boardRows, contentsMode, messages.locale) : asNotes(contentsTree(pageRows, boardRows, contentsMode, messages.locale)));
   const toTree = (node: ContentNode): NavTreeNode => ({
     id: node.id,
     label: node.title,
     icon: node.kind === 'page' ? 'file-text' : 'layout-template',
     kind: node.kind,
     part: 'contents',
-    canHoldChildren: node.kind === 'page',
+    canHoldChildren: node.kind === 'page' && isWiki,
     children: node.children.length > 0 ? node.children.map(toTree) : undefined,
   });
   const baseContentTree = $derived(contentNodes.map(toTree));
@@ -696,7 +711,7 @@
   const productNodes = $derived(productSets.shown.map(productNode));
   const hiddenProductNodes = $derived(productSets.more.map(productNode));
   const productPaths = $derived(Object.fromEntries(productSets.all.map((row) => [row.module, row.path])));
-  const currentProduct = $derived(productSets.all.find((row) => productCurrent(row.routes))?.module);
+  const currentProduct = $derived(productSets.all.find((row) => productCurrent(row))?.module);
   async function placeProduct(module: string, afterId: string | null, isUndo = false): Promise<boolean> {
     const before: string[] = productSets.all.map((row) => row.module);
     const at = before.indexOf(module);
@@ -796,7 +811,7 @@
   const hiddenHubNodes = $derived(hubSets.more.map((each) => ({ ...hubNode(each), figure: undefined, figureLabel: undefined })));
   const hubsMenu = $derived<RowAction>({
     label: t('app.nav.order_hubs'),
-    items: (['MANUAL', 'RECENT', 'NAME'] as const).map((mode) => ({ id: mode, label: t(`app.nav.hubs_${mode.toLowerCase()}`), ...(mode === hubsOrder ? { icon: 'check' as const } : {}) })),
+    items: (['MANUAL', 'RECENT', 'NAME'] as const).map((mode) => ({ id: mode, label: t(`app.nav.hubs_${mode.toLowerCase()}`), kind: 'radio' as const, checked: mode === hubsOrder })),
     onselect: (mode) => mode && void writePreference({ nav_hubs_order: mode === 'MANUAL' ? null : mode }),
   });
   /**
@@ -1073,7 +1088,7 @@
   // ＋ on *Contents* creates at the top, ＋ on a page under it (§5.2): *Page · Whiteboard*; a
   // whiteboard has no children and so no ＋. Templates are the create dialog's, not the tree's.
   const createItems = $derived([
-    ...(isOn('KNOWLEDGE') ? [{ id: 'page', label: t('app.nav.create_page'), icon: 'file-text' as const }] : []),
+    { id: 'page', label: t(isWiki ? 'app.nav.create_page' : 'app.nav.create_note'), icon: 'file-text' as const },
     ...(isOn('WHITEBOARD') ? [{ id: 'whiteboard', label: t('app.nav.create_whiteboard'), icon: 'layout-template' as const }] : []),
   ]);
   const createPath = (at: string, kind: string, under?: string) =>
@@ -1085,15 +1100,16 @@
       ? { label: t('app.nav.create_in_contents'), items: createItems, onselect: (kind) => hubId && onnavigate(createPath(hubId, kind ?? 'page')) }
       : undefined,
   );
+  // Without the Wiki nothing goes under a note: the server refuses `parent_id` (`module.option_off`).
   const contentRowAdd = (id: string): RowAction | undefined => {
-    if (!hubId || !mayWrite || boardRows.some((each) => each.id === id)) return undefined;
+    if (!hubId || !mayWrite || !isWiki || boardRows.some((each) => each.id === id)) return undefined;
     const title = pageRows.find((each) => each.id === id)?.title ?? '';
     return { label: t('app.nav.create_under', { name: title }), heading: t('app.nav.create_under', { name: title }), items: createItems, onselect: (kind) => hubId && onnavigate(createPath(hubId, kind ?? 'page', id)) };
   };
   const contentsMenu = $derived<RowAction>({
     label: t('app.nav.contents_menu'),
     items: [
-      ...(['TREE', 'RECENT', 'NAME'] as const).map((mode) => ({ id: mode, label: t(`app.nav.mode_${mode.toLowerCase()}`), ...(mode === contentsMode ? { icon: 'check' as const } : {}) })),
+      ...(['TREE', 'RECENT', 'NAME'] as const).map((mode) => ({ id: mode, label: t(`app.nav.mode_${mode.toLowerCase()}`), kind: 'radio' as const, checked: mode === contentsMode })),
       { id: 'all', label: t('app.nav.all_contents') },
     ],
     onselect: (choice) => {
@@ -1162,7 +1178,7 @@
     !step ? undefined
       : step.kind === 'workspace' ? t('app.nav.browse')
         : step.kind === 'queues' ? t('app.nav.queues_step')
-          : step.kind === 'contents' ? (under?.node.title ?? t('app.nav.contents'))
+          : step.kind === 'contents' ? (under?.node.title ?? t(contentsWord))
             : hub?.name,
   );
   $effect(() => {
@@ -1173,7 +1189,7 @@
   $effect(() => {
     if (step?.kind !== 'contents' || !step.under || !under) return;
     const parent = under.above[under.above.length - 1];
-    return page.ascend(parent ? { label: parent.title, path: contentsStep(step.hubId, parent.id) } : { label: t('app.nav.contents'), path: contentsStep(step.hubId) });
+    return page.ascend(parent ? { label: parent.title, path: contentsStep(step.hubId, parent.id) } : { label: t(contentsWord), path: contentsStep(step.hubId) });
   });
   // *Queues*' figure on the phone (§9): what asks for action - the urgent queues' count on the
   // danger surface - else the total.
@@ -1320,7 +1336,8 @@
   const isTreeReady = $derived(containers.hubsState.status !== 'loading' && containers.hubsState.status !== 'idle');
   const isCurrentTop = (id: string) =>
     level.kind === 'workspace' && (id === 'workspace' ? route.name === 'home' : id === 'jumble' ? route.name === 'jumble' : route.name === id);
-  const productCurrent = (routes: readonly string[]) => routes.includes(route.name ?? '');
+  // *My notes* is a tab of the Wiki's home, so the Wiki's row stays current there.
+  const productCurrent = (row: ProductRow) => row.routes.includes(route.name ?? '') || (row.id === 'pages' && route.name === 'notes');
 
   // While nobody has given this person anything, coming back to the window asks again.
   $effect(() => {
@@ -1456,9 +1473,9 @@
         <NavItem label={t('app.nav.create_first_collection')} icon="plus" tone="link" size="touch" onnavigate={() => { collectionHubId = hub.id; isCreatingCollection = true; }} />
       </NavGroup>
     {/if}
-    {#if hasContents && contentNodes.length > 0 && reordering !== 'collections'}
+    {#if contentNodes.length > 0 && reordering !== 'collections'}
       <div class="drop-part" data-press-row data-reordering={reordering === 'contents' ? '' : undefined}>
-      <NavGroup label={t('app.nav.contents')} size="touch" headLink={reordering ? undefined : { label: t('app.nav.kind_all'), onselect: () => onnavigate(contentsStep(hub.id)) }}>
+      <NavGroup label={t(contentsWord)} size="touch" headLink={reordering ? undefined : { label: t('app.nav.kind_all'), onselect: () => onnavigate(contentsStep(hub.id)) }}>
         {#each contentTree.slice(0, CONTENTS_SHOWN) as node (node.id)}
           {@const path = node.kind === 'whiteboard' ? `/whiteboards/${node.id}` : `/pages/${node.id}`}
           {@const below = node.children?.length ?? 0}
@@ -1473,9 +1490,9 @@
         {/if}
       </NavGroup>
       </div>
-    {:else if hasContents && contentsAdd && !reordering}
-      <NavGroup label={t('app.nav.contents')} size="touch">
-        {@render firstOne('touch', t(isOn('KNOWLEDGE') ? 'app.nav.create_first_page' : 'app.nav.create_first_whiteboard'), () => hubId && onnavigate(createPath(hubId, isOn('KNOWLEDGE') ? 'page' : 'whiteboard')))}
+    {:else if contentsAdd && !reordering}
+      <NavGroup label={t(contentsWord)} size="touch">
+        {@render firstOne('touch', t(isWiki ? 'app.nav.create_first_page' : 'app.nav.create_first_note'), () => hubId && onnavigate(createPath(hubId, 'page')))}
       </NavGroup>
     {/if}
     {#if postRows.length > 0 && !reordering}
@@ -1501,20 +1518,20 @@
     </ul>
   {:else if hub && step.kind === 'contents'}
     <div class="chips">
-      <button type="button" class="chip" aria-pressed={isStepFiltering} onclick={() => { isStepFiltering = !isStepFiltering; if (!isStepFiltering) stepFilter = ''; }}>
-        <span class="pill"><Icon name="search" size="sm" />{t('app.nav.filter')}</span>
-      </button>
-      {#if isOn('KNOWLEDGE') && isOn('WHITEBOARD')}
-        <Menu isAnchored label={t('app.nav.kind_label')} items={(['all', 'page', 'whiteboard'] as const).map((id) => ({ id, label: t(id === 'all' ? 'app.nav.kind_all' : id === 'page' ? 'app.nav.kind_pages' : 'app.nav.kind_whiteboards'), ...(id === stepKind ? { icon: 'check' as const } : {}) }))}
+      <FilterChips label={t('app.nav.filter_contents')} size="sm" isMultiple chips={[{ id: 'filter', label: t('app.nav.filter'), icon: 'search' }]}
+        selected={isStepFiltering ? ['filter'] : []}
+        onchange={(on) => { isStepFiltering = on.length > 0; if (!isStepFiltering) stepFilter = ''; }} />
+      {#if isOn('WHITEBOARD')}
+        <Menu isAnchored label={t('app.nav.kind_label')} items={(['all', 'page', 'whiteboard'] as const).map((id) => ({ id, label: t(id === 'all' ? 'app.nav.kind_all' : id === 'page' ? pagesWord : 'app.nav.kind_whiteboards'), kind: 'radio' as const, checked: id === stepKind }))}
           onselect={(id) => (stepKind = id as typeof stepKind)}>
           {#snippet trigger(props)}
-            <button type="button" class="chip" {...props}><span class="pill">{t(stepKind === 'all' ? 'app.nav.kind_all' : stepKind === 'page' ? 'app.nav.kind_pages' : 'app.nav.kind_whiteboards')}<Icon name="chevron-down" size="sm" /></span></button>
+            <Button size="sm" tone="secondary" isRound iconEnd="chevron-down" {...props}>{t(stepKind === 'all' ? 'app.nav.kind_all' : stepKind === 'page' ? pagesWord : 'app.nav.kind_whiteboards')}</Button>
           {/snippet}
         </Menu>
       {/if}
       <Menu isAnchored label={contentsMenu.label} items={contentsMenu.items ?? []} onselect={(id) => contentsMenu.onselect(id)}>
         {#snippet trigger(props)}
-          <button type="button" class="chip" {...props}><span class="pill">{t(`app.nav.mode_${contentsMode.toLowerCase()}`)}<Icon name="chevron-down" size="sm" /></span></button>
+          <Button size="sm" tone="secondary" isRound iconEnd="chevron-down" {...props}>{t(`app.nav.mode_${contentsMode.toLowerCase()}`)}</Button>
         {/snippet}
       </Menu>
     </div>
@@ -1526,7 +1543,7 @@
     {/if}
     {#if reordering === 'contents'}
       <div class="order-head">
-        <p class="order-hint">{t('app.nav.order_hint', { part: t('app.nav.contents'), place: under?.node.title ?? hub.name })}</p>
+        <p class="order-hint">{t('app.nav.order_hint', { part: t(contentsWord), place: under?.node.title ?? hub.name })}</p>
         <Button tone="primary" size="sm" onclick={() => (reordering = undefined)}>{t('app.nav.order_done')}</Button>
       </div>
     {/if}
@@ -1539,7 +1556,7 @@
           ondescend={node.children.length > 0 && !reordering ? () => onnavigate(contentsStep(hub.id, node.id)) : undefined} />
       {/each}
     </ul>
-    {#if mayWrite && createItems.length > 0}
+    {#if mayWrite && createItems.length > 0 && (!under || isWiki)}
       <span class="fab"><Button tone="primary" icon="plus" onclick={() => (isNewOpen = true)}>{t('app.nav.new')}</Button></span>
       <Sheet title={under ? t('app.nav.create_under', { name: under.node.title }) : t('app.nav.new_in_place', { name: hub.name })} closeLabel={t('app.sheet_close')} bind:isOpen={isNewOpen}>
         <ul>
@@ -1611,7 +1628,7 @@
         {/each}
       {:else}
         {#each productSets.shown as row (row.id)}
-          <NavItem label={t(row.code)} icon={row.icon} color={row.color} href={row.path} isCurrent={productCurrent(row.routes)} isRail onnavigate={() => onnavigate(row.path)} />
+          <NavItem label={t(row.code)} icon={row.icon} color={row.color} href={row.path} isCurrent={productCurrent(row)} isRail onnavigate={() => onnavigate(row.path)} />
         {/each}
         {#each orderedHubs.slice(0, HUBS_SHOWN) as each (each.id)}
           <NavItem label={each.name} icon={markOf(each)} color={each.color_token ?? undefined} href={`/hubs/${each.id}`} isRail onnavigate={() => onnavigate(`/hubs/${each.id}`)} />
@@ -1742,11 +1759,11 @@
       {/if}
       {#if rankFailure}<p class="failure">{rankFailure}</p>{/if}
 
-      {#if hasContents && contentTree.length > 0}
+      {#if contentTree.length > 0}
         <NavGroup
-          label={t('app.nav.contents')}
+          label={t(contentsWord)}
           count={String(contentsCount(contentNodes))}
-          collapseLabel={t('app.nav.fold', { name: t('app.nav.contents') })}
+          collapseLabel={t('app.nav.fold', { name: t(contentsWord) })}
           bind:isOpen={sections.contents.isOpen}
           add={contentsAdd}
           rowAdd={contentRowAdd}
@@ -1770,13 +1787,13 @@
           filterFrom={CONTENTS_FILTER_FROM}
           filterLabel={t('app.nav.filter_contents')}
           bind:filter={contentsFilter}
-          kinds={isOn('KNOWLEDGE') && isOn('WHITEBOARD') ? [{ id: 'all', label: t('app.nav.kind_all') }, { id: 'page', label: t('app.nav.kind_pages') }, { id: 'whiteboard', label: t('app.nav.kind_whiteboards') }] : undefined}
+          kinds={isOn('WHITEBOARD') ? [{ id: 'all', label: t('app.nav.kind_all') }, { id: 'page', label: t(pagesWord) }, { id: 'whiteboard', label: t('app.nav.kind_whiteboards') }] : undefined}
           bind:kind={contentsKind}
           kindLabel={t('app.nav.kind_label')}
         />
-      {:else if hasContents && contentsAdd}
-        <NavGroup label={t('app.nav.contents')} add={contentsAdd}>
-          {@render firstOne('md', t(isOn('KNOWLEDGE') ? 'app.nav.create_first_page' : 'app.nav.create_first_whiteboard'), () => hubId && onnavigate(createPath(hubId, isOn('KNOWLEDGE') ? 'page' : 'whiteboard')))}
+      {:else if contentsAdd}
+        <NavGroup label={t(contentsWord)} add={contentsAdd}>
+          {@render firstOne('md', t(isWiki ? 'app.nav.create_first_page' : 'app.nav.create_first_note'), () => hubId && onnavigate(createPath(hubId, 'page')))}
         </NavGroup>
       {/if}
       {#if postRows.length > 0}
@@ -1985,7 +2002,7 @@
     font-size: var(--fs-065);
     font-weight: var(--fw-medium);
     /* design-system-lint-ignore: tracking in em follows the type step it spaces */
-    letter-spacing: 0.08em;
+    letter-spacing: var(--ls-caps);
     text-transform: uppercase;
   }
   .recent .gl { margin-block-start: 0; }
@@ -2004,32 +2021,7 @@
   .card:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
   .card-name { overflow: hidden; margin-block-start: var(--sp-050); font-weight: var(--fw-semibold); text-overflow: ellipsis; white-space: nowrap; }
   .card-kind { color: var(--text-subtle); font-size: var(--fs-065); }
-  .chips { display: flex; flex-wrap: wrap; gap: var(--sp-050); }
-  /* A chip's pill is small, its target a thumb's height (§9: 44 px targets). */
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--layout-nav-touchrow);
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--text-primary);
-    font: inherit;
-    cursor: pointer;
-  }
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-050);
-    padding: var(--sp-050) calc(var(--sp-100) + var(--sp-025));
-    border: var(--bw-hairline) solid var(--border-subtle);
-    border-radius: var(--r-full);
-    background: var(--bg-surface);
-    font-size: var(--fs-075);
-    font-weight: var(--fw-medium);
-  }
-  .chip[aria-pressed='true'] .pill { border-color: var(--accent-primary); }
-  .chip:focus-visible .pill { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+  .chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-050); }
   .step-filter {
     display: flex;
     align-items: center;

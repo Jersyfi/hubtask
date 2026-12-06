@@ -123,3 +123,33 @@ func TestASchemeChangeSettlesTheBoard(t *testing.T) {
 		}
 	})
 }
+
+// A scheme reaches a board through its level's types alone: a workflow for a risk on the log level
+// leaves the Phase board's columns as they are (§3.5a).
+func TestABoardShowsTheWorkflowsOfItsLevelsTypes(t *testing.T) {
+	store := &containers{stored: map[shared.ID]domain.Container{hubID: hubFixture(hubID, "Home", "a0")}}
+	collection := domain.Container{
+		ID: collectionID, TenantID: tenantID, ParentID: hubID, Type: domain.ContainerCollection, Version: 1,
+		Structure: domain.StructureLayer{Values: domain.StructureValues{
+			Levels: []domain.Level{
+				{Type: domain.ItemTask, Key: "task", Board: true, Standalone: true},
+				{Type: domain.ItemTask, Key: "log_entry", Standalone: true},
+			},
+			EntryTypes: map[domain.ItemType][]string{domain.ItemTask: {"task", "deliverable"}, "log_entry": {"risk"}},
+		}},
+	}
+	store.stored[collectionID] = collection
+	boards, _, _ := schemeBoards(nil, nil)
+	all := []string{"task", "deliverable", "risk"}
+	if got, err := boards.TypesOn(t.Context(), collection, all); err != nil || !slices.Equal(got, all) {
+		t.Fatalf("without the structure read the board takes %v: %v", got, err)
+	}
+	boards.Columns.Boards.Ladders.Structure = StructureResolver{
+		Containers: store, Structures: newStructureStore(store),
+		Profiles: &profiles{rows: matrixProfiles(), system: matrixProfiles()},
+	}
+	got, err := boards.TypesOn(t.Context(), collection, all)
+	if err != nil || !slices.Equal(got, []string{"task", "deliverable"}) {
+		t.Errorf("the board takes %v: %v", got, err)
+	}
+}

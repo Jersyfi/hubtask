@@ -11,32 +11,34 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { collapseTrail, flattenTree, levelOf, parentRow, treeIntent } from '../src/structure.ts';
+import { collapseTrail, flattenTree, levelOf, outlineNumber, parentRow, rowIndentOf, treeIntent } from '../src/structure.ts';
 
 const crumbs = (...ids) => ids.map((id) => ({ id, label: id }));
 const shownIds = (result) => result.shown.map((entry) => entry.crumb.id);
 
 // --- the trail --------------------------------------------------------------------------------
 
-test('the five levels collapse to hub, parent and current', () => {
-  const trail = crumbs('hub', 'collection', 'task', 'package', 'activity');
+test('a trail beyond five collapses to hub, parent and current', () => {
+  const trail = crumbs('hub', 'collection', 'initiative', 'epic', 'story', 'subtask');
   const result = collapseTrail(trail);
 
   // design-system.md §4's `Hub / … / Parent / Current`, and which three is not arbitrary: the
   // first says which workspace, the last two say what this is and what holds it.
-  assert.deepEqual(shownIds(result), ['hub', 'package', 'activity']);
-  assert.equal(result.hidden, 2);
+  assert.deepEqual(shownIds(result), ['hub', 'story', 'subtask']);
+  assert.equal(result.hidden, 3);
 });
 
 test('a shown crumb keeps its position in the whole trail', () => {
-  const trail = crumbs('hub', 'collection', 'task', 'package', 'activity');
+  const trail = crumbs('hub', 'collection', 'initiative', 'epic', 'story', 'subtask');
   // The index is what the component draws the ellipsis before. If it were the position in the
   // *shown* list, the gap would appear in the wrong place the moment anything collapsed.
-  assert.deepEqual(collapseTrail(trail).shown.map((entry) => entry.index), [0, 3, 4]);
+  assert.deepEqual(collapseTrail(trail).shown.map((entry) => entry.index), [0, 4, 5]);
 });
 
-test('three levels or fewer never collapse', () => {
-  for (const size of [0, 1, 2, 3]) {
+test('five crumbs or fewer never collapse', () => {
+  // The scenes draw a trail of four whole (#s7): a hub, a collection and two levels read in one
+  // line, and hiding one of them would cost a control to save a word.
+  for (const size of [0, 1, 2, 3, 4, 5]) {
     const trail = crumbs(...Array.from({ length: size }, (_, index) => `c${index}`));
     const result = collapseTrail(trail);
     assert.equal(result.hidden, 0, `a trail of ${size} hid something`);
@@ -44,16 +46,18 @@ test('three levels or fewer never collapse', () => {
   }
 });
 
-test('four is the shortest trail with a middle to hide', () => {
-  // One below the threshold the rule needs: hiding a single level would cost a control to save a
-  // word, so the ellipsis appears at four and not at three.
-  assert.equal(collapseTrail(crumbs('a', 'b', 'c', 'd')).hidden, 1);
+test('an entry twelve deep keeps three crumbs and hides the rest', () => {
+  // L-3: an entry stands at most twelve deep, so a trail is at most fourteen crumbs long.
+  const trail = crumbs(...Array.from({ length: 14 }, (_, index) => `c${index}`));
+  const result = collapseTrail(trail);
+  assert.deepEqual(shownIds(result), ['c0', 'c12', 'c13']);
+  assert.equal(result.hidden, 11);
 });
 
 test('expanded shows everything, and hides nothing behind a control', () => {
-  const trail = crumbs('hub', 'collection', 'task', 'package', 'activity');
+  const trail = crumbs('hub', 'collection', 'initiative', 'epic', 'story', 'subtask');
   const result = collapseTrail(trail, true);
-  assert.deepEqual(shownIds(result), ['hub', 'collection', 'task', 'package', 'activity']);
+  assert.deepEqual(shownIds(result), ['hub', 'collection', 'initiative', 'epic', 'story', 'subtask']);
   assert.equal(result.hidden, 0);
 });
 
@@ -187,4 +191,20 @@ test('a band ends a level: the hubs under their caption are not ranked among the
   assert.deepEqual(levelOf(rows, 4), [3, 4]);
   assert.deepEqual(levelOf(rows, 6), [6]);
   assert.deepEqual(levelOf(rows, 9), []);
+});
+
+// --- the row at depth ---------------------------------------------------------------------------
+
+test('a row is indented by its depth, up to twelve', () => {
+  // L-3: twelve deep is the deepest an entry stands, so the indent stops growing there.
+  assert.equal(rowIndentOf(0), 0);
+  assert.equal(rowIndentOf(5), 5);
+  assert.equal(rowIndentOf(12), 12);
+  assert.equal(rowIndentOf(14), 12);
+});
+
+test('an outline number is the position among siblings at every level', () => {
+  assert.equal(outlineNumber([1]), '1');
+  assert.equal(outlineNumber([1, 1, 2]), '1.1.2');
+  assert.equal(outlineNumber(Array.from({ length: 12 }, () => 1)), '1.1.1.1.1.1.1.1.1.1.1.1');
 });

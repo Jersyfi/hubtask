@@ -4,6 +4,7 @@
 package service
 
 import (
+	"slices"
 	"strconv"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -26,6 +27,10 @@ type Hierarchy struct {
 	// accepts as a child. Derived rather than declared, so that inserting a level above the
 	// current root is a change to the data alone.
 	roots map[work.ItemType]bool
+	// ladder and rank are the place's ladder and the workspace's rank (WithLadder); a hierarchy
+	// without them answers by the profiles' topology alone.
+	ladder []work.Level
+	rank   work.RankOrder
 }
 
 // Placement is where an item will sit, once the hierarchy has agreed to it. It carries the derived
@@ -87,7 +92,32 @@ func NewHierarchy(inForce, system []work.CapabilityProfile) (Hierarchy, error) {
 	if len(system) > 0 && len(h.roots) == 0 {
 		return Hierarchy{}, shared.ErrInternal.WithDetail("items.profiles_incoherent")
 	}
+	h.ladder = h.systemLadder(system)
 	return h, nil
+}
+
+// systemLadder is the ladder of a place that names none (WithLadder not called): a system level
+// per shape the installation holds, read off the profiles - the children from the profiles in
+// force, standing alone where the system's topology makes a root - so an old client's placement
+// answers as it did before the ladder.
+func (h Hierarchy) systemLadder(system []work.CapabilityProfile) []work.Level {
+	rungs := make([]work.Level, 0, len(system))
+	for _, level := range work.SystemLevels() {
+		if !slices.ContainsFunc(system, func(p work.CapabilityProfile) bool { return p.Type == level.Shape }) {
+			continue
+		}
+		children := []string{}
+		for _, child := range h.profiles[level.Shape].AllowedChildTypes {
+			if child != level.Shape {
+				children = append(children, work.SystemLevelKey(child))
+			}
+		}
+		rungs = append(rungs, work.Level{
+			Type: level.Shape, Key: level.Key, Children: children,
+			Standalone: h.roots[level.Shape], Board: level.Board,
+		})
+	}
+	return work.ReadLadder(rungs)
 }
 
 // Profile returns the profile in force for a type, or a refusal naming the type.
@@ -107,117 +137,41 @@ func (h Hierarchy) Profile(itemType work.ItemType) (work.CapabilityProfile, erro
 	return profile, nil
 }
 
-// IsRoot reports whether a type sits directly under the collection rather than under an item.
-func (h Hierarchy) IsRoot(itemType work.ItemType) bool { return h.roots[itemType] }
-
-// Place validates a placement and derives it. A nil parent means directly under the collection.
-//
-// Every refusal is explicit and none is silent - which is the rule of ADR-0006: a client that asked
-// for something impossible learns which of the three reasons it was, because each has a different
-// fix.
-func (h Hierarchy) Place(parent *work.WorkItem, childType work.ItemType) (Placement, error) {
-	child, err := h.Profile(childType)
-	if err != nil {
-		return Placement{}, err
-	}
-	if child.MaxDepth < 1 {
-		// A type with no room for itself cannot be created anywhere. A profile narrowed to
-		// nothing rather than removed produces exactly this.
-		return Placement{}, depthExceeded(childType, child.MaxDepth)
-	}
-
-	if parent == nil {
-		if !h.IsRoot(childType) {
-			return Placement{}, shared.ErrValidation.
-				WithDetail("items.parent_item_required").
-				WithParams(map[string]string{"item_type": string(childType)}).
-				WithFields(shared.FieldError{Path: "/parent_id", Code: "items.parent_item_required"})
-		}
-		return Placement{parentPath: work.PathSeparator, Depth: 1}, nil
-	}
-
-	// A trashed or archived parent is a conflict rather than a validation error: the request is
-	// well formed and the state is what makes it impossible, which is the distinction that tells
-	// a client whether changing its own request would help (api-guidelines.md §6, I-W4).
+// standable refuses a parent nothing may be placed under. A trashed or archived parent is a
+// conflict rather than a validation error: the request is well formed and the state is what makes
+// it impossible, which tells a client whether changing its own request would help
+// (api-guidelines.md §6, I-W4).
+func standable(parent work.WorkItem) error {
 	if parent.IsTrashed() {
-		return Placement{}, shared.ErrConflict.
+		return shared.ErrConflict.
 			WithDetail("items.parent_trashed").
 			WithParams(map[string]string{"parent_id": parent.ID.String()})
 	}
 	if parent.IsArchived() {
-		return Placement{}, shared.ErrConflict.
+		return shared.ErrConflict.
 			WithDetail("items.parent_archived").
 			WithParams(map[string]string{"parent_id": parent.ID.String()})
 	}
-
-	above, err := h.Profile(parent.Type)
-	if err != nil {
-		// The parent is stored and its type has no profile any more. The client cannot act on
-		// that, and it is not what it asked about.
-		return Placement{}, shared.ErrInternal.
-			WithDetail("items.profiles_incoherent").
-			WithParams(map[string]string{"item_type": string(parent.Type)})
-	}
-	if !above.AllowsChild(childType) {
-		return Placement{}, shared.ErrValidation.
-			WithDetail("items.parent_type_invalid").
-			WithParams(map[string]string{
-				"item_type":   string(childType),
-				"parent_type": string(parent.Type),
-			}).
-			WithFields(shared.FieldError{Path: "/parent_id", Code: "items.parent_type_invalid"})
-	}
-
-	// The depth budget, and the reason it is a second check rather than a restatement of the
-	// first: the permitted children say what may sit *directly* under a type, and MaxDepth says
-	// how far the subtree may reach. A type that accepted itself as a child would pass the first
-	// and be caught here - which is what stops an unbounded chain the day a profile is widened
-	// (domain-model.md §2, the MAX_DEPTH row).
-	if 1+child.MaxDepth > above.MaxDepth {
-		return Placement{}, depthExceeded(childType, above.MaxDepth)
-	}
-
-	return Placement{
-		ParentID:   parent.ID,
-		Depth:      parent.Depth + 1,
-		parentPath: parent.Path,
-	}, nil
+	return nil
 }
 
-// Move re-answers where an item may sit, for an item that already exists.
-//
-// It is Place plus the one question a create never has to ask: an item cannot move into its own subtree.
-// That is invariant I-W2's second half, and the reason it is checked here rather than trusted is that a
-// cycle is not a wrong answer, it is an unrecoverable one - a subtree that contains its own ancestor has no
-// path, no depth, and no query that terminates.
-//
-// Everything Place refuses, this refuses too, and for the same reasons: the type must be permitted under
-// the new parent, the depth budget must hold, and a trashed or archived parent is a conflict. Re-checking
-// rather than assuming is the point - the profiles may have been narrowed since the item was created, and a
-// move is the moment that becomes visible.
-func (h Hierarchy) Move(item work.WorkItem, parent *work.WorkItem) (Placement, error) {
-	if parent != nil {
-		if item.ID == parent.ID {
-			return Placement{}, shared.ErrValidation.
-				WithDetail("items.parent_is_self").
-				WithParams(map[string]string{"item_id": item.ID.String()}).
-				WithFields(shared.FieldError{Path: "/target_parent_id", Code: "items.parent_is_self"})
-		}
-		if item.Contains(*parent) {
-			// The move would put the item under one of its own descendants. Refused before anything else
-			// is considered, because every other answer about the result would be about a tree that cannot
-			// exist.
-			return Placement{}, shared.ErrValidation.
-				WithDetail("items.parent_in_own_subtree").
-				WithParams(map[string]string{
-					"item_id": item.ID.String(), "parent_id": parent.ID.String(),
-				}).
-				WithFields(shared.FieldError{
-					Path: "/target_parent_id", Code: "items.parent_in_own_subtree",
-				})
-		}
+// intoOwnSubtree refuses a move under the item itself or one of its descendants, before anything
+// else is considered: a subtree that contains its own ancestor has no path, no depth, and no query
+// that terminates (I-W2).
+func intoOwnSubtree(item, parent work.WorkItem) error {
+	if item.ID == parent.ID {
+		return shared.ErrValidation.
+			WithDetail("items.parent_is_self").
+			WithParams(map[string]string{"item_id": item.ID.String()}).
+			WithFields(shared.FieldError{Path: "/target_parent_id", Code: "items.parent_is_self"})
 	}
-	return h.Place(parent, item.Type)
+	if item.Contains(parent) {
+		return shared.ErrValidation.
+			WithDetail("items.parent_in_own_subtree").
+			WithParams(map[string]string{"item_id": item.ID.String(), "parent_id": parent.ID.String()}).
+			WithFields(shared.FieldError{Path: "/target_parent_id", Code: "items.parent_in_own_subtree"})
+	}
+	return nil
 }
 
 // ParentPath is the path an item placed here sits under: the separator alone at the top of a collection.

@@ -51,3 +51,10 @@ export const edges: Story = {
     'Four lists held where they are scrolled to. A shade shows only at an edge with more beyond it: none on the list that does not scroll, the end at the top, both in the middle, the start at the end. It lies over the rows, so a row under the pointer does not cover it, and inside the surface’s rounded corners. Scroll any of them and the shades follow.',
   args: { mode: 'edges' },
 };
+
+export const checkable: Story = {
+  name: 'Choices: one of several, several on or off',
+  about:
+    'An item may be a choice rather than an act. `kind: \'radio\'` is one of its kind - `menuitemradio`, the tick at the end of the chosen one; `kind: \'checkbox\'` is on or off - `menuitemcheckbox`, the small box at the end, and the menu stays open so a second is ticked at once. Each is `aria-checked`. A locked choice keeps its ⓘ before its mark. The pattern of a status menu, for every menu.',
+  args: { mode: 'checkable' },
+};

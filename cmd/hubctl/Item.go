@@ -19,7 +19,7 @@ const itemsPath = "/items"
 func itemGroup() group {
 	return group{
 		name:    "item",
-		summary: "the work itself - tasks, work packages and activities",
+		summary: "the work itself - entries on any level",
 		commands: []command{
 			{
 				name:    "ls",
@@ -100,7 +100,7 @@ func itemList(ctx context.Context, cli *CLI, args []string) error {
 
 func itemCreate(ctx context.Context, cli *CLI, args []string) error {
 	flags := commandFlags(cli, "item", "create",
-		"--collection <id> --type TASK|WORK_PACKAGE|ACTIVITY --title <title> [--amount <amount>] [--due <date|timestamp>]")
+		"--collection <id> --type TASK|WORK_PACKAGE|ACTIVITY --title <title> [--level <key>] [--amount <amount>] [--due <date|timestamp>]")
 	collection := flags.String("collection", "", "the collection it goes into")
 	kind := flags.String("type", "", "TASK, WORK_PACKAGE or ACTIVITY")
 	title := flags.String("title", "", "what it is called")
@@ -109,6 +109,7 @@ func itemCreate(ctx context.Context, cli *CLI, args []string) error {
 	amount := flags.String("amount", "", "how much of it, such as 2 or \"1 kg\", where the collection offers an amount")
 	before := flags.String("before", "", "the sibling to place it before; appended when absent")
 	entryType := flags.String("entry-type", "", "the key of a type of its level (hubctl type ls); omitted is the level's own")
+	level := flags.String("level", "", "the key of the level it stands on (hubctl level ls), of the shape --type names; omitted is the first the place allows")
 	// The schedule travels with the create rather than needing a second call: the three
 	// fields dispatch into the same writer either way, and a person creating something they
 	// already know the date of should not have to say it twice.
@@ -130,7 +131,7 @@ func itemCreate(ctx context.Context, cli *CLI, args []string) error {
 	}
 	body := openapi.WorkItemCreate{
 		Type: itemType, Title: *title, Notes: optional(*notes), Amount: optional(*amount),
-		EntryType: optional(*entryType),
+		EntryType: optional(*entryType), Level: optional(*level),
 	}
 	if *due != "" {
 		dated, err := parseDue(cli, "--due", *due)

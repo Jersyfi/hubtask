@@ -20,9 +20,9 @@
   // announced.
 
   import { tick as settled, untrack, type Snippet } from 'svelte';
-  import { tokens } from '@hubtask/design-system';
+  import { primitive, tokens } from '@hubtask/design-system';
   import {
-    Avatar, AvatarGroup, Button, Checkbox, Dialog, FloatingBar, Icon, IconButton, Inline, Input, Kbd, Menu, Popover, ProductTile, Select, Stack, VisuallyHidden, type MenuItem,
+    Avatar, AvatarGroup, Button, Checkbox, Dialog, FilterChips, FloatingBar, Icon, IconButton, Inline, Input, Kbd, Menu, Popover, ProductTile, SegmentedControl, Select, Stack, VisuallyHidden, type MenuItem,
   } from '@hubtask/design-system/components';
   import { LiveDocument, type LiveSocket, type LiveStatus } from '@hubtask/editor';
   import type {
@@ -1291,6 +1291,22 @@
       ? tokens.label[e.color_token as (typeof BOARD_COLOURS)[number]].fg
       : tokens.text.primary;
 
+  /** The radius tokens in the card's units, read once. A rect's rx attribute takes no var(), and its
+      rx style property is not read by every engine (rule 15). A probe's computed corner resolves the
+      token as the browser does, whatever shape its reference takes. */
+  const radius = (() => {
+    const probe = document.createElement('span');
+    probe.hidden = true;
+    document.body.append(probe);
+    const read = (reference: string) => {
+      probe.style.borderStartStartRadius = reference;
+      return Number.parseFloat(getComputedStyle(probe).borderStartStartRadius) || 0;
+    };
+    const radii = { xs: read(primitive.radius.xs), sm: read(primitive.radius.sm) };
+    probe.remove();
+    return radii;
+  })();
+
   // --- The side sheet and the menus (user-experience.md §7.2) --------------------------------------
 
   /** One sheet open at a time beside the canvas, closed until its control in the head opens it. */
@@ -1632,7 +1648,7 @@
               <image href={page.url} x={e.x + e.width * 0.3} y={e.y + 12} width={e.width * 0.4} height={Math.max(e.height - foot - 18, 0)} preserveAspectRatio="xMidYMin meet" />
             {/if}
             {#if mark}
-              <rect x={e.x + 10} y={e.y + 10} width={mark.length * 8 + 12} height={18} rx={3} class="file-mark" />
+              <rect x={e.x + 10} y={e.y + 10} width={mark.length * 8 + 12} height={18} rx={radius.xs} class="file-mark" />
               <text x={e.x + 16} y={e.y + 23} class="file-mark-text">{mark}</text>
             {/if}
             <text x={e.x + 12} y={e.y + e.height - foot + 24} class="words">{lines(media.fileNameOf(e.media_id) ?? t('app.whiteboards.card_unavailable'), e.width - 48, 14)[0] ?? ''}</text>
@@ -1671,7 +1687,7 @@
                 </g>
               {/if}
               <g class={`state ${(target.status_category ?? (target.completed ? 'DONE' : 'TODO')).toLowerCase()}`}>
-                <rect x={e.x + 42} y={e.y + e.height - 33} width={Math.min(e.width - 54, 16 + state.length * 7.5)} height="20" rx="4" />
+                <rect x={e.x + 42} y={e.y + e.height - 33} width={Math.min(e.width - 54, 16 + state.length * 7.5)} height="20" rx={radius.xs} />
                 <text x={e.x + 50} y={e.y + e.height - 19}>{state}</text>
               </g>
               {#if writable}
@@ -1685,8 +1701,10 @@
                   onpointerdown={(event) => { event.stopPropagation(); void tick(e); }}
                   onkeydown={(event) => { if (event.key === ' ') void tick(e); }}
                 >
-                  <rect x={e.x + 12} y={e.y + e.height - 34} width="22" height="22" rx="4" />
-                  {#if target.completed}<text x={e.x + 23} y={e.y + e.height - 17} text-anchor="middle">✓</text>{/if}
+                  <!-- CheckMark's box in the card's units: 20 square, the small radius, the accent and a tick when done.
+                       The radius is the rect's attribute, which every engine reads; as a style property it is not. -->
+                  <rect x={e.x + 12} y={e.y + e.height - 33} width="20" height="20" rx={radius.sm} />
+                  {#if target.completed}<path d={`M${e.x + 17} ${e.y + e.height - 23}l3.5 3.5 7-7`} />{/if}
                 </g>
               {/if}
             {:else}
@@ -1835,11 +1853,9 @@
             {:else}
               <Select size="sm" label={t('app.whiteboards.entry_in')} bind:value={entryCollection} options={collections.map((each) => ({ value: each.id, label: each.name }))} />
               {#if kinds.length > 1}
-                <div class="kinds" role="radiogroup" aria-label={t('app.whiteboards.entry_type')}>
-                  {#each kinds as each, i (each.key)}
-                    <button type="button" role="radio" class="kind" aria-checked={entryKind ? entryKind === each.key : i === 0} onclick={() => (entryKind = each.key)}>{each.name ?? t('app.whiteboards.entry_type_task')}</button>
-                  {/each}
-                </div>
+                <FilterChips label={t('app.whiteboards.entry_type')} size="sm"
+                  chips={kinds.map((each) => ({ id: each.key, label: each.name ?? t('app.whiteboards.entry_type_task') }))}
+                  selected={[entryKind || kinds[0]?.key || '']} onchange={([key]) => (entryKind = key ?? '')} />
               {/if}
               <div class="make-foot">
                 <Button size="sm" tone="subtle" onclick={() => (isMakingEntry = false)}>{t('app.links.cancel')}</Button>
@@ -1924,9 +1940,10 @@
         {#if isLive && unsent === 0 && status !== 'offline' && status !== 'refused'}<Icon name="check" size="sm" /><VisuallyHidden>{statusText}</VisuallyHidden>{:else}{statusText}{/if}
       </span>
       {#if !viewport.isCompact}
-        <div class="modes" role="group" aria-label={t('app.whiteboards.mode')}>
-          <button type="button" class="mode" aria-pressed={mode === 'surface'} onclick={() => (mode = 'surface')} data-board-mode="surface"><Icon name="layout-template" size="sm" />{t('app.whiteboards.mode_surface')}</button>
-          <button type="button" class="mode" aria-pressed={mode === 'list'} onclick={() => (mode = 'list')} data-board-mode="list"><Icon name="list" size="sm" />{t('app.whiteboards.mode_list')}</button>
+        <div class="modes">
+          <SegmentedControl label={t('app.whiteboards.mode')} size="sm" idAttribute="board-mode"
+            segments={[{ id: 'surface', label: t('app.whiteboards.mode_surface'), icon: 'layout-template' }, { id: 'list', label: t('app.whiteboards.mode_list'), icon: 'list' }]}
+            selected={mode} onselect={(id) => (mode = id as typeof mode)} />
         </div>
       {/if}
       <Menu label={t('app.whiteboards.board_menu')} items={menuItems} onselect={menuChose} placement={{ side: 'block-end', align: 'end' }}>
@@ -2077,10 +2094,10 @@
       </div>
       {#if tool === 'SHAPE'}
         <!-- The shapes in a fan at their tool (W-2). -->
-        <div class="fan" role="radiogroup" aria-label={t('app.whiteboards.shape')} data-board-fan>
-          {#each SHAPES as each (each)}
-            <button type="button" role="radio" class="fan-shape" aria-checked={shape === each} onclick={() => (shape = each)}>{t(`app.whiteboards.shape_${each.toLowerCase()}`)}</button>
-          {/each}
+        <div class="fan" data-board-fan>
+          <FilterChips label={t('app.whiteboards.shape')} size="sm"
+            chips={SHAPES.map((each) => ({ id: each, label: t(`app.whiteboards.shape_${each.toLowerCase()}`) }))}
+            selected={[shape]} onchange={([each]) => (shape = each as typeof shape)} />
         </div>
       {/if}
     {/if}
@@ -2365,20 +2382,6 @@
   /* A long status gives way before the board's name does. */
   .status { display: inline-block; flex: 0 100 auto; min-inline-size: 0; overflow: hidden; color: var(--text-secondary); font-size: var(--fs-075); text-overflow: ellipsis; white-space: nowrap; }
   .status.live { color: var(--text-success); }
-  .modes { display: inline-flex; padding: var(--sp-025); border-radius: var(--r-md); background: var(--bg-surface-sunken); }
-  .mode {
-    all: unset;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-050);
-    padding: var(--sp-025) var(--sp-100);
-    border-radius: var(--r-sm);
-    color: var(--text-secondary);
-    font-size: var(--fs-075);
-    cursor: pointer;
-  }
-  .mode[aria-pressed='true'] { background: var(--bg-raised); color: var(--text-primary); font-weight: var(--fw-semibold); box-shadow: var(--shadow-raised); }
-  .mode:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); }
   .seam { align-self: stretch; inline-size: var(--bw-hairline); margin-inline: var(--sp-050); background: var(--border-subtle); }
   .faces { all: unset; display: inline-flex; cursor: pointer; border-radius: var(--r-md); padding: var(--sp-025); }
   .faces:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); }
@@ -2441,15 +2444,14 @@
     pointer-events: none;
   }
   .held { position: absolute; inset-block-start: var(--sp-025); inset-inline-end: var(--sp-025); inline-size: var(--sp-050); block-size: var(--sp-050); border-radius: var(--r-full); background: var(--accent-primary); }
+  /* The modes keep their one line; the board's name gives way instead. */
+  .modes { flex: none; }
   .fan {
     inset-block-end: calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-300));
     inset-inline: 0;
     margin-inline: auto;
     inline-size: fit-content;
   }
-  .fan-shape { all: unset; padding: var(--sp-050) var(--sp-100); border-radius: var(--r-sm); font-size: var(--fs-075); cursor: pointer; }
-  .fan-shape[aria-checked='true'] { background: var(--accent-primary-subtle); color: var(--text-brand); font-weight: var(--fw-semibold); }
-  .fan-shape:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); }
 
   .corner {
     position: absolute;
@@ -2512,10 +2514,6 @@
   }
   .make-title { margin: 0; font-weight: var(--fw-semibold); }
   .make-foot { display: flex; justify-content: end; gap: var(--sp-100); }
-  .kinds { display: flex; padding: var(--sp-025); border-radius: var(--r-md); background: var(--bg-surface-sunken); }
-  .kind { all: unset; flex: 1 1 0; text-align: center; padding: var(--sp-050); border-radius: var(--r-sm); font-size: var(--fs-075); cursor: pointer; }
-  .kind[aria-checked='true'] { background: var(--bg-raised); font-weight: var(--fw-semibold); box-shadow: var(--shadow-raised); }
-  .kind:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); }
 
   /* An empty board says what to do in its middle, where the eye is. */
   .blank {
@@ -2625,10 +2623,15 @@
   .card .open-key { cursor: pointer; }
   .card .person circle { fill: var(--accent-primary-subtle); stroke: var(--bg-raised); }
   .card .person text { fill: var(--text-brand); font-size: var(--fs-065); font-weight: var(--fw-semibold); }
-  .tick rect { fill: var(--bg-surface); stroke: var(--border-strong); }
-  .tick.done rect { stroke: var(--text-primary); }
-  .tick text { fill: var(--text-primary); font-size: var(--fs-100); }
-  .chosen path { stroke: var(--accent-primary); stroke-width: 3; }
+  /* CheckMark's box (design-system.md §4, wave 1), drawn in the canvas: the default border, the
+     accent when done, the tick in the inverse text colour. Space on the chosen card ticks it. */
+  .tick { cursor: pointer; }
+  .tick rect { fill: var(--bg-surface); stroke: var(--border-default); stroke-width: var(--bw-thick); }
+  .tick:hover rect { stroke: var(--accent-primary); }
+  .tick.done rect { fill: var(--accent-primary); stroke: var(--accent-primary); }
+  .tick path { fill: none; stroke: var(--text-inverse); stroke-width: var(--bw-ring); stroke-linecap: round; stroke-linejoin: round; }
+  /* The outline alone: a card's tick is a path inside it and keeps its own colour. */
+  .chosen > path { stroke: var(--accent-primary); stroke-width: 3; }
   .drafting { fill: none; stroke: var(--accent-primary); stroke-dasharray: 4 4; stroke-width: 2; }
   .guide { stroke: var(--accent-primary); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
   .handle { fill: var(--accent-primary); cursor: nwse-resize; }

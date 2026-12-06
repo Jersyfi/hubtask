@@ -16,6 +16,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/service/workflow"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/servicedesk"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
@@ -91,6 +92,23 @@ type Portal struct {
 	// Paces answers when the team last replied and the requester's next deadline (UC-SVC-05
 	// check 3); nil tells neither.
 	Paces repository.RequestPaces
+	// Options asks whether Requester organisations is in use at a request's hub; nil reads
+	// nothing through an organisation, as every option lookup that cannot resolve refuses.
+	Options OptionsInUse
+}
+
+// OptionsInUse answers whether an option is in use at a hub or a collection of it.
+type OptionsInUse interface {
+	RequireOption(ctx context.Context, actor appshared.ActorContext, hubID, collectionID shared.ID, ref module.OptionRef) error
+}
+
+// organisationsAt refuses where Requester organisations is out of use at the collection's hub
+// (UC-SVC-11): an organisation is then neither named nor read through.
+func (p Portal) organisationsAt(ctx context.Context, actor appshared.ActorContext, collection workdomain.Container) error {
+	if p.Options == nil {
+		return module.OptionRefusal(module.RequesterOrganisations, module.OptionOffCode)
+	}
+	return p.Options.RequireOption(ctx, actor, collection.ParentID, collection.ID, module.RequesterOrganisations)
 }
 
 // RequestStatuses are the requests' statuses as their workflows name them, by entry; an entry
@@ -214,13 +232,21 @@ func (p Portal) request(
 			return err
 		}
 		item = found
-		visible = found.CreatedBy == actor.AccountID
-		if !visible && colleagues && !found.CreatedBy.IsZero() {
-			if visible, err = p.colleague(ctx, actor, found.CreatedBy); err != nil {
-				return err
-			}
+		if collection, err = p.Containers.Find(ctx, found.CollectionID); err != nil {
+			return err
 		}
-		collection, err = p.Containers.Find(ctx, found.CollectionID)
+		visible = found.CreatedBy == actor.AccountID
+		if visible || !colleagues || found.CreatedBy.IsZero() {
+			return nil
+		}
+		// A colleague's request is read through the organisation only where its hub uses them.
+		if err := p.organisationsAt(ctx, actor, collection); err != nil {
+			if errors.Is(err, shared.ErrForbidden) {
+				return nil
+			}
+			return err
+		}
+		visible, err = p.colleague(ctx, actor, found.CreatedBy)
 		return err
 	})
 	if errors.Is(err, shared.ErrNotFound) || (err == nil && (!visible || item.DeletedAt != nil)) {
@@ -643,8 +669,19 @@ func (h ListMyRequests) Execute(
 	if scope != RequestsMine && scope != RequestsOrganisation {
 		return MyRequests{}, malformed("/scope", "requests.scope_unknown")
 	}
-	if _, err := h.Portal.collectionOf(ctx, actor, collectionID, RequestsReadAction); err != nil {
+	collection, err := h.Portal.collectionOf(ctx, actor, collectionID, RequestsReadAction)
+	if err != nil {
 		return MyRequests{}, err
+	}
+	// Where its hub leaves Requester organisations out, the list names no organisation and its
+	// scope is refused.
+	organisations := h.Portal.organisationsAt(ctx, actor, collection)
+	if organisations != nil && !errors.Is(organisations, shared.ErrForbidden) {
+		return MyRequests{}, organisations
+	}
+	var refusal *shared.Error
+	if organisations != nil && scope == RequestsOrganisation && errors.As(organisations, &refusal) {
+		return MyRequests{}, refusal.WithFields(shared.FieldError{Path: "/scope", Code: refusal.DetailCode})
 	}
 	sort, err := view.ParseSort([]any{map[string]any{"field": view.FieldCreatedAt, "dir": "DESC"}}, "/sort")
 	if err != nil {
@@ -656,9 +693,12 @@ func (h ListMyRequests) Execute(
 	size = min(size, maxRequestPage)
 	var answer MyRequests
 	err = h.Portal.Desk.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		organisation, found, err := h.Portal.organisationOf(ctx, actor.AccountID)
-		if err != nil {
-			return err
+		var organisation domain.Organisation
+		found := false
+		if organisations == nil {
+			if organisation, found, err = h.Portal.organisationOf(ctx, actor.AccountID); err != nil {
+				return err
+			}
 		}
 		if found {
 			answer.Organisation = &organisation

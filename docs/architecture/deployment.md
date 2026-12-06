@@ -296,7 +296,10 @@ who runs `helm`.
 tag in the Argo CD Application for production. That works only because the schema stays backwards
 compatible for at least one minor version; a rollback across a contract migration needs a restore
 from backup ([backup-restore.md](./backup-restore.md)), and the older binary refuses to start rather
-than serve on a schema it cannot use.
+than serve on a schema it cannot use. A new installation sets its floor to its newest migration
+([versioning-release.md](./versioning-release.md) §4), so the release before the one it was
+installed with never starts on it: rolling back a fresh installation needs a restore of a backup
+made with that older release, or a fix forward.
 
 ---
 

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 /**
- * The entry point of the to-do application: Svelte 5 (runes) mounted as a plain Vite
+ * The entry point of the web app: Svelte 5 (runes) mounted as a plain Vite
  * single-page application (ADR-0030). Deliberately no SvelteKit — its inline bootstrap script
  * cannot pass the CSP fixed in ADR-0028, so this file and the external module script in
  * `index.html` are the whole boot sequence.

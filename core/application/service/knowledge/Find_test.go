@@ -52,9 +52,12 @@ func TestAPageHitsPassageIsWords(t *testing.T) {
 	}
 }
 
-// A pages summary's reach is the readable spaces; a hub named alone is asked with its refusal.
+// A pages summary's reach is the readable spaces, the Wiki on or off, since notes are the base
+// (application §3.3); a hub named alone is asked with its refusal.
 func TestAPagesSummaryReachesTheReadableSpaces(t *testing.T) {
-	reach := PageReach{Space: newFixture().space}
+	space := newFixture().space
+	space.Options = wikiOff{}
+	reach := PageReach{Space: space}
 	readable, err := reach.Readable(context.Background(), as(bert), []shared.ID{hub, private}, false)
 	if err != nil || !slices.Equal(readable, []shared.ID{hub}) {
 		t.Fatalf("Bert reaches %v, %v; want the shared hub", readable, err)

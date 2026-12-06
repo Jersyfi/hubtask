@@ -9,7 +9,7 @@
   import Stack from './Stack.svelte';
   import type { MenuItem } from './overlay.ts';
 
-  const { mode = 'context' }: { mode?: 'context' | 'new' | 'menu' | 'filters' | 'layered' } = $props();
+  const { mode = 'context' }: { mode?: 'context' | 'new' | 'menu' | 'filters' | 'layered' | 'choices' } = $props();
 
   let isOpen = $state(false);
   let isDialogOpen = $state(false);
@@ -22,6 +22,18 @@
     { id: 'owner', label: 'Make an owner', disabledReason: 'Only an owner of the workspace makes another owner.' },
     { id: 'revoke', label: 'Revoke access…', isDestructive: true, hasSeparatorBefore: true },
   ];
+
+  // A phone's order menu: the orders are one choice, a group of their own beside the act below.
+  let order = $state('mine');
+  const orders = [
+    { id: 'mine', label: 'Your order' },
+    { id: 'name', label: 'By name' },
+    { id: 'changed', label: 'Last changed' },
+  ];
+  const orderItems: MenuItem[] = $derived([
+    ...orders.map((item) => ({ ...item, kind: 'radio' as const, checked: order === item.id })),
+    { id: 'reverse', label: 'Reverse the order', icon: 'arrow-up-down', hasSeparatorBefore: true },
+  ]);
 </script>
 
 {#if mode === 'context' || mode === 'new'}
@@ -45,12 +57,14 @@
   </Sheet>
 {:else}
   <Stack gap="200" align="start">
-    <Button onclick={() => (isOpen = true)}>{mode === 'filters' ? 'Filters (1)' : 'More for Lukas Brandt'}</Button>
+    <Button onclick={() => (isOpen = true)}>{mode === 'filters' ? 'Filters (1)' : mode === 'choices' ? 'Order' : 'More for Lukas Brandt'}</Button>
     {#if chosen}<p>Chosen: {chosen}</p>{/if}
   </Stack>
 
   {#if mode === 'menu'}
     <Sheet bind:isOpen title="Lukas Brandt" closeLabel="Close" grabLabel="Pull down to close" {items} onselect={(id) => (chosen = id)} />
+  {:else if mode === 'choices'}
+    <Sheet bind:isOpen title="Order" closeLabel="Close" grabLabel="Pull down to close" items={orderItems} onselect={(id) => { chosen = id; if (id !== 'reverse') order = id; }} />
   {:else}
     <Sheet bind:isOpen title="Filters" closeLabel="Close" grabLabel="Pull down to close">
       <Checkbox label="Owner" />

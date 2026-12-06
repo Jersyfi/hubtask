@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -35,6 +36,8 @@ type showcaseInstallation struct {
 	// conflict detail an installation answers for what an earlier run wrote.
 	people  map[string]string
 	present map[string]string
+	// deletes are the DELETEs the showcase sent, in order.
+	deletes []string
 }
 
 // showcaseWrite is one create the showcase sent, with its body.
@@ -100,6 +103,13 @@ func serveShowcase(t *testing.T) *showcaseInstallation {
 			answer(map[string]any{"id": showcaseSelf, "display_name": "Jana Krüger"})
 		case r.Method == http.MethodGet && strings.HasSuffix(path, "/sprints"):
 			answer(map[string]any{"data": []any{map[string]any{"id": showcaseSprint, "state": "ACTIVE"}}})
+		case r.Method == http.MethodGet && strings.HasSuffix(path, "/buckets"):
+			// The columns a list starts with under a hub whose board level runs a workflow (UC-WRK-31 check 5).
+			answer([]any{
+				map[string]any{"id": "0190a000-0000-7000-8000-0000000b0003", "name": "Angenommen", "is_done_bucket": true},
+				map[string]any{"id": "0190a000-0000-7000-8000-0000000b0001", "name": "Geplant", "is_done_bucket": false},
+				map[string]any{"id": "0190a000-0000-7000-8000-0000000b0002", "name": "In Arbeit", "is_done_bucket": false},
+			})
 		case r.Method == http.MethodGet && path == "/automation/rules":
 			// What the ITIL template leaves: an event rule and the acknowledgement macro.
 			answer(map[string]any{"data": []any{
@@ -140,6 +150,9 @@ func serveShowcase(t *testing.T) *showcaseInstallation {
 				var body map[string]any
 				_ = json.Unmarshal(raw, &body)
 				s.bodies = append(s.bodies, showcaseWrite{path: path, body: body, id: fmt.Sprintf("0190a000-0000-7000-8000-%012d", s.next+1)})
+			}
+			if r.Method == http.MethodDelete {
+				s.deletes = append(s.deletes, path)
 			}
 			if r.Method == http.MethodPut || r.Method == http.MethodPatch {
 				var body map[string]any
@@ -601,5 +614,335 @@ func TestTheShowcaseKeepsTheAbsencesAndRatesAnEarlierRunWrote(t *testing.T) {
 	s.marks = map[string]map[string]any{}
 	if code, _, _ := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht"); code == exitOK {
 		t.Errorf("a refused absence was taken as kept")
+	}
+}
+
+// The showcase makes dashboards, which are Insight's, not Goals': it switches Insight on with the
+// other products, or a fresh workspace refuses every dashboard with module.off.
+func TestTheShowcaseSwitchesOnInsightForItsDashboards(t *testing.T) {
+	s := serveShowcase(t)
+	if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht"); code != exitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	switched := map[string]bool{}
+	for _, c := range s.changes {
+		if strings.HasPrefix(c.path, "PUT /tenant/modules/") && c.body["switch"] == "ON" {
+			switched[strings.TrimPrefix(c.path, "PUT /tenant/modules/")] = true
+		}
+	}
+	for _, product := range []string{"GOALS", "INSIGHT"} {
+		if !switched[product] {
+			t.Errorf("the showcase did not switch %s on: %v", product, switched)
+		}
+	}
+}
+
+// On a fresh installation the showcase's content needs options outside the standard set in the
+// workspace's set; it takes every template at its newest version, as the gallery does.
+func TestTheShowcaseAddsTheOptionsItUsesAndTakesTheNewestTemplates(t *testing.T) {
+	s := serveShowcase(t)
+	if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht"); code != exitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	added := map[string]bool{}
+	for _, c := range s.changes {
+		if option, ok := strings.CutPrefix(c.path, "PUT /tenant/modules/"); ok && c.body["value"] == "ON" && c.body["hub_id"] == nil {
+			added[option] = true
+		}
+	}
+	for _, option := range []string{"PLANNING/options/sprints", "PLANNING/options/baselines", "TIME/options/rates_budgets", "ASSETS/options/register", "KNOWLEDGE/options/help_articles", "WORKFLOWS/options/approvals"} {
+		if !added[option] {
+			t.Errorf("the showcase did not add %s at the workspace: %v", option, added)
+		}
+	}
+	for _, plan := range s.plans {
+		if plan.body["version"] != nil {
+			t.Errorf("%s was planned at version %v, want the newest", plan.path, plan.body["version"])
+		}
+	}
+}
+
+// The portfolio's content (`--content portfolio`): the workspace takes Scrum before the portfolio,
+// so that the initiative ranks above the epic; each hub takes its template, which brings its
+// ladder; each team's epic names an initiative of the portfolio's hub as its parent in another
+// place.
+func TestThePortfoliosEpicsArePartsOfItsInitiatives(t *testing.T) {
+	s := serveShowcase(t)
+	if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht", "--content", "portfolio"); code != exitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	var workspace []string
+	atHubs := map[string]int{}
+	for _, plan := range s.plans {
+		key := strings.TrimSuffix(strings.TrimPrefix(plan.path, "/config/templates/"), ":plan")
+		if plan.body["hub_id"] == nil {
+			workspace = append(workspace, key)
+		} else {
+			atHubs[key]++
+		}
+	}
+	if strings.Join(workspace, " ") != "scrum_team portfolio okr" {
+		t.Errorf("the workspace took %v, want Scrum before the portfolio", workspace)
+	}
+	if atHubs["portfolio"] != 1 || atHubs["scrum_team"] != len(demoTeams) || atHubs["okr"] != 1 {
+		t.Errorf("the hubs took %v, want the portfolio's, each team's Scrum and the goals' OKR", atHubs)
+	}
+	initiatives := map[string]bool{}
+	epics := 0
+	for _, w := range s.bodies {
+		switch {
+		case w.path == "/levels":
+			t.Errorf("a level was written by hand: %v", w.body)
+		case w.path == "/items" && w.body["level"] == "initiatives":
+			initiatives[w.id] = true
+			if w.body["entry_type"] != "initiative" {
+				t.Errorf("the initiative %q is of the type %v", w.body["title"], w.body["entry_type"])
+			}
+		case w.path == "/items" && w.body["level"] == "epics":
+			epics++
+			if !initiatives[str(w.body["part_of_id"])] || w.body["entry_type"] != "epic" {
+				t.Errorf("the epic %q is of the type %v and names %v as its parent", w.body["title"], w.body["entry_type"], w.body["part_of_id"])
+			}
+		}
+	}
+	if len(initiatives) != len(demoInitiatives) || epics != 6 {
+		t.Errorf("%d initiatives and %d epics were made", len(initiatives), epics)
+	}
+	// The done epic is done through its workflow's steps, after its stories.
+	done := ""
+	var steps []string
+	for _, w := range s.bodies {
+		switch {
+		case w.path == "/items" && w.body["title"] == "Abschlag online ändern":
+			done = w.id
+		case done != "" && w.path == "/items/"+done+":step":
+			steps = append(steps, str(w.body["step"]))
+		case done != "" && w.path == "/items/"+done+":complete":
+			t.Errorf("the done epic was completed past its workflow")
+		}
+	}
+	if strings.Join(steps, " ") != strings.Join(epicDone, " ") {
+		t.Errorf("the done epic took the steps %v, want %v", steps, epicDone)
+	}
+	for _, c := range s.changes {
+		if settings, ok := c.body["settings"].(map[string]any); ok && settings["ladder"] != nil {
+			t.Errorf("%s writes a ladder the template brings", c.path)
+		}
+	}
+}
+
+// A hub of the base alone has every product switched off; the Scrum hub's views are shared or the
+// person's own; each hub beside it changes an option of its products, so Settings → Products
+// shows changes there.
+func TestTheScrumWorkspacesHubsDifferInProductsViewsAndOptions(t *testing.T) {
+	s := serveShowcase(t)
+	if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht", "--content", "scrum"); code != exitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	hubs := map[string]string{}
+	for _, w := range s.bodies {
+		if w.path == "/containers" && w.body["type"] == "HUB" {
+			hubs[w.id] = str(w.body["name"])
+		}
+	}
+	off, options := map[string]int{}, map[string]int{}
+	for _, c := range s.changes {
+		hub := hubs[str(c.body["hub_id"])]
+		if c.body["switch"] == "OFF" {
+			off[hub]++
+		}
+		if strings.Contains(c.path, "/options/") && hub != "" {
+			options[hub]++
+		}
+	}
+	if off["Team-Notizen"] != len(demoModules) {
+		t.Errorf("the notes hub switched %d products off, want all %d", off["Team-Notizen"], len(demoModules))
+	}
+	for _, hub := range []string{"Kunden-App", "Produkt-Wiki", "Retros und Workshops", "App-Support"} {
+		if options[hub] == 0 {
+			t.Errorf("%s changes no option", hub)
+		}
+	}
+	sharing := map[any]int{}
+	for _, w := range s.bodies {
+		if w.path == "/views" {
+			sharing[w.body["sharing"]]++
+		}
+	}
+	if sharing["SCOPE"] == 0 || sharing["PRIVATE"] == 0 {
+		t.Errorf("the views are shared %v, want some for everyone and some for the person", sharing)
+	}
+}
+
+func TestTheDemoRefusesAContentItDoesNotKnow(t *testing.T) {
+	s := serveShowcase(t)
+	if code, _, _ := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht", "--content", "waterfall"); code != exitUsage {
+		t.Fatalf("an unknown content set exits %d, want %d", code, exitUsage)
+	}
+	if len(s.creates) > 0 {
+		t.Errorf("an unknown content set made %v", s.creates)
+	}
+}
+
+// An epic, a feature or an initiative stands in its workflow's status as
+// its parts do - running ones started, done ones finished -, and the roadmaps' epics carry dates.
+func TestTheLaddersParentsStandAsTheirPartsDo(t *testing.T) {
+	for _, c := range []struct {
+		content string
+		want    map[string]string
+		dated   []string
+	}{
+		{"scrum", map[string]string{
+			"Bezahlen ohne Kundenkonto": "start", "Anmelden mit Passkey statt Passwort": "start", "Barrierefreie App": "start",
+		}, []string{"Bezahlen ohne Kundenkonto", "Anmelden mit Passkey statt Passwort", "Barrierefreie App"}},
+		{"scaled", map[string]string{
+			"Geschäftskunden registrieren sich selbst": "start", "Sendungen in Echtzeit verfolgen": "start",
+			"Handelsregisterauszug hochladen": "analyse ready implement", "Live-Karte im Kundenportal": "analyse ready implement",
+			"Kolleginnen und Kollegen einladen": "analyse ready implement finish", "Benachrichtigung bei Verspätung": "",
+		}, nil},
+		{"portfolio", map[string]string{
+			"Smarte Zähler bis Ende 2027": "approve start", "Neues Kundenportal": "approve start", "Störungen in einer Stunde beheben": "approve start",
+			"Zähler-Gateways anbinden": "start", "Einbautermine planen": "", "Störungen aus dem Netz automatisch melden": "start finish",
+			"Anmelden und eigene Daten einsehen": "start", "Abschlag online ändern": "start finish", "Störung per App melden": "",
+		}, []string{"Zähler-Gateways anbinden", "Einbautermine planen", "Störungen aus dem Netz automatisch melden",
+			"Anmelden und eigene Daten einsehen", "Abschlag online ändern", "Störung per App melden"}},
+	} {
+		s := serveShowcase(t)
+		if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht", "--content", c.content); code != exitOK {
+			t.Fatalf("%s: exit %d: %s %s", c.content, code, out, errOut)
+		}
+		titles, steps := map[string]string{}, map[string][]string{}
+		for _, w := range s.bodies {
+			if w.path == "/items" {
+				titles[w.id] = str(w.body["title"])
+				if slices.Contains(c.dated, str(w.body["title"])) && (w.body["start_at"] == nil || w.body["due_at"] == nil) {
+					t.Errorf("%s: %q has no dates for the roadmap", c.content, w.body["title"])
+				}
+			}
+			if id, held := strings.CutSuffix(strings.TrimPrefix(w.path, "/items/"), ":step"); held {
+				steps[titles[id]] = append(steps[titles[id]], str(w.body["step"]))
+			}
+		}
+		for title, want := range c.want {
+			if got := strings.Join(steps[title], " "); got != want {
+				t.Errorf("%s: %q took %q, want %q", c.content, title, got, want)
+			}
+		}
+	}
+}
+
+// The mockups' plans and lists say a due as a date (#s6, #s9): every due the showcase gives is a day,
+// save the person's own three, which Today names by the hour.
+func TestTheShowcasesDuesAreDays(t *testing.T) {
+	s := serveShowcase(t)
+	if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht"); code != exitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	days, timed := 0, []string{}
+	for _, w := range s.bodies {
+		at, ok := w.body["due_at"].(string)
+		if w.path != "/items" || !ok {
+			continue
+		}
+		if w.body["due_date_only"] == true && strings.HasSuffix(at, "T00:00:00Z") {
+			days++
+		} else if w.body["assignee_id"] != showcaseSelf {
+			timed = append(timed, str(w.body["title"]))
+		}
+	}
+	if days < 20 || len(timed) > 0 {
+		t.Errorf("%d dues are days, these keep a time: %q", days, timed)
+	}
+}
+
+// §3.5a: the classic project's RAID log is a collection of log entries alone. It starts as a list,
+// with a ladder of the log level only and a list as its default view, so it has no Phase columns
+// and no add form for a phase, and its risks stand on the log level.
+func TestTheShowcasesRaidLogIsAListOfLogEntries(t *testing.T) {
+	s := serveShowcase(t)
+	if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht"); code != exitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	var log showcaseWrite
+	for _, w := range s.bodies {
+		if w.path == "/containers" && w.body["name"] == "Risiken & Offene Punkte" {
+			log = w
+		}
+	}
+	if log.id == "" || log.body["preset"] != "LIST" {
+		t.Fatalf("the RAID log was not made as a list: %+v", log)
+	}
+	var settings map[string]any
+	for _, w := range s.changes {
+		if w.path == "PATCH /containers/"+log.id+"/structure" {
+			settings, _ = w.body["settings"].(map[string]any)
+		}
+	}
+	ladder, _ := settings["ladder"].([]any)
+	if len(ladder) != 1 {
+		t.Fatalf("the RAID log's ladder: %v", settings["ladder"])
+	}
+	if rung, _ := ladder[0].(map[string]any); rung["key"] != "log_entry" || rung["board"] != true || len(rung["entry_types"].([]any)) != 4 {
+		t.Errorf("the RAID log's level: %v", rung)
+	}
+	// What the log entries below write: a person, a due day, notes, the form's fields, a comment.
+	rung, _ := ladder[0].(map[string]any)
+	fields, _ := rung["fields"].(map[string]any)
+	carried, _ := fields["capabilities"].([]any)
+	for _, needed := range []string{"ASSIGNMENT", "DUE_DATE", "NOTES", "CUSTOM_FIELDS", "COMMENTS"} {
+		if !slices.Contains(carried, any(needed)) {
+			t.Errorf("the RAID log's level does not carry %s: %v", needed, rung["fields"])
+		}
+	}
+	views, _ := settings["views"].(map[string]any)
+	if offered, _ := views["offered"].([]any); views["default"] != "LIST_EXPANDED" || slices.Contains(offered, any("KANBAN")) {
+		t.Errorf("the RAID log's views: %v", views)
+	}
+	// The phases' columns the list started with under the hub's ladder leave once its own ladder
+	// stands, the done column last; no other collection loses a column.
+	var taken []string
+	for _, path := range s.deletes {
+		if strings.Contains(path, "/buckets/") {
+			taken = append(taken, path)
+		}
+	}
+	prefix := "/containers/" + log.id + "/buckets/0190a000-0000-7000-8000-0000000b000"
+	if want := []string{prefix + "1", prefix + "2", prefix + "3"}; !slices.Equal(taken, want) {
+		t.Errorf("the RAID log's columns taken off: %v, want %v", taken, want)
+	}
+	entries := 0
+	for _, w := range s.bodies {
+		if w.path == "/items" && w.body["collection_id"] == log.id {
+			entries++
+			if w.body["level"] != "log_entry" {
+				t.Errorf("%q stands on %v", w.body["title"], w.body["level"])
+			}
+		}
+	}
+	if entries != 6 {
+		t.Errorf("the RAID log holds %d entries, want 6", entries)
+	}
+}
+
+// A run that stopped after the RAID log's ladder stood and before its columns left takes them off
+// on the next run, which finds the log made: the done column last again.
+func TestTheShowcaseTakesTheRaidLogsColumnsOffOnARunAfterItWasMade(t *testing.T) {
+	s := serveShowcase(t)
+	if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht"); code != exitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	var log string
+	for _, w := range s.bodies {
+		if w.path == "/containers" && w.body["name"] == "Risiken & Offene Punkte" {
+			log = w.id
+		}
+	}
+	first := len(s.deletes)
+	if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht"); code != exitOK {
+		t.Fatalf("second run exit %d: %s %s", code, out, errOut)
+	}
+	prefix := "/containers/" + log + "/buckets/0190a000-0000-7000-8000-0000000b000"
+	if again, want := s.deletes[first:], []string{prefix + "1", prefix + "2", prefix + "3"}; log == "" || !slices.Equal(again, want) {
+		t.Errorf("the second run took off %v, want %v", again, want)
 	}
 }

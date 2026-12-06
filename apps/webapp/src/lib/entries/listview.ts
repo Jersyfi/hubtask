@@ -20,12 +20,32 @@ import type { LayoutStore } from './layoutmemory.ts';
  * What can stand beside a title, in the order the columns are drawn. The key first: it is what a
  * person quotes, drawn as everywhere else (`ticket.ts`, user-experience.md §5.6).
  */
-export type ListField = 'key' | 'type' | 'requester' | 'priority' | 'sla' | 'amount' | 'column' | 'due' | 'people' | 'labels' | 'progress' | `cf.${string}`;
-export const LIST_FIELDS: readonly ListField[] = ['key', 'type', 'requester', 'priority', 'sla', 'amount', 'column', 'due', 'people', 'labels', 'progress'];
+/**
+ * `parent` is no field a person chooses: the column of each row's parent where the list groups by
+ * a level further up (#s6c). `sum.<key>`, `earliest` and `latest` are figures of what lies below a
+ * row (UC-WRK-49 check 7): the sum of a number field, the earliest and the latest due.
+ */
+export type ListField = 'key' | 'type' | 'requester' | 'priority' | 'sla' | 'amount' | 'column' | 'estimate' | 'due' | 'people' | 'labels' | 'progress' | 'parent' | `cf.${string}` | RolledField;
+export type RolledField = `sum.${string}` | 'earliest' | 'latest';
+export const LIST_FIELDS: readonly ListField[] = ['key', 'type', 'requester', 'priority', 'sla', 'amount', 'column', 'estimate', 'due', 'people', 'labels', 'progress'];
 
-/** How the top level is grouped: nothing, or by one value each entry has. */
-export type ListGrouping = 'none' | 'status' | 'type' | 'category' | 'column' | 'assignee' | 'due';
-export const LIST_GROUPINGS: readonly ListGrouping[] = ['none', 'status', 'type', 'category', 'column', 'assignee', 'due'];
+/**
+ * How the top level is grouped: nothing, by one value each entry has, or - grouped by the server,
+ * which alone knows a parent the reader may not see - by the parent or by a level further up.
+ */
+export type ListGrouping = 'none' | 'status' | 'type' | 'category' | 'column' | 'assignee' | 'due' | 'goals' | ParentGrouping;
+export type ParentGrouping = 'parent' | `ancestor.${string}`;
+export const LIST_GROUPINGS: readonly ListGrouping[] = ['none', 'status', 'type', 'category', 'column', 'assignee', 'due', 'goals'];
+
+/** Whether the server groups the list: by the parent or a level above (UC-WRK-49 check 2). */
+export const isParentGrouping = (grouping: string): grouping is ParentGrouping =>
+  grouping === 'parent' || /^ancestor\.[a-z][a-z0-9_]*$/u.test(grouping);
+
+/**
+ * Whether the server makes the groups: by the parent, a level above, or the goals the entries serve
+ * (UC-WRK-49 check 8), which only the server reads as this reader may see them.
+ */
+export const isServerGrouping = (grouping: string): boolean => isParentGrouping(grouping) || grouping === 'goals';
 
 /** Where a done entry goes: where it stands, gathered at the end, or out of sight. */
 export type DonePlacement = 'inline' | 'bottom' | 'hidden';
@@ -56,6 +76,14 @@ export interface ListOffer {
   readonly runsWorkflow?: boolean;
   /** The custom fields in force, offered as `cf.<key>` columns after the collection's own (E-21). */
   readonly customKeys?: readonly string[];
+  /** The place uses Planning's option *Estimates*: each entry's estimate is a column (#s6). */
+  readonly offersEstimate?: boolean;
+  /** Goals are on where the list stands: its entries can serve a goal, a way to group them. */
+  readonly offersGoals?: boolean;
+  /** The levels above the one the view shows, nearest first: its parent's, then each further up. */
+  readonly levelsAbove?: readonly string[];
+  /** The custom fields in force that hold a number, an amount or a duration: what can be added up. */
+  readonly rollupKeys?: readonly string[];
 }
 
 /** The fields the collection offers, in column order. */
@@ -74,6 +102,8 @@ export function offeredFields(offer: ListOffer): readonly ListField[] {
         return offer.offersAmount;
       case 'column':
         return offer.hasColumns && !offer.isSimple;
+      case 'estimate':
+        return offer.offersEstimate === true;
       case 'due':
         return offer.carriesDue;
       case 'people':
@@ -86,12 +116,17 @@ export function offeredFields(offer: ListOffer): readonly ListField[] {
         return false;
     }
   });
-  return [...own, ...(offer.customKeys ?? []).map((key): ListField => `cf.${key}`)];
+  const rolled: readonly ListField[] = offer.isLevelled
+    ? [...(offer.rollupKeys ?? []).map((key): ListField => `sum.${key}`), ...(offer.carriesDue ? (['earliest', 'latest'] as const) : [])]
+    : [];
+  return [...own, ...(offer.customKeys ?? []).map((key): ListField => `cf.${key}`), ...rolled];
 }
 
 /** The groupings the collection offers: a value it does not hold is not a way to group by. */
 export function offeredGroupings(offer: ListOffer): readonly ListGrouping[] {
-  return LIST_GROUPINGS.filter((grouping) => {
+  const [, ...further] = offer.levelsAbove ?? [];
+  const above: readonly ListGrouping[] = (offer.levelsAbove ?? []).length > 0 ? ['parent', ...further.map((key): ListGrouping => `ancestor.${key}`)] : [];
+  return [...LIST_GROUPINGS.filter((grouping) => {
     switch (grouping) {
       case 'none':
         return true;
@@ -107,8 +142,25 @@ export function offeredGroupings(offer: ListOffer): readonly ListGrouping[] {
         return offer.carriesPeople;
       case 'due':
         return offer.carriesDue;
+      case 'goals':
+        return offer.offersGoals === true;
+      default:
+        return false;
     }
-  });
+  }), ...above];
+}
+
+/**
+ * A grouping a view or a kept arrangement names, as this list offers it: `ancestor.<level>` where
+ * that level is the shown level's parent groups by *Parent*, which the list offers in its place
+ * (#s6: Scrum's *Backlog by epic* over stories whose parents are the epics). Undefined where the
+ * list does not offer it.
+ */
+export function offeredGrouping(offer: ListOffer, asked: unknown): ListGrouping | undefined {
+  if (typeof asked !== 'string') return undefined;
+  const parentLevel = offer.levelsAbove?.[0];
+  const named = parentLevel !== undefined && asked === `ancestor.${parentLevel}` ? 'parent' : asked;
+  return offeredGroupings(offer).includes(named as ListGrouping) ? (named as ListGrouping) : undefined;
 }
 
 /**
@@ -169,11 +221,10 @@ export function openingArrangement(options: {
   if (typeof kept !== 'object' || kept === null) return fallback;
   const read = kept as Partial<Record<keyof ListArrangement, unknown>>;
   const offeredF = offeredFields(options.offer);
-  const offeredG = offeredGroupings(options.offer);
   const fields = Array.isArray(read.fields)
     ? offeredF.filter((field) => (read.fields as unknown[]).includes(field))
     : fallback.fields;
-  const grouping = offeredG.includes(read.grouping as ListGrouping) ? (read.grouping as ListGrouping) : fallback.grouping;
+  const grouping = offeredGrouping(options.offer, read.grouping) ?? fallback.grouping;
   const done = DONE_PLACEMENTS.includes(read.done as DonePlacement) ? (read.done as DonePlacement) : fallback.done;
   return { fields, grouping, done };
 }
@@ -195,7 +246,44 @@ export function rememberArrangement(
 /** A field toggled on or off, the columns kept in their one order. */
 export function toggleField(fields: readonly ListField[], field: ListField): readonly ListField[] {
   const next = fields.includes(field) ? fields.filter((each) => each !== field) : [...fields, field];
-  return [...LIST_FIELDS.filter((each) => next.includes(each)), ...next.filter((each) => each.startsWith('cf.'))];
+  return [
+    ...LIST_FIELDS.filter((each) => next.includes(each)),
+    ...next.filter((each) => each.startsWith('cf.')),
+    ...next.filter((each) => each.startsWith('sum.')),
+    ...(['earliest', 'latest'] as const).filter((each) => next.includes(each)),
+  ];
+}
+
+/** One figure the list's read asks of what lies below each entry (`rollup`). */
+export interface RollupAsked {
+  readonly function: 'SUM' | 'MIN' | 'MAX';
+  readonly field: string;
+}
+
+/** The server answers at most four figures a read. */
+const ROLLUPS_PER_READ = 4;
+
+/** A figure as the answer keys it: `SUM:custom_fields.points`. */
+export const rollupName = (rollup: RollupAsked): string => `${rollup.function}:${rollup.field}`;
+
+/**
+ * The figures a list's read asks: each rolled-up column's, and - grouped by the parent or a level
+ * above - the head's sum of each number shown and the span of the due dates shown (#s6 a), in the
+ * order the columns stand, at most four. `numbers` are the keys that can be added up.
+ */
+export function rollupsAsked(fields: readonly ListField[], grouping: ListGrouping, numbers: readonly string[]): readonly RollupAsked[] {
+  const headed = isParentGrouping(grouping);
+  const asked: RollupAsked[] = [];
+  const ask = (rollup: RollupAsked) => {
+    if (!asked.some((each) => rollupName(each) === rollupName(rollup))) asked.push(rollup);
+  };
+  for (const field of fields) {
+    const key = field.startsWith('sum.') ? field.slice(4) : headed && field.startsWith('cf.') ? field.slice(3) : undefined;
+    if (key !== undefined && numbers.includes(key)) ask({ function: 'SUM', field: `custom_fields.${key}` });
+    if (field === 'earliest' || (headed && field === 'due')) ask({ function: 'MIN', field: 'due_at' });
+    if (field === 'latest' || (headed && field === 'due')) ask({ function: 'MAX', field: 'due_at' });
+  }
+  return asked.slice(0, ROLLUPS_PER_READ);
 }
 
 /** One group of a list: its key (null for the entries without the value), and what it holds. */

@@ -30,3 +30,10 @@ export const inside: Story = {
     'Here the opposite is right: the button carries `aria-busy` and its own name, so the spinner says nothing. Two announcements of one fact is noise, which is why there is no default.',
   args: { mode: 'inside' },
 };
+
+export const inTrack: Story = {
+  name: 'In a grid or a column',
+  about:
+    'A spinner standing in a grid track or a flex column keeps its own size and turns in place at the start of the line; stretched to the column, the turning box would sweep across it.',
+  args: { mode: 'track' },
+};

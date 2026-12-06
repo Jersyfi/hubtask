@@ -46,15 +46,16 @@ export function homeModuleOf(routeName: string | null | undefined, homes: readon
 
 /**
  * Whether the first visit's mark stands for `module` now: never seen by this person, the account
- * known, and nothing else leading them - the starter and the base tour come first (§3.1).
+ * known, and nothing else leading them: not while the starter or the base tour is open (§3.1). A
+ * base tour never taken does not hold the mark back.
  */
 export function marksFirstVisit(
   module: string | undefined,
   account: { readonly products_seen?: readonly string[] } | undefined,
-  busy: { readonly baseTourOpen: boolean; readonly baseTourMayStart: boolean; readonly baseTourTaken: boolean },
+  busy: { readonly baseTourOpen: boolean; readonly baseTourMayStart: boolean },
 ): boolean {
   if (!module || !account) return false;
-  if (busy.baseTourOpen || !busy.baseTourMayStart || !busy.baseTourTaken) return false;
+  if (busy.baseTourOpen || !busy.baseTourMayStart) return false;
   return !(account.products_seen ?? []).includes(module);
 }
 

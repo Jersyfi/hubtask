@@ -16,6 +16,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/event"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/identity"
+	knowledge "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	work "github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -284,6 +285,22 @@ func (s *labelsStore) Insert(_ context.Context, label work.Label) error {
 	return nil
 }
 
+// notesStore keeps the pages and versions written, in memory.
+type notesStore struct {
+	pages    []knowledge.Page
+	versions []knowledge.Version
+}
+
+func (s *notesStore) Insert(_ context.Context, page knowledge.Page) error {
+	s.pages = append(s.pages, page)
+	return nil
+}
+
+func (s *notesStore) InsertVersion(_ context.Context, version knowledge.Version) error {
+	s.versions = append(s.versions, version)
+	return nil
+}
+
 type eventsStore struct{ appended []event.Envelope }
 
 func (s *eventsStore) Append(_ context.Context, envelope event.Envelope) error {
@@ -344,6 +361,7 @@ type provisionFixture struct {
 	containers *containersStore
 	buckets    *bucketsStore
 	labels     *labelsStore
+	notes      *notesStore
 	structure  *structureFake
 	events     *eventsStore
 	changes    *changesStore
@@ -377,14 +395,14 @@ func newProvisionFixture() *provisionFixture {
 	f := &provisionFixture{
 		tenants: &tenantsStore{}, journal: &journalStore{}, accounts: &accountsStore{},
 		redemption: &redemptionStore{}, grants: &grantsStore{}, containers: &containersStore{},
-		buckets: &bucketsStore{}, labels: &labelsStore{}, events: &eventsStore{},
+		buckets: &bucketsStore{}, labels: &labelsStore{}, notes: &notesStore{}, events: &eventsStore{},
 		changes: &changesStore{}, audit: &auditSink{}, renderer: &renderer{}, work: &unitOfWork{},
 		hosts: &hostsStore{}, jobs: &jobsFake{}, structure: &structureFake{},
 	}
 	f.handler = ProvisionTenant{
 		Tenants: f.tenants, Journal: f.journal, Accounts: f.accounts,
 		Redemption: f.redemption, Grants: f.grants, Containers: f.containers,
-		Buckets: f.buckets, Labels: f.labels, Structure: f.structure, Events: f.events, Changes: f.changes,
+		Buckets: f.buckets, Labels: f.labels, Notes: f.notes, Structure: f.structure, Events: f.events, Changes: f.changes,
 		Audit: f.audit, Renderer: f.renderer, UnitOfWork: f.work,
 		Clock: clock.Fixed(now), IDs: &sequentialIDs{}, HLC: &hlcSource{},
 		Entropy: clock.FixedEntropy{}, Tenancy: env.TenancyMulti, Text: text.Composing{},
@@ -555,18 +573,67 @@ func TestProvisioningCreatesTheWholeSection5Table(t *testing.T) {
 
 	// Every seeded row announced itself: an event and a change entry each, so a synchronising
 	// client's first pull sees the same workspace the API answers.
-	if len(f.events.appended) != 6 || len(f.changes.recorded) != 6 {
-		t.Errorf("%d events, %d changes, want 6 each", len(f.events.appended), len(f.changes.recorded))
+	// The note tells its change and no event, as any written note does.
+	if len(f.events.appended) != 6 || len(f.changes.recorded) != 7 {
+		t.Errorf("%d events, %d changes, want 6 and 7", len(f.events.appended), len(f.changes.recorded))
 	}
 
-	// The evidence: the new tenant's own trail, and the instance journal.
-	if len(f.audit.entries) != 1 || f.audit.entries[0].Action != TenantProvisionedAction ||
-		f.audit.entries[0].TenantID != tenant.ID {
+	// The evidence: the new tenant's own trail, the note's entry beside the provisioning's, and the
+	// instance journal.
+	if len(f.audit.entries) != 2 || f.audit.entries[1].Action != TenantProvisionedAction ||
+		f.audit.entries[1].TenantID != tenant.ID {
 		t.Errorf("audit %+v", f.audit.entries)
 	}
 	if len(f.journal.entries) != 1 || f.journal.entries[0].Action != journalProvisioned ||
 		f.journal.entries[0].TenantSlug != "acme" || f.journal.entries[0].ActorLabel != "Root Operator" {
 		t.Errorf("journal %+v", f.journal.entries)
+	}
+}
+
+// UC-WRK-50 check 1: a new workspace holds one note in its hub, written in the workspace's language
+// by its owner, with its first version, its change entry and its trail entry, as any written note.
+func TestTheNewWorkspaceHoldsOneNote(t *testing.T) {
+	f := newProvisionFixture()
+
+	provisioned, err := f.handler.Execute(t.Context(), operator(), provisionCommand())
+	if err != nil {
+		t.Fatalf("provisioning: %v", err)
+	}
+
+	if len(f.notes.pages) != 1 {
+		t.Fatalf("%d notes, want one", len(f.notes.pages))
+	}
+	note := f.notes.pages[0]
+	owner := f.accounts.inserted[0]
+	if note.HubID != provisioned.DefaultHubID || !note.ParentID.IsZero() || note.TenantID != provisioned.Tenant.ID {
+		t.Errorf("the note stands in hub %v under %v, want the seeded hub at its top", note.HubID, note.ParentID)
+	}
+	if note.Title != "rendered app.notes.seed_title" || note.Body != "rendered app.notes.seed_body" {
+		t.Errorf("the note reads %q / %q, want the rendered seed", note.Title, note.Body)
+	}
+	if note.CreatedBy != owner.ID || note.Version != 1 || note.OrderKey == "" {
+		t.Errorf("the note %+v, want the owner's first version with a place", note)
+	}
+	if len(f.notes.versions) != 1 || f.notes.versions[0].PageID != note.ID || f.notes.versions[0].Seq != 1 {
+		t.Errorf("versions %+v, want the note's first", f.notes.versions)
+	}
+	var changed bool
+	for _, change := range f.changes.recorded {
+		if change.Entity == knowledge.DocumentKind && change.EntityID == note.ID && change.ContainerID == note.HubID {
+			changed = true
+		}
+	}
+	if !changed {
+		t.Error("the note was not told to the hub's devices")
+	}
+	var trailed bool
+	for _, entry := range f.audit.entries {
+		if entry.Action == "page.created" && entry.TargetID == note.ID && entry.TenantID == provisioned.Tenant.ID {
+			trailed = true
+		}
+	}
+	if !trailed {
+		t.Errorf("no page.created for the note in %+v", f.audit.entries)
 	}
 }
 
@@ -613,8 +680,8 @@ func TestTheExampleCollectionStartsWithColumnsOnlyWhereItsBoardOpensFirst(t *tes
 			if tc.boardFirst && (f.buckets.inserted[1].WipLimit == nil || *f.buckets.inserted[1].WipLimit != work.StartingWipLimit) {
 				t.Errorf("the work in progress is limited to %v, want %d", f.buckets.inserted[1].WipLimit, work.StartingWipLimit)
 			}
-			if want := 6 + len(tc.columns); len(f.events.appended) != want || len(f.changes.recorded) != want {
-				t.Errorf("%d events, %d changes, want %d each", len(f.events.appended), len(f.changes.recorded), want)
+			if want := 6 + len(tc.columns); len(f.events.appended) != want || len(f.changes.recorded) != want+1 {
+				t.Errorf("%d events, %d changes, want %d and one more for the note", len(f.events.appended), len(f.changes.recorded), want)
 			}
 		})
 	}
@@ -622,16 +689,16 @@ func TestTheExampleCollectionStartsWithColumnsOnlyWhereItsBoardOpensFirst(t *tes
 
 func TestTheSeededNamesSpeakTheWorkspacesLocale(t *testing.T) {
 	f := newProvisionFixture()
-	// Opened on the board, so the columns' names are rendered beside the hub's, the collection's and
-	// the labels'.
+	// Opened on the board, so the columns' names are rendered beside the hub's, the collection's,
+	// the labels' and the note's title and body.
 	f.structure.boardFirst = true
 
 	if _, err := f.handler.Execute(t.Context(), operator(), provisionCommand()); err != nil {
 		t.Fatalf("provisioning: %v", err)
 	}
 
-	if len(f.renderer.asked) != 9 {
-		t.Fatalf("%d names rendered, want 9: %v", len(f.renderer.asked), f.renderer.asked)
+	if len(f.renderer.asked) != 11 {
+		t.Fatalf("%d names rendered, want 11: %v", len(f.renderer.asked), f.renderer.asked)
 	}
 	for _, ask := range f.renderer.asked {
 		if ask[:3] != "de:" {

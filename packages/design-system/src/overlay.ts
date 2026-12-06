@@ -77,4 +77,42 @@ export interface MenuItem {
   readonly isDestructive?: boolean;
   /** Draws a divider above this item. A group of related actions, not decoration. */
   readonly hasSeparatorBefore?: boolean;
+  /**
+   * A choice rather than an act: `radio` is one of the items of that kind (the current order, a
+   * mode), `checkbox` one of several that are on or off (the labels shown, the columns). Each
+   * says `checked`, and its mark stands at the item's end: a tick for a radio, a box for a checkbox.
+   */
+  readonly kind?: 'radio' | 'checkbox';
+  /** Whether a `kind` item is chosen now. `aria-checked`, never only a colour. */
+  readonly checked?: boolean;
 }
+
+/** The role of an item, by its kind: a plain act, or a choice a reader hears as checked or not. */
+export function menuItemRole(item: MenuItem): 'menuitem' | 'menuitemradio' | 'menuitemcheckbox' {
+  return item.kind === 'radio' ? 'menuitemradio' : item.kind === 'checkbox' ? 'menuitemcheckbox' : 'menuitem';
+}
+
+/** A run of a menu's items: consecutive radio items are a group where the menu holds other items too. */
+export interface MenuRun {
+  readonly items: { readonly item: MenuItem; readonly index: number }[];
+  isGroup: boolean;
+}
+
+/**
+ * The items in runs (APG menu): a set of radio items among plain ones is a group of its own, one
+ * chosen within it, not within the whole menu. A separator before a radio item starts a new set.
+ */
+export function menuRuns(items: readonly MenuItem[]): MenuRun[] {
+  const out: MenuRun[] = [];
+  items.forEach((item, index) => {
+    const isRadio = item.kind === 'radio';
+    const last = out.at(-1);
+    if (last && last.isGroup === isRadio && !(isRadio && item.hasSeparatorBefore)) last.items.push({ item, index });
+    else out.push({ items: [{ item, index }], isGroup: isRadio });
+  });
+  if (out.length === 1) out[0]!.isGroup = false;
+  return out;
+}
+
+/** Every row of a menu, whatever its kind: what the arrows walk. */
+export const MENU_ROWS = '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]';

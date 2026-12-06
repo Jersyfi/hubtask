@@ -589,6 +589,17 @@ func TestAScheduledPostsLiveDocumentIsItsWritersAlone(t *testing.T) {
 	}
 }
 
+// A post's live document asks Posts at the post's hub on the realtime door, as the post's
+// operations do, so its words do not stay open through it where Posts is off.
+func TestAPostsLiveDocumentAsksPosts(t *testing.T) {
+	f := newPostFixture()
+	id := f.post(t, usecase.Input{})
+	place, err := (Locator{Space: f.space}).Locate(context.Background(), actorOf(writer), id)
+	if err != nil || place.Product != module.Posts || place.HubID != hub {
+		t.Fatalf("the post's live document sits at %q of %v (%v), want POSTS at its hub", place.Product, place.HubID, err)
+	}
+}
+
 // B-5: a person follows a hub's posts or stops, for themselves alone - an agent or a service
 // account is refused, and nobody without READ on the hub follows it. A post that asks for it tells
 // its hub's followers within its audience, never beyond it (UC-DOC-17 check 5).
@@ -629,8 +640,9 @@ func TestTheHubsFollowersWithinTheAudienceAreTold(t *testing.T) {
 	}
 }
 
-// Every post use case is switched by the posts' module, not the pages': the module gate refuses
-// it with module.off where posts are off, through every door (UC-INS-21 check 5).
+// Every post use case is switched by the posts' module, while a note is switched by none: the
+// module gate refuses it with module.off where posts are off, through every door (UC-INS-21
+// check 5).
 func TestEveryPostUseCaseIsSwitchedByThePostsModule(t *testing.T) {
 	for _, d := range []usecase.Descriptor{
 		ListHubPosts{}.Descriptor(), ListUnreadPosts{}.Descriptor(), CreatePost{}.Descriptor(),
@@ -644,7 +656,26 @@ func TestEveryPostUseCaseIsSwitchedByThePostsModule(t *testing.T) {
 			t.Errorf("%s is switched by %q, want POSTS", d.Name, d.Module)
 		}
 	}
-	if d := (ReadPage{}).Descriptor(); d.Module != module.Knowledge {
-		t.Errorf("ReadPage is switched by %q, want KNOWLEDGE", d.Module)
+	if d := (ReadPage{}).Descriptor(); d.Module != "" {
+		t.Errorf("ReadPage is switched by %q, want none: notes are the base", d.Module)
+	}
+}
+
+// A post needs nothing but the base's notes (application.md §3.4): Posts needs no other product,
+// and the page a post is written in is read and written through the note operations, which no
+// product switches and whose words no option holds.
+func TestAPostIsWrittenThroughTheBaseNotes(t *testing.T) {
+	if needs := module.Posts.Needs(); len(needs) != 0 {
+		t.Errorf("Posts needs %v, want nothing but the base", needs)
+	}
+	for _, d := range []usecase.Descriptor{(ReadPage{}).Descriptor(), (UpdatePage{}).Descriptor()} {
+		if d.Module != "" || d.Option != (module.OptionRef{}) {
+			t.Errorf("%s is switched by %q %v, want neither: notes are the base", d.Name, d.Module, d.Option)
+		}
+		for _, field := range d.Input {
+			if (field.Name == "title" || field.Name == "body") && field.Option != (module.OptionRef{}) {
+				t.Errorf("%s.%s is held by %v, want no option", d.Name, field.Name, field.Option)
+			}
+		}
 	}
 }

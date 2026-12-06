@@ -1,6 +1,6 @@
 # ADR-0006 — A generalised WorkItem with capability profiles
 
-**Status:** accepted · **Date:** 2026-08-14
+**Status:** accepted (its fixed list of levels superseded by [ADR-0117](./ADR-0117-levels-over-three-shapes-and-products-with-options.md): levels are rows over three shapes) · **Date:** 2026-08-14
 
 **Rule lives in:** [domain-model.md](../architecture/domain-model.md) §1, §2
 

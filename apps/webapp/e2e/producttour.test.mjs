@@ -89,3 +89,40 @@ test('chromium: an account that has seen the product meets no mark on its home',
   assert.deepEqual(written, []);
   assert.deepEqual(failures, []);
 });
+
+// The base tour never taken holds no product's mark back, and Help offers the tour
+// as a first one.
+test('chromium: a newcomer who never took the base tour meets the product\'s mark, and Help says Take the tour', async (t) => {
+  const browser = await sharedChromium(t);
+  const { products_seen: _seen, ...known } = ACCOUNT;
+  const { page, failures, close } = await open(browser, { ...known, onboarding_completed_at: null });
+  t.after(close);
+  await page.goto(`${served.origin}/pages`);
+  const mark = page.getByRole('dialog').filter({ hasText: /Step \d of 3/u });
+  await mark.waitFor({ timeout: 15_000 });
+  await mark.getByRole('button', { name: 'Got it' }).click();
+  await mark.waitFor({ state: 'detached', timeout: 10_000 });
+  const help = page.getByRole('dialog', { name: 'Help and shortcuts' });
+  for (let attempt = 0; attempt < 40 && !(await help.isVisible()); attempt += 1) {
+    await page.keyboard.press('Shift+?');
+    await help.waitFor({ timeout: 250 }).catch(() => undefined);
+  }
+  assert.equal(await help.getByRole('button', { name: 'Take the tour', exact: true }).count(), 1, 'a first tour');
+  assert.equal(await help.getByRole('button', { name: 'Take the tour again' }).count(), 0);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: Help offers the tour again to an account that took it', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, failures, close } = await open(browser, ACCOUNT);
+  t.after(close);
+  await page.goto(`${served.origin}/pages`);
+  await page.locator('[data-product-tour="KNOWLEDGE"]').waitFor({ timeout: 15_000 });
+  const help = page.getByRole('dialog', { name: 'Help and shortcuts' });
+  for (let attempt = 0; attempt < 40 && !(await help.isVisible()); attempt += 1) {
+    await page.keyboard.press('Shift+?');
+    await help.waitFor({ timeout: 250 }).catch(() => undefined);
+  }
+  assert.equal(await help.getByRole('button', { name: 'Take the tour again' }).count(), 1);
+  assert.deepEqual(failures, []);
+});

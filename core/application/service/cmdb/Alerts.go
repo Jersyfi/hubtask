@@ -79,6 +79,10 @@ func (s Connectors) DeliverAlerts(ctx context.Context, d AlertDelivery, parse Al
 	if err != nil {
 		return AlertReceipt{}, err
 	}
+	// No gated call carries a delivery, so Assets and Discovery are asked here (application §6).
+	if err := s.pushedDiscoveryAt(ctx, actor, c); err != nil {
+		return AlertReceipt{}, err
+	}
 	scope := appshared.ActorContext{TenantID: d.TenantID}.PersistenceScope()
 	now := s.Inventory.Clock.Now()
 	signals, err := parse(c.Kind, d.Body)

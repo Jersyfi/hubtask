@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-06, P-08, P-11, P-13]
 state: partial
 tasks: [B-09, F2-11, F2-12, F9-07, F10-11]
-checked_by: [test/integration/structure_test.go, core/domain/model/work/Bucket_test.go, apps/webapp/e2e/board.test.mjs, apps/webapp/e2e/container.test.mjs, apps/webapp/e2e/entrybyrole.test.mjs, apps/webapp/e2e/boardlevels.test.mjs, apps/webapp/src/lib/entries/boardlevel.test.ts, apps/webapp/e2e/entryhead.test.mjs, apps/webapp/e2e/viewpanel.test.mjs, apps/webapp/src/lib/workspace/unusedColumns.test.ts, core/application/service/work/SwitchBoard_test.go, core/application/service/work/WorkflowsOffBoard_test.go, apps/webapp/src/lib/entries/statechip.test.ts]
+checked_by: [test/integration/structure_test.go, core/domain/model/work/Bucket_test.go, apps/webapp/e2e/board.test.mjs, apps/webapp/e2e/container.test.mjs, apps/webapp/e2e/entrybyrole.test.mjs, apps/webapp/e2e/boardlevels.test.mjs, apps/webapp/src/lib/entries/boardlevel.test.ts, apps/webapp/e2e/entryhead.test.mjs, apps/webapp/e2e/viewpanel.test.mjs, apps/webapp/src/lib/workspace/unusedColumns.test.ts, core/application/service/work/SwitchBoard_test.go, core/application/service/work/WorkflowsOffBoard_test.go, apps/webapp/src/lib/entries/statechip.test.ts, apps/webapp/e2e/freeviews.test.mjs, core/application/service/work/AddColumns_test.go, core/application/service/work/StateModes_test.go, core/application/service/work/Boards_test.go]
 ---
 
 # Run a collection as a board
@@ -58,24 +58,30 @@ column at a time.
     and the phone sheet: one round mark in the same place on every level - one press completes, an
     arrow where the next step of a workflow does not complete the entry -, alone without columns,
     followed by the column chip on a board without a workflow and by the status chip where a
-    workflow runs (owner's decision of 2026-11-22). A person who may change the collection's shape
-    shows a list as a board and a board without a workflow as a list again from the collection's
-    ⋯ menu, after a preview: a board starts with an open and a done column, completed cards in the
-    done one; back to a list the columns go and every entry keeps its completion. Neither is
-    offered while a workflow runs for the tasks (owner's decision of 2026-11-12).
+    workflow runs (owner's decision of 2026-11-22). A board beside a list is a view added from the
+    view bar's ＋ ([UC-WRK-50](./UC-WRK-50-start-with-lists-and-notes-and-add-the-products-we-need.md)
+    check 2): it makes no columns and opens grouped by *Open / Done*. A person who may change the
+    collection's shape gives the list columns with *Give this list columns*, after a preview: an
+    open and a done column, completed cards in the done one; the list and every view stay. Columns
+    are not given while a workflow runs for the board's level (levels concept release,
+    2026-11-26).
 12. A board may be drawn in lanes by a second field - a person, a label's or a custom field's
     value -, each lane a row of the same columns with its count, the cards without a value in the
     last lane; the lanes are saved with the view as `grouping.lanes_by`, held to the grouping's
     rule (E-21).
-13. A collection that has columns but offers no board says so in its settings with the number of
-    columns and offers *Remove columns*; the confirmation says how many columns go, that every
-    entry keeps whether it is done, and that it cannot be undone; after confirming the collection
-    has no columns and no entry changed its completion (owner's decision of 2026-11-22).
+13. A collection that has columns offers *Remove columns* in the board's panel and in
+    *Customise*, while no workflow runs for the board's level; the confirmation says how many
+    columns go, that every entry keeps whether it is done, and that it cannot be undone; after
+    confirming the collection has no columns, no entry changed its completion, and the list and
+    every view stay (levels concept release, 2026-11-26).
 
 ## Where it ends
 
-* The board shows tasks only; work packages and activities live under their task
-  ([domain model §2](../../architecture/domain-model.md), capability `BUCKET`).
+* The columns hold the entries of one level of the collection's ladder, the board's level
+  ([UC-WRK-47](./UC-WRK-47-break-our-work-down-in-our-own-levels.md) check 13); the other levels
+  live under their parent ([domain model §2](../../architecture/domain-model.md), capability
+  `BUCKET`). A board of another level, grouped by a field instead of columns, is a view
+  ([UC-WRK-49](./UC-WRK-49-see-our-work-by-level-and-by-parent.md)).
 * A limit is advice, not a lock — by design (`core/domain/model/work/Bucket.go`).
 * Column and completion are one fact on a board without a workflow: taking a card out of the done
   column reopens it, and the server couples them through every door

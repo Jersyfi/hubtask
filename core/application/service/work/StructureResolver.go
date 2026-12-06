@@ -7,11 +7,13 @@ import (
 	"context"
 
 	metarepo "github.com/Jersyfi/hubtask/core/application/repository/meta"
+	settingrepo "github.com/Jersyfi/hubtask/core/application/repository/setting"
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
+	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/persistence"
 )
 
@@ -28,6 +30,11 @@ type StructureResolver struct {
 	// Installation reads the installation's presets: offered to everyone, and its default's hold
 	// on every workspace. A build without it has neither.
 	Installation repository.InstallationPresets
+	// Levels reads the workspace's levels a ladder is judged and read against, and Settings the
+	// installation's bound on a ladder's length (structure.max_ladder). A build without Levels
+	// judges against the system levels alone.
+	Levels   repository.Levels
+	Settings settingrepo.Settings
 }
 
 // Wired reports whether the resolver has what it needs. A handler built without one - in a test
@@ -45,6 +52,14 @@ type layerReading struct {
 	workspace *domain.WorkspaceStructure
 	version   int
 	hubs      map[shared.ID]domain.Container
+	// planned are levels not yet made that a preview reads as made.
+	planned []PlannedLevel
+}
+
+// PlannedLevel is a level a preview takes as made, at the position its create would take.
+type PlannedLevel struct {
+	Level    domain.LevelDefinition
+	Position int
 }
 
 // within starts a reading inside the caller's transaction. A shared or exclusive hold takes the
@@ -69,9 +84,48 @@ func (s *layerReading) Bound(ctx context.Context) (domain.StructureBound, error)
 				bound = bound.WithInstallation(standing.Hold())
 			}
 		}
+		if bound, err = s.withLevels(ctx, bound); err != nil {
+			return domain.StructureBound{}, err
+		}
 		s.bound = &bound
 	}
 	return *s.bound, nil
+}
+
+// withLevels gives the bound the workspace's rank order and the bound on a ladder's length.
+func (s *layerReading) withLevels(ctx context.Context, bound domain.StructureBound) (domain.StructureBound, error) {
+	if s.resolver.Levels == nil {
+		return bound, nil
+	}
+	levels, err := s.resolver.Levels.List(ctx)
+	if err != nil {
+		return domain.StructureBound{}, err
+	}
+	maxLadder := domain.MaxLadderLevels
+	if s.resolver.Settings != nil {
+		instance, plan, err := s.resolver.Settings.Above(ctx, string(domain.MaxLadderKey))
+		if err != nil {
+			return domain.StructureBound{}, err
+		}
+		maxLadder = domain.MaxLadder(instance, plan)
+	}
+	rank := domain.NewRankOrder(levels)
+	if len(s.planned) > 0 {
+		maxLevels := domain.MaxWorkspaceLevels
+		if s.resolver.Settings != nil {
+			instance, plan, err := s.resolver.Settings.Above(ctx, string(domain.MaxLevelsKey))
+			if err != nil {
+				return domain.StructureBound{}, err
+			}
+			maxLevels = domain.MaxLevels(instance, plan)
+		}
+		for _, planned := range s.planned {
+			if rank, err = rank.Planned(planned.Level, planned.Position, maxLevels, service.OrderKeyBetween); err != nil {
+				return domain.StructureBound{}, err
+			}
+		}
+	}
+	return bound.WithLevels(rank, maxLadder), nil
 }
 
 // Workspace answers the workspace's layer and the tenant row's version.

@@ -1,6 +1,6 @@
 apiVersion: v2
 name: hubtask
-description: Task management with five levels, multi-tenant, offline-capable
+description: The work suite that starts as a list and a note, multi-tenant, offline-capable
 type: application
 # version = the chart version, appVersion = the application version; both are set in the
 # release from the git tag (docs/architecture/versioning-release.md).

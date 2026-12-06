@@ -54,8 +54,8 @@ type Reader interface {
 	) ([]bool, error)
 }
 
-// PageReader is the knowledge module's answer to whether a reader reads one of some pages - a
-// page's readers are decided by its hub, its restrictions and its shares, which only that module
+// PageReader is the Knowledge context's answer to whether a reader reads one of some pages - a
+// page's readers are decided by its hub, its restrictions and its shares, which only that context
 // knows.
 type PageReader interface {
 	ReadsAny(ctx context.Context, actor appshared.ActorContext, pageIDs []shared.ID) (bool, error)

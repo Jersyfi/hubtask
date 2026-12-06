@@ -174,8 +174,16 @@ class Client:
         return self._call("PATCH", "/releases/{releaseId}", {"releaseId": release_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
     def delete_release(self, release_id: str) -> None:
-        """Delete a planned release"""
+        """Put a planned release in the trash"""
         return self._call("DELETE", "/releases/{releaseId}", {"releaseId": release_id}, None, {}, None, "none", None, "void")
+
+    def list_release_history(self, release_id: str, *, query: dict[str, Any] | None = None) -> "ObjectHistoryPage":
+        """A release's history"""
+        return self._call("GET", "/releases/{releaseId}/history", {"releaseId": release_id}, query, {}, None, "none", None, "json")
+
+    def restore_release(self, release_id: str) -> "Release":
+        """Bring a release back from the trash"""
+        return self._call("POST", "/releases/{releaseId}:restore", {"releaseId": release_id}, None, {}, None, "none", None, "json")
 
     def publish_release(self, release_id: str, body: dict[str, Any]) -> "Release":
         """Release it"""
@@ -218,8 +226,16 @@ class Client:
         return self._call("PATCH", "/sprints/{sprintId}", {"sprintId": sprint_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
     def delete_sprint(self, sprint_id: str) -> None:
-        """Delete a planned sprint"""
+        """Put a planned sprint in the trash"""
         return self._call("DELETE", "/sprints/{sprintId}", {"sprintId": sprint_id}, None, {}, None, "none", None, "void")
+
+    def list_sprint_history(self, sprint_id: str, *, query: dict[str, Any] | None = None) -> "ObjectHistoryPage":
+        """A sprint's history"""
+        return self._call("GET", "/sprints/{sprintId}/history", {"sprintId": sprint_id}, query, {}, None, "none", None, "json")
+
+    def restore_sprint(self, sprint_id: str) -> "Sprint":
+        """Bring a sprint back from the trash"""
+        return self._call("POST", "/sprints/{sprintId}:restore", {"sprintId": sprint_id}, None, {}, None, "none", None, "json")
 
     def start_sprint(self, sprint_id: str) -> "Sprint":
         """Start a sprint"""
@@ -278,8 +294,20 @@ class Client:
         return self._call("PUT", "/goals/{goalId}", {"goalId": goal_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
     def delete_goal(self, goal_id: str, *, if_match: str | None = None) -> None:
-        """Delete a goal"""
+        """Put a goal in the trash"""
         return self._call("DELETE", "/goals/{goalId}", {"goalId": goal_id}, None, {"If-Match": if_match}, None, "none", None, "void")
+
+    def list_goal_history(self, goal_id: str, *, query: dict[str, Any] | None = None) -> "ObjectHistoryPage":
+        """A goal's history"""
+        return self._call("GET", "/goals/{goalId}/history", {"goalId": goal_id}, query, {}, None, "none", None, "json")
+
+    def restore_goal(self, goal_id: str) -> "Goal":
+        """Bring a goal back from the trash"""
+        return self._call("POST", "/goals/{goalId}:restore", {"goalId": goal_id}, None, {}, None, "none", None, "json")
+
+    def copy_goal(self, goal_id: str, body: dict[str, Any], *, idempotency_key: str | None = None) -> "Goal":
+        """Copy a goal"""
+        return self._call("POST", "/goals/{goalId}:copy", {"goalId": goal_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
 
     def link_goal_entries(self, goal_id: str, body: dict[str, Any]) -> "Goal":
         """Link entries to a goal"""
@@ -370,8 +398,16 @@ class Client:
         return self._call("PUT", "/dashboards/{dashboardId}", {"dashboardId": dashboard_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
     def delete_dashboard(self, dashboard_id: str, *, if_match: str | None = None) -> None:
-        """Delete a dashboard"""
+        """Put a dashboard in the trash"""
         return self._call("DELETE", "/dashboards/{dashboardId}", {"dashboardId": dashboard_id}, None, {"If-Match": if_match}, None, "none", None, "void")
+
+    def list_dashboard_history(self, dashboard_id: str, *, query: dict[str, Any] | None = None) -> "ObjectHistoryPage":
+        """A dashboard's history"""
+        return self._call("GET", "/dashboards/{dashboardId}/history", {"dashboardId": dashboard_id}, query, {}, None, "none", None, "json")
+
+    def restore_dashboard(self, dashboard_id: str) -> "Dashboard":
+        """Bring a dashboard back from the trash"""
+        return self._call("POST", "/dashboards/{dashboardId}:restore", {"dashboardId": dashboard_id}, None, {}, None, "none", None, "json")
 
     def read_dashboard_figures(self, dashboard_id: str) -> "DashboardFigures":
         """A dashboard's numbers, for the caller"""
@@ -518,8 +554,16 @@ class Client:
         return self._call("PATCH", "/time-records/{recordId}", {"recordId": record_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
     def delete_time_record(self, record_id: str, *, if_match: str | None = None) -> None:
-        """Remove a record of one's own"""
+        """Put a record of one's own in the trash"""
         return self._call("DELETE", "/time-records/{recordId}", {"recordId": record_id}, None, {"If-Match": if_match}, None, "none", None, "void")
+
+    def list_time_record_history(self, record_id: str, *, query: dict[str, Any] | None = None) -> "ObjectHistoryPage":
+        """A time record's history"""
+        return self._call("GET", "/time-records/{recordId}/history", {"recordId": record_id}, query, {}, None, "none", None, "json")
+
+    def restore_time_record(self, record_id: str) -> "TimeRecord":
+        """Bring a record of one's own back from the trash"""
+        return self._call("POST", "/time-records/{recordId}:restore", {"recordId": record_id}, None, {}, None, "none", None, "json")
 
     def correct_time_record(self, record_id: str, body: dict[str, Any]) -> "TimeRecord":
         """Correct an approved record"""
@@ -861,6 +905,10 @@ class Client:
         """Reconcile a source's payload"""
         return self._call("POST", "/hubs/{hubId}/cis:reconcile", {"hubId": hub_id}, None, {}, body, "json", "application/json", "json")
 
+    def export_cis(self, hub_id: str, body: "CiExport", *, idempotency_key: str | None = None) -> bytes:
+        """A hub's objects, as a file"""
+        return self._call("POST", "/hubs/{hubId}/cis:export", {"hubId": hub_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "raw")
+
     def import_ci_file(self, hub_id: str, body: "CiFileImport") -> "CiRun":
         """Import a file of objects"""
         return self._call("POST", "/hubs/{hubId}/cis:import", {"hubId": hub_id}, None, {}, body, "json", "application/json", "json")
@@ -992,6 +1040,10 @@ class Client:
     def update_ci(self, ci_id: str, body: "ConfigurationItemUpdate", *, if_match: str | None = None) -> "ConfigurationItem":
         """Change an object by hand"""
         return self._call("PATCH", "/cis/{ciId}", {"ciId": ci_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
+
+    def copy_ci(self, ci_id: str, body: dict[str, Any], *, idempotency_key: str | None = None) -> "ConfigurationItem":
+        """Copy an object"""
+        return self._call("POST", "/cis/{ciId}:copy", {"ciId": ci_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
 
     def confirm_ci(self, ci_id: str, body: "CiConfirm") -> "ConfigurationItem":
         """Confirm an object is as recorded"""
@@ -1208,6 +1260,10 @@ class Client:
     def convert_jumble_entry(self, entry_id: str, body: "JumbleEntryConvert", *, idempotency_key: str | None = None) -> "JumbleEntry":
         """Turn an entry into work"""
         return self._call("POST", "/jumble/entries/{entryId}:convert", {"entryId": entry_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
+
+    def file_jumble_entry_as_note(self, entry_id: str, body: "JumbleEntryFile", *, idempotency_key: str | None = None) -> "JumbleEntry":
+        """File an entry as a note"""
+        return self._call("POST", "/jumble/entries/{entryId}:file-as-note", {"entryId": entry_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
 
     def suggest_from_jumble_entry(self, entry_id: str, *, idempotency_key: str | None = None) -> "JobRef":
         """Ask AI what this entry should become"""
@@ -1612,6 +1668,10 @@ class Client:
     def preview_retention_policy(self, policy_id: str) -> dict[str, Any]:
         """Determine the effect of a rule without executing it"""
         return self._call("POST", "/retention-policies/{policyId}:preview", {"policyId": policy_id}, None, {}, None, "none", None, "json")
+
+    def write_note_about_entry(self, item_id: str, body: "EntryNoteCreate", *, idempotency_key: str | None = None) -> "Page":
+        """Write a note about an entry"""
+        return self._call("POST", "/items/{itemId}:write-note", {"itemId": item_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
 
     def retain_item(self, item_id: str) -> "WorkItem":
         """Take an object out of the running retention period"""
@@ -2653,9 +2713,29 @@ class Client:
         """PATCH /tenant/structure"""
         return self._call("PATCH", "/tenant/structure", {}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
-    def preview_workspace_structure(self, body: "WorkspaceStructureChange") -> "StructurePreview":
+    def preview_workspace_structure(self, body: "WorkspaceStructurePreviewChange") -> "StructurePreview":
         """What a change of the workspace's structure would stop showing"""
         return self._call("POST", "/tenant/structure:preview", {}, None, {}, body, "json", "application/json", "json")
+
+    def list_levels(self, *, query: dict[str, Any] | None = None) -> "LevelList":
+        """The workspace's levels in rank order"""
+        return self._call("GET", "/levels", {}, query, {}, None, "none", None, "json")
+
+    def create_level(self, body: "LevelCreate") -> "Level":
+        """Add a level of the workspace's own, or of a hub's own"""
+        return self._call("POST", "/levels", {}, None, {}, body, "json", "application/json", "json")
+
+    def change_level(self, key: str, body: "LevelChange", *, if_match: str | None = None) -> "Level":
+        """Change a level"""
+        return self._call("PATCH", "/levels/{key}", {"key": key}, None, {"If-Match": if_match}, body, "json", "application/merge-patch+json", "json")
+
+    def delete_level(self, key: str) -> None:
+        """Delete a level nothing names"""
+        return self._call("DELETE", "/levels/{key}", {"key": key}, None, {}, None, "none", None, "void")
+
+    def preview_level_change(self, key: str, body: "LevelChange") -> "LevelChangePreview":
+        """What a change of rank would break, without writing"""
+        return self._call("POST", "/levels/{key}:change-preview", {"key": key}, None, {}, body, "json", "application/json", "json")
 
     def list_entry_types(self) -> "EntryTypeList":
         """The workspace's entry types"""
@@ -2737,9 +2817,29 @@ class Client:
         """Drop an entry onto a board's column"""
         return self._call("POST", "/items/{itemId}:drop", {"itemId": item_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
+    def drop_item_on_group(self, item_id: str, body: dict[str, Any], *, if_match: str | None = None, idempotency_key: str | None = None) -> "WorkItem":
+        """Drop an entry onto a group of a board"""
+        return self._call("POST", "/items/{itemId}:drop-on-group", {"itemId": item_id}, None, {"If-Match": if_match, "Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
+
     def set_item_entry_type(self, item_id: str, body: dict[str, Any], *, if_match: str | None = None) -> "WorkItem":
         """Change an entry's type"""
         return self._call("PUT", "/items/{itemId}/entry-type", {"itemId": item_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
+
+    def change_entry_level(self, item_id: str, body: dict[str, Any], *, if_match: str | None = None) -> "WorkItem":
+        """Move an entry to another level of the same shape"""
+        return self._call("PUT", "/items/{itemId}/level", {"itemId": item_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
+
+    def set_entry_part_of(self, item_id: str, body: dict[str, Any], *, if_match: str | None = None) -> "WorkItem":
+        """Give an entry a parent in another place"""
+        return self._call("PUT", "/items/{itemId}/part-of", {"itemId": item_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
+
+    def clear_entry_part_of(self, item_id: str, *, if_match: str | None = None) -> "WorkItem":
+        """Remove an entry's parent in another place"""
+        return self._call("DELETE", "/items/{itemId}/part-of", {"itemId": item_id}, None, {"If-Match": if_match}, None, "none", None, "json")
+
+    def list_entry_parts(self, item_id: str, *, query: dict[str, Any] | None = None) -> "WorkItemPage":
+        """The parts of an entry in other places, as the reader may see them"""
+        return self._call("GET", "/items/{itemId}/parts", {"itemId": item_id}, query, {}, None, "none", None, "json")
 
     def list_link_types(self) -> "LinkTypeList":
         """The workspace's link types"""
@@ -2877,6 +2977,22 @@ class Client:
         """How many people switching a module off would leave without it"""
         return self._call("GET", "/tenant/modules/{module}/reach", {"module": module}, query, {}, None, "none", None, "json")
 
+    def list_module_options(self, module: str, *, query: dict[str, Any] | None = None) -> "ModuleOptionList":
+        """The options of a product at the workspace, a hub or a collection"""
+        return self._call("GET", "/tenant/modules/{module}/options", {"module": module}, query, {}, None, "none", None, "json")
+
+    def set_module_option(self, module: str, option: str, body: "ModuleOptionSwitch", *, idempotency_key: str | None = None) -> "ModuleOptionList":
+        """Add an option of a product, leave it out, or leave it to the level above"""
+        return self._call("PUT", "/tenant/modules/{module}/options/{option}", {"module": module, "option": option}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
+
+    def preview_module_option_reach(self, module: str, option: str, *, query: dict[str, Any] | None = None) -> "ModuleReach":
+        """What leaving an option out would hide"""
+        return self._call("GET", "/tenant/modules/{module}/options/{option}/reach", {"module": module, "option": option}, query, {}, None, "none", None, "json")
+
+    def set_module_standard_set(self, module: str, body: "ModuleStandardSet") -> "ModuleOptionList":
+        """Save which options a hub gets when it adds a product"""
+        return self._call("PUT", "/tenant/modules/{module}/standard-set", {"module": module}, None, {}, body, "json", "application/json", "json")
+
     def list_presets(self) -> dict[str, Any]:
         """The presets a hub or collection can start from"""
         return self._call("GET", "/presets", {}, None, {}, None, "none", None, "json")
@@ -2941,7 +3057,7 @@ class Client:
         """PATCH /containers/{containerId}/structure"""
         return self._call("PATCH", "/containers/{containerId}/structure", {"containerId": container_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
-    def preview_container_structure(self, container_id: str, body: "StructureChange") -> "StructurePreview":
+    def preview_container_structure(self, container_id: str, body: "StructurePreviewChange") -> "StructurePreview":
         """POST /containers/{containerId}/structure:preview"""
         return self._call("POST", "/containers/{containerId}/structure:preview", {"containerId": container_id}, None, {}, body, "json", "application/json", "json")
 
@@ -3032,6 +3148,14 @@ class Client:
     def switch_board(self, container_id: str, body: dict[str, Any]) -> "BoardSwitch":
         """Show a collection's tasks as a board, or as a list again"""
         return self._call("POST", "/containers/{containerId}/board:switch", {"containerId": container_id}, None, {}, body, "json", "application/json", "json")
+
+    def add_columns(self, container_id: str, *, idempotency_key: str | None = None) -> "Container":
+        """Give a list columns"""
+        return self._call("POST", "/containers/{containerId}/columns:add", {"containerId": container_id}, None, {"Idempotency-Key": idempotency_key}, None, "none", None, "json")
+
+    def remove_columns(self, container_id: str, *, idempotency_key: str | None = None) -> "Container":
+        """Take a list's columns off"""
+        return self._call("POST", "/containers/{containerId}/columns:remove", {"containerId": container_id}, None, {"Idempotency-Key": idempotency_key}, None, "none", None, "json")
 
     def make_board_workflow(self, container_id: str, body: dict[str, Any]) -> "BoardWorkflow":
         """Make a workflow from a board's columns"""
@@ -3425,6 +3549,18 @@ class Client:
         """Move a page"""
         return self._call("POST", "/pages/{pageId}:move", {"pageId": page_id}, None, {"If-Match": if_match}, body, "json", "application/json", "json")
 
+    def make_entry_from_note(self, page_id: str, body: "NoteEntryCreate", *, idempotency_key: str | None = None) -> "WorkItem":
+        """Make an entry from a note"""
+        return self._call("POST", "/pages/{pageId}:make-entry", {"pageId": page_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
+
+    def move_page_to_hub(self, page_id: str, body: "PageMoveToHub", *, idempotency_key: str | None = None, if_match: str | None = None) -> "Page":
+        """Move a page to another hub"""
+        return self._call("POST", "/pages/{pageId}:move-to-hub", {"pageId": page_id}, None, {"Idempotency-Key": idempotency_key, "If-Match": if_match}, body, "json", "application/json", "json")
+
+    def preview_page_move_to_hub(self, page_id: str, body: "PageMoveToHub") -> "ContainerMovePreview":
+        """Preview a page's move to another hub"""
+        return self._call("POST", "/pages/{pageId}:move-to-hub-preview", {"pageId": page_id}, None, {}, body, "json", "application/json", "json")
+
     def copy_page(self, page_id: str, body: dict[str, Any]) -> "Page":
         """Copy a page"""
         return self._call("POST", "/pages/{pageId}:copy", {"pageId": page_id}, None, {}, body, "json", "application/json", "json")
@@ -3492,6 +3628,10 @@ class Client:
     def set_post_settings(self, page_id: str, body: "PostSettings") -> "Post":
         """Schedule, feature or narrow a post"""
         return self._call("PUT", "/posts/{pageId}", {"pageId": page_id}, None, {}, body, "json", "application/json", "json")
+
+    def list_post_history(self, page_id: str, *, query: dict[str, Any] | None = None) -> "ObjectHistoryPage":
+        """A post's settings history"""
+        return self._call("GET", "/posts/{pageId}/history", {"pageId": page_id}, query, {}, None, "none", None, "json")
 
     def publish_post(self, page_id: str) -> "Post":
         """Publish a post now"""
@@ -3716,6 +3856,18 @@ class Client:
     def restore_whiteboard(self, whiteboard_id: str) -> "Whiteboard":
         """Bring a whiteboard back from the trash"""
         return self._call("POST", "/whiteboards/{whiteboardId}:restore", {"whiteboardId": whiteboard_id}, None, {}, None, "none", None, "json")
+
+    def move_whiteboard_to_hub(self, whiteboard_id: str, body: "WhiteboardMoveToHub", *, idempotency_key: str | None = None, if_match: str | None = None) -> "Whiteboard":
+        """Move a whiteboard to another hub"""
+        return self._call("POST", "/whiteboards/{whiteboardId}:move-to-hub", {"whiteboardId": whiteboard_id}, None, {"Idempotency-Key": idempotency_key, "If-Match": if_match}, body, "json", "application/json", "json")
+
+    def preview_whiteboard_move_to_hub(self, whiteboard_id: str, body: "WhiteboardMoveToHub") -> "ContainerMovePreview":
+        """Preview a whiteboard's move to another hub"""
+        return self._call("POST", "/whiteboards/{whiteboardId}:move-to-hub-preview", {"whiteboardId": whiteboard_id}, None, {}, body, "json", "application/json", "json")
+
+    def copy_whiteboard(self, whiteboard_id: str, body: dict[str, Any], *, idempotency_key: str | None = None) -> "WhiteboardRead":
+        """Copy a whiteboard"""
+        return self._call("POST", "/whiteboards/{whiteboardId}:copy", {"whiteboardId": whiteboard_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
 
     def export_whiteboard(self, whiteboard_id: str, body: "WhiteboardExportRequest") -> "WhiteboardExport":
         """Export a whiteboard"""
