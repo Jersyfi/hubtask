@@ -40,83 +40,65 @@ export function isOwed(offer: Offer, back: Element | undefined): boolean {
   return !back || !readAlike(offer.text, back.text ?? '');
 }
 
-/** What the warning says: the object is gone, or back without the words typed; nothing once it reads them. */
-export function offerState(offer: Offer, back: Element | undefined): 'gone' | 'back' | undefined {
-  if (!back) return 'gone';
-  return isOwed(offer, back) ? 'back' : undefined;
-}
-
-/** The warning's words for an object that is back, by what the person calls it. */
-export function backCode(kind: string): string {
-  return BACK_CODES[kind] ?? 'app.whiteboards.editing_back';
-}
-const BACK_CODES: Readonly<Record<string, string>> = { STICKY: 'app.whiteboards.editing_back_note', SHAPE: 'app.whiteboards.editing_back_shape', TEXT: 'app.whiteboards.editing_back_text' };
-
-/** What the board says where the words stand beside the object in one of their own, by its kind. */
-export function besideCode(kind: string): string {
-  return BESIDE_CODES[kind] ?? 'app.whiteboards.editing_beside';
-}
-const BESIDE_CODES: Readonly<Record<string, string>> = { STICKY: 'app.whiteboards.editing_beside_note', SHAPE: 'app.whiteboards.editing_beside_shape', TEXT: 'app.whiteboards.editing_beside_text' };
+/** Where the object written in stands now: gone, back as it left, or back with other words. */
+export type OfferState = 'gone' | 'back' | 'changed';
 
 /**
- * What the warning's act does: the object under a fresh id while it is gone. Once it is back, the
- * words typed are written into it where it holds the words it left with; where someone changed
- * them meanwhile, they are kept and what was typed beyond the words the field opened with goes
- * after them (`isAfter`, `typedBeyond`), never over them. Nothing where it reads the words typed
- * already, or where only whitespace was typed beyond. Words that would pass the server's bound
- * after the others stand `beside` it instead, in an object of their own: refused, they would be
- * lost. Words past the bound by themselves, and longer than the object held, are `tooLong`, as
- * every other write of words: the server would refuse each save of the board.
+ * What the warning says: the object is gone, back as it left (or emptied), or back with words
+ * someone wrote meanwhile; nothing once it reads the words typed.
+ */
+export function offerState(offer: Offer, back: Element | undefined): OfferState | undefined {
+  if (!back) return 'gone';
+  if (!isOwed(offer, back)) return undefined;
+  const present = back.text ?? '';
+  return present.trim() === '' || readAlike(present, offer.kept.text ?? '') ? 'back' : 'changed';
+}
+
+/** The warning's words for an object that is back as it left, by what the person calls it. */
+export function backCode(kind: string): string {
+  return `app.whiteboards.editing_back_${WORD_KINDS[kind]}`;
+}
+
+/** The warning's words for an object that is back with other words, by what the person calls it. */
+export function changedCode(kind: string): string {
+  return `app.whiteboards.editing_changed_${WORD_KINDS[kind]}`;
+}
+
+/** What the board says once the words stand in a new object beside the other's, by its kind. */
+export function besideCode(kind: string): string {
+  return `app.whiteboards.editing_beside_${WORD_KINDS[kind]}`;
+}
+
+/**
+ * The kinds whose words are their content, by the name the person calls them: only their words are
+ * offered back. Another kind's field holds a name or a label, and putting back the whole object
+ * for it - a frame over objects placed since - would change more than the words.
+ */
+const WORD_KINDS: Readonly<Record<string, string>> = { STICKY: 'note', SHAPE: 'shape', TEXT: 'text' };
+
+/** Whether an object's words are its content, so they are offered back when it leaves. */
+export const isWordKind = (kind: string): boolean => kind in WORD_KINDS;
+
+/**
+ * What the warning's act does, with the person's whole field and no surgery on anyone's words:
+ * gone, the object comes back as it was under a fresh id (`add`); back as it left or emptied, the
+ * field is written into it (`write`); back with words someone wrote meanwhile, the field stands in
+ * a new object of the same kind `beside` it. Nothing where it reads the words typed already. Words
+ * past the server's bound and longer than those they replace are `tooLong`, as every other write
+ * of words: the server would refuse each save of the board.
  */
 export function putBackOf(offer: Offer, back: Element | undefined, newId: () => string):
   | { add: Element }
-  | { write: { id: string; text: string; isAfter: boolean } }
+  | { write: { id: string; text: string } }
   | { beside: { of: string; add: Element } }
-  | { tooLong: { isAfter: boolean } }
+  | { tooLong: true }
   | undefined {
-  const held = offer.kept.text ?? '';
-  const isOwnTooLong = isTooLong(offer.text, held);
-  if (!back) return isOwnTooLong ? { tooLong: { isAfter: false } } : { add: { ...offer.kept, id: newId(), text: offer.text } };
-  if (!isOwed(offer, back)) return undefined;
-  const present = back.text ?? '';
-  const isAfter = present !== '' && !readAlike(present, held);
-  const typed = isAfter ? typedBeyond(offer.text, held, present) : offer.text;
-  if (isAfter && typed === '') return undefined;
-  const text = isAfter ? `${present}\n\n${typed}` : offer.text;
-  if (!isTooLong(text, present)) return { write: { id: back.id, text, isAfter } };
-  if (!isAfter || isOwnTooLong) return { tooLong: { isAfter } };
-  return { beside: { of: back.id, add: { ...offer.kept, id: newId(), text: offer.text } } };
-}
-
-/**
- * What the field holds beyond the words it opened with, in the form the server stores: only where
- * those words still stand in the object (`present`) and the rest starts at a word's or a line's
- * boundary. Otherwise the whole field - a rest cut inside a word ("plan" → "planning") or after
- * words another person replaced would read as nonsense on its own.
- */
-function typedBeyond(typed: string, held: string, present: string): string {
-  const cut = openingEnd(typed, held);
-  if (cut === undefined) return typed;
-  const rest = typed.slice(cut);
-  const isBoundary = cut === 0 || rest === '' || /\s/u.test(typed.charAt(cut - 1)) || /^\s/u.test(rest);
-  const stands = present.includes(held) || readOf(present).includes(readOf(held));
-  return isBoundary && stands ? rest.trim() : typed;
-}
-
-/**
- * Where the words the field opened with end in it, as stored: where it starts with them as
- * stored, or the first boundary whose words before read as they do (an escaped mark stores them
- * apart). Nothing where the field does not start with them.
- */
-function openingEnd(typed: string, held: string): number | undefined {
-  if (typed.startsWith(held)) return held.length;
-  const heldRead = readOf(held);
-  if (!readOf(typed).startsWith(heldRead)) return undefined;
-  for (let at = heldRead.length; at <= typed.length; at += 1) {
-    const isEdge = at === typed.length || /\s/u.test(typed.charAt(at)) || /\s/u.test(typed.charAt(at - 1));
-    if (isEdge && readOf(typed.slice(0, at)) === heldRead) return at;
-  }
-  return undefined;
+  const state = offerState(offer, back);
+  if (!state) return undefined;
+  if (state === 'gone') return isTooLong(offer.text, offer.kept.text ?? '') ? { tooLong: true } : { add: { ...offer.kept, id: newId(), text: offer.text } };
+  if (!back) return undefined;
+  if (state === 'back') return isTooLong(offer.text, back.text ?? '') ? { tooLong: true } : { write: { id: back.id, text: offer.text } };
+  return isTooLong(offer.text, '') ? { tooLong: true } : { beside: { of: back.id, add: { ...offer.kept, id: newId(), text: offer.text } } };
 }
 
 const readOf = (stored: string): string => textOfDoc(docOfText(stored));

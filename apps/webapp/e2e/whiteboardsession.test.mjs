@@ -1140,7 +1140,7 @@ test('chromium: words offered back for a removed note are offered as added once 
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: words offered back for a note that came back with words written meanwhile go after those words, never over them (D-28)', async (t) => {
+test('chromium: words offered back for a note that came back with words written meanwhile stand in a new note beside it, shown, and the other\'s note keeps its words (D-28)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
   t.after(() => close(people));
@@ -1161,64 +1161,38 @@ test('chromium: words offered back for a note that came back with words written 
   await remover.keyboard.press('End');
   await remover.keyboard.type(' with Ada');
   await remover.keyboard.press('Escape');
-  await writer.getByRole('application').getByText('Review earlier with Ada').waitFor({ timeout: 10_000 });
-  const back = writer.locator('.toast', { hasText: 'The note you were writing in is back, without your words.' });
-  await back.getByRole('button', { name: 'Add my words' }).click();
-  // Both stand, the words written meanwhile first, then only what was typed beyond the words the
-  // field opened with, on both screens: "Review earlier" is not written twice.
-  for (const page of [writer, remover]) {
-    const note = page.getByRole('application').locator('g.object[data-id=s2]');
-    await note.getByText('before Friday', { exact: true }).waitFor({ timeout: 10_000 });
-    assert.deepEqual(await note.locator('text.words').allTextContents(), ['Review earlier with Ada', '', 'before Friday'], 'the words written meanwhile were overwritten, or the words the field opened with were written twice');
-  }
-  for (const { failures } of people) assert.deepEqual(failures, []);
-});
-
-test('chromium: words that would pass the bound after words written meanwhile stand in a new note beside it, said, and the other\'s note keeps its words (D-28)', async (t) => {
-  const browser = await sharedChromium(t);
-  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
-  t.after(() => close(people));
-  const [remover, writer] = people.map(({ page }) => page);
-  await chooseNote(writer, 's2');
-  await writer.keyboard.press('Enter');
-  await writer.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
-  await writer.keyboard.press('End');
-  await writer.keyboard.insertText(` ${'mine '.repeat(200)}`.trimEnd());
-  await chooseNote(remover, 's2');
-  await remover.keyboard.press('Delete');
-  await writer.locator('.toast', { hasText: 'The object you were writing in is no longer on the board.' }).waitFor({ timeout: 10_000 });
-  // The remover undoes, then writes about a thousand characters into the note that is back.
-  await remover.keyboard.press('ControlOrMeta+z');
-  await chooseNote(remover, 's2');
-  await remover.keyboard.press('Enter');
-  await remover.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
-  await remover.keyboard.press('End');
-  await remover.keyboard.insertText(` ${'ada '.repeat(250)}`.trimEnd());
-  await remover.keyboard.press('Escape');
-  const note = writer.getByRole('application').locator('g.object[data-id=s2]');
-  await note.locator('text.words', { hasText: 'ada' }).first().waitFor({ timeout: 10_000 });
-  const drawn = await writer.getByRole('application').locator('g.object').count();
-  const back = writer.locator('.toast', { hasText: 'The note you were writing in is back, without your words.' });
-  const heard = await hearing(writer);
-  await back.getByRole('button', { name: 'Add my words' }).click();
-  const said = 'Your words and the words now in the note pass 2,000 characters together, so yours stand in a new note beside it.';
-  await writer.locator('.toast', { hasText: said }).waitFor({ timeout: 5_000 });
-  await heard.waitFor(said);
-  assert.equal(await back.count(), 0, 'the offer stayed though the words were put');
-  // On both screens: one note more, holding her words; the other's note holds its own words only; both saved.
+  const stage = writer.getByRole('application');
+  const theirs = stage.locator('g.object[data-id=s2]');
+  await theirs.getByText('Review earlier with Ada').waitFor({ timeout: 10_000 });
+  const changed = writer.locator('.toast', { hasText: 'The note you were writing in is back, with other words.' });
+  await changed.waitFor({ timeout: 5_000 });
+  // The writer looks elsewhere: the other's note stands at the stage's right edge, the room beside it out of view.
+  const [area, at] = [await stage.boundingBox(), await theirs.boundingBox()];
+  await writer.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
+  await writer.mouse.wheel(-(area.x + area.width - (at.x + at.width) - 8), 0);
+  await writer.waitForFunction((right) => {
+    const box = document.querySelector('[role=application] g.object[data-id=s2]')?.getBoundingClientRect();
+    return box !== undefined && box.right > right - 40;
+  }, area.x + area.width, { timeout: 5_000 });
+  const drawn = await stage.locator('g.object').count();
+  await changed.getByRole('button', { name: 'Put mine beside it' }).click();
+  await writer.locator('.toast', { hasText: 'Your words stand in a new note beside it.' }).waitFor({ timeout: 5_000 });
+  assert.equal(await changed.count(), 0, 'the offer stayed though the words were put');
+  // On both screens: one note more, holding exactly her field's words; the other's note holds its own; both saved.
   for (const page of [writer, remover]) {
     const board = page.getByRole('application');
     await board.locator('g.object').nth(drawn).waitFor({ timeout: 10_000 });
     assert.equal(await board.locator('g.object').count(), drawn + 1);
-    const hers = board.locator('g.object:not([data-id=s2])', { has: page.locator('text.words', { hasText: 'mine mine' }) });
-    assert.equal(await hers.count(), 1, 'her words stand in no note of their own');
-    assert.equal(await hers.locator('text.words', { hasText: 'Review earlier' }).count(), 1, 'the new note lacks the words her field opened with');
-    const theirs = board.locator('g.object[data-id=s2]');
-    assert.equal(await theirs.locator('text.words', { hasText: 'mine' }).count(), 0, 'her words were written into the other\'s note');
-    assert.ok(await theirs.locator('text.words', { hasText: 'ada' }).count() > 0, 'the other\'s words are gone');
+    // Her note is the one id the board did not hold; a line may wrap, so its lines are read joined.
+    const hers = board.locator(`g.object${ELEMENTS.map((e) => `:not([data-id=${e.id}])`).join('')}`);
+    assert.equal((await hers.locator('text.words').allTextContents()).map((line) => line.trim()).join(' '), 'Review earlier before Friday', 'the new note holds other words than her field\'s');
+    assert.deepEqual(await board.locator('g.object[data-id=s2] text.words').allTextContents(), ['Review earlier with Ada'], 'the other\'s note changed');
     await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
   }
-  assert.equal(await writer.getByRole('application').locator('g.object.chosen', { has: writer.locator('text.words', { hasText: 'mine mine' }) }).count(), 1, 'the new note is not chosen');
+  const hers = stage.locator(`g.object.chosen${ELEMENTS.map((e) => `:not([data-id=${e.id}])`).join('')}`);
+  assert.equal(await hers.count(), 1, 'the new note is not chosen');
+  const [shown, room] = [await hers.boundingBox(), await stage.boundingBox()];
+  assert.ok(shown.x >= room.x && shown.x + shown.width <= room.x + room.width, `the new note lies out of view: ${JSON.stringify(shown)} in ${JSON.stringify(room)}`);
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 

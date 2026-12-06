@@ -62,7 +62,7 @@ import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse } from '../dock.ts';
 import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
 import { keepThenReplace } from '../restore.ts';
-import { backCode, besideCode, offerState, putBackOf, wordsLeft, type Offer } from '../editgone.ts';
+import { backCode, besideCode, changedCode, offerState, putBackOf, wordsLeft, type Offer, type OfferState } from '../editgone.ts';
 import { kindCode } from '../bars.ts';
 import { AskedReferences, UnresolvedCards, CARD_SIZES, cardKind, cardPath, cardReferences, dependencyRowState, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
 import { sceneKey } from '../scene.ts';
@@ -238,7 +238,7 @@ export class BoardStore {
   /** The object written in, as it was when its field opened: offered back with the field's words if it leaves the board (D-28). */
   #editedKept: Element | undefined;
   /** Words offered back, the warning that offers them and what it says: it goes once the object is back with them (D-28). */
-  #goneOffer: { offer: Offer; said: ToastHandle; state: 'gone' | 'back' } | undefined;
+  #goneOffer: { offer: Offer; said: ToastHandle; state: OfferState } | undefined;
   /**
    * With `editing` a table: the cell whose words stand in the field (§7.3), by its row's and its
    * column's ids, so a row another person puts in or takes out meanwhile moves it with its words.
@@ -1822,16 +1822,21 @@ export class BoardStore {
   }
 
   /**
-   * The warning as the object stands: gone, with *Put back*; back without the words typed, with
-   * *Add my words*. It holds the only copy of the words, so it lasts until it is answered, dismissed,
-   * the board is left or the object holds them. Raised again beside a refusal, it is not said again:
-   * the refusal is the news.
+   * The warning as the object stands: gone, with *Put back*; back as it left, with *Add my words*;
+   * back with other words, with *Put mine beside it*. It holds the only copy of the words, so it
+   * lasts until it is answered, dismissed, the board is left or the object holds them. Raised again
+   * beside a refusal, it is not said again: the refusal is the news.
    */
-  #offerBack(offer: Offer, state: 'gone' | 'back', isUnsaid = false): void {
+  #offerBack(offer: Offer, state: OfferState, isUnsaid = false): void {
     this.#closeOffer();
-    const said = state === 'gone'
-      ? toast.show({ text: t('app.whiteboards.editing_gone'), tone: 'warning', isUnsaid, isLasting: true, action: { label: t('app.whiteboards.editing_put_back'), run: () => this.#putBack(offer) } })
-      : toast.show({ text: t(backCode(offer.kept.kind)), tone: 'warning', isUnsaid, isLasting: true, action: { label: t('app.whiteboards.editing_add_words'), run: () => this.#putBack(offer) } });
+    const run = () => this.#putBack(offer);
+    const { kind } = offer.kept;
+    const [text, label] = state === 'gone'
+      ? [t('app.whiteboards.editing_gone'), t('app.whiteboards.editing_put_back')]
+      : state === 'back'
+        ? [t(backCode(kind)), t('app.whiteboards.editing_add_words')]
+        : [t(changedCode(kind)), t('app.whiteboards.editing_put_beside')];
+    const said = toast.show({ text, tone: 'warning', isUnsaid, isLasting: true, action: { label, run } });
     this.#goneOffer = { offer, said, state };
   }
 
@@ -1841,61 +1846,60 @@ export class BoardStore {
   }
 
   /**
-   * The words offered back, put as one step and chosen: under a fresh id while the object is gone,
-   * into the object where it came back meanwhile, after words written there since (`putBackOf`).
-   * While the board takes no change - connecting, a version looked at - the words stay offered.
+   * The words offered back, put as one step and chosen (`putBackOf`): the object under a fresh id
+   * while it is gone, into it where it came back as it left, in a new one beside it where someone
+   * wrote in it meanwhile. While the board takes no change - connecting, a version looked at - the
+   * words stay offered.
    */
   #putBack(offer: Offer): void {
     if (this.#isLeft) return;
     const back = this.model.get(offer.kept.id);
+    const state = offerState(offer, back);
     if (this.isConnecting || !this.writable) {
       // The toast's act closed it: it stands again, and the board says why nothing happened.
       if (!this.#refuseLooking()) this.refuseConnecting();
-      this.#offerBack(offer, back ? 'back' : 'gone', true);
+      if (state) this.#offerBack(offer, state, true);
       return;
     }
     const act = putBackOf(offer, back, elementId);
     if (this.#goneOffer?.offer === offer) this.#goneOffer = undefined;
-    if (!act) return;
-    const maximum = formatCount(MAX_TEXT_RUNES, messages.locale);
+    if (!act || !state) return;
     if ('tooLong' in act) {
       // The server would refuse every save of the board: the words stay offered, and the board says
       // why. The field takes no character past the bound, so only an object that held more already
       // gets here, and there is no step to name: its field is closed.
+      const maximum = formatCount(MAX_TEXT_RUNES, messages.locale);
       toast.show({ text: t('app.whiteboards.editing_too_long', { maximum }), tone: 'warning' });
-      this.#offerBack(offer, back ? 'back' : 'gone', true);
-      return;
-    }
-    if ('beside' in act) {
-      // Refused, the words would be lost: they stand in an object of their own beside the other's.
-      const of = this.byId.get(act.beside.of) ?? back;
-      const others = this.elements.filter((e) => e.kind !== 'CONNECTOR' && e.kind !== 'FRAME').map((e) => box(e));
-      const at = of ? childPlace(of, [], 'RIGHT', { x: 0, y: 0, width: act.beside.add.width, height: act.beside.add.height }, others) : act.beside.add;
-      const add = { ...act.beside.add, x: at.x, y: at.y };
-      let put = false;
-      this.#step(() => { put = this.model.add(add, handing(), this.isPrivate); });
-      if (!put) { this.#fullKeeps(offer, back); return; }
-      this.choose([add.id]);
-      toast.show({ text: t(besideCode(add.kind), { maximum }), tone: 'info' });
+      this.#offerBack(offer, state, true);
       return;
     }
     if ('write' in act) {
       const e = this.byId.get(act.write.id) ?? back;
       if (e) this.#step(() => this.#write(e, { text: act.write.text }));
       this.choose([act.write.id]);
-      if (act.write.isAfter) announcer.say(t('app.whiteboards.editing_added_after'));
       return;
     }
+    let add = 'add' in act ? act.add : act.beside.add;
+    if ('beside' in act) {
+      const of = this.byId.get(act.beside.of) ?? back;
+      const others = this.elements.filter((e) => e.kind !== 'CONNECTOR' && e.kind !== 'FRAME').map((e) => box(e));
+      const at = of ? childPlace(of, [], 'RIGHT', { x: 0, y: 0, width: add.width, height: add.height }, others) : add;
+      add = { ...add, x: at.x, y: at.y };
+    }
     let put = false;
-    this.#step(() => { put = this.model.add(act.add, handing(), this.isPrivate); });
-    if (!put) { this.#fullKeeps(offer, back); return; }
-    this.choose([act.add.id]);
+    this.#step(() => { put = this.model.add(add, handing(), this.isPrivate); });
+    if (!put) { this.#fullKeeps(offer, state); return; }
+    this.choose([add.id]);
+    // The words come back where the person may not be looking: shown, as the message says where.
+    const shown = revealed(this.view, box(add), this.room());
+    if (shown) this.view = shown;
+    if ('beside' in act) toast.show({ text: t(besideCode(add.kind)), tone: 'info' });
   }
 
   /** A full board takes no object: the words stay offered, beside the reason, which is the news. */
-  #fullKeeps(offer: Offer, back: Element | undefined): void {
+  #fullKeeps(offer: Offer, state: OfferState): void {
     toast.show({ text: this.fullText(), tone: 'danger' });
-    this.#offerBack(offer, back ? 'back' : 'gone', true);
+    this.#offerBack(offer, state, true);
   }
 
   /** The object as drawn, or a writer's just put, which the next frame draws: its field opens at once. */
