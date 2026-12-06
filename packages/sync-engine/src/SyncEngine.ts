@@ -42,6 +42,8 @@ export const RECONNECT_BASE_MS = 1_000;
 export const RECONNECT_MAX_MS = 30_000;
 /** How many refusals by the limiter in a row a read meets before the screen is told it failed. */
 const REFUSED_READ_TRIES = 6;
+/** The longest wait the server may name for a refused read the engine still asks again by itself. */
+const REFUSED_READ_LONGEST_WAIT_MS = 5_000;
 /** The server's code for a stream refused at a cap: the server is up and busy. */
 const STREAM_REFUSED = 'sync.stream_unavailable';
 /** Why the stream is not attached, where it is known: refused at the server's cap. */
@@ -1676,11 +1678,14 @@ export class SyncEngine {
    * Whether a read the limiter refused (`429`) is asked again: after the server's `Retry-After`,
    * at least a second, spread up to twice that so reads refused together do not return together,
    * and only while a screen listens - before and after the wait. Nothing is published meanwhile,
-   * so the screen keeps `loading` or its data. A write is never repeated behind the person's back.
+   * so the screen keeps `loading` or its data. A longer wait is the screen's to say, so the read
+   * fails at once with it. A write is never repeated behind the person's back.
    */
   async #asksAgain<T>(error: TransportError, entry: ResourceEntry<T>, refusals: number): Promise<boolean> {
-    if (error.status !== 429 || refusals >= REFUSED_READ_TRIES || entry.listeners.size === 0) return false;
-    await this.#wait(Math.max(error.retryAfterMs ?? 0, 1_000) * (1 + this.#random()));
+    const named = Math.max(error.retryAfterMs ?? 0, 1_000);
+    if (error.status !== 429 || named > REFUSED_READ_LONGEST_WAIT_MS) return false;
+    if (refusals >= REFUSED_READ_TRIES || entry.listeners.size === 0) return false;
+    await this.#wait(named * (1 + this.#random()));
     return entry.listeners.size > 0;
   }
 

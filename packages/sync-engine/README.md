@@ -29,8 +29,9 @@ const stop = engine.subscribe<Account>({ path: '/accounts/me' }, (state) => {
   skeleton nor takes the keyboard focus with it.
 * **A read the limiter refused** (`429`) is asked again after `Retry-After`, at least a second,
   spread up to twice that, while a screen listens: up to six refusals in a row before the screen
-  is told. Meanwhile the screen keeps `loading` or its data. A read nobody listens to is answered
-  at once, and a write is never repeated. `SyncEngineOptions.wait` and `random` let a test hold
+  is told. Meanwhile the screen keeps `loading` or its data. A refusal that names a wait longer
+  than five seconds fails at once, so the screen can say the time. A read nobody listens to is
+  answered at once, and a write is never repeated. `SyncEngineOptions.wait` and `random` let a test hold
   the wait.
 * **`If-Match`.** The engine holds the `ETag` each read carried and hands it to the caller as
   `state.etag`; the caller passes it back through `mutate`'s `ifMatch`. It is not applied behind

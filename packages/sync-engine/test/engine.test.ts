@@ -536,6 +536,33 @@ test('a refusal without Retry-After waits a second at least', async () => {
   assert.deepEqual(waits, [1_000, 1_000]);
 });
 
+test('a refusal naming a wait of five seconds is still asked again', async () => {
+  const transport = new FakeTransport().answerEach('/accounts/me', [limited(5_000), { id: 'a1' }]);
+  const { waits, wait, random } = patient();
+  const engine = new SyncEngine({ transport, wait, random });
+
+  const { seen } = record(engine, ME.path);
+  await settle();
+
+  assert.deepEqual(waits, [7_500]);
+  assert.equal(seen.at(-1)?.status, 'ready');
+});
+
+test('a refusal naming a longer wait fails at once, so the screen can say the time', async () => {
+  const transport = new FakeTransport().answerEach('/accounts/me', [limited(5_001), { id: 'a1' }]);
+  const { waits, wait, random } = patient();
+  const engine = new SyncEngine({ transport, wait, random });
+
+  const { seen } = record(engine, ME.path);
+  await settle();
+
+  assert.deepEqual(waits, []);
+  assert.equal(transport.calls.filter((c) => c.path === '/accounts/me').length, 1);
+  assert.deepEqual(seen.map((state) => state.status), ['idle', 'loading', 'failed']);
+  const failed = seen.at(-1);
+  assert.equal(failed?.status === 'failed' ? failed.error.retryAfterMs : undefined, 5_001);
+});
+
 test('six refusals in a row fail the read with the refusal', async () => {
   const transport = new FakeTransport().fail('/accounts/me', limited(1_000));
   const { waits, wait, random } = patient();
