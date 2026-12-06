@@ -2801,9 +2801,11 @@ three differences. The refusals are counted along the read's own chain of asks, 
 read whose screen closed during the wait publishes nothing: an entry without data goes back to
 `idle`, one with data keeps it, and the next screen asks again. Only a wait the server names of
 at most 5 s is waited out by the engine; a longer one publishes the refusal at once, so the
-sentence names the time (`build-plan.md` §10). The last two came from the independent review. A
-refusal nobody listens to is published at once and left for the next screen to ask: a one-off
-`refresh()` nobody shows, and a read whose screen closed while it was on its way. So the board's
+sentence names the time (`build-plan.md` §10). The last two came from the independent review. Any
+other refusal nobody listens to is published at once and left for the next screen to ask: a one-off
+`refresh()` nobody shows, and a read whose screen closed while it was on its way. A longer wait
+or a sixth refusal is published for the next screen too, which shows it and does not ask by
+itself. So the board's
 own list and media reads (`media.svelte.ts`, D-01), which call `refresh` and pace themselves, are
 unchanged. Only a 429 waits for that question; any other failure is published in the same turn,
 as before J2. The message says "in a moment" for a wait under a minute, the true

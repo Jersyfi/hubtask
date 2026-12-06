@@ -1691,13 +1691,14 @@ export class SyncEngine {
    * at least a second, spread up to twice that so reads refused together do not return together,
    * and only while a screen listens - before and after the wait. Nothing is published meanwhile,
    * so the screen keeps `loading` or its data. A longer wait is the screen's to say, so the read
-   * fails at once with it. A screen that closed during the wait leaves the read `unheard`; a
-   * refusal nobody listens to is `unshown`. A write is never repeated behind the person's back.
+   * fails at once with it, listened to or not. A screen that closed during the wait leaves the read
+   * `unheard`; any other refusal nobody listens to is `unshown`. A write is never repeated behind
+   * the person's back.
    */
   async #asksAgain<T>(error: TransportError, entry: ResourceEntry<T>, refusals: number): Promise<'asked' | 'unheard' | 'unshown' | 'no'> {
-    if (entry.listeners.size === 0) return 'unshown';
     const named = Math.max(error.retryAfterMs ?? 0, 1_000);
     if (named > REFUSED_READ_LONGEST_WAIT_MS || refusals >= REFUSED_READ_TRIES) return 'no';
+    if (entry.listeners.size === 0) return 'unshown';
     await this.#wait(named * (1 + this.#random()));
     return entry.listeners.size > 0 ? 'asked' : 'unheard';
   }
@@ -2003,6 +2004,6 @@ interface ResourceEntry<T> {
   etag?: string;
   /** How many pages the reader holds, loadMore's included, which a reload reads again. */
   pages?: number;
-  /** A refused read nobody saw asked again, its data or its failure kept: the next screen asks again. */
+  /** A refused read the next screen asks again: `unshown` published the failure over any data, `unheard` kept the data. */
   unasked?: boolean;
 }

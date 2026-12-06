@@ -649,6 +649,25 @@ test('a refused read nobody shows is answered at once', async () => {
   assert.equal(transport.calls.length, 1);
 });
 
+test('a refusal naming a longer wait that nobody shows is kept for the next screen, not asked at once', async () => {
+  // The server named more than the engine waits by itself: the next screen says the time instead
+  // of asking again before it.
+  const transport = new FakeTransport().answerEach('/accounts/me', [limited(30_000), { id: 'a1' }]);
+  const { waits, wait, random } = patient();
+  const engine = new SyncEngine({ transport, wait, random });
+
+  const state = await engine.refresh(ME);
+  assert.equal(state.status, 'failed');
+
+  const { seen } = record(engine, ME.path);
+  await settle();
+
+  assert.deepEqual(waits, []);
+  assert.equal(transport.calls.filter((c) => c.path === '/accounts/me').length, 1);
+  const last = seen.at(-1);
+  assert.equal(last?.status === 'failed' ? last.error.retryAfterMs : undefined, 30_000);
+});
+
 test('a refused reload keeps the data on screen until the answer', async () => {
   const transport = new FakeTransport().answer('/accounts/me', { id: 'a1', locale: 'de' });
   const { wait, random } = patient();

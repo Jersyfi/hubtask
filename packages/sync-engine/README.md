@@ -30,8 +30,9 @@ const stop = engine.subscribe<Account>({ path: '/accounts/me' }, (state) => {
 * **A read the limiter refused** (`429`) is asked again after `Retry-After`, at least a second,
   spread up to twice that, while a screen listens: up to six refusals in a row before the screen
   is told. Meanwhile the screen keeps `loading` or its data. A refusal that names a wait longer
-  than five seconds fails at once, so the screen can say the time. A refusal nobody listens to -
-  a `refresh` without a screen, or a read whose screen closed while it was on its way - is
+  than five seconds fails at once, so the screen can say the time. Such a refusal, or the sixth,
+  is published even when nobody listens: the next screen shows it and does not ask by itself. Any other refusal nobody listens
+  to - a `refresh` without a screen, or a read whose screen closed while it was on its way - is
   published at once and asked again by the next screen; one whose screen closed during the wait
   publishes nothing and is asked again by the next screen, which finds `idle` or the data it had.
   Any other failure is published in the turn it arrives. A write is never repeated.
