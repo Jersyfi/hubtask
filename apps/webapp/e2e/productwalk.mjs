@@ -45,7 +45,7 @@ export async function productWalk(browser, { modules, answer, width = 1280, heig
     const answered = answer(method, path, url.searchParams, body);
     if (answered) {
       if (answered.json === undefined) return route.fulfill({ status: answered.status ?? 204, body: '' });
-      if (answered.contentType) return route.fulfill({ status: answered.status ?? 200, contentType: answered.contentType, body: JSON.stringify(answered.json) });
+      if (answered.contentType) return route.fulfill({ status: answered.status ?? 200, headers: answered.headers, contentType: answered.contentType, body: JSON.stringify(answered.json) });
       return route.fulfill({ status: answered.status ?? 200, json: answered.json });
     }
     return stub(route);
