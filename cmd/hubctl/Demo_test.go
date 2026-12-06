@@ -923,3 +923,26 @@ func TestTheShowcasesRaidLogIsAListOfLogEntries(t *testing.T) {
 		t.Errorf("the RAID log holds %d entries, want 6", entries)
 	}
 }
+
+// A run that stopped after the RAID log's ladder stood and before its columns left takes them off
+// on the next run, which finds the log made: the done column last again.
+func TestTheShowcaseTakesTheRaidLogsColumnsOffOnARunAfterItWasMade(t *testing.T) {
+	s := serveShowcase(t)
+	if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht"); code != exitOK {
+		t.Fatalf("exit %d: %s %s", code, out, errOut)
+	}
+	var log string
+	for _, w := range s.bodies {
+		if w.path == "/containers" && w.body["name"] == "Risiken & Offene Punkte" {
+			log = w.id
+		}
+	}
+	first := len(s.deletes)
+	if code, out, errOut := invoke(t, s.env(), "", "workspace", "demo", "--workspace", "nordlicht"); code != exitOK {
+		t.Fatalf("second run exit %d: %s %s", code, out, errOut)
+	}
+	prefix := "/containers/" + log + "/buckets/0190a000-0000-7000-8000-0000000b000"
+	if again, want := s.deletes[first:], []string{prefix + "1", prefix + "2", prefix + "3"}; log == "" || !slices.Equal(again, want) {
+		t.Errorf("the second run took off %v, want %v", again, want)
+	}
+}

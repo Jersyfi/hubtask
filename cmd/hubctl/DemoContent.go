@@ -203,6 +203,10 @@ func (d *demo) raidLog(ctx context.Context, key, hub, name string) string {
 			"ladder": []any{log.body()},
 			"views":  map[string]any{"offered": []string{"LIST_EXPANDED", "LIST_COLLAPSED"}, "default": "LIST_EXPANDED"},
 		}})
+	}
+	// On every run, not only the one that made it: a run that stopped before the columns left
+	// leaves them to the next.
+	if id != "" {
 		d.dropColumns(ctx, id)
 	}
 	return id
