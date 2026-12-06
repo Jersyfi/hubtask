@@ -1267,6 +1267,11 @@ test('chromium: Put back while a version is looked at changes nothing, keeps the
   // The refusal is the news: the warning raised again is not said over it.
   await heard.waitFor('Back to now to change the whiteboard.');
   assert.deepEqual(await heard.said(), ['Back to now to change the whiteboard.'], 'the warning said again took the refusal\'s place');
+  // Pressed again while the refusal still stands, the refusal is said again rather than nothing.
+  await told.getByRole('button', { name: 'Put back' }).click();
+  await writer.waitForFunction(() => window.announced.length === 2, null, { timeout: 5_000 });
+  assert.deepEqual(await heard.said(), ['Back to now to change the whiteboard.', 'Back to now to change the whiteboard.'], 'a second Put back said nothing');
+  assert.equal(await writer.locator('.toast', { hasText: 'Back to now to change the whiteboard.' }).count(), 1, 'the refusal stands twice');
   assert.equal(await remover.getByRole('application').getByText('Review earlier before Friday').count(), 0, 'the words were put while a version was looked at');
   for (const { failures } of people) assert.deepEqual(failures, []);
 });

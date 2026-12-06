@@ -1279,12 +1279,13 @@ export class BoardStore {
 
   /**
    * Whether a version is looked at, said with the reason the board's changing acts give then: a
-   * message seen and heard once, none added while it stands.
+   * message seen once, none added while it stands, and heard at each refused act.
    */
   #refuseLooking(): boolean {
     if (!this.looking) return false;
     const text = t('app.whiteboards.looking_menu_reason');
     if (!toast.entries.some((each) => each.text === text)) toast.show({ text, tone: 'info' });
+    else announcer.say(text);
     return true;
   }
 
