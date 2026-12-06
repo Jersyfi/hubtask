@@ -657,14 +657,15 @@ export class SyncEngine {
    * subscribe registers a listener for a resource and starts loading it.
    *
    * The listener is called at once with the current state - `idle` on the first subscriber,
-   * whatever is already known on the second - so a caller never has to ask separately what it
-   * missed. It returns the unsubscribe, and the last unsubscriber leaves the entry in place: a
+   * whatever is already known on the second, `loading` for a refusal nobody saw - so a caller
+   * never has to ask separately what it missed. It returns the unsubscribe, and the last unsubscriber leaves the entry in place: a
    * component that unmounts and remounts finds what it had.
    */
   subscribe<T>(request: ResourceRequest, listener: Listener<T>): Unsubscribe {
     const entry = this.#entryFor<T>(request);
     entry.listeners.add(listener as Listener<unknown>);
-    listener(entry.state as ResourceState<T>);
+    // A refusal nobody saw is asked again below: the screen waits for that answer rather than show it.
+    listener((entry.unasked && entry.state.status === 'failed' ? { status: 'loading' } : entry.state) as ResourceState<T>);
 
     if (entry.state.status === 'idle' || entry.unasked) void this.#load(request, entry);
 

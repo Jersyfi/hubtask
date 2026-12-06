@@ -696,6 +696,23 @@ test('a refusal naming a longer wait that nobody shows is kept for the next scre
   assert.equal(last?.status === 'failed' ? last.error.retryAfterMs : undefined, 30_000);
 });
 
+test('a screen that opens on a refusal nobody saw is handed loading, never the refusal, while the read is asked again', async () => {
+  const transport = new FakeTransport().answerEach(ME.path, [limited(1_000), limited(1_000), limited(1_000), { id: 'a1' }]);
+  const { waits, wait, random } = patient();
+  const engine = new SyncEngine({ transport, wait, random });
+
+  const paced = await engine.refresh(ME, { paced: true });
+  assert.equal(paced.status, 'failed');
+
+  const { seen } = record<{ id: string }>(engine, ME.path);
+  await settle();
+
+  assert.equal(seen[0]?.status, 'loading', 'the screen was handed the refusal nobody saw');
+  assert.ok(!seen.some((state) => state.status === 'failed'), 'the screen was shown a refusal being asked again');
+  assert.equal(seen.at(-1)?.status, 'ready');
+  assert.equal(waits.length, 2);
+});
+
 test('a refused reload keeps the data on screen until the answer', async () => {
   const transport = new FakeTransport().answer('/accounts/me', { id: 'a1', locale: 'de' });
   const { wait, random } = patient();
