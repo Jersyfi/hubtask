@@ -12627,7 +12627,6 @@
   "app.whiteboards.editing_back_text": "Der Text, in dem du geschrieben hast, ist wieder da – ohne deine Worte.",
   "app.whiteboards.editing_add_words": "Meine Worte einsetzen",
   "app.whiteboards.editing_added_after": "Deine Worte stehen jetzt nach denen, die dort inzwischen geschrieben wurden.",
-  "app.whiteboards.editing_add_too_long": "Deine Worte und die Worte, die dort jetzt stehen, haben zusammen mehr als {maximum} Zeichen, deshalb lassen sich deine nicht einsetzen.",
   "app.whiteboards.editing_beside_note": "Deine Worte und die Worte, die jetzt in der Notiz stehen, haben zusammen mehr als {maximum} Zeichen, deshalb stehen deine in einer neuen Notiz daneben.",
   "app.whiteboards.editing_beside_shape": "Deine Worte und die Worte, die jetzt in der Form stehen, haben zusammen mehr als {maximum} Zeichen, deshalb stehen deine in einer neuen Form daneben.",
   "app.whiteboards.editing_beside_text": "Deine Worte und die Worte, die jetzt im Text stehen, haben zusammen mehr als {maximum} Zeichen, deshalb stehen deine in einem neuen Text daneben.",
