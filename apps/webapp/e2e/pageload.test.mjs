@@ -27,7 +27,10 @@ const hubsOf = (count) => [...HUBS, ...Array.from({ length: count - HUBS.length 
 
 /**
  * The server's limiter for one token: `TOKEN_DEPTH` at once, refilled at 600 a minute; past it a
- * request is refused as `RateLimit.go` refuses it. Answers whether the request was refused.
+ * request is refused with the answer `RateLimit.go` gives. Unlike the server, it spares the copy's
+ * catch-up (`/sync:`) and the stream (`/stream`), which `load` never hands it: their loop asks
+ * again by itself and then reads every failed read again, which would hide whether a screen's own
+ * read is asked again. Answers whether the request was refused.
  */
 function limiter() {
   let tokens = TOKEN_DEPTH;
