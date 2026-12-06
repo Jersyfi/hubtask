@@ -107,7 +107,9 @@ system levels, and gains `ladder[]`, and a write with the old members is refused
 `structure.ladder_required` only once a place's ladder holds the workspace's own levels; posts,
 notes, approvals and dashboards answer the products and options they now belong to; a *List* and
 *Tasks* offer every layout; `item_types[].allowed_child_types` and `max_depth` no longer govern
-placement; `switchBoard` sets no layout. It also says what waits for the following release: a new
+placement; `switchBoard` sets no layout; an entry off its collection's board level stands in no
+column (`bucket_id` null), and `dropItemOnColumn` refuses it with `board.no_columns`, which is
+reachable only once a ladder marks another level as the board's (a changed semantics). It also says what waits for the following release: a new
 installation has the release gate open (§4), an existing one opens it with the following release,
 and until then the template gallery offers the reworked templates' previous versions with *The new
 version arrives with the next update*. Its rollback paragraph names what a pod of the release
