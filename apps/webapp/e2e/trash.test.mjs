@@ -56,8 +56,8 @@ test('chromium: the trash counts down to the day the automatic removal may take 
   const page = await context.newPage();
   await page.goto(`${served.origin}/trash`);
   await page.getByText(entry.title).first().waitFor({ timeout: 15_000 });
-  await page.getByText('Days left before it goes for good: 80.').waitFor({ timeout: 5_000 });
-  assert.equal(await page.getByText('Days left before it goes for good: 20.').count(), 0, 'the trash counted from the period alone');
+  await page.getByText('Days left before it is deleted permanently: 80.').waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByText('Days left before it is deleted permanently: 20.').count(), 0, 'the trash counted from the period alone');
 });
 
 test('chromium: a deletion a legal hold keeps says so, and counts no days', async (t) => {
@@ -91,7 +91,7 @@ test('chromium: a deletion a legal hold keeps says so, and counts no days', asyn
   await page.getByText('Kept by a legal hold.').first().waitFor({ timeout: 5_000 });
   assert.equal(await page.getByText('Kept by a legal hold.').count(), 1, 'the hold is said on more than the held deletion');
   assert.equal(await page.getByText(/Days left/).count(), 1, 'a held deletion counts down to a day it will not go');
-  assert.equal(await page.getByText('Days left before it goes for good: 50.').count(), 1, 'the other deletion stopped counting');
+  assert.equal(await page.getByText('Days left before it is deleted permanently: 50.').count(), 1, 'the other deletion stopped counting');
 });
 
 // UC-PRV-04 check 8: a deletion a restriction of processing keeps says that it is the restriction,

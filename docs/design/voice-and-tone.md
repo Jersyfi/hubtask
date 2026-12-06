@@ -94,7 +94,7 @@ kind never has two.
 | Withdraw what you yourself put out (your comment, vote, reply, published page, import, handed-in week) | Zurücknehmen | Take back |
 | End what was granted to another (an app's grant, a token, a provider) | Zurückziehen | Withdraw |
 | Take a part out of what holds it, the thing not deleted (a row, a condition, a card off a board, a comment by a moderator) | Entfernen | Remove |
-| Move to the one trash (restorable for 30 days) | In den Papierkorb verschieben | Move to the trash |
+| Move to the one trash (restorable until it is deleted permanently, 90 days by default) | In den Papierkorb verschieben | Move to the trash |
 | Delete for good, after a confirmation | Löschen / Endgültig löschen | Delete / Delete permanently |
 | Throw away unsaved changes | Verwerfen | Discard |
 
