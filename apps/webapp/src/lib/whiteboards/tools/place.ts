@@ -16,7 +16,8 @@ const PLACING: ReadonlySet<string> = new Set<ElementKind>(['STICKY', 'SHAPE', 'T
 
 export function down(pointer: PointerInfo, world: World): Step<Gesture | undefined> | undefined {
   if (!world.isWritable) return undefined;
-  if (world.tool === 'LINK') return { state: undefined, effects: [command('link.ask', { at: pointer.at }), command('tool.used', {})] };
+  // The press keeps the focus where it was: the board, taking it, would take it from the dialog's field.
+  if (world.tool === 'LINK') return { state: undefined, effects: [{ kind: 'keep-focus' }, command('link.ask', { at: pointer.at }), command('tool.used', {})] };
   if (!PLACING.has(world.tool)) return undefined;
   if (world.tool === 'FRAME' || world.tool === 'TABLE') {
     const size = { kind: 'size' as const, from: pointer.at, to: pointer.at, startX: pointer.client.x, startY: pointer.client.y };

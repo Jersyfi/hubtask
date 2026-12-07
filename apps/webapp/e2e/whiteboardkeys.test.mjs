@@ -227,7 +227,7 @@ test('chromium: a board opened by its link takes the keys at once: C is the comm
   assert.deepEqual(failures, []);
 });
 
-test('chromium: after Insert › Web link the board has the focus with the link chosen, and Delete takes it off; a cancelled dialog leaves the focus on Insert (§13 2.4.3)', async (t) => {
+test('chromium: after Insert › Web link the dialog takes the focus in its field and the board has it with the link chosen once put, and Delete takes it off; a cancelled dialog leaves the focus on Insert (§13 2.4.3)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser);
   t.after(() => context.close());
@@ -241,6 +241,8 @@ test('chromium: after Insert › Web link the board has the focus with the link 
     await page.mouse.click(area.x + area.width * 0.75, area.y + area.height * 0.7);
     const dialog = page.getByRole('dialog', { name: 'Put a web link on the whiteboard' });
     await dialog.waitFor({ timeout: 5_000 });
+    // The dialog's field holds the focus, as every dialog's first field does: keys go into it, not to the board.
+    await page.waitForFunction(() => document.activeElement?.closest('dialog') && document.activeElement.getAttribute('type') === 'url', null, { timeout: 5_000 });
     return dialog;
   };
   // Cancelled: the focus goes back to Insert, which opened it.
@@ -250,7 +252,8 @@ test('chromium: after Insert › Web link the board has the focus with the link 
   await page.waitForFunction(() => document.activeElement?.textContent?.trim().startsWith('Insert'), null, { timeout: 5_000 });
 
   const dialog = await openLink();
-  await dialog.getByRole('textbox', { name: 'Address' }).fill('https://example.org/plan');
+  await page.keyboard.type('https://example.org/plan');
+  assert.equal(await dialog.getByRole('textbox', { name: 'Address' }).inputValue(), 'https://example.org/plan', 'the typed address did not reach the field');
   const linked = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID) && (request.postDataJSON().elements ?? []).some((e) => e.kind === 'LINK'), { timeout: 15_000 });
   await dialog.getByRole('button', { name: 'Put it on the whiteboard' }).click();
   await dialog.waitFor({ state: 'detached', timeout: 5_000 });
