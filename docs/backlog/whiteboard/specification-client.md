@@ -2387,6 +2387,9 @@ modules on at the container (the `/containers/{id}/modules` read the walks stub,
 | Templates | the workspace's templates, as `specification.md` §4.4 sets their operations: name, who made it, when; *Remove*, which asks first in a confirmation that names the template (P-04, the concept's D-11) |
 | Limits | the manifest's `limits` (`api/openapi.yaml:43615-43617`, open keys) under the keys `specification.md` §2.6 names, as sentences: 5,000 objects, 4 MiB of saved objects, 500 files a board; and `max_upload_bytes`, the installation's own (64 MiB by default, `infrastructure/environment/EnvConfig.go:164`). The page draws the values the manifest answers, never written-in numbers |
 
+**As stage I built it** (`build-plan.md` §10): the *Templates* row offers *Rename* beside *Remove*,
+for whoever may shape the workspace.
+
 ### 12.4 Find on the board, and search
 
 * **Find on the board** (Ctrl/⌘ F, or its button in the bottom-right view island): the field opens

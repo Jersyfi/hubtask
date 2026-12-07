@@ -497,6 +497,10 @@ overrule each; a worker does not add one without a reason a rule gives.
 | `empty` | Where the workspace keeps no template, the sheet has no workspace group and *Empty* leads the shipped one | A heading over a group of no templates would offer nothing |
 | `empty` | The sheet draws three cards a row at 1440 and every shipped card with its hint; the scene draws four workspace cards and five shipped ones a row, the shipped by their names alone | The cards are `ChoiceCards` in a `Dialog` of size `l`, whose grid's narrowest card is `--layout-gallery-card`; more a row is a change of the design system the stage did not take. The hint says what a template holds, which a name alone does not |
 | `home` | The row *Start with a template* holds five cards without the line naming where each comes from ("Arbeitsbereich", "Von Hubtask"); the scene draws six with that line | Not built in stage I's second build; left for the coherence stage |
+| `templates` | *Insert › Template*: the search stands at the top of the dialog's body, not in its head; *Manage templates* stands above the gallery, not in the heading of the workspace's group | `Dialog` has no place for a control in its head, and `ChoiceCards` draws a group's heading as a legend without a place for an act; neither component was changed |
+| `admin` | A board's limits read "4.2 MB" and "67.1 MB" where the scene says "4 MB" and "64 MB" | The page writes the manifest's bytes as the app writes every file's size (`apps/webapp/src/lib/i18n/bytes.ts`, units of 1,000); the manifest answers 4 MiB and 64 MiB |
+| `admin` | Each template's row carries *Rename* beside *Remove* | The scene draws no place for a rename, which UC-CNV-12's story and check 3 name; this page is where the workspace's templates are managed (§10) |
+| `home` | *Import…* and *New whiteboard* stand in the head on *For you* only; the scene draws them on *Templates* too | The home's head draws its acts on its first tab only (`ProductHomeView.svelte`, `primary`), as before this stage |
 
 ## 9. Use-case wordings corrected during the build
 
@@ -582,6 +586,7 @@ pull request names each; the owner may overrule it.
 | `specification-client.md` §12.1 | *Contents*' dialog is kept only for a board under a page | Its *Import…* at the top of the contents makes an empty board and opens the board's own import on it | The board's import reads every format; the dialog's read only the board's own |
 | `specification-client.md` §12.1 | *Create* offers a whiteboard everywhere | Outside a hub it is offered wherever the module is on, whether or not the person may write in a hub; the sheet then says that no hub lets them write and its button waits with that reason | Knowing the hubs a person may write needs each hub's role, which *Create* reads for the hub it stands in only; the sheet reads them |
 | `specification-client.md` §12.1 | The sheet is a `Dialog`, "a `Sheet` below `medium`" | At 390 the sheet is the `Dialog` of size `l` drawn full screen, its primary in the bar and its body scrolling under it | A `Sheet` has no place for a primary and a footer line ("In the hub …"); the full-screen `Dialog` is how every sized dialog of the product meets a phone. Seen on `make dev` in stage I's fourth build |
+| `specification-client.md` §12.3 | The administration's *Templates* row: name, who made it, when; *Remove* | *Rename* beside *Remove*, with the template's description, for whoever may shape the workspace | UC-CNV-12 renames a template (its story, check 3) and the specification names no other place for it (`changeWhiteboardTemplate`, `specification.md` §4.4) |
 
 ## 11. Open for the owner
 

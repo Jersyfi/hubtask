@@ -5,9 +5,9 @@ context: whiteboard
 actors: [PE-admin, PE-member, PE-agent, PE-scripter]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-04, P-05, P-06, P-18]
-state: partial
+state: built
 tasks: []
-checked_by: [core/domain/model/whiteboard/Template_test.go, core/application/service/whiteboard/Templates_test.go, core/application/service/media/ReadMedia_test.go, core/application/service/lifecycle/RunRetentionTemplates_test.go, test/integration/whiteboard_template_test.go, test/integration/whiteboard_template_doors_test.go, test/architecture/doorsalike_test.go, core/application/service/privacy/Carried_test.go, test/integration/erasure_shown_pictures_test.go, apps/webapp/e2e/whiteboardnew.test.mjs]
+checked_by: [core/domain/model/whiteboard/Template_test.go, core/application/service/whiteboard/Templates_test.go, core/application/service/media/ReadMedia_test.go, core/application/service/lifecycle/RunRetentionTemplates_test.go, test/integration/whiteboard_template_test.go, test/integration/whiteboard_template_doors_test.go, test/architecture/doorsalike_test.go, core/application/service/privacy/Carried_test.go, test/integration/erasure_shown_pictures_test.go, apps/webapp/e2e/whiteboardnew.test.mjs, apps/webapp/e2e/whiteboardtemplate.test.mjs, apps/webapp/e2e/whiteboardscreen.test.mjs]
 ---
 
 # Keep the workspace's templates
@@ -53,8 +53,3 @@ later removes the old one.
 * No approval of templates before they are offered.
 * A template is changed by saving a new one; its objects are not edited in place.
 
-## Today
-
-* Check 1: not met — the server keeps a board or a frame as a template; the board's menu offers no *Save as template* yet; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 3: not met — the API refuses whoever may not change the workspace's shape; the screens that leave the acts out are not built yet; stage I builds them (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 4: not met — the module's page in the administration is not built yet; stage I builds it (`docs/backlog/whiteboard/build-plan.md` §4).
