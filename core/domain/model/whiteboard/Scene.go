@@ -428,6 +428,29 @@ func (s Scene) Within(frame Element) Scene {
 	return Scene{Elements: out}
 }
 
+// Uncovered answers the objects as they leave the board for people beyond its readers, with how
+// many covered objects were left out: what private mode covers for the viewer - another person's
+// object - is left out with the connectors attached to it, the viewer's own stay with their words,
+// and no cover is kept, so a cover never travels (specification §7.1, as the clipboard's rule of
+// specification-client §10.2).
+func (s Scene) Uncovered(viewer shared.ID) (Scene, int) {
+	away := map[string]bool{}
+	for _, element := range s.Elements {
+		if !element.CoveredBy.IsZero() && element.CoveredBy != viewer {
+			away[element.ID] = true
+		}
+	}
+	out := make([]Element, 0, len(s.Elements))
+	for _, element := range s.Elements {
+		if away[element.ID] || (element.Kind == KindConnector && (away[element.From] || away[element.To])) {
+			continue
+		}
+		element.CoveredBy = ""
+		out = append(out, element)
+	}
+	return Scene{Elements: out}, len(away)
+}
+
 func contains(frame, element Element) bool {
 	left, top, right, bottom := box(frame)
 	l, t, r, b := box(element)

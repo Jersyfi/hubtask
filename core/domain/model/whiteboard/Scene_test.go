@@ -221,6 +221,51 @@ func TestAFreeArrowInsideAFrameIsWithinIt(t *testing.T) {
 	}
 }
 
+// UC-CNV-12 check 1: objects leaving the board for a template leave out what private mode covers
+// for the person who saves, with the connectors tied to it; their own covered objects go along
+// with their words; no cover is kept; the board's own scene is not changed.
+func TestUncoveredLeavesOutWhatIsCoveredForTheViewer(t *testing.T) {
+	const anna, bert, carl = shared.ID("0190a000-0000-7000-8000-0000000000a1"), shared.ID("0190a000-0000-7000-8000-0000000000b1"), shared.ID("0190a000-0000-7000-8000-0000000000c1")
+	covered := whiteboard.Scene{Elements: []whiteboard.Element{
+		{ID: "open", Kind: whiteboard.KindSticky, Text: "Open"},
+		{ID: "mine", Kind: whiteboard.KindSticky, Text: "Anna's", CoveredBy: anna},
+		{ID: "his", Kind: whiteboard.KindSticky, Text: "Bert's", CoveredBy: bert},
+		{ID: "tie", Kind: whiteboard.KindConnector, From: "open", To: "his"},
+		{ID: "keep", Kind: whiteboard.KindConnector, From: "open", To: "mine"},
+	}}
+	plain := whiteboard.Scene{Elements: []whiteboard.Element{sticky("a"), sticky("b")}}
+	cases := []struct {
+		name   string
+		scene  whiteboard.Scene
+		viewer shared.ID
+		want   string
+		away   int
+	}{
+		{"the saver keeps their own and drops another's with its connector", covered, anna, "open,mine,keep", 1},
+		{"the other maker keeps theirs", covered, bert, "open,his,tie", 1},
+		{"a third person keeps no covered object", covered, carl, "open", 2},
+		{"a scene without covers is kept whole", plain, anna, "a,b", 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, away := tc.scene.Uncovered(tc.viewer)
+			var ids []string
+			for _, element := range got.Elements {
+				ids = append(ids, element.ID)
+				if !element.CoveredBy.IsZero() {
+					t.Errorf("%s kept its cover", element.ID)
+				}
+			}
+			if strings.Join(ids, ",") != tc.want || away != tc.away {
+				t.Fatalf("kept %v, %d left out; want %s, %d", ids, away, tc.want, tc.away)
+			}
+		})
+	}
+	if covered.Elements[1].CoveredBy != anna || covered.Elements[2].CoveredBy != bert {
+		t.Fatalf("the board's own scene lost a cover: %+v", covered.Elements)
+	}
+}
+
 func TestBoardChanged(t *testing.T) {
 	now := time.Date(2026, 10, 29, 9, 0, 0, 0, time.UTC)
 	board, err := whiteboard.NewBoard(whiteboard.NewBoardInput{
