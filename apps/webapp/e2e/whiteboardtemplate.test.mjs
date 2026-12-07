@@ -124,6 +124,33 @@ test('chromium: Insert › Template offers the workspace\'s templates first, the
   assert.equal(await canvas.locator('g.object').count(), 1, 'not the template\'s one note');
 });
 
+test('chromium 390 px: a phone offers no template on a board, neither in the board\'s menu nor in Insert (the concept\'s §6.10)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await signedIn(browser, 390, 844, { isMobile: true });
+  t.after(() => context.close());
+  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
+    ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
+  });
+  await context.unroute('**/api/v1/**');
+  await context.route('**/api/v1/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: BOARD });
+    if (path.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+    if (path.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [] } });
+    return stub(route);
+  });
+  await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
+  await page.getByRole('application').waitFor({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'More on this whiteboard' }).click();
+  await page.getByRole('menuitem', { name: 'Frames' }).waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByRole('menuitem', { name: 'Put a template on the whiteboard…' }).count(), 0, 'the board\'s menu offers a template on a phone');
+  await page.keyboard.press('Escape');
+  // The empty board's hint offers none either.
+  await page.getByText('An empty whiteboard', { exact: true }).waitFor({ timeout: 10_000 });
+  assert.equal(await page.getByRole('button', { name: 'Put a template on the whiteboard…' }).count(), 0, 'the empty board offers a template on a phone');
+  assert.deepEqual(failures, []);
+});
+
 const FRAMED = [
   { id: 'f1', kind: 'FRAME', x: 0, y: 0, width: 400, height: 300, text: 'Retro' },
   { id: 'n1', kind: 'STICKY', x: 40, y: 60, width: 160, height: 120, text: 'Liked', color_token: 'green' },

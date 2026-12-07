@@ -73,7 +73,8 @@
   });
 
   const menuItems = $derived<MenuItem[]>([
-    ...(writable ? [{ id: 'template', label: t('app.whiteboards.template_put_menu'), icon: 'layout-template' as const }] : []),
+    // A phone offers no templates on a board (the concept's §6.10), as *Insert* does not there.
+    ...(writable && !viewport.isCompact ? [{ id: 'template', label: t('app.whiteboards.template_put_menu'), icon: 'layout-template' as const }] : []),
     // Only whoever may shape the workspace keeps a template (P-05): absent for everyone else.
     ...(holdsHere('STRUCTURE') === true ? [{ id: 'save-template', label: t('app.whiteboards.save_template_menu'), icon: 'copy' as const }] : []),
     { id: 'frames', label: t('app.whiteboards.frames'), icon: 'frame' },

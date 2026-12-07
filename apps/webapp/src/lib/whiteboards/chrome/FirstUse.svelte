@@ -61,7 +61,8 @@
           <Kbd>N</Kbd> {t('app.whiteboards.first_note')} · <Kbd>{t('app.whiteboards.first_double')}</Kbd> {t('app.whiteboards.first_double_does')} · <Kbd>{t('app.whiteboards.first_space')}</Kbd> {t('app.whiteboards.first_space_does')}
         </p>
       {/if}
-      {#if !store.isBeginning}
+      <!-- A phone offers no templates on a board (the concept's §6.10). -->
+      {#if !store.isBeginning && !viewport.isCompact}
         <Button size="sm" tone="secondary" icon="layout-template" onclick={() => (store.isTemplating = true)}>{t('app.whiteboards.template_put_menu')}</Button>
       {/if}
     {:else}
