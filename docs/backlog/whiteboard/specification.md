@@ -2146,6 +2146,14 @@ on no board yet.
 | Putting it on a drawn board | the client reads it and puts its objects under new ids; each file is placed with `attachWhiteboardMedia`, which now accepts an object a template holds |
 | Removing | after a confirmation on the screen that names the template (P-04), it is deleted at once, as an entry template is (`ChangeTemplate.go:73-93`): no trash, a journal entry and a tombstone; the board it was made from and the boards made from it keep everything; under a workspace hold it is kept unreadable until the hold ends (`data-retention.md:118-121`). The owner's decision D-11 |
 
+**As D-43 built it** (`decisions.md` D-43, `build-plan.md` §10). The rows "From a board or a
+frame" and "From objects" keep every object with every member and its words, except what private
+mode covers for the person who saves: another person's covered note, shape or text is left out
+with the connectors tied to it (`Scene.Uncovered`), the saver's own go along with their words,
+and no object keeps `covered_by`. *Save as template* says how many are left out and saves nothing
+where only those would be kept; through the API such a template is refused
+`whiteboards.template_empty`.
+
 ### 7.2 The shipped templates
 
 Shipped templates are drawn by the client (`packages/whiteboard/src/templates.ts:13-26`), words

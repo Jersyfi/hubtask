@@ -11,7 +11,8 @@ researched one point at a time against the code of this branch. It was proven by
 repository's code, by prototypes, and for seven decisions (D-01, D-16, D-32, D-33, D-34, D-38,
 D-39) by a trial change in the running app. Where a trial changed a proposal, the section says so,
 and the trial's result is what the owner accepted. The owner accepted one more point on 2026-12-06,
-D-41, found by J2's screen review and proven by a trial in the running app.
+D-41, found by J2's screen review and proven by a trial in the running app. On 2026-12-07 the
+owner accepted two more as proposed, D-42 and D-43, about the workspace's templates of stage I.
 
 **Inside this concept** means the decision is built on this branch, in one of the steps below,
 before the presentation. **A follow-up task** means nothing of it is built in this concept. Its
@@ -26,6 +27,7 @@ holds.
 | J3 Decisions: sessions | Private mode, presenting, the people present, the timer, versions brought back, a newer object, a slow connection | D-19, D-21, D-22, D-23, D-24, D-25, D-26, D-28, D-29, D-30 (the clear sign) |
 | J3a Decision: a write the limiter refused | A change refused by the server's rate limiter, sent again by the engine in the order made | D-41 |
 | J4 Decisions: the board on the screen | Comments' mentions, a large import on a tablet, cards in an export, pasted web addresses, a card's open mark, the board's focus and Tab | D-09, D-32, D-35, D-36, D-37, D-38, D-39 |
+| J5 Decisions: templates | What a workspace template keeps: its own copies of office files, and no note private mode covers for the person saving | D-42, D-43 |
 | Recorded, nothing to build | What the owner accepted as it stands, with the honest sentence where one was missing | D-10, D-15, D-20 (the risk, written now), D-27, D-31 |
 | Follow-up tasks | Each a task of its own after this concept | D-07, D-08, D-12, D-13, D-14, D-33, D-34; the later parts of D-17 (the two hue boundaries), D-20 (the server's relay rule), D-30 (the live board kept on the device) and D-40 (fewer reads per hub) |
 
@@ -3928,3 +3930,66 @@ limiter refused and the engine asks again, so it is D-40's wait, with that reaso
 It lasted up to 9.9 s before the fix and 7.8 s after it; the 20 s of the fourth run was not seen
 again. The account names (`/accounts:resolve`) are a paced read, so the engine does not ask them
 again and the name batch's own retry is the only one.
+
+## D-43 What a workspace template keeps of notes that private mode covers
+
+**Decision.** A template saved from a board, from a frame or from objects given leaves out what
+private mode covers for the person who saves it: another person's covered note, shape or text,
+with the connectors tied to it. The saver's own covered objects go along with their words. No
+object in a template keeps `covered_by`, so a board made from it does not start in private mode.
+*Save as template* says how many covered notes of other people are left out and draws its picture
+without them; where nothing else would be kept, its button waits with the reason. Nothing is
+refused while a session goes on, and nobody is pressed to *Reveal*. The owner accepted it on
+2026-12-07 as proposed.
+
+**Why.** Every member of the workspace reads a template, also members who cannot read the board's
+hub, and the gallery reads each template's objects when it is shown. A template that kept the
+covered words widened them from the board's readers to the whole workspace, beyond what private
+mode's sentence promises ("in its saved copy", `private_honest`), and the person saving sees bars
+and cannot judge what "everything" carries (P-11). Every other way out of the board already leaves
+those objects out: the clipboard, the package, an SVG's carried board and the CSV (`leftOut`). The
+server applies the same rule, so REST, MCP, `hubctl` and a rule's action do too. Covering stays a
+courtesy, not a secret (UC-CNV-05): a reader of the board still reads the words through the board.
+
+**Where.** `Scene.Uncovered` (`core/domain/model/whiteboard/Scene.go`), `CreateWhiteboardTemplate`'s
+`source` (`core/application/service/whiteboard/Templates.go`), the dialog
+(`apps/webapp/src/lib/whiteboards/chrome/dialogs/SaveTemplateDialog.svelte`, `savetemplate.ts`),
+two message codes, the contract's description of `createWhiteboardTemplate`. No migration and no
+contract member: templates and private mode are unreleased.
+
+**Rules that change.**
+
+- `specification.md` §7.1, "From a board or a frame": "every object with every member, its words
+  included — nothing is stripped" now excepts what private mode covers for the person who saves
+  it. The released text stands; a note "As D-43 built it" under the table and `build-plan.md` §10
+  say what holds.
+- UC-CNV-12 check 1: "… those of the board or frame as it stood" gains "without the notes private
+  mode covers for the person who saves it, and the dialog says how many of those are left out".
+- `specification-client.md` §10.2: a note "As D-43 built it" adds the template to the ways out.
+- No change to UC-CNV-05, `private_honest`, `security.md` or `AGENTS.md`.
+
+**Tests.**
+
+- `TestUncoveredLeavesOutWhatIsCoveredForTheViewer` (`Scene_test.go`): the saver keeps their own
+  and drops another's with its connector; the other maker keeps theirs; a third person keeps no
+  covered object; a scene without covers is kept whole; no cover is kept; the board's scene is
+  unchanged.
+- `TestATemplateLeavesOutWhatPrivateModeCoversForItsSaver` (`Templates_test.go`): the whole board,
+  a frame and objects given each keep the open note and the saver's own, a member reads no word of
+  the other person's and no `covered_by`, a board made from it holds no cover; objects that are all
+  covered for the saver are refused `whiteboards.template_empty`. It failed before the service
+  line.
+- `savetemplate.test.ts`: the dialog's objects and count.
+- `whiteboardtemplate.test.mjs`, "Save as template says how many notes covered for the person are
+  left out…": the line with its count for the whole board, the request unchanged, a frame holding
+  only another person's covered note waiting with "Everything here is covered for you. Save it
+  after Reveal." and sending nothing, a frame without covered notes saying nothing.
+
+**Open.**
+
+- `covered_by` names an account. After D-43 no template holds it, but a board's saved scene and
+  its versions do, and an erasure reaches neither (`docs/privacy/data-catalog.md`, the whiteboard
+  row). A follow-up for the owner.
+- An API caller learns how many objects were left out only from `element_count`.
+- Before the person's account is known, every covered object counts as covered for them, their own
+  too (`specification-client.md` §10.2), so the dialog's count can be one too high for that moment.

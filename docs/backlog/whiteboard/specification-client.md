@@ -2113,6 +2113,13 @@ call leaves a field, a dialog or a menu its focus; *Stop* gives the focus back w
 to the board. The results are cleared in the pane; the bar names
 a tie as the number of notes that share the most votes.
 
+**As D-43 built it** (`decisions.md` D-43). A template saved from the board is one more way out
+that leaves another person's covered objects out, beside the clipboard, the package, an SVG's
+carried board and the CSV. The server does it (`Scene.Uncovered` in `CreateWhiteboardTemplate`),
+so every door does; *Save as template* draws its picture without them (`leftOut`) and says in a
+line how many are left out. The maker's own covered objects go along with their words, and no
+cover is kept, so a board made from the template does not start in private mode.
+
 ---
 
 ## 11. Chrome and the design system

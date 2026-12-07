@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-04, P-05, P-06, P-18]
 state: built
 tasks: []
-checked_by: [core/domain/model/whiteboard/Template_test.go, core/application/service/whiteboard/Templates_test.go, core/application/service/media/ReadMedia_test.go, core/application/service/lifecycle/RunRetentionTemplates_test.go, test/integration/whiteboard_template_test.go, test/integration/whiteboard_template_doors_test.go, test/architecture/doorsalike_test.go, core/application/service/privacy/Carried_test.go, test/integration/erasure_shown_pictures_test.go, apps/webapp/e2e/whiteboardnew.test.mjs, apps/webapp/e2e/whiteboardtemplate.test.mjs, apps/webapp/e2e/whiteboardscreen.test.mjs]
+checked_by: [core/domain/model/whiteboard/Template_test.go, core/domain/model/whiteboard/Scene_test.go, apps/webapp/src/lib/whiteboards/savetemplate.test.ts, core/application/service/whiteboard/Templates_test.go, core/application/service/media/ReadMedia_test.go, core/application/service/lifecycle/RunRetentionTemplates_test.go, test/integration/whiteboard_template_test.go, test/integration/whiteboard_template_doors_test.go, test/architecture/doorsalike_test.go, core/application/service/privacy/Carried_test.go, test/integration/erasure_shown_pictures_test.go, apps/webapp/e2e/whiteboardnew.test.mjs, apps/webapp/e2e/whiteboardtemplate.test.mjs, apps/webapp/e2e/whiteboardscreen.test.mjs]
 ---
 
 # Keep the workspace's templates
@@ -28,7 +28,8 @@ later removes the old one.
 
 1. Whoever may change the workspace's shape saves a board or one of its frames as a template from
    the board's menu, with a name and a description; a template's objects and pictures are those of
-   the board or frame as it stood.
+   the board or frame as it stood, without the notes private mode covers for the person who saves
+   it, and the dialog says how many of those are left out.
 2. Every member who makes a board finds the workspace's templates before the shipped ones, as
    pictures with their names; a board made from one holds its objects and draws its pictures, in
    any hub where whiteboards are on.
