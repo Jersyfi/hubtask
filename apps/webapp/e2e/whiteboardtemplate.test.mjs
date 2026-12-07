@@ -7,8 +7,10 @@
 // dialog's own button puts the one chosen, once. The gallery offers the workspace's templates
 // first, then the fifteen shipped (UC-CNV-12 check 2). Whoever may shape the workspace keeps the
 // board or its chosen frame as a template from the board's menu, and every gallery offers it at once
-// (UC-CNV-12 check 1); each refusal is said in words and the dialog stays; a writer and a reader are
-// offered no *Save as template* (UC-CNV-12 check 3).
+// (UC-CNV-12 check 1); the dialog says how many notes private mode covers for them are left out,
+// and offers no saving where nothing else is left (UC-CNV-12 check 1); each refusal is said in
+// words and the dialog stays; a writer and a reader are offered no *Save as template* (UC-CNV-12
+// check 3).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +20,7 @@ import { join, dirname } from 'node:path';
 import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
-import { ACCOUNT, HUB, MANIFEST, PERMISSIONS, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, HUB, MANIFEST, OTHER, PERMISSIONS, signedIn, stub } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -130,7 +132,7 @@ const FRAMED = [
 const templateOf = (id, name, description = '') => ({ id, name, description, element_count: 2, created_by: ACCOUNT.id, created_at: '2026-12-01T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-12-01T09:00:00Z', version: 1 });
 
 /** A drawn board, the workspace's templates as `own` holds them, and each POST answered by `answer`. */
-async function framedBoard(browser, { permissions = MANIFEST.workspace_permissions, writable = true, answer, templates = [] } = {}) {
+async function framedBoard(browser, { permissions = MANIFEST.workspace_permissions, writable = true, answer, templates = [], elements = FRAMED } = {}) {
   const { page, context, failures } = await signedIn(browser, 1440, 900);
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
@@ -143,8 +145,8 @@ async function framedBoard(browser, { permissions = MANIFEST.workspace_permissio
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, workspace_permissions: permissions } });
-    if (path.endsWith(`/whiteboards/${BOARD_ID}`) && request.method() === 'PATCH') return route.fulfill({ json: { ...BOARD, title: 'Sprint 24', elements: FRAMED, element_count: 3, writable, version: 2 } });
-    if (path.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: { ...BOARD, title: 'Sprint 24', elements: FRAMED, element_count: 3, writable } });
+    if (path.endsWith(`/whiteboards/${BOARD_ID}`) && request.method() === 'PATCH') return route.fulfill({ json: { ...BOARD, title: 'Sprint 24', elements, element_count: elements.length, writable, version: 2 } });
+    if (path.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: { ...BOARD, title: 'Sprint 24', elements, element_count: elements.length, writable } });
     if (path.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
     if (path.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [] } });
     if (path.endsWith('/whiteboard-templates') && request.method() === 'POST') {
@@ -159,7 +161,7 @@ async function framedBoard(browser, { permissions = MANIFEST.workspace_permissio
   });
   await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
   const canvas = page.getByRole('application');
-  await canvas.locator('g.frame').first().waitFor({ timeout: 20_000 });
+  await canvas.locator('g.frame, g.object').first().waitFor({ timeout: 20_000 });
   await page.waitForFunction((word) => document.querySelector('[data-board-status]')?.textContent.includes(word), writable ? 'Saved' : 'Read only', { timeout: 10_000 });
   return { page, context, failures, canvas, own, posted, listed: () => listed };
 }
@@ -213,6 +215,66 @@ test('chromium: the board\'s menu keeps the chosen frame as a template under a n
   assert.ok(listed() > before, 'the list was not read again after keeping');
   assert.match(await gallery.getByRole('radio').first().ariaSnapshot(), /Sprint retro/u, 'the new template is not offered first');
   assert.deepEqual(failures, []);
+});
+
+test('chromium: Save as template says how many notes covered for the person are left out, and saves nothing where only those are (UC-CNV-12 check 1)', async (t) => {
+  const browser = await sharedChromium(t);
+  // Private mode: Mara's note and the arrow tied to it are covered for the person saving; their own covered note is not.
+  const elements = [
+    ...FRAMED,
+    { id: 'n3', kind: 'STICKY', x: 220, y: 60, width: 160, height: 120, text: 'Mine', color_token: 'green', covered_by: ACCOUNT.id },
+    { id: 'n4', kind: 'STICKY', x: 900, y: 60, width: 160, height: 120, text: 'Maras', color_token: 'amber', covered_by: OTHER.id },
+    { id: 'c1', kind: 'CONNECTOR', from: 'n2', to: 'n4', x: 0, y: 0, width: 0, height: 0 },
+    { id: 'f2', kind: 'FRAME', x: 860, y: 0, width: 300, height: 300, text: 'Hers' },
+  ];
+  const { page, context, failures, canvas, posted } = await framedBoard(browser, { answer: kept, elements });
+  t.after(() => context.close());
+  const open = async () => {
+    await page.getByRole('button', { name: 'More on this whiteboard' }).click();
+    await page.getByRole('menuitem', { name: 'Save as template…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Save as template' });
+    await dialog.waitFor({ timeout: 5_000 });
+    return dialog;
+  };
+  const line = 'covered note of another person is left out. Save again after Reveal to include them.';
+
+  // The whole board: Mara's note is counted; one's own is not.
+  let dialog = await open();
+  await dialog.getByText(`1 ${line}`, { exact: true }).waitFor({ timeout: 5_000 });
+  await dialog.getByRole('button', { name: 'Save template' }).click();
+  await page.getByText('Saved as the template “Sprint 24”.', { exact: false }).first().waitFor({ timeout: 5_000 });
+  assert.deepEqual(posted, [{ name: 'Sprint 24', description: '', whiteboard_id: BOARD_ID }]);
+
+  // A frame holding Mara's covered note: the frame is kept, her note is counted.
+  await clickBoard(page, 870, -10);
+  await canvas.locator('g.frame.chosen').waitFor({ timeout: 5_000 });
+  dialog = await open();
+  assert.equal(await dialog.getByRole('radio', { name: 'Frame “Hers”' }).isChecked(), true);
+  await dialog.getByText(`1 ${line}`, { exact: true }).waitFor({ timeout: 5_000 });
+
+  // The frame "Retro" holds nothing covered for the person: no line.
+  await dialog.getByRole('button', { name: 'Cancel' }).last().click();
+  await dialog.waitFor({ state: 'detached', timeout: 5_000 });
+  await clickBoard(page, 10, -10);
+  dialog = await open();
+  assert.equal(await dialog.getByRole('radio', { name: 'Frame “Retro”' }).isChecked(), true);
+  assert.equal(await dialog.getByText(line, { exact: false }).count(), 0, 'a frame without covered notes says some are left out');
+  assert.deepEqual(failures, []);
+
+  // A board holding nothing but Mara's covered note: nothing is left to keep, and saving waits with its reason.
+  const only = await framedBoard(browser, { answer: kept, elements: [elements[4]] });
+  t.after(() => only.context.close());
+  await only.page.getByRole('button', { name: 'More on this whiteboard' }).click();
+  await only.page.getByRole('menuitem', { name: 'Save as template…' }).click();
+  const alone = only.page.getByRole('dialog', { name: 'Save as template' });
+  await alone.getByText(`1 ${line}`, { exact: true }).waitFor({ timeout: 5_000 });
+  const save = alone.getByRole('button', { name: 'Save template' });
+  assert.equal(await save.getAttribute('aria-disabled'), 'true', 'a template of nothing but covered notes can be saved');
+  const reason = await save.evaluate((button) => document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent?.trim());
+  assert.equal(reason, 'Everything here is covered for you. Save it after Reveal.');
+  await save.click({ force: true });
+  assert.deepEqual(only.posted, [], 'a template of nothing but covered notes was sent');
+  assert.deepEqual(only.failures, []);
 });
 
 test('chromium: each refusal of Save as template is said in words, and the dialog stays as it was to try again', async (t) => {

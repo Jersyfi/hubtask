@@ -14,7 +14,7 @@
   import { messages, t } from '../../../i18n/i18n.svelte.ts';
   import { renderProblem, type RenderedProblem } from '../../../problem.ts';
   import BoardThumb from '../../BoardThumb.svelte';
-  import { chosenFrame, keptOf } from '../../savetemplate.ts';
+  import { chosenFrame, coveredAway, keptOf } from '../../savetemplate.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
 
   const { store, title }: { store: BoardStore; title: string } = $props();
@@ -22,7 +22,10 @@
   const frame = untrack(() => chosenFrame(store.elements, store.selected));
   const frameName = frame?.text || t('app.pages.board_frame_unnamed');
   let what = $state(frame ? 'frame' : 'board');
-  const kept = $derived(keptOf(store.elements, what === 'frame' ? frame : undefined));
+  // What private mode covers for this person stays out of the template, as the server leaves it out.
+  const kept = $derived(keptOf(store.elements, what === 'frame' ? frame : undefined, store.covered));
+  const away = $derived(coveredAway(store.elements, what === 'frame' ? frame : undefined, store.covered));
+  const onlyCovered = $derived(kept.length === 0 && away > 0);
   let name = $state(untrack(() => (frame ? frameName : title)));
   let description = $state('');
   let isBusy = $state(false);
@@ -41,7 +44,7 @@
   const descriptionError = $derived(fieldOf('/description'));
 
   async function save() {
-    if (!name.trim() || isBusy) return;
+    if (!name.trim() || onlyCovered || isBusy) return;
     isBusy = true;
     refusal = undefined;
     try {
@@ -64,7 +67,7 @@
 </script>
 
 <Dialog size="m" bind:isOpen={store.isSavingTemplate} title={t('app.whiteboards.save_template_title')} dismissLabel={t('app.links.cancel')}
-  primary={{ label: t('app.whiteboards.save_template_button'), onclick: () => void save(), isBusy, busyLabel: t('app.whiteboards.save_template_busy'), disabledReason: name.trim() ? undefined : t('app.whiteboards.save_template_needs_name') }}>
+  primary={{ label: t('app.whiteboards.save_template_button'), onclick: () => void save(), isBusy, busyLabel: t('app.whiteboards.save_template_busy'), disabledReason: onlyCovered ? t('app.whiteboards.save_template_only_covered') : name.trim() ? undefined : t('app.whiteboards.save_template_needs_name') }}>
   <form class="form" onsubmit={(event) => { event.preventDefault(); void save(); }}>
     <p class="intro">{t('app.whiteboards.save_template_intro')}</p>
     {#if frame}
@@ -77,7 +80,10 @@
     <Textarea label={t('app.whiteboards.save_template_description')} bind:value={description} maxlength={500} rows={3} error={descriptionError} />
     <div class="kept">
       <span class="thumb" aria-hidden="true">{#if kept.length > 0}<BoardThumb elements={kept} />{/if}</span>
-      <p>{t(what === 'frame' ? 'app.whiteboards.save_template_keeps_frame' : 'app.whiteboards.save_template_keeps_board')}</p>
+      <div class="said">
+        <p>{t(what === 'frame' ? 'app.whiteboards.save_template_keeps_frame' : 'app.whiteboards.save_template_keeps_board')}</p>
+        {#if away > 0}<p>{t('app.whiteboards.save_template_covered_left_out', { count: away })}</p>{/if}
+      </div>
     </div>
     {#if refusal && !nameError && !descriptionError}
       <div role="alert"><FailureNote problem={refusal} /></div>
@@ -95,6 +101,7 @@
   .label { font-size: var(--fs-075); font-weight: var(--fw-medium); }
   .kept { display: flex; align-items: flex-start; gap: var(--sp-150); color: var(--text-secondary); font-size: var(--fs-075); }
   .kept p { margin: 0; }
+  .said { display: grid; gap: var(--sp-050); }
   .thumb {
     display: block;
     flex: none;

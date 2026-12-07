@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { Element } from '@hubtask/whiteboard';
 
-import { chosenFrame, keptOf } from './savetemplate.ts';
+import { chosenFrame, coveredAway, keptOf } from './savetemplate.ts';
 
 const frame = { id: 'f1', kind: 'FRAME', x: 0, y: 0, width: 400, height: 300, text: 'Retro' } as Element;
 const inside = { id: 'n1', kind: 'STICKY', x: 20, y: 20, width: 100, height: 100, text: 'Liked' } as Element;
@@ -23,4 +23,18 @@ test('a frame is offered only where it alone is chosen', () => {
 test('the template keeps the whole board, or the frame and what lies in it', () => {
   assert.deepEqual(keptOf(board, undefined).map((e) => e.id), ['f1', 'n1', 'n2']);
   assert.deepEqual(keptOf(board, frame).map((e) => e.id), ['f1', 'n1']);
+});
+
+test('what private mode covers for the person saving is left out, with its connector, and counted', () => {
+  const mine = { id: 'n3', kind: 'STICKY', x: 140, y: 20, width: 100, height: 100, text: 'Mine', covered_by: 'me' } as Element;
+  const theirs = { id: 'n4', kind: 'STICKY', x: 260, y: 20, width: 100, height: 100, text: 'Theirs', covered_by: 'bert' } as Element;
+  const tie = { id: 'c1', kind: 'CONNECTOR', from: 'n1', to: 'n4', x: 0, y: 0, width: 0, height: 0 } as Element;
+  const covered = new Set(['n4']);
+  const all = [frame, inside, mine, theirs, tie, outside];
+  const kept = keptOf(all, undefined, covered);
+  assert.deepEqual(kept.map((e) => e.id), ['f1', 'n1', 'n3', 'n2']);
+  assert.ok(kept.every((e) => e.covered_by === undefined), 'no cover is kept');
+  assert.equal(coveredAway(all, undefined, covered), 1);
+  assert.equal(coveredAway(all, frame, covered), 1, 'the frame holds the covered note');
+  assert.equal(coveredAway([frame, inside, outside, theirs], frame, new Set(['n2'])), 0, 'a covered note outside the frame is not counted');
 });
