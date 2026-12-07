@@ -2117,7 +2117,9 @@ a tie as the number of notes that share the most votes.
 covered by their makers, and private mode is on again where a *Reveal* ended it, as a seed of the
 same saved scene turns it on (`Board.replace`). The version's words may be ones their maker
 changed or removed before the *Reveal*, which nobody else saw; whoever may write reveals them
-again.
+again. The private mode a restore switches on is part of its step: its undo ends it unless a cover
+put since stands, its redo switches it on again, and the restore's message says it is on, to the
+restorer and to the others (`build-plan.md` §10).
 
 **As D-43 built it** (`decisions.md` D-43). A template saved from the board is one more way out
 that leaves another person's covered objects out, beside the clipboard, the package, an SVG's
