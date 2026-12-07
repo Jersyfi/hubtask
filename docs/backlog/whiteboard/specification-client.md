@@ -2360,6 +2360,9 @@ of the link is said in words.
 * **A template's words** are taken with `t` in the putter's language when it is put (as today,
   `CANVAS:910`); the walk of §15.4 holds that a German interface puts German words (L-4).
 
+**As stage I built it** (`build-plan.md` §10): below `medium` the sheet is the `Dialog` drawn full
+screen, its primary in the bar, not a `Sheet`.
+
 ### 12.2 With the module off (L-9)
 
 Nothing of whiteboards is drawn where the module is off at the place (P-17): the Create kind (as

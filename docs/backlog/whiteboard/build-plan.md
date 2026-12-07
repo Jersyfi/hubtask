@@ -286,6 +286,23 @@ Seen in stage I's third build and left for the coherence stage:
 - A workspace template asked for by address (`?start=workspace:…`) is dropped while the
   workspace's list is not read yet; the sheet then opens on *Empty*.
 
+Seen in stage I's fourth build: the second builder's *Create* on `/hubs/<id>/contents` opening
+the home's sheet had one cause - *Create* took its place from a hub's overview only, so on every
+other screen of a hub it stood nowhere; it takes the hub of every `hub-*` route now
+(`AppFrame.svelte`), and the module-off walk of `whiteboardnew` holds it. Left for the coherence
+stage:
+
+- A reader's first visit to a product home starts its tour, which navigates to each step's route
+  before it knows the step's element is there: with no create act and no pinned row, Clara lands
+  on `/administration/modules`, "Unter dieser Adresse gibt es nichts." (`producttour.svelte.ts`
+  `#go`); leave out the step whose route the reader may not open.
+- *Contents* under *Show: Whiteboards* keeps "Search the pages" and "Only pages I wrote", counts
+  "0 of 2", and its cards name *Blank* "Draw freely." where the sheet says *Empty*.
+- A board's fit lies under the top and bottom islands: an icebreaker's top and bottom notes are
+  half covered when it opens.
+- A customer journey's table is drawn with rows as tall as their words, not the 80 units the
+  template gives them; the format holds no row height.
+
 ## 5. A family's checkpoint
 
 1. `make check`.
@@ -478,6 +495,8 @@ overrule each; a worker does not add one without a reason a rule gives.
 | `empty` (390) | Left empty on a phone, the board's name opens in the rename dialog, its words chosen; the scene opens the field in the phone's bar | The phone's bar draws the name itself (`TitleIsland.svelte`), outside the screen's heading; a field there is a change to the bar the stage did not take |
 | `empty` | *Show all 15* stands under the cards; the scene draws it beside the heading of the shipped group. *Import…* and *Leave empty* stand in the sheet's first row, not in its head | `ChoiceCards` draws a group's heading as a legend without a place for an act, and `Dialog` has no place for acts in its head; neither component was changed |
 | `empty` | Where the workspace keeps no template, the sheet has no workspace group and *Empty* leads the shipped one | A heading over a group of no templates would offer nothing |
+| `empty` | The sheet draws three cards a row at 1440 and every shipped card with its hint; the scene draws four workspace cards and five shipped ones a row, the shipped by their names alone | The cards are `ChoiceCards` in a `Dialog` of size `l`, whose grid's narrowest card is `--layout-gallery-card`; more a row is a change of the design system the stage did not take. The hint says what a template holds, which a name alone does not |
+| `home` | The row *Start with a template* holds five cards without the line naming where each comes from ("Arbeitsbereich", "Von Hubtask"); the scene draws six with that line | Not built in stage I's second build; left for the coherence stage |
 
 ## 9. Use-case wordings corrected during the build
 
@@ -562,6 +581,7 @@ pull request names each; the owner may overrule it.
 | `specification.md` §7.2 | `ICEBREAKER`: a title text and six empty notes in a ring; word keys `icebreaker_question`, `answer` | The six notes say "Your answer" (`answer`) | An empty note would leave the word key `answer` unused |
 | `specification-client.md` §12.1 | *Contents*' dialog is kept only for a board under a page | Its *Import…* at the top of the contents makes an empty board and opens the board's own import on it | The board's import reads every format; the dialog's read only the board's own |
 | `specification-client.md` §12.1 | *Create* offers a whiteboard everywhere | Outside a hub it is offered wherever the module is on, whether or not the person may write in a hub; the sheet then says that no hub lets them write and its button waits with that reason | Knowing the hubs a person may write needs each hub's role, which *Create* reads for the hub it stands in only; the sheet reads them |
+| `specification-client.md` §12.1 | The sheet is a `Dialog`, "a `Sheet` below `medium`" | At 390 the sheet is the `Dialog` of size `l` drawn full screen, its primary in the bar and its body scrolling under it | A `Sheet` has no place for a primary and a footer line ("In the hub …"); the full-screen `Dialog` is how every sized dialog of the product meets a phone. Seen on `make dev` in stage I's fourth build |
 
 ## 11. Open for the owner
 
