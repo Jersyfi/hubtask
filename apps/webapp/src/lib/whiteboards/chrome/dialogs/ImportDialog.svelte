@@ -69,9 +69,9 @@
       changed: () => {
         const was = shown;
         shown = { ...flow.state };
-        // What a reader cannot see change: the reading starting, a re-read too, and the preview
-        // arriving. Said by the page's one region, which was there before; the read phase's bar
-        // carries no live value, so each is heard once.
+        // What a reader cannot see change: the reading starting, a re-read too, the preview
+        // arriving and a refusal. Said by the page's one region, which was there before; the read
+        // phase's bar carries no live value, and the refusal's note no region, so each is heard once.
         const isReading = (state: FlowState) => state.step === 'converting' && state.phase === 'read';
         if (isReading(shown) && !isReading(was)) announcer.say(t('app.whiteboards.import_reading'));
         // Compared on the flow's own state: `shown` is a proxy, whose members are new at every copy.
@@ -80,11 +80,16 @@
           saidConversion = conversion;
           announcer.say(t('app.whiteboards.import_preview_arrived', { count: conversion.elements.length }));
         }
+        const failure = flow.state.failure;
+        if (failure && failure !== saidFailure) announcer.say(failure.text);
+        saidFailure = failure;
       },
     });
   let shown = $state<FlowState>({ ...flow.state });
   /** The conversion whose preview was said: said once, again only for a new reading. */
   let saidConversion: unknown;
+  /** The refusal said: said once, again only for a new one. */
+  let saidFailure: unknown;
 
   let tile = $state<Tile | undefined>(undefined);
   const steps = $derived([
