@@ -17531,7 +17531,6 @@
   "app.whiteboards.templates_in_administration": "In der Verwaltung",
   "app.whiteboards.template_summary": "„{name}“ · {frames, plural, one {# Rahmen} other {# Rahmen}}, {objects, plural, one {# Objekt} other {# Objekte}}",
   "app.whiteboards.settings_module_on": "Ein",
-  "app.whiteboards.settings_module_off": "Aus",
   "app.whiteboards.find": "Auf dem Board finden",
   "app.whiteboards.find_count": "{at} von {count}",
   "app.whiteboards.find_none": "Keine Treffer",

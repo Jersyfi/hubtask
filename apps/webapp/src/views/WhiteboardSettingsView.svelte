@@ -33,9 +33,10 @@
   $effect(() => untrack(() => modules.at(undefined, (next) => (reading = next))));
   const module = $derived(reading.status === 'ready' ? reading.data.modules.find((each) => each.module === 'WHITEBOARD') : undefined);
 
-  // Read quietly: who may not read the rules sees the default's sentence without the rule's number.
+  // The period is said once the rules are read: before, or where they cannot be read, a sentence
+  // would claim a period that may not hold.
   const policies = resource<readonly RetentionPolicy[]>('/retention-policies');
-  const days = $derived(historyDays(policies.state.status === 'ready' ? policies.state.data : undefined));
+  const days = $derived(policies.state.status === 'ready' ? historyDays(policies.state.data) : undefined);
 
   const limits = $derived(boardLimitsOf(manifest.value?.limits as Record<string, unknown> | undefined));
   const size = (bytes: number) => formatFileSize(bytes, messages.locale, (code, params) => messages.t(code, params));
@@ -66,7 +67,7 @@
         <div class="value" data-whiteboard-setting="module">
           {#if module}
             <span class="state">
-              <strong>{t(module.on ? 'app.whiteboards.settings_module_on' : 'app.whiteboards.settings_module_off')}</strong>
+              <strong>{t('app.whiteboards.settings_module_on')}</strong>
               <ValueSource source={module.source} lock={module.locked_by} value={module.on ? t('app.signin_settings.on') : t('app.signin_settings.off')} />
             </span>
           {/if}
@@ -77,8 +78,10 @@
     <SettingRow label={t('app.whiteboards.settings_history')} help={t('app.whiteboards.settings_history_help')} fieldWidth="lg">
       {#snippet control()}
         <div class="value" data-whiteboard-setting="history">
-          <strong>{t('app.whiteboards.settings_history_days', { count: days.days })}</strong>
-          {#if days.isDefault}<span class="quiet">{t('app.whiteboards.settings_history_default')}</span>{/if}
+          {#if days}
+            <strong>{t('app.whiteboards.settings_history_days', { count: days.days })}</strong>
+            {#if days.isDefault}<span class="quiet">{t('app.whiteboards.settings_history_default')}</span>{/if}
+          {/if}
           <a href="/administration/retention/rules">{t('app.whiteboards.settings_history_link')}</a>
         </div>
       {/snippet}
