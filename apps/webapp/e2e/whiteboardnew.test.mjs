@@ -145,6 +145,23 @@ test('chromium: a template used on a new board before its live document arrives 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a card chosen with the mouse keeps the focus, so Enter does not close the sheet; Show all gives it to the first card it shows (C §12.1)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, made } = await as(browser, { path: '/whiteboards?new=1' });
+  t.after(() => context.close());
+  const sheet = sheetOf(page);
+  await sheet.waitFor({ timeout: 20_000 });
+  const focused = () => page.evaluate(() => { const at = document.activeElement; return at instanceof HTMLInputElement ? `${at.type}:${at.value}:${at.checked}` : `${at?.tagName}:${at?.textContent?.trim()}`; });
+  await sheet.getByText('Mad, sad, glad', { exact: true }).click();
+  assert.equal(await focused(), 'radio:RETRO_MAD_SAD_GLAD:true');
+  await page.keyboard.press('Enter');
+  assert.ok(await sheet.isVisible(), 'Enter after a pressed card closed the sheet');
+  assert.equal(made.length, 0);
+  await sheet.getByRole('button', { name: 'Show all 15' }).click();
+  assert.equal(await focused(), 'radio:FLOWCHART:false', 'the focus did not go to the first card Show all drew');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: Enter in a new board\'s name keeps it and gives the board the focus (C §12.1)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await as(browser, { path: `/whiteboards/${MADE}?new=name` });

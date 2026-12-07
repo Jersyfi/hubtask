@@ -8,7 +8,7 @@
   // asked first.
   import { Button, ChoiceCards, Dialog, Select, type ChoiceCardGroup } from '@hubtask/design-system/components';
   import { TEMPLATES } from '@hubtask/whiteboard';
-  import { untrack } from 'svelte';
+  import { flushSync, untrack } from 'svelte';
 
   import { t } from '../../i18n/i18n.svelte.ts';
   import { startElements } from '../BoardTemplates.svelte';
@@ -44,6 +44,31 @@
   const own = $derived(templates.list);
 
   let isAll = $state(false);
+  let sheet = $state<HTMLElement | undefined>(undefined);
+  const radioOf = (value: string) => [...(sheet?.querySelectorAll<HTMLInputElement>('input[type=radio]') ?? [])].find((radio) => radio.value === value);
+
+  // A card pressed with the mouse leaves the focus on the dialog itself, which the dialog takes for
+  // lost and moves to *Close* - where Enter would close the sheet. The card chosen takes it instead;
+  // the choice the sheet opens with is left to the dialog's own first focus.
+  let isFirstChoice = true;
+  $effect(() => {
+    const value = chosen;
+    untrack(() => {
+      if (isFirstChoice) {
+        isFirstChoice = false;
+        return;
+      }
+      const radio = radioOf(value);
+      if (radio && document.activeElement !== radio) radio.focus({ preventScroll: true });
+    });
+  });
+
+  /** Shows every shipped template; the focus goes to the first card shown now, not to *Close*. */
+  function showAll() {
+    const first = TEMPLATES.find((name) => !shipped.includes(name));
+    flushSync(() => (isAll = true));
+    if (first) radioOf(first)?.focus();
+  }
   let counter = 0;
   const previewId = () => `preview-${++counter}`;
   const shipped = $derived(shippedShown(chosen, isAll));
@@ -84,7 +109,7 @@
     disabledReason: hubId ? undefined : t('app.whiteboards.new_hub_none'),
     onclick: use,
   }}>
-  <div class="sheet" data-board-begin>
+  <div class="sheet" data-board-begin bind:this={sheet}>
     {#if hubs.length > 1}
       <Select label={t('app.whiteboards.new_hub')} options={hubs.map((hub) => ({ value: hub.id, label: hub.label }))} bind:value={hubId} />
     {:else if hubs.length === 0}
@@ -108,7 +133,7 @@
     </ChoiceCards>
     {#if !isAll && TEMPLATES.length > shipped.length}
       <div class="more">
-        <Button size="sm" tone="subtle" onclick={() => (isAll = true)}>{t('app.whiteboards.new_show_all', { count: String(TEMPLATES.length) })}</Button>
+        <Button size="sm" tone="subtle" onclick={showAll}>{t('app.whiteboards.new_show_all', { count: String(TEMPLATES.length) })}</Button>
       </div>
     {/if}
   </div>
