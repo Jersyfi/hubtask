@@ -538,7 +538,7 @@ export class BoardStore {
           const view = viewAfterPut(area, this.view, this.room());
           if (view) this.view = view;
         }
-        this.#showFileHint();
+        if (this.#isDropped) this.#showFileHint();
       },
       lay: (sizes, at) => {
         const { centres, view } = actLayout(sizes, at, { view: this.view, room: this.room(), least: placeholderLeast(), aside: (area) => this.#aside(area, false) });
@@ -2484,11 +2484,15 @@ export class BoardStore {
    * Files dropped, pasted or chosen, put where things land (§8.1): as one act's grid at the board
    * point, each uploading at its place. A reader puts nothing.
    */
-  putFiles(files: readonly File[], at: Point = this.landing()): void {
+  putFiles(files: readonly File[], at: Point = this.landing(), isDropped = false): void {
     if (this.isConnecting) return;
     if (!this.writable || files.length === 0) return;
+    // The hint on dropping files follows a drop only: files chosen or pasted were not dropped.
+    this.#isDropped = isDropped;
     void this.uploads.putFiles(files, at, this.clientOf(at));
   }
+
+  #isDropped = false;
 
   // --- A file brought in (UC-CNV-11, §9.1) --------------------------------------------------------
 

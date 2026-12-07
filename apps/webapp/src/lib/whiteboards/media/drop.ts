@@ -41,5 +41,5 @@ export function dropped(store: BoardStore, event: DragEvent): void {
   if (!store.writable || store.isConnecting) return;
   const rect = store.parts.surface?.getBoundingClientRect();
   const at = { x: store.view.x + (event.clientX - (rect?.left ?? 0)) / store.view.zoom, y: store.view.y + (event.clientY - (rect?.top ?? 0)) / store.view.zoom };
-  store.putFiles([...(event.dataTransfer?.files ?? [])], at);
+  store.putFiles([...(event.dataTransfer?.files ?? [])], at, true);
 }

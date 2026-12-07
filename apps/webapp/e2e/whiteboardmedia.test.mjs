@@ -792,6 +792,8 @@ test('chromium: Insert names its groups as scene dock does, chooses several file
   const chosen = saveWhere(page, (elements) => media(elements).length === 2);
   await chooser.setFiles([{ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('a') }, { name: 'b.csv', mimeType: 'text/csv', buffer: Buffer.from('a,b') }]);
   assert.deepEqual(media((await chosen).postDataJSON().elements).map((e) => e.kind), ['FILE', 'FILE']);
+  // Nothing was dropped: the hint on dropping a file is not said.
+  assert.equal(await page.locator('[data-board-file-hint]').count(), 0, 'the dropping hint opens after files chosen through Insert');
   await page.locator('[data-board-insert]').click();
   await menu.getByRole('menuitem', { name: 'Emoji' }).click();
   const dialog = page.getByRole('dialog', { name: 'Put an emoji on the whiteboard' });
