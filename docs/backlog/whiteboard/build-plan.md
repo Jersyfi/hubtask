@@ -224,8 +224,11 @@ each in one place.
 Follow-up issues, opened with the pull request:
 
 - Messages with *Undo* pile up on a phone: five cover about 45 % of the board, and identical
-  messages do not name their object. A rule for a stack of messages is owed in the webapp's own
-  `ToastStack` (`apps/webapp/src/lib/frame/`).
+  messages do not name their object. Messages also cover what they speak of: at 390 the warning of
+  words offered back ("… no longer on the board" with *Put back*) covers the private bar's *Reveal*
+  and, seven lines long, the History sheet's heading and *Close*; at 1280 the restore message covers
+  the left edge of the History pane's lower rows. A rule for a stack of messages and where it stands
+  is owed in the webapp's own `ToastStack` (`apps/webapp/src/lib/frame/`).
 - *Show everything* fits the board under the open import pane at 820; the board's room does not
   yet take that pane.
 - Two versions saved in one minute cannot be told apart in the restore message and the history
@@ -241,6 +244,8 @@ Follow-up issues, opened with the pull request:
 - An entry card's key is a link drawn in board units; whether a finger's tap beside it at a
   phone's fitted zoom opens the entry was not measured.
 - The card dialog lists boards of one name with nothing to tell them apart.
+- The list view at 390 cuts an object's words after about 20 characters and wraps its meta onto
+  two lines.
 - Opening a board by mouse right after a sign-in that ended with Enter draws the focus ring once.
 - Tab onto the header's search field opens the palette, so Tab walks through all its rows.
 - The administrator's loads meet the rate limiter: one full load asks 78 to 108 requests, the
@@ -303,6 +308,18 @@ Answered:
   and a tour that ends is written as seen (`user-experience.md` §3.4).
 - A disabled *Present* drawn grey as if pressed: it is the design system's `Button`, whose
   unavailable look the board does not style.
+- One frame, two counts (4 in the list view, "3 objects" in the frames pane): the list view counts
+  the rows it lists under the frame, a connector under the frame of its start (§13, "The list view
+  gains"); the frames pane counts the objects the frame holds (scene `frames`), a connector only
+  with both ends in it (`withinFrame`). Each is as specified.
+- A reader's board menu has no *Find*: find stands in the bottom-right view island for every role
+  (`specification-client.md` §12.4, scene `board`), and the board's menu takes it only where that
+  corner folds it (a tablet, a phone, a corner that meets the dock).
+- `/whiteboards?start=…` without `new=1` opens nothing: `start` names the card the new board's
+  sheet chooses, read only with `new=1`, which asks for the sheet (`ProductHomeView.svelte`); no
+  section defines it alone.
+- After *Insert* › *Web link* nothing asks the person to press on the board: no section or scene
+  asks for such a line; the tool waits for the press, as *Table* does (§7.6).
 
 For the owner:
 
