@@ -513,7 +513,7 @@ test('chromium: Help and shortcuts lists the board\'s keys by where they act, fr
     ['End a gesture, back to select', 'Esc'], ['From object to object', 'Tab Shift Tab'], ['Select all', '⌘ A Ctrl A'], ['Copy', '⌘ C Ctrl C'], ['Cut', '⌘ X Ctrl X'],
     ['Paste', '⌘ V Ctrl V'], ['Duplicate', '⌘ D Ctrl D'], ['Undo', '⌘ Z Ctrl Z'], ['Redo', '⌘ Shift Z Ctrl Shift Z ⌘ Y Ctrl Y'],
     ['Zoom in', '⌘ + Ctrl +'], ['Zoom out', '⌘ − Ctrl −'], ['Zoom to 100 %', '⌘ 0 Ctrl 0'], ['Fit the board', 'Shift 1'], ['Fit the chosen objects', 'Shift 2'],
-    ['Find on the board', '⌘ F Ctrl F'],
+    ['Find on the whiteboard', '⌘ F Ctrl F'],
     ['With nothing chosen, move the board by 50 or 250 pixels', '←↑↓→ Shift ←↑↓→'],
     ['Edit the words, open a card or a file, a table\'s first cell', 'Enter'], ['Delete', 'Delete Backspace'], ['Move by 10', '←↑↓→'], ['Move by 50', 'Shift ←↑↓→'],
     ['Resize by 10', 'Alt ←↑↓→'], ['Resize by 50', 'Alt Shift ←↑↓→'], ['Lock or unlock', '⌘ Shift L Ctrl Shift L'], ['The object\'s menu', 'Shift F10 Menu'],

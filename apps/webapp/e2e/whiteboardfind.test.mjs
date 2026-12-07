@@ -85,8 +85,8 @@ async function open(browser, { writable = true, width = 1440, height = 900, isMo
   return { page, context, failures };
 }
 
-const field = (page) => page.getByRole('searchbox', { name: 'Find on the board' });
-const bar = (page) => page.getByRole('group', { name: 'Find on the board' });
+const field = (page) => page.getByRole('searchbox', { name: 'Find on the whiteboard' });
+const bar = (page) => page.getByRole('group', { name: 'Find on the whiteboard' });
 const announced = (page, words) => page.locator('#announcer, [aria-live]').filter({ hasText: words }).first().waitFor({ state: 'attached', timeout: 5_000 });
 
 /** Where the ring of the hit shown stands, and the room it must stand in: the stage below the find field. */
@@ -172,7 +172,7 @@ test('chromium: the view island\'s button opens find and shows it pressed; a rea
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser, { writable: false });
   t.after(() => context.close());
-  const button = page.getByRole('group', { name: 'The view' }).getByRole('button', { name: 'Find on the board' });
+  const button = page.getByRole('group', { name: 'The view' }).getByRole('button', { name: 'Find on the whiteboard' });
   await button.click();
   await field(page).waitFor();
   assert.equal(await button.getAttribute('aria-pressed'), 'true');
@@ -187,7 +187,7 @@ test('chromium: the view island\'s button opens find and shows it pressed; a rea
   await page.getByRole('application').focus();
   await page.keyboard.press('Shift+?');
   const help = page.getByRole('dialog', { name: /Help and shortcuts/u });
-  await help.getByText('Find on the board', { exact: true }).waitFor();
+  await help.getByText('Find on the whiteboard', { exact: true }).waitFor();
   await help.getByText('In the find field', { exact: true }).waitFor();
   for (const what of ['Next hit', 'Previous hit']) await help.getByText(what, { exact: true }).waitFor();
   assert.deepEqual(failures, []);
@@ -198,7 +198,7 @@ test('chromium: on a phone the board\'s menu opens find at the top of the board'
   const { page, context, failures } = await open(browser, { width: 390, height: 844, isMobile: true });
   t.after(() => context.close());
   await page.getByRole('button', { name: 'More on this whiteboard' }).click();
-  await page.getByRole('menuitem', { name: 'Find on the board' }).click();
+  await page.getByRole('menuitem', { name: 'Find on the whiteboard' }).click();
   await field(page).waitFor();
   await field(page).fill('jana');
   await bar(page).getByText('1 of 1', { exact: true }).waitFor();
@@ -306,9 +306,9 @@ test('chromium 1280 px: where the dock leaves the view\'s corner no room for fin
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser, { width: 1280, height: 860 });
   t.after(() => context.close());
-  assert.equal(await page.getByRole('group', { name: 'The view' }).getByRole('button', { name: 'Find on the board' }).count(), 0);
+  assert.equal(await page.getByRole('group', { name: 'The view' }).getByRole('button', { name: 'Find on the whiteboard' }).count(), 0);
   await page.getByRole('button', { name: 'More on this whiteboard' }).click();
-  await page.getByRole('menuitem', { name: 'Find on the board' }).click();
+  await page.getByRole('menuitem', { name: 'Find on the whiteboard' }).click();
   await field(page).waitFor();
   assert.deepEqual(failures, []);
 });
