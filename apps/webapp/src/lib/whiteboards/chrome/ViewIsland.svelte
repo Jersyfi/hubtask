@@ -28,7 +28,7 @@
    * Whether the dock leaves the corner no room in its row, the air between them included: measured
    * across only, which raising the corner does not change. On a tablet the corner then stands above
    * the dock; on a desktop find leaves the corner for the board's menu, and comes back once the
-   * corner has room for its button.
+   * corner has room for its button, and a corner that meets the dock without find stands above it.
    */
   $effect(() => {
     void store.view.width; void store.pane;
@@ -37,7 +37,9 @@
     const air = tokenLength('--sp-100');
     const button = isTablet || store.isFindInCorner ? 0 : tokenLength('--density-control-sm-min') + tokenLength('--sp-050');
     const meets = !!dock && !!island && island.width > 0 && dock.left < island.right + air && island.left - button < dock.right + air;
-    store.isCornerRaised = isTablet && meets;
+    // Without find the corner can still meet the dock (1280 beside the sidebar): it then stands above the dock's row too.
+    const crosses = meets && !!island && !!dock && island.left < dock.right + air;
+    store.isCornerRaised = isTablet ? meets : !store.isFindInCorner && crosses;
     store.isFindInCorner = !isTablet && !meets;
   });
   /** On a phone the selection's bar takes the band above the dock while it stands; the corner gives way. */

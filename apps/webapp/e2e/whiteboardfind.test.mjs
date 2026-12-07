@@ -307,6 +307,10 @@ test('chromium 1280 px: where the dock leaves the view\'s corner no room for fin
   const { page, context, failures } = await open(browser, { width: 1280, height: 860 });
   t.after(() => context.close());
   assert.equal(await page.getByRole('group', { name: 'The view' }).getByRole('button', { name: 'Find on the whiteboard' }).count(), 0);
+  // Without find the corner still meets the dock beside the sidebar: it stands above the dock's row, never over *Insert* (N-61).
+  const [corner, dock] = await Promise.all([page.getByRole('group', { name: 'The view' }).boundingBox(), page.locator('[data-board-tools]').boundingBox()]);
+  const apart = corner.x >= dock.x + dock.width || corner.x + corner.width <= dock.x || corner.y + corner.height <= dock.y;
+  assert.ok(apart, `the view's corner stands over the dock: ${JSON.stringify({ corner, dock })}`);
   await page.getByRole('button', { name: 'More on this whiteboard' }).click();
   await page.getByRole('menuitem', { name: 'Find on the whiteboard' }).click();
   await field(page).waitFor();
