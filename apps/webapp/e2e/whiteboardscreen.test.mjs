@@ -5,6 +5,9 @@
 // tools floating over it, every side sheet closed until its control opens it, a sheet that lies
 // over the canvas without moving it or hiding the tools, the tools at the foot on a phone with no
 // sideways scroll, and an empty hub whose template card opens the new board's sheet with it chosen.
+// The administration's whiteboard page draws its four rows, and lists the workspace's templates
+// with who made them and when, *Rename* and *Remove* for whoever may shape the workspace; removing
+// asks first and names the template (UC-CNV-12 check 4); somebody else sees neither (check 3).
 //
 // Chromium only: what this asserts is the rendered layout.
 
@@ -16,7 +19,7 @@ import { join, dirname } from 'node:path';
 import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
-import { ACCOUNT, HUB, MANIFEST, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, HUB, MANIFEST, PERMISSIONS, signedIn, stub } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -228,4 +231,117 @@ test('chromium: an empty hub\'s template card opens the new board\'s sheet with 
   assert.deepEqual(frames, ['Mad', 'Sad', 'Glad'], 'the board was not made from the chosen questions');
   assert.ok(!page.url().includes('new=1'), 'a board made from a template asked again what to start with');
   assert.deepEqual(failures, []);
+});
+
+const OWN = [
+  { id: '01a0e2e0-0000-7000-8000-00000000b0f1', name: 'Sprint retro', description: 'Our way', element_count: 9, created_by: ACCOUNT.id, created_at: '2026-11-12T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-11-12T09:00:00Z', version: 1 },
+  { id: '01a0e2e0-0000-7000-8000-00000000b0f2', name: 'Release planning', description: '', element_count: 14, created_by: ACCOUNT.id, created_at: '2026-10-03T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-10-03T09:00:00Z', version: 3 },
+];
+const LIMITS = { max_board_elements: 5000, max_board_scene_bytes: 4194304, max_board_files: 500, max_upload_bytes: 67108864 };
+
+/** The administration's whiteboard page, its templates in `own` and each write answered by `answer`. */
+async function administration(browser, { permissions = MANIFEST.workspace_permissions, answer = () => undefined } = {}) {
+  const { page, context, failures } = await signedIn(browser, 1440, 900);
+  const own = OWN.map((each) => ({ ...each }));
+  const writes = [];
+  let listed = 0;
+  await context.unroute('**/api/v1/**');
+  await context.route('**/api/v1/**', (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\/api\/v1/u, '');
+    if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, workspace_permissions: permissions, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'], limits: { ...MANIFEST.limits, ...LIMITS } } });
+    if (path === '/tenant/modules') return route.fulfill({ json: { modules: [{ module: 'WHITEBOARD', on: true, source: 'WORKSPACE' }] } });
+    if (path === '/retention-policies') return route.fulfill({ json: [] });
+    if (path === '/accounts:resolve') return route.fulfill({ json: { data: [{ id: ACCOUNT.id, kind: 'USER', display_name: ACCOUNT.display_name, status: 'ACTIVE' }] } });
+    if (path === '/whiteboard-templates') { listed += 1; return route.fulfill({ json: { data: own, page: { next_cursor: null, has_more: false, total: own.length } } }); }
+    const one = own.find((each) => path === `/whiteboard-templates/${each.id}`);
+    if (one && request.method() !== 'GET') {
+      const write = { method: request.method(), id: one.id, ifMatch: request.headers()['if-match'], body: request.postDataJSON() };
+      writes.push(write);
+      return answer(route, write, own) ?? (write.method === 'DELETE'
+        ? (own.splice(own.indexOf(one), 1), route.fulfill({ status: 204, body: '' }))
+        : (Object.assign(one, write.body, { version: one.version + 1 }), route.fulfill({ json: one })));
+    }
+    return stub(route);
+  });
+  await page.goto(`${served.origin}/administration/whiteboards`);
+  await page.getByRole('heading', { name: 'Whiteboards', level: 1 }).waitFor({ timeout: 20_000 });
+  const templates = page.locator('[data-whiteboard-setting="templates"]');
+  await templates.getByText('Release planning').waitFor({ timeout: 10_000 });
+  return { page, context, failures, own, writes, templates, listed: () => listed };
+}
+
+test('chromium: the administration\'s whiteboard page says the switch, the history, the workspace\'s templates with who made them and when, and the manifest\'s limits (UC-CNV-12 check 4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, templates } = await administration(browser);
+  t.after(() => context.close());
+  const module = page.locator('[data-whiteboard-setting="module"]');
+  assert.equal(await module.getByRole('link', { name: 'See it in “Modules”' }).getAttribute('href'), '/administration/modules');
+  await page.locator('[data-whiteboard-setting="history"]').getByText('Versions stay 90 days.').waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByRole('link', { name: 'See it in “Retention and holds”' }).getAttribute('href'), '/administration/retention/rules');
+  for (const [name, day] of [['Sprint retro', 'Nov 12'], ['Release planning', 'Oct 3']]) {
+    const row = templates.getByRole('listitem').filter({ hasText: name });
+    await row.getByText(`Jérôme Winkel · ${day}`, { exact: false }).waitFor({ timeout: 5_000 });
+    assert.equal(await row.getByRole('button', { name: `Remove the template “${name}”` }).count(), 1, `${name} offers no Remove`);
+    assert.equal(await row.getByRole('button', { name: `Rename the template “${name}”` }).count(), 1, `${name} offers no Rename`);
+  }
+  const limits = page.locator('[data-whiteboard-setting="limits"]');
+  await limits.getByText('A whiteboard holds up to 5,000 objects and 500 files.').waitFor({ timeout: 5_000 });
+  // Sizes as the app writes every file's size (`i18n/bytes.ts`): 4 MiB is 4.2 MB.
+  assert.match(await limits.innerText(), /A saved whiteboard is at most 4\.2\sMB\./u);
+  assert.match(await limits.innerText(), /A file is at most 67\.1\sMB; the installation sets that\./u);
+  // The page is the Modules row's in the administration's navigation (scene admin).
+  assert.equal(await page.getByRole('link', { name: 'Modules', exact: true }).first().getAttribute('aria-current'), 'page');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: Remove asks first and names the template, then deletes it with the version read; a rename refused for a newer version reads the list again (UC-CNV-12 check 4)', async (t) => {
+  const browser = await sharedChromium(t);
+  let conflicted = false;
+  const answer = (route, write, own) => {
+    if (write.method !== 'PATCH' || conflicted) return undefined;
+    conflicted = true;
+    // Somebody renamed it meanwhile: the list now holds their name at version 2.
+    Object.assign(own[0], { description: 'Their way', version: 2 });
+    return route.fulfill({ status: 409, contentType: 'application/problem+json', json: { status: 409, code: 'version_conflict', detail_code: 'whiteboards.template_version_conflict' } });
+  };
+  const { page, context, failures, templates, writes, listed } = await administration(browser, { answer });
+  t.after(() => context.close());
+
+  await templates.getByRole('button', { name: 'Remove the template “Release planning”' }).click();
+  const ask = page.getByRole('alertdialog', { name: 'Remove the template “Release planning”?' });
+  await ask.getByText('Whiteboards made from it keep everything.', { exact: false }).waitFor({ timeout: 5_000 });
+  assert.equal(writes.length, 0, 'removed before asking');
+  await ask.getByRole('button', { name: 'Remove', exact: true }).click();
+  await page.getByText('The template “Release planning” is removed.').first().waitFor({ timeout: 5_000 });
+  assert.deepEqual(writes.map(({ method, id, ifMatch }) => ({ method, id, ifMatch })), [{ method: 'DELETE', id: OWN[1].id, ifMatch: '"3"' }]);
+  await templates.getByText('Release planning').waitFor({ state: 'detached', timeout: 5_000 });
+
+  await templates.getByRole('button', { name: 'Rename the template “Sprint retro”' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Rename the template' });
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Team retro');
+  const before = listed();
+  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+  await dialog.getByText('Someone changed the template meanwhile.', { exact: false }).waitFor({ timeout: 5_000 });
+  await dialog.getByText('The template is shown as it is now.').waitFor({ timeout: 5_000 });
+  assert.ok(listed() > before, 'the list was not read again after the conflict');
+  assert.equal(await dialog.getByRole('textbox', { name: 'Description' }).inputValue(), 'Their way', 'the dialog does not show the template as it is now');
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('Team retro');
+  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+  await page.getByText('The template is now called “Team retro”.').first().waitFor({ timeout: 5_000 });
+  assert.deepEqual(writes.slice(1).map(({ method, ifMatch, body }) => ({ method, ifMatch, name: body.name })), [
+    { method: 'PATCH', ifMatch: '"1"', name: 'Team retro' },
+    { method: 'PATCH', ifMatch: '"2"', name: 'Team retro' },
+  ]);
+  await templates.getByText('Team retro').waitFor({ timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: somebody who may not shape the workspace reads the templates on the page without Rename or Remove (UC-CNV-12 check 3)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, templates } = await administration(browser, { permissions: PERMISSIONS.AUDITOR });
+  t.after(() => context.close());
+  await templates.getByText('Sprint retro').waitFor({ timeout: 5_000 });
+  assert.equal(await templates.getByRole('button').count(), 0, 'an act on a template is offered');
+  assert.equal(await page.getByRole('button', { name: /^(Rename|Remove) the template/u }).count(), 0);
 });

@@ -24,6 +24,11 @@ class WhiteboardTemplates {
     return state.data;
   }
 
+  /** Reads the list again, as after a refused write whose version was stale. */
+  async reread(): Promise<void> {
+    await engine.refresh({ path: templatesPath });
+  }
+
   create(body: WhiteboardTemplateCreate): Promise<WhiteboardTemplateRead> {
     return engine.mutate<WhiteboardTemplateRead>('POST', '/whiteboard-templates', body, { idempotencyKey: INTENT, invalidates: [templatesPath] });
   }

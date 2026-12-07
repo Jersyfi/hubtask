@@ -91,6 +91,7 @@ test('the administration area is exactly these screens, by name', () => {
     'voice-section',
     'webhook',
     'webhooks',
+    'whiteboard-settings',
     'workflow',
     'workflows',
     'workspace-address',

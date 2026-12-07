@@ -16,6 +16,7 @@ const ROUTE_MODULES: Readonly<Record<string, string>> = {
   'entry-types': 'WORKFLOWS',
   workflows: 'WORKFLOWS',
   'time-settings': 'TIME',
+  'whiteboard-settings': 'WHITEBOARD',
   'assets-classes': 'ASSETS',
   'assets-class': 'ASSETS',
   'assets-sources': 'ASSETS',

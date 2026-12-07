@@ -259,6 +259,7 @@ async function views() {
     ['quotas', await load('QuotasView'), {}],
     ['private-hubs', await load('PrivateHubsView'), {}],
     ['modules', await load('ModulesView'), {}],
+    ['whiteboard-settings', await load('WhiteboardSettingsView'), {}],
     ['entry-types', await load('EntryTypesView'), {}],
     ['entry-type', await load('EntryTypeView'), { typeKey: 'task', onnavigate: noop }],
     ['link-types', await load('LinkTypesView'), {}],
