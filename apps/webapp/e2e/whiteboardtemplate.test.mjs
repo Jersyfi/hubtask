@@ -327,12 +327,17 @@ test('chromium: Save as template says how many notes covered for the person are 
   await page.getByText('Saved as the template “Sprint 24”.', { exact: false }).first().waitFor({ timeout: 5_000 });
   assert.deepEqual(posted, [{ name: 'Sprint 24', description: '', whiteboard_id: BOARD_ID }]);
 
-  // A frame holding Mara's covered note: the frame is kept, her note is counted.
+  // A frame holding only Mara's covered note: nothing but the empty frame would be kept, which the
+  // dialog says in its body in place of the count, and it draws no empty frame as the template.
+  const onlyCovered = 'Everything here is covered for you. Save it after Reveal.';
   await clickBoard(page, 870, -10);
   await canvas.locator('g.frame.chosen').waitFor({ timeout: 5_000 });
   dialog = await open();
   assert.equal(await dialog.getByRole('radio', { name: 'Frame “Hers”' }).isChecked(), true);
-  await dialog.getByText(`1 ${line}`, { exact: true }).waitFor({ timeout: 5_000 });
+  await dialog.getByRole('paragraph').filter({ hasText: onlyCovered }).waitFor({ timeout: 5_000 });
+  assert.equal(await dialog.getByText(line, { exact: false }).count(), 0, 'a frame of only covered content says a note is left out to save again');
+  assert.equal(await dialog.locator('[data-template-kept] svg').count(), 0, 'the empty frame is drawn as the template');
+  assert.equal(await dialog.getByRole('button', { name: 'Save template' }).getAttribute('aria-disabled'), 'true');
 
   // The frame "Retro" holds nothing covered for the person: no line.
   await dialog.getByRole('button', { name: 'Cancel' }).last().click();
@@ -350,7 +355,9 @@ test('chromium: Save as template says how many notes covered for the person are 
   await only.page.getByRole('button', { name: 'More on this whiteboard' }).click();
   await only.page.getByRole('menuitem', { name: 'Save as template…' }).click();
   const alone = only.page.getByRole('dialog', { name: 'Save as template' });
-  await alone.getByText(`1 ${line}`, { exact: true }).waitFor({ timeout: 5_000 });
+  await alone.getByRole('paragraph').filter({ hasText: onlyCovered }).waitFor({ timeout: 5_000 });
+  assert.equal(await alone.locator('[data-template-kept] svg').count(), 0, 'nothing kept is drawn as the template');
+  assert.equal(await alone.getByText(line, { exact: false }).count(), 0, 'a board of only covered content says a note is left out to save again');
   const save = alone.getByRole('button', { name: 'Save template' });
   assert.equal(await save.getAttribute('aria-disabled'), 'true', 'a template of nothing but covered notes can be saved');
   const reason = await save.evaluate((button) => document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent?.trim());

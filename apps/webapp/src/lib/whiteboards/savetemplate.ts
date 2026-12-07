@@ -43,6 +43,15 @@ export function keepsSentence(isFrame: boolean, kept: number, away: number): str
   return isFrame ? 'app.whiteboards.save_template_keeps_frame' : 'app.whiteboards.save_template_keeps_board';
 }
 
+/**
+ * What the dialog says of what is covered for the person: that nothing else is kept, where only
+ * covered content would be; otherwise how many covered notes are left out; nothing where none is.
+ */
+export function coveredSentence(isFrame: boolean, kept: number, away: number): string | undefined {
+  if (keepsOnlyCovered(isFrame, kept, away)) return 'app.whiteboards.save_template_only_covered';
+  return away > 0 ? 'app.whiteboards.save_template_covered_left_out' : undefined;
+}
+
 /** How many objects covered for this person the template leaves out: what the dialog says. */
 export function coveredAway(elements: readonly Element[], frame: Element | undefined, covered: ReadonlySet<string>): number {
   return (frame ? withinFrame(elements, frame) : elements).filter((e) => covered.has(e.id)).length;

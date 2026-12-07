@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { Element } from '@hubtask/whiteboard';
 
-import { chosenFrame, coveredAway, keepsOnlyCovered, keepsSentence, keptOf } from './savetemplate.ts';
+import { chosenFrame, coveredAway, coveredSentence, keepsOnlyCovered, keepsSentence, keptOf } from './savetemplate.ts';
 
 const frame = { id: 'f1', kind: 'FRAME', x: 0, y: 0, width: 400, height: 300, text: 'Retro' } as Element;
 const inside = { id: 'n1', kind: 'STICKY', x: 20, y: 20, width: 100, height: 100, text: 'Liked' } as Element;
@@ -60,4 +60,13 @@ test('a frame whose only content is covered for the person keeps nothing but its
   assert.equal(keepsOnlyCovered(false, keptOf(all, undefined, covered).length, coveredAway(all, undefined, covered)), false);
   assert.equal(keepsOnlyCovered(true, 1, 0), false, 'an empty frame with nothing covered is the person\'s to keep');
   assert.equal(keepsOnlyCovered(false, 0, 1), true);
+});
+
+test('where only covered content would be kept, the dialog says so in place of what is left out; elsewhere it counts what is left out', () => {
+  assert.equal(coveredSentence(true, 1, 1), 'app.whiteboards.save_template_only_covered', 'a frame holding only a covered note says it is left out');
+  assert.equal(coveredSentence(false, 0, 2), 'app.whiteboards.save_template_only_covered');
+  assert.equal(coveredSentence(true, 3, 1), 'app.whiteboards.save_template_covered_left_out');
+  assert.equal(coveredSentence(false, 1, 1), 'app.whiteboards.save_template_covered_left_out');
+  assert.equal(coveredSentence(true, 1, 0), undefined, 'an empty frame with nothing covered says something is covered');
+  assert.equal(coveredSentence(false, 3, 0), undefined);
 });

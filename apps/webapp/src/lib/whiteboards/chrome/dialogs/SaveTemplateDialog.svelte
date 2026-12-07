@@ -14,7 +14,7 @@
   import { messages, t } from '../../../i18n/i18n.svelte.ts';
   import { renderProblem, type RenderedProblem } from '../../../problem.ts';
   import BoardThumb from '../../BoardThumb.svelte';
-  import { chosenFrame, coveredAway, keepsOnlyCovered, keepsSentence, keptOf } from '../../savetemplate.ts';
+  import { chosenFrame, coveredAway, coveredSentence, keepsOnlyCovered, keepsSentence, keptOf } from '../../savetemplate.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
 
   const { store, title }: { store: BoardStore; title: string } = $props();
@@ -27,6 +27,7 @@
   const away = $derived(coveredAway(store.elements, what === 'frame' ? frame : undefined, store.covered));
   const onlyCovered = $derived(keepsOnlyCovered(what === 'frame', kept.length, away));
   const keeps = $derived(keepsSentence(what === 'frame', kept.length, away));
+  const coveredSaid = $derived(coveredSentence(what === 'frame', kept.length, away));
   let name = $state(untrack(() => (frame ? frameName : title)));
   let description = $state('');
   let isBusy = $state(false);
@@ -80,10 +81,11 @@
     <Input label={t('app.whiteboards.save_template_name')} bind:value={name} maxlength={120} isRequired error={nameError} />
     <Textarea label={t('app.whiteboards.save_template_description')} bind:value={description} maxlength={500} rows={3} error={descriptionError} />
     <div class="kept">
-      <span class="thumb" aria-hidden="true">{#if kept.length > 0}<BoardThumb elements={kept} />{/if}</span>
+      <!-- Where only covered content would be kept, an empty frame drawn would be no picture of it. -->
+      <span class="thumb" aria-hidden="true" data-template-kept>{#if kept.length > 0 && !onlyCovered}<BoardThumb elements={kept} />{/if}</span>
       <div class="said">
         {#if keeps}<p>{t(keeps)}</p>{/if}
-        {#if away > 0}<p>{t('app.whiteboards.save_template_covered_left_out', { count: away })}</p>{/if}
+        {#if coveredSaid}<p>{t(coveredSaid, { count: away })}</p>{/if}
       </div>
     </div>
     {#if refusal && !nameError && !descriptionError}
