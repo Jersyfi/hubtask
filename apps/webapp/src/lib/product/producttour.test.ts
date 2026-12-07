@@ -17,13 +17,21 @@ const free = { baseTourOpen: false, baseTourMayStart: true, baseTourTaken: true 
 test('every product with a home has its three steps, with words for each', () => {
   const catalogue = JSON.parse(readFileSync(new URL('../../../../../locales/en.json', import.meta.url), 'utf8')) as Record<string, string>;
   for (const row of PRODUCTS) {
-    const steps = productTourSteps(row.module);
+    const steps = productTourSteps(row.module, true);
     assert.deepEqual(steps.map((step) => step.id), ['create', 'find', 'configure'], row.module);
     assert.equal(steps[0]?.route, row.path);
     assert.match(steps[2]?.selector ?? '', new RegExp(row.module));
     for (const step of steps) assert.ok(catalogue[`app.product_tour.${step.id}.caption`] && catalogue[`app.product_tour.${step.id}.body`]);
   }
-  assert.deepEqual(productTourSteps('WORKFLOWS'), []);
+  assert.deepEqual(productTourSteps('WORKFLOWS', true), []);
+});
+
+test('a reader who does not reach the administration is not taken there: the tour has no configure step', () => {
+  for (const row of PRODUCTS) {
+    const steps = productTourSteps(row.module, false);
+    assert.deepEqual(steps.map((step) => step.id), ['create', 'find'], row.module);
+    assert.ok(steps.every((step) => !step.route.startsWith('/administration')), row.module);
+  }
 });
 
 test('the first visit is marked on a product home not yet seen, after the starter and the base tour', () => {
