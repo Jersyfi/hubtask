@@ -1756,8 +1756,28 @@ export class BoardStore {
   /** *Bring this back* on the version looked at: asked first, as from the history's row. */
   bringBackLooked(): void {
     if (!this.looking || !this.mayWrite || !this.isLive) return;
+    if (this.#isShown(this.looking.version, this.looking.scene.elements)) return;
     this.restoring = this.looking.version;
     this.isRestoreAsked = true;
+  }
+
+  /** *Bring back* from the history's row: asked first, unless the board shows that version already. */
+  async askBringBack(version: WhiteboardVersion): Promise<void> {
+    try {
+      const read = await whiteboards.version(this.board.id, version.seq);
+      if (this.#isShown(version, (read.elements ?? []) as Element[])) return;
+    } catch {
+      // Unread, the question is asked as before; bringing back reads it again and says what fails.
+    }
+    this.restoring = version;
+    this.isRestoreAsked = true;
+  }
+
+  /** Whether the board shows a version's objects now: it says that nothing would change, and nothing is asked. */
+  #isShown(version: WhiteboardVersion, elements: readonly Element[]): boolean {
+    if (sceneKey(this.model.scene()) !== sceneKey(elements)) return false;
+    this.#offer({ text: t('app.whiteboards.version_already', { when: formatDateTime(version.created_at, messages.locale) }), tone: 'info' });
+    return true;
   }
 
   /**
