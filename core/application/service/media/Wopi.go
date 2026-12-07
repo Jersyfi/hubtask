@@ -412,10 +412,15 @@ func (h WopiHost) requireWrite(
 }
 
 // mayWrite answers whether the person may change an entry, a board or a page that holds the
-// file; the page's answer is the knowledge module's.
+// file, never one a template of the workspace keeps: every member reads a template, and its files
+// stay as they were kept (UC-MED-06 check 2, specification §7.1). The page's answer is the
+// knowledge module's.
 func (h WopiHost) mayWrite(
 	ctx context.Context, actor appshared.ActorContext, object media.Object, served reach,
 ) (bool, error) {
+	if served.template {
+		return false, nil
+	}
 	if len(served.paths) == 0 {
 		return h.writesPage(ctx, actor, served)
 	}

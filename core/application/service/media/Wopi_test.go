@@ -567,6 +567,57 @@ func TestEditingIsOfferedOnlyWhereItCanHappen(t *testing.T) {
 	}
 }
 
+// UC-MED-06 check 2 and specification §7.1: a file a template of the workspace keeps is edited by
+// nobody - not offered, no editing session, no write in the document server, no save - though the
+// person may write a board that holds it; the same file without the template is theirs to edit.
+func TestAFileATemplateKeepsIsNeverEdited(t *testing.T) {
+	for _, held := range []bool{false, true} {
+		host, _, tokens, _ := pageHeldDocument(false)
+		records := host.Read.Objects.(*objects)
+		records.pagesHolding = nil
+		records.boards = map[shared.ID][]shared.ID{mintedID: {hubID}}
+		records.templates = map[shared.ID]bool{mintedID: held}
+		host.Read.Reader = &reader{allow: true}
+		choice, err := domain.NewDocumentServerChoice(domain.DocumentServerCollabora, "https://office.example")
+		if err != nil {
+			t.Fatal(err)
+		}
+		fs := &files{choice: choice, records: records}
+		bytes := newStore()
+		original := records.stored[mintedID]
+		bytes.content[original.StorageKey] = []byte("the offer")
+		host.Wopi, host.Store = fs, bytes
+		host.Guard = &guard{judged: original.ContentType}
+		host.IDs = &ids{next: shared.MustParseID("0192f000-0000-7000-8000-0000000000e1")}
+		writer := actor(mediaRead, mediaWrite)
+
+		editable, err := host.Editable(t.Context(), writer, original, reach{template: held, paths: [][]identity.Scope{{identity.TenantScope(), identity.HubScope(hubID)}}})
+		if err != nil || editable == held {
+			t.Fatalf("held by a template %v: editable %v, %v", held, editable, err)
+		}
+		_, err = host.StartEditing(t.Context(), writer, mintedID)
+		if held != (detail(err) == "media.edit_forbidden") {
+			t.Fatalf("held by a template %v: editing started with %v", held, err)
+		}
+		token := tokens.Issue(wopi.Grant{TenantID: tenantID, AccountID: accountID, MediaID: mintedID, Write: true, ExpiresAt: now.Add(time.Hour)})
+		info, err := host.CheckFileInfo(t.Context(), token, mintedID)
+		if err != nil || info.Write == held {
+			t.Fatalf("held by a template %v: CheckFileInfo %+v, %v", held, info, err)
+		}
+		_, err = host.Locks(t.Context(), token, mintedID, LockRequest{Op: "LOCK", Lock: "L"})
+		if held != (detail(err) == "media.edit_forbidden") {
+			t.Fatalf("held by a template %v: lock %v", held, err)
+		}
+		_, err = host.PutFile(t.Context(), token, mintedID, "L", strings.NewReader("other text"), 10)
+		if held != (detail(err) == "media.edit_forbidden") {
+			t.Fatalf("held by a template %v: save %v", held, err)
+		}
+		if held && (len(fs.saves) != 0 || records.stored[mintedID].StorageKey != original.StorageKey) {
+			t.Fatalf("a template's file was overwritten: %+v", fs.saves)
+		}
+	}
+}
+
 // UC-MED-06 check 1: every member reads the choice; the administration sets it, audited with the
 // kind and the address, and an agent never does.
 func TestTheWorkspaceChoosesItsDocumentServer(t *testing.T) {
