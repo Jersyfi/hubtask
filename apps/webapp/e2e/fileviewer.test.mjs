@@ -328,6 +328,11 @@ test('chromium: on a board a picture is drawn as itself, a file as a card, and a
   assert.ok(await card.getByRole('button', { name: 'Download' }).isVisible());
   // Every file of the board stands at the foot, the picture among them.
   assert.deepEqual((await viewer.locator('[data-viewer-strip] .tile-name').allInnerTexts()).map((each) => each.trim()), ['site.png', 'survey.dwg']);
+  // The card's open mark opens it with one click, as its name says.
+  await page.keyboard.press('Escape');
+  await viewer.waitFor({ state: 'hidden', timeout: 5_000 });
+  await canvas.getByRole('button', { name: 'Open survey.dwg' }).click();
+  await viewer.getByRole('heading', { level: 2, name: 'survey.dwg' }).waitFor({ timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
 

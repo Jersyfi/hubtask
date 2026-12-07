@@ -280,6 +280,10 @@
     // click, which chooses nothing; the board does not take the pointer, so the link gets its click.
     const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
     if (link && event.button === 0 && (!store.writable || event.ctrlKey || event.metaKey)) return;
+    // A file card's open mark opens the file with one click: a board that took the pointer would
+    // take the click from the mark too.
+    const mark = event.target instanceof Element ? event.target.closest('.file [role=button]') : null;
+    if (mark && event.button === 0 && store.tool === 'select') return;
     if (event.pointerType !== 'mouse') store.hasTouched = true;
     if (store.editing) store.commitEdit();
     if (presence.following !== undefined) presence.following = undefined;
