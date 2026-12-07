@@ -728,7 +728,7 @@ test('chromium: at 1440 and 390, far out, failed placeholders with long names an
   }
 });
 
-test('chromium: a picture pasted lands where things land; plain text pasted is one note per line; past the board\'s room it says so and puts nothing (UC-CNV-08 check 5, §8.2)', async (t) => {
+test('chromium: a picture pasted lands where things land, its name said in quotes as the other file messages name it; plain text pasted is one note per line; past the board\'s room it says so and puts nothing (UC-CNV-08 check 5, §8.2)', async (t) => {
   const { page, context, failures, canvas } = await open(await sharedChromium(t));
   t.after(() => context.close());
   await canvas.focus();
@@ -736,6 +736,7 @@ test('chromium: a picture pasted lands where things land; plain text pasted is o
   await paste(page, { files: [{ name: 'image.png', type: 'image/png', width: 300, height: 200 }] });
   const image = (await picture).postDataJSON().elements.find((e) => e.kind === 'IMAGE');
   assert.deepEqual([image.width, image.height], [300, 200]);
+  await page.waitForFunction((said) => document.querySelector('.announcement[role="status"]')?.textContent.trim() === said, '“image.png” put on the whiteboard.', { timeout: 5_000 });
   const notes = saveWhere(page, (elements) => elements.filter((e) => e.kind === 'STICKY').length === 4);
   await paste(page, { data: { 'text/plain': 'First line\nSecond line\n\nThird line' } });
   const pastedNotes = (await notes).postDataJSON().elements.filter((e) => e.kind === 'STICKY' && e.id !== 'n1');
