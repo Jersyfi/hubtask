@@ -257,11 +257,14 @@ export class FetchTransport implements Transport {
       ...(streamed ? { duplex: 'half' } : {}),
     } as RequestInit);
 
+    // A browser speaks HTTP/2 over TLS only, so a stream to a plain `http:` address is always
+    // refused (the development server, a plain-HTTP bucket): sent whole at once, no request lost.
+    const streams = supportsStreamingUploads() && !isPlainHttp(transfer.url);
     let answer: globalThis.Response;
     try {
-      answer = await send(supportsStreamingUploads());
+      answer = await send(streams);
     } catch (cause) {
-      if (aborted(cause) || !supportsStreamingUploads()) {
+      if (aborted(cause) || !streams) {
         throw new TransportError(aborted(cause) ? 'timeout' : 'offline', { cause });
       }
       // The runtime streams, and the connection does not: Chromium sends a streamed request body
@@ -710,6 +713,15 @@ async function* readEvents(
     controller.abort();
     await reader.cancel().catch(() => {});
     reader.releaseLock();
+  }
+}
+
+/** Whether an absolute address names plain HTTP; one that does not parse is left to the fetch. */
+function isPlainHttp(url: string): boolean {
+  try {
+    return new URL(url).protocol === 'http:';
+  } catch {
+    return false;
   }
 }
 

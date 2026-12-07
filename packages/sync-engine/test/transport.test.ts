@@ -549,7 +549,7 @@ test('a receive fetches bytes with no bearer and no cookie, and needs a deadline
   );
 });
 
-test('a streamed transfer the connection refuses is sent once more, whole', async () => {
+test('a streamed transfer the connection refuses is sent once more, whole; to a plain-HTTP address it is sent whole at once', async () => {
   // Chromium streams a request body over HTTP/2 only and fails the fetch over HTTP/1.1 before a
   // byte leaves; the feature test cannot see the connection. The first attempt here is whatever
   // the runtime does, and a fake that refuses a streamed body once is the connection saying no.
@@ -562,7 +562,7 @@ test('a streamed transfer the connection refuses is sent once more, whole', asyn
   const progress: [number, number][] = [];
 
   await new FetchTransport({ baseUrl: '/api/v1', fetch }).transfer({
-    url: 'http://minio.internal:9000/b/o?X-Amz-Signature=abc', method: 'PUT',
+    url: 'https://bucket.example:9000/b/o?X-Amz-Signature=abc', method: 'PUT',
     body: new Uint8Array(3), contentType: 'image/png', timeoutMs: 1000,
     onProgress: (sent, total) => progress.push([sent, total]),
   });
@@ -571,6 +571,14 @@ test('a streamed transfer the connection refuses is sent once more, whole', asyn
   assert.ok(last && !(last.body instanceof ReadableStream), 'the retry still streamed');
   assert.equal(new Headers(last?.headers).get('Content-Type'), 'image/png');
   assert.deepEqual(progress.at(-1), [3, 3]);
+
+  // A browser streams over HTTP/2 only, which it speaks over TLS only: no stream is tried to http.
+  calls.length = 0;
+  await new FetchTransport({ baseUrl: '/api/v1', fetch }).transfer({
+    url: 'http://minio.internal:9000/b/o?X-Amz-Signature=abc', method: 'PUT', body: new Uint8Array(3), timeoutMs: 1000,
+  });
+  assert.equal(calls.length, 1, 'a stream was tried to a plain-HTTP address');
+  assert.ok(!(calls[0]?.body instanceof ReadableStream));
 
   // And a refusal that is not about streaming is what it was: offline, once.
   const always = (async () => { throw new TypeError('Failed to fetch'); }) as unknown as typeof globalThis.fetch;
