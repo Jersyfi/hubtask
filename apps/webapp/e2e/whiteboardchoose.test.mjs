@@ -318,11 +318,13 @@ test('chromium: a right click and Shift+F10 open the object\'s menu, each act wi
   // the note's own act stands before the order.
   assert.deepEqual(items.map(([label]) => label), [
     'Copy', 'Duplicate', 'Task from it', 'Comment', 'Connect to…', 'Add to the selection', 'Edit the words',
+    'Add after: to the right', 'Add after: below', 'Add after: to the left', 'Add after: above',
     'One layer forward', 'One layer back', 'To the very front', 'To the very back', 'Rotate by 90°', 'Lock in place', 'Delete',
   ]);
-  // The order acts carry their keys; Rotate by 90° has none (§11.4).
+  // The order acts carry their keys; Rotate by 90° and Add after have none (§5.8, §11.4).
   assert.deepEqual([named['One layer forward'], named['One layer back'], named['To the very front'], named['To the very back']], [']', '[', 'Shift+]', 'Shift+[']);
   assert.equal(named['Rotate by 90°'], null);
+  for (const side of ['to the right', 'below', 'to the left', 'above']) assert.equal(named[`Add after: ${side}`], null, `Add after ${side} carries a key`);
   assert.equal(await menu.getByRole('separator').count(), 4, 'the menu is not in its five groups');
   assert.equal(named.Copy, 'Meta+C Control+C', 'Copy does not carry its keys');
   // The keys drawn once, key by key, as the palette draws a row's: the list's first way (scene arrange).
