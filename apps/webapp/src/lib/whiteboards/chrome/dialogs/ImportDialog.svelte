@@ -74,10 +74,17 @@
         // carries no live value, so each is heard once.
         const isReading = (state: FlowState) => state.step === 'converting' && state.phase === 'read';
         if (isReading(shown) && !isReading(was)) announcer.say(t('app.whiteboards.import_reading'));
-        if (shown.step === 'preview' && shown.conversion && shown.conversion !== was.conversion) announcer.say(t('app.whiteboards.import_preview_arrived', { count: shown.conversion.elements.length }));
+        // Compared on the flow's own state: `shown` is a proxy, whose members are new at every copy.
+        const conversion = flow.state.conversion;
+        if (flow.state.step === 'preview' && conversion && conversion !== saidConversion) {
+          saidConversion = conversion;
+          announcer.say(t('app.whiteboards.import_preview_arrived', { count: conversion.elements.length }));
+        }
       },
     });
   let shown = $state<FlowState>({ ...flow.state });
+  /** The conversion whose preview was said: said once, again only for a new reading. */
+  let saidConversion: unknown;
 
   let tile = $state<Tile | undefined>(undefined);
   const steps = $derived([

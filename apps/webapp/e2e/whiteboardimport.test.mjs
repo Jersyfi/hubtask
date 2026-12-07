@@ -336,6 +336,7 @@ test('chromium: Import… reads a file, shows it small with its counts and repor
   assert.match(first, /Files Hubtask reads.*draw\.io Shapes, connectors with their labels, one frame per page Compressed or not \.drawio\s?\.xml/u);
   assert.match(first, /From a tool without an open file.*Another online whiteboard.*There: Export → PDF, one frame per page/u);
   assert.equal(await dialog.getByRole('radio').count(), 9, 'six files Hubtask reads and three tools');
+  const heard = await hearing(page);
   await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
   await dialog.locator('[data-board-import="preview"]').waitFor({ timeout: 10_000 });
   // Uploaded once as an import, read once by its upload, for no board: nothing is placed before Put.
@@ -369,6 +370,8 @@ test('chromium: Import… reads a file, shows it small with its counts and repor
   await pane.getByText('Import · flow.drawio').waitFor({ timeout: 5_000 });
   assert.match((await pane.textContent()).replace(/\s+/gu, ' '), /9 objects onto this whiteboard.*Brought in · 9/u);
   await page.locator('[role="presentation"]', { hasText: '9 objects brought in.' }).waitFor({ timeout: 5_000 });
+  // The preview's arrival is said once, not again when the import is brought in.
+  assert.equal(await heard.count('9 objects read; the preview shows them.'), 1, `said: ${JSON.stringify(await heard.said())}`);
   // One undo takes the whole import back; the note that stood before stays.
   await canvas.focus();
   const undone = saveWhere(page, (all) => all.length === 1);
