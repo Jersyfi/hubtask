@@ -183,7 +183,7 @@ test('chromium: a page\'s card shows its title and a board\'s its title and how 
   assert.deepEqual(failures, []);
 });
 
-test('chromium: a card\'s open mark opens in a new tab with Ctrl or ⌘, and a web link\'s ↗ opens on a plain click as a card\'s mark does (D-39)', async (t) => {
+test('chromium: a card\'s open mark opens in a new tab with Ctrl or ⌘ (D-39), and a web link\'s ↗ opens on a plain click as a card\'s mark does', async (t) => {
   const browser = await sharedChromium(t);
   const elements = [...CARDS, { id: 'l1', kind: 'LINK', x: 0, y: 200, width: 260, height: 64, url: 'https://example.org/plan' }];
   const { page, context, failures, canvas } = await open(browser, { elements });
