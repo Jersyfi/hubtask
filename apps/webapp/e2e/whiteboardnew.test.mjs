@@ -293,6 +293,19 @@ test('chromium: the home\'s Templates tab draws the workspace\'s templates first
   assert.deepEqual(failures, []);
 });
 
+test('chromium: the home\'s Templates tab heads its two groups, names who made each workspace template and leads to the administration (C §12.3, scene home 4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await as(browser, { path: '/whiteboards?tab=templates', own: OWN });
+  t.after(() => context.close());
+  const workspace = page.getByRole('region', { name: 'In this workspace · 2' });
+  await workspace.waitFor({ timeout: 20_000 });
+  await page.getByRole('region', { name: 'From Hubtask · 15' }).waitFor({ timeout: 5_000 });
+  assert.equal(await workspace.getByRole('link', { name: 'In the administration' }).getAttribute('href'), '/administration/whiteboards');
+  await workspace.locator(`[data-board-start="workspace:${OWN[0].id}"]`).getByText('Jérôme Winkel · Goals, risks, dates').waitFor({ timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
+//IMPORT-WALK
 test('chromium: with the module off at the hub, neither Create, Contents nor the whiteboards\' home offers a whiteboard or its templates (UC-CNV-01 check 26)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await as(browser, { path: `/hubs/${HUB.id}/contents?kind=whiteboards`, hubModulesOn: OFF });

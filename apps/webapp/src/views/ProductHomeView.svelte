@@ -675,7 +675,7 @@
     </section>
   {:else if currentTab === 'templates'}
     {#if createPlaces.length > 0}
-      <BoardTemplates look="tiles" withBlank={false} onpick={startBoard} />
+      <BoardTemplates look="tiles" withBlank={false} onpick={startBoard} manage={holdsHere('STRUCTURE') === true ? { label: t('app.whiteboards.templates_in_administration'), href: '/administration/whiteboards' } : undefined} />
     {:else if !isReading}
       <EmptyState kind="unused" icon="layout-template" title={t('app.product_home.templates_none_title')} description={t('app.product_home.templates_none')} />
     {/if}

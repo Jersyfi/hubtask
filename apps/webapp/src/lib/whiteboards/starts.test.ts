@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { TEMPLATES } from '@hubtask/whiteboard';
 
-import { SHIPPED_SHOWN, boardDay, isDayName, shippedOf, shippedShown, startAsked, workspaceIdOf, workspaceStart } from './starts.ts';
+import { SHIPPED_SHOWN, boardDay, isDayName, shippedOf, shippedShown, startAsked, templateMatches, workspaceIdOf, workspaceStart } from './starts.ts';
 
 test('a workspace template is told apart from the shipped ones and from blank', () => {
   const id = '0193a5b4-0000-7000-8000-000000000001';
@@ -46,4 +46,12 @@ test('a board keeps the day it was made in its empty name, whenever its sheet is
   assert.equal(isDayName(title, made, 'en', named), true);
   assert.equal(isDayName(title, new Date(2026, 10, 29, 0, 1), 'en', named), false, 'the next day is not the day it was made');
   assert.equal(isDayName('Retro', made, 'en', named), false);
+});
+
+test('a template is found by its name or its line, case and accents set aside', () => {
+  assert.equal(templateMatches('', 'Retro'), true, 'no words find every template');
+  assert.equal(templateMatches('retro', 'Sprint-Retro Team Atlas'), true);
+  assert.equal(templateMatches('ABLAUF', 'Sprint', 'Unser Ablauf mit Check-in'), true, 'the line is searched too');
+  assert.equal(templateMatches('ubung', 'Übung'), true);
+  assert.equal(templateMatches('kanban', 'Mind map', undefined), false);
 });

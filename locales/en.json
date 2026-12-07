@@ -17517,5 +17517,12 @@
   "app.whiteboards.settings_limit_scene": "A saved whiteboard is at most {size}.",
   "app.whiteboards.settings_limit_upload": "A file is at most {size}; the installation sets that.",
   "app.whiteboards.settings_import_note": "An import is no setting: whoever may write in a hub may import, and every import stands in the audit trail.",
-  "app.whiteboards.templates_reread": "The template is shown as it is now."
+  "app.whiteboards.templates_reread": "The template is shown as it is now.",
+  "app.whiteboards.template_put_intro": "The template lands beside what is on the whiteboard already.",
+  "app.whiteboards.templates_search": "Search the templates",
+  "app.whiteboards.templates_search_clear": "Clear the search",
+  "app.whiteboards.templates_none_found": "No template matches “{query}”.",
+  "app.whiteboards.templates_manage": "Manage templates",
+  "app.whiteboards.templates_in_administration": "In the administration",
+  "app.whiteboards.template_summary": "“{name}” · {frames, plural, one {# frame} other {# frames}}, {objects, plural, one {# object} other {# objects}}"
 }

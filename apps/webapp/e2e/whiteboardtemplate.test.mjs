@@ -130,12 +130,12 @@ const FRAMED = [
 const templateOf = (id, name, description = '') => ({ id, name, description, element_count: 2, created_by: ACCOUNT.id, created_at: '2026-12-01T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-12-01T09:00:00Z', version: 1 });
 
 /** A drawn board, the workspace's templates as `own` holds them, and each POST answered by `answer`. */
-async function framedBoard(browser, { permissions = MANIFEST.workspace_permissions, writable = true, answer } = {}) {
+async function framedBoard(browser, { permissions = MANIFEST.workspace_permissions, writable = true, answer, templates = [] } = {}) {
   const { page, context, failures } = await signedIn(browser, 1440, 900);
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
   });
-  const own = [];
+  const own = [...templates];
   const posted = [];
   let listed = 0;
   await context.unroute('**/api/v1/**');
@@ -272,4 +272,30 @@ test('chromium: a writer and a reader of the board are offered no Save as templa
   t.after(() => context.close());
   await page.getByRole('button', { name: 'More on this whiteboard' }).click();
   await page.getByRole('menuitem', { name: 'Save as template…' }).waitFor({ timeout: 5_000 });
+});
+
+test('chromium: Insert › Template finds templates by their words, says what the chosen one puts, and leads whoever may shape the workspace to manage them (scene templates 1)', async (t) => {
+  const browser = await sharedChromium(t);
+  const templates = [templateOf('01a0e2e0-0000-7000-8000-00000000b0e2', 'Release planning', 'Goals, risks, dates'), templateOf('01a0e2e0-0000-7000-8000-00000000b0e3', 'Sprint retro', 'Our way')];
+  for (const [who, permissions, manages] of [['owner', MANIFEST.workspace_permissions, true], ['writer', PERMISSIONS.MEMBER, false]]) {
+    const { page, context, failures } = await framedBoard(browser, { permissions, answer: kept, templates });
+    await page.locator('[data-board-insert]').click();
+    await page.getByRole('menuitem', { name: 'Template' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Put a template on the whiteboard…' });
+    await dialog.getByRole('radio', { name: /^Release planning/u }).waitFor({ timeout: 5_000 });
+    assert.equal(await dialog.getByRole('link', { name: 'Manage templates' }).count(), manages ? 1 : 0, `a ${who} is ${manages ? 'not ' : ''}led to manage the templates`);
+    if (manages) assert.equal(await dialog.getByRole('link', { name: 'Manage templates' }).getAttribute('href'), '/administration/whiteboards');
+    await dialog.getByRole('searchbox', { name: 'Search the templates' }).fill('RISKS');
+    await dialog.getByRole('radio', { name: /^Sprint retro/u }).waitFor({ state: 'detached', timeout: 5_000 });
+    assert.equal(await dialog.getByRole('radio').count(), 1, 'the search does not narrow to the one template whose line holds the words');
+    await dialog.getByRole('searchbox', { name: 'Search the templates' }).fill('kanban');
+    assert.equal(await dialog.getByRole('radio').count(), 1);
+    await dialog.getByRole('radio', { name: /^Kanban sketch/u }).check();
+    await dialog.getByText('“Kanban sketch” · ', { exact: false }).waitFor({ timeout: 5_000 });
+    assert.match(await dialog.locator('[data-template-summary]').innerText(), /^“Kanban sketch” · \d+ frames?, \d+ objects?$/u);
+    await dialog.getByRole('searchbox', { name: 'Search the templates' }).fill('nothing like this');
+    await dialog.getByText('No template matches “nothing like this”.').waitFor({ timeout: 5_000 });
+    assert.deepEqual(failures, []);
+    await context.close();
+  }
 });

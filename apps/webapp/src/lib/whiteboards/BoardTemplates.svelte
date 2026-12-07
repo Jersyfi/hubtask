@@ -12,14 +12,18 @@
   // the workspace's own first, then the shipped ones (`specification.md` §7.1). As a gallery: radios
   // drawn as `ChoiceCards` with their drawings, and nothing lands until the dialog's own act
   // (SC 3.2.2). As tiles (the home and *Contents*): each card is one button whose press is the act.
+  // A workspace template's line names who made it (scene home 4); `query` narrows the cards to
+  // those whose name or line holds the words (scene templates 1).
 
+  import { untrack } from 'svelte';
   import { ChoiceCards, type ChoiceCardGroup } from '@hubtask/design-system/components';
   import { TEMPLATES } from '@hubtask/whiteboard';
 
+  import { accounts } from '../data/accounts.svelte.ts';
   import { t } from '../i18n/i18n.svelte.ts';
   import BoardThumb from './BoardThumb.svelte';
   import { ownTemplates } from './ownTemplates.svelte.ts';
-  import { isNewStart, shippedOf, workspaceIdOf, workspaceStart, type Start } from './starts.ts';
+  import { isNewStart, shippedOf, templateMatches, workspaceIdOf, workspaceStart, type Start } from './starts.ts';
 
   interface Props {
     chosen?: Start;
@@ -30,16 +34,26 @@
     look?: 'gallery' | 'tiles';
     /** A press of a tile starts from it. */
     onpick?: (choice: Start, name: string) => void;
+    /** The words the person searches by; none offers every card. */
+    query?: string;
+    /** Where the workspace's templates are managed: a link at the head of their group. */
+    manage?: { label: string; href: string };
+    /** What the chosen card puts: its name, its frames and its objects (the gallery's footer). */
+    summary?: { name: string; frames: number; objects: number };
   }
 
-  let { chosen = $bindable('BLANK'), withBlank = true, only, look = 'gallery', onpick }: Props = $props();
+  let { chosen = $bindable('BLANK'), withBlank = true, only, look = 'gallery', onpick, query = '', manage, summary = $bindable() }: Props = $props();
 
   const own = ownTemplates();
-  const offered = $derived<readonly Start[]>(only ?? [...(withBlank ? ['BLANK' as const] : []), ...own.list.map((each) => workspaceStart(each.id)), ...TEMPLATES]);
+  const all = $derived<readonly Start[]>(only ?? [...(withBlank ? ['BLANK' as const] : []), ...own.list.map((each) => workspaceStart(each.id)), ...TEMPLATES]);
+  $effect(() => {
+    const ids = own.list.map((each) => each.created_by).filter((id): id is string => !!id);
+    untrack(() => accounts.resolve(ids));
+  });
   let counter = 0;
   const previewId = () => `preview-${++counter}`;
   const previews = $derived(
-    new Map(offered.map((each) => {
+    new Map(all.map((each) => {
       const name = shippedOf(each);
       return [each, name ? startElements(name, (key) => t(`app.whiteboards.word_${key}`), previewId) : []] as const;
     })),
@@ -55,9 +69,18 @@
   };
   const hintOf = (each: Start) => {
     const id = workspaceIdOf(each);
-    if (id) return own.list.find((one) => one.id === id)?.description || undefined;
+    const one = id ? own.list.find((template) => template.id === id) : undefined;
+    if (one) return [accounts.nameOf(one.created_by), one.description].filter(Boolean).join(' · ') || undefined;
+    if (id) return undefined;
     return t(`app.whiteboards.start_${each.toLowerCase()}_hint`);
   };
+  const offered = $derived(all.filter((each) => each === 'BLANK' || templateMatches(query, nameOf(each), hintOf(each))));
+  $effect(() => {
+    const objects = objectsOf(chosen);
+    const id = workspaceIdOf(chosen);
+    const count = id && objects.length === 0 ? (own.list.find((one) => one.id === id)?.element_count ?? 0) : objects.length;
+    summary = chosen === 'BLANK' ? undefined : { name: nameOf(chosen), frames: objects.filter((e) => e.kind === 'FRAME').length, objects: count };
+  });
   const card = (each: Start) => ({ value: each, label: nameOf(each), summary: hintOf(each), isBlank: each === 'BLANK', chips: isNewStart(each) ? [t('app.whiteboards.new_chip')] : undefined });
   // The gallery's two groups, as the new board's sheet draws them; blank stands first.
   const groups = $derived<ChoiceCardGroup[]>([
@@ -66,9 +89,9 @@
   ].filter((group) => group.options.length > 0));
 </script>
 
-{#if look === 'tiles'}
-  <ul class="tiles" class:row={only !== undefined} aria-label={t('app.whiteboards.templates')}>
-    {#each offered as each (each)}
+{#snippet tileList(starts: readonly Start[], label: string)}
+  <ul class="tiles" class:row={only !== undefined} aria-label={label}>
+    {#each starts as each (each)}
       {@const objects = objectsOf(each)}
       {@const hint = hintOf(each)}
       <li data-board-start={each}>
@@ -80,7 +103,29 @@
       </li>
     {/each}
   </ul>
+{/snippet}
+
+{#snippet manageLink()}
+  {#if manage}<a class="manage" href={manage.href} data-templates-manage>{manage.label}</a>{/if}
+{/snippet}
+
+{#if offered.length === 0}
+  <p class="none" role="status">{t('app.whiteboards.templates_none_found', { query: query.trim() })}</p>
+{:else if look === 'tiles' && only !== undefined}
+  {@render tileList(offered, t('app.whiteboards.templates'))}
+{:else if look === 'tiles'}
+  <!-- The two groups with their heads, as the home's tab draws them (scene home 4). -->
+  {#each groups as group, i (group.label)}
+    <section class="group" aria-label={group.label}>
+      <div class="head">
+        <h2 class="group-label">{group.label}</h2>
+        {#if i === 0 && own.list.length > 0}{@render manageLink()}{/if}
+      </div>
+      {@render tileList(group.options.map((option) => option.value as Start), group.label)}
+    </section>
+  {/each}
 {:else}
+  {#if own.list.length > 0}<div class="manage-row">{@render manageLink()}</div>{/if}
   <ChoiceCards
     label={t('app.whiteboards.templates')}
     isLabelHidden
@@ -135,6 +180,13 @@
     overflow: hidden;
   }
   .name { font-weight: var(--fw-semibold); }
+  .group { display: grid; gap: var(--sp-100); }
+  .group + .group { margin-block-start: var(--sp-300); }
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-150); }
+  .group-label { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
+  .manage, .none { font-size: var(--fs-075); }
+  .none { margin: 0; color: var(--text-secondary); }
+  .manage-row { display: flex; justify-content: flex-end; }
   .chip { padding-inline: var(--sp-050); border-radius: var(--r-sm); background: var(--accent-primary-subtle); color: var(--accent-primary); font-size: var(--fs-075); font-weight: var(--fw-medium); }
   .hint { color: var(--text-secondary); font-size: var(--fs-075); }
 </style>
