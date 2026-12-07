@@ -35,7 +35,7 @@
   import BoardTemplates, { startElements } from '../lib/whiteboards/BoardTemplates.svelte';
   import { ownTemplates } from '../lib/whiteboards/ownTemplates.svelte.ts';
   import MakeBoard from '../lib/whiteboards/MakeBoard.svelte';
-  import { makeBoard } from '../lib/whiteboards/make.ts';
+  import { dayBoardName, emptyBoardName, makeBoard } from '../lib/whiteboards/make.ts';
   import { shippedOf, startAsked as askedStart, workspaceIdOf, type Start } from '../lib/whiteboards/starts.ts';
   import CreateDialog from '../lib/product/CreateDialog.svelte';
 
@@ -188,7 +188,7 @@
   const suggested = (choice: Start) => {
     const id = workspaceIdOf(choice);
     if (id) return own.list.find((each) => each.id === id)?.name ?? '';
-    return choice === 'BLANK' ? '' : t(`app.whiteboards.start_${choice.toLowerCase()}`);
+    return choice === 'BLANK' ? dayBoardName() : t(`app.whiteboards.start_${choice.toLowerCase()}`);
   };
   let lastSuggested = '';
   $effect(() => {
@@ -260,7 +260,7 @@
           label: t('app.whiteboards.new'),
           icon: 'plus',
           onclick: () => startMaking(),
-          menu: { label: t('app.split_more', { action: t('app.whiteboards.new') }), items: [{ id: 'import', label: t('app.whiteboards.import_menu'), icon: 'cloud-upload' as const }], onselect: () => { if (!parentAsked) { void makeAtOnce(onnavigate, 'import'); return; } isImportOpen = true; start = 'BLANK'; titleDraft = ''; isMaking = true; } },
+          menu: { label: t('app.split_more', { action: t('app.whiteboards.new') }), items: [{ id: 'import', label: t('app.whiteboards.import_menu'), icon: 'cloud-upload' as const }], onselect: () => { if (!parentAsked) { void makeAtOnce(onnavigate, 'import'); return; } isImportOpen = true; start = 'BLANK'; titleDraft = dayBoardName(); isMaking = true; } },
         }
       : undefined,
   );
@@ -282,9 +282,10 @@
   });
 
   async function make() {
-    const title = titleDraft.trim();
-    if (!title) return;
+    if (isBusy) return;
     isBusy = true;
+    // A board whose title was emptied is named as every empty board is (`specification-client.md` §12.1).
+    const title = titleDraft.trim() || (await emptyBoardName());
     makeFailure = undefined;
     try {
       const name = imported ? undefined : shippedOf(start);
@@ -365,7 +366,7 @@
     <!-- No board yet: one starts from a template in one press (user-experience.md §4, §5.5). -->
     <div class="start" data-boards-start>
       <EmptyState kind="unused" title={t('app.whiteboards.empty')} description={t('app.whiteboards.empty_hint')} icon="layout-template" />
-      <BoardTemplates look="tiles" onpick={(choice) => startMaking(choice)} />
+      <BoardTemplates look="tiles" blankName={dayBoardName()} onpick={(choice) => startMaking(choice)} />
     </div>
   {:else if rows.length === 0}
     <EmptyState kind="unused" title={t('app.nav.contents_empty')} />
@@ -394,17 +395,17 @@
     maxlength={200}
     isWide
     failure={makeFailure}
-    primary={{ label: t('app.whiteboards.create'), busyLabel: isBusy ? t('app.whiteboards.making') : undefined, disabledReason: titleDraft.trim() ? undefined : t('app.whiteboards.needs_title'), onclick: () => void make() }}
+    primary={{ label: t('app.whiteboards.create'), busyLabel: isBusy ? t('app.whiteboards.making') : undefined, onclick: () => void make() }}
     onClose={() => { titleDraft = ''; makeFailure = undefined; start = 'BLANK'; imported = undefined; importFailure = undefined; isImportOpen = false; }}
   >
     {#snippet gallery()}
       {#if imported}
         <Banner tone="info">{t('app.whiteboards.import_ready', { count: String(imported.elements.length) })}</Banner>
       {:else}
-        <BoardTemplates bind:chosen={start} />
+        <BoardTemplates bind:chosen={start} blankName={dayBoardName()} />
       {/if}
     {/snippet}
-    <Disclosure label={t('app.whiteboards.import_fold')} description={t('app.whiteboards.import_fold_hint')} tone="quiet" bind:isOpen={isImportOpen}>
+    <Disclosure label={t('app.whiteboards.put_import')} description={t('app.whiteboards.import_fold_hint')} tone="quiet" bind:isOpen={isImportOpen}>
       <UploadField
         label={t('app.whiteboards.import')}
         chooseLabel={t('app.import.choose')}

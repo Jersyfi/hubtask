@@ -40,9 +40,11 @@
     manage?: { label: string; href: string };
     /** What the chosen card puts: its name, its frames and its objects (the gallery's footer); none while it is hidden. */
     summary?: { name: string; frames: number; objects: number };
+    /** The name an empty board gets, drawn on *Empty*'s card as the new board's sheet draws it. */
+    blankName?: string;
   }
 
-  let { chosen = $bindable('BLANK'), withBlank = true, only, look = 'gallery', onpick, query = '', manage, summary = $bindable() }: Props = $props();
+  let { chosen = $bindable('BLANK'), withBlank = true, only, look = 'gallery', onpick, query = '', manage, summary = $bindable(), blankName }: Props = $props();
 
   // Only the cards drawn are read whole (`offered` below).
   const own = ownTemplates({ drawn: () => offered.map(workspaceIdOf).filter((id): id is string => id !== undefined) });
@@ -63,12 +65,15 @@
     const id = workspaceIdOf(each);
     return id ? own.drawnOf(id) : (previews.get(each) ?? []);
   };
+  // *Empty* in the new board's sheet's words (`chrome/NewBoard.svelte`).
   const nameOf = (each: Start) => {
     const id = workspaceIdOf(each);
     if (id) return own.list.find((one) => one.id === id)?.name ?? '';
+    if (each === 'BLANK') return t('app.whiteboards.new_blank');
     return t(`app.whiteboards.start_${each.toLowerCase()}`);
   };
   const hintOf = (each: Start) => {
+    if (each === 'BLANK') return blankName ? t('app.whiteboards.new_blank_named', { name: blankName }) : undefined;
     const id = workspaceIdOf(each);
     const one = id ? own.list.find((template) => template.id === id) : undefined;
     if (one) return [accounts.nameOf(one.created_by), one.description].filter(Boolean).join(' · ') || undefined;

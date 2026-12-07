@@ -162,6 +162,32 @@ test('chromium: a card chosen with the mouse keeps the focus, so Enter does not 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a whiteboard made under a page is named after the day as the sheet names it, and an emptied title falls back to that name (C §12.1)', async (t) => {
+  const browser = await sharedChromium(t);
+  const parent = '01a0e2e0-0000-7000-8000-0000000047c1';
+  const { page, context, failures, made } = await as(browser, { path: `/hubs/${HUB.id}/contents?new=whiteboard&parent=${parent}` });
+  t.after(() => context.close());
+  const dialog = page.getByRole('dialog', { name: /^(New whiteboard|Create under)/u });
+  await dialog.waitFor({ timeout: 20_000 });
+  const day = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'long' }).format(new Date());
+  const field = dialog.getByRole('textbox', { name: 'Title' });
+  assert.equal(await field.inputValue(), `Whiteboard, ${day}`);
+  // The sheet's words for the same things: *Empty* named after the day, and *Import …*.
+  assert.ok(await dialog.getByRole('radio', { name: /^Empty/u }).isChecked());
+  assert.match(await dialog.getByRole('radio', { name: /^Empty/u }).evaluate((radio) => radio.closest('label')?.textContent ?? ''), new RegExp(`“Whiteboard, ${day}”`, 'u'));
+  assert.equal(await dialog.getByText('Import …', { exact: true }).count(), 1);
+  assert.equal(await dialog.getByText('Blank', { exact: true }).count(), 0);
+  await field.fill('');
+  const make = dialog.getByRole('button', { name: 'Make the whiteboard' });
+  assert.equal(await make.getAttribute('aria-disabled'), null, 'an empty title still refuses to make the board');
+  await make.click();
+  await page.waitForURL((url) => url.pathname === `/whiteboards/${MADE}`, { timeout: 10_000 });
+  assert.equal(made.length, 1);
+  assert.equal(made[0].title, `Whiteboard, ${day}`);
+  assert.equal(made[0].parent_page_id, parent);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: Enter in a new board\'s name keeps it and gives the board the focus (C §12.1)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await as(browser, { path: `/whiteboards/${MADE}?new=name` });

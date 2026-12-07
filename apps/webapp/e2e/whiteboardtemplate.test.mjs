@@ -61,7 +61,7 @@ test('chromium: choosing templates in the gallery puts nothing; the button puts 
   const dialog = page.getByRole('dialog', { name: 'Insert a template' });
   await dialog.waitFor({ timeout: 5_000 });
   // The gallery is a choice: radios, one checked at a time.
-  assert.equal(await dialog.getByRole('radio', { name: 'Blank' }).count(), 0, 'a board already open offers no blank start');
+  assert.equal(await dialog.getByRole('radio', { name: /^Empty/u }).count(), 0, 'a board already open offers no blank start');
   for (const each of ['Brainstorm', 'Flowchart', 'User story map']) {
     await dialog.getByRole('radio', { name: each }).check();
     assert.equal(await dialog.getByRole('radio', { name: each }).isChecked(), true);

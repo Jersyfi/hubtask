@@ -18,10 +18,18 @@ import { boardDay, isDayName, shippedOf, workspaceIdOf, type Start } from './sta
  */
 export const answeredBoardPath = (boardId: string, then: 'name' | 'import') => `/whiteboards/${boardId}?new=${then}`;
 
-/** An empty board's name, the day in it: stored in the account's language, else the workspace's (`naming.ts`). */
+/**
+ * An empty board's name, the day in it: stored in the account's language, else the workspace's
+ * (`naming.ts`) - as far as that language is read; `emptyBoardName` waits for it.
+ */
+export function dayBoardName(now: Date = new Date()): string {
+  return naming.t('app.whiteboards.default_name', { day: boardDay(now, naming.locale) });
+}
+
+/** An empty board's name once the language it is stored in is read. */
 export async function emptyBoardName(now: Date = new Date()): Promise<string> {
   await naming.ready;
-  return naming.t('app.whiteboards.default_name', { day: boardDay(now, naming.locale) });
+  return dayBoardName(now);
 }
 
 /** Whether a board still has the name it was made with when empty, on the day it was made. */
