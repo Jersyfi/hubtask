@@ -38,3 +38,12 @@ export async function keepThenReplace(steps: RestoreSteps, seq: number, keptName
   await steps.save();
   return 'back';
 }
+
+/**
+ * How the person who brings a version back reads it named: by its name where it has one, as the
+ * others' message names it (D-28), with the sentence `named`; else by its time, with `byTime`.
+ */
+export function versionWords(name: string | null | undefined, when: string, byTime: string, named: string): [string, Record<string, string>] {
+  const kept = name?.trim();
+  return kept ? [named, { version: kept }] : [byTime, { when }];
+}

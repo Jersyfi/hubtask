@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { keepThenReplace, type Listed } from './restore.ts';
+import { keepThenReplace, versionWords, type Listed } from './restore.ts';
 
 function steps(listed: Listed[], isThere = false) {
   const done: string[] = [];
@@ -39,4 +39,10 @@ test('a version the board already shows changes nothing: nothing is saved, named
 test('a version past the board\'s limit is not brought back', async () => {
   const s = { ...steps([{ seq: 7, name: 'Kept' }]), replace: () => false };
   assert.equal(await keepThenReplace(s, 3, 'Before bringing back 3'), 'refused');
+});
+
+test('the restorer reads a version by its name where it has one, else by its time (D-28)', () => {
+  assert.deepEqual(versionWords('Covered E', 'Dec 7, 2026, 11:14 PM', 'by time', 'by name'), ['by name', { version: 'Covered E' }]);
+  assert.deepEqual(versionWords(null, 'Dec 7, 2026, 11:14 PM', 'by time', 'by name'), ['by time', { when: 'Dec 7, 2026, 11:14 PM' }]);
+  assert.deepEqual(versionWords('  ', 'Dec 7', 'by time', 'by name'), ['by time', { when: 'Dec 7' }], 'a blank name names the version');
 });
