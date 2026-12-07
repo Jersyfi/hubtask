@@ -2154,6 +2154,14 @@ and no object keeps `covered_by`. *Save as template* says how many are left out 
 where only those would be kept; through the API such a template is refused
 `whiteboards.template_empty`.
 
+**As D-42 built it** (`decisions.md` D-42, `build-plan.md` §10). The rows "What it holds", "From
+a board or a frame" and "Making a board from it" hold for pictures. Each office file is copied
+instead (`CopyFiles`, `Scene.WithMedia`): the template keeps a copy of its own, an upload of the
+person who keeps it, and every board made from it gets a copy of its own, an upload of the person
+who makes it; the copies count against the workspace's storage. A file a living template holds is
+edited by nobody (UC-MED-06 check 2). A file a template holds is read by a member of the
+workspace (§8.1), asked as such, not by anyone whose token reads files.
+
 ### 7.2 The shipped templates
 
 Shipped templates are drawn by the client (`packages/whiteboard/src/templates.ts:13-26`), words

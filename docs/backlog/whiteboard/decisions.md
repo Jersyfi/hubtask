@@ -3931,6 +3931,72 @@ It lasted up to 9.9 s before the fix and 7.8 s after it; the 20 s of the fourth 
 again. The account names (`/accounts:resolve`) are a paced read, so the engine does not ask them
 again and the name batch's own retry is the only one.
 
+## D-42 Who may edit an office file that a workspace template holds
+
+**Decision.** A template keeps its own copy of each office file it would hold, and its objects
+name the copies. A board made from a template gets its own copy of each of the template's office
+files. A file that a living template holds is never edited. Pictures stay shared: nobody can
+change a picture. The owner accepted it on 2026-12-07 as proposed.
+
+**Why.** A template held the board's files by reference. Every member reads a template and so
+learns its files' ids, and a member who writes a board made from it held the original file there.
+`mayWrite` says yes when any one holder's hub is written (UC-MED-06 check 2), so that member could
+save over a file of a hub they cannot read, and the edit showed on the original board, in the
+template and on every other board made from it. No operation lists or restores a file's earlier
+versions, so such an edit could not be undone in the app (P-03). It also broke UC-CNV-12: a
+template is the board "as it stood" and "not edited in place".
+
+**Where.** `Scene.WithMedia` (`core/domain/model/whiteboard/Scene.go`); `CopyFiles`
+(`core/application/service/media/CopyFiles.go`), the whiteboard module's port `FileCopier` on
+`Studio` and `Studio.copyOffice`; `CreateWhiteboardTemplate` and `CreateWhiteboard` with
+`template_id`; `reach.template` and `mayWrite` (`core/application/service/media/ReadMedia.go`,
+`Wopi.go`); the wiring in `cmd/server/main.go`; the contract's descriptions of
+`createWhiteboardTemplate` and `createWhiteboard`. No migration, no new contract member and no
+new repository method: a copy is an ordinary media row (`Objects.Insert`, READY, an attachment of
+the person who copied).
+
+**Rules that change.**
+
+- UC-MED-06 check 2: the editor appears only for a person who may change an entry, a board or a
+  page holding the file, "never for a file a template of the workspace keeps".
+- `docs/architecture/security.md` §8, the WOPI access token's write question: the same exception.
+- `specification.md` §7.1, "What it holds", "From a board or a frame" and "Making a board from it":
+  office files are copied, pictures placed. The released text stands; a note "As D-42 built it"
+  under the table and `build-plan.md` §10 say what holds.
+- `docs/privacy/data-catalog.md`: a copy is an upload of the person who copied.
+- UC-CNV-12 needs no change: it now holds.
+
+**Tests.**
+
+- `TestWithMediaNamesTheCopies` (`Scene_test.go`).
+- `TestAFileATemplateKeepsIsNeverEdited` (`Wopi_test.go`): held by a template, the file is not
+  editable, no session starts, CheckFileInfo does not write, lock and save are refused
+  `media.edit_forbidden`; the same file without the template is edited. It failed without the
+  change.
+- `TestOnlyAnOfficeFileIsCopiedAsTheCallersOwn`, `TestCopiesPastTheStorageCeilingAreRefused`
+  (`CopyFiles_test.go`).
+- `TestATemplateAndEachBoardMadeFromItKeepTheirOwnOfficeFile` (`Templates_test.go`): the template
+  names its own copy and holds it with the shared picture, the board keeps its file, two boards
+  made from the template get two different copies. It failed without the copying.
+- `TestATemplatesOfficeFileIsItsOwnCopyThatNobodyEdits` (`test/integration`): against PostgreSQL
+  and the local store, workspace B copies nothing of A's; the copy holds the same bytes as a READY
+  attachment of the keeper; standing on a board the keeper writes, it is refused editing, while the
+  original on an entry is opened. It failed without the refusal.
+- The defect N1 found by the research, fixed in its own commit: a file a template holds was read by
+  anyone whose token reads files (`served.portrait`); now by a member of the workspace
+  (`TestATemplatesFileIsNotReadByWhoIsNoMember`, `ReadMedia_test.go`).
+
+**Open.**
+
+- Putting a workspace template on a board already open places the template's own copy on that
+  board (`putStart.ts`, `placeMedia`), so that board shows the office file read-only while the
+  template lives. Giving it a copy needs the put to learn the copy's id: a contract addition. A
+  follow-up for the owner.
+- A reader of hub P who copies P's office file onto a board of a hub they write may edit it
+  (UC-MED-01 check 5 with UC-MED-06 check 2). Older than templates; a finding for the owner.
+- No document server runs on `make dev`, so editing was not walked in the app.
+- The size of the copies was not measured on real data.
+
 ## D-43 What a workspace template keeps of notes that private mode covers
 
 **Decision.** A template saved from a board, from a frame or from objects given leaves out what
