@@ -62,7 +62,7 @@
       href={cardPath(e)}
       tabindex="-1"
       onpointerdown={(event) => event.stopPropagation()}
-      onclick={(event) => { event.preventDefault(); ctx.openCard(e); }}
+      onclick={(event) => { if (event.ctrlKey || event.metaKey) return; event.preventDefault(); ctx.openCard(e); }}
       aria-label={t('app.whiteboards.card_open', { title: target.title ?? '' })}
     >{@render mark()}</a>{:else if ctx.isInteractive !== false}{@render mark()}{/if}
   {:else if target?.available}
@@ -76,7 +76,7 @@
       href={cardPath(e)}
       tabindex="-1"
       onpointerdown={(event) => event.stopPropagation()}
-      onclick={(event) => { event.preventDefault(); ctx.openCard(e); }}
+      onclick={(event) => { if (event.ctrlKey || event.metaKey) return; event.preventDefault(); ctx.openCard(e); }}
       aria-label={t('app.whiteboards.card_open', { title: target.title ?? '' })}
     ><text x={e.x + 12} y={e.y + 24} class="key open-key">{target.key ?? '↗'}</text></a>{:else}<text x={e.x + 12} y={e.y + 24} class="key">{target.key ?? ''}</text>{/if}
     {#each titleRows as row, i (i)}

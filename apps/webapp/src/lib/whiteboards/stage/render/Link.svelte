@@ -19,7 +19,7 @@
   <!-- In the embed nothing opens (`context.ts`), nor does an address that is not http or https:
        the arrow is drawn, not a link. -->
   {#if ctx.isInteractive !== false && isOpenable(e.url ?? '')}
-    <a href={e.url} target="_blank" rel="noopener noreferrer" tabindex="-1" aria-label={t('app.whiteboards.link_open', { host: linkHost(e.url ?? '') })}>
+    <a href={e.url} target="_blank" rel="noopener noreferrer" tabindex="-1" data-link-open aria-label={t('app.whiteboards.link_open', { host: linkHost(e.url ?? '') })}>
       <text x={e.x + e.width - 12} y={e.y + 24} text-anchor="end" class="open">↗</text>
     </a>
   {:else}

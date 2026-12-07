@@ -278,8 +278,10 @@
     if (presenting.isOn) return;
     // A link in an object's words (§4.3): a reader follows it with a click, a writer with Ctrl/⌘ and a
     // click, which chooses nothing; the board does not take the pointer, so the link gets its click.
+    // A web link's ↗ is an open mark as a card's is: a plain click or one with Ctrl/⌘ opens it.
     const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
-    if (link && event.button === 0 && (!store.writable || event.ctrlKey || event.metaKey)) return;
+    const isMark = link?.hasAttribute('data-link-open') && !event.shiftKey && !store.spaceHeld && store.tool === 'select';
+    if (link && event.button === 0 && (isMark || !store.writable || event.ctrlKey || event.metaKey)) return;
     // A file card's open mark opens the file with a plain click: a board that took the pointer would
     // take the click from the mark too. With Shift, Ctrl/⌘ or a held Space the press is the board's.
     const mark = event.target instanceof Element ? event.target.closest('.file [role=button]') : null;
