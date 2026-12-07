@@ -28,7 +28,7 @@
   const { onnavigate }: Props = $props();
 
   const title = $derived(t('app.whiteboards.settings_title'));
-  // The templates' row counts what the workspace keeps beside its name (scene admin).
+  // The templates' row counts what the workspace keeps beside its name (scene admin), once it is read.
   const own = ownTemplates();
   $effect(() => page.entitle(title));
 
@@ -89,7 +89,7 @@
         </div>
       {/snippet}
     </SettingRow>
-    <SettingRow label={t('app.whiteboards.settings_templates_count', { count: String(own.list.length) })} help={t('app.whiteboards.settings_templates_help')} fieldWidth="lg">
+    <SettingRow label={own.isReady ? t('app.whiteboards.settings_templates_count', { count: String(own.list.length) }) : t('app.whiteboards.templates')} help={t('app.whiteboards.settings_templates_help')} fieldWidth="lg">
       {#snippet control()}
         <div class="value" data-whiteboard-setting="templates"><WorkspaceTemplates /></div>
       {/snippet}

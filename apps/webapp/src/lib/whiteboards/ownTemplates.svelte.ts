@@ -14,6 +14,8 @@ import { askDrawn, drawnAt, whenDrawnChanges } from './templatesdrawn.ts';
 
 export interface OwnTemplates {
   readonly list: readonly WhiteboardTemplate[];
+  /** Whether the list has arrived: before, an empty list says nothing about the workspace. */
+  readonly isReady: boolean;
   /** The objects a template's card draws; none until they are read. */
   drawnOf(id: string): readonly Element[];
 }
@@ -41,6 +43,7 @@ export function ownTemplates({ drawn: shown = () => [] }: { drawn?: () => readon
   });
   return {
     get list() { return list; },
+    get isReady() { return listed.state.status === 'ready'; },
     drawnOf: (id) => {
       void arrived;
       const template = list.find((each) => each.id === id);
