@@ -2407,6 +2407,11 @@ for whoever may shape the workspace.
   (`/whiteboards/<id>#<element>`), and the board opens on it: today the address opens a frame only
   (`CANVAS:256-259`); it opens any object, fitted and chosen.
 
+**As stage I built it** (`build-plan.md` §10): the hit's link is the board's; a click hands the
+first word the passage marks to the board, in memory, and the board opens find on the board with
+it, showing and ringing the first object that holds it. An address naming any object opens the
+board on it, fitted and chosen.
+
 ### 12.5 *Who can see this*, and a board in a page (L-10)
 
 * **Who can see this** in the board's menu opens a `Dialog` of size S: one sentence — the board is

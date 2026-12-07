@@ -305,6 +305,15 @@ stage:
 - On `make dev`, a writer's and a reader's walk over the home and a board met several 429 answers
   in the console (stage I's fifth build); what asked too often was not traced.
 
+Seen in stage I's sixth build and left for the coherence stage:
+
+- The search over boards - their titles, files, comments and now words - does not leave out a hub
+  whose whiteboard module is off, which every board's door refuses with `module.off`; the posts'
+  finder asks `search.Question.On` for it (`FoundPosts.go`).
+- A search page of 25 boards found by their words answers in 231 ms over 2,000 boards of 1,000
+  notes (`TestTheWordsSearchAnswersInTime`, logged and not bound): each passage reads all of a
+  board's words; a page of five answers in 51 ms.
+
 ## 5. A family's checkpoint
 
 1. `make check`.
@@ -504,6 +513,7 @@ overrule each; a worker does not add one without a reason a rule gives.
 | `admin` | Each template's row carries *Rename* beside *Remove* | The scene draws no place for a rename, which UC-CNV-12's story and check 3 name; this page is where the workspace's templates are managed (§10) |
 | `home` | *Import…* and *New whiteboard* stand in the head on *For you* only; the scene draws them on *Templates* too | The home's head draws its acts on its first tab only (`ProductHomeView.svelte`, `primary`), as before this stage |
 | `admin` | The page's head has no product tile beside its title, and the section repeats the title "Whiteboards" as its heading | `SettingsLayout`'s head has no place for a tile, and `SettingsSection` needs a title; every settings page of one section repeats it (`ModulesView.svelte`); neither component was changed |
+| `find` | Each object with a hit has a thin line round it in the warning colour, and the hit shown a ring round its object or its cell; the scene marks the found words inside the objects | Marking a word inside a note needs the place of each word in the drawn lines, which the renderers do not answer; built with what exists, the ring and the count say where the hit is |
 
 ## 9. Use-case wordings corrected during the build
 
@@ -591,6 +601,8 @@ pull request names each; the owner may overrule it.
 | `specification-client.md` §12.1 | The sheet is a `Dialog`, "a `Sheet` below `medium`" | At 390 the sheet is the `Dialog` of size `l` drawn full screen, its primary in the bar and its body scrolling under it | A `Sheet` has no place for a primary and a footer line ("In the hub …"); the full-screen `Dialog` is how every sized dialog of the product meets a phone. Seen on `make dev` in stage I's fourth build |
 | `specification-client.md` §12.3 | The administration's *Templates* row: name, who made it, when; *Remove* | *Rename* beside *Remove*, with the template's description, for whoever may shape the workspace | UC-CNV-12 renames a template (its story, check 3) and the specification names no other place for it (`changeWhiteboardTemplate`, `specification.md` §4.4) |
 | `specification.md` §3.2 | `whiteboard_words_of` gathers every object's `text` and every table cell | It leaves out an object private mode covers (`covered_by`), its cells too, for everyone, its maker included; migration 0456 replaces the function and writes anew the words of the boards that hold a covered object (`TestACoveredObjectsWordsAreFoundByNobody`) | `known-traps.md` held it open for the first search over the words: the passage round a hit would show another person's covered words to every reader of the hub. One index cannot answer the maker apart from the others; find on the board still finds the maker's own covered words |
+| `specification.md` §3.4 | `SearchWhiteboardWords` answers each candidate with its passage, `ts_headline` over a subquery of `batch` rows | `SearchWhiteboardWords` answers the candidates without a passage; `WhiteboardWordPassages` makes the passage of the hits the page shows, after the reader's permission narrowed them; the port `search.Names` gains `WhiteboardPassages` | Measured over §10.4's 2,000 boards of 1,000 notes: one passage reads all of a board's words, about 10 ms, so the released query made 100 of them and took 914 ms; as built the candidates take 5 ms and a page of five 51 ms. §3.3 already says a passage is made "only for the rows of the page" |
+| `specification-client.md` §12.4, the search | A hit's link names the object (`/whiteboards/<id>#<element>`) and the board opens on it | The hit's link is the board's; on a click the hit hands the first word its passage marks to the board, in memory and never in the address, and the board opens find on the board with it, fitting and ringing the first object that holds it. `/whiteboards/<id>#<element>` opens any object, fitted and chosen, as §12.4 says | The search answers the board and a passage, not the object (`specification.md` §3.4), and a search's words are content that stays out of the address (`security.md` §9). A click that opens another tab opens the board without find |
 
 ## 11. Open for the owner
 

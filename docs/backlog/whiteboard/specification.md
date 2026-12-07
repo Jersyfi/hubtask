@@ -746,6 +746,10 @@ FROM (
 ORDER BY hit.updated_at DESC, hit.id;
 ```
 
+**As stage I built it** (`build-plan.md` §10): `SearchWhiteboardWords` answers the candidates
+without a passage, and `WhiteboardWordPassages` makes the passage for the hits the page shows,
+after the reader's permission narrowed them (`search.Names.WhiteboardPassages`).
+
 New in `db/queries/Whiteboard.sql`:
 
 ```sql
