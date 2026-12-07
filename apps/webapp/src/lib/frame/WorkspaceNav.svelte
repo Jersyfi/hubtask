@@ -224,8 +224,8 @@
   const hubId = $derived(level.kind === 'hub' ? level.hubId : undefined);
   const hub = $derived(hubId ? containers.find(hubId) : undefined);
   // `NavLevel` puts the focus on *‹ All hubs* when its hub changes, and not when it is first drawn.
-  // A change made outside the sidebar while something there holds the focus - a board of another
-  // hub opened from the palette takes it - draws the level anew, so the focus stays with the person.
+  // A change made while something outside the sidebar holds the focus - a board of another hub
+  // opened from the palette takes it - draws the level anew, so the focus stays with the person.
   let column = $state<HTMLElement | null>(null);
   let drawnHub: string | undefined;
   let hubDrawing = 0;
