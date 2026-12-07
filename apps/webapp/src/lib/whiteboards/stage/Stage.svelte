@@ -156,13 +156,14 @@
 
   /**
    * The menu a long press opens comes up under the finger - on a phone a sheet over the board - and
-   * the release's click would press what is there. That click is swallowed; the next press or key
-   * ends the swallowing, so a release that sends no click costs no later tap.
+   * the release's click would press what is there. That one click is swallowed; it, or the next
+   * press or key, ends the swallowing, so neither a later tap nor a click without a press
+   * (assistive technology's activation) is lost.
    */
   let stopSwallowing = () => {};
   function swallowRelease() {
     stopSwallowing();
-    const swallow = (event: MouseEvent) => { event.preventDefault(); event.stopImmediatePropagation(); };
+    const swallow = (event: MouseEvent) => { event.preventDefault(); event.stopImmediatePropagation(); stop(); };
     const stop = () => {
       window.removeEventListener('click', swallow, true);
       window.removeEventListener('pointerdown', stop, true);

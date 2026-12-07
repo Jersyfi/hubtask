@@ -183,6 +183,14 @@ for (const writable of [true, false]) {
     // The sheet still takes a tap of its own: its close.
     await sheet.getByRole('button', { name: /Close/u }).tap();
     await sheet.waitFor({ state: 'detached', timeout: 5_000 });
+    // Once the release's click is swallowed, a click that comes without a press - assistive
+    // technology's activation, a script's `click()` - acts.
+    await touch('touchStart', [[x, y]]);
+    await sheet.getByRole('menuitem', { name: /Open “Team rituals”/u }).waitFor({ timeout: 5_000 });
+    await touch('touchEnd', []);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await sheet.getByRole('menuitem', { name: /Open “Team rituals”/u }).evaluate((row) => row.click());
+    await page.waitForURL((url) => url.href !== before, { timeout: 5_000 });
     assert.deepEqual(failures, []);
   });
 }
