@@ -57,14 +57,17 @@ export function heldChoice(chosen: Start, offered: readonly Start[], query: stri
   return offered[0]!;
 }
 
-/** The day of an empty board's name ("28 November"), in the language the name is stored in. */
-export function boardDay(now: Date, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(now);
+/**
+ * The day of an empty board's name ("28 November"), in the language the name is stored in and on
+ * the person's own calendar: the time zone of their account, where it is given.
+ */
+export function boardDay(now: Date, locale: string, zone?: string): string {
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', ...(zone ? { timeZone: zone } : {}) }).format(now);
 }
 
 /** Whether a title is still the empty name a board was given on the day it was made (`named` words it). */
-export function isDayName(title: string, made: Date, locale: string, named: (day: string) => string): boolean {
-  return title === named(boardDay(made, locale));
+export function isDayName(title: string, made: Date, locale: string, named: (day: string) => string, zone?: string): boolean {
+  return title === named(boardDay(made, locale, zone));
 }
 
 /** Whether a template is found by what the person typed: its name or its line holds the words. */

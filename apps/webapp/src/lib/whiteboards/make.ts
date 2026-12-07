@@ -7,6 +7,7 @@
 
 import { elementId } from '@hubtask/whiteboard';
 
+import { actor } from '../data/account.svelte.ts';
 import { newBoardPath, whiteboards } from '../data/whiteboards.svelte.ts';
 import { whiteboardTemplates } from '../data/whiteboardTemplates.svelte.ts';
 import { naming, t } from '../i18n/i18n.svelte.ts';
@@ -21,10 +22,11 @@ export const answeredBoardPath = (boardId: string, then: 'name' | 'import') => `
 
 /**
  * An empty board's name, the day in it: stored in the account's language, else the workspace's
- * (`naming.ts`) - as far as that language is read; `emptyBoardName` waits for it.
+ * (`naming.ts`) - as far as that language is read; `emptyBoardName` waits for it. The day is the
+ * account's, in its time zone.
  */
 export function dayBoardName(now: Date = new Date()): string {
-  return naming.t('app.whiteboards.default_name', { day: boardDay(now, naming.locale) });
+  return naming.t('app.whiteboards.default_name', { day: boardDay(now, naming.locale, actor.zone) });
 }
 
 /** An empty board's name once the language it is stored in is read. */
@@ -35,7 +37,7 @@ export async function emptyBoardName(now: Date = new Date()): Promise<string> {
 
 /** Whether a board still has the name it was made with when empty, on the day it was made. */
 export function isEmptyBoardName(title: string, made: Date): boolean {
-  return isDayName(title, made, naming.locale, (day) => naming.t('app.whiteboards.default_name', { day }));
+  return isDayName(title, made, naming.locale, (day) => naming.t('app.whiteboards.default_name', { day }), actor.zone);
 }
 
 interface Making {

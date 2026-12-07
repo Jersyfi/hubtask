@@ -36,6 +36,12 @@ test('a start asked by address is kept only where its card exists', () => {
   assert.equal(startAsked(undefined, []), undefined);
 });
 
+test("an empty board's day is the day in the person's time zone", () => {
+  const late = new Date(Date.UTC(2026, 10, 28, 23, 30));
+  assert.equal(boardDay(late, 'en', 'Pacific/Auckland'), 'November 29');
+  assert.equal(boardDay(late, 'en', 'America/New_York'), 'November 28');
+});
+
 test("an empty board's day is written in the language of its name", () => {
   const day = new Date(2026, 10, 28, 12);
   assert.equal(boardDay(day, 'en'), 'November 28');
