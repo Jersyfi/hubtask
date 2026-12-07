@@ -281,11 +281,14 @@ func (h CreateWhiteboardTemplate) Execute(ctx context.Context, actor appshared.A
 
 // source answers the objects the template keeps and the files it places: a board's or one frame's
 // with the board's placements they draw, or objects given whose every file the caller may place.
+// Every member reads a template, so what private mode covers for the caller is left out and no
+// cover is kept (Scene.Uncovered; specification §7.1).
 func (h CreateWhiteboardTemplate) source(ctx context.Context, actor appshared.ActorContext, cmd CreateWhiteboardTemplateCommand) (domain.Scene, []shared.ID, error) {
 	studio := h.Templates.Studio
 	if cmd.Scene != nil {
-		files, err := h.placeable(ctx, actor, cmd.Scene.Media())
-		return *cmd.Scene, files, err
+		given, _ := cmd.Scene.Uncovered(actor.AccountID)
+		files, err := h.placeable(ctx, actor, given.Media())
+		return given, files, err
 	}
 	board, err := studio.readable(ctx, actor, cmd.BoardID, BoardReadAction)
 	if err != nil {
@@ -299,6 +302,7 @@ func (h CreateWhiteboardTemplate) source(ctx context.Context, actor appshared.Ac
 		}
 		scene = scene.Within(frame)
 	}
+	scene, _ = scene.Uncovered(actor.AccountID)
 	var placed []shared.ID
 	err = studio.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		var err error
@@ -392,7 +396,9 @@ func (h CreateWhiteboardTemplate) Descriptor() usecase.Descriptor {
 		Name: CreateWhiteboardTemplateName, Permission: service.PermissionStructure,
 		Summary: "Keeps objects under a name as a template of the workspace for everyone who makes a board: a " +
 			"board's (whiteboard_id), one frame of it (frame too), or objects given (elements). Pictures and files " +
-			"the objects draw are kept with it. Needs the right to change the workspace's shape, and READ on the " +
+			"the objects draw are kept with it. A note, shape or text private mode covers for another person than " +
+			"the caller is left out with the connectors tied to it; the caller's own go along with their words, and " +
+			"no object keeps covered_by. Needs the right to change the workspace's shape, and READ on the " +
 			"board's hub where a board is named. At most 200 templates; a name is used once.",
 		SideEffects: "Writes the template, places its files on it and writes an audit entry.",
 		TokenScope:  templatesWrite,

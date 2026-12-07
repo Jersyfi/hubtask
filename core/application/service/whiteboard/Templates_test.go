@@ -345,6 +345,86 @@ func TestATemplateRenamedAndRemoved(t *testing.T) {
 	}
 }
 
+// UC-CNV-12 check 1: a template of a board in private mode leaves out what is covered for the person
+// who saves it - another person's note and the connector tied to it - and keeps the saver's own
+// covered note with its words, without its cover, from the whole board, a frame and given objects
+// alike; a member reads no word of the other person's and no cover, and a board made from it holds
+// no cover.
+func TestATemplateLeavesOutWhatPrivateModeCoversForItsSaver(t *testing.T) {
+	tpl, _, _, _ := templates(t)
+	ctx := context.Background()
+	elements := []domain.Element{
+		{ID: "f1", Kind: domain.KindFrame, Width: 600, Height: 600, Text: "Retro"},
+		{ID: "open", Kind: domain.KindSticky, X: 10, Y: 10, Width: 100, Height: 100, Text: "Open words"},
+		{ID: "mine", Kind: domain.KindSticky, X: 200, Y: 10, Width: 100, Height: 100, Text: "Anna's words", CoveredBy: anna},
+		{ID: "his", Kind: domain.KindSticky, X: 400, Y: 10, Width: 100, Height: 100, Text: "Bert's words", CoveredBy: bert},
+		{ID: "tie", Kind: domain.KindConnector, From: "open", To: "his"},
+	}
+	board, _, err := CreateWhiteboard{Studio: tpl.Studio}.Execute(ctx, actor(anna), CreateWhiteboardCommand{
+		HubID: hub, Title: "Retro", Scene: &domain.Scene{Elements: elements},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	given := []any{}
+	for _, element := range ElementsOutput(domain.Scene{Elements: elements}) {
+		given = append(given, map[string]any(element))
+	}
+	create := CreateWhiteboardTemplate{Templates: tpl}.Descriptor().Handler
+	read := ReadWhiteboardTemplate{Templates: tpl}.Descriptor().Handler
+	for _, c := range []struct {
+		name string
+		in   usecase.Input
+	}{
+		{"the whole board", usecase.Input{"name": "Whole", "whiteboard_id": board.ID.String()}},
+		{"a frame", usecase.Input{"name": "Frame", "whiteboard_id": board.ID.String(), "frame": "f1"}},
+		{"objects given", usecase.Input{"name": "Given", "elements": given}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			out, err := create.Invoke(ctx, shapingActor(anna), c.in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out["element_count"] != 3 {
+				t.Errorf("kept %v objects, want the frame, the open note and Anna's", out["element_count"])
+			}
+			got, err := read.Invoke(ctx, actor(bert), usecase.Input{"whiteboard_template_id": out["id"]})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var words []string
+			for _, element := range got["elements"].([]usecase.Output) {
+				if _, covered := element["covered_by"]; covered {
+					t.Errorf("%v kept its cover", element["id"])
+				}
+				if text, ok := element["text"].(string); ok && text != "" {
+					words = append(words, text)
+				}
+			}
+			if joined := strings.Join(words, "|"); joined != "Retro|Open words|Anna's words" {
+				t.Errorf("a member reads %q", joined)
+			}
+			tpl.Studio.Authorizer = shaper{gate{}}
+			defer func() { tpl.Studio.Authorizer = shaper{gate{reader: true}} }()
+			made, _, err := CreateWhiteboard{Studio: tpl.Studio}.Execute(ctx, actor(bert), CreateWhiteboardCommand{
+				HubID: hub, Title: "Made", TemplateID: shared.MustParseID(out["id"].(string)),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, element := range made.Scene.Elements {
+				if !element.CoveredBy.IsZero() || element.ID == "his" || element.ID == "tie" {
+					t.Errorf("the board made from it holds %+v", element)
+				}
+			}
+		})
+	}
+	only := []any{map[string]any{"id": "his", "kind": "STICKY", "width": 100.0, "height": 100.0, "text": "Bert's words", "covered_by": bert.String()}}
+	if _, err := create.Invoke(ctx, shapingActor(anna), usecase.Input{"name": "Only his", "elements": only}); detail(err) != "whiteboards.template_empty" {
+		t.Errorf("objects all covered for the saver: %v, want template_empty", err)
+	}
+}
+
 // UC-CNV-12 check 2: a picture a template holds is placed on a board by any writer, though another
 // person uploaded it.
 func TestATemplatesPictureIsPlacedByAnyWriter(t *testing.T) {

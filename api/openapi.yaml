@@ -26280,8 +26280,10 @@ paths:
       description: >
         Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`),
         one frame of it (`frame` too), or objects given (`elements`). Pictures and files the
-        objects draw are kept with it. Needs the right to change the workspace's shape, and READ
-        on the board's hub where a board is named.
+        objects draw are kept with it. A note, shape or text private mode covers for another
+        person than the caller is left out with the connectors tied to it; the caller's own go
+        along with their words, and no object keeps `covered_by`. Needs the right to change the
+        workspace's shape, and READ on the board's hub where a board is named.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:

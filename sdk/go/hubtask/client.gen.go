@@ -46861,7 +46861,7 @@ type ClientInterface interface {
 
 	// CreateWhiteboardTemplateWithBody Keep a board or a frame as a template of the workspace
 	//
-	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -46870,7 +46870,7 @@ type ClientInterface interface {
 
 	// CreateWhiteboardTemplate Keep a board or a frame as a template of the workspace
 	//
-	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -71976,7 +71976,7 @@ func (c *Client) ListWhiteboardTemplates(ctx context.Context, params *ListWhiteb
 
 // CreateWhiteboardTemplateWithBody Keep a board or a frame as a template of the workspace
 //
-// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
 //
 // Takes any type of body and a specified content type.
 //
@@ -71995,7 +71995,7 @@ func (c *Client) CreateWhiteboardTemplateWithBody(ctx context.Context, params *C
 
 // CreateWhiteboardTemplate Keep a board or a frame as a template of the workspace
 //
-// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -128716,7 +128716,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateWhiteboardTemplateWithBodyWithResponse Keep a board or a frame as a template of the workspace
 	//
-	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128725,7 +128725,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateWhiteboardTemplateWithResponse Keep a board or a frame as a template of the workspace
 	//
-	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -194365,7 +194365,7 @@ func (c *ClientWithResponses) ListWhiteboardTemplatesWithResponse(ctx context.Co
 
 // CreateWhiteboardTemplateWithBodyWithResponse Keep a board or a frame as a template of the workspace
 //
-// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -194380,7 +194380,7 @@ func (c *ClientWithResponses) CreateWhiteboardTemplateWithBodyWithResponse(ctx c
 
 // CreateWhiteboardTemplateWithResponse Keep a board or a frame as a template of the workspace
 //
-// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
