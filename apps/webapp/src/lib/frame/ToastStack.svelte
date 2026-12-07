@@ -170,5 +170,13 @@
     padding-inline: var(--sp-200);
   }
 
+  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
+  @media (width < 600px) {
+    /* A board's pane is a sheet from a phone's foot: a message stands under the app bar and the top islands, never over the sheet's rows. */
+    :global(html:has([data-board-tools]):has([data-board-side])) .stack {
+      inset-block: calc(var(--layout-appbar-height) + 2 * var(--sp-100) + var(--density-control-md-min) + var(--sp-200)) auto;
+    }
+  }
+
   .link { font-size: var(--fs-075); font-weight: var(--fw-medium); color: var(--text-brand); }
 </style>

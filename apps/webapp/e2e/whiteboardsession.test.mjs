@@ -1447,6 +1447,45 @@ test('chromium: a version brought back is told once to the others with History, 
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
+test('chromium: at 390 the lasting warning of words offered back stands clear of the History sheet\'s rows and of the islands (G-02)', async (t) => {
+  const browser = await sharedChromium(t);
+  const older = ELEMENTS.filter((e) => e.id !== 's1');
+  const version = (seq, elements, name = null) => ({ seq, title: 'Retro', author_id: ACCOUNT.id, name, element_count: elements.length, created_at: `2026-11-2${seq}T16:05:00Z`, elements });
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true, width: 390, height: 844 }], { versions: [version(2, ELEMENTS), version(1, older, 'Before the retro')] });
+  t.after(() => close(people));
+  const [restorer, writer] = people.map(({ page }) => page);
+  await chooseNote(writer, 's1');
+  await writer.keyboard.press('Enter');
+  await writer.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await writer.keyboard.press('End');
+  await writer.keyboard.type(' first');
+  await restorer.locator('[data-board-sheet=history]').click();
+  await restorer.locator('[data-board-side]').getByRole('button', { name: 'More for this version' }).nth(1).click();
+  await restorer.getByRole('menuitem', { name: 'Bring back' }).click();
+  await restorer.getByRole('dialog', { name: 'Bring this version back for everyone?' }).getByRole('button', { name: 'Bring it back' }).click();
+  const told = writer.locator('.toast', { hasText: 'brought back the version' });
+  await told.waitFor({ timeout: 10_000 });
+  const gone = writer.locator('.toast', { hasText: 'The object you were writing in is no longer on the board.' });
+  await gone.waitFor({ timeout: 5_000 });
+  await told.getByRole('button', { name: 'History' }).click();
+  const sheet = writer.locator('[data-board-side]');
+  await sheet.getByRole('button', { name: 'More for this version' }).first().waitFor({ timeout: 5_000 });
+  const boxes = await writer.evaluate(() => {
+    const box = (selector) => document.querySelector(selector)?.getBoundingClientRect();
+    const toast = [...document.querySelectorAll('.toast')].find((each) => each.textContent.includes('no longer on the board')).getBoundingClientRect();
+    return { toast: [toast.top, toast.bottom], sheet: box('[data-board-side]').top, islands: Math.max(...[...document.querySelectorAll('[data-board-island]')].map((each) => each.getBoundingClientRect().bottom)) };
+  });
+  assert.ok(boxes.toast[1] <= boxes.sheet, `the warning covers the sheet: ${JSON.stringify(boxes)}`);
+  assert.ok(boxes.toast[0] >= boxes.islands, `the warning covers the islands: ${JSON.stringify(boxes)}`);
+  // Both stay usable: the sheet's row is pressed, and the warning's act puts the words back.
+  await sheet.getByRole('button', { name: 'More for this version' }).first().click();
+  await writer.getByRole('menuitem', { name: 'Bring back' }).waitFor({ timeout: 5_000 });
+  await writer.keyboard.press('Escape');
+  await gone.getByRole('button', { name: 'Put back' }).click();
+  await writer.getByRole('application').getByText('Pairing worked first').waitFor({ timeout: 5_000 });
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
 // A writer's board waits for its live document on a slow line: it says so under the title island at
 // the first act it refuses or after 2 s, whichever comes first, and no more once live (D-30).
 test('chromium: a writer whose live document is slow is told so at the first press with the note tool, after 2 s without one, never once live, and not on a normal opening (D-30)', async (t) => {
