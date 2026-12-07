@@ -17516,7 +17516,7 @@
   "app.whiteboards.settings_history_days": "{count, plural, one {Versions stay # day.} other {Versions stay # days.}}",
   "app.whiteboards.settings_history_default": "The default: this workspace has no rule of its own for the whiteboard history.",
   "app.whiteboards.settings_history_link": "See it in “Retention and holds”",
-  "app.whiteboards.settings_templates": "Templates",
+  "app.whiteboards.settings_templates_count": "Templates · {count}",
   "app.whiteboards.settings_templates_help": "The workspace's own templates. Whoever makes a whiteboard finds them before those from Hubtask.",
   "app.whiteboards.settings_limits": "Limits",
   "app.whiteboards.settings_limits_help": "What a whiteboard holds. From four fifths on it says how full it is.",

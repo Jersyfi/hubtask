@@ -297,6 +297,8 @@ test('chromium: the administration\'s whiteboard page says the switch, the histo
     assert.equal(await row.getByRole('button', { name: `Remove the template “${name}”` }).count(), 1, `${name} offers no Remove`);
     assert.equal(await row.getByRole('button', { name: `Rename the template “${name}”` }).count(), 1, `${name} offers no Rename`);
   }
+  // The row counts the workspace's templates beside its name (scene admin).
+  await page.getByText("Templates · 2", { exact: true }).waitFor({ timeout: 5_000 });
   const limits = page.locator('[data-whiteboard-setting="limits"]');
   await limits.getByText('A whiteboard holds up to 5,000 objects and 500 files.').waitFor({ timeout: 5_000 });
   // Sizes as the app writes every file's size (`i18n/bytes.ts`): 4 MiB is 4.2 MB.

@@ -18,6 +18,7 @@
   import { messages, t } from '../lib/i18n/i18n.svelte.ts';
   import ValueSource from '../lib/workspace/ValueSource.svelte';
   import WorkspaceTemplates from '../lib/whiteboards/WorkspaceTemplates.svelte';
+  import { ownTemplates } from '../lib/whiteboards/ownTemplates.svelte.ts';
   import { boardLimitsOf, historyDays } from '../lib/whiteboards/settings.ts';
 
   interface Props {
@@ -27,6 +28,8 @@
   const { onnavigate }: Props = $props();
 
   const title = $derived(t('app.whiteboards.settings_title'));
+  // The templates' row counts what the workspace keeps beside its name (scene admin).
+  const own = ownTemplates();
   $effect(() => page.entitle(title));
 
   let reading = $state<ResourceState<ModuleList>>({ status: 'idle' });
@@ -86,7 +89,7 @@
         </div>
       {/snippet}
     </SettingRow>
-    <SettingRow label={t('app.whiteboards.settings_templates')} help={t('app.whiteboards.settings_templates_help')} fieldWidth="lg">
+    <SettingRow label={t('app.whiteboards.settings_templates_count', { count: String(own.list.length) })} help={t('app.whiteboards.settings_templates_help')} fieldWidth="lg">
       {#snippet control()}
         <div class="value" data-whiteboard-setting="templates"><WorkspaceTemplates /></div>
       {/snippet}

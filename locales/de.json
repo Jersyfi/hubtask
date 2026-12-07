@@ -17516,7 +17516,7 @@
   "app.whiteboards.settings_history_days": "{count, plural, one {Versionen bleiben # Tag.} other {Versionen bleiben # Tage.}}",
   "app.whiteboards.settings_history_default": "Der Standard: Dieser Arbeitsbereich hat für den Whiteboard-Verlauf keine eigene Regel.",
   "app.whiteboards.settings_history_link": "In „Aufbewahrung und Sperren“ ansehen",
-  "app.whiteboards.settings_templates": "Vorlagen",
+  "app.whiteboards.settings_templates_count": "Vorlagen · {count}",
   "app.whiteboards.settings_templates_help": "Die eigenen Vorlagen dieses Arbeitsbereichs. Wer ein Whiteboard anlegt, findet sie vor denen von Hubtask.",
   "app.whiteboards.settings_limits": "Grenzen",
   "app.whiteboards.settings_limits_help": "Was ein Whiteboard hält. Ab vier Fünfteln sagt es, wie voll es ist.",
