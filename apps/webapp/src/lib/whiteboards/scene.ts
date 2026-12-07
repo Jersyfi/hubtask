@@ -9,7 +9,7 @@
  * a new `updated_at` and re-read the hub's contents.
  */
 
-import { isDefaultMember } from '@hubtask/whiteboard';
+import { drawingOrder, isDefaultMember, type Element } from '@hubtask/whiteboard';
 
 /**
  * One text per scene: the elements in their order, each element's fields sorted, a field that is
@@ -31,4 +31,12 @@ export function sceneKey(elements: readonly object[]): string {
     }
     return kept;
   });
+}
+
+/**
+ * Whether the board draws a saved scene: its objects as the board orders them, frames under the
+ * rest (`drawingOrder`), so a scene saved with a frame after other objects is not taken for a change.
+ */
+export function isSameScene(drawn: readonly object[], saved: readonly object[]): boolean {
+  return sceneKey(drawingOrder(drawn as readonly Element[])) === sceneKey(drawingOrder(saved as readonly Element[]));
 }

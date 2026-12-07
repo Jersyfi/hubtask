@@ -66,7 +66,7 @@ import { backCode, besideCode, changedCode, isWordKind, offerState, putBackOf, u
 import { kindCode } from '../bars.ts';
 import { AskedReferences, UnresolvedCards, CARD_SIZES, cardKind, cardPath, cardReferences, dependencyRowState, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
 import { isOpenable } from '../openacts.ts';
-import { sceneKey } from '../scene.ts';
+import { isSameScene, sceneKey } from '../scene.ts';
 import type { Start } from '../starts.ts';
 import { scaledPoints, sizedByKey } from '../tools/select.ts';
 import { withEnd } from '../tools/ends.ts';
@@ -1775,7 +1775,7 @@ export class BoardStore {
 
   /** Whether the board shows a version's objects now: it says that nothing would change, and nothing is asked. */
   #isShown(version: WhiteboardVersion, elements: readonly Element[]): boolean {
-    if (sceneKey(this.model.scene()) !== sceneKey(elements)) return false;
+    if (!isSameScene(this.model.scene(), elements)) return false;
     this.#offer({ text: t('app.whiteboards.version_already', { when: formatDateTime(version.created_at, messages.locale) }), tone: 'info' });
     return true;
   }
@@ -1797,7 +1797,7 @@ export class BoardStore {
       const when = formatDateTime(version.created_at, messages.locale);
       let step: HistoryStep | undefined;
       const restored = await keepThenReplace({
-        isThere: () => sceneKey(model.scene()) === sceneKey(version.elements ?? []),
+        isThere: () => isSameScene(model.scene(), version.elements ?? []),
         // Not save(), which reports and goes on: a state that could not be kept is not replaced.
         save: () => this.keep(),
         versions: () => whiteboards.versions(board.id),

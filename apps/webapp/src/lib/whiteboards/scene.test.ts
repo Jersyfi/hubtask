@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { sceneKey } from './scene.ts';
+import { isSameScene, sceneKey } from './scene.ts';
 
 const shape = { id: 'a', kind: 'SHAPE', height: 70, locked: false, shape: 'ELLIPSE', text: 'Start', width: 160, x: 0, y: 0, color_token: null };
 const line = { id: 'e', kind: 'CONNECTOR', from: 'a', to: 'b', text: '', x: 0, y: 0, width: 0, height: 0 };
@@ -224,4 +224,12 @@ test('a table as the server answers it, seeded into the live document by its row
   const again = new Board(new Doc());
   again.seed([bare as never]);
   assert.equal(sceneKey(again.scene()), sceneKey([bare]), 'a table without widths stays without');
+});
+
+test('a scene drawn with its frames under the other objects is the scene saved with a frame after them', () => {
+  const frame = { id: 'f', kind: 'FRAME', x: -20, y: -20, width: 400, height: 300, text: 'Ideas' };
+  const kept = [shape, frame];
+  assert.equal(isSameScene([frame, shape], kept), true, 'the order the board draws is taken for a change');
+  assert.equal(isSameScene([shape], kept), false);
+  assert.equal(isSameScene([{ ...shape, x: 5 }, frame], kept), false);
 });
