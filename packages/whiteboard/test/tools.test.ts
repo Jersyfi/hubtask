@@ -109,10 +109,14 @@ test('every template puts its objects on the board in the reader\'s words (UC-CN
       assert.ok(texts.includes(`«${key}»`), `${name} names ${key}`);
     }
     const ids = new Set(elements.map((e) => e.id));
-    // An end attached names an object of the template; an axis's free ends name none.
-    for (const e of elements.filter((each) => each.kind === 'CONNECTOR')) {
-      for (const end of [e.from, e.to]) if (end != null) assert.ok(ids.has(end), `${name} attaches to an object it holds`);
-    }
+    // Both ends of every connector attach to an object of the template. The one exception: the
+    // impact and effort matrix's two axes, which stand free.
+    const free = name === 'IMPACT_EFFORT' ? 2 : 0;
+    const connectors = elements.filter((each) => each.kind === 'CONNECTOR');
+    const loose = connectors.filter((e) => e.from == null || e.to == null);
+    assert.equal(loose.length, free, `${name}: ${loose.length} connectors stand free`);
+    for (const e of loose) assert.ok(e.from == null && e.to == null, `${name}: an axis is half attached`);
+    for (const e of connectors.filter((each) => !loose.includes(each))) assert.ok(ids.has(e.from ?? '') && ids.has(e.to ?? ''), `${name} attaches to an object it holds`);
   }
   const kanban = template('KANBAN', { at: { x: 0, y: 0 }, words: (k) => k, newId, entries: ['0190a000-0000-7000-8000-000000000001'] });
   assert.equal(kanban.filter((e) => e.kind === 'CARD').length, 1, 'a Kanban board holds live cards');
