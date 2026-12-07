@@ -302,6 +302,31 @@ test('chromium: a board chosen in the command palette takes the focus once the p
   assert.deepEqual(failures, []);
 });
 
+test('chromium: the board draws its focus ring for the keyboard only: none when opened or pressed by the mouse, one when Shift+Tab reaches it (§13 2.4.7)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { path: '/whiteboards' });
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  /** The canvas's outline as drawn, and whether it holds the focus. */
+  const ring = () => canvas.evaluate((svg) => ({ focused: svg === document.activeElement, outline: getComputedStyle(svg).outlineStyle }));
+  await page.getByRole('link', { name: /Keys/u }).first().click();
+  await drawn(page);
+  assert.deepEqual(await ring(), { focused: true, outline: 'none' }, 'the board opened by the mouse draws a ring');
+  const area = await canvas.boundingBox();
+  const empty = [area.x + area.width * 0.8, area.y + area.height * 0.8];
+  await page.mouse.click(...empty);
+  assert.deepEqual(await ring(), { focused: true, outline: 'none' }, 'a mouse press on the board draws a ring');
+  // Escape twice leads to the tools; Shift+Tab walks back until the board holds the focus.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  for (let i = 0; i < 25 && !(await ring()).focused; i += 1) await page.keyboard.press('Shift+Tab');
+  assert.deepEqual(await ring(), { focused: true, outline: 'solid' }, 'the board reached by Shift+Tab draws no ring');
+  // A mouse press after the keyboard takes the ring away again.
+  await page.mouse.click(...empty);
+  assert.deepEqual(await ring(), { focused: true, outline: 'none' }, 'a mouse press after the keyboard keeps the ring');
+  assert.deepEqual(failures, []);
+});
+
 // decisions.md D-39: the board is one Tab stop; the links drawn on it are reached from their object.
 const LINKED = [
   { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Pairing worked', color_token: 'green' },

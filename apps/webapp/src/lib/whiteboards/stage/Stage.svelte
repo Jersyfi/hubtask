@@ -248,7 +248,19 @@
     }
   }
 
+  /**
+   * A press on the board that holds the focus from the keyboard keeps its ring, as the browser does
+   * not judge the focus again; the press focuses it anew, as a pointer focuses (2.4.7).
+   */
+  function unring() {
+    const surface = store.parts.surface;
+    if (!surface || document.activeElement !== surface || !surface.matches(':focus-visible')) return;
+    surface.blur();
+    surface.focus({ preventScroll: true, focusVisible: false });
+  }
+
   function down(event: PointerEvent) {
+    unring();
     // Presenting shows; the pointer only points, and leaves its trail (§10.3, §10.5).
     if (presenting.isOn) return;
     // A link in an object's words (§4.3): a reader follows it with a click, a writer with Ctrl/⌘ and a
@@ -752,5 +764,6 @@
   .canvas { display: block; inline-size: 100%; block-size: 100%; touch-action: none; cursor: grab; user-select: none; }
   .canvas.drawing { cursor: crosshair; }
   .canvas.panning { cursor: grab; }
+  .canvas:focus { outline: none; }
   .canvas:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: calc(-1 * var(--bw-ring)); }
 </style>
