@@ -358,6 +358,31 @@ test('chromium: the object\'s menu adds after it in four directions, as a quick 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: Add after below or above an object at the edge of the room brings the new object into view, under no island and not under the dock (§5.8, §13 2.4.11)', async (t) => {
+  const browser = await sharedChromium(t);
+  // Two notes far apart: the board opens with one at the room's top and the other at its foot.
+  const elements = [
+    { id: 'top', kind: 'STICKY', x: 0, y: 0, width: 160, height: 120, text: 'Top', color_token: 'amber' },
+    { id: 'low', kind: 'STICKY', x: 0, y: 1600, width: 160, height: 120, text: 'Low', color_token: 'amber' },
+  ];
+  for (const [id, side] of [['low', 'below'], ['top', 'above']]) {
+    const { page, context, failures, canvas } = await open(browser, elements);
+    t.after(() => context.close());
+    const at = await canvas.locator(`g.object[data-id=${id}]`).boundingBox();
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    await page.locator('[data-board-bar]').getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: `Add after: ${side}` }).click();
+    await page.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+    const added = await canvas.locator('g.object.chosen').boundingBox();
+    const window = page.viewportSize();
+    const covers = { dock: await page.getByRole('toolbar', { name: 'Drawing tools' }).boundingBox(), title: await page.locator('[data-board-island=title]').boundingBox() };
+    const apart = (a, b) => a.y >= b.y + b.height || a.y + a.height <= b.y || a.x >= b.x + b.width || a.x + a.width <= b.x;
+    assert.ok(added.y >= 0 && added.y + added.height <= window.height, `Add after: ${side} put the note out of view: ${JSON.stringify(added)}`);
+    for (const [name, cover] of Object.entries(covers)) assert.ok(apart(added, cover), `Add after: ${side} put the note under the ${name}: ${JSON.stringify([added, cover])}`);
+    assert.deepEqual(failures, []);
+  }
+});
+
 test('chromium: a quick handle\'s drag let go on the empty board opens the small menu; Enter puts a connected note, Escape leaves a free end (§5.8)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures, canvas } = await open(browser);

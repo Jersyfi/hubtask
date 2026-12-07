@@ -2428,6 +2428,10 @@ export class BoardStore {
     if (!added) { toast.show({ text: this.fullText(), tone: 'danger' }); return; }
     this.#unmade([next, line]);
     this.choose([next.id]);
+    // Put past the view's edge or under an island or the dock, it is brought into the room, as a
+    // choice by Tab is (2.4.11).
+    const shown = revealed(this.view, box(next), this.room());
+    if (shown) this.view = shown;
     this.edit(next.id);
   }
 
