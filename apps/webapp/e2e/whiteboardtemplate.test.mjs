@@ -371,7 +371,7 @@ test('chromium: each refusal of Save as template is said in words, and the dialo
   const problem = (status, code, detail, params, fieldErrors) => ({ status, contentType: 'application/problem+json', json: { status, code, ...(detail ? { detail_code: detail } : {}), ...(params ? { params } : {}), ...(fieldErrors ? { field_errors: fieldErrors } : {}) } });
   const refusals = [
     [problem(409, 'conflict', 'whiteboards.template_name_taken'), 'A whiteboard template of this name exists already.'],
-    [problem(409, 'conflict', 'whiteboards.templates_full', { maximum: '200' }), 'A workspace keeps at most 200 whiteboard templates. Remove one under Administration › Whiteboards to make room.'],
+    [problem(409, 'conflict', 'whiteboards.templates_full', { maximum: '200' }), 'A workspace keeps at most 200 whiteboard templates. Remove one the workspace no longer needs to make room.'],
     [problem(422, 'validation_failed', 'whiteboards.template_empty', undefined, [{ path: '/elements', code: 'whiteboards.template_empty' }]), 'A template needs at least one object.'],
     [problem(422, 'validation_failed', 'whiteboards.too_many_elements', { maximum: '5000' }), 'at most 5000 objects'],
     [problem(422, 'validation_failed', 'whiteboards.template_description_malformed', undefined, [{ path: '/description', code: 'whiteboards.template_description_malformed' }]), 'The description holds characters that cannot be stored.'],
