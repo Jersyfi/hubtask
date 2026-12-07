@@ -94,6 +94,8 @@ type Studio struct {
 	// Sizer measures a scene as it is stored, for its limit and for how full a board is (W-14); a
 	// nil Sizer measures nothing and holds no limit of size.
 	Sizer SceneSizer
+	// Templates reads the workspace's templates a board is made from (UC-CNV-12); nil finds none.
+	Templates repository.Templates
 }
 
 // SceneSizer measures a scene in bytes exactly as the store writes it, so the limit is held on

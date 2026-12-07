@@ -1381,6 +1381,16 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `whiteboard_comment.changed` | ChangeWhiteboardComment | `whiteboard_comment` | INFO | Every time |
 | `whiteboard_comment.deleted` | DeleteWhiteboardComment | `whiteboard_comment` | INFO | Every time |
 
+## Whiteboard_template
+
+| Action | Use case | Target | Severity | Recorded |
+|---|---|---|---|---|
+| `whiteboard_template.changed` | ChangeWhiteboardTemplate | `whiteboard_template` | INFO | Every time |
+| `whiteboard_template.created` | CreateWhiteboardTemplate | `whiteboard_template` | INFO | Every time |
+| `whiteboard_template.read` | ListWhiteboardTemplates | `whiteboard_template` | INFO | When refused |
+| `whiteboard_template.read` | ReadWhiteboardTemplate | `whiteboard_template` | INFO | When refused |
+| `whiteboard_template.removed` | RemoveWhiteboardTemplate | `whiteboard_template` | INFO | Every time |
+
 ## Workflow
 
 | Action | Use case | Target | Severity | Recorded |

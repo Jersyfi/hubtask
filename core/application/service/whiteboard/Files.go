@@ -32,14 +32,17 @@ type MediaObjects interface {
 	FindMany(ctx context.Context, ids []shared.ID) ([]media.Object, error)
 	// ReferencingBoards answers the hubs of the boards that already hold an object.
 	ReferencingBoards(ctx context.Context, mediaID shared.ID) ([]shared.ID, error)
+	// HeldByWhiteboardTemplate answers whether a living template of the workspace holds an object,
+	// which any member may then place (UC-CNV-12 check 2).
+	HeldByWhiteboardTemplate(ctx context.Context, mediaID shared.ID) (bool, error)
 }
 
 // AttachWhiteboardMedia places a confirmed upload on a board, so that its pictures and files draw
 // it and every reader of the board reads it (UC-CNV-08).
 //
 // Placing is what grants reading, so it is judged here and not by the scene: the object is one
-// the writer uploaded, or one a board they may read already holds - a picture copied from one
-// board to another. Anything else is not found, as GetMedia answers it (T-04).
+// the writer uploaded, one a board they may read already holds - a picture copied from one
+// board to another - or one a template of the workspace holds (UC-CNV-12 check 2). Anything else is not found, as GetMedia answers it (T-04).
 type AttachWhiteboardMedia struct{ Studio Studio }
 
 // Execute places the object.
@@ -59,9 +62,13 @@ func (h AttachWhiteboardMedia) Execute(ctx context.Context, actor appshared.Acto
 	}
 	var object media.Object
 	var holders []shared.ID
+	var heldByTemplate bool
 	err = h.Studio.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		var err error
 		if object, err = h.Studio.Media.Find(ctx, mediaID); err != nil {
+			return err
+		}
+		if heldByTemplate, err = h.Studio.Media.HeldByWhiteboardTemplate(ctx, mediaID); err != nil || heldByTemplate {
 			return err
 		}
 		holders, err = h.Studio.Media.ReferencingBoards(ctx, mediaID)
@@ -73,7 +80,7 @@ func (h AttachWhiteboardMedia) Execute(ctx context.Context, actor appshared.Acto
 	if err != nil {
 		return err
 	}
-	if object.CreatedBy != actor.AccountID {
+	if object.CreatedBy != actor.AccountID && !heldByTemplate {
 		mayRead, err := h.anyReadable(ctx, actor, holders)
 		if err != nil {
 			return err
@@ -128,7 +135,8 @@ func (h AttachWhiteboardMedia) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: AttachWhiteboardMediaName, Permission: service.PermissionWriteItems,
 		Summary: "Places a confirmed upload on a whiteboard, so that its pictures and file objects draw it and " +
-			"every reader of the board may read it: one the caller uploaded, or one a board they may read holds.",
+			"every reader of the board may read it: one the caller uploaded, one a board they may read holds, or one " +
+			"a template of the workspace holds.",
 		SideEffects: "Writes the placement and an audit entry.",
 		TokenScope:  boardsWrite,
 		Input: []usecase.Field{

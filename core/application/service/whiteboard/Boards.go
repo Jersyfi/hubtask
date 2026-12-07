@@ -46,6 +46,9 @@ type CreateWhiteboardCommand struct {
 	// page or board it follows, zero for after the last (UC-CNV-10 check 2).
 	ParentPageID shared.ID
 	AfterID      shared.ID
+	// TemplateID names a template of the workspace to start from: its objects when Scene is nil,
+	// and its pictures and files placed on the board (UC-CNV-12 check 2).
+	TemplateID shared.ID
 }
 
 // CreateWhiteboard makes a new board in a hub (UC-CNV-01), empty, or from a native document
@@ -61,24 +64,40 @@ func (h CreateWhiteboard) Execute(ctx context.Context, actor appshared.ActorCont
 	if id.IsZero() {
 		id = h.Studio.IDs.NewID()
 	}
+	if !cmd.TemplateID.IsZero() {
+		if err := h.Studio.authorizeTemplateUse(ctx, actor, cmd.TemplateID); err != nil {
+			return domain.Board{}, Saved{}, err
+		}
+	}
 	scene := domain.Scene{}
 	if cmd.Scene != nil {
 		scene = *cmd.Scene
 	}
-	size, err := h.Studio.checkSize(&scene)
-	if err != nil {
-		return domain.Board{}, Saved{}, err
-	}
-	saved := Saved{Fullness: Fullness{SceneBytes: size}}
+	var saved Saved
 	var board domain.Board
-	err = h.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+	err := h.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var granted []shared.ID
+		if !cmd.TemplateID.IsZero() {
+			template, files, err := h.Studio.template(ctx, cmd.TemplateID)
+			if err != nil {
+				return err
+			}
+			if cmd.Scene == nil {
+				scene = template.Scene
+			}
+			granted = files
+		}
+		size, err := h.Studio.checkSize(&scene)
+		if err != nil {
+			return err
+		}
+		saved.SceneBytes = size
 		if err := h.Studio.hub(ctx, cmd.HubID); err != nil {
 			return err
 		}
 		if err := h.Studio.room(ctx, cmd.HubID); err != nil {
 			return err
 		}
-		var err error
 		board, err = domain.NewBoard(domain.NewBoardInput{
 			ID: id, TenantID: actor.TenantID, HubID: cmd.HubID, Title: cmd.Title, Scene: scene,
 			CreatedBy: actor.AccountID, Now: h.Studio.Clock.Now(), Text: h.Studio.Text,
@@ -95,6 +114,9 @@ func (h CreateWhiteboard) Execute(ctx context.Context, actor appshared.ActorCont
 		}
 		board.ParentPageID, board.OrderKey = cmd.ParentPageID, key
 		if err := h.Studio.Boards.Insert(ctx, board); err != nil {
+			return err
+		}
+		if err := h.Studio.placeGranted(ctx, actor, board, granted); err != nil {
 			return err
 		}
 		if saved.Unplaced, err = h.Studio.placeNamed(ctx, actor, board, board.Scene); err != nil {
@@ -122,7 +144,7 @@ func (h CreateWhiteboard) Descriptor() usecase.Descriptor {
 		Name: CreateWhiteboardName, Permission: service.PermissionWriteItems,
 		Summary: "Makes a new whiteboard in a hub, empty or with objects - a template's, or the elements " +
 			"of a board exported before, which reads an export back. scene_version names the version of " +
-			"the scene the client writes.",
+			"the scene the client writes; template_id starts from a template of the workspace.",
 		SideEffects: "Writes the board and an audit entry, and places the caller's own uploads its objects name.",
 		TokenScope:  boardsWrite,
 		Input: []usecase.Field{
@@ -133,6 +155,7 @@ func (h CreateWhiteboard) Descriptor() usecase.Descriptor {
 			{Name: "parent_page_id", Kind: usecase.KindID, Description: "The page of the hub it stands under; empty for the top of the space."},
 			{Name: "after_id", Kind: usecase.KindID, Description: "The sibling page or board it follows; empty for after the last."},
 			{Name: "id", Kind: usecase.KindID, CallerOnly: true, Description: "An identifier the client minted."},
+			{Name: "template_id", Kind: usecase.KindID, Description: "A template of the workspace to start from: its objects when elements is not sent, and its pictures and files placed on the board."},
 		},
 		Audit: usecase.AuditDeclaration{Action: BoardCreatedAction, TargetType: boardTarget, Severity: audit.SeverityInfo, Required: true},
 		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
@@ -161,8 +184,13 @@ func (h CreateWhiteboard) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
+			template, err := in.ID("template_id")
+			if err != nil {
+				return nil, err
+			}
 			board, saved, err := h.Execute(ctx, actor, CreateWhiteboardCommand{
 				ID: id, HubID: hub, Title: in.String("title"), Scene: scene, ParentPageID: parent, AfterID: after,
+				TemplateID: template,
 			})
 			if err != nil {
 				return nil, err

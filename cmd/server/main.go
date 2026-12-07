@@ -2121,6 +2121,7 @@ func run() error {
 		Audit: auditSink, UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, Text: forms,
 		Texts: pageSpace.Pages, Entries: entryLinks, Reader: authorizer, Media: mediaObjects,
 		Changes: changes, HLC: hybrid, Sizer: postgres.WhiteboardSceneSizer{},
+		Templates: postgres.NewWhiteboardTemplateRepository(cursors),
 		// The people a comment names who read the board are told (UC-CNV-09).
 		People: authorizer,
 		Mentions: notification.RecordWhiteboardMention{
@@ -2130,6 +2131,11 @@ func run() error {
 	}
 	// The boards stand among the pages in one content tree (UC-CNV-10).
 	pageSpace.Boards = whiteboardservice.PageSide{Studio: boardStudio}
+	// A workspace's own templates (UC-CNV-12), removed as an entry template is (data-retention.md §4).
+	boardTemplates := whiteboardservice.Templates{
+		Studio: boardStudio, Holds: lifecycleStore, Removals: lifecycleStore,
+		TombstoneWindow: cfg.Retention.TombstoneWindow,
+	}
 	// The service desk's calendars and SLA policies (M5); the clocks run on the durable timers.
 	// Every approval, SLA record and rating written reaches the change log through its store, so
 	// that a device reads them while the server is away (offline-sync.md §3.1).
@@ -2646,6 +2652,11 @@ func run() error {
 		whiteboardservice.ListWhiteboardBacklinks{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.AttachWhiteboardMedia{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.ListWhiteboardMedia{Studio: boardStudio, Files: mediaObjects, Transfers: mediaTransfers}.Descriptor(),
+		whiteboardservice.ListWhiteboardTemplates{Templates: boardTemplates}.Descriptor(),
+		whiteboardservice.ReadWhiteboardTemplate{Templates: boardTemplates}.Descriptor(),
+		whiteboardservice.CreateWhiteboardTemplate{Templates: boardTemplates}.Descriptor(),
+		whiteboardservice.ChangeWhiteboardTemplate{Templates: boardTemplates}.Descriptor(),
+		whiteboardservice.RemoveWhiteboardTemplate{Templates: boardTemplates}.Descriptor(),
 		servicedeskservice.ListBusinessCalendars{Desk: serviceDesk}.Descriptor(),
 		servicedeskservice.DefineBusinessCalendar{Desk: serviceDesk}.Descriptor(),
 		servicedeskservice.DeleteBusinessCalendar{Desk: serviceDesk}.Descriptor(),
@@ -5220,8 +5231,8 @@ func run() error {
 			Orphans:    lastMember,
 			// The templates a legal hold kept after their deletion, removed once none does
 			// (data-retention.md §4).
-			DeletedTemplates: postgres.DeletedTemplateRepository{},
-			History:          notifications,
+			DeletedTemplates:           postgres.DeletedTemplateRepository{},
+			History:                    notifications,
 			// The outbox's own rows: ADR-0007's second countermeasure, for a table that would
 			// otherwise only ever grow.
 			Events: postgres.NewDispatchedEvents(),
