@@ -343,6 +343,26 @@ test('chromium: a board of another hub chosen in the command palette keeps the f
   assert.deepEqual(failures, []);
 });
 
+test('chromium: Escape from the command palette opened over the board gives the focus back to the board, and its keys act there (§11.4, §13 2.4.3)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  assert.equal(await canvas.evaluate((svg) => svg === document.activeElement), true, 'the opened board does not hold the focus');
+  await page.keyboard.press('ControlOrMeta+k');
+  const field = page.getByRole('combobox').first();
+  await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'combobox', null, { timeout: 5_000 });
+  await page.keyboard.type('Ke');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'application', null, { timeout: 5_000 }).catch(() => {});
+  assert.equal(await canvas.evaluate((svg) => svg === document.activeElement), true, `Escape did not give the focus back to the board: ${JSON.stringify(await focused(page))}`);
+  await page.keyboard.press('c');
+  assert.equal(await tool(page, 'COMMENT').getAttribute('aria-pressed'), 'true', 'C did not choose the comment tool');
+  assert.equal(await field.inputValue(), 'Ke', 'C was typed into the palette\'s field');
+  assert.equal(await page.getByRole('listbox').count(), 0, 'the palette opened again');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: the board draws its focus ring for the keyboard only: none when opened or pressed by the mouse, one when Shift+Tab reaches it (§13 2.4.7)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser, { path: '/whiteboards' });

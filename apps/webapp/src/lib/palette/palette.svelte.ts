@@ -41,7 +41,7 @@ export interface PaletteSource {
 
 class Palette {
   #isOpen = $state(false);
-  #opener: HTMLElement | null = null;
+  #opener: HTMLElement | SVGElement | null = null;
   #summons = $state(0);
   #sources = $state<Record<string, PaletteSource>>({});
 
@@ -60,7 +60,8 @@ class Palette {
       return;
     }
     const active = document.activeElement;
-    this.#opener = active instanceof HTMLElement && active !== document.body ? active : null;
+    // A board's canvas is an SVG element, and Escape returns to it too.
+    this.#opener = (active instanceof HTMLElement || active instanceof SVGElement) && active !== document.body ? active : null;
     this.#isOpen = true;
     this.#summons += 1;
   }
