@@ -17,7 +17,7 @@ export const templatesPath = '/whiteboard-templates?size=200';
 const templatePath = (id: string) => `/whiteboard-templates/${id}`;
 
 /** Whether a refusal says the template is gone: removed meanwhile, by somebody elsewhere. */
-export const isTemplateGone = (error: unknown): boolean => (error as { detailCode?: unknown } | undefined)?.detailCode === 'whiteboards.template_not_found';
+const isTemplateGone = (error: unknown): boolean => (error as { detailCode?: unknown } | undefined)?.detailCode === 'whiteboards.template_not_found';
 
 class WhiteboardTemplates {
   /** One template with its objects, to make or draw a board from. */
