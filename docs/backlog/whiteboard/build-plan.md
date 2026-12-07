@@ -236,11 +236,6 @@ Seen in J4's screen review and left for the coherence stage:
 - Outside J4: the person picker's popover runs past the window's foot and covers *Send*.
 - Outside J4: the unnamed person's avatar shows initials taken from the placeholder words.
 - Outside J4: the phone's start dialog has no "Leave empty".
-- Outside J4: a reader going from a board to /whiteboards lands on "nothing at this address
-  /administration/modules" - twice in the review, and once in the fix round's own look, with no
-  key pressed. The product tour's third step goes to that address (`producttour.ts`), and a reader
-  has nothing for its first two to point at; that the tour took her there is read from the code,
-  not traced.
 - Outside J4: pasted plain text with a markdown link's syntax stays literal in a note.
 - Outside J4: the card dialog lists boards of one name with nothing to tell them apart.
 
@@ -292,14 +287,8 @@ other screen of a hub it stood nowhere; it takes the hub of every `hub-*` route 
 (`AppFrame.svelte`), and the module-off walk of `whiteboardnew` holds it. Left for the coherence
 stage:
 
-- A reader's first visit to a product home starts its tour, which navigates to each step's route
-  before it knows the step's element is there: with no create act and no pinned row, Clara lands
-  on `/administration/modules`, "Unter dieser Adresse gibt es nichts." (`producttour.svelte.ts`
-  `#go`); leave out the step whose route the reader may not open.
-- *Contents* under *Show: Whiteboards* keeps "Search the pages" and "Only pages I wrote", counts
-  "0 of 2", and its cards name *Blank* "Draw freely." where the sheet says *Empty*.
-- A board's fit lies under the top and bottom islands: an icebreaker's top and bottom notes are
-  half covered when it opens.
+- *Contents* under *Show: Whiteboards* keeps "Search the pages" and "Only pages I wrote", and
+  counts "0 of 2".
 - A customer journey's table is drawn with rows as tall as their words, not the 80 units the
   template gives them; the format holds no row height.
 - On `make dev`, a writer's and a reader's walk over the home and a board met several 429 answers
@@ -314,6 +303,26 @@ Seen in stage I's sixth build and left for the coherence stage:
 - A search page of 25 boards found by their words answers in 231 ms over 2,000 boards of 1,000
   notes (`TestTheWordsSearchAnswersInTime`, logged and not bound): each passage reads all of a
   board's words; a page of five answers in 51 ms.
+
+Seen in stage I's screen review and left for the coherence stage:
+
+- The day in an empty board's name follows the account's stored language, a template's name the
+  interface's.
+- Find on the whiteboard folds ß and ss into one; the workspace's search does not.
+- Tab leaves the design system's `Dialog` for one stop on its body before *Close*.
+- The home's split button lists the hubs' names without a heading.
+- A template's name refused as taken logs a 409 resource error in the console.
+- At 200 % (720 × 450) the new board's sheet shows less than one row of cards.
+
+Seen in stage I's third fix round and left for the coherence stage:
+
+- The home's *New whiteboard* makes the board in the first hub of a list ordered by each hub's
+  role and board count, which arrive one by one; a press before all arrived can make it in
+  another hub. Read in `ProductHomeView.svelte` (`createPlaces`), not reproduced (0 of 5 on
+  `make dev`); one board of the review landed in "Marketing & Kommunikation".
+- A board reloaded right after a template was put on it opened at 100 % without its fit in three
+  of five runs on `make dev`, while the server refused reads with 429; opened from the home it
+  was fitted each time. Not traced.
 
 ## 5. A family's checkpoint
 
