@@ -209,8 +209,9 @@ test('chromium: an empty hub\'s template card opens the new board\'s sheet with 
   await start.waitFor({ timeout: 20_000 });
   assert.deepEqual(
     await start.locator('[data-board-start]').evaluateAll((cards) => cards.map((card) => card.getAttribute('data-board-start'))),
-    ['BLANK', 'RETRO_START_STOP_CONTINUE', 'RETRO_FOUR_LS', 'RETRO_MAD_SAD_GLAD', 'KANBAN', 'BRAINSTORM', 'FLOWCHART', 'USER_STORY_MAP'],
-    'the three retrospectives are not cards of their own',
+    ['BLANK', 'RETRO_START_STOP_CONTINUE', 'RETRO_FOUR_LS', 'RETRO_MAD_SAD_GLAD', 'KANBAN', 'BRAINSTORM', 'FLOWCHART', 'USER_STORY_MAP',
+      'MIND_MAP', 'SWOT', 'LEAN_CANVAS', 'IMPACT_EFFORT', 'CUSTOMER_JOURNEY', 'WEEKLY_PLAN', 'TEAM_AGREEMENT', 'ICEBREAKER'],
+    'the three retrospectives are not cards of their own, or the fifteen are not all offered',
   );
   await start.locator('[data-board-start=RETRO_MAD_SAD_GLAD] button').click();
   const sheet = page.getByRole('dialog', { name: 'What do you start with?' });
