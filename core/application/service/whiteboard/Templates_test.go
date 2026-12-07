@@ -552,6 +552,43 @@ func TestAnOfficeFileATemplateKeepsIsPlacedAsTheBoardsOwnCopy(t *testing.T) {
 	}
 }
 
+// specification §7.1: what can still refuse a template or a board made from one is asked before
+// its office files are copied, so a refusal stores no copy.
+func TestARefusalBeforeCopyingStoresNoCopy(t *testing.T) {
+	tpl, _, kept, _ := templates(t)
+	copies := &copier{office: map[shared.ID]bool{annasOffer: true}}
+	tpl.Studio.Copier = copies
+	ctx := context.Background()
+	board, _, err := CreateWhiteboard{Studio: tpl.Studio}.Execute(ctx, actor(anna), CreateWhiteboardCommand{
+		HubID: hub, Title: "Offer", Scene: &domain.Scene{Elements: []domain.Element{
+			{ID: "o1", Kind: domain.KindFile, Width: 240, Height: 80, Media: annasOffer, Text: "Offer"},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := CreateWhiteboardTemplate{Templates: tpl}.Descriptor().Handler.Invoke(ctx, shapingActor(anna), usecase.Input{"name": "Offer", "whiteboard_id": board.ID.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := shared.MustParseID(out["id"].(string))
+	asked := len(copies.asked)
+
+	if _, _, err := (CreateWhiteboard{Studio: tpl.Studio}).Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: entry, Title: "Elsewhere", TemplateID: id}); detail(err) != "containers.not_found" {
+		t.Fatalf("a board in a hub that is none: %v", err)
+	}
+	for i := range domain.MaxTemplates {
+		name := fmt.Sprintf("Kept %d", i)
+		kept.templates[shared.MustParseID(fmt.Sprintf("01936f2a-7c1e-7000-8000-0000000d%04d", i))] = domain.Template{Name: name}
+	}
+	if _, err := (CreateWhiteboardTemplate{Templates: tpl}).Descriptor().Handler.Invoke(ctx, shapingActor(anna), usecase.Input{"name": "Offer again", "whiteboard_id": board.ID.String()}); detail(err) != "whiteboards.templates_full" {
+		t.Fatalf("a template past the limit: %v", err)
+	}
+	if len(copies.asked) != asked {
+		t.Errorf("copied %v before a refusal", copies.asked[asked:])
+	}
+}
+
 // UC-CNV-12 check 2: a picture a template holds is placed on a board by any writer, though another
 // person uploaded it.
 func TestATemplatesPictureIsPlacedByAnyWriter(t *testing.T) {

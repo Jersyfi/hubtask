@@ -84,7 +84,9 @@ func (h CreateWhiteboard) Execute(ctx context.Context, actor appshared.ActorCont
 				scene = template.Scene
 			}
 			granted = files
-			return nil
+			// What can still refuse the board is asked before its office files are copied.
+			_, err = h.fits(ctx, cmd, &scene)
+			return err
 		})
 		if err != nil {
 			return domain.Board{}, Saved{}, err
@@ -98,25 +100,16 @@ func (h CreateWhiteboard) Execute(ctx context.Context, actor appshared.ActorCont
 	var saved Saved
 	var board domain.Board
 	err := h.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		size, err := h.Studio.checkSize(&scene)
+		size, err := h.fits(ctx, cmd, &scene)
 		if err != nil {
 			return err
 		}
 		saved.SceneBytes = size
-		if err := h.Studio.hub(ctx, cmd.HubID); err != nil {
-			return err
-		}
-		if err := h.Studio.room(ctx, cmd.HubID); err != nil {
-			return err
-		}
 		board, err = domain.NewBoard(domain.NewBoardInput{
 			ID: id, TenantID: actor.TenantID, HubID: cmd.HubID, Title: cmd.Title, Scene: scene,
 			CreatedBy: actor.AccountID, Now: h.Studio.Clock.Now(), Text: h.Studio.Text,
 		})
 		if err != nil {
-			return err
-		}
-		if err := h.Studio.checkParent(ctx, cmd.HubID, cmd.ParentPageID); err != nil {
 			return err
 		}
 		key, err := h.Studio.keyAt(ctx, cmd.HubID, cmd.ParentPageID, board.ID, cmd.AfterID, true)
@@ -147,6 +140,22 @@ func (h CreateWhiteboard) Execute(ctx context.Context, actor appshared.ActorCont
 		return h.Studio.record(ctx, actor, BoardCreatedAction, board, []string{domain.FieldTitle, domain.FieldScene})
 	})
 	return board, saved, err
+}
+
+// fits answers the scene's size, and refuses one too large, a hub that is gone or full and a
+// parent of another hub.
+func (h CreateWhiteboard) fits(ctx context.Context, cmd CreateWhiteboardCommand, scene *domain.Scene) (int, error) {
+	size, err := h.Studio.checkSize(scene)
+	if err != nil {
+		return 0, err
+	}
+	if err := h.Studio.hub(ctx, cmd.HubID); err != nil {
+		return 0, err
+	}
+	if err := h.Studio.room(ctx, cmd.HubID); err != nil {
+		return 0, err
+	}
+	return size, h.Studio.checkParent(ctx, cmd.HubID, cmd.ParentPageID)
 }
 
 // Descriptor is the catalogue entry.

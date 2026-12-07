@@ -255,18 +255,17 @@ func (h CreateWhiteboardTemplate) Execute(ctx context.Context, actor appshared.A
 	if err != nil {
 		return domain.Template{}, err
 	}
+	// The limit is asked before the office files are copied, and again where the template is written.
+	if err := t.Studio.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), t.room); err != nil {
+		return domain.Template{}, err
+	}
 	// Its office files are its own copies; its pictures are shared (specification §7.1).
 	if template.Scene, files, err = t.Studio.copyOffice(ctx, actor, template.Scene, files); err != nil {
 		return domain.Template{}, err
 	}
 	err = t.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		count, err := t.Studio.Templates.Count(ctx)
-		if err != nil {
+		if err := t.room(ctx); err != nil {
 			return err
-		}
-		if count >= domain.MaxTemplates {
-			return shared.ErrConflict.WithDetail("whiteboards.templates_full").
-				WithParams(map[string]string{"maximum": strconv.Itoa(domain.MaxTemplates)})
 		}
 		if err := t.Studio.Templates.Insert(ctx, template); err != nil {
 			return err
@@ -281,6 +280,19 @@ func (h CreateWhiteboardTemplate) Execute(ctx context.Context, actor appshared.A
 			audit.Change{Field: "elements", Classification: audit.Open, To: len(template.Scene.Elements)})
 	})
 	return template, err
+}
+
+// room refuses a template past the workspace's limit.
+func (t Templates) room(ctx context.Context) error {
+	count, err := t.Studio.Templates.Count(ctx)
+	if err != nil {
+		return err
+	}
+	if count >= domain.MaxTemplates {
+		return shared.ErrConflict.WithDetail("whiteboards.templates_full").
+			WithParams(map[string]string{"maximum": strconv.Itoa(domain.MaxTemplates)})
+	}
+	return nil
 }
 
 // source answers the objects the template keeps and the files it places: a board's or one frame's
