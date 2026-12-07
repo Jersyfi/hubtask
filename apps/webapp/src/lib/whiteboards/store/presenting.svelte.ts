@@ -8,6 +8,7 @@
  * goes out in awareness. Leaving full screen by the browser ends it.
  */
 
+import { tick } from 'svelte';
 import { isMotionReduced, parseDuration, parseEasing, tokenLength } from '@hubtask/design-system/components';
 import { box, fit, type Viewport } from '@hubtask/whiteboard';
 
@@ -25,6 +26,8 @@ export class Presenting {
   #stopKeys: (() => void) | undefined;
   /** The view before presenting, given back at its end. */
   #before: Viewport | undefined;
+  /** Whether presenting was started from *Present*, which has the focus again at its end; else the board has it. */
+  #isFromPresent = false;
 
   constructor(store: BoardStore, presence: Presence) {
     this.#store = store;
@@ -40,6 +43,7 @@ export class Presenting {
     const store = this.#store;
     if (store.frames.length === 0 || this.isOn) return;
     this.#before = store.view;
+    this.#isFromPresent = document.activeElement?.closest('[data-board-present]') != null;
     if (store.editing) store.commitEdit();
     store.selected = [];
     store.pane = undefined;
@@ -103,6 +107,10 @@ export class Presenting {
     this.#before = undefined;
     if (before) this.#store.view = { ...this.#store.view, x: before.x, y: before.y, zoom: before.zoom };
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    // The focus goes back to *Present*, drawn anew with the islands, where presenting was started
+    // there; else to the board - the frames' pane that started it is closed (WCAG 2.4.3).
+    const isFromPresent = this.#isFromPresent;
+    void tick().then(() => ((isFromPresent ? document.querySelector<HTMLElement>('[data-board-present]') : null) ?? this.#store.parts.surface)?.focus());
   }
 
   #key(event: KeyboardEvent): void {
