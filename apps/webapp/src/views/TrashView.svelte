@@ -361,7 +361,11 @@
             {#if whoDeleted(row)}· {whoDeleted(row)}{/if}
           </span>
         {:else}
-          <span class="detail">{window(row)}</span>
+          <!-- A row with no menu says here why it cannot be deleted permanently alone. -->
+          <span class="detail">
+            {window(row)}
+            {#if !isPurgeableAlone(row.kind)}{t(isContainer(row.kind) ? 'app.trash.purge_container' : 'app.trash.purge_document')}{/if}
+          </span>
         {/if}
       {/snippet}
       {#snippet verb(row: TrashEntry)}

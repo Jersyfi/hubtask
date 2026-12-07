@@ -170,6 +170,8 @@ test('chromium: /trash?kind=PAGE asks for pages only and the filter says so', as
   // A page is deleted permanently with the trash or its retention, never alone: its row offers no
   // menu whose one act is unavailable.
   assert.equal(await page.getByRole('button', { name: /^More for Old onboarding notes/u }).count(), 0, 'the page\'s row offers a menu of nothing to do');
+  // The row says why instead, beside when it is deleted.
+  await page.getByRole('row', { name: /Old onboarding notes/u }).getByText('A page or a whiteboard is deleted permanently when the trash is emptied, or when the retention period runs out.').waitFor({ timeout: 5_000 });
 
   await chip.click();
   await page.getByRole('radio', { name: 'Everything', exact: true }).check();
