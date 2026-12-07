@@ -24,7 +24,7 @@
   const manage = $derived(holdsHere('STRUCTURE') === true ? { label: t('app.whiteboards.templates_manage'), href: '/administration/whiteboards' } : undefined);
 </script>
 
-<Dialog size="l" bind:isOpen={store.isTemplating} title={t('app.whiteboards.template_put_menu')} dismissLabel={t('app.links.cancel')}
+<Dialog size="l" bind:isOpen={store.isTemplating} title={t('app.whiteboards.template_put_title')} dismissLabel={t('app.links.cancel')}
   primary={{ label: t('app.whiteboards.template_put_button'), onclick: () => { store.isTemplating = false; void putStart(store, store.templateStart, name); } }}>
   <div class="body">
     <p class="intro">{t('app.whiteboards.template_put_intro')}</p>

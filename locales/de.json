@@ -17528,6 +17528,7 @@
   "app.whiteboards.settings_limit_upload": "Eine Datei ist höchstens {size} groß; das legt die Installation fest.",
   "app.whiteboards.settings_import_note": "Ein Import ist keine Einstellung: Wer in einen Hub schreiben darf, darf importieren, und jeder Import steht im Prüfprotokoll.",
   "app.whiteboards.templates_reread": "Die Vorlage steht jetzt so da, wie sie ist.",
+  "app.whiteboards.template_put_title": "Vorlage einfügen",
   "app.whiteboards.template_put_intro": "Die Vorlage kommt neben das, was schon auf dem Whiteboard ist.",
   "app.whiteboards.templates_search": "Vorlagen durchsuchen",
   "app.whiteboards.templates_search_clear": "Suche leeren",

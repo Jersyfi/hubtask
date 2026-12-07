@@ -58,7 +58,7 @@ test('chromium: choosing templates in the gallery puts nothing; the button puts 
 
   await page.locator('[data-board-insert]').click();
   await page.getByRole('menuitem', { name: 'Template' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Put a template on the whiteboard…' });
+  const dialog = page.getByRole('dialog', { name: 'Insert a template' });
   await dialog.waitFor({ timeout: 5_000 });
   // The gallery is a choice: radios, one checked at a time.
   assert.equal(await dialog.getByRole('radio', { name: 'Blank' }).count(), 0, 'a board already open offers no blank start');
@@ -108,7 +108,7 @@ test('chromium: Insert › Template offers the workspace\'s templates first, the
 
   await page.locator('[data-board-insert]').click();
   await page.getByRole('menuitem', { name: 'Template' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Put a template on the whiteboard…' });
+  const dialog = page.getByRole('dialog', { name: 'Insert a template' });
   await dialog.getByRole('radio', { name: /^Release planning/ }).waitFor({ timeout: 5_000 });
   const radios = dialog.getByRole('radio');
   assert.equal(await radios.count(), 16, 'not the workspace\'s one and the fifteen shipped');
@@ -237,7 +237,7 @@ test('chromium: the board\'s menu keeps the chosen frame as a template under a n
   assert.equal(await dialog.count(), 0, 'the dialog stays open after keeping');
   await page.locator('[data-board-insert]').click();
   await page.getByRole('menuitem', { name: 'Template' }).click();
-  const gallery = page.getByRole('dialog', { name: 'Put a template on the whiteboard…' });
+  const gallery = page.getByRole('dialog', { name: 'Insert a template' });
   await gallery.getByRole('radio', { name: /^Sprint retro/ }).waitFor({ timeout: 5_000 });
   assert.ok(listed() > before, 'the list was not read again after keeping');
   assert.match(await gallery.getByRole('radio').first().ariaSnapshot(), /Sprint retro/u, 'the new template is not offered first');
@@ -372,7 +372,7 @@ test('chromium: Insert › Template finds templates by their words, says what th
     const { page, context, failures } = await framedBoard(browser, { permissions, answer: kept, templates });
     await page.locator('[data-board-insert]').click();
     await page.getByRole('menuitem', { name: 'Template' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Put a template on the whiteboard…' });
+    const dialog = page.getByRole('dialog', { name: 'Insert a template' });
     await dialog.getByRole('radio', { name: /^Release planning/u }).waitFor({ timeout: 5_000 });
     assert.equal(await dialog.getByRole('link', { name: 'Manage templates' }).count(), manages ? 1 : 0, `a ${who} is ${manages ? 'not ' : ''}led to manage the templates`);
     if (manages) assert.equal(await dialog.getByRole('link', { name: 'Manage templates' }).getAttribute('href'), '/administration/whiteboards');
