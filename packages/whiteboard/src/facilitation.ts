@@ -258,8 +258,9 @@ export class Facilitation {
 
   /**
    * Switches private mode on: the objects put from now on are covered for all but their maker. A
-   * cover that counts for nothing comes off in the same change, so it never counts: one put offline
-   * while another person pressed *Reveal*, whose words everyone has read since.
+   * cover that counts for nothing comes off in the same change, so it never counts: one on a note
+   * put, or brought back by an undo, a redo or a restore, on a device that had not yet received
+   * another person's *Reveal* - its words everyone has read since.
    */
   startPrivate(board: Board, by: string, now: number): void {
     const start = () => {

@@ -2125,7 +2125,10 @@ the act's own sentence; the others read it after the restore's message, and afte
 redo see the session bar's private mode, as after a switch by hand. Nothing is said where private
 mode was on. This changes what G built: a cover an undo brings back counts, where G's note above
 says a cover counts only while private mode is on. Starting private mode by hand still takes off
-a cover that counts for nothing, now only one put offline while another person pressed *Reveal*.
+a cover that counts for nothing: one on a note put, or brought back by an undo, a redo or a
+restore, on a device that had not yet received another person's *Reveal*. That device saw private
+mode on and switched nothing on, so after the merge the note carries a cover while private mode is
+off, and its words show to everyone (`build-plan.md` §11).
 The cost: after the undo of a restore that switched private mode on, private mode stays on until
 someone presses *Reveal*; and such a note put offline, read by everyone since, is covered again
 when an undo brings it back after a removal (`build-plan.md` §10, §11).
