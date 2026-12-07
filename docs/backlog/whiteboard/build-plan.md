@@ -275,6 +275,17 @@ Seen by stage I's second builder and left for the coherence stage:
 - The whiteboards' home keeps `?new=1` in its address after its sheet closed: a reload opens the sheet again.
 - Once, *Create* on `/hubs/<id>/contents` offered *Whiteboard* and opened the home's sheet instead of making the board in that hub; the cause was not traced.
 
+Seen in stage I's third build and left for the coherence stage:
+
+- Outside a hub *Create* offers a whiteboard to a person who may write in no hub; its sheet then
+  says only that no hub lets them write (§10).
+- A blank *New whiteboard* in a hub makes the board before its sheet, so *Cancel* keeps an empty
+  board named after the day; a template's card and *Create* outside a hub ask first and *Cancel*
+  makes nothing.
+- The day in an empty board's name is the browser's day, not the workspace's time zone's.
+- A workspace template asked for by address (`?start=workspace:…`) is dropped while the
+  workspace's list is not read yet; the sheet then opens on *Empty*.
+
 ## 5. A family's checkpoint
 
 1. `make check`.
@@ -550,6 +561,7 @@ pull request names each; the owner may overrule it.
 | `specification-client.md` §12.1 | An empty board "Whiteboard, 28 November" | The day is written as the language writes it: "Whiteboard, November 28" in English, "Whiteboard, 28. November" in German | The browser's date format for the language, as every other date of the product |
 | `specification.md` §7.2 | `ICEBREAKER`: a title text and six empty notes in a ring; word keys `icebreaker_question`, `answer` | The six notes say "Your answer" (`answer`) | An empty note would leave the word key `answer` unused |
 | `specification-client.md` §12.1 | *Contents*' dialog is kept only for a board under a page | Its *Import…* at the top of the contents makes an empty board and opens the board's own import on it | The board's import reads every format; the dialog's read only the board's own |
+| `specification-client.md` §12.1 | *Create* offers a whiteboard everywhere | Outside a hub it is offered wherever the module is on, whether or not the person may write in a hub; the sheet then says that no hub lets them write and its button waits with that reason | Knowing the hubs a person may write needs each hub's role, which *Create* reads for the hub it stands in only; the sheet reads them |
 
 ## 11. Open for the owner
 
