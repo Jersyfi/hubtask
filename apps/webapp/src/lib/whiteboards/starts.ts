@@ -6,6 +6,8 @@
 
 import { TEMPLATES, type TemplateName } from '@hubtask/whiteboard';
 
+import { fold } from './find.ts';
+
 /** A card of the new board's sheet: blank, a shipped template, or a workspace's template by its id. */
 export type Start = 'BLANK' | TemplateName | `workspace:${string}`;
 
@@ -53,11 +55,8 @@ export function isDayName(title: string, made: Date, locale: string, named: (day
   return title === named(boardDay(made, locale));
 }
 
-/** Words folded as a search compares them: case and accents set aside. */
-const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
-
 /** Whether a template is found by what the person typed: its name or its line holds the words. */
 export function templateMatches(query: string, ...texts: readonly (string | undefined)[]): boolean {
-  const needle = folded(query.trim());
-  return needle === '' || texts.some((text) => text !== undefined && folded(text).includes(needle));
+  const needle = fold(query.trim());
+  return needle === '' || texts.some((text) => text !== undefined && fold(text).includes(needle));
 }

@@ -53,5 +53,7 @@ test('a template is found by its name or its line, case and accents set aside', 
   assert.equal(templateMatches('retro', 'Sprint-Retro Team Atlas'), true);
   assert.equal(templateMatches('ABLAUF', 'Sprint', 'Unser Ablauf mit Check-in'), true, 'the line is searched too');
   assert.equal(templateMatches('ubung', 'Übung'), true);
+  assert.equal(templateMatches('strasse', 'Straßenfest'), true, '"ss" does not find "ß"');
+  assert.equal(templateMatches('Straße', 'Strassenfest'), true, '"ß" does not find "ss"');
   assert.equal(templateMatches('kanban', 'Mind map', undefined), false);
 });
