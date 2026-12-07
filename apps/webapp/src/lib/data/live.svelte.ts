@@ -82,6 +82,14 @@ class Live {
     return containerId !== undefined && this.#revoked.includes(containerId);
   }
 
+  #whenOffline = new Set<() => void>();
+
+  /** Calls `then` when `state` turns `offline`; answers how to stop listening. */
+  whenOffline(then: () => void): () => void {
+    this.#whenOffline.add(then);
+    return () => this.#whenOffline.delete(then);
+  }
+
   /**
    * Opens the stream, over the account's replica. Idempotent: a second call while one is open
    * does nothing, because a tab needs one connection and the per-credential cap is real.
@@ -103,7 +111,10 @@ class Live {
     // keeps trying either way, but between tries it may be waiting out an hour the server asked
     // for; the network coming back ends that wait, and what was changed offline is sent at once.
     const notice = () => {
-      this.#isDeviceOffline = typeof navigator === 'undefined' ? false : navigator.onLine === false;
+      // Not read back from the state: `start` may run inside an effect, which would then track it.
+      const isOffline = typeof navigator === 'undefined' ? false : navigator.onLine === false;
+      this.#isDeviceOffline = isOffline;
+      if (isOffline) for (const then of [...this.#whenOffline]) then();
     };
     const returned = () => {
       notice();

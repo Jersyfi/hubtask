@@ -402,6 +402,49 @@ test('chromium: a picture made before the names of the people on its cards are r
   assert.deepEqual(failures, []);
 });
 
+// Offline the names cannot come: their reads would fail and be asked again for about 15 s.
+for (const when of ['before the export', 'while the export waits for the names']) {
+  test(`chromium: a picture made offline does not wait for names that cannot come: gone offline ${when}, it is saved at once without the unknown person's initials (UC-CNV-03 check 2)`, async (t) => {
+    const browser = await sharedChromium(t);
+    const ENTRY = '01a0e2e0-0000-7000-8000-00000000e0a8';
+    const cards = [{ id: 'ce', kind: 'CARD', x: 0, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: ENTRY } }];
+    let release;
+    const names = new Promise((resolve) => { release = resolve; });
+    const { page, context, failures } = await open(browser, { elements: cards, routes: async (ctx) => {
+      await ctx.route('**/api/v1/references:resolve', (route) => route.fulfill({ json: { data: [{
+        kind: 'ENTRY', id: ENTRY, anchor: null, available: true, title: 'Book the hall', key: 'TAMA-10', number: 10, level: 'TASK', entry_type: 'task', completed: false,
+        archived: false, collection_id: HUB.id, assignee_id: OTHER.id, status_name: 'To do', status_category: 'TODO', start_at: null, due_at: null,
+      }] } }));
+      // The names' read is never answered while the walk runs.
+      await ctx.route('**/api/v1/accounts:resolve', async (route) => { await names; return route.fallback(); });
+      await ctx.route(`**/api/v1/accounts/${OTHER.id}`, async (route) => { await names; return route.fallback(); });
+    } });
+    t.after(async () => {
+      release();
+      await context.close();
+    });
+    await page.getByRole('application').locator('g.card[data-id="ce"]').getByText('TAMA-10').waitFor({ timeout: 10_000 });
+    const pane = await openPane(page);
+    await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+    await pane.getByRole('radio', { name: 'SVG' }).check();
+    const offline = async () => {
+      await context.setOffline(true);
+      await page.waitForFunction(() => navigator.onLine === false);
+    };
+    if (when === 'before the export') await offline();
+    const downloading = page.waitForEvent('download', { timeout: 10_000 });
+    await exportButton(pane).click();
+    if (when !== 'before the export') {
+      await pane.locator('[aria-busy="true"]').waitFor();
+      await offline();
+    }
+    const svg = (await readFile(await (await downloading).path())).toString('utf8');
+    assert.match(svg, />Book the hall<\/text>/u);
+    assert.doesNotMatch(svg, />ML<\/text>/u, 'initials of a name never read');
+    assert.deepEqual(failures.filter((f) => !/Failed to fetch|net::|faces-|dynamically imported/u.test(f)), []);
+  });
+}
+
 test('chromium: a picture whose bytes cannot be read is named in the open pane, not in a toast over it, and drawn as its place and name; the pane holds its fullest state without scrolling (UC-CNV-03 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const lostPicture = { id: 'p2', kind: 'IMAGE', x: 300, y: 400, width: 200, height: 200, media_id: LOST };

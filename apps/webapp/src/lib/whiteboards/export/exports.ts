@@ -18,6 +18,7 @@ import {
 import { accounts } from '../../data/accounts.svelte.ts';
 import { manifest } from '../../data/capabilities.svelte.ts';
 import { initialsOf } from '../../data/grants.ts';
+import { live } from '../../data/live.svelte.ts';
 import { media } from '../../data/media.svelte.ts';
 import { BOARD_COLOURS, boardFileName, pictureColours, whiteboards } from '../../data/whiteboards.svelte.ts';
 import { markOf } from '../../files/viewing.ts';
@@ -32,6 +33,7 @@ import { faceWeights, measurer } from '../stage/measure.ts';
 import type { BoardStore } from '../store/BoardStore.svelte.ts';
 import { leftOut } from '../store/cover.ts';
 import { packageLimitsOf, packageRefusal, type PackageRefusal } from './bound.ts';
+import { namedWhileOnline } from './names.ts';
 import { pictureBytes, type Pictures } from './pictures.ts';
 import { isDrawable, smallerScale, type Size } from './size.ts';
 
@@ -138,10 +140,14 @@ async function facesOf(parts: readonly Element[]): Promise<string | undefined> {
 
 /**
  * Waits for the names a picture of the part draws - the people on its entry cards, the makers of
- * its notes - as it waits for its pictures' bytes: a picture once drawn draws no late name.
+ * its notes - as it waits for its pictures' bytes: a picture once drawn draws no late name. Not
+ * offline, where they cannot come (`names.ts`).
  */
 function namesOf(store: BoardStore, part: readonly Element[]): Promise<void> {
-  return accounts.named(part.flatMap((e) => [store.cardOf(e)?.assignee_id, store.makers.get(e.id)]));
+  return namedWhileOnline(
+    () => accounts.named(part.flatMap((e) => [store.cardOf(e)?.assignee_id, store.makers.get(e.id)])),
+    { isOffline: () => live.state === 'offline', whenOffline: (then) => live.whenOffline(then) },
+  );
 }
 
 /** The picture of a part, its pictures and its faces inside; with `carries`, the board it was drawn from in its metadata. */
