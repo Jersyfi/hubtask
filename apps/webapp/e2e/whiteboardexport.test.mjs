@@ -383,14 +383,18 @@ test('chromium: a picture made before the names of the people on its cards are r
     await ctx.route('**/api/v1/accounts:resolve', async (route) => { await names; return route.fallback(); });
     await ctx.route(`**/api/v1/accounts/${OTHER.id}`, async (route) => { await names; return route.fallback(); });
   } });
-  t.after(() => context.close());
+  // The names let go before the context closes, also when the walk fails.
+  t.after(async () => {
+    release();
+    await context.close();
+  });
   await page.getByRole('application').locator('g.card[data-id="ce"]').getByText('TAMA-9').waitFor({ timeout: 10_000 });
   const pane = await openPane(page);
   await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
   await pane.getByRole('radio', { name: 'SVG' }).check();
   const downloading = page.waitForEvent('download', { timeout: 20_000 });
   await exportButton(pane).click();
-  await Promise.race([downloading, page.waitForFunction(() => document.querySelector('[aria-busy="true"]') !== null)]);
+  await Promise.race([downloading, pane.locator('[aria-busy="true"]').waitFor()]);
   release();
   const svg = (await readFile(await (await downloading).path())).toString('utf8');
   assert.match(svg, />Book the room<\/text>/u);
