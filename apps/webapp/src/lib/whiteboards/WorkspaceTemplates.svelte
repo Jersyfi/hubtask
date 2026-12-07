@@ -6,7 +6,7 @@
   // *Remove* only for whoever may shape the workspace (P-05). Each write carries the version read
   // (If-Match): a conflict is said and the list read again. *Remove* asks first and names the
   // template (P-04); the boards made from it keep everything (`specification.md` §7.1).
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { Button, Dialog, Input, Textarea } from '@hubtask/design-system/components';
   import type { WhiteboardTemplate } from '@hubtask/sync-engine';
 
@@ -37,6 +37,23 @@
   let refusal = $state<RenderedProblem | undefined>(undefined);
   /** Whether a conflict read the template again: the dialog then shows it as it is now. */
   let isReread = $state(false);
+  let list = $state<HTMLElement | undefined>(undefined);
+  let none = $state<HTMLElement | undefined>(undefined);
+  /** A removed template and its row, until the list read again no longer holds it. */
+  let gone = $state<{ id: string; at: number } | undefined>(undefined);
+  // Its place goes to the next row's first action, or the last row's, or the sentence that none is
+  // kept: the focus never falls to the page when the dialog closes (WAI-ARIA APG, Dialog).
+  $effect(() => {
+    const removed = gone;
+    if (!removed || own.list.some((each) => each.id === removed.id)) return;
+    untrack(() => {
+      gone = undefined;
+      void tick().then(() => {
+        const acts = list?.querySelectorAll<HTMLElement>('li .acts button:first-child') ?? [];
+        (acts.length > 0 ? acts[Math.min(removed.at, acts.length - 1)] : none)?.focus();
+      });
+    });
+  });
 
   function startRenaming(each: WhiteboardTemplate) {
     refusal = undefined;
@@ -48,6 +65,17 @@
   /** A write refused: said in the dialog; a conflict reads the list again, so the next try carries its version. */
   async function refused(error: unknown) {
     refusal = renderProblem(error as never, messages);
+    if (refusal.code === 'whiteboards.template_not_found') {
+      const message = refusal.message;
+      const at = own.list.findIndex((each) => each.id === (renaming?.id ?? removing?.id));
+      gone = at < 0 ? undefined : { id: own.list[at]!.id, at };
+      renaming = undefined;
+      removing = undefined;
+      refusal = undefined;
+      toast.show({ text: message, tone: 'danger' });
+      await whiteboardTemplates.reread();
+      return;
+    }
     isReread = refusal.code === 'whiteboards.template_version_conflict';
     if (isReread) {
       await whiteboardTemplates.reread();
@@ -81,6 +109,7 @@
     refusal = undefined;
     try {
       await whiteboardTemplates.remove(template);
+      gone = { id: template.id, at: own.list.findIndex((each) => each.id === template.id) };
       removing = undefined;
       toast.show({ text: t('app.whiteboards.templates_removed', { name: template.name }), tone: 'success' });
     } catch (error) {
@@ -95,9 +124,9 @@
 </script>
 
 {#if own.list.length === 0}
-  <p class="none">{t('app.whiteboards.templates_none')}</p>
+  <p class="none" tabindex="-1" bind:this={none}>{t('app.whiteboards.templates_none')}</p>
 {:else}
-  <ul class="templates" aria-label={t('app.whiteboards.templates_own')}>
+  <ul class="templates" aria-label={t('app.whiteboards.templates_own')} bind:this={list}>
     {#each own.list as each (each.id)}
       <li data-workspace-template={each.id}>
         <span class="what">

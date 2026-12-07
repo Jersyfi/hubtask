@@ -307,7 +307,13 @@ test('chromium: the administration\'s whiteboard page says the switch, the histo
 test('chromium: Remove asks first and names the template, then deletes it with the version read; a rename refused for a newer version reads the list again (UC-CNV-12 check 4)', async (t) => {
   const browser = await sharedChromium(t);
   let conflicted = false;
+  let isGone = false;
   const answer = (route, write, own) => {
+    // Somebody removed it meanwhile: the list read again no longer holds it.
+    if (isGone) {
+      own.splice(own.findIndex((each) => each.id === write.id), 1);
+      return route.fulfill({ status: 404, contentType: 'application/problem+json', json: { status: 404, code: 'not_found', detail_code: 'whiteboards.template_not_found' } });
+    }
     if (write.method !== 'PATCH' || conflicted) return undefined;
     conflicted = true;
     // Somebody renamed it meanwhile: the list now holds their name at version 2.
@@ -325,6 +331,8 @@ test('chromium: Remove asks first and names the template, then deletes it with t
   await page.getByText('The template “Release planning” is removed.').first().waitFor({ timeout: 5_000 });
   assert.deepEqual(writes.map(({ method, id, ifMatch }) => ({ method, id, ifMatch })), [{ method: 'DELETE', id: OWN[1].id, ifMatch: '"3"' }]);
   await templates.getByText('Release planning').waitFor({ state: 'detached', timeout: 5_000 });
+  // The focus goes to the row that is left, not to the page.
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Rename the template “Sprint retro”', null, { timeout: 5_000 });
 
   await templates.getByRole('button', { name: 'Rename the template “Sprint retro”' }).click();
   const dialog = page.getByRole('dialog', { name: 'Rename the template' });
@@ -343,6 +351,15 @@ test('chromium: Remove asks first and names the template, then deletes it with t
     { method: 'PATCH', ifMatch: '"2"', name: 'Team retro' },
   ]);
   await templates.getByText('Team retro').waitFor({ timeout: 5_000 });
+  // Removed by somebody else meanwhile: said, the list read again, the dead row gone, the focus kept.
+  isGone = true;
+  const beforeGone = listed();
+  await templates.getByRole('button', { name: 'Remove the template “Team retro”' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove', exact: true }).click();
+  await page.getByText('The workspace has no such whiteboard template.', { exact: false }).first().waitFor({ timeout: 5_000 });
+  await templates.getByText('Team retro').waitFor({ state: 'detached', timeout: 5_000 });
+  assert.ok(listed() > beforeGone, 'the list was not read again');
+  await page.locator('[data-whiteboard-setting="templates"] p.none:focus').waitFor({ timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
 
