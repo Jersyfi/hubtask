@@ -228,7 +228,7 @@ type CreateWhiteboardTemplateCommand struct {
 }
 
 // CreateWhiteboardTemplate keeps a board's, a frame's or given objects as a template of the
-// workspace, with the pictures and files they draw (UC-CNV-12 check 1).
+// workspace, with the pictures they draw and copies of the office files (UC-CNV-12 check 1).
 type CreateWhiteboardTemplate struct{ Templates Templates }
 
 // Execute keeps the template.
@@ -253,6 +253,10 @@ func (h CreateWhiteboardTemplate) Execute(ctx context.Context, actor appshared.A
 		Scene: scene, CreatedBy: actor.AccountID, Now: t.Studio.Clock.Now(), Text: t.Studio.Text,
 	})
 	if err != nil {
+		return domain.Template{}, err
+	}
+	// Its office files are its own copies; its pictures are shared (specification §7.1).
+	if template.Scene, files, err = t.Studio.copyOffice(ctx, actor, template.Scene, files); err != nil {
 		return domain.Template{}, err
 	}
 	err = t.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
@@ -395,8 +399,8 @@ func (h CreateWhiteboardTemplate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: CreateWhiteboardTemplateName, Permission: service.PermissionStructure,
 		Summary: "Keeps objects under a name as a template of the workspace for everyone who makes a board: a " +
-			"board's (whiteboard_id), one frame of it (frame too), or objects given (elements). Pictures and files " +
-			"the objects draw are kept with it. A note, shape or text private mode covers for another person than " +
+			"board's (whiteboard_id), one frame of it (frame too), or objects given (elements). Pictures the objects " +
+			"draw are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another person than " +
 			"the caller is left out with the connectors tied to it; the caller's own go along with their words, and " +
 			"no object keeps covered_by. Needs the right to change the workspace's shape, and READ on the " +
 			"board's hub where a board is named. At most 200 templates; a name is used once.",

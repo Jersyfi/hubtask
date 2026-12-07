@@ -22,6 +22,7 @@ var (
 	annasAvatar  = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c204")
 	// templateLogo is Bert's picture that a template of the workspace holds.
 	templateLogo = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c205")
+	annasOffer   = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c206")
 )
 
 // uploads holds Anna's picture, one on a board of the private hub, an upload not confirmed and
@@ -38,6 +39,8 @@ func (uploads) Find(_ context.Context, id shared.ID) (media.Object, error) {
 		return media.Object{ID: id, Status: media.StatusPending, Usage: media.UsageAttachment, CreatedBy: bert}, nil
 	case annasAvatar:
 		return media.Object{ID: id, Status: media.StatusReady, Usage: media.UsageAvatar, CreatedBy: anna}, nil
+	case annasOffer:
+		return media.Object{ID: id, Status: media.StatusReady, Usage: media.UsageAttachment, CreatedBy: anna, FileName: "offer.docx"}, nil
 	case templateLogo:
 		return media.Object{ID: id, Status: media.StatusReady, Usage: media.UsageAttachment, CreatedBy: bert}, nil
 	}

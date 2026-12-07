@@ -73,11 +73,9 @@ func (h CreateWhiteboard) Execute(ctx context.Context, actor appshared.ActorCont
 	if cmd.Scene != nil {
 		scene = *cmd.Scene
 	}
-	var saved Saved
-	var board domain.Board
-	err := h.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		var granted []shared.ID
-		if !cmd.TemplateID.IsZero() {
+	var granted []shared.ID
+	if !cmd.TemplateID.IsZero() {
+		err := h.Studio.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 			template, files, err := h.Studio.template(ctx, cmd.TemplateID)
 			if err != nil {
 				return err
@@ -86,7 +84,20 @@ func (h CreateWhiteboard) Execute(ctx context.Context, actor appshared.ActorCont
 				scene = template.Scene
 			}
 			granted = files
+			return nil
+		})
+		if err != nil {
+			return domain.Board{}, Saved{}, err
 		}
+		// The board's office files are its own copies, so its writers edit neither the template's
+		// nor another board's (specification §7.1).
+		if scene, granted, err = h.Studio.copyOffice(ctx, actor, scene, granted); err != nil {
+			return domain.Board{}, Saved{}, err
+		}
+	}
+	var saved Saved
+	var board domain.Board
+	err := h.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		size, err := h.Studio.checkSize(&scene)
 		if err != nil {
 			return err
@@ -144,7 +155,7 @@ func (h CreateWhiteboard) Descriptor() usecase.Descriptor {
 		Name: CreateWhiteboardName, Permission: service.PermissionWriteItems,
 		Summary: "Makes a new whiteboard in a hub, empty or with objects - a template's, or the elements " +
 			"of a board exported before, which reads an export back. scene_version names the version of " +
-			"the scene the client writes; template_id starts from a template of the workspace.",
+			"the scene the client writes; template_id starts from a template of the workspace, its office files copied as the board's own.",
 		SideEffects: "Writes the board and an audit entry, and places the caller's own uploads its objects name.",
 		TokenScope:  boardsWrite,
 		Input: []usecase.Field{

@@ -41107,7 +41107,7 @@ type ClientInterface interface {
 
 	// CreateWhiteboardWithBody Make a new whiteboard
 	//
-	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent, and its pictures and files are placed on the board. Needs WRITE_ITEMS on the hub.
+	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent; its pictures are placed on the board, and each of its office files as a copy of the board's own. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -41116,7 +41116,7 @@ type ClientInterface interface {
 
 	// CreateWhiteboard Make a new whiteboard
 	//
-	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent, and its pictures and files are placed on the board. Needs WRITE_ITEMS on the hub.
+	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent; its pictures are placed on the board, and each of its office files as a copy of the board's own. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -46861,7 +46861,7 @@ type ClientInterface interface {
 
 	// CreateWhiteboardTemplateWithBody Keep a board or a frame as a template of the workspace
 	//
-	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures the objects draw are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -46870,7 +46870,7 @@ type ClientInterface interface {
 
 	// CreateWhiteboardTemplate Keep a board or a frame as a template of the workspace
 	//
-	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures the objects draw are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -59722,7 +59722,7 @@ func (c *Client) ListWhiteboards(ctx context.Context, hubId openapi_types.UUID, 
 
 // CreateWhiteboardWithBody Make a new whiteboard
 //
-// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent, and its pictures and files are placed on the board. Needs WRITE_ITEMS on the hub.
+// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent; its pictures are placed on the board, and each of its office files as a copy of the board's own. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -59741,7 +59741,7 @@ func (c *Client) CreateWhiteboardWithBody(ctx context.Context, hubId openapi_typ
 
 // CreateWhiteboard Make a new whiteboard
 //
-// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent, and its pictures and files are placed on the board. Needs WRITE_ITEMS on the hub.
+// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent; its pictures are placed on the board, and each of its office files as a copy of the board's own. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -71976,7 +71976,7 @@ func (c *Client) ListWhiteboardTemplates(ctx context.Context, params *ListWhiteb
 
 // CreateWhiteboardTemplateWithBody Keep a board or a frame as a template of the workspace
 //
-// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures the objects draw are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
 //
 // Takes any type of body and a specified content type.
 //
@@ -71995,7 +71995,7 @@ func (c *Client) CreateWhiteboardTemplateWithBody(ctx context.Context, params *C
 
 // CreateWhiteboardTemplate Keep a board or a frame as a template of the workspace
 //
-// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures the objects draw are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -122398,7 +122398,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateWhiteboardWithBodyWithResponse Make a new whiteboard
 	//
-	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent, and its pictures and files are placed on the board. Needs WRITE_ITEMS on the hub.
+	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent; its pictures are placed on the board, and each of its office files as a copy of the board's own. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -122407,7 +122407,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateWhiteboardWithResponse Make a new whiteboard
 	//
-	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent, and its pictures and files are placed on the board. Needs WRITE_ITEMS on the hub.
+	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent; its pictures are placed on the board, and each of its office files as a copy of the board's own. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128716,7 +128716,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateWhiteboardTemplateWithBodyWithResponse Keep a board or a frame as a template of the workspace
 	//
-	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures the objects draw are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128725,7 +128725,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateWhiteboardTemplateWithResponse Keep a board or a frame as a template of the workspace
 	//
-	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures the objects draw are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -184147,7 +184147,7 @@ func (c *ClientWithResponses) ListWhiteboardsWithResponse(ctx context.Context, h
 
 // CreateWhiteboardWithBodyWithResponse Make a new whiteboard
 //
-// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent, and its pictures and files are placed on the board. Needs WRITE_ITEMS on the hub.
+// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent; its pictures are placed on the board, and each of its office files as a copy of the board's own. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -184162,7 +184162,7 @@ func (c *ClientWithResponses) CreateWhiteboardWithBodyWithResponse(ctx context.C
 
 // CreateWhiteboardWithResponse Make a new whiteboard
 //
-// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent, and its pictures and files are placed on the board. Needs WRITE_ITEMS on the hub.
+// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent; its pictures are placed on the board, and each of its office files as a copy of the board's own. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -194365,7 +194365,7 @@ func (c *ClientWithResponses) ListWhiteboardTemplatesWithResponse(ctx context.Co
 
 // CreateWhiteboardTemplateWithBodyWithResponse Keep a board or a frame as a template of the workspace
 //
-// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures the objects draw are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -194380,7 +194380,7 @@ func (c *ClientWithResponses) CreateWhiteboardTemplateWithBodyWithResponse(ctx c
 
 // CreateWhiteboardTemplateWithResponse Keep a board or a frame as a template of the workspace
 //
-// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures the objects draw are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

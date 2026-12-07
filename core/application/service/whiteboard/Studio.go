@@ -96,6 +96,37 @@ type Studio struct {
 	Sizer SceneSizer
 	// Templates reads the workspace's templates a board is made from (UC-CNV-12); nil finds none.
 	Templates repository.Templates
+	// Copier gives a template, and a board made from one, office files of their own
+	// (specification §7.1); nil copies none and shares every file.
+	Copier FileCopier
+}
+
+// FileCopier copies the ready office files among some uploads as the actor's own and answers each
+// copied file's copy; a picture or another file is not copied and not named.
+type FileCopier interface {
+	CopyOfficeFiles(ctx context.Context, actor appshared.ActorContext, ids []shared.ID) (map[shared.ID]shared.ID, error)
+}
+
+// copyOffice answers the scene and the files with each office file among files replaced by a copy
+// of its own: an edit rewrites an office file in place, so a template keeps its files as they were
+// kept and a board's edit reaches no other board (UC-MED-06, specification §7.1). Copied outside
+// any transaction, as storage is (observability-reliability.md §8).
+func (s Studio) copyOffice(ctx context.Context, actor appshared.ActorContext, scene domain.Scene, files []shared.ID) (domain.Scene, []shared.ID, error) {
+	if s.Copier == nil || len(files) == 0 {
+		return scene, files, nil
+	}
+	copies, err := s.Copier.CopyOfficeFiles(ctx, actor, files)
+	if err != nil || len(copies) == 0 {
+		return scene, files, err
+	}
+	out := make([]shared.ID, len(files))
+	for i, id := range files {
+		out[i] = id
+		if copied, ok := copies[id]; ok {
+			out[i] = copied
+		}
+	}
+	return scene.WithMedia(copies), out, nil
 }
 
 // SceneSizer measures a scene in bytes exactly as the store writes it, so the limit is held on

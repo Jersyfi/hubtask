@@ -25777,8 +25777,8 @@ paths:
         `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client
         writes. The caller's own uploads staged as attachments that the objects name are placed on
         the board. With `template_id`, a template of the workspace is the start: its objects when
-        `elements` is not sent, and its pictures and files are placed on the board. Needs
-        WRITE_ITEMS on the hub.
+        `elements` is not sent; its pictures are placed on the board, and each of its office files
+        as a copy of the board's own. Needs WRITE_ITEMS on the hub.
       requestBody:
         required: true
         content:
@@ -26279,8 +26279,8 @@ paths:
       summary: Keep a board or a frame as a template of the workspace
       description: >
         Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`),
-        one frame of it (`frame` too), or objects given (`elements`). Pictures and files the
-        objects draw are kept with it. A note, shape or text private mode covers for another
+        one frame of it (`frame` too), or objects given (`elements`). Pictures the objects draw
+        are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another
         person than the caller is left out with the connectors tied to it; the caller's own go
         along with their words, and no object keeps `covered_by`. Needs the right to change the
         workspace's shape, and READ on the board's hub where a board is named.

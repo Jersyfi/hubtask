@@ -6,6 +6,7 @@ package whiteboard
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -422,6 +423,85 @@ func TestATemplateLeavesOutWhatPrivateModeCoversForItsSaver(t *testing.T) {
 	only := []any{map[string]any{"id": "his", "kind": "STICKY", "width": 100.0, "height": 100.0, "text": "Bert's words", "covered_by": bert.String()}}
 	if _, err := create.Invoke(ctx, shapingActor(anna), usecase.Input{"name": "Only his", "elements": only}); detail(err) != "whiteboards.template_empty" {
 		t.Errorf("objects all covered for the saver: %v, want template_empty", err)
+	}
+}
+
+// copier copies the office files it is told of, each to an identifier of its own that is an office
+// file too, and records what it was asked.
+type copier struct {
+	office map[shared.ID]bool
+	asked  [][]shared.ID
+	next   int
+}
+
+func (c *copier) CopyOfficeFiles(_ context.Context, _ appshared.ActorContext, ids []shared.ID) (map[shared.ID]shared.ID, error) {
+	c.asked = append(c.asked, ids)
+	out := map[shared.ID]shared.ID{}
+	for _, id := range ids {
+		if c.office[id] {
+			c.next++
+			out[id] = shared.MustParseID(fmt.Sprintf("01936f2a-7c1e-7000-8000-0000000c%04d", c.next))
+			c.office[out[id]] = true
+		}
+	}
+	return out, nil
+}
+
+// specification §7.1 and UC-CNV-12 check 1: a template keeps its own copy of a board's office file
+// and shares its picture; the board keeps its file; every board made from the template gets an
+// office file of its own, so nobody's edit reaches the template or another board.
+func TestATemplateAndEachBoardMadeFromItKeepTheirOwnOfficeFile(t *testing.T) {
+	tpl, boards, kept, _ := templates(t)
+	copies := &copier{office: map[shared.ID]bool{annasOffer: true}}
+	tpl.Studio.Copier = copies
+	ctx := context.Background()
+	board, _, err := CreateWhiteboard{Studio: tpl.Studio}.Execute(ctx, actor(anna), CreateWhiteboardCommand{
+		HubID: hub, Title: "Offer", Scene: &domain.Scene{Elements: []domain.Element{
+			{ID: "i1", Kind: domain.KindImage, Width: 100, Height: 100, Media: annasPicture},
+			{ID: "o1", Kind: domain.KindFile, X: 200, Width: 240, Height: 80, Media: annasOffer, Text: "Offer"},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := CreateWhiteboardTemplate{Templates: tpl}.Descriptor().Handler.Invoke(ctx, shapingActor(anna), usecase.Input{"name": "Offer", "whiteboard_id": board.ID.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := shared.MustParseID(out["id"].(string))
+	template := kept.templates[id]
+	kept0 := template.Scene.Elements[1].Media
+	if kept0 == annasOffer || kept0.IsZero() || template.Scene.Elements[0].Media != annasPicture {
+		t.Fatalf("the template names %v and %v", template.Scene.Elements[0].Media, kept0)
+	}
+	if got := kept.media[id]; !slices.Equal(got, []shared.ID{annasPicture, kept0}) {
+		t.Errorf("the template holds %v, want the picture and its own copy", got)
+	}
+	if !slices.Contains(boards.media[board.ID], annasOffer) || slices.Contains(boards.media[board.ID], kept0) {
+		t.Errorf("the board holds %v", boards.media[board.ID])
+	}
+
+	tpl.Studio.Authorizer = shaper{gate{}}
+	var made []shared.ID
+	for _, title := range []string{"Offer A", "Offer B"} {
+		b, _, err := CreateWhiteboard{Studio: tpl.Studio}.Execute(ctx, actor(bert), CreateWhiteboardCommand{HubID: hub, Title: title, TemplateID: id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		own := b.Scene.Elements[1].Media
+		if own == kept0 || own == annasOffer || b.Scene.Elements[0].Media != annasPicture {
+			t.Errorf("%s names %v and %v", title, b.Scene.Elements[0].Media, own)
+		}
+		if got := boards.media[b.ID]; !slices.Contains(got, own) || !slices.Contains(got, annasPicture) || slices.Contains(got, kept0) {
+			t.Errorf("%s holds %v", title, got)
+		}
+		made = append(made, own)
+	}
+	if made[0] == made[1] {
+		t.Errorf("two boards share the office file %v", made[0])
+	}
+	if template.Scene.Elements[1].Media != kept0 {
+		t.Error("making boards changed the template")
 	}
 }
 

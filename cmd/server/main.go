@@ -2122,6 +2122,11 @@ func run() error {
 		Texts: pageSpace.Pages, Entries: entryLinks, Reader: authorizer, Media: mediaObjects,
 		Changes: changes, HLC: hybrid, Sizer: postgres.WhiteboardSceneSizer{},
 		Templates: postgres.NewWhiteboardTemplateRepository(cursors),
+		// A template, and a board made from one, keeps office files of its own (specification §7.1).
+		Copier: mediaservice.CopyFiles{
+			Objects: mediaObjects, Store: mediaStore, Quota: quotaGuard, Jobs: jobs,
+			UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids,
+		},
 		// The people a comment names who read the board are told (UC-CNV-09).
 		People: authorizer,
 		Mentions: notification.RecordWhiteboardMention{
