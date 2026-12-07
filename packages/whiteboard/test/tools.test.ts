@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 
 import {
   Board, Facilitation, MAX_STROKE_POINTS, TEMPLATES, TEMPLATE_WORDS, align, copy, fromMinimap, hit, minimap, notesCsv, notesOf, paste, pdfOfPages, readCopied,
-  penWidth, strokePath, strokesOf, template, toSvg, touches, withGroups, zipStore, crc32, ZipTooLargeError, type Element,
+  penWidth, routeOf, strokePath, strokesOf, template, toSvg, touches, withGroups, zipStore, crc32, ZipTooLargeError, type Element,
 } from '../src/index.ts';
 
 const sticky = (id: string, x = 0, y = 0, group?: string): Element => ({ id, kind: 'STICKY', x, y, width: 100, height: 100, text: id, ...(group ? { group } : {}) });
@@ -155,6 +155,26 @@ test('the eight templates added hold what their names promise (UC-CNV-04 check 1
   const ice = of('ICEBREAKER');
   assert.equal(ice.filter((e) => e.kind === 'TEXT').length, 1);
   assert.equal(ice.filter((e) => e.kind === 'STICKY').length, 6);
+});
+
+test('a flowchart\'s way back runs clear of the No arrow and its label', () => {
+  const chart = template('FLOWCHART', { at: { x: 0, y: 0 }, words: (k) => k, newId });
+  const byId = new Map(chart.map((e) => [e.id, e] as const));
+  const links = chart.filter((e) => e.kind === 'CONNECTOR');
+  const no = links.find((e) => e.text === 'no')!;
+  const back = links.find((e) => e.from === no.to)!;
+  const noPath = routeOf(no, byId).points;
+  const backPath = routeOf(back, byId).points;
+  // The No arrow runs level from the decision to its step; the way back never comes down to it.
+  const level = noPath[0]!.y;
+  assert.ok(noPath.every((p) => p.y === level), 'the No arrow is not level');
+  const box = { left: Math.min(...noPath.map((p) => p.x)), right: Math.max(...noPath.map((p) => p.x)) };
+  for (let i = 1; i < backPath.length; i += 1) {
+    const [a, b] = [backPath[i - 1]!, backPath[i]!];
+    const crossesX = Math.max(a.x, b.x) >= box.left && Math.min(a.x, b.x) <= box.right;
+    const reachesLevel = Math.max(a.y, b.y) >= level - 20;
+    assert.ok(!(crossesX && reachesLevel), `the way back runs over the No arrow: ${JSON.stringify(backPath)}`);
+  }
 });
 
 test('a user story map lays its activities over releases, each release a frame across them all', () => {

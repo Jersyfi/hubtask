@@ -129,8 +129,8 @@ function flowchart(input: TemplateInput): Element[] {
   const node = (shape: Element['shape'], dx: number, dy: number, key: string, width = 200, height = 100): Element => ({
     id: newId(), kind: 'SHAPE', shape, x: Math.round(at.x + dx - width / 2), y: Math.round(at.y + dy - height / 2), width, height, text: words(key),
   });
-  const link = (from: Element, to: Element, label = ''): Element => ({
-    id: newId(), kind: 'CONNECTOR', from: from.id, to: to.id, route: 'ELBOW', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0, text: label,
+  const link = (from: Element, to: Element, label = '', sides: Pick<Element, 'from_side' | 'to_side'> = {}): Element => ({
+    id: newId(), kind: 'CONNECTOR', from: from.id, to: to.id, route: 'ELBOW', start: 'NONE', end: 'ARROW', x: 0, y: 0, width: 0, height: 0, text: label, ...sides,
   });
   const begin = node('ELLIPSE', 0, -360, 'begin', 180, 90);
   const step = node('RECTANGLE', 0, -180, 'step');
@@ -140,7 +140,8 @@ function flowchart(input: TemplateInput): Element[] {
   const no = node('RECTANGLE', 340, 20, 'step');
   return [
     begin, step, decision, yes, finish, no,
-    link(begin, step), link(step, decision), link(decision, yes, words('yes')), link(yes, finish), link(decision, no, words('no')), link(no, step),
+    // The way back leaves its step at the top, so it never runs along the No arrow and its label.
+    link(begin, step), link(step, decision), link(decision, yes, words('yes')), link(yes, finish), link(decision, no, words('no')), link(no, step, '', { from_side: 'TOP', to_side: 'RIGHT' }),
   ];
 }
 
