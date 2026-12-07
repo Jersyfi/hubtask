@@ -16,7 +16,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
-import { ACCOUNT, COLLECTION, HUB, MANIFEST, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, COLLECTION, HUB, MANIFEST, WORKSPACE, signedIn, stub } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -41,7 +41,7 @@ function varUint(n) {
 const EMPTY_DRAWING = [Buffer.from([0, 1, ...varUint(2), 0, 0]), Buffer.from([0, 0, 1, 0])];
 
 /** A signed-in tab; every make of a board is answered and written down. */
-async function as(browser, { path, locale = 'en', modulesOn = ON, own = [], width = 1280 } = {}) {
+async function as(browser, { path, locale = 'en', workspaceLocale = 'en', modulesOn = ON, own = [], width = 1280 } = {}) {
   const { context, page, failures } = await signedIn(browser, width, 860);
   const made = [];
   let title = '';
@@ -53,6 +53,7 @@ async function as(browser, { path, locale = 'en', modulesOn = ON, own = [], widt
     const method = request.method();
     if (at === '/accounts/me' && method === 'GET') return route.fulfill({ json: { ...ACCOUNT, locale } });
     if (at === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: modulesOn } });
+    if (at === '/tenant' && method === 'GET') return route.fulfill({ json: { ...WORKSPACE, default_locale: workspaceLocale } });
     if (/^\/containers\/[^/]+\/modules$/.test(at) && method === 'GET') return route.fulfill({ json: { modules_on: modulesOn } });
     if (at === '/whiteboard-templates' && method === 'GET') return route.fulfill({ json: { data: own, page: { next_cursor: null, has_more: false, total: own.length } } });
     const one = own.find((each) => at === `/whiteboard-templates/${each.id}`);
@@ -167,6 +168,20 @@ test('chromium: a German interface puts a template\'s words in German, from the 
   await page.waitForURL((url) => url.pathname === `/whiteboards/${MADE}`, { timeout: 5_000 });
   assert.equal(made[0].title, 'Kanban-Skizze');
   assert.deepEqual(made[0].elements.filter((e) => e.kind === 'FRAME').map((e) => e.text), ['Offen', 'In Arbeit', 'Erledigt']);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: the empty card names the board as it is stored, in the workspace\'s language where the account has none (C §12.1)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, made } = await as(browser, { path: '/whiteboards?new=1', locale: null, workspaceLocale: 'de' });
+  t.after(() => context.close());
+  const sheet = sheetOf(page);
+  await sheet.waitFor({ timeout: 20_000 });
+  const day = new Intl.DateTimeFormat('de', { day: 'numeric', month: 'long' }).format(new Date());
+  await sheet.getByRole('radio', { name: new RegExp(`^Empty.*Whiteboard, ${day}`, 'u') }).waitFor({ timeout: 5_000 });
+  await sheet.getByRole('button', { name: 'Start empty' }).click();
+  await page.waitForURL((url) => url.pathname === `/whiteboards/${MADE}`, { timeout: 5_000 });
+  assert.equal(made[0].title, `Whiteboard, ${day}`, 'the board is not named as its card said');
   assert.deepEqual(failures, []);
 });
 
