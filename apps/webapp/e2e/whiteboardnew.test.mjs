@@ -44,6 +44,7 @@ const EMPTY_DRAWING = [Buffer.from([0, 1, ...varUint(2), 0, 0]), Buffer.from([0,
 async function as(browser, { path, locale = 'en', workspaceLocale = 'en', modulesOn = ON, own = [], width = 1280, hubs = [HUB], role, hubModulesOn = modulesOn } = {}) {
   const { context, page, failures } = await signedIn(browser, width, 860);
   const made = [];
+  const reads = [];
   let title = '';
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { for (const message of EMPTY_DRAWING) ws.send(message); });
   await context.unroute('**/api/v1/**');
@@ -64,6 +65,7 @@ async function as(browser, { path, locale = 'en', workspaceLocale = 'en', module
     }
     if (at === '/whiteboard-templates' && method === 'GET') return route.fulfill({ json: { data: own, page: { next_cursor: null, has_more: false, total: own.length } } });
     const one = own.find((each) => at === `/whiteboard-templates/${each.id}`);
+    if (one) reads.push(one.id);
     if (one) return route.fulfill({ json: { ...one, scene_version: 2, elements: [{ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: one.name, color_token: 'amber' }] } });
     const madeIn = hubs.find((hub) => at === `/hubs/${hub.id}/whiteboards` && method === 'POST');
     if (madeIn) {
@@ -83,7 +85,7 @@ async function as(browser, { path, locale = 'en', workspaceLocale = 'en', module
     return stub(route);
   });
   await page.goto(`${served.origin}${path}`);
-  return { page, context, failures, made };
+  return { page, context, failures, made, reads };
 }
 
 const board = (elements, title) => ({
@@ -305,7 +307,23 @@ test('chromium: the home\'s Templates tab heads its two groups, names who made e
   assert.deepEqual(failures, []);
 });
 
-//IMPORT-WALK
+test('chromium: the home reads in full only the workspace templates it draws, each once, though two galleries offer them', async (t) => {
+  const browser = await sharedChromium(t);
+  const seven = Array.from({ length: 7 }, (_, i) => ({ ...OWN[1], id: `01a0e2e0-0000-7000-8000-0000000047c${i}`, name: `Kept ${i}`, created_at: `2026-11-2${i}T09:00:00Z` }));
+  const { page, context, failures, reads } = await as(browser, { path: '/whiteboards', own: seven });
+  t.after(() => context.close());
+  // For you's row draws five; the workspace's first five lead it.
+  const row = page.locator('[data-boards-templates] [data-board-start]');
+  await row.nth(4).locator('svg').first().waitFor({ timeout: 20_000 });
+  const atRow = [...reads];
+  await page.getByRole('link', { name: /^All \d+ templates/u }).click();
+  await page.locator(`[data-board-start="workspace:${seven[6].id}"] svg`).first().waitFor({ timeout: 10_000 });
+  const first = seven.slice(0, 5).map((each) => each.id);
+  assert.deepEqual(atRow.sort(), first.sort(), 'For you read a template it does not draw, or one twice');
+  assert.deepEqual([...reads].sort(), seven.map((each) => each.id).sort(), 'a template was read twice or not at all');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: the home\'s Import… makes an empty board and asks for its file (scene home 1)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures, made } = await as(browser, { path: '/whiteboards', own: OWN });

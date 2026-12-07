@@ -16,7 +16,7 @@
   import { putStart } from '../putStart.ts';
 
   const { store }: { store: BoardStore } = $props();
-  const own = ownTemplates({ isDrawn: false });
+  const own = ownTemplates();
   // A workspace template's objects are put under its name (`BoardStore.putOwnTemplate`).
   const name = $derived(own.list.find((each) => each.id === workspaceIdOf(store.templateStart))?.name ?? '');
   let query = $state('');

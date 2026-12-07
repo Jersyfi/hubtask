@@ -184,7 +184,7 @@
   let isMaking = $state(false);
   let titleDraft = $state('');
   let start = $state<Start>('BLANK');
-  const own = ownTemplates({ isDrawn: false });
+  const own = ownTemplates();
   const suggested = (choice: Start) => {
     const id = workspaceIdOf(choice);
     if (id) return own.list.find((each) => each.id === id)?.name ?? '';

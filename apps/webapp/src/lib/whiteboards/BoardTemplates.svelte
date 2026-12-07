@@ -44,7 +44,8 @@
 
   let { chosen = $bindable('BLANK'), withBlank = true, only, look = 'gallery', onpick, query = '', manage, summary = $bindable() }: Props = $props();
 
-  const own = ownTemplates();
+  // Only the cards drawn are read whole (`offered` below).
+  const own = ownTemplates({ drawn: () => offered.map(workspaceIdOf).filter((id): id is string => id !== undefined) });
   const all = $derived<readonly Start[]>(only ?? [...(withBlank ? ['BLANK' as const] : []), ...own.list.map((each) => workspaceStart(each.id)), ...TEMPLATES]);
   $effect(() => {
     const ids = own.list.map((each) => each.created_by).filter((id): id is string => !!id);

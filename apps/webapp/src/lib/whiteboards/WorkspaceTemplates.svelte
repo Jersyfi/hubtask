@@ -20,7 +20,7 @@
   import { renderProblem, type RenderedProblem } from '../problem.ts';
   import { ownTemplates } from './ownTemplates.svelte.ts';
 
-  const own = ownTemplates({ isDrawn: false });
+  const own = ownTemplates();
   const mayShape = $derived(holdsHere('STRUCTURE') === true);
   $effect(() => {
     const ids = own.list.map((each) => each.created_by).filter((id): id is string => !!id);

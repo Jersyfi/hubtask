@@ -40,7 +40,7 @@
     if (!hubs.some((hub) => hub.id === hubId) && hubs[0]) untrack(() => (hubId = hubs[0]!.id));
   });
 
-  const templates = ownTemplates();
+  const templates = ownTemplates({ drawn: () => templates.list.map((each) => each.id) });
   const own = $derived(templates.list);
 
   let isAll = $state(false);
