@@ -9,6 +9,12 @@ import { TEMPLATES, type TemplateName } from '@hubtask/whiteboard';
 /** A card of the new board's sheet: blank, a shipped template, or a workspace's template by its id. */
 export type Start = 'BLANK' | TemplateName | `workspace:${string}`;
 
+/** The shipped templates added with the workspace's own, marked new on their cards (`specification.md` §7.2). */
+export const NEW_TEMPLATES: readonly TemplateName[] = ['MIND_MAP', 'SWOT', 'LEAN_CANVAS', 'IMPACT_EFFORT', 'CUSTOMER_JOURNEY', 'WEEKLY_PLAN', 'TEAM_AGREEMENT', 'ICEBREAKER'];
+
+/** Whether a card carries the chip *New*. */
+export const isNewStart = (start: Start): boolean => (NEW_TEMPLATES as readonly string[]).includes(start);
+
 /** The shipped cards the sheet draws before *Show all* (scene `empty`). */
 export const SHIPPED_SHOWN = 5;
 

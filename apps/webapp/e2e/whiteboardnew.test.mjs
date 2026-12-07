@@ -193,6 +193,28 @@ test('chromium: the address lets go of the ask once it is taken: Cancel and Crea
   assert.deepEqual(failures, []);
 });
 
+test('chromium: the home\'s Templates tab draws the workspace\'s templates first, then the fifteen shipped; For you counts them all (UC-CNV-12 check 2)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await as(browser, { path: '/whiteboards', own: OWN });
+  t.after(() => context.close());
+  const all = page.getByRole('link', { name: /^All \d+ templates/u });
+  await all.waitFor({ timeout: 20_000 });
+  await page.getByRole('link', { name: 'All 17 templates' }).waitFor({ timeout: 5_000 });
+  assert.equal(await page.locator('[data-boards-templates] [data-board-start]').first().getAttribute('data-board-start'), `workspace:${OWN[0].id}`, 'For you does not start with the workspace\'s template');
+  await all.click();
+  const tiles = page.locator('[data-board-start]');
+  await page.locator(`[data-board-start="workspace:${OWN[1].id}"]`).waitFor({ timeout: 10_000 });
+  const starts = await tiles.evaluateAll((each) => each.map((one) => one.getAttribute('data-board-start')));
+  assert.deepEqual(starts.slice(0, 2), OWN.map((each) => `workspace:${each.id}`));
+  assert.equal(starts.length, 17, 'not the workspace\'s two and the fifteen shipped');
+  assert.ok(starts.includes('MIND_MAP') && starts.includes('ICEBREAKER'), 'the eight new templates are missing');
+  await page.locator(`[data-board-start="workspace:${OWN[0].id}"] button`).click();
+  const sheet = sheetOf(page);
+  await sheet.waitFor({ timeout: 5_000 });
+  assert.ok(await sheet.getByRole('radio', { name: /^Release planning/u }).isChecked(), 'the card pressed is not the one chosen');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: with the module off at the hub, neither Create nor Contents offers a whiteboard or its templates (UC-CNV-01 check 26)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await as(browser, { path: `/hubs/${HUB.id}/contents?kind=whiteboards`, modulesOn: OFF });

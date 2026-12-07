@@ -32,10 +32,11 @@
   import { messages, t } from '../lib/i18n/i18n.svelte.ts';
   import { renderProblem } from '../lib/problem.ts';
   import { elementId } from '@hubtask/whiteboard';
-  import BoardTemplates, { STARTS, startElements, templateOf, type BoardStart } from '../lib/whiteboards/BoardTemplates.svelte';
+  import BoardTemplates, { startElements } from '../lib/whiteboards/BoardTemplates.svelte';
+  import { ownTemplates } from '../lib/whiteboards/ownTemplates.svelte.ts';
   import MakeBoard from '../lib/whiteboards/MakeBoard.svelte';
   import { makeBoard } from '../lib/whiteboards/make.ts';
-  import type { Start } from '../lib/whiteboards/starts.ts';
+  import { shippedOf, startAsked as askedStart, workspaceIdOf, type Start } from '../lib/whiteboards/starts.ts';
   import CreateDialog from '../lib/product/CreateDialog.svelte';
 
   interface Props {
@@ -182,8 +183,13 @@
   // own home makes one; the name a template suggests is kept until the person types their own.
   let isMaking = $state(false);
   let titleDraft = $state('');
-  let start = $state<BoardStart>('BLANK');
-  const suggested = (choice: BoardStart) => (choice === 'BLANK' ? '' : t(`app.whiteboards.start_${choice.toLowerCase()}`));
+  let start = $state<Start>('BLANK');
+  const own = ownTemplates({ isDrawn: false });
+  const suggested = (choice: Start) => {
+    const id = workspaceIdOf(choice);
+    if (id) return own.list.find((each) => each.id === id)?.name ?? '';
+    return choice === 'BLANK' ? '' : t(`app.whiteboards.start_${choice.toLowerCase()}`);
+  };
   let lastSuggested = '';
   $effect(() => {
     const name = suggested(start);
@@ -205,7 +211,7 @@
   }
   let isSheetOpen = $state(false);
   let sheetStart = $state<Start>('BLANK');
-  function startMaking(choice: BoardStart = 'BLANK') {
+  function startMaking(choice: Start = 'BLANK') {
     if (!parentAsked) {
       if (choice === 'BLANK') void makeAtOnce();
       else { sheetStart = choice; isSheetOpen = true; }
@@ -226,7 +232,7 @@
     if (!asked || wasAsked || !mayWrite) return;
     wasAsked = true;
     untrack(() => {
-      const choice = STARTS.find((each) => each === startAsked) ?? 'BLANK';
+      const choice = askedStart(startAsked, own.list.map((each) => each.id)) ?? 'BLANK';
       if (!parentAsked && choice === 'BLANK') {
         void makeAtOnce(onreplace ?? onnavigate);
         return;
@@ -281,11 +287,14 @@
     isBusy = true;
     makeFailure = undefined;
     try {
-      const name = templateOf(start);
+      const name = imported ? undefined : shippedOf(start);
+      const templateId = imported ? undefined : workspaceIdOf(start);
       const elements = imported?.elements ?? (name ? startElements(name, (key) => t(`app.whiteboards.word_${key}`), elementId) : undefined);
+      // A workspace template's objects and files are copied by the server (`specification.md` §7.1).
       const made = await whiteboards.create(hubId, {
         title,
         ...(parentAsked ? { parent_page_id: parentAsked } : {}),
+        ...(templateId ? { template_id: templateId } : {}),
         ...(elements && elements.length > 0 ? { elements: elements as never } : {}),
       });
       // An export's pictures and files are placed on the new board, or its readers read none.

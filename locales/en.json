@@ -16896,6 +16896,7 @@
   "app.whiteboards.begin_leave_empty": "Leave empty",
   "app.whiteboards.default_name": "Whiteboard, {day}",
   "app.whiteboards.new_group_workspace": "In this workspace · {count}",
+  "app.whiteboards.new_chip": "New",
   "app.whiteboards.new_group_shipped": "From Hubtask · {count}",
   "app.whiteboards.new_show_all": "Show all {count}",
   "app.whiteboards.new_blank": "Empty",

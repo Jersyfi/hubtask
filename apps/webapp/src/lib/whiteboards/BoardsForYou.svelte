@@ -21,7 +21,10 @@
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import BoardCard from './BoardCard.svelte';
   import { shownWords } from './store/cover.ts';
-  import BoardTemplates, { STARTS, type BoardStart } from './BoardTemplates.svelte';
+  import { TEMPLATES } from '@hubtask/whiteboard';
+  import BoardTemplates from './BoardTemplates.svelte';
+  import { ownTemplates } from './ownTemplates.svelte.ts';
+  import { workspaceStart, type Start } from './starts.ts';
 
   type Comment = WhiteboardCommentList['data'][number];
 
@@ -33,7 +36,7 @@
     opened: boolean;
     hubName: (id: string) => string;
     /** Starts a board from a template card; absent where the reader may make none. */
-    onstart?: (choice: BoardStart) => void;
+    onstart?: (choice: Start) => void;
     /** How many open comments name the reader, for the band. */
     oncomments?: (count: number) => void;
     onnavigate: (path: string) => void;
@@ -41,7 +44,10 @@
 
   const { boards, drawn, opened, hubName, onstart, oncomments, onnavigate }: Props = $props();
 
-  const ROW: readonly BoardStart[] = ['RETRO_START_STOP_CONTINUE', 'RETRO_FOUR_LS', 'RETRO_MAD_SAD_GLAD', 'BRAINSTORM', 'FLOWCHART'];
+  // The row draws five: the workspace's own first, then these shipped ones (`specification.md` §7.1).
+  const SHIPPED_ROW: readonly Start[] = ['RETRO_START_STOP_CONTINUE', 'RETRO_FOUR_LS', 'RETRO_MAD_SAD_GLAD', 'BRAINSTORM', 'FLOWCHART'];
+  const own = ownTemplates();
+  const row = $derived([...own.list.map((each) => workspaceStart(each.id)), ...SHIPPED_ROW].slice(0, SHIPPED_ROW.length));
 
   let commentsAt = $state<Record<string, readonly Comment[]>>({});
   const watched = $derived(boards.map((board) => board.id).join(','));
@@ -116,10 +122,10 @@
       <div class="head">
         <h2 class="heading" id="boards-start">{t('app.product_home.boards_start')}</h2>
         <a class="more" href="/whiteboards?tab=templates" onclick={(event) => { event.preventDefault(); onnavigate('/whiteboards?tab=templates'); }}>
-          {t('app.product_home.boards_all_templates', { count: STARTS.length })}<Icon name="chevron-right" size="sm" />
+          {t('app.product_home.boards_all_templates', { count: TEMPLATES.length + own.list.length })}<Icon name="chevron-right" size="sm" />
         </a>
       </div>
-      <BoardTemplates look="tiles" only={ROW} onpick={onstart} />
+      <BoardTemplates look="tiles" only={row} onpick={onstart ? (choice) => onstart(choice) : undefined} />
     </Stack>
   </section>
 {/if}

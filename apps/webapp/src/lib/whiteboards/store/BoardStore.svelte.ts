@@ -67,7 +67,7 @@ import { kindCode } from '../bars.ts';
 import { AskedReferences, UnresolvedCards, CARD_SIZES, cardKind, cardPath, cardReferences, dependencyRowState, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
 import { isOpenable } from '../openacts.ts';
 import { sceneKey } from '../scene.ts';
-import type { BoardStart } from '../BoardTemplates.svelte';
+import type { Start } from '../starts.ts';
 import { scaledPoints, sizedByKey } from '../tools/select.ts';
 import { withEnd } from '../tools/ends.ts';
 import type { Gesture, Tool } from '../tools/types.ts';
@@ -260,7 +260,7 @@ export class BoardStore {
 
   /** The new board's sheet (scene wnew): open on a board just made and still empty; the template chosen in it and in the template dialog. */
   isBeginning = $state(false);
-  templateStart = $state<BoardStart>('RETRO_START_STOP_CONTINUE');
+  templateStart = $state<Start>('RETRO_START_STOP_CONTINUE');
   /** The template dialog, open; the entry picker; the web link's dialog with its address and its place. */
   isTemplating = $state(false);
   isPickingEntry = $state(false);

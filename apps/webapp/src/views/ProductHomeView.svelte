@@ -675,7 +675,7 @@
     </section>
   {:else if currentTab === 'templates'}
     {#if createPlaces.length > 0}
-      <BoardTemplates look="tiles" onpick={startBoard} />
+      <BoardTemplates look="tiles" withBlank={false} onpick={startBoard} />
     {:else if !isReading}
       <EmptyState kind="unused" icon="layout-template" title={t('app.product_home.templates_none_title')} description={t('app.product_home.templates_none')} />
     {/if}

@@ -6,17 +6,15 @@
   // empty* and *Import…* beside them. A choice is a radio and nothing happens until the primary
   // (SC 3.2.2). Where the board does not stand yet and several hubs could hold it, the hub is
   // asked first.
-  import type { WhiteboardTemplateList } from '@hubtask/sync-engine';
   import { Button, ChoiceCards, Dialog, Select, type ChoiceCardGroup } from '@hubtask/design-system/components';
-  import { TEMPLATES, type Element } from '@hubtask/whiteboard';
+  import { TEMPLATES } from '@hubtask/whiteboard';
   import { untrack } from 'svelte';
 
-  import { resource } from '../../data/resource.svelte.ts';
-  import { templatesPath, whiteboardTemplates } from '../../data/whiteboardTemplates.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
   import { startElements } from '../BoardTemplates.svelte';
   import BoardThumb from '../BoardThumb.svelte';
-  import { shippedOf, shippedShown, workspaceIdOf, workspaceStart, type Start } from '../starts.ts';
+  import { ownTemplates } from '../ownTemplates.svelte.ts';
+  import { isNewStart, shippedOf, shippedShown, workspaceIdOf, workspaceStart, type Start } from '../starts.ts';
 
   interface Props {
     isOpen?: boolean;
@@ -42,21 +40,8 @@
     if (!hubs.some((hub) => hub.id === hubId) && hubs[0]) untrack(() => (hubId = hubs[0]!.id));
   });
 
-  const listed = resource<WhiteboardTemplateList>(templatesPath);
-  const own = $derived(listed.state.status === 'ready' ? listed.state.data.data : []);
-
-  // A workspace template's drawing needs its objects: each is read once, as it is offered.
-  let drawn = $state<Record<string, Element[]>>({});
-  $effect(() => {
-    const ids = own.map((each) => each.id);
-    untrack(() => {
-      for (const id of ids) {
-        if (drawn[id]) continue;
-        drawn = { ...drawn, [id]: [] };
-        void whiteboardTemplates.read(id).then((read) => (drawn = { ...drawn, [id]: read.elements as Element[] }), () => undefined);
-      }
-    });
-  });
+  const templates = ownTemplates();
+  const own = $derived(templates.list);
 
   let isAll = $state(false);
   let counter = 0;
@@ -72,7 +57,7 @@
     },
     {
       label: t('app.whiteboards.new_group_shipped', { count: String(TEMPLATES.length) }),
-      options: [...(own.length > 0 ? [] : [blank]), ...shipped.map((name) => ({ value: name, label: t(`app.whiteboards.start_${name.toLowerCase()}`), summary: t(`app.whiteboards.start_${name.toLowerCase()}_hint`) }))],
+      options: [...(own.length > 0 ? [] : [blank]), ...shipped.map((name) => ({ value: name, label: t(`app.whiteboards.start_${name.toLowerCase()}`), summary: t(`app.whiteboards.start_${name.toLowerCase()}_hint`), chips: isNewStart(name) ? [t('app.whiteboards.new_chip')] : undefined }))],
     },
   ]);
 
@@ -117,7 +102,7 @@
     <ChoiceCards label={t('app.whiteboards.templates')} isLabelHidden mark="tick" layout="grid" {groups} bind:value={() => chosen, (next) => (chosen = next as Start)}>
       {#snippet picture(value)}
         {@const id = workspaceIdOf(value as Start)}
-        {@const objects = id ? (drawn[id] ?? []) : (shippedDrawn.get(value as never) ?? [])}
+        {@const objects = id ? templates.drawnOf(id) : (shippedDrawn.get(value as never) ?? [])}
         {#if objects.length > 0}<BoardThumb elements={objects} />{/if}
       {/snippet}
     </ChoiceCards>
