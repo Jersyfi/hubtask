@@ -55,6 +55,7 @@ The skills, each read when its task comes up. Every one is a plain document at i
 
 - `.agents/skills/design-brief/SKILL.md` — before a structural change
 - `.agents/skills/build-concept/SKILL.md` — a concept built whole
+- `.agents/skills/run-concept/SKILL.md` — steering a concept from the owner's topic to `main`
 - `.agents/skills/review-change/SKILL.md` — the independent review
 - `.agents/skills/finish-pull-request/SKILL.md` — before *Ready*
 - `.agents/skills/ask-the-owner/SKILL.md` — a question on the owner's list
