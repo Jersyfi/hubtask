@@ -109,7 +109,7 @@
 
 <Dialog size="l" bind:isOpen title={t('app.whiteboards.begin_title')} dismissLabel={t('app.links.cancel')} onClose={() => onclose?.()}
   primary={{
-    label: chosen === 'BLANK' ? t('app.whiteboards.new_start_empty') : t('app.whiteboards.new_use', { name: nameOf(chosen) }),
+    label: chosen === 'BLANK' ? t('app.whiteboards.begin_leave_empty') : t('app.whiteboards.new_use', { name: nameOf(chosen) }),
     isBusy,
     busyLabel: t('app.whiteboards.new_making'),
     disabledReason: hubId ? undefined : t('app.whiteboards.new_hub_none'),

@@ -113,7 +113,10 @@ test('chromium: Create in a hub makes a board named after the day; its sheet off
   assert.ok(await sheet.getByRole('button', { name: 'Import …' }).isVisible(), 'the sheet does not offer the import');
   assert.match(await sheet.innerText(), /In the hub House/u);
   assert.equal(new URL(page.url()).search, '', 'the board keeps ?new=1 in its address');
-  await sheet.getByRole('button', { name: 'Leave empty' }).click();
+  // One act, one name (§12.1's *Leave empty*): the sheet's head and its foot with *Empty* chosen.
+  assert.equal(await sheet.getByRole('button', { name: 'Leave empty', exact: true }).count(), 2, 'the foot does not name the act as the head does');
+  assert.equal(await sheet.getByRole('button', { name: 'Start empty' }).count(), 0);
+  await sheet.locator('[data-board-begin]').getByRole('button', { name: 'Leave empty' }).click();
   await sheet.waitFor({ state: 'detached', timeout: 5_000 });
   const field = page.getByRole('textbox', { name: 'Title' });
   await field.waitFor({ timeout: 5_000 });
@@ -275,7 +278,7 @@ test('chromium: the empty card names the board as it is stored, in the workspace
   await sheet.waitFor({ timeout: 20_000 });
   const day = new Intl.DateTimeFormat('de', { day: 'numeric', month: 'long' }).format(new Date());
   await sheet.getByRole('radio', { name: new RegExp(`^Empty.*Whiteboard, ${day}`, 'u') }).waitFor({ timeout: 5_000 });
-  await sheet.getByRole('button', { name: 'Start empty' }).click();
+  await sheet.getByRole('button', { name: 'Leave empty' }).last().click();
   await page.waitForURL((url) => url.pathname === `/whiteboards/${MADE}`, { timeout: 5_000 });
   assert.equal(made[0].title, `Whiteboard, ${day}`, 'the board is not named as its card said');
   assert.deepEqual(failures, []);
@@ -291,7 +294,7 @@ test('chromium: Create outside a hub offers a whiteboard; its sheet names the hu
   await sheet.waitFor({ timeout: 20_000 });
   await sheet.getByText('In the hub House').waitFor({ timeout: 10_000 });
   assert.equal(made.length, 0, 'a board was made before the sheet was answered');
-  await sheet.getByRole('button', { name: 'Start empty' }).click();
+  await sheet.getByRole('button', { name: 'Leave empty' }).last().click();
   await page.waitForURL((url) => url.pathname === `/whiteboards/${MADE}`, { timeout: 5_000 });
   assert.match(made[0].title, /^Whiteboard, /u);
   await page.getByRole('textbox', { name: 'Title' }).waitFor({ timeout: 5_000 });
@@ -311,7 +314,7 @@ test('chromium: Create outside a hub asks which hub where several let the reader
   await hub.waitFor({ timeout: 20_000 });
   assert.equal(await sheet.getByText(/^In the hub /u).count(), 0, 'one hub is named where the reader chooses among several');
   await hub.selectOption({ label: 'Garden' });
-  await sheet.getByRole('button', { name: 'Start empty' }).click();
+  await sheet.getByRole('button', { name: 'Leave empty' }).last().click();
   await page.waitForURL((url) => url.pathname === `/whiteboards/${MADE}`, { timeout: 5_000 });
   assert.equal(made.length, 1);
   assert.equal(made[0].hub, GARDEN.id, 'the board was not made in the hub chosen');
@@ -325,7 +328,7 @@ test('chromium: a person who may write in no hub is told so by the sheet, which 
   const sheet = sheetOf(page);
   // The paragraph, not the button's reason, which says the same in its tooltip.
   await sheet.locator('p', { hasText: 'No hub where whiteboards are on lets you write.' }).waitFor({ timeout: 20_000 });
-  const primary = sheet.getByRole('button', { name: 'Start empty' });
+  const primary = sheet.getByRole('button', { name: 'Leave empty' }).last();
   assert.equal(await primary.getAttribute('aria-disabled'), 'true', 'the sheet offers to make a board nowhere');
   await primary.click({ force: true });
   assert.equal(made.length, 0, 'a board was made without a hub to write in');
@@ -354,7 +357,7 @@ test('chromium: the address lets go of the ask once it is taken: Cancel and Crea
   await sheet.waitFor({ state: 'detached', timeout: 5_000 });
   await createBoard();
   await sheet.getByText('In the hub House').waitFor({ timeout: 10_000 });
-  await sheet.getByRole('button', { name: 'Start empty' }).click();
+  await sheet.getByRole('button', { name: 'Leave empty' }).last().click();
   await page.waitForURL((url) => url.pathname === `/whiteboards/${MADE}` && url.search === '', { timeout: 5_000 });
   assert.equal(made.length, 1);
   await page.getByRole('textbox', { name: 'Title' }).waitFor({ timeout: 5_000 });
