@@ -1639,8 +1639,8 @@ export class BoardStore {
   }
 
   /**
-   * The view a board opens with: all it holds, never larger than its own size; a phone's on its
-   * first frame. Beside a pane it opens with (an import's report), in the room the pane leaves.
+   * The view a board opens with: all it holds, never larger than its own size, in the room the
+   * islands, the dock and a pane it opens with (an import's report) leave; a phone's on its first frame.
    */
   fitOpening(): void {
     const { elements } = this;
@@ -1648,9 +1648,7 @@ export class BoardStore {
     if (first) { this.view = fit(this.view, box(first)); return; }
     const all = bounds(elements);
     if (!all) return;
-    // design-system-lint-ignore: a box on the stage, as getBoundingClientRect answers it.
-    const room = this.pane ? this.room(this.pane === 'import') : { left: 0, top: 0, right: this.view.width, bottom: this.view.height };
-    this.view = fitShown(this.view, all, room);
+    this.view = fitShown(this.view, all, this.room(this.pane === 'import'));
   }
 
   /**
@@ -2893,7 +2891,8 @@ export class BoardStore {
     const next = template(name, { at: this.landing(), words: (word) => t(`app.whiteboards.word_${word}`), newId: () => elementId() });
     this.putAll(next, t('app.whiteboards.template_put', { name: t(`app.whiteboards.template_${name.toLowerCase()}`) }), true);
     const area = bounds(this.selected.map((id) => this.byId.get(id) ?? this.model.get(id)).filter((e): e is Element => !!e));
-    if (area) this.view = fit(this.view, area);
+    // Fitted into the room the islands and the dock leave, as a board opens.
+    if (area) this.view = fitShown(this.view, area, this.room());
     this.#focusBoard();
   }
 
@@ -2907,7 +2906,7 @@ export class BoardStore {
     const next = paste({ format: CLIPBOARD_FORMAT, version: 2, elements: [...elements] }, this.landing(), () => elementId());
     if (!this.putAll(next, t('app.whiteboards.template_put', { name }), true)) return [];
     const area = bounds(this.selected.map((id) => this.byId.get(id) ?? this.model.get(id)).filter((e): e is Element => !!e));
-    if (area) this.view = fit(this.view, area);
+    if (area) this.view = fitShown(this.view, area, this.room());
     this.#focusBoard();
     return next;
   }

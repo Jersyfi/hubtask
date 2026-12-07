@@ -17,6 +17,8 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 
+import { template } from '@hubtask/whiteboard';
+
 import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
@@ -122,6 +124,52 @@ test('chromium: Insert › Template offers the workspace\'s templates first, the
   await canvas.locator('g.object').first().waitFor({ timeout: 5_000 });
   assert.equal(read.length, drawn + 1, 'the template was not read once to be put');
   assert.equal(await canvas.locator('g.object').count(), 1, 'not the template\'s one note');
+});
+
+/** Whether everything drawn lies in the room the top islands and the dock leave. */
+const inRoom = (page) => page.evaluate(() => {
+  const drawn = [...document.querySelectorAll('[role=application] g.frame, [role=application] g.object')].map((g) => g.getBoundingClientRect()).filter((r) => r.height > 0);
+  const top = Math.max(...['title', 'people'].map((name) => document.querySelector(`[data-board-island="${name}"]`)?.getBoundingClientRect().bottom ?? 0));
+  const foot = Math.min(...[...document.querySelectorAll('[data-board] .zoombar, [data-board] [role=toolbar][aria-label="Tools"]')].map((e) => e.getBoundingClientRect().top));
+  const area = { top: Math.min(...drawn.map((r) => r.top)), bottom: Math.max(...drawn.map((r) => r.bottom)) };
+  return { count: drawn.length, inside: drawn.length > 0 && area.top >= top && area.bottom <= foot, area, room: { top, foot } };
+});
+
+test('chromium: a board that opens with a template, and a template put on an empty board, are fitted into the room the islands and the dock leave at 1440', async (t) => {
+  const browser = await sharedChromium(t);
+  for (const [name, label] of [['SWOT', 'SWOT'], ['ICEBREAKER', 'Icebreaker']]) {
+    for (const how of ['opened', 'put']) {
+      const { page, context } = await signedIn(browser, 1440, 900);
+      await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
+        ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
+      });
+      let n = 0;
+      const elements = how === 'opened' ? template(name, { at: { x: 0, y: 0 }, words: (word) => word, newId: () => `e${++n}` }) : [];
+      await context.unroute('**/api/v1/**');
+      await context.route('**/api/v1/**', (route) => {
+        const path = new URL(route.request().url()).pathname;
+        if (path.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: { ...BOARD, elements, element_count: elements.length } });
+        if (path.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+        if (path.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [] } });
+        return stub(route);
+      });
+      await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
+      const canvas = page.getByRole('application');
+      await canvas.waitFor({ timeout: 20_000 });
+      if (how === 'put') {
+        await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+        await page.locator('[data-board-insert]').click();
+        await page.getByRole('menuitem', { name: 'Template' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Insert a template' });
+        await dialog.getByRole('radio', { name: new RegExp(`^${label}`, 'u') }).check();
+        await dialog.getByRole('button', { name: 'Put on the whiteboard', exact: true }).click();
+      }
+      await canvas.locator('g.frame, g.object').first().waitFor({ timeout: 10_000 });
+      const shown = await inRoom(page);
+      assert.ok(shown.inside, `${label} ${how} lies under an island or the dock: ${JSON.stringify(shown)}`);
+      await context.close();
+    }
+  }
 });
 
 test('chromium 390 px: a phone offers no template on a board, neither in the board\'s menu nor in Insert (the concept\'s §6.10)', async (t) => {
