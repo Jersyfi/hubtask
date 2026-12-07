@@ -33768,7 +33768,7 @@ components:
           description: >
             What its tile shows: an entry's or a ticket's level (TASK, WORK_PACKAGE, ACTIVITY), a page's or a post's icon,
             an inventory object's object type key, a file's media type, a person's account kind.
-        snippet: { type: [string, "null"], description: "The passage that matched, the words found between « and »; for pages, posts, comments, and entries and tickets whose notes hold a word asked for." }
+        snippet: { type: [string, "null"], description: "The passage that matched, the words found between « and »; for pages, posts, comments, whiteboards found by their words and not by their title (the board's words as written, Markdown marks included), and entries and tickets whose notes hold a word asked for." }
         state:
           type: [string, "null"]
           description: >

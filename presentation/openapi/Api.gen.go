@@ -26273,7 +26273,7 @@ type SearchAllHit struct {
 		Kind SearchAllHitOnKind `json:"kind"`
 	} `json:"on"`
 
-	// Snippet The passage that matched, the words found between « and »; for pages, posts, comments, and entries and tickets whose notes hold a word asked for.
+	// Snippet The passage that matched, the words found between « and »; for pages, posts, comments, whiteboards found by their words and not by their title (the board's words as written, Markdown marks included), and entries and tickets whose notes hold a word asked for.
 	Snippet *string `json:"snippet"`
 
 	// State An entry's or a ticket's OPEN or DONE, a page's VERIFIED or REVIEW_DUE (null when never verified), a goal's or a portfolio's status, a release's or a sprint's state, an inventory object's stage, a dashboard's sharing, a person's account status.

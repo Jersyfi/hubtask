@@ -53068,7 +53068,7 @@
               "string",
               "null"
             ],
-            "description": "The passage that matched, the words found between « and »; for pages, posts, comments, and entries and tickets whose notes hold a word asked for."
+            "description": "The passage that matched, the words found between « and »; for pages, posts, comments, whiteboards found by their words and not by their title (the board's words as written, Markdown marks included), and entries and tickets whose notes hold a word asked for."
           },
           "state": {
             "type": [
