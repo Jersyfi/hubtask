@@ -1464,6 +1464,24 @@ test('chromium: Ctrl+Z and redo on the board while a version is looked at say wh
 const FRAMED = [...NOW, { id: 'f1', kind: 'FRAME', x: -40, y: -60, width: 500, height: 260, text: 'Sprint' }];
 const looked = (page) => page.getByRole('status').filter({ hasText: 'read only. Nothing here changes the whiteboard.' });
 
+test('chromium: Bring back on the version the board already shows asks nothing and says that nothing changed (N-09, UC-CNV-06)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
+  t.after(() => context.close());
+  await canvas.locator('g.object').first().waitFor({ timeout: 10_000 });
+  await page.locator('[data-board-sheet=history]').click();
+  const sheet = page.locator('[data-board-side]');
+  await sheet.getByRole('button', { name: 'More for this version' }).first().click();
+  await page.getByRole('menuitem', { name: 'Bring back' }).click();
+  await page.locator('.toast', { hasText: 'The whiteboard already shows the version of' }).waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByRole('dialog', { name: 'Bring this version back for everyone?' }).count(), 0, 'the version the board shows was asked for');
+  // An older version is still asked for.
+  await sheet.getByRole('button', { name: 'More for this version' }).nth(1).click();
+  await page.getByRole('menuitem', { name: 'Bring back' }).click();
+  await page.getByRole('dialog', { name: 'Bring this version back for everyone?' }).waitFor({ timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: while a version is looked at, nothing offered acts on the board now: no *Present*, no rename or trash, no comment pins; exports hold the version or wait (UC-CNV-06 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures, canvas } = await open(browser, { elements: FRAMED, comments: [comment(THREAD)], versions: [version(2, FRAMED), version(1, [...OLD, FRAMED[2]], { name: 'Before the retro' })] });
