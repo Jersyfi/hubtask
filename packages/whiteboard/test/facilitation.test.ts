@@ -229,7 +229,7 @@ test('UC-CNV-05 check 6: a cover an undo brought back after Reveal covers nothin
   assert.equal(board.get('n2'), undefined, 'an undo brought the old cover back');
 });
 
-test('UC-CNV-06: a version brought back while private mode is on is covered as its scene says; with private mode off nothing is', () => {
+test('UC-CNV-06: a version brought back is covered as its scene says, whether private mode is on or was revealed since', () => {
   const doc = new Y.Doc();
   const board = new Board(doc);
   const session = new Facilitation(doc);
@@ -244,10 +244,21 @@ test('UC-CNV-06: a version brought back while private mode is on is covered as i
   assert.deepEqual([board.isCovered('n1'), board.makerOf('n1'), board.isCovered('n2'), board.makerOf('n2')], [true, 'bo', false, 'cy']);
   assert.deepEqual(board.scene().map((e) => e.covered_by), ['bo', undefined]);
 
+  // The maker changes the words before *Reveal*: the version's words were never shown to anyone else.
+  board.update('n1', { text: 'changed' });
   session.reveal(board);
-  board.replace(version.map((e) => ({ ...e })));
-  assert.deepEqual([board.isCovered('n1'), JSON.stringify(board.scene()).includes('covered_by')], [false, false]);
-  assert.equal(board.carriesCover('n1'), false, 'a version brought back with private mode off left a cover behind');
+  board.replace(version.map((e) => ({ ...e })), 5);
+  assert.deepEqual([board.isCovered('n1'), board.makerOf('n1'), board.isCovered('n2')], [true, 'bo', false], 'a version brought back after Reveal showed words never revealed');
+  assert.deepEqual(board.scene().map((e) => e.covered_by), ['bo', undefined]);
+  assert.deepEqual(session.private, { by: 'bo', since: 5 }, 'private mode is on again, as a seed of the same scene turns it on');
+});
+
+test('UC-CNV-06: a version without a cover brought back leaves private mode as it is', () => {
+  const doc = new Y.Doc();
+  const board = new Board(doc);
+  const session = new Facilitation(doc);
+  board.replace([{ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'open' }], 3);
+  assert.equal(session.private, undefined);
 });
 
 test('UC-CNV-05 check 6: a note put covered before the person was known gets them as its maker, the save names them, and no undo takes that back', () => {

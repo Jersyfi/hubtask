@@ -1779,7 +1779,7 @@ export class BoardStore {
         replace: () => {
           history.stopCapturing();
           const before = history.size;
-          const replaced = model.replace((version.elements ?? []) as Element[]);
+          const replaced = model.replace((version.elements ?? []) as Element[], Date.now());
           history.stopCapturing();
           step = history.mark(before);
           return replaced;

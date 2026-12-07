@@ -731,14 +731,18 @@ export class Board {
 
   /**
    * Puts a whole scene in place of what stands, in one change everyone sees at once: an older
-   * version brought back (UC-CNV-06). An object still standing keeps who made it. While private
-   * mode is on, an object the scene names covered (`covered_by`) is covered by that maker, as a seed
-   * covers it; with private mode off no cover is written. Past the board's limit nothing changes.
+   * version brought back (UC-CNV-06). An object still standing keeps who made it. An object the
+   * scene names covered (`covered_by`) is covered by that maker, and private mode is on again where a
+   * *Reveal* ended it, as a seed of the same scene turns it on: the version's words may be ones its
+   * maker changed or removed before the *Reveal*, which nobody else saw. Past the board's limit
+   * nothing changes.
    */
-  replace(elements: readonly Element[]): boolean {
+  replace(elements: readonly Element[], now = 0): boolean {
     if (elements.length > MAX_ELEMENTS) return false;
-    const isPrivate = isPrivateOn(this.doc);
+    const firstMaker = elements.map(coverOf).find((by) => by !== undefined);
     this.doc.transact(() => {
+      if (firstMaker && !isPrivateOn(this.doc)) new Facilitation(this.doc).startPrivate(this, firstMaker, now);
+      const isPrivate = isPrivateOn(this.doc);
       const makers = new Map<string, string>();
       for (const id of this.#map.keys()) {
         const by = this.makerOf(id);
