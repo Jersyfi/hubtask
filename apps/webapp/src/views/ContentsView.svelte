@@ -233,7 +233,7 @@
     if (!asked || wasAsked || !mayWrite) return;
     wasAsked = true;
     untrack(() => {
-      const choice = askedStart(startAsked, own.list.map((each) => each.id)) ?? 'BLANK';
+      const choice = askedStart(startAsked, own.isReady ? own.list.map((each) => each.id) : undefined) ?? 'BLANK';
       if (!parentAsked && choice === 'BLANK') {
         void makeAtOnce(onreplace ?? onnavigate);
         return;

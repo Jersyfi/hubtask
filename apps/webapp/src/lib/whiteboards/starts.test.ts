@@ -29,6 +29,9 @@ test('a start asked by address is kept only where its card exists', () => {
   assert.equal(startAsked('KANBAN', []), 'KANBAN');
   assert.equal(startAsked(`workspace:${id}`, [id]), `workspace:${id}`);
   assert.equal(startAsked(`workspace:${id}`, []), undefined);
+  // Before the workspace's list is read, its template is kept: the sheet lets go of one that is gone.
+  assert.equal(startAsked(`workspace:${id}`, undefined), `workspace:${id}`);
+  assert.equal(startAsked('NOT_A_TEMPLATE', undefined), undefined);
   assert.equal(startAsked('NOT_A_TEMPLATE', []), undefined);
   assert.equal(startAsked(undefined, []), undefined);
 });

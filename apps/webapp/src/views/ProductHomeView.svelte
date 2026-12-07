@@ -426,7 +426,7 @@
     if (module !== 'WHITEBOARD' || wasAsked || isReading) return;
     wasAsked = true;
     untrack(() => {
-      startBoard(startAsked(asked, []) ?? 'BLANK');
+      startBoard(startAsked(asked, undefined) ?? 'BLANK');
       onreplace?.(`/whiteboards${tab ? `?tab=${encodeURIComponent(tab)}` : ''}`);
     });
   });

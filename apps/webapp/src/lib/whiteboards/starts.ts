@@ -37,12 +37,15 @@ export function shippedShown(chosen: Start, isAll: boolean): TemplateName[] {
   return one && !first.includes(one) ? [...first, one] : first;
 }
 
-/** A start asked for by address (`?start=`), kept only where it names a card that exists. */
-export function startAsked(asked: string | undefined, workspaceIds: readonly string[]): Start | undefined {
+/**
+ * A start asked for by address (`?start=`), kept only where it names a card that exists. Before the
+ * workspace's list is read (`undefined`) its template is kept: the sheet lets go of one that is gone.
+ */
+export function startAsked(asked: string | undefined, workspaceIds: readonly string[] | undefined): Start | undefined {
   if (!asked) return undefined;
   if (asked === 'BLANK' || shippedOf(asked as Start)) return asked as Start;
   const id = workspaceIdOf(asked as Start);
-  return id && workspaceIds.includes(id) ? (asked as Start) : undefined;
+  return id && (workspaceIds === undefined || workspaceIds.includes(id)) ? (asked as Start) : undefined;
 }
 
 /**
