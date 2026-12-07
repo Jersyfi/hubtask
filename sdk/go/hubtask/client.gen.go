@@ -28834,7 +28834,7 @@ type WhiteboardCreate struct {
 	// SceneVersion The version of the scene the client writes (the whiteboard's scene, version 2, adds tables, outlines, heads, lines, rotation and text sizes); 1 when not sent.
 	SceneVersion *WhiteboardCreateSceneVersion `json:"scene_version,omitempty"`
 
-	// TemplateId A workspace template to start from: its objects become the board's when elements is not sent, and its pictures and files are placed on the board.
+	// TemplateId A workspace template to start from: its objects become the board's when elements is not sent, its pictures are placed on the board, and each of its office files as a copy of the board's own.
 	TemplateId *openapi_types.UUID `json:"template_id,omitempty"`
 	Title      string              `json:"title"`
 }

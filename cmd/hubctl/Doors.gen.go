@@ -3401,7 +3401,7 @@ var generatedCommands = []door{
 			{Name: "id", Kind: "uuid", Help: "An identifier the client minted", Required: false},
 			{Name: "parent_page_id", Kind: "uuid", Help: "The page of the same hub the board stands under; absent or null for the top of the space", Required: false},
 			{Name: "scene_version", Kind: "integer", Help: "The version of the scene the client writes (the whiteboard's scene, version 2, adds tables, …", Required: false},
-			{Name: "template_id", Kind: "uuid", Help: "A workspace template to start from: its objects become the board's when elements is not sent, and …", Required: false},
+			{Name: "template_id", Kind: "uuid", Help: "A workspace template to start from: its objects become the board's when elements is not sent, its …", Required: false},
 			{Name: "title", Kind: "string", Help: "", Required: true},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{}},

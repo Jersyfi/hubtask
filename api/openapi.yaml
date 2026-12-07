@@ -46609,7 +46609,7 @@ components:
           format: uuid
           description: The sibling page or board it follows; absent or null for after the last.
         scene_version: { type: integer, enum: [1, 2], description: "The version of the scene the client writes (the whiteboard's scene, version 2, adds tables, outlines, heads, lines, rotation and text sizes); 1 when not sent." }
-        template_id: { type: string, format: uuid, description: "A workspace template to start from: its objects become the board's when elements is not sent, and its pictures and files are placed on the board." }
+        template_id: { type: string, format: uuid, description: "A workspace template to start from: its objects become the board's when elements is not sent, its pictures are placed on the board, and each of its office files as a copy of the board's own." }
 
     WhiteboardMove:
       type: object

@@ -47,7 +47,8 @@ type CreateWhiteboardCommand struct {
 	ParentPageID shared.ID
 	AfterID      shared.ID
 	// TemplateID names a template of the workspace to start from: its objects when Scene is nil,
-	// and its pictures and files placed on the board (UC-CNV-12 check 2).
+	// its pictures placed on the board and its office files copied as the board's own (UC-CNV-12
+	// check 2, specification §7.1).
 	TemplateID shared.ID
 }
 
@@ -165,8 +166,9 @@ func (h CreateWhiteboard) Descriptor() usecase.Descriptor {
 		Summary: "Makes a new whiteboard in a hub, empty or with objects - a template's, or the elements " +
 			"of a board exported before, which reads an export back. scene_version names the version of " +
 			"the scene the client writes; template_id starts from a template of the workspace, its office files copied as the board's own.",
-		SideEffects: "Writes the board and an audit entry, and places the caller's own uploads its objects name.",
-		TokenScope:  boardsWrite,
+		SideEffects: "Writes the board and an audit entry, and places the caller's own uploads its objects name; from a " +
+			"template, stores a copy of each of its office files, which counts against the workspace's storage.",
+		TokenScope: boardsWrite,
 		Input: []usecase.Field{
 			{Name: "hub_id", Kind: usecase.KindID, Required: true, Description: "The hub the board belongs to."},
 			{Name: "title", Kind: usecase.KindString, Required: true, Description: "The board's title, one line."},
@@ -175,7 +177,7 @@ func (h CreateWhiteboard) Descriptor() usecase.Descriptor {
 			{Name: "parent_page_id", Kind: usecase.KindID, Description: "The page of the hub it stands under; empty for the top of the space."},
 			{Name: "after_id", Kind: usecase.KindID, Description: "The sibling page or board it follows; empty for after the last."},
 			{Name: "id", Kind: usecase.KindID, CallerOnly: true, Description: "An identifier the client minted."},
-			{Name: "template_id", Kind: usecase.KindID, Description: "A template of the workspace to start from: its objects when elements is not sent, and its pictures and files placed on the board."},
+			{Name: "template_id", Kind: usecase.KindID, Description: "A template of the workspace to start from: its objects when elements is not sent, its pictures placed on the board, and each office file as a copy of the board's own."},
 		},
 		Audit: usecase.AuditDeclaration{Action: BoardCreatedAction, TargetType: boardTarget, Severity: audit.SeverityInfo, Required: true},
 		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {

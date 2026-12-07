@@ -79570,7 +79570,7 @@
           "template_id": {
             "type": "string",
             "format": "uuid",
-            "description": "A workspace template to start from: its objects become the board's when elements is not sent, and its pictures and files are placed on the board."
+            "description": "A workspace template to start from: its objects become the board's when elements is not sent, its pictures are placed on the board, and each of its office files as a copy of the board's own."
           }
         }
       },

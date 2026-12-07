@@ -416,8 +416,9 @@ func (h CreateWhiteboardTemplate) Descriptor() usecase.Descriptor {
 			"the caller is left out with the connectors tied to it; the caller's own go along with their words, and " +
 			"no object keeps covered_by. Needs the right to change the workspace's shape, and READ on the " +
 			"board's hub where a board is named. At most 200 templates; a name is used once.",
-		SideEffects: "Writes the template, places its files on it and writes an audit entry.",
-		TokenScope:  templatesWrite,
+		SideEffects: "Writes the template, places its pictures on it, stores a copy of each office file, which counts " +
+			"against the workspace's storage, and writes an audit entry.",
+		TokenScope: templatesWrite,
 		Input: []usecase.Field{
 			{Name: "name", Kind: usecase.KindString, Required: true, Description: "The template's name, one line of at most 120 characters."},
 			{Name: "description", Kind: usecase.KindString, Description: "What it is for, at most 500 characters."},
