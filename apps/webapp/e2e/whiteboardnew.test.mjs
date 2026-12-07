@@ -41,7 +41,7 @@ function varUint(n) {
 const EMPTY_DRAWING = [Buffer.from([0, 1, ...varUint(2), 0, 0]), Buffer.from([0, 0, 1, 0])];
 
 /** A signed-in tab; every make of a board is answered and written down. */
-async function as(browser, { path, locale = 'en', workspaceLocale = 'en', modulesOn = ON, own = [], width = 1280 } = {}) {
+async function as(browser, { path, locale = 'en', workspaceLocale = 'en', modulesOn = ON, own = [], width = 1280, hubModulesOn = modulesOn } = {}) {
   const { context, page, failures } = await signedIn(browser, width, 860);
   const made = [];
   let title = '';
@@ -54,7 +54,7 @@ async function as(browser, { path, locale = 'en', workspaceLocale = 'en', module
     if (at === '/accounts/me' && method === 'GET') return route.fulfill({ json: { ...ACCOUNT, locale } });
     if (at === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: modulesOn } });
     if (at === '/tenant' && method === 'GET') return route.fulfill({ json: { ...WORKSPACE, default_locale: workspaceLocale } });
-    if (/^\/containers\/[^/]+\/modules$/.test(at) && method === 'GET') return route.fulfill({ json: { modules_on: modulesOn } });
+    if (/^\/containers\/[^/]+\/modules$/.test(at) && method === 'GET') return route.fulfill({ json: { modules_on: hubModulesOn } });
     if (at === '/whiteboard-templates' && method === 'GET') return route.fulfill({ json: { data: own, page: { next_cursor: null, has_more: false, total: own.length } } });
     const one = own.find((each) => at === `/whiteboard-templates/${each.id}`);
     if (one) return route.fulfill({ json: { ...one, scene_version: 2, elements: [{ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: one.name, color_token: 'amber' }] } });
@@ -252,16 +252,24 @@ test('chromium: the home\'s Templates tab draws the workspace\'s templates first
   assert.deepEqual(failures, []);
 });
 
-test('chromium: with the module off at the hub, neither Create nor Contents offers a whiteboard or its templates (UC-CNV-01 check 26)', async (t) => {
+test('chromium: with the module off at the hub, neither Create, Contents nor the whiteboards\' home offers a whiteboard or its templates (UC-CNV-01 check 26)', async (t) => {
   const browser = await sharedChromium(t);
-  const { page, context, failures } = await as(browser, { path: `/hubs/${HUB.id}/contents?kind=whiteboards`, modulesOn: OFF });
+  const { page, context, failures } = await as(browser, { path: `/hubs/${HUB.id}/contents?kind=whiteboards`, hubModulesOn: OFF });
   t.after(() => context.close());
   await page.getByRole('heading', { name: 'All contents' }).first().waitFor({ timeout: 20_000 });
   await page.getByRole('banner').getByRole('button', { name: 'Create' }).click();
   await page.getByRole('group', { name: 'Create' }).locator('[data-kind="entry"]').first().waitFor({ timeout: 5_000 });
+  // The hub's own modules arrive after the workspace's, which have whiteboards on.
+  await page.getByRole('group', { name: 'Create' }).locator('[data-kind="whiteboard"]').first().waitFor({ state: 'detached', timeout: 5_000 }).catch(() => undefined);
   assert.equal(await page.getByRole('group', { name: 'Create' }).locator('[data-kind="whiteboard"]').count(), 0, 'Create offers a whiteboard');
   await page.keyboard.press('Escape');
   assert.equal(await page.getByRole('button', { name: 'New whiteboard' }).count(), 0, 'Contents offers a new whiteboard');
   assert.equal(await page.locator('[data-board-start]').count(), 0, 'Contents offers the templates');
+  // The workspace has whiteboards on, its one hub not: the home has nowhere to make a board.
+  await page.goto(`${served.origin}/whiteboards`);
+  await page.getByRole('heading', { name: 'Whiteboards', level: 1 }).waitFor({ timeout: 20_000 });
+  await page.getByRole('tab').first().waitFor({ state: 'attached', timeout: 10_000 }).catch(() => undefined);
+  assert.equal(await page.getByRole('button', { name: /New whiteboard/u }).count(), 0, 'the home offers a new whiteboard');
+  assert.equal(await page.locator('[data-board-start]').count(), 0, 'the home offers the templates');
   assert.deepEqual(failures, []);
 });

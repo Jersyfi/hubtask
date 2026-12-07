@@ -351,7 +351,8 @@
   const captureHere = $derived({
     collection: route.name === 'collection' ? route.params.id : undefined,
     item: route.name === 'item' ? route.params.id : undefined,
-    hub: route.name === 'hub' ? route.params.id : undefined,
+    // Every screen of a hub stands in it, its contents and plan as much as its overview (C-2).
+    hub: route.name === 'hub' || route.name?.startsWith('hub-') ? route.params.id : undefined,
   });
 
   // The palette's state belongs to one drawing at a time: a width change closes it rather than
