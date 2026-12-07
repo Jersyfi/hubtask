@@ -41,12 +41,15 @@ function varUint(n) {
 const EMPTY_DRAWING = [Buffer.from([0, 1, ...varUint(2), 0, 0]), Buffer.from([0, 0, 1, 0])];
 
 /** A signed-in tab; every make of a board is answered and written down. */
-async function as(browser, { path, locale = 'en', workspaceLocale = 'en', modulesOn = ON, own = [], width = 1280, hubs = [HUB], role, hubModulesOn = modulesOn } = {}) {
+async function as(browser, { path, locale = 'en', workspaceLocale = 'en', modulesOn = ON, own = [], width = 1280, hubs = [HUB], role, hubModulesOn = modulesOn, isLiveHeld = false } = {}) {
   const { context, page, failures } = await signedIn(browser, width, 860);
   const made = [];
   const reads = [];
   let title = '';
-  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { for (const message of EMPTY_DRAWING) ws.send(message); });
+  // Where a walk holds the live document back, it arrives once the walk lets it.
+  let letLive = () => {};
+  const live = isLiveHeld ? new Promise((resolve) => (letLive = resolve)) : Promise.resolve();
+  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { void live.then(() => { for (const message of EMPTY_DRAWING) ws.send(message); }); });
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', (route) => {
     const request = route.request();
@@ -85,7 +88,7 @@ async function as(browser, { path, locale = 'en', workspaceLocale = 'en', module
     return stub(route);
   });
   await page.goto(`${served.origin}${path}`);
-  return { page, context, failures, made, reads };
+  return { page, context, failures, made, reads, letLive };
 }
 
 const board = (elements, title) => ({
@@ -119,6 +122,26 @@ test('chromium: Create in a hub makes a board named after the day; its sheet off
   await page.keyboard.press('Escape');
   await field.waitFor({ state: 'detached', timeout: 5_000 });
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('role')), 'application', 'Escape in the name leaves the focus on the page, not the board');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a template used on a new board before its live document arrives waits for it, then puts it (C §12.1)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, letLive } = await as(browser, { path: `/collections/${COLLECTION.id}`, isLiveHeld: true });
+  t.after(() => context.close());
+  await page.getByRole('banner').getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('group', { name: 'Create' }).locator('[data-kind="whiteboard"]').first().click();
+  const sheet = sheetOf(page);
+  await sheet.waitFor({ timeout: 20_000 });
+  await sheet.getByRole('radio', { name: /^Kanban sketch/ }).check();
+  await sheet.getByRole('button', { name: 'Use “Kanban sketch”' }).click();
+  // The board takes no change yet: the sheet stays, its button busy, until the live document is there.
+  await page.waitForFunction(() => document.querySelector('[data-board-begin]')?.closest('dialog')?.querySelector('[aria-busy=true]'), null, { timeout: 5_000 });
+  letLive();
+  await sheet.waitFor({ state: 'detached', timeout: 10_000 });
+  const canvas = page.getByRole('application');
+  await canvas.locator('g.frame').first().waitFor({ timeout: 10_000 });
+  assert.equal(await canvas.locator('g.frame').count(), 3, 'the template\'s three columns were not put');
   assert.deepEqual(failures, []);
 });
 

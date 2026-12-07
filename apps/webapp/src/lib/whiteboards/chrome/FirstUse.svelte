@@ -4,6 +4,7 @@
   // An empty board's first minute: what to do, said in its middle where the eye is, and on a board
   // just made the new board's sheet (`specification-client.md` §12.1, scene `empty`).
   import { Button, Kbd, ProductTile } from '@hubtask/design-system/components';
+  import { untrack } from 'svelte';
 
   import { containers } from '../../data/containers.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
@@ -18,12 +19,29 @@
   let chosen = $state<Start>('BLANK');
   const hubs = $derived([{ id: store.board.hub_id, label: containers.find(store.board.hub_id)?.name ?? '' }]);
 
+  /**
+   * The start asked for while the board's live document has not arrived: a board takes no change
+   * before it (`BoardStore.isConnecting`), so the sheet waits, busy, and puts it once it is there -
+   * never naming the board after a template it does not hold.
+   */
+  let asked = $state<{ choice: Start; name: string } | undefined>(undefined);
+
+  $effect(() => {
+    const start = asked;
+    if (!start || store.isConnecting) return;
+    untrack(() => {
+      asked = undefined;
+      void use(start.choice, start.name);
+    });
+  });
+
   async function use(choice: Start, name: string) {
     store.isBeginning = false;
     if (await putStart(store, choice, name)) onbegin?.(choice, name);
   }
 
   function leaveEmpty() {
+    asked = undefined;
     if (!store.isBeginning) return;
     store.isBeginning = false;
     onbegin?.('BLANK', store.board.title);
@@ -53,8 +71,8 @@
 {/if}
 {#if store.isBeginning}
   <!-- Closing it without a choice leaves the board empty, its name ready to be typed over. -->
-  <NewBoard bind:chosen {hubs} hubId={store.board.hub_id} blankName={store.board.title}
-    onuse={(choice, _hub, name) => void use(choice, name)}
+  <NewBoard bind:chosen {hubs} hubId={store.board.hub_id} blankName={store.board.title} isBusy={asked !== undefined}
+    onuse={(choice, _hub, name) => (asked = { choice, name })}
     onempty={leaveEmpty}
     onimport={() => { store.isBeginning = false; store.isImporting = true; }}
     onclose={leaveEmpty} />
