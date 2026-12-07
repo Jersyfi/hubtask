@@ -355,7 +355,10 @@
   const makeRow = $derived(rows.find((row) => row.kind === 'make'));
   const jumpRow = $derived(rows.find((row) => row.kind === 'jump'));
   const total = $derived(hitCount(answer.facets, asked));
-  /** The foot's words: the hits it opens, counted as the search page lists them; with none, the search itself. */
+  /**
+   * The foot's words: the hits it opens, counted as the search page lists them, comments too, and
+   * named as the search's - *All* counts only the kinds the palette draws; with none, the search itself.
+   */
   const allLabel = $derived(words === '' || total === 0 ? t('app.searchmenu.open') : t('app.palette.all_hits', { count: total }));
   /** A phone draws *Filter* and *Show all* as a foot under the hits, as thumbs reach them (palette m 4). */
   const hasPhoneFoot = $derived(host === 'dialog' && viewport.isCompact && words !== '' && !isCommandsOnly && allRow !== undefined);

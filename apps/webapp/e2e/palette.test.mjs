@@ -169,7 +169,7 @@ test('chromium: 375 px — the hits end in Filter and Show all, the scopes in a 
   const dialog = page.getByRole('dialog', { name: 'Search or run a command' });
   await dialog.waitFor();
   await page.keyboard.type(ITEMS[2].title.slice(0, 6));
-  const all = dialog.getByRole('button', { name: /^Show all \d+ hits$/u });
+  const all = dialog.getByRole('button', { name: /^Show all \d+ hits in search$/u });
   await all.waitFor({ timeout: 10_000 });
   assert.equal(await dialog.getByRole('option', { name: /^Show all/u }).count(), 0, 'the list still ends in its own Show all');
 
@@ -186,6 +186,22 @@ test('chromium: 375 px — the hits end in Filter and Show all, the scopes in a 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: All counts the hits the palette draws, and its foot counts the search\'s, comments with them, and says so', async (t) => {
+  const browser = await sharedChromium(t);
+  const { context, page, failures } = await as(browser, 'OWNER');
+  t.after(() => context.close());
+  await context.route('**/api/v1/search:all', (route) => route.fulfill({ json: {
+    data: ITEMS.slice(0, 2).map((item) => ({ kind: 'ENTRY', id: item.id, title: item.title, collection_id: item.collection_id, hub_id: item.hub_id })),
+    facets: [{ kind: 'ENTRY', count: 2, more: false }, { kind: 'COMMENT', count: 3, more: false }],
+  } }));
+  await onKitchen(page);
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type(ITEMS[0].title.slice(0, 6));
+  await listOf(page).getByRole('option', { name: /^Show all 5 hits in search/u }).waitFor({ timeout: 10_000 });
+  assert.equal(await listOf(page).getByRole('button', { name: /^All\s*2$/u, pressed: true }).count(), 1, 'All does not count the hits the palette draws');
+  assert.deepEqual(failures, []);
+});
+
 // A tab whose server names a newer build loads it in full at the next navigation (`release.ts`):
 // the words the palette hands to the search screen must survive that load, and never in the address.
 test('chromium: Show all hands its words to the search screen across a full load, the address naming a handle only', async (t) => {
@@ -198,7 +214,7 @@ test('chromium: Show all hands its words to the search screen across a full load
   await onKitchen(page);
   await page.keyboard.press('Control+k');
   await page.keyboard.type(words);
-  const all = listOf(page).getByRole('option', { name: /^Show all \d+ hits/u });
+  const all = listOf(page).getByRole('option', { name: /^Show all \d+ hits in search/u });
   await all.waitFor({ timeout: 10_000 });
   // After the full load, the search screen asks with the words handed over.
   const searched = page.waitForRequest((request) => request.method() === 'POST' && /\/api\/v1\/search/u.test(request.url()) && (request.postData() ?? '').includes(words) && documents.length > 1, { timeout: 10_000 });
