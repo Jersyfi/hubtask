@@ -110,6 +110,10 @@ type Objects interface {
 	// bounded, for the authorisation question (UC-CNV-08).
 	ReferencingBoards(ctx context.Context, mediaID shared.ID) ([]shared.ID, error)
 
+	// HeldByWhiteboardTemplate answers whether a living whiteboard template of the workspace holds
+	// the object, which makes it readable by every member, as the template is (UC-CNV-12).
+	HeldByWhiteboardTemplate(ctx context.Context, mediaID shared.ID) (bool, error)
+
 	// ReferencingPages returns the pages that hold the object and are not trashed, bounded, for
 	// the authorisation question the knowledge module answers (UC-DOC-14).
 	ReferencingPages(ctx context.Context, mediaID shared.ID) ([]shared.ID, error)

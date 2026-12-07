@@ -237,6 +237,11 @@ func (h GetMedia) read(
 				served.paths = append(served.paths, []identity.Scope{identity.TenantScope(), identity.HubScope(hub)})
 			}
 		}
+		// A workspace template's picture or file is read by every member, as the template is
+		// (UC-CNV-12): a board made from it draws it in any hub.
+		if served.portrait, err = h.Objects.HeldByWhiteboardTemplate(ctx, mediaID); err != nil {
+			return err
+		}
 		if h.Pages != nil {
 			served.pages, err = h.Objects.ReferencingPages(ctx, mediaID)
 		}

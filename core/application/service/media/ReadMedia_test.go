@@ -630,6 +630,21 @@ func TestAPictureOnABoardIsReadByTheBoardsReaders(t *testing.T) {
 	}
 }
 
+// UC-CNV-12 check 2: a picture a template of the workspace holds is read by every member, though
+// no hub of theirs holds it: a board made from the template draws it in any hub.
+func TestAPictureATemplateHoldsIsReadByEveryMember(t *testing.T) {
+	handler, records, permission, _ := readingHarness()
+	records.stored[mintedID] = ready(strangerA)
+	permission.allow = false
+	if _, err := handler.Execute(t.Context(), actor(mediaRead), MediaQuery{MediaID: mintedID}); !errors.Is(err, shared.ErrNotFound) {
+		t.Fatalf("a picture nothing holds was read: %v", err)
+	}
+	records.templates = map[shared.ID]bool{mintedID: true}
+	if _, err := handler.Execute(t.Context(), actor(mediaRead), MediaQuery{MediaID: mintedID}); err != nil {
+		t.Fatalf("a member was refused a template's picture: %v", err)
+	}
+}
+
 // ciHolders answers the hubs of the inventory objects holding each upload.
 type ciHolders map[shared.ID][]shared.ID
 
