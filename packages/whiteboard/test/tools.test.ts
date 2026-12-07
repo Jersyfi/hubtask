@@ -104,7 +104,7 @@ test('every template puts its objects on the board in the reader\'s words (UC-CN
     assert.ok(elements.length > 0, name);
     const board = new Board(new Y.Doc());
     assert.ok(board.addAll(elements), `${name} fits on a board`);
-    const texts = elements.map((e) => e.text ?? '').join(' ');
+    const texts = elements.map((e) => [e.text ?? '', ...(e.cells ?? []).flat()].join(' ')).join(' ');
     for (const key of TEMPLATE_WORDS[name]) {
       assert.ok(texts.includes(`«${key}»`), `${name} names ${key}`);
     }
@@ -113,6 +113,35 @@ test('every template puts its objects on the board in the reader\'s words (UC-CN
   }
   const kanban = template('KANBAN', { at: { x: 0, y: 0 }, words: (k) => k, newId, entries: ['0190a000-0000-7000-8000-000000000001'] });
   assert.equal(kanban.filter((e) => e.kind === 'CARD').length, 1, 'a Kanban board holds live cards');
+});
+
+test('the eight templates added hold what their names promise (UC-CNV-04 check 13)', () => {
+  const of = (name: Parameters<typeof template>[0]) => template(name, { at: { x: 0, y: 0 }, words: (k) => k, newId });
+  assert.equal(TEMPLATES.length, 15);
+  const mind = of('MIND_MAP');
+  const centre = mind.find((e) => e.text === 'central_topic');
+  assert.equal(centre?.text_size, 18);
+  assert.deepEqual(mind.filter((e) => e.kind === 'CONNECTOR').map((e) => [e.from, e.route]), Array(4).fill([centre?.id, 'CURVED']));
+  const swot = of('SWOT').filter((e) => e.kind === 'FRAME');
+  assert.equal(new Set(swot.map((e) => e.x)).size, 2, 'SWOT is two frames across');
+  assert.equal(new Set(swot.map((e) => e.y)).size, 2, 'SWOT is two frames down');
+  assert.equal(of('SWOT').filter((e) => e.kind === 'STICKY').length, 4, 'each SWOT frame holds a note');
+  assert.equal(of('LEAN_CANVAS').filter((e) => e.kind === 'FRAME').length, 9);
+  const impact = of('IMPACT_EFFORT');
+  assert.equal(impact.filter((e) => e.kind === 'FRAME').length, 1);
+  assert.equal(impact.filter((e) => e.kind === 'TEXT').length, 6, 'two axes and four quadrants');
+  const journey = of('CUSTOMER_JOURNEY');
+  assert.equal(journey.length, 1);
+  assert.equal(journey[0]?.kind, 'TABLE');
+  assert.deepEqual(journey[0]?.cells?.[0], ['', 'stage_aware', 'stage_consider', 'stage_buy', 'stage_use', 'stage_recommend']);
+  assert.deepEqual(journey[0]?.cells?.map((row) => row[0]), ['', 'row_doing', 'row_thinking', 'row_feeling', 'row_chances']);
+  const week = of('WEEKLY_PLAN');
+  assert.equal(week.length, 7);
+  assert.equal(new Set(week.map((e) => e.y)).size, 1, 'the days stand in one row');
+  assert.equal(of('TEAM_AGREEMENT').filter((e) => e.kind === 'STICKY').length, 3);
+  const ice = of('ICEBREAKER');
+  assert.equal(ice.filter((e) => e.kind === 'TEXT').length, 1);
+  assert.equal(ice.filter((e) => e.kind === 'STICKY').length, 6);
 });
 
 test('a user story map lays its activities over releases, each release a frame across them all', () => {
