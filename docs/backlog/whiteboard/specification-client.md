@@ -2113,6 +2113,12 @@ call leaves a field, a dialog or a menu its focus; *Stop* gives the focus back w
 to the board. The results are cleared in the pane; the bar names
 a tie as the number of notes that share the most votes.
 
+**As Z1 built it** (`build-plan.md` §10): a version that names covered objects brings them back
+covered by their makers, and private mode is on again where a *Reveal* ended it, as a seed of the
+same saved scene turns it on (`Board.replace`). The version's words may be ones their maker
+changed or removed before the *Reveal*, which nobody else saw; whoever may write reveals them
+again.
+
 **As D-43 built it** (`decisions.md` D-43). A template saved from the board is one more way out
 that leaves another person's covered objects out, beside the clipboard, the package, an SVG's
 carried board and the CSV. The server does it (`Scene.Uncovered` in `CreateWhiteboardTemplate`),

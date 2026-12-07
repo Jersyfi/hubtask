@@ -171,8 +171,7 @@ outgrows it is handed over at a commit, with the next step named in this file's 
 - Messages with *Undo* pile up on a phone: five cover about 45 % of the board, and identical
   messages do not name their object.
 - Some refusals state the fault but no next step: an import's unknown format, a name taken.
-- At 1280 the *Insert* button stands partly under the zoom island; *Show everything* fits the
-  board under the open import pane.
+- *Show everything* fits the board under the open import pane at 820.
 - Under a burst of full reloads a screen draws partly for 8–10 s without a sign while refused
   reads are asked again (a hub's sidebar sections, counts, the avatar's initials): a pending state
   is owed for what a waiting read feeds.
@@ -180,23 +179,16 @@ outgrows it is handed over at a commit, with the next step named in this file's 
   offers the menu.
 - Two versions saved in one minute cannot be told apart in the restore message and the history
   list.
-- A new whiteboard made in an English session is named "Unbenanntes Whiteboard".
 - An import whose first request timed out while the server still works on it is refused on
   *Try again* (`idempotency.in_progress`); only *Choose another file* leads on.
-- Bringing back the newest version, which the whiteboard already shows, still asks "Bring this
-  version back for everyone?" before it says nothing changed.
 - After an import the announcer says "… objects read; the preview shows them." again after
   "… objects brought in.".
 - The import message's 8 s can run out before a person reaches its *Undo*.
-- An object of an import removed singly comes back alone when its removal is undone after the
-  import was undone.
 
 Seen in J3's reviews and left for the coherence stage:
 
-- Most urgent: on a phone the lasting editing warning covers rows of an open sheet - a History
-  row after *History* from the restore message - until it is answered. Answering it first is the
-  way around; dismissing it gives the words up. A message with its act beside the sentence runs to
-  five to seven lines in German; below 600 px the act belongs under the sentence.
+- A message with its act beside the sentence runs to five to seven lines in German on a phone;
+  below 600 px the act belongs under the sentence.
 - A phone cannot present: the acts are hidden on compact screens, and scene `present` has no phone
   size.
 - At a phone's fitted zoom the maker's own "Covered for others" is not drawn, as notes are bars
@@ -205,8 +197,6 @@ Seen in J3's reviews and left for the coherence stage:
 - A person who never pressed the board hears no timer tone while the bell shows on (the browsers'
   rule on a gesture): an unprimed state is owed.
 - Two held writers of one release both keep trying to save.
-- The pressed follow toggle changes its name ("Follow" to "Following") while `aria-pressed` is set;
-  a toggle keeps one name. Older than J3.
 - The others' restore message matches the version by its time on the first page of the history;
   sending the version's number through awareness would match it exactly.
 - A known kind reads with a capital inside a sentence: "Pinned to the chosen object (Sticky
@@ -230,19 +220,14 @@ Seen in J4's screen review and left for the coherence stage:
   or the double tap, so D-37's "its bar offers *Open*" does not hold there.
 - The board's Tab stop comes before the title island in the Tab order.
 - A reader's canvas description names no keys, though Tab, Enter and Shift+F10 work for a reader.
-- Web links put by a paste are announced but show no visible message.
 - An open entry card's status lozenge stands where it would follow the tick box also where no box
   is drawn (a reader's board, every picture), leaving a gap at its left (D-35).
-- Outside J4: the person picker's popover runs past the window's foot and covers *Send*.
 - Outside J4: the unnamed person's avatar shows initials taken from the placeholder words.
-- Outside J4: the phone's start dialog has no "Leave empty".
 - Outside J4: pasted plain text with a markdown link's syntax stays literal in a note.
 - Outside J4: the card dialog lists boards of one name with nothing to tell them apart.
 
 Seen in J4's second screen review and left for the coherence stage:
 
-- A writer's plain click on a web link's ↗ only chooses the link, while a plain click on a card's
-  open mark opens it (⌘-click opens the link): two marks that look alike act differently.
 - Opening a board by mouse right after a sign-in that ended with Enter draws the focus ring once:
   the browser carries the keyboard's modality.
 - On the third reload in a row of a board with 113 comment threads the pins took 7.6–8.9 s while
@@ -250,7 +235,6 @@ Seen in J4's second screen review and left for the coherence stage:
 - Tab onto the header's search field opens the palette, so Tab walks through all its rows.
 - The whiteboards' home sent `accounts:resolve` twice for the same ids.
 - Comment pins near the board's top left sit under the title island.
-- ⌘-click on a card's open mark opens in the same tab.
 - A mouse long press of 900 ms opens no menu on desktop (not compared with before).
 - A rename is refused as changed meanwhile while another writer saves the board: a saved scene
   counts the board's version up, and the screen learns only its own saves' versions.
@@ -262,18 +246,12 @@ Seen in J4's second screen review and left for the coherence stage:
 Seen by stage I's first builder and left for the coherence stage:
 - `ListMediaReferencingBoards` and the other `ListMediaReferencing*` queries name no `tenant_id`
   and lean on row security alone, where every newer query names `current_tenant_id()`.
-- `specification-client.md` §12.4 wants a board-words hit to link the object, but
-  `specification.md` §3.4's query answers only the board and a passage; stage I decides how.
 
 Seen by stage I's second builder and left for the coherence stage:
-- `BoardTemplates.svelte` still draws a gallery of `TemplateCard`s with an act each (`onpick` without `look="tiles"`); no caller asks for it.
-- The whiteboards' home keeps `?new=1` in its address after its sheet closed: a reload opens the sheet again.
 - Once, *Create* on `/hubs/<id>/contents` offered *Whiteboard* and opened the home's sheet instead of making the board in that hub; the cause was not traced.
 
 Seen in stage I's third build and left for the coherence stage:
 
-- Outside a hub *Create* offers a whiteboard to a person who may write in no hub; its sheet then
-  says only that no hub lets them write (§10).
 - A blank *New whiteboard* in a hub makes the board before its sheet, so *Cancel* keeps an empty
   board named after the day; a template's card and *Create* outside a hub ask first and *Cancel*
   makes nothing.
@@ -296,10 +274,6 @@ stage:
 
 Seen in stage I's sixth build and left for the coherence stage:
 
-- The search over boards - their titles, files, comments and now words - does not leave out a hub
-  whose whiteboard module is off, which every board's door refuses with `module.off`; the posts'
-  finder asks `search.Question.On` for it (`FoundPosts.go`).
-- At 1280 with the sidebar, the view's corner lies 12 px over the dock's end (corner from 1,027, dock to 1,040, measured in `whiteboardfind`), find's button aside; older than find.
 - A search page of 25 boards found by their words answers in 231 ms over 2,000 boards of 1,000
   notes (`TestTheWordsSearchAnswersInTime`, logged and not bound): each passage reads all of a
   board's words; a page of five answers in 51 ms.
@@ -320,9 +294,6 @@ Seen in stage I's third fix round and left for the coherence stage:
   role and board count, which arrive one by one; a press before all arrived can make it in
   another hub. Read in `ProductHomeView.svelte` (`createPlaces`), not reproduced (0 of 5 on
   `make dev`); one board of the review landed in "Marketing & Kommunikation".
-- A board reloaded right after a template was put on it opened at 100 % without its fit in three
-  of five runs on `make dev`, while the server refused reads with 429; opened from the home it
-  was fitted each time. Not traced.
 
 Seen in stage I's second screen review and left for the coherence stage:
 
@@ -337,8 +308,6 @@ Seen in stage I's second screen review and left for the coherence stage:
 - A search passage starts in the middle of a phrase without an ellipsis.
 - A reader's product tour of Whiteboard and of Pages shows no step and is still recorded as seen.
 - On a fitted board at 390, the office file's card could not be chosen.
-- The workspace's administrator could not open the hub's product settings, so a hub with
-  whiteboards off in search was again not seen on the running app.
 
 ## 5. A family's checkpoint
 
@@ -545,6 +514,7 @@ overrule each; a worker does not add one without a reason a rule gives.
 | `home` | *Import…* in the home's head, where one hub lets the person write, makes an empty board there and opens that board's own import on it; with several such hubs it opens the new board's sheet. The scene says only that it opens the sheet or the import | The board's import reads every format the board takes and needs a board to put the file on; the home has no import of its own (`ProductHomeView.svelte`, `importBoardIn`). An import abandoned leaves the empty board, named after the day |
 | `admin` | The count of the workspace's templates stands in the row's name, "Templates · 3"; the scene draws it as a quiet number beside the name | `SettingRow` names a setting with words only and has no place for a count |
 | `admin` | Each template's *Remove* is the outlined danger button; the scene draws it as quiet danger text | `Button` has four tones - primary, secondary, subtle, danger - and none is quiet danger text; a new tone is a change to the design system |
+| `board` | At 1280 beside the sidebar, where the dock leaves the view's corner no room even without find, the corner stands above the dock's row, as on a tablet; the scene draws it level with the dock | Level with the dock it lay over *Insert* (Z1); raising it is the tablet's rule (`ViewIsland.svelte`) |
 
 ## 9. Use-case wordings corrected during the build
 
@@ -639,6 +609,9 @@ pull request names each; the owner may overrule it.
 | `specification.md` §7.1, "What it holds", "From a board or a frame", "Making a board from it", "Putting it on a drawn board" | A template's files are placed on it from the board's placements; a board made from it gets the template's pictures and files placed; put on a drawn board, each of its files is placed with `attachWhiteboardMedia` | A template keeps its own copy of each office file and a board made from it gets its own copy (`CopyFiles`, `Scene.WithMedia`); put on a drawn board, each office file is placed as that board's own copy, named in `placed_media_id`; pictures stay shared; a file a living template holds is edited by nobody | The owner's decision D-42 (2026-12-07, `decisions.md`): an office file is rewritten in place by an edit, and a template's file sat in hubs its makers could not read |
 | The concept's §6.10; the notes of scenes `empty` and `templates` | "A phone still offers no export and no templates on a board"; scene `empty` at 390: "the board opens empty with its hints" | At 390 the new board's sheet offers every template as it does at 1440; on the board itself neither the board's menu, *Insert* nor the empty board's hint offers one | `specification-client.md` §12.1 names the sheet's form below `medium` ("a `Sheet` below `medium`") with its cards, so the sheet stands on a phone; what §6.10 forbids is a template put on a board that stands, which the board's own menus no longer offer |
 | `specification-client.md` §12.4 | An address naming an object opens the board on it, "fitted and chosen" | A frame's address opens the board fitted on the frame with nothing chosen; any other object's opens it fitted and chosen. On a board already open, a change of the object alone that the browser announces as `hashchange` (typed in the address bar, or back and forward between such addresses) opens the board on that object too; a link inside the app to the same board and another object moves nothing, since the router compares addresses without their fragment (`router.ts`) | The frame's behaviour is kept from before stage I by its builder (`BoardStore.fitNamed`, held by a walk of `whiteboardfind`); the reason was not written down |
+| `specification-client.md` §10.2, "As G built it" | "A version brought back while private mode is on is covered as its scene says (`covered_by`) …; with private mode off it brings back no cover" | A version that names covered objects brings them back covered by their makers and turns private mode on again where a *Reveal* ended it, as a seed of the same saved scene does; whoever may write reveals them again (`Board.replace`) | Built in Z1. The version's words can be ones the maker changed or removed before the *Reveal*, which nobody else saw: brought back without a cover, a writer's restore showed them to every reader of the board |
+| `specification-client.md` §8.2, §8.4 | The PDF's small menu offers *As its card* and *As its pages* | Closed without a choice, by Escape, it says "“Plan.pdf” was not put on the whiteboard."; the menu keeps its two rows | Built in Z1. The PDF was dropped without a word; nothing is cut without a sentence (W-8) |
+| `specification-client.md` §8.1, §8.4 "Layout" | The act "is put where its placeholders stood"; one frame a page, "in a row from the drop point" | A PDF's row of pages is stepped aside as one from the board's objects and the placeholders under way when it is put (`store/placing.ts`, `steppedAside`) | Built in Z1. The row is wider than the placeholder that was laid aside, and stood over a picture already on the board |
 
 ## 11. Open for the owner
 
