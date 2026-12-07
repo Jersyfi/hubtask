@@ -16900,7 +16900,6 @@
   "app.whiteboards.new_blank": "Empty",
   "app.whiteboards.new_blank_named": "“{name}”",
   "app.whiteboards.new_use": "Use “{name}”",
-  "app.whiteboards.new_start_empty": "Start empty",
   "app.whiteboards.new_in_hub": "In the hub {hub}",
   "app.whiteboards.new_hub": "Hub",
   "app.whiteboards.new_hub_none": "No hub where whiteboards are on lets you write.",
