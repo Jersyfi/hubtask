@@ -109,7 +109,10 @@ test('every template puts its objects on the board in the reader\'s words (UC-CN
       assert.ok(texts.includes(`«${key}»`), `${name} names ${key}`);
     }
     const ids = new Set(elements.map((e) => e.id));
-    for (const e of elements.filter((each) => each.kind === 'CONNECTOR')) assert.ok(ids.has(e.from ?? '') && ids.has(e.to ?? ''));
+    // An end attached names an object of the template; an axis's free ends name none.
+    for (const e of elements.filter((each) => each.kind === 'CONNECTOR')) {
+      for (const end of [e.from, e.to]) if (end != null) assert.ok(ids.has(end), `${name} attaches to an object it holds`);
+    }
   }
   const kanban = template('KANBAN', { at: { x: 0, y: 0 }, words: (k) => k, newId, entries: ['0190a000-0000-7000-8000-000000000001'] });
   assert.equal(kanban.filter((e) => e.kind === 'CARD').length, 1, 'a Kanban board holds live cards');
@@ -130,6 +133,12 @@ test('the eight templates added hold what their names promise (UC-CNV-04 check 1
   const impact = of('IMPACT_EFFORT');
   assert.equal(impact.filter((e) => e.kind === 'FRAME').length, 1);
   assert.equal(impact.filter((e) => e.kind === 'TEXT').length, 6, 'two axes and four quadrants');
+  // The two axes cross in the frame's middle, as the scene draws the matrix.
+  const axes = impact.filter((e) => e.kind === 'CONNECTOR');
+  const frame = impact.find((e) => e.kind === 'FRAME');
+  assert.deepEqual(axes.map((e) => [e.from ?? null, e.to ?? null, e.width === 0 || e.height === 0]), [[null, null, true], [null, null, true]]);
+  assert.ok(axes.some((e) => e.width === 0 && e.x === (frame?.x ?? 0) + (frame?.width ?? 0) / 2), 'no upright axis through the middle');
+  assert.ok(axes.some((e) => e.height === 0 && e.y === (frame?.y ?? 0) + (frame?.height ?? 0) / 2), 'no level axis through the middle');
   const journey = of('CUSTOMER_JOURNEY');
   assert.equal(journey.length, 1);
   assert.equal(journey[0]?.kind, 'TABLE');

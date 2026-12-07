@@ -238,12 +238,20 @@ function impactEffort(input: TemplateInput): Element[] {
   const size = 880;
   const x = Math.round(at.x - size / 2);
   const y = Math.round(at.y - size / 2);
-  const text = (key: string, dx: number, dy: number, width = 320): Element => ({ id: newId(), kind: 'TEXT', x: x + dx, y: y + dy, width, height: 40, text: words(key), text_size: 18 });
+  const mid = size / 2;
+  const text = (key: string, dx: number, dy: number, width = 320, align?: 'CENTER'): Element => ({ id: newId(), kind: 'TEXT', x: x + dx, y: y + dy, width, height: 40, text: words(key), text_size: 18, ...(align ? { text_align: align } : {}) });
+  // An axis attached to nothing: its start at (x, y), its arrow at (x + width, y + height).
+  const axis = (fromX: number, fromY: number, toX: number, toY: number): Element => ({
+    id: newId(), kind: 'CONNECTOR', from: null, to: null, route: 'STRAIGHT', start: 'NONE', end: 'ARROW',
+    x: x + fromX, y: y + fromY, width: toX - fromX, height: toY - fromY,
+  });
+  // Impact grows upwards and effort to the right, so quick wins stand top left.
   return [
     { id: newId(), kind: 'FRAME', x, y, width: size, height: size, text: '' },
-    text('impact', GAP, size / 2 - 20, 160), text('effort', size / 2 - 80, size - 80, 160),
-    text('quick_wins', GAP, GAP), text('major_projects', size / 2 + GAP, GAP),
-    text('fill_ins', GAP, size / 2 + GAP), text('thankless_tasks', size / 2 + GAP, size / 2 + GAP),
+    axis(mid, size - GAP, mid, 2 * GAP), axis(GAP, mid, size - 4 * GAP, mid),
+    text('impact', mid - 80, GAP / 2, 160, 'CENTER'), text('effort', size - 4 * GAP + 12, mid - 20, 4 * GAP - 20),
+    text('quick_wins', GAP, 2 * GAP), text('major_projects', mid + GAP, 2 * GAP),
+    text('fill_ins', GAP, mid + GAP), text('thankless_tasks', mid + GAP, mid + GAP),
   ];
 }
 
