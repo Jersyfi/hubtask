@@ -244,7 +244,7 @@ export class BoardStore {
   editing = $state<string | undefined>(undefined);
   draft = $state('');
   /** Tells the others that this device brought a version back (D-28): the presence's `restored`. */
-  onRestored: ((at: string) => void) | undefined;
+  onRestored: ((at: string, startedPrivate: boolean) => void) | undefined;
   /** The object written in, as it was when its field opened: offered back with the field's words if it leaves the board (D-28). */
   #editedKept: Element | undefined;
   /**
@@ -1796,6 +1796,7 @@ export class BoardStore {
       const version = await whiteboards.version(board.id, seq);
       const when = formatDateTime(version.created_at, messages.locale);
       let step: HistoryStep | undefined;
+      let startedPrivate = false;
       const restored = await keepThenReplace({
         isThere: () => isSameScene(model.scene(), version.elements ?? []),
         // Not save(), which reports and goes on: a state that could not be kept is not replaced.
@@ -1805,7 +1806,9 @@ export class BoardStore {
         replace: () => {
           history.stopCapturing();
           const before = history.size;
+          const wasPrivate = this.isPrivate;
           const replaced = model.replace((version.elements ?? []) as Element[], Date.now());
+          startedPrivate = !wasPrivate && this.isPrivate;
           history.stopCapturing();
           step = history.mark(before);
           return replaced;
@@ -1816,9 +1819,11 @@ export class BoardStore {
         return;
       }
       if (restored === 'refused') return;
-      this.onRestored?.(version.created_at);
+      this.onRestored?.(version.created_at, startedPrivate);
       this.selected = [];
-      this.#offer({ text: t('app.whiteboards.version_back', { when }), tone: 'success', ...this.#undoing(step) });
+      // A version that names covers switches private mode on (§10.2): said as the switch says it.
+      const said = [t('app.whiteboards.version_back', { when }), ...(startedPrivate ? [t('app.whiteboards.private_started')] : [])];
+      this.#offer({ text: said.join(' '), tone: 'success', ...this.#undoing(step) });
       await this.openHistory();
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });

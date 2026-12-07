@@ -1451,6 +1451,24 @@ test('chromium: a version brought back is told once to the others with History, 
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
+test('chromium: a version brought back that names a covered note says to the restorer and to the others that private mode is on again (UC-CNV-06, UC-CNV-05 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan', covered_by: OTHER.id };
+  const version = (seq, elements, name = null) => ({ seq, title: 'Retro', author_id: ACCOUNT.id, name, element_count: elements.length, created_at: `2026-11-2${seq}T16:05:00Z`, elements });
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }], { versions: [version(2, ELEMENTS), version(1, [...ELEMENTS, secret], 'Before the retro')] });
+  t.after(() => close(people));
+  const [restorer, writer] = people.map(({ page }) => page);
+  const started = 'Private mode is on: new notes are covered for others until someone reveals them.';
+  await restorer.locator('[data-board-sheet=history]').click();
+  await restorer.locator('[data-board-side]').getByRole('button', { name: 'More for this version' }).nth(1).click();
+  await restorer.getByRole('menuitem', { name: 'Bring back' }).click();
+  await restorer.getByRole('dialog', { name: 'Bring this version back for everyone?' }).getByRole('button', { name: 'Bring it back' }).click();
+  await restorer.locator('.toast', { hasText: 'is back on the whiteboard' }).filter({ hasText: started }).waitFor({ timeout: 10_000 });
+  await writer.locator('.toast', { hasText: 'brought back the version' }).filter({ hasText: started }).waitFor({ timeout: 10_000 });
+  await sessionBar(writer).getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 5_000 });
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
 test('chromium: at 390 the lasting warning of words offered back stands clear of the History sheet\'s rows and of the islands (G-02)', async (t) => {
   const browser = await sharedChromium(t);
   const older = ELEMENTS.filter((e) => e.id !== 's1');

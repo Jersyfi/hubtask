@@ -195,6 +195,8 @@ test('D-28: a version brought back is told once to whoever saw its person before
   const read = (restore: unknown) => peersOf(new Map<number, unknown>([[2, { name: 'Ada', restore }]]), 1, 'Someone')[0]?.restore;
   assert.equal(read({ seq: 1, at: 'x'.repeat(41) }), undefined, 'a time past 40 characters is read');
   assert.equal(read({ seq: '1', at: 'x' }), undefined);
+  assert.deepEqual(read({ seq: 1, at: 'x', private: true }), { seq: 1, at: 'x', private: true }, 'a restore that switched private mode on is not read so');
+  assert.deepEqual(read({ seq: 1, at: 'x', private: 'yes' }), { seq: 1, at: 'x' });
 });
 
 test('D-22: one\'s own other views draw no pointer and no face and are not said to present; their call brings this view, and their trail is drawn while followed', () => {

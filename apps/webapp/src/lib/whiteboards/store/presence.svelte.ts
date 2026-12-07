@@ -116,9 +116,10 @@ export class Presence {
     if (restoring?.restore && !Number.isNaN(Date.parse(restoring.restore.at))) {
       const { at } = restoring.restore;
       const name = firstName(restoring.name);
+      const started = restoring.restore.private ? [t('app.whiteboards.private_started')] : [];
       // The name is read from the history, not sent through awareness: a version's name is the board's content.
       void this.#versionName(at).then((version) => toast.show({
-        text: version ? t('app.whiteboards.version_back_by_named', { name, version }) : t('app.whiteboards.version_back_by', { name, when: formatDateTime(at, messages.locale) }),
+        text: [version ? t('app.whiteboards.version_back_by_named', { name, version }) : t('app.whiteboards.version_back_by', { name, when: formatDateTime(at, messages.locale) }), ...started].join(' '),
         action: { label: t('app.whiteboards.history'), run: this.#onHistory },
       }));
     }
@@ -160,10 +161,13 @@ export class Presence {
     this.#live()?.awareness.setLocalStateField('reveal', { seq: this.#reveals });
   }
 
-  /** Tells the others that this device brought the version of `at` back (D-28): each of them says it once. */
-  restored(at: string): void {
+  /**
+   * Tells the others that this device brought the version of `at` back (D-28), and whether that
+   * switched private mode on (§10.2): each of them says it once.
+   */
+  restored(at: string, startedPrivate = false): void {
     this.#restores += 1;
-    this.#live()?.awareness.setLocalStateField('restore', { seq: this.#restores, at });
+    this.#live()?.awareness.setLocalStateField('restore', { seq: this.#restores, at, ...(startedPrivate ? { private: true } : {}) });
   }
 
   /** Tells the others which frame this device presents, or that it presents no more. */
