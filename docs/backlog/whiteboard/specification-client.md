@@ -2117,9 +2117,18 @@ a tie as the number of notes that share the most votes.
 covered by their makers, and private mode is on again where a *Reveal* ended it, as a seed of the
 same saved scene turns it on (`Board.replace`). The version's words may be ones their maker
 changed or removed before the *Reveal*, which nobody else saw; whoever may write reveals them
-again. The private mode a restore switches on is part of its step: its undo ends it unless a cover
-put since stands, its redo switches it on again, and the restore's message says it is on, to the
-restorer and to the others (`build-plan.md` §10).
+again. Only *Reveal* ends private mode and takes a cover off: no undo or redo ends it, and a
+board's history holds nothing of the session's map. A restore, an undo or a redo that puts an
+object carrying a cover on the board while private mode is off switches it on in the same change,
+so no device draws those words uncovered. The person who acted reads "Private mode is on: …" after
+the act's own sentence; the others read it after the restore's message, and after an undo or a
+redo see the session bar's private mode, as after a switch by hand. Nothing is said where private
+mode was on. This changes what G built: a cover an undo brings back counts, where G's note above
+says a cover counts only while private mode is on. Starting private mode by hand still takes off
+a cover that counts for nothing, now only one put offline while another person pressed *Reveal*.
+The cost: after the undo of a restore that switched private mode on, private mode stays on until
+someone presses *Reveal*; and such a note put offline, read by everyone since, is covered again
+when an undo brings it back after a removal (`build-plan.md` §10, §11).
 
 **As D-43 built it** (`decisions.md` D-43). A template saved from the board is one more way out
 that leaves another person's covered objects out, beside the clipboard, the package, an SVG's
