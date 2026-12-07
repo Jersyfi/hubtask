@@ -270,6 +270,11 @@ Seen by stage I's first builder and left for the coherence stage:
 - `specification-client.md` §12.4 wants a board-words hit to link the object, but
   `specification.md` §3.4's query answers only the board and a passage; stage I decides how.
 
+Seen by stage I's second builder and left for the coherence stage:
+- `BoardTemplates.svelte` still draws a gallery of `TemplateCard`s with an act each (`onpick` without `look="tiles"`); no caller asks for it.
+- The whiteboards' home keeps `?new=1` in its address after its sheet closed: a reload opens the sheet again.
+- Once, *Create* on `/hubs/<id>/contents` offered *Whiteboard* and opened the home's sheet instead of making the board in that hub; the cause was not traced.
+
 ## 5. A family's checkpoint
 
 1. `make check`.
@@ -459,6 +464,9 @@ overrule each; a worker does not add one without a reason a rule gives.
 | `cards` | The search field of *Einträge platzieren* holds no chip of a collection ("Team Atlas"); the search runs over every collection the reader sees | Neither `specification-client.md` §8.7 nor the scene says which collection the chip names or how it is changed, and a board belongs to a hub, not a collection; *Put entries* offers what search answers (UC-CNV-02 check 12) |
 | `session` (panel 8) | The maker's own covered note says *Covered for others* with the `eye-off` mark at its foot, in place of the maker's name, in the primary tone; a shape's or a text's draws the mark alone. The scene draws the maker's notes readable and nothing more | Decided 2026-12-05, D-25: "While private mode is on, the maker's own covered note says so at its foot" |
 | `present` | The others see the presenter first in the island of who is here, ringed in their colour with the `presentation` glyph at the corner, named "…, presenting" in its accessible list, and first in its list with "presents" and *Follow* as the primary act; each device says "{name} presents." once. The scene gives the others no cue | Decided 2026-12-05, D-21: "While someone presents, the others see it" |
+| `empty` (390) | Left empty on a phone, the board's name opens in the rename dialog, its words chosen; the scene opens the field in the phone's bar | The phone's bar draws the name itself (`TitleIsland.svelte`), outside the screen's heading; a field there is a change to the bar the stage did not take |
+| `empty` | *Show all 15* stands under the cards; the scene draws it beside the heading of the shipped group. *Import…* and *Leave empty* stand in the sheet's first row, not in its head | `ChoiceCards` draws a group's heading as a legend without a place for an act, and `Dialog` has no place for acts in its head; neither component was changed |
+| `empty` | Where the workspace keeps no template, the sheet has no workspace group and *Empty* leads the shipped one | A heading over a group of no templates would offer nothing |
 
 ## 9. Use-case wordings corrected during the build
 
@@ -469,6 +477,7 @@ concept's release.
 | Check | Was | Now | Reason |
 |---|---|---|---|
 | UC-CNV-01 check 21 | the selection box "chooses every object it touches" | it chooses every object wholly inside it, and with Ctrl or ⌘ held every object it touches | `specification-client.md` §5.2 chooses what lies wholly inside and what the box touches only with Ctrl/⌘; the `arrange` scene's note says "what lies in it is chosen"; the concept's §6.2 names no other rule. The same sentence in `specification.md` §9 is corrected with it. It changes what a person observes, so it is no plain `correction`: the pull request names it as decided by the owner's release of the concept (2026-11-29), which released `specification-client.md` §5.2 |
+| UC-CNV-10 check 8 | the home's "row of templates each starting a board in one press" | "a row of templates, each opening the new board's sheet with it chosen" | Decided by the concept's release: `specification-client.md` §12.1, the home's tiles "open the sheet with that template chosen" |
 
 ## 10. Built differently from the released specification, for the owner
 
@@ -537,6 +546,10 @@ pull request names each; the owner may overrule it.
 | `decisions.md` D-37, *Open* | "If any of them opens the page, the mark is drawn without its link below the zoom where it is under 24 px, so a tap there chooses the card" | The walk measured 7 and 8 of 10 taps beside the mark opening the page at 29 % (the finger's tap is moved onto the link by the browser); the mark is now drawn without its link where it stands under 24 px, but only under a finger - a coarse pointer or a phone width, as `HandleSet` tells them apart. A mouse keeps the link at every zoom | The mark is 22 board units, so the rule read for every pointer would take the link away at 100 % and on every desktop, where no mistaken press was shown; the measurement was a finger's. Without its link at small zooms the mark also leaves a screen reader's list of links there |
 | `specification.md` §4.4, §7.1 | The codes of `createWhiteboardTemplate` and `changeWhiteboardTemplate`; NUL in a description not named; a board of no objects not named | Two codes more: `whiteboards.template_empty` (422, a board kept as a template holds no object — the table's CHECK asks 1 to 5,000) and `whiteboards.template_description_malformed` (422, a NUL, which PostgreSQL cannot store); a change that changes nothing writes nothing and spends no version | Without them the database would refuse the write and the caller would read a server fault (stage I) |
 | `specification.md` §3.4, §5.5 | `ListWhiteboardTemplates` selects the row's columns; the ports `whiteboard.MediaObjects.HeldByTemplate` and media `Objects.ReferencingWhiteboardTemplates` | The list also answers `lower(name)` as the database lowers it, which the cursor carries; one method `HeldByWhiteboardTemplate` answers both ports, implemented once by the media repository | A cursor lowered by Go could disagree with PostgreSQL's `lower` for some letters; one question, one name (stage I) |
+| `specification-client.md` §12.1 | Where the person stands in no hub, the sheet asks for the hub first, a `Select` of the hubs where the module is on and they may write | *Create* outside a hub opens the whiteboards' home with the sheet (`/whiteboards?new=1`); the sheet asks with that `Select` where several hubs qualify and names the one where one does | The home already reads which hubs have the module on and where the person may write; *Create* reads one hub's |
+| `specification-client.md` §12.1 | An empty board "Whiteboard, 28 November" | The day is written as the language writes it: "Whiteboard, November 28" in English, "Whiteboard, 28. November" in German | The browser's date format for the language, as every other date of the product |
+| `specification.md` §7.2 | `ICEBREAKER`: a title text and six empty notes in a ring; word keys `icebreaker_question`, `answer` | The six notes say "Your answer" (`answer`) | An empty note would leave the word key `answer` unused |
+| `specification-client.md` §12.1 | *Contents*' dialog is kept only for a board under a page | Its *Import…* at the top of the contents makes an empty board and opens the board's own import on it | The board's import reads every format; the dialog's read only the board's own |
 
 ## 11. Open for the owner
 

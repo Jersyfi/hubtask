@@ -68,4 +68,4 @@ colleague's script brings in the team's Excalidraw sketches overnight with `hubc
 
 ## Today
 
-* Check 1: not met — *Import…* is in a board's *Insert*; on *New whiteboard* and on the whiteboards' home it comes with the board-making sheet and the home of stage I (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 1: not met — *Import…* is in a board's *Insert* and on the new board's sheet; the whiteboards' home does not offer it yet; stage I builds it (`docs/backlog/whiteboard/build-plan.md` §4).
