@@ -117,9 +117,9 @@ function allActsOf(store: BoardStore, opening: object | undefined): MenuItem[] {
       { id: 'add', label: t('app.whiteboards.add_to_selection'), icon: 'plus' },
     ],
     [
-      // A file's words are its caption, which the bar does not offer yet; Enter opens a file.
-      ...(chosen && chosen.kind !== 'CARD' && chosen.kind !== 'STROKE' && chosen.kind !== 'LINK' && chosen.kind !== 'FILE' && isKnown(chosen)
-        ? [{ id: 'edit', label: t(chosen.kind === 'CONNECTOR' ? 'app.whiteboards.connector_label_edit' : 'app.whiteboards.edit_words'), icon: 'pencil' as const, shortcut: keys('edit') }] : []),
+      // A file's words are its caption, edited only here: Enter opens a file, so the act draws no key.
+      ...(chosen && chosen.kind !== 'CARD' && chosen.kind !== 'STROKE' && chosen.kind !== 'LINK' && isKnown(chosen)
+        ? [{ id: 'edit', label: t(chosen.kind === 'CONNECTOR' ? 'app.whiteboards.connector_label_edit' : 'app.whiteboards.edit_words'), icon: 'pencil' as const, shortcut: chosen.kind === 'FILE' ? undefined : keys('edit') }] : []),
       ...openActs(store),
       ...(chosen?.kind === 'LINK' ? [{ id: 'address', label: t('app.whiteboards.link_address'), icon: 'link' as const }] : []),
       // The twenty outlines are pictures in the bar's popover (L-8): the menu opens it rather than listing them.

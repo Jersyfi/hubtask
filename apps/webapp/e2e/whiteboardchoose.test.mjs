@@ -702,16 +702,18 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   await click(580, 320);
   const opens = page.locator('[data-bar="file.open"] button');
   assert.deepEqual([(await opens.textContent()).trim(), await opens.getAttribute('aria-label')], ['Open', 'Open the file']);
-  // Enter opens a file (§11.4), so its menu draws the key on that act alone and offers no words to edit.
+  // Enter opens a file (§11.4), so its menu draws the key on that act alone; its caption is edited from the menu, without a key.
   const fileAt = await screenOf(page, 580, 320);
   await page.mouse.click(fileAt.x, fileAt.y, { button: 'right' });
   const fileMenu = page.getByRole('menu', { name: 'File' });
   await fileMenu.waitFor({ timeout: 5_000 });
   const fileActs = await fileMenu.getByRole('menuitem').evaluateAll((all) => all.map((item) => [item.querySelector('.label').textContent, item.getAttribute('aria-keyshortcuts')]));
   assert.deepEqual(fileActs.filter(([, keys]) => keys === 'Enter').map(([label]) => label), ['Open the file'], 'the file\'s menu draws Enter on another act');
-  assert.equal(fileActs.some(([label]) => label === 'Edit the words'), false, 'a file\'s menu offers its words to edit');
+  assert.deepEqual(fileActs.filter(([label]) => label === 'Edit the words'), [['Edit the words', null]], 'a file\'s menu does not offer its caption to edit without a key');
+  await fileMenu.getByRole('menuitem', { name: 'Edit the words' }).click();
+  await page.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
   await page.keyboard.press('Escape');
-  await fileMenu.waitFor({ state: 'detached', timeout: 5_000 });
+  await page.getByRole('textbox', { name: 'Words' }).waitFor({ state: 'detached', timeout: 5_000 });
   // A note's bar stands clear of its quick handles; a text has its own three.
   await page.keyboard.press('Escape');
   await click(80, 70);
