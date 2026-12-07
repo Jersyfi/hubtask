@@ -1137,3 +1137,16 @@ test('chromium: ] and [ order the chosen note past the one it overlaps, Shift to
   assert.deepEqual(saved.at(-1).elements.map((e) => e.group ?? null), [null, null], 'Ctrl/⌘ Shift+G did not undo the group');
   assert.deepEqual(failures, []);
 });
+// One act's keys are drawn one way in every menu: its first way, key by key, as the object's menu
+// draws them (`objectacts.ts` keys). The board's menu takes the same keys for its view rows.
+test('chromium: the zoom\'s menu draws an act\'s keys one way, as the object\'s menu does', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  await page.getByRole('button', { name: /^Zoom: / }).click();
+  const zoomIn = page.getByRole('menu', { name: 'Zoom' }).getByRole('menuitem', { name: /^Zoom in/u });
+  await zoomIn.waitFor({ timeout: 5_000 });
+  assert.equal((await zoomIn.innerText()).includes('Ctrl'), false, `the zoom row draws two ways: ${await zoomIn.innerText()}`);
+  assert.match(await zoomIn.innerText(), /⌘/u, 'the zoom row draws no key');
+  assert.deepEqual(failures, []);
+});

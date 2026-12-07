@@ -15,6 +15,7 @@
   import { t } from '../../i18n/i18n.svelte.ts';
   import { drawnKeysOf } from '../../shortcuts.ts';
   import { command } from '../commands.ts';
+  import { keys } from '../objectacts.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import type { Presence } from '../store/presence.svelte.ts';
 
@@ -66,7 +67,7 @@
 
   const zoomItems = $derived<MenuItem[]>(['view.zoom_in', 'view.zoom_out', 'view.zoom_reset', 'view.fit'].map((id) => {
     const it = command(id);
-    return { id, label: t(it.label), icon: it.icon, shortcut: it.aria ? { drawn: it.keys, aria: it.aria } : undefined, hasSeparatorBefore: id === 'view.fit' };
+    return { id, label: t(it.label), icon: it.icon, shortcut: keys(id), hasSeparatorBefore: id === 'view.fit' };
   }));
   const map_ = command('view.map');
   const find = command('view.find');

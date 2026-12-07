@@ -21,6 +21,7 @@
   import { palette } from '../../palette/palette.svelte.ts';
   import { drawnKeysOf } from '../../shortcuts.ts';
   import { boardRows, command, menuActs } from '../commands.ts';
+  import { keys } from '../objectacts.ts';
 
   interface Props {
     store: BoardStore;
@@ -63,11 +64,11 @@
    * corner, find on the board, the zoom, *Fit* and the map. The palette has them already, as the board's commands.
    */
   const viewRows = $derived.by<MenuItem[]>(() => {
-    if (!viewport.isBelowExpanded) return store.isFindInCorner ? [] : [{ id: 'view.find', label: t(command('view.find').label), icon: command('view.find').icon, shortcut: { drawn: command('view.find').keys, aria: command('view.find').aria ?? '' }, hasSeparatorBefore: true }];
+    if (!viewport.isBelowExpanded) return store.isFindInCorner ? [] : [{ id: 'view.find', label: t(command('view.find').label), icon: command('view.find').icon, shortcut: keys('view.find'), hasSeparatorBefore: true }];
     const ids = viewport.isCompact ? ['view.find', 'view.zoom_in', 'view.zoom_out', 'view.zoom_reset', 'view.fit', 'view.map'] : ['view.find', 'view.zoom_in', 'view.zoom_out', 'view.zoom_reset', 'view.map'];
     const rows: MenuItem[] = ids.map((id, i) => {
       const it = command(id);
-      return { id, label: t(it.label), icon: it.icon, shortcut: it.aria ? { drawn: it.keys, aria: it.aria } : undefined, hasSeparatorBefore: i === 0 };
+      return { id, label: t(it.label), icon: it.icon, shortcut: keys(id), hasSeparatorBefore: i === 0 };
     });
     return viewport.isCompact ? rows : [...rows, { id: 'help', label: t('app.shortcuts.help'), icon: 'circle-help', shortcut: { drawn: drawnKeysOf('help'), aria: 'Shift+?' } }];
   });
