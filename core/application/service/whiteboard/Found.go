@@ -12,19 +12,31 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
-// Finder finds the boards whose titles hold the words, in the hubs the reader may read - the
-// question ReadWhiteboard asks of one (UC-WRK-18 check 9).
+// Finder finds the boards whose titles or words hold the words, in the hubs the reader may read -
+// the question ReadWhiteboard asks of one (UC-WRK-18 check 9, UC-CNV-01 check 25).
 type Finder struct {
 	Studio Studio
 	Names  searchrepo.Names
 }
 
-// Find narrows the candidates to the readable hubs.
+// Find narrows the candidates to the readable hubs: the boards found by their titles first, then
+// those found by their words alone. A board found by its words carries the passage round them,
+// made for the hits shown alone (specification.md §10.4: a passage reads all of a board's words).
 func (f Finder) Find(ctx context.Context, actor appshared.ActorContext, q search.Question) (search.Found, error) {
 	if actor.RequireScope(boardsRead) != nil {
 		return search.Found{}, nil
 	}
-	rows, err := search.Within(ctx, f.Studio.UnitOfWork, actor, f.Names.Whiteboards, q.Ask())
+	var named, worded []searchrepo.Row
+	rows, err := search.Within(ctx, f.Studio.UnitOfWork, actor, func(ctx context.Context, ask searchrepo.Ask) ([]searchrepo.Row, error) {
+		var err error
+		if named, err = f.Names.Whiteboards(ctx, ask); err != nil || len(ask.Terms) == 0 {
+			return named, err
+		}
+		if worded, err = f.Names.WhiteboardWords(ctx, ask); err != nil {
+			return nil, err
+		}
+		return joined(named, worded), nil
+	}, q.Ask())
 	if err != nil || len(rows) == 0 {
 		return search.Found{}, err
 	}
@@ -40,7 +52,55 @@ func (f Finder) Find(ctx context.Context, actor appshared.ActorContext, q search
 	for i, row := range rows {
 		allowed[i] = readable[row.HubID]
 	}
-	return search.Narrowed(rows, allowed, q.Size, func(row searchrepo.Row) search.Hit {
+	found := search.Narrowed(rows, allowed, q.Size, func(row searchrepo.Row) search.Hit {
 		return search.Hit{ID: row.ID, HubID: row.HubID, Title: row.Title, UpdatedAt: row.UpdatedAt}
-	}), nil
+	})
+	// Both reads are bounded apart: there may be more only where one of them filled its batch.
+	found.More = len(named) >= search.Scan || len(worded) >= search.Scan
+	return found, f.passages(ctx, actor, q.Terms, worded, found.Hits)
+}
+
+// passages gives each hit shown that was found by its words the passage round them.
+func (f Finder) passages(ctx context.Context, actor appshared.ActorContext, terms []string, worded []searchrepo.Row, hits []search.Hit) error {
+	byWords := make(map[shared.ID]bool, len(worded))
+	for _, row := range worded {
+		byWords[row.ID] = true
+	}
+	var boards []shared.ID
+	for _, hit := range hits {
+		if byWords[hit.ID] {
+			boards = append(boards, hit.ID)
+		}
+	}
+	if len(boards) == 0 {
+		return nil
+	}
+	var passage map[shared.ID]string
+	if err := f.Studio.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		passage, err = f.Names.WhiteboardPassages(ctx, boards, terms)
+		return err
+	}); err != nil {
+		return err
+	}
+	for i := range hits {
+		hits[i].Snippet = passage[hits[i].ID]
+	}
+	return nil
+}
+
+// joined is the boards found by their titles, then those found by their words alone.
+func joined(named, worded []searchrepo.Row) []searchrepo.Row {
+	rows := make([]searchrepo.Row, 0, len(named)+len(worded))
+	seen := make(map[shared.ID]bool, len(named))
+	for _, row := range named {
+		seen[row.ID] = true
+		rows = append(rows, row)
+	}
+	for _, row := range worded {
+		if !seen[row.ID] {
+			rows = append(rows, row)
+		}
+	}
+	return rows
 }

@@ -60,3 +60,49 @@ func TestWhatIsOnABoardIsFoundInReadableHubsAlone(t *testing.T) {
 		}
 	}
 }
+
+// UC-CNV-01 check 25: a board is found by its words with the passage that holds them, in the hubs
+// the reader reads alone; a board found by its title and its words is one hit, in its title's
+// place; a token without the scope finds none.
+func TestABoardIsFoundByItsWordsInReadableHubsAlone(t *testing.T) {
+	titled := st.Row("0193a0c0-0000-7000-8000-0000000000c1", st.HubA, "Retro review")
+	worded := st.Row("0193a0c0-0000-7000-8000-0000000000c2", st.HubA, "Sprint 24")
+	hidden := st.Row("0193a0c0-0000-7000-8000-0000000000c3", st.HubB, "Plan B")
+	titledWords, hiddenWords := titled, hidden
+	titledWords.Text, hiddenWords.Text = "the «review» ran long", "a «review» elsewhere"
+	worded.Text = "«Review» eine Stunde früher"
+	var asks []searchrepo.Ask
+	finder := Finder{
+		Studio: Studio{UnitOfWork: st.UnitOfWork{}, Reader: st.HubReader{Hubs: map[shared.ID]bool{st.HubA: true}}},
+		Names:  st.Names{Rows: []searchrepo.Row{titled}, Words: []searchrepo.Row{hiddenWords, worded, titledWords}, Asks: &asks},
+	}
+	found, err := finder.Find(t.Context(), st.Actor(boardsRead), search.Question{Terms: []string{"review"}, Size: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found.Count != 2 || len(found.Hits) != 2 || found.More {
+		t.Fatalf("found %+v, want the two boards of the readable hub", found)
+	}
+	if found.Hits[0].ID != titled.ID || found.Hits[0].Snippet != titledWords.Text {
+		t.Errorf("first hit %+v, want the board found by its title, with its words' passage", found.Hits[0])
+	}
+	if found.Hits[1].ID != worded.ID || found.Hits[1].Snippet != worded.Text {
+		t.Errorf("second hit %+v, want the board found by its words, with the passage", found.Hits[1])
+	}
+	if len(asks) != 2 {
+		t.Errorf("asked %d times, want the titles and the words once each", len(asks))
+	}
+	if none, err := finder.Find(t.Context(), st.Actor(), search.Question{Terms: []string{"review"}, Size: 5}); err != nil || none.Count != 0 {
+		t.Fatalf("a token without the scope found %+v, %v", none, err)
+	}
+	// A passage reads all of a board's words: it is made for the hits shown alone.
+	var passed []shared.ID
+	finder.Names = st.Names{Rows: []searchrepo.Row{titled}, Words: []searchrepo.Row{hiddenWords, worded, titledWords}, Passed: &passed}
+	one, err := finder.Find(t.Context(), st.Actor(boardsRead), search.Question{Terms: []string{"review"}, Size: 1})
+	if err != nil || one.Count != 2 || len(one.Hits) != 1 {
+		t.Fatalf("a page of one found %+v, %v", one, err)
+	}
+	if len(passed) != 1 || passed[0] != titled.ID {
+		t.Errorf("passages asked for %v, want the one hit shown", passed)
+	}
+}

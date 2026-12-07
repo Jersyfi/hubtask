@@ -930,3 +930,93 @@ func (q *Queries) SearchWhiteboardNames(ctx context.Context, arg SearchWhiteboar
 	}
 	return items, nil
 }
+
+const searchWhiteboardWords = `-- name: SearchWhiteboardWords :many
+SELECT w.id, w.hub_id, w.title, w.updated_at
+FROM whiteboard w
+WHERE w.tenant_id = current_tenant_id() AND w.deleted_at IS NULL
+  AND ($1::uuid IS NULL OR w.hub_id = $1::uuid)
+  AND w.search_document @@ hubtask_prefix_query($2::text[])
+ORDER BY w.updated_at DESC, w.id
+LIMIT $3
+`
+
+type SearchWhiteboardWordsParams struct {
+	HubID pgtype.UUID
+	Terms []string
+	Batch int32
+}
+
+type SearchWhiteboardWordsRow struct {
+	ID        pgtype.UUID
+	HubID     pgtype.UUID
+	Title     string
+	UpdatedAt pgtype.Timestamptz
+}
+
+// The boards whose words hold every word asked, by prefix, through whiteboard_search_idx, the
+// last changed first. Which of them the reader may read is the use case's question (rule 2); the
+// passage round the hit is WhiteboardWordPassages', for the boards a page shows.
+func (q *Queries) SearchWhiteboardWords(ctx context.Context, arg SearchWhiteboardWordsParams) ([]SearchWhiteboardWordsRow, error) {
+	rows, err := q.db.Query(ctx, searchWhiteboardWords, arg.HubID, arg.Terms, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchWhiteboardWordsRow{}
+	for rows.Next() {
+		var i SearchWhiteboardWordsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.HubID,
+			&i.Title,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const whiteboardWordPassages = `-- name: WhiteboardWordPassages :many
+SELECT w.id, ts_headline('simple', w.search_words, hubtask_prefix_query($1::text[]),
+                         'MaxFragments=1, MaxWords=24, MinWords=8, StartSel=«, StopSel=»')::text AS excerpt
+FROM whiteboard w
+WHERE w.tenant_id = current_tenant_id() AND w.deleted_at IS NULL AND w.id = ANY($2::uuid[])
+`
+
+type WhiteboardWordPassagesParams struct {
+	Terms []string
+	Ids   []pgtype.UUID
+}
+
+type WhiteboardWordPassagesRow struct {
+	ID      pgtype.UUID
+	Excerpt string
+}
+
+// The passage of at most 24 words round the words asked, on each living board named: made for the
+// boards a page shows alone, since ts_headline reads all of a board's words.
+func (q *Queries) WhiteboardWordPassages(ctx context.Context, arg WhiteboardWordPassagesParams) ([]WhiteboardWordPassagesRow, error) {
+	rows, err := q.db.Query(ctx, whiteboardWordPassages, arg.Terms, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WhiteboardWordPassagesRow{}
+	for rows.Next() {
+		var i WhiteboardWordPassagesRow
+		if err := rows.Scan(&i.ID, &i.Excerpt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

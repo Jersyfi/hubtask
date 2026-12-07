@@ -19,6 +19,26 @@ WHERE w.tenant_id = current_tenant_id() AND w.deleted_at IS NULL
 ORDER BY leads DESC, w.updated_at DESC, w.id
 LIMIT sqlc.arg('batch');
 
+-- name: SearchWhiteboardWords :many
+-- The boards whose words hold every word asked, by prefix, through whiteboard_search_idx, the
+-- last changed first. Which of them the reader may read is the use case's question (rule 2); the
+-- passage round the hit is WhiteboardWordPassages', for the boards a page shows.
+SELECT w.id, w.hub_id, w.title, w.updated_at
+FROM whiteboard w
+WHERE w.tenant_id = current_tenant_id() AND w.deleted_at IS NULL
+  AND (sqlc.narg('hub_id')::uuid IS NULL OR w.hub_id = sqlc.narg('hub_id')::uuid)
+  AND w.search_document @@ hubtask_prefix_query(sqlc.arg('terms')::text[])
+ORDER BY w.updated_at DESC, w.id
+LIMIT sqlc.arg('batch');
+
+-- name: WhiteboardWordPassages :many
+-- The passage of at most 24 words round the words asked, on each living board named: made for the
+-- boards a page shows alone, since ts_headline reads all of a board's words.
+SELECT w.id, ts_headline('simple', w.search_words, hubtask_prefix_query(sqlc.arg('terms')::text[]),
+                         'MaxFragments=1, MaxWords=24, MinWords=8, StartSel=«, StopSel=»')::text AS excerpt
+FROM whiteboard w
+WHERE w.tenant_id = current_tenant_id() AND w.deleted_at IS NULL AND w.id = ANY(sqlc.arg('ids')::uuid[]);
+
 -- name: SearchGoalNames :many
 SELECT g.id, g.hub_id, g.title, g.status, g.updated_at,
        coalesce(strpos(lower(g.title), (sqlc.arg('terms')::text[])[1]) = 1, false) AS leads
