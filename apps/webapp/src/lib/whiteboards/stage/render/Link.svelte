@@ -5,6 +5,7 @@
   import { lines, linkHost, outlinePath, type Element } from '@hubtask/whiteboard';
 
   import { t } from '../../../i18n/i18n.svelte.ts';
+  import { isOpenable } from '../../openacts.ts';
 
   import type { RenderContext } from './context.ts';
 
@@ -15,8 +16,9 @@
   <path d={outlinePath(e)} />
   <text x={e.x + 12} y={e.y + 24} class="words">{linkHost(e.url ?? '')}</text>
   <text x={e.x + 12} y={e.y + 46} class="key">{lines(e.url ?? '', e.width - 48, 11)[0] ?? ''}</text>
-  <!-- In the embed nothing opens (`context.ts`): the arrow is drawn, not a link. -->
-  {#if ctx.isInteractive !== false}
+  <!-- In the embed nothing opens (`context.ts`), nor does an address that is not http or https:
+       the arrow is drawn, not a link. -->
+  {#if ctx.isInteractive !== false && isOpenable(e.url ?? '')}
     <a href={e.url} target="_blank" rel="noopener noreferrer" tabindex="-1" aria-label={t('app.whiteboards.link_open', { host: linkHost(e.url ?? '') })}>
       <text x={e.x + e.width - 12} y={e.y + 24} text-anchor="end" class="open">↗</text>
     </a>

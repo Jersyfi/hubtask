@@ -327,6 +327,22 @@ test('chromium: the board draws its focus ring for the keyboard only: none when 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a web link whose address is not http or https is drawn without a link to follow; one that is keeps its link (D-39)', async (t) => {
+  const browser = await sharedChromium(t);
+  const elements = [
+    ELEMENTS[0],
+    { id: 'l1', kind: 'LINK', x: 0, y: 200, width: 320, height: 64, url: 'https://example.org/plan' },
+    { id: 'l2', kind: 'LINK', x: 0, y: 300, width: 320, height: 64, url: 'javascript:alert(1)' },
+  ];
+  const { page, context, failures } = await open(browser, { elements });
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  await canvas.getByRole('link', { name: 'Open example.org in a new tab' }).waitFor({ timeout: 5_000 });
+  assert.equal(await canvas.getByText('↗', { exact: true }).count(), 2, 'both web links do not draw their arrow');
+  assert.deepEqual(await canvas.locator('a[href]').evaluateAll((all) => all.map((a) => a.getAttribute('href'))), ['https://example.org/plan'], 'an address that is not http or https is drawn as a link');
+  assert.deepEqual(failures, []);
+});
+
 // decisions.md D-39: the board is one Tab stop; the links drawn on it are reached from their object.
 const LINKED = [
   { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Pairing worked', color_token: 'green' },
