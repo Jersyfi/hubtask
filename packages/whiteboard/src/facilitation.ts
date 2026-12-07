@@ -77,6 +77,11 @@ const REVEALED = Symbol('revealed');
 /** The origin of private mode's start: the old covers it takes off are nobody's to undo either. */
 const STARTED = Symbol('started');
 
+/** The live document's map of the session: in a board's history for a restore's private mode only. */
+export function sessionOf(doc: Y.Doc): Y.Map<unknown> {
+  return doc.getMap(SESSION);
+}
+
 /** Whether private mode is on in a board's live document: a cover counts only while it is (§10.2). */
 export function isPrivateOn(doc: Y.Doc): boolean {
   const raw = doc.getMap(SESSION).get('private') as { on?: unknown } | undefined;
@@ -268,6 +273,17 @@ export class Facilitation {
     };
     if (this.#map.doc) this.#map.doc.transact(start, STARTED);
     else start();
+  }
+
+  /**
+   * Private mode for a version brought back that names covers (UC-CNV-06): switched on where it is
+   * off, written again as it is where it is on, so the restore's step holds it and its redo after a
+   * *Reveal* switches it on again with the version's covers.
+   */
+  holdPrivate(board: Board, by: string, now: number): void {
+    const raw = this.#map.get('private');
+    if (this.#map.doc && isPrivateOn(this.#map.doc)) this.#map.set('private', { ...(raw as object) });
+    else this.startPrivate(board, by, now);
   }
 
   /**
