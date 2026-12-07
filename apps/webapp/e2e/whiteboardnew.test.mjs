@@ -428,6 +428,20 @@ test('chromium: the home\'s Import… makes an empty board and asks for its file
   assert.deepEqual(failures, []);
 });
 
+test('chromium: with the module off in the workspace a board\'s address says so calmly, as the whiteboards\' home does, without a refused read (G-09)', async (t) => {
+  const browser = await sharedChromium(t);
+  for (const path of [`/whiteboards/${MADE}`, '/whiteboards']) {
+    const { page, context, failures } = await as(browser, { path, modulesOn: OFF });
+    const refused = [];
+    page.on('response', (response) => { if (response.status() >= 400 && response.url().includes('/whiteboards')) refused.push(response.url()); });
+    await page.getByText('Whiteboards is switched off in this workspace').waitFor({ timeout: 20_000 });
+    assert.equal(await page.getByRole('alert').count(), 0, `${path} draws a danger banner`);
+    assert.deepEqual(refused, [], `${path} asked the server for what it refuses`);
+    assert.deepEqual(failures, []);
+    await context.close();
+  }
+});
+
 test('chromium: with the module off at the hub, neither Create, Contents nor the whiteboards\' home offers a whiteboard or its templates (UC-CNV-01 check 26)', async (t) => {
   const browser = await sharedChromium(t);
   const hubModules = (page) => page.waitForResponse((response) => /\/containers\/[^/]+\/modules$/u.test(new URL(response.url()).pathname), { timeout: 20_000 });
