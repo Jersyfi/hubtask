@@ -40,7 +40,7 @@ const BOARD = {
   created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-10-30T09:00:00Z', version: 1,
 };
 
-async function open(browser, width, height, path, { boards = [], posted, live = false, board = BOARD, memberships } = {}) {
+async function open(browser, width, height, path, { boards = [], posted, live = false, board = BOARD, memberships, unreadHub } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   let hubPeopleRead;
   const hubPeople = new Promise((resolve) => { hubPeopleRead = resolve; });
@@ -58,6 +58,9 @@ async function open(browser, width, height, path, { boards = [], posted, live = 
       return route.fulfill({ json: { data: rows, page: { next_cursor: null, has_more: false }, grantable_roles: [] } }).then(() => { if (scope === 'HUB') hubPeopleRead(); });
     }
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+    if (unreadHub && at.endsWith(`/containers/${unreadHub}`)) {
+      return route.fulfill({ status: 404, contentType: 'application/problem+json', json: { status: 404, code: 'not_found', detail_code: 'containers.not_found' } });
+    }
     if (at.endsWith(`/hubs/${HUB.id}/whiteboards`) && request.method() === 'POST') {
       posted?.push(request.postDataJSON());
       return route.fulfill({ status: 201, json: { ...BOARD, id: '01a0e2e0-0000-7000-8000-00000000b0d2' } });
@@ -401,6 +404,19 @@ test('chromium: Who can see this says who reads and writes a board under a page,
   await page.getByRole('link', { name: `People of “${HUB.name}”` }).click();
   await page.waitForURL(`**/hubs/${HUB.id}/settings/people`, { timeout: 5_000 });
   assert.deepEqual(failures, []);
+});
+
+test('chromium: Who can see this says so where the board\'s hub cannot be read, rather than wait for it', async (t) => {
+  const browser = await sharedChromium(t);
+  const unreadHub = '01a0e2e0-0000-7000-8000-00000000b0db';
+  const { page, context } = await open(browser, 1440, 900, `/whiteboards/${BOARD_ID}`, { board: { ...BOARD, hub_id: unreadHub }, unreadHub });
+  t.after(() => context.close());
+  await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'More on this whiteboard' }).click();
+  await page.getByRole('menuitem', { name: 'Who can see this' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Who can see this whiteboard' });
+  await dialog.getByRole('alert').getByText('Who can see this whiteboard could not be read just now. Reload to try again.').waitFor({ timeout: 5_000 });
+  assert.equal(await dialog.locator('[aria-busy=true]').count(), 0, 'the dialog still waits');
 });
 
 test('chromium: a reader of the hub reads who can see the board and is offered no link to the hub\'s settings', async (t) => {

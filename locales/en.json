@@ -17479,6 +17479,7 @@
   "app.whiteboards.who_title": "Who can see this whiteboard",
   "app.whiteboards.who_sentence": "Everyone who may read the hub “{hub}” reads this whiteboard, and everyone who may write entries there changes it.",
   "app.whiteboards.who_page": "A restriction on the page above it does not narrow this.",
+  "app.whiteboards.who_unread": "Who can see this whiteboard could not be read just now. Reload to try again.",
   "app.whiteboards.who_people": "People of “{hub}”",
   "app.whiteboards.save_template_title": "Save as template",
   "app.whiteboards.save_template_intro": "Everyone who makes a whiteboard in this workspace finds it first.",

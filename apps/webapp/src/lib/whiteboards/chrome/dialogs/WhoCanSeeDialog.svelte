@@ -20,6 +20,8 @@
   const hubId = $derived(store.board.hub_id);
   const hub = $derived(containers.find(hubId));
   const isHubMissing = $derived(!hub);
+  // A hub whose read failed is said so, rather than waited for: nothing would read it again.
+  const isHubUnread = $derived(isHubMissing && containers.isSettled(hubId));
   // The hub is read on its own where the app's lists do not hold it yet.
   $effect(() => (isHubMissing ? untrack(() => containers.openSingle(hubId)) : undefined));
   $effect(() => people.open({ hubId }));
@@ -35,6 +37,8 @@
       {#each said as each (each.code)}<p>{t(each.code, each.params)}</p>{/each}
       {#if href}<a {href} data-who-people>{t('app.whiteboards.who_people', { hub: hub.name })}</a>{/if}
     </div>
+  {:else if isHubUnread}
+    <p class="unread" role="alert">{t('app.whiteboards.who_unread')}</p>
   {:else}
     <div aria-busy="true"><Skeleton lines={2} /></div>
   {/if}
@@ -42,5 +46,5 @@
 
 <style>
   .who { display: grid; gap: var(--sp-100); justify-items: start; }
-  .who p { margin: 0; }
+  .who p, .unread { margin: 0; }
 </style>
