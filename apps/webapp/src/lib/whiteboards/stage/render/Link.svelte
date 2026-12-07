@@ -12,7 +12,7 @@
   const { element: e, ctx }: { element: Element; ctx: RenderContext } = $props();
 </script>
 
-<g class="card" class:chosen={ctx.chosen.has(e.id)}>
+<g class="card" class:chosen={ctx.chosen.has(e.id)} data-id={e.id}>
   <path d={outlinePath(e)} />
   <text x={e.x + 12} y={e.y + 24} class="words">{linkHost(e.url ?? '')}</text>
   <text x={e.x + 12} y={e.y + 46} class="key">{lines(e.url ?? '', e.width - 48, 11)[0] ?? ''}</text>

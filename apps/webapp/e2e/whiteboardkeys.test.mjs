@@ -412,6 +412,8 @@ test('chromium: a web link whose address is not http or https is drawn without a
   await canvas.getByRole('link', { name: 'Open example.org in a new tab' }).waitFor({ timeout: 5_000 });
   assert.equal(await canvas.getByText('↗', { exact: true }).count(), 2, 'both web links do not draw their arrow');
   assert.deepEqual(await canvas.locator('a[href]').evaluateAll((all) => all.map((a) => a.getAttribute('href'))), ['https://example.org/plan'], 'an address that is not http or https is drawn as a link');
+  // A web link's drawing carries its object's id, as every other object's does.
+  assert.equal(await canvas.locator('[data-id="l1"]').count(), 1, 'the web link draws no data-id');
   assert.deepEqual(failures, []);
 });
 
@@ -469,7 +471,7 @@ for (const writable of [true, false]) {
     await context.route(/^https:\/\/example\.(org|com)\//u, (route) => route.fulfill({ body: 'away' }));
     await canvas.focus();
     for (let i = 0; i < 4; i += 1) await page.keyboard.press('Tab');
-    assert.deepEqual(await chosenIds(page).catch(() => []), [], 'a web link is drawn without an id');
+    assert.deepEqual(await chosenIds(page), ['l1'], 'Tab did not choose the web link');
     const opened = context.waitForEvent('page', { timeout: 5_000 });
     await page.keyboard.press('Enter');
     assert.equal((await opened).url(), 'https://example.org/plan');
@@ -1137,6 +1139,7 @@ test('chromium: ] and [ order the chosen note past the one it overlaps, Shift to
   assert.deepEqual(saved.at(-1).elements.map((e) => e.group ?? null), [null, null], 'Ctrl/⌘ Shift+G did not undo the group');
   assert.deepEqual(failures, []);
 });
+
 // One act's keys are drawn one way in every menu: its first way, key by key, as the object's menu
 // draws them (`objectacts.ts` keys). The board's menu takes the same keys for its view rows.
 test('chromium: the zoom\'s menu draws an act\'s keys one way, as the object\'s menu does', async (t) => {
@@ -1150,6 +1153,7 @@ test('chromium: the zoom\'s menu draws an act\'s keys one way, as the object\'s 
   assert.match(await zoomIn.innerText(), /⌘/u, 'the zoom row draws no key');
   assert.deepEqual(failures, []);
 });
+
 // The canvas's description names the keys for each person, and how to move around for the device:
 // a reader's names Tab and Enter, a finger's speaks of no scrolling and no Ctrl or ⌘.
 test('chromium: a reader\'s canvas description names the keys a reader has; a touch screen\'s names no mouse or Ctrl (§13 4.1.2)', async (t) => {
