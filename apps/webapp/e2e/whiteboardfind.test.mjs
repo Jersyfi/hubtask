@@ -278,6 +278,14 @@ test('chromium: an address naming an object opens the board on it, fitted and ch
   await other.page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
   await other.page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
   assert.equal(await other.page.getByRole('application').locator('g.chosen').count(), 0, 'a frame\'s address chose it');
+  // Fitted: the frame stands whole in the view, in the middle of its width, not the board's.
+  const fitted = await other.page.evaluate(() => {
+    const frame = [...document.querySelectorAll('svg[role=application] g.frame')][0].getBoundingClientRect();
+    const stage = document.querySelector('svg[role=application]').getBoundingClientRect();
+    return { inside: frame.left >= stage.left && frame.right <= stage.right && frame.top >= stage.top && frame.bottom <= stage.bottom, off: Math.abs(frame.left + frame.width / 2 - (stage.left + stage.width / 2)) };
+  });
+  assert.equal(fitted.inside, true, 'the named frame is not whole in view');
+  assert.ok(fitted.off <= 40, `the named frame is not fitted: its middle stands ${fitted.off} px from the view's`);
 });
 
 test('chromium 1280 px: where the dock leaves the view\'s corner no room for find, find is a row of the board\'s menu', async (t) => {
