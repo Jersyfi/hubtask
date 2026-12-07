@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { Element } from '@hubtask/whiteboard';
 
-import { chosenFrame, coveredAway, keepsSentence, keptOf } from './savetemplate.ts';
+import { chosenFrame, coveredAway, keepsOnlyCovered, keepsSentence, keptOf } from './savetemplate.ts';
 
 const frame = { id: 'f1', kind: 'FRAME', x: 0, y: 0, width: 400, height: 300, text: 'Retro' } as Element;
 const inside = { id: 'n1', kind: 'STICKY', x: 20, y: 20, width: 100, height: 100, text: 'Liked' } as Element;
@@ -45,4 +45,19 @@ test('the dialog claims everything only where nothing is left out, and nothing w
   assert.equal(keepsSentence(false, 3, 1), 'app.whiteboards.save_template_keeps_board_rest');
   assert.equal(keepsSentence(true, 3, 2), 'app.whiteboards.save_template_keeps_frame_rest');
   assert.equal(keepsSentence(false, 0, 1), undefined);
+});
+
+test('a frame whose only content is covered for the person keeps nothing but itself: nothing is claimed, and it is not saved', () => {
+  const theirs = { id: 'n4', kind: 'STICKY', x: 20, y: 20, width: 100, height: 100, text: 'Theirs', covered_by: 'bert' } as Element;
+  const covered = new Set(['n4']);
+  const all = [frame, theirs, outside];
+  const kept = keptOf(all, frame, covered);
+  assert.deepEqual(kept.map((e) => e.id), ['f1']);
+  const away = coveredAway(all, frame, covered);
+  assert.equal(keepsOnlyCovered(true, kept.length, away), true);
+  assert.equal(keepsSentence(true, kept.length, away), undefined, 'the dialog claims the rest of an empty frame comes along');
+  // The whole board still keeps the note outside the frame; an empty frame of the person's own is kept.
+  assert.equal(keepsOnlyCovered(false, keptOf(all, undefined, covered).length, coveredAway(all, undefined, covered)), false);
+  assert.equal(keepsOnlyCovered(true, 1, 0), false, 'an empty frame with nothing covered is the person\'s to keep');
+  assert.equal(keepsOnlyCovered(false, 0, 1), true);
 });

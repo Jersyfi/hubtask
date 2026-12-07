@@ -14,7 +14,7 @@
   import { messages, t } from '../../../i18n/i18n.svelte.ts';
   import { renderProblem, type RenderedProblem } from '../../../problem.ts';
   import BoardThumb from '../../BoardThumb.svelte';
-  import { chosenFrame, coveredAway, keepsSentence, keptOf } from '../../savetemplate.ts';
+  import { chosenFrame, coveredAway, keepsOnlyCovered, keepsSentence, keptOf } from '../../savetemplate.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
 
   const { store, title }: { store: BoardStore; title: string } = $props();
@@ -25,7 +25,7 @@
   // What private mode covers for this person stays out of the template, as the server leaves it out.
   const kept = $derived(keptOf(store.elements, what === 'frame' ? frame : undefined, store.covered));
   const away = $derived(coveredAway(store.elements, what === 'frame' ? frame : undefined, store.covered));
-  const onlyCovered = $derived(kept.length === 0 && away > 0);
+  const onlyCovered = $derived(keepsOnlyCovered(what === 'frame', kept.length, away));
   const keeps = $derived(keepsSentence(what === 'frame', kept.length, away));
   let name = $state(untrack(() => (frame ? frameName : title)));
   let description = $state('');

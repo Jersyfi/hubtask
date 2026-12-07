@@ -26,11 +26,19 @@ export function keptOf(elements: readonly Element[], frame: Element | undefined,
 }
 
 /**
+ * Whether only what is covered for the person would make the template: nothing kept, or of a frame
+ * only the frame itself, while covered notes are left out. Then nothing is saved until *Reveal*.
+ */
+export function keepsOnlyCovered(isFrame: boolean, kept: number, away: number): boolean {
+  return away > 0 && kept <= (isFrame ? 1 : 0);
+}
+
+/**
  * What the dialog says comes along: everything, everything else where covered notes are left out,
  * and no sentence where nothing is kept, which the button's reason says.
  */
 export function keepsSentence(isFrame: boolean, kept: number, away: number): string | undefined {
-  if (kept === 0) return undefined;
+  if (kept === 0 || keepsOnlyCovered(isFrame, kept, away)) return undefined;
   if (away > 0) return isFrame ? 'app.whiteboards.save_template_keeps_frame_rest' : 'app.whiteboards.save_template_keeps_board_rest';
   return isFrame ? 'app.whiteboards.save_template_keeps_frame' : 'app.whiteboards.save_template_keeps_board';
 }
