@@ -21,7 +21,7 @@ type Finder struct {
 }
 
 // Find narrows the candidates to the readable hubs: the boards found by their titles first, then
-// those found by their words alone. A board found by its words carries the passage round them,
+// those found by their words alone. A board found by its words alone carries the passage round them,
 // made for the hits shown alone (specification.md §10.4: a passage reads all of a board's words).
 func (f Finder) Find(ctx context.Context, actor appshared.ActorContext, q search.Question) (search.Found, error) {
 	if actor.RequireScope(boardsRead) != nil {
@@ -58,7 +58,7 @@ func (f Finder) Find(ctx context.Context, actor appshared.ActorContext, q search
 	})
 	// Both reads are bounded apart: there may be more only where one of them filled its batch.
 	found.More = len(named) >= search.Scan || len(worded) >= search.Scan
-	return found, f.passages(ctx, actor, q.Terms, worded, found.Hits)
+	return found, f.passages(ctx, actor, q.Terms, named, worded, found.Hits)
 }
 
 // searchable answers, of the hubs given, those the reader reads and whose whiteboards are on: a hub
@@ -79,11 +79,15 @@ func (s Studio) searchable(ctx context.Context, actor appshared.ActorContext, q 
 	return readable, nil
 }
 
-// passages gives each hit shown that was found by its words the passage round them.
-func (f Finder) passages(ctx context.Context, actor appshared.ActorContext, terms []string, worded []searchrepo.Row, hits []search.Hit) error {
+// passages gives each hit shown that was found by its words alone the passage round them. The
+// words' index holds the title too, so a board its title found would get a passage of other words.
+func (f Finder) passages(ctx context.Context, actor appshared.ActorContext, terms []string, named, worded []searchrepo.Row, hits []search.Hit) error {
 	byWords := make(map[shared.ID]bool, len(worded))
 	for _, row := range worded {
 		byWords[row.ID] = true
+	}
+	for _, row := range named {
+		delete(byWords, row.ID)
 	}
 	var boards []shared.ID
 	for _, hit := range hits {

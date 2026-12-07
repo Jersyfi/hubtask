@@ -66,7 +66,7 @@ func TestWhatIsOnABoardIsFoundInReadableHubsAlone(t *testing.T) {
 
 // UC-CNV-01 check 25: a board is found by its words with the passage that holds them, in the hubs
 // the reader reads alone; a board found by its title and its words is one hit, in its title's
-// place; a token without the scope finds none.
+// place, without a passage; a token without the scope finds none.
 func TestABoardIsFoundByItsWordsInReadableHubsAlone(t *testing.T) {
 	titled := st.Row("0193a0c0-0000-7000-8000-0000000000c1", st.HubA, "Retro review")
 	worded := st.Row("0193a0c0-0000-7000-8000-0000000000c2", st.HubA, "Sprint 24")
@@ -86,8 +86,8 @@ func TestABoardIsFoundByItsWordsInReadableHubsAlone(t *testing.T) {
 	if found.Count != 2 || len(found.Hits) != 2 || found.More {
 		t.Fatalf("found %+v, want the two boards of the readable hub", found)
 	}
-	if found.Hits[0].ID != titled.ID || found.Hits[0].Snippet != titledWords.Text {
-		t.Errorf("first hit %+v, want the board found by its title, with its words' passage", found.Hits[0])
+	if found.Hits[0].ID != titled.ID || found.Hits[0].Snippet != "" {
+		t.Errorf("first hit %+v, want the board found by its title, without a passage", found.Hits[0])
 	}
 	if found.Hits[1].ID != worded.ID || found.Hits[1].Snippet != worded.Text {
 		t.Errorf("second hit %+v, want the board found by its words, with the passage", found.Hits[1])
@@ -105,8 +105,15 @@ func TestABoardIsFoundByItsWordsInReadableHubsAlone(t *testing.T) {
 	if err != nil || one.Count != 2 || len(one.Hits) != 1 {
 		t.Fatalf("a page of one found %+v, %v", one, err)
 	}
-	if len(passed) != 1 || passed[0] != titled.ID {
-		t.Errorf("passages asked for %v, want the one hit shown", passed)
+	if len(passed) != 0 {
+		t.Errorf("passages asked for %v, want none: the one hit shown was found by its title", passed)
+	}
+	passed = nil
+	if _, err := finder.Find(t.Context(), st.Actor(boardsRead), search.Question{Terms: []string{"review"}, Size: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if len(passed) != 1 || passed[0] != worded.ID {
+		t.Errorf("passages asked for %v, want the board found by its words alone", passed)
 	}
 }
 
