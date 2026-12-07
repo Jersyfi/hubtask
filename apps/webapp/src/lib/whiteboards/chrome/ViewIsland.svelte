@@ -25,16 +25,20 @@
   /** A tablet: the corner keeps the frames and *Fit* (scene board). */
   const isTablet = $derived(!viewport.isCompact && viewport.isBelowExpanded);
   /**
-   * Whether the dock leaves the corner no room in its row, the air between them included - on a
-   * tablet, and on a narrow desktop where the corner with find meets the dock: measured
-   * across only, which raising the corner does not change.
+   * Whether the dock leaves the corner no room in its row, the air between them included: measured
+   * across only, which raising the corner does not change. On a tablet the corner then stands above
+   * the dock; on a desktop find leaves the corner for the board's menu, and comes back once the
+   * corner has room for its button.
    */
   $effect(() => {
     void store.view.width; void store.pane;
     const dock = store.parts.tools?.getBoundingClientRect();
     const island = store.parts.zoombar?.getBoundingClientRect();
     const air = tokenLength('--sp-100');
-    store.isCornerRaised = !viewport.isCompact && !!dock && !!island && island.width > 0 && dock.left < island.right + air && island.left < dock.right + air;
+    const button = isTablet || store.isFindInCorner ? 0 : tokenLength('--density-control-sm-min') + tokenLength('--sp-050');
+    const meets = !!dock && !!island && island.width > 0 && dock.left < island.right + air && island.left - button < dock.right + air;
+    store.isCornerRaised = isTablet && meets;
+    store.isFindInCorner = !isTablet && !meets;
   });
   /** On a phone the selection's bar takes the band above the dock while it stands; the corner gives way. */
   const givesWay = $derived(viewport.isCompact && store.isBarAsked && store.selected.length > 0);
@@ -80,7 +84,7 @@
   {/if}
   {#if !viewport.isCompact}
     <CanvasIsland corner="bottom-end" class="island zoombar" label={t('app.whiteboards.view_controls')} bind:element={store.parts.zoombar}>
-      {#if !isTablet}
+      {#if store.isFindInCorner}
         <Tooltip text={t(find.label)} keys={find.keys}>
           <IconButton size="sm" icon={find.icon} tone="subtle" aria-pressed={store.isFinding} aria-keyshortcuts={find.aria} label={t(find.label)} onclick={() => (store.isFinding ? store.closeFind() : find.run(store))} data-board-find-button />
         </Tooltip>

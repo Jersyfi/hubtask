@@ -253,3 +253,14 @@ test('chromium: an address naming an object opens the board on it, fitted and ch
   await other.page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
   assert.equal(await other.page.getByRole('application').locator('g.chosen').count(), 0, 'a frame\'s address chose it');
 });
+
+test('chromium 1280 px: where the dock leaves the view\'s corner no room for find, find is a row of the board\'s menu', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { width: 1280, height: 860 });
+  t.after(() => context.close());
+  assert.equal(await page.getByRole('group', { name: 'The view' }).getByRole('button', { name: 'Find on the board' }).count(), 0);
+  await page.getByRole('button', { name: 'More on this whiteboard' }).click();
+  await page.getByRole('menuitem', { name: 'Find on the board' }).click();
+  await field(page).waitFor();
+  assert.deepEqual(failures, []);
+});

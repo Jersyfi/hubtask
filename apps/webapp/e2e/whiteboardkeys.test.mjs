@@ -502,7 +502,7 @@ test('chromium: Help and shortcuts lists the board\'s keys by where they act, fr
   const section = dialog.getByRole('region', { name: 'On a whiteboard' }).or(dialog.locator('[data-help-board]'));
   await section.first().waitFor();
   const headings = await dialog.locator('[data-help-board] h4').allTextContents();
-  assert.deepEqual(headings, ['Tools', 'On the board', 'Chosen objects', 'A chosen table cell', 'While writing', 'In the frames pane', 'While presenting']);
+  assert.deepEqual(headings, ['Tools', 'On the board', 'Chosen objects', 'A chosen table cell', 'In the find field', 'While writing', 'In the frames pane', 'While presenting']);
   // Every key of today, in the order of the places they act; the keys of each row a key at a time.
   const rows = await dialog.locator('[data-help-board] .row').evaluateAll((all) => all.map((row) => [
     row.querySelector('dt').textContent.trim(), [...row.querySelectorAll('dd kbd')].map((key) => key.textContent.trim()).join(' '),
@@ -513,6 +513,7 @@ test('chromium: Help and shortcuts lists the board\'s keys by where they act, fr
     ['End a gesture, back to select', 'Esc'], ['From object to object', 'Tab Shift Tab'], ['Select all', '⌘ A Ctrl A'], ['Copy', '⌘ C Ctrl C'], ['Cut', '⌘ X Ctrl X'],
     ['Paste', '⌘ V Ctrl V'], ['Duplicate', '⌘ D Ctrl D'], ['Undo', '⌘ Z Ctrl Z'], ['Redo', '⌘ Shift Z Ctrl Shift Z ⌘ Y Ctrl Y'],
     ['Zoom in', '⌘ + Ctrl +'], ['Zoom out', '⌘ − Ctrl −'], ['Zoom to 100 %', '⌘ 0 Ctrl 0'], ['Fit the board', 'Shift 1'], ['Fit the chosen objects', 'Shift 2'],
+    ['Find on the board', '⌘ F Ctrl F'],
     ['With nothing chosen, move the board by 50 or 250 pixels', '←↑↓→ Shift ←↑↓→'],
     ['Edit the words, open a card or a file, a table\'s first cell', 'Enter'], ['Delete', 'Delete Backspace'], ['Move by 10', '←↑↓→'], ['Move by 50', 'Shift ←↑↓→'],
     ['Resize by 10', 'Alt ←↑↓→'], ['Resize by 50', 'Alt Shift ←↑↓→'], ['Lock or unlock', '⌘ Shift L Ctrl Shift L'], ['The object\'s menu', 'Shift F10 Menu'],
@@ -522,6 +523,7 @@ test('chromium: Help and shortcuts lists the board\'s keys by where they act, fr
     ['The next cell', '←↑↓→'], ['A range of cells', 'Shift ←↑↓→'], ['The next or the previous cell, from its field too; in the last, a new row', 'Tab Shift Tab'],
     ['Edit the cell; typing does too', 'Enter'], ['Empty the chosen cells', 'Delete Backspace'], ['Back to the table', 'Esc'],
     ['The cell\'s column narrower or wider, by 8 or with Shift by 40', 'Alt ← Alt → Alt Shift ← Alt Shift →'],
+    ['Next hit', 'Enter'], ['Previous hit', 'Shift Enter'], ['Close', 'Esc'],
     ['New line', 'Enter'], ['Done, the object stays chosen', 'Esc'], ['Bold', '⌘ B Ctrl B'], ['Italic', '⌘ I Ctrl I'], ['Strike through', '⌘ Shift S Ctrl Shift S'],
     ['Bulleted list', '⌘ Shift 8 Ctrl Shift 8'], ['Numbered list', '⌘ Shift 7 Ctrl Shift 7'], ['Link', '⌘ K Ctrl K'], ['Done, and a connected child, in a note or a shape', 'Tab'], ['Done, and a connected sibling, in a note or a shape', '⌘ Enter Ctrl Enter'],
     ['Frame up', 'Alt ↑'], ['Frame down', 'Alt ↓'],

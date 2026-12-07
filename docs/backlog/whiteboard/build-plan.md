@@ -310,6 +310,7 @@ Seen in stage I's sixth build and left for the coherence stage:
 - The search over boards - their titles, files, comments and now words - does not leave out a hub
   whose whiteboard module is off, which every board's door refuses with `module.off`; the posts'
   finder asks `search.Question.On` for it (`FoundPosts.go`).
+- At 1280 with the sidebar, the view's corner lies 12 px over the dock's end (corner from 1,027, dock to 1,040, measured in `whiteboardfind`), find's button aside; older than find.
 - A search page of 25 boards found by their words answers in 231 ms over 2,000 boards of 1,000
   notes (`TestTheWordsSearchAnswersInTime`, logged and not bound): each passage reads all of a
   board's words; a page of five answers in 51 ms.
@@ -513,7 +514,7 @@ overrule each; a worker does not add one without a reason a rule gives.
 | `admin` | Each template's row carries *Rename* beside *Remove* | The scene draws no place for a rename, which UC-CNV-12's story and check 3 name; this page is where the workspace's templates are managed (§10) |
 | `home` | *Import…* and *New whiteboard* stand in the head on *For you* only; the scene draws them on *Templates* too | The home's head draws its acts on its first tab only (`ProductHomeView.svelte`, `primary`), as before this stage |
 | `admin` | The page's head has no product tile beside its title, and the section repeats the title "Whiteboards" as its heading | `SettingsLayout`'s head has no place for a tile, and `SettingsSection` needs a title; every settings page of one section repeats it (`ModulesView.svelte`); neither component was changed |
-| `find`, `board` | At 820 find is a row of the board's menu, not a button of the view's corner; on a desktop narrower than about 1,300 px the corner with find stands above the dock's row, as a tablet's does where the dock leaves it no room | The scene `board` keeps a tablet's corner, the frames and *Fit*, in the dock's row; with find beside them it no longer fits there (157 px beside a dock ending at 660 of 820), and on a narrow desktop the wider corner covered *Insert* (`whiteboardwork`) |
+| `find`, `board` | At 820, and on a desktop where the dock leaves the view's corner no room for one more button (1280 with the sidebar), find is a row of the board's menu, not a button of the corner | The scene `board` keeps a tablet's corner, the frames and *Fit*, in the dock's row; with find beside them it no longer fits there (157 px beside a dock ending at 660 of 820), and at 1280 the wider corner lay over the dock's *Insert* (`whiteboardwork`); raising it broke W-1's corner (`whiteboardscreen`) |
 | `find` | Each object with a hit has a thin line round it, and the hit shown a ring round its object or its cell, both in the label colour amber; the scene marks the found words inside the objects and rings the hit in the warning status colour | Marking a word inside a note needs the place of each word in the drawn lines, which the renderers do not answer; built with what exists, the ring and the count say where the hit is. A status colour without its surface is refused by the design system's lint (`lint-status.js`, `design-system.md` §6 rule 3); amber is the label colour nearest the scene's ring |
 
 ## 9. Use-case wordings corrected during the build

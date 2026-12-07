@@ -63,7 +63,7 @@
    * corner, find on the board, the zoom, *Fit* and the map. The palette has them already, as the board's commands.
    */
   const viewRows = $derived.by<MenuItem[]>(() => {
-    if (!viewport.isBelowExpanded) return [];
+    if (!viewport.isBelowExpanded) return store.isFindInCorner ? [] : [{ id: 'view.find', label: t(command('view.find').label), icon: command('view.find').icon, shortcut: { drawn: command('view.find').keys, aria: command('view.find').aria ?? '' }, hasSeparatorBefore: true }];
     const ids = viewport.isCompact ? ['view.find', 'view.zoom_in', 'view.zoom_out', 'view.zoom_reset', 'view.fit', 'view.map'] : ['view.find', 'view.zoom_in', 'view.zoom_out', 'view.zoom_reset', 'view.map'];
     const rows: MenuItem[] = ids.map((id, i) => {
       const it = command(id);

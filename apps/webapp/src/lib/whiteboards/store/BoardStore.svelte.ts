@@ -307,8 +307,10 @@ export class BoardStore {
   filesOver = $state.raw<{ pictures: number; pdfs: number; files: number } | undefined>(undefined);
   isFileHintShown = $state(false);
   firstPages = $state<Record<string, FirstPage>>({});
-  /** On a tablet or a narrow desktop the view's corner stands above the dock's row where the dock leaves it no room beside it. */
+  /** On a tablet the view's corner stands above the dock's row where the dock leaves it no room beside it. */
   isCornerRaised = $state(false);
+  /** Find's button stands in the view's corner where the dock leaves it room; else find is a row of the board's menu. */
+  isFindInCorner = $state(true);
   /** The top islands and the session bar as drawn: the bar stands level with the islands where it fits (W-5). */
   islands = $state<{ title: HTMLElement | null; people: HTMLElement | null; titleWidth: number; peopleWidth: number; sessionWidth: number }>({
     title: null, people: null, titleWidth: 0, peopleWidth: 0, sessionWidth: 0,
