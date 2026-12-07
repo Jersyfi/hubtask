@@ -3039,8 +3039,15 @@ now waits for the names it draws, the cards' people and the notes' makers, besid
 bytes (`accounts.named`, answered once each name is known, refused or given up). Test:
 `whiteboardexport`, "a picture made before the names of the people on its cards are read waits for
 them …", which holds the names' read until the export is under way (failed 3 of 3 on the build
-before, passed 3 of 3 after). Open: offline, or while the server refuses the reads, the picture
-waits until the names are given up after their five tries, then draws without them.
+before, passed 3 of 3 after). Offline the picture does not wait: where the app knows the device is
+offline (`live.state`), it is drawn at once with the names already known, and a wait under way ends
+when the device goes offline (`export/names.ts`). Tests: `names.test.ts`, and `whiteboardexport`,
+"a picture made offline does not wait for names that cannot come …", gone offline before the export
+and during its wait, the names' read never answered. Open: a server that does not answer holds the
+picture until each of the five reads has run out its 10 s and the waits of 1, 2, 4 and 8 s between
+them have passed, about 65 s; a refusal that names a long `Retry-After` is waited out as named, with
+no cap (`accountbatch.ts`). The engine's own sense of the server unreachable is not offered to the
+app, so neither ends the wait.
 
 ## D-36 A web address pasted alone becomes a sticky note
 

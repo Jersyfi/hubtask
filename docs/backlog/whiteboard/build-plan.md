@@ -259,6 +259,10 @@ Seen in J4's second screen review and left for the coherence stage:
 - A mouse long press of 900 ms opens no menu on desktop (not compared with before).
 - A rename is refused as changed meanwhile while another writer saves the board: a saved scene
   counts the board's version up, and the screen learns only its own saves' versions.
+- The section sidebar (`AreaNav.svelte`, `levelKey={label}`) still takes the focus to its back
+  button when the section changes from outside the sidebar; the rule "move the focus only when it
+  was in the navigation" belongs in the design system's `NavLevel`, a follow-up the owner decides.
+- *Copy as picture* shows no busy sign while it waits for the picture's names and bytes.
 
 ## 5. A family's checkpoint
 
