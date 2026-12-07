@@ -589,7 +589,17 @@ person who was only mentioned. Both now ask for the named people too, in the sam
 `whiteboards.test.ts`; `whiteboardcards`, "a person named only as @ in another's comment reads, in
 the pane, …" and `whiteboardwork`, "the home words a comment's mentions stored as @ alone …", each
 for an account read that answers (the name) and one that fails (the unnamed word); all four failed
-on the build before.
+on the build before. The client then read a person's address as any 36 hex digits and hyphens,
+where the server takes only the UUID's 8-4-4-4-12 shape: a body such as `[@x](hubtask:person/`
+followed by 36 hyphens, which the server stores as text, put that address into the batch, the
+server refused the whole list, and every name of the pane and the home read as the unnamed word
+for the session. The client's pattern (`MENTION` in `whiteboards.ts`, the only client pattern of a
+person's address) now takes the server's shape, so such an address stays text. A taken-back
+comment needs nothing: the server answers its body empty. Tests: `whiteboards.test.ts`
+(`commentParts` keeps it as text, `peopleNamed` leaves it out; both failed before) and
+`whiteboardcards`, "a comment whose person address is malformed reads as its words …", whose batch
+read answers as the contract has it and refuses a list holding a non-UUID with 400 (failed on the
+build before: no name showed).
 
 ## D-10 Design-system components changed inside this concept
 
@@ -3447,8 +3457,12 @@ menu - hold no act that changes the board. `openAddress` opens only an http or h
 that comes up under the finger, and lifting the finger clicked what stood there: a writer's row ran
 ("Add to the selection" opened its dialog), a reader's sheet closed on its scrim. The writer's case
 is older than J4, which changed only the reader's menu in this path. The stage now swallows the
-click of the release that follows a long press which opened the menu, until the next press or key
-begins, so a release that sends no click costs no later tap. And a web link's drawn arrow was a link
+click of the release that follows a long press which opened the menu: that one click, or the next
+press or key, ends the swallowing, so a release that sends no click costs no later tap, and a click
+that comes without a press (assistive technology's activation, a script's `click()`) acts. The
+first version ended it only at a press or key; `whiteboardtouch` now also clicks a row of the
+sheet with `click()` after a second long press and finds the address leave the board (failed on the build
+before for the writer and the reader). And a web link's drawn arrow was a link
 to any address; it is a link now only where `isOpenable` holds, otherwise the plain arrow, as the
 embed draws it. Tests: `whiteboardtouch`, "lifting the finger of a long press leaves the sheet it
 opened open …" for a writer and a reader at 390 × 844 with Chromium's touch events (both failed 3
