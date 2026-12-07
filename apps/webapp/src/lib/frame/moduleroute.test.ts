@@ -13,7 +13,7 @@ test('a module page whose module is off says so before it reads anything', () =>
   assert.equal(offModuleOf('workflows', []), 'WORKFLOWS');
   assert.equal(offModuleOf('service-desk', undefined), undefined, 'a manifest not read yet withholds nothing');
   assert.equal(offModuleOf('webhooks', []), undefined, 'a page of no module');
-  // A board's address says so as the whiteboards' home does, never by a refused read (G-09).
+  // A board's address says so as the whiteboards' home does, never by a refused read.
   assert.equal(offModuleOf('whiteboard', ['KNOWLEDGE']), 'WHITEBOARD');
   assert.equal(offModuleOf('whiteboard', ['WHITEBOARD']), undefined);
   assert.equal(isProductHome('whiteboard'), true);

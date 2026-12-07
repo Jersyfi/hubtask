@@ -148,7 +148,7 @@ test('chromium: a template used on a new board before its live document arrives 
   assert.deepEqual(failures, []);
 });
 
-test('chromium: an address that asks for a new board opens its sheet on the first visit; the product tour waits until it closes (F-12, C §12.1)', async (t) => {
+test('chromium: an address that asks for a new board opens its sheet on the first visit; the product tour waits until it closes (C §12.1)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures, made } = await as(browser, { path: '/whiteboards?new=1', seen: ACCOUNT.products_seen.filter((each) => each !== 'WHITEBOARD') });
   t.after(() => context.close());
@@ -431,7 +431,7 @@ test('chromium: the home\'s Import… makes an empty board and asks for its file
   assert.deepEqual(failures, []);
 });
 
-test('chromium: with the module off in the workspace a board\'s address says so calmly, as the whiteboards\' home does, without a refused read (G-09)', async (t) => {
+test('chromium: with the module off in the workspace a board\'s address says so calmly, as the whiteboards\' home does, without a refused read (C §12.2)', async (t) => {
   const browser = await sharedChromium(t);
   for (const path of [`/whiteboards/${MADE}`, '/whiteboards']) {
     const { page, context, failures } = await as(browser, { path, modulesOn: OFF });

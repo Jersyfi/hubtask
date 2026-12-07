@@ -925,7 +925,7 @@ test('chromium: Present shows the frames without the chrome, stepped by its keys
   assert.equal(await presenter.getByRole('dialog').count(), 0, 'a dialog stands after the presentation');
   // The board is where it was before presenting, at its zoom.
   await presenter.waitForFunction((before) => document.querySelector('[role=application]')?.getAttribute('viewBox') === before, viewBefore, { timeout: 5_000 });
-  // The focus is back on Present, where presenting was started (G-03), not on the page's body.
+  // The focus is back on Present, where presenting was started (§10.3), not on the page's body.
   await presenter.waitForFunction(() => document.activeElement?.closest('[data-board-present]') !== null, null, { timeout: 5_000 });
   await watcher.getByRole('application').locator('[data-board-trail]').waitFor({ state: 'detached', timeout: 5_000 });
   for (const { failures } of people) assert.deepEqual(failures, []);
@@ -1469,7 +1469,7 @@ test('chromium: a version brought back that names a covered note says to the res
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: at 390 the lasting warning of words offered back stands clear of the History sheet\'s rows and of the islands (G-02)', async (t) => {
+test('chromium: at 390 the lasting warning of words offered back stands clear of the History sheet\'s rows and of the islands (D-28)', async (t) => {
   const browser = await sharedChromium(t);
   const older = ELEMENTS.filter((e) => e.id !== 's1');
   const version = (seq, elements, name = null) => ({ seq, title: 'Retro', author_id: ACCOUNT.id, name, element_count: elements.length, created_at: `2026-11-2${seq}T16:05:00Z`, elements });

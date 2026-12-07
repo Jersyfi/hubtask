@@ -41,7 +41,7 @@ test('the first visit is marked on a product home not yet seen, after the starte
   assert.equal(homeModuleOf('agents-home', PRODUCTS), 'AGENTS');
   assert.equal(homeModuleOf('agents-home', PRODUCTS, { tab: 'runs' }), undefined);
   assert.equal(homeModuleOf('whiteboards-home', PRODUCTS, {}), 'WHITEBOARD');
-  // An address that asks for an act is no first visit either: the tour would take its place (F-12).
+  // An address that asks for an act is no first visit either: the tour would take its place.
   assert.deepEqual([asksAnAct({ new: '1' }), asksAnAct({ start: 'kanban' }), asksAnAct({ tab: 'runs' }), asksAnAct({})], [true, true, false, false]);
   assert.equal(homeModuleOf('home', PRODUCTS), undefined);
   assert.equal(marksFirstVisit('SERVICE_DESK', { products_seen: [] }, free), true);

@@ -376,7 +376,7 @@ test('chromium: a file up while another of its drop is still on its way stands a
   assert.deepEqual(failures, []);
 });
 
-test('chromium: Escape on a PDF\'s small menu puts nothing and says that the PDF was not put (G-06, W-8)', async (t) => {
+test('chromium: Escape on a PDF\'s small menu puts nothing and says that the PDF was not put (§8.4, W-8)', async (t) => {
   const { page, context, failures, canvas, media: store } = await open(await sharedChromium(t));
   t.after(() => context.close());
   await canvas.focus();

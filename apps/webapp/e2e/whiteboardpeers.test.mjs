@@ -117,7 +117,7 @@ test('chromium: a reader sees who is there, follows them, and stops when they mo
   const follow = page.getByRole('button', { name: 'Follow', exact: true });
   await page.locator('[data-board-people]').getByText('Here now · 2').waitFor();
   await follow.click();
-  // A toggle keeps its name: pressed, it is still Follow (N-19).
+  // A toggle keeps its name: pressed, it is still Follow.
   await page.getByRole('button', { name: 'Follow', exact: true, pressed: true }).waitFor();
   await page.locator('[data-board-following]').getByText('You follow Ada').waitFor();
   assert.notEqual(await page.locator('.stage').evaluate((stage) => getComputedStyle(stage).boxShadow), 'none', 'following draws no frame');

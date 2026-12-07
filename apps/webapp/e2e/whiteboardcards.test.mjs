@@ -183,7 +183,7 @@ test('chromium: a page\'s card shows its title and a board\'s its title and how 
   assert.deepEqual(failures, []);
 });
 
-test('chromium: a card\'s open mark opens in a new tab with Ctrl or ⌘, and a web link\'s ↗ opens on a plain click as a card\'s mark does (N-37, N-43)', async (t) => {
+test('chromium: a card\'s open mark opens in a new tab with Ctrl or ⌘, and a web link\'s ↗ opens on a plain click as a card\'s mark does (§8.7, D-37)', async (t) => {
   const browser = await sharedChromium(t);
   const elements = [...CARDS, { id: 'l1', kind: 'LINK', x: 0, y: 200, width: 260, height: 64, url: 'https://example.org/plan' }];
   const { page, context, failures, canvas } = await open(browser, { elements });
@@ -1423,7 +1423,7 @@ test('chromium: a version brought back that the whiteboard already shows says so
   // Version 2, the newest, holds the whiteboard as it stands.
   await page.locator('[data-board-side]').getByRole('button', { name: 'More for this version' }).first().click();
   await page.getByRole('menuitem', { name: 'Bring back' }).click();
-  // Nothing would change, so nothing is asked (N-09).
+  // Nothing would change, so nothing is asked.
   const said = page.locator('.toast').filter({ hasText: 'already shows the version of' });
   await said.waitFor({ timeout: 5_000 });
   assert.match(await said.textContent(), /Nothing changed\./u);
@@ -1465,7 +1465,7 @@ test('chromium: Ctrl+Z and redo on the board while a version is looked at say wh
 const FRAMED = [...NOW, { id: 'f1', kind: 'FRAME', x: -40, y: -60, width: 500, height: 260, text: 'Sprint' }];
 const looked = (page) => page.getByRole('status').filter({ hasText: 'read only. Nothing here changes the whiteboard.' });
 
-test('chromium: Bring back on the version the board already shows asks nothing and says that nothing changed (N-09, UC-CNV-06)', async (t) => {
+test('chromium: Bring back on the version the board already shows asks nothing and says that nothing changed (UC-CNV-06)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures, canvas } = await open(browser, { elements: NOW, versions: VERSIONS.map((each) => ({ ...each })) });
   t.after(() => context.close());

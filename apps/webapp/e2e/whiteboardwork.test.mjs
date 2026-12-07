@@ -855,7 +855,7 @@ for (const width of [1280, 390]) {
     await page.getByText('“Retro” is in the trash.').first().waitFor({ timeout: 10_000 });
     await page.waitForURL(`**/hubs/${HUB.id}/contents?kind=whiteboards`, { timeout: 10_000 });
     await page.getByRole('heading', { name: 'All contents' }).first().waitFor({ timeout: 10_000 });
-    // The message is drawn, not only said, and stands on Contents as a page's does (F-08).
+    // The message is drawn, not only said, and stands on Contents as a page's does.
     await page.locator('.toast', { hasText: '“Retro” is in the trash.' }).waitFor({ timeout: 5_000 });
     assert.equal(await page.getByText('The whiteboard was not found.').count(), 0, 'the board that went was shown as not found');
     assert.ok(!passed.slice(1).includes(`/whiteboards/${BOARD_ID}`), `the board was opened again: ${passed.join(' → ')}`);
