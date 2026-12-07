@@ -9,6 +9,7 @@
   import { BarSeam, CanvasIsland, Icon, IconButton, Menu, Tooltip, VisuallyHidden, type MenuItem } from '@hubtask/design-system/components';
   import type { IconName } from '@hubtask/design-system/icons';
 
+  import { holdsHere } from '../../data/capability.svelte.ts';
   import { live } from '../../data/live.svelte.ts';
   import { help } from '../../frame/help.svelte.ts';
   import { isLiveUnreachable } from '../../data/liveunreachable.ts';
@@ -73,6 +74,8 @@
 
   const menuItems = $derived<MenuItem[]>([
     ...(writable ? [{ id: 'template', label: t('app.whiteboards.template_put_menu'), icon: 'layout-template' as const }] : []),
+    // Only whoever may shape the workspace keeps a template (P-05): absent for everyone else.
+    ...(holdsHere('STRUCTURE') === true ? [{ id: 'save-template', label: t('app.whiteboards.save_template_menu'), icon: 'copy' as const }] : []),
     { id: 'frames', label: t('app.whiteboards.frames'), icon: 'frame' },
     { id: 'links', label: t('app.whiteboards.backlinks'), icon: 'link' },
     // No export on a phone (§7 Whiteboard).
@@ -101,6 +104,7 @@
 
   function menuChose(id: string) {
     if (id === 'template') store.isTemplating = true;
+    else if (id === 'save-template') store.isSavingTemplate = true;
     else if (id === 'grid') store.isGridOn = !store.isGridOn;
     else if (id === 'mode:list' || id === 'mode:surface') store.mode = id === 'mode:list' ? 'list' : 'surface';
     else if (id.startsWith('view.')) command(id).run(store);

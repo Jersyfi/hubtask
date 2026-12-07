@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// What *Save as template* keeps (`specification.md` §7.1): the whole board, or one frame where
+// exactly one frame is chosen. The server cuts the frame with `Scene.Within`; `withinFrame` agrees.
+
+import { withinFrame, type Element } from '@hubtask/whiteboard';
+
+/** The one frame chosen, where the choice is exactly one frame. */
+export function chosenFrame(elements: readonly Element[], selected: readonly string[]): Element | undefined {
+  if (selected.length !== 1) return undefined;
+  const one = elements.find((each) => each.id === selected[0]);
+  return one?.kind === 'FRAME' ? one : undefined;
+}
+
+/** The objects the template keeps: the board's, or the frame's with what lies wholly in it. */
+export function keptOf(elements: readonly Element[], frame: Element | undefined): readonly Element[] {
+  return frame ? withinFrame(elements, frame) : elements;
+}

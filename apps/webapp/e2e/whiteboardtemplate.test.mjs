@@ -5,7 +5,10 @@
 // choice filled the shared board with stacked copies for everyone drawing. In the gallery of
 // *Put a template on the whiteboard…* (user-experience.md §7.2) choosing cards puts nothing; the
 // dialog's own button puts the one chosen, once. The gallery offers the workspace's templates
-// first, then the fifteen shipped (UC-CNV-12 check 2).
+// first, then the fifteen shipped (UC-CNV-12 check 2). Whoever may shape the workspace keeps the
+// board or its chosen frame as a template from the board's menu, and every gallery offers it at once
+// (UC-CNV-12 check 1); each refusal is said in words and the dialog stays; a writer and a reader are
+// offered no *Save as template* (UC-CNV-12 check 3).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +18,7 @@ import { join, dirname } from 'node:path';
 import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
-import { ACCOUNT, HUB, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, HUB, MANIFEST, PERMISSIONS, signedIn, stub } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -117,4 +120,156 @@ test('chromium: Insert › Template offers the workspace\'s templates first, the
   await canvas.locator('g.object').first().waitFor({ timeout: 5_000 });
   assert.equal(read.length, drawn + 1, 'the template was not read once to be put');
   assert.equal(await canvas.locator('g.object').count(), 1, 'not the template\'s one note');
+});
+
+const FRAMED = [
+  { id: 'f1', kind: 'FRAME', x: 0, y: 0, width: 400, height: 300, text: 'Retro' },
+  { id: 'n1', kind: 'STICKY', x: 40, y: 60, width: 160, height: 120, text: 'Liked', color_token: 'green' },
+  { id: 'n2', kind: 'STICKY', x: 600, y: 60, width: 160, height: 120, text: 'Elsewhere', color_token: 'amber' },
+];
+const templateOf = (id, name, description = '') => ({ id, name, description, element_count: 2, created_by: ACCOUNT.id, created_at: '2026-12-01T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-12-01T09:00:00Z', version: 1 });
+
+/** A drawn board, the workspace's templates as `own` holds them, and each POST answered by `answer`. */
+async function framedBoard(browser, { permissions = MANIFEST.workspace_permissions, writable = true, answer } = {}) {
+  const { page, context, failures } = await signedIn(browser, 1440, 900);
+  await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
+    ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
+  });
+  const own = [];
+  const posted = [];
+  let listed = 0;
+  await context.unroute('**/api/v1/**');
+  await context.route('**/api/v1/**', (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, workspace_permissions: permissions } });
+    if (path.endsWith(`/whiteboards/${BOARD_ID}`) && request.method() === 'PATCH') return route.fulfill({ json: { ...BOARD, title: 'Sprint 24', elements: FRAMED, element_count: 3, writable, version: 2 } });
+    if (path.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: { ...BOARD, title: 'Sprint 24', elements: FRAMED, element_count: 3, writable } });
+    if (path.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+    if (path.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [] } });
+    if (path.endsWith('/whiteboard-templates') && request.method() === 'POST') {
+      const body = request.postDataJSON();
+      posted.push(body);
+      return answer(route, body, own);
+    }
+    if (path.endsWith('/whiteboard-templates')) { listed += 1; return route.fulfill({ json: { data: own, page: { next_cursor: null, has_more: false, total: own.length } } }); }
+    const one = own.find((each) => path.endsWith(`/whiteboard-templates/${each.id}`));
+    if (one) return route.fulfill({ json: { ...one, scene_version: 2, elements: FRAMED.slice(0, 2) } });
+    return stub(route);
+  });
+  await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
+  const canvas = page.getByRole('application');
+  await canvas.locator('g.frame').first().waitFor({ timeout: 20_000 });
+  await page.waitForFunction((word) => document.querySelector('[data-board-status]')?.textContent.includes(word), writable ? 'Saved' : 'Read only', { timeout: 10_000 });
+  return { page, context, failures, canvas, own, posted, listed: () => listed };
+}
+
+/** Clicks a board point: the frame is chosen by its name above its top-left corner. */
+async function clickBoard(page, x, y) {
+  const at = await page.getByRole('application').evaluate((svg, [bx, by]) => {
+    const [vx, vy, vw] = svg.getAttribute('viewBox').split(/\s+/u).map(Number);
+    const rect = svg.getBoundingClientRect();
+    const zoom = rect.width / vw;
+    return { x: rect.x + (bx - vx) * zoom, y: rect.y + (by - vy) * zoom };
+  }, [x, y]);
+  await page.mouse.click(at.x, at.y);
+}
+
+const kept = (route, body, own) => {
+  const made = templateOf('01a0e2e0-0000-7000-8000-00000000b0e1', body.name, body.description);
+  own.push(made);
+  return route.fulfill({ status: 201, json: { ...made, scene_version: 2, elements: FRAMED.slice(0, 2) } });
+};
+
+test('chromium: the board\'s menu keeps the chosen frame as a template under a name, and the gallery offers it at once (UC-CNV-12 check 1)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas, posted, listed } = await framedBoard(browser, { answer: kept });
+  t.after(() => context.close());
+  await clickBoard(page, 10, -10);
+  await canvas.locator('g.frame.chosen').waitFor({ timeout: 5_000 });
+
+  await page.getByRole('button', { name: 'More on this whiteboard' }).click();
+  await page.getByRole('menuitem', { name: 'Save as template…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Save as template' });
+  await dialog.waitFor({ timeout: 5_000 });
+  assert.equal(await dialog.getByRole('radio', { name: 'Frame “Retro”' }).isChecked(), true, 'the chosen frame is not what is kept');
+  const name = dialog.getByRole('textbox', { name: 'Name' });
+  assert.equal(await name.inputValue(), 'Retro', 'the name is not the frame\'s');
+  await dialog.getByRole('radio', { name: 'Whole whiteboard' }).click();
+  assert.equal(await name.inputValue(), 'Sprint 24', 'the whole board is not offered under its own name');
+  await dialog.getByRole('radio', { name: 'Frame “Retro”' }).click();
+  await name.fill('Sprint retro');
+  await dialog.getByRole('textbox', { name: 'Description' }).fill('Our way with a check-in');
+  const before = listed();
+  await dialog.getByRole('button', { name: 'Save template' }).click();
+  await page.getByText('Saved as the template “Sprint retro”.', { exact: false }).first().waitFor({ timeout: 5_000 });
+
+  assert.deepEqual(posted, [{ name: 'Sprint retro', description: 'Our way with a check-in', whiteboard_id: BOARD_ID, frame: 'f1' }]);
+  assert.equal(await dialog.count(), 0, 'the dialog stays open after keeping');
+  await page.locator('[data-board-insert]').click();
+  await page.getByRole('menuitem', { name: 'Template' }).click();
+  const gallery = page.getByRole('dialog', { name: 'Put a template on the whiteboard…' });
+  await gallery.getByRole('radio', { name: /^Sprint retro/ }).waitFor({ timeout: 5_000 });
+  assert.ok(listed() > before, 'the list was not read again after keeping');
+  assert.match(await gallery.getByRole('radio').first().ariaSnapshot(), /Sprint retro/u, 'the new template is not offered first');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: each refusal of Save as template is said in words, and the dialog stays as it was to try again', async (t) => {
+  const browser = await sharedChromium(t);
+  const problem = (status, code, detail, params, fieldErrors) => ({ status, contentType: 'application/problem+json', json: { status, code, ...(detail ? { detail_code: detail } : {}), ...(params ? { params } : {}), ...(fieldErrors ? { field_errors: fieldErrors } : {}) } });
+  const refusals = [
+    [problem(409, 'conflict', 'whiteboards.template_name_taken'), 'A whiteboard template of this name exists already.'],
+    [problem(409, 'conflict', 'whiteboards.templates_full', { maximum: '200' }), 'A workspace keeps at most 200 whiteboard templates.'],
+    [problem(422, 'validation_failed', 'whiteboards.template_empty', undefined, [{ path: '/elements', code: 'whiteboards.template_empty' }]), 'A template needs at least one object.'],
+    [problem(422, 'validation_failed', 'whiteboards.too_many_elements', { maximum: '5000' }), 'at most 5000 objects'],
+    [problem(422, 'validation_failed', 'whiteboards.template_description_malformed', undefined, [{ path: '/description', code: 'whiteboards.template_description_malformed' }]), 'The description holds characters that cannot be stored.'],
+    [problem(404, 'not_found', 'whiteboards.media_not_found'), 'There is no such file you may place'],
+    [problem(422, 'validation_failed', 'whiteboards.scene_too_large', { maximum: '4194304', size: '5000000' }), 'objects may take at most 4'],
+    [problem(404, 'not_found', 'whiteboards.not_found'), 'The whiteboard was not found.'],
+    [problem(403, 'forbidden'), 'You do not have permission for this action.'],
+    ['offline', 'Hubtask cannot reach the server.'],
+  ];
+  let at = 0;
+  const answer = (route, body, own) => {
+    const next = refusals[at++];
+    if (!next) return kept(route, body, own);
+    return next[0] === 'offline' ? route.abort('internetdisconnected') : route.fulfill(next[0]);
+  };
+  const { page, context, posted } = await framedBoard(browser, { answer });
+  t.after(() => context.close());
+  await page.getByRole('button', { name: 'More on this whiteboard' }).click();
+  await page.getByRole('menuitem', { name: 'Save as template…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Save as template' });
+  await dialog.waitFor({ timeout: 5_000 });
+  assert.equal(await dialog.getByRole('radio').count(), 0, 'no frame is chosen, yet a choice of what is offered');
+  const name = dialog.getByRole('textbox', { name: 'Name' });
+  await name.fill('Release planning');
+  for (const [, words] of refusals) {
+    await dialog.getByRole('button', { name: 'Save template' }).click();
+    await dialog.getByText(words, { exact: false }).first().waitFor({ timeout: 5_000 });
+    assert.equal(await name.inputValue(), 'Release planning', `after “${words}” the name is gone`);
+    assert.equal(await dialog.getByRole('button', { name: 'Save template' }).isEnabled(), true, `after “${words}” the dialog cannot be used again`);
+  }
+  await dialog.getByRole('button', { name: 'Save template' }).click();
+  await page.getByText('Saved as the template “Release planning”.', { exact: false }).first().waitFor({ timeout: 5_000 });
+  assert.equal(posted.length, refusals.length + 1, 'not one request a press');
+  assert.deepEqual(posted.at(-1), { name: 'Release planning', description: '', whiteboard_id: BOARD_ID });
+});
+
+test('chromium: a writer and a reader of the board are offered no Save as template (UC-CNV-12 check 3)', async (t) => {
+  const browser = await sharedChromium(t);
+  for (const [who, permissions, writable] of [['writer', PERMISSIONS.MEMBER, true], ['reader', PERMISSIONS.VIEWER, false]]) {
+    const { page, context } = await framedBoard(browser, { permissions, writable, answer: kept });
+    await page.getByRole('button', { name: 'More on this whiteboard' }).click();
+    await page.getByRole('menu').waitFor({ timeout: 5_000 });
+    assert.equal(await page.getByRole('menuitem', { name: 'Save as template…' }).count(), 0, `a ${who} is offered Save as template`);
+    assert.ok(await page.getByRole('menuitem').count() > 0);
+    await context.close();
+  }
+  // The same board for the owner offers it: the walk tells the two apart.
+  const { page, context } = await framedBoard(browser, { answer: kept });
+  t.after(() => context.close());
+  await page.getByRole('button', { name: 'More on this whiteboard' }).click();
+  await page.getByRole('menuitem', { name: 'Save as template…' }).waitFor({ timeout: 5_000 });
 });

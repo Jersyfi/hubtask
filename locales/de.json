@@ -17473,5 +17473,19 @@
   "app.whiteboards.import_report_data_left_out": "{count, plural, one {# eigene Attribute oder Schlagworte eines Objekts.} other {# eigene Attribute oder Schlagworte von Objekten.}}",
   "app.whiteboards.import_report_pdf_pages_left_out": "{count, plural, one {# PDF kommt als seine Karte; seine Seiten legt das Whiteboard selbst ab.} other {# PDFs kommen als ihre Karten; ihre Seiten legt das Whiteboard selbst ab.}}",
   "app.whiteboards.convert_file_too_large": "Eine Datei zum Importieren darf höchstens {maximum} groß sein.",
-  "app.whiteboards.convert_too_large": "Diese Datei oder ein Teil davon ergibt entpackt mehr als {maximum}; sie wird nicht gelesen."
+  "app.whiteboards.convert_too_large": "Diese Datei oder ein Teil davon ergibt entpackt mehr als {maximum}; sie wird nicht gelesen.",
+  "app.whiteboards.save_template_menu": "Als Vorlage speichern …",
+  "app.whiteboards.save_template_title": "Als Vorlage speichern",
+  "app.whiteboards.save_template_intro": "Alle, die in diesem Arbeitsbereich ein Whiteboard anlegen, finden sie zuerst.",
+  "app.whiteboards.save_template_what": "Was",
+  "app.whiteboards.save_template_whole": "Ganzes Whiteboard",
+  "app.whiteboards.save_template_frame": "Rahmen „{name}“",
+  "app.whiteboards.save_template_name": "Name",
+  "app.whiteboards.save_template_description": "Beschreibung",
+  "app.whiteboards.save_template_keeps_board": "Alles auf dem Whiteboard kommt mit, so wie es steht, auch die Worte der Notizen und die Bilder.",
+  "app.whiteboards.save_template_keeps_frame": "Alles im Rahmen kommt mit, so wie es steht, auch die Worte der Notizen und die Bilder.",
+  "app.whiteboards.save_template_button": "Vorlage speichern",
+  "app.whiteboards.save_template_busy": "Vorlage wird gespeichert …",
+  "app.whiteboards.save_template_needs_name": "Eine Vorlage braucht einen Namen.",
+  "app.whiteboards.save_template_saved": "Als Vorlage „{name}“ gespeichert. Sie wird beim Anlegen eines Whiteboards zuerst angeboten."
 }

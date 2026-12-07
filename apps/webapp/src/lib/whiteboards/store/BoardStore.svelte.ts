@@ -263,6 +263,8 @@ export class BoardStore {
   templateStart = $state<Start>('RETRO_START_STOP_CONTINUE');
   /** The template dialog, open; the entry picker; the web link's dialog with its address and its place. */
   isTemplating = $state(false);
+  /** *Save as template* is open (UC-CNV-12). */
+  isSavingTemplate = $state(false);
   isPickingEntry = $state(false);
   /** *Page or whiteboard*: its dialog open (§8.7). */
   isPickingCard = $state(false);
