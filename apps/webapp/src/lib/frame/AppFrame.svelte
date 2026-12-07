@@ -1111,7 +1111,7 @@
   <!-- The tour: walks routes, so it lives where every route is. -->
   {#if session.isSignedIn && !isOutside}
     <TourGuide path={route.path} {onnavigate} />
-    <ProductTourGuide routeName={route.name} routeTab={route.query['tab']} {onnavigate} />
+    <ProductTourGuide routeName={route.name} routeQuery={route.query} {onnavigate} />
     <!-- A private hub of the reader's was opened through the emergency access: told once, in a
          dialog, at a moment nothing else holds the reader (ADR-0073 §4). -->
     <EmergencyNotices onnavigate={go} />

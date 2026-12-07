@@ -41,7 +41,7 @@ function varUint(n) {
 const EMPTY_DRAWING = [Buffer.from([0, 1, ...varUint(2), 0, 0]), Buffer.from([0, 0, 1, 0])];
 
 /** A signed-in tab; every make of a board is answered and written down. */
-async function as(browser, { path, locale = 'en', workspaceLocale = 'en', modulesOn = ON, own = [], width = 1280, hubs = [HUB], role, hubModulesOn = modulesOn, isLiveHeld = false } = {}) {
+async function as(browser, { path, locale = 'en', workspaceLocale = 'en', modulesOn = ON, own = [], width = 1280, hubs = [HUB], role, hubModulesOn = modulesOn, isLiveHeld = false, seen = ACCOUNT.products_seen } = {}) {
   const { context, page, failures } = await signedIn(browser, width, 860);
   const made = [];
   const reads = [];
@@ -55,7 +55,7 @@ async function as(browser, { path, locale = 'en', workspaceLocale = 'en', module
     const request = route.request();
     const at = new URL(request.url()).pathname.replace(/^.*\/api\/v1/, '');
     const method = request.method();
-    if (at === '/accounts/me' && method === 'GET') return route.fulfill({ json: { ...ACCOUNT, locale } });
+    if (at === '/accounts/me' && method === 'GET') return route.fulfill({ json: { ...ACCOUNT, locale, products_seen: seen } });
     if (at === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: modulesOn } });
     if (at === '/tenant' && method === 'GET') return route.fulfill({ json: { ...WORKSPACE, default_locale: workspaceLocale } });
     if (/^\/containers\/[^/]+\/modules$/.test(at) && method === 'GET') return route.fulfill({ json: { modules_on: hubModulesOn } });
@@ -142,6 +142,25 @@ test('chromium: a template used on a new board before its live document arrives 
   const canvas = page.getByRole('application');
   await canvas.locator('g.frame').first().waitFor({ timeout: 10_000 });
   assert.equal(await canvas.locator('g.frame').count(), 3, 'the template\'s three columns were not put');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: an address that asks for a new board opens its sheet on the first visit; the product tour waits until it closes (F-12, C §12.1)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, made } = await as(browser, { path: '/whiteboards?new=1', seen: ACCOUNT.products_seen.filter((each) => each !== 'WHITEBOARD') });
+  t.after(() => context.close());
+  const sheet = sheetOf(page);
+  await sheet.waitFor({ timeout: 20_000 });
+  // The home takes the act out of its address once the sheet is open; the visit stays the act's.
+  await page.waitForURL((url) => url.search === '');
+  assert.equal(await page.getByText('Step 1 of 3').count(), 0, 'the product tour opened over the sheet');
+  await page.keyboard.press('Escape');
+  await sheet.waitFor({ state: 'hidden' });
+  assert.equal(await page.getByText('Step 1 of 3').count(), 0, 'the product tour opened after the sheet on the same visit');
+  // The next visit of the home is a home's first visit: the tour this person has not answered comes.
+  await page.goto(page.url());
+  await page.getByText('Step 1 of 3').waitFor({ timeout: 20_000 });
+  assert.equal(made.length, 0);
   assert.deepEqual(failures, []);
 });
 

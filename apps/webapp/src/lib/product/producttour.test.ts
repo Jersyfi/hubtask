@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { PRODUCTS } from '../navigation.ts';
-import { homeModuleOf, marksFirstVisit, productTourSteps, withSeen } from './producttour.ts';
+import { asksAnAct, homeModuleOf, marksFirstVisit, productTourSteps, withSeen } from './producttour.ts';
 
 const free = { baseTourOpen: false, baseTourMayStart: true, baseTourTaken: true };
 
@@ -39,7 +39,10 @@ test('the first visit is marked on a product home not yet seen, after the starte
   assert.equal(homeModuleOf('desk-settings', PRODUCTS), undefined);
   // A tab of the home is not its first visit: the mark would take the reader away from it.
   assert.equal(homeModuleOf('agents-home', PRODUCTS), 'AGENTS');
-  assert.equal(homeModuleOf('agents-home', PRODUCTS, 'runs'), undefined);
+  assert.equal(homeModuleOf('agents-home', PRODUCTS, { tab: 'runs' }), undefined);
+  assert.equal(homeModuleOf('whiteboards-home', PRODUCTS, {}), 'WHITEBOARD');
+  // An address that asks for an act is no first visit either: the tour would take its place (F-12).
+  assert.deepEqual([asksAnAct({ new: '1' }), asksAnAct({ start: 'kanban' }), asksAnAct({ tab: 'runs' }), asksAnAct({})], [true, true, false, false]);
   assert.equal(homeModuleOf('home', PRODUCTS), undefined);
   assert.equal(marksFirstVisit('SERVICE_DESK', { products_seen: [] }, free), true);
   assert.equal(marksFirstVisit('SERVICE_DESK', {}, free), true);

@@ -45,8 +45,16 @@ export function productTourSteps(module: string, reachesAdministration: boolean)
  * The module whose home `routeName` is, where it is one. A tab the address names (`?tab=`) is not
  * the home's first: the tour's first step would take the reader away from it to the home.
  */
-export function homeModuleOf(routeName: string | null | undefined, homes: readonly { readonly module: string; readonly routes: readonly string[] }[], tab?: string): string | undefined {
-  return routeName && !tab ? homes.find((row) => row.routes[0] === routeName)?.module : undefined;
+export function homeModuleOf(routeName: string | null | undefined, homes: readonly { readonly module: string; readonly routes: readonly string[] }[], query: Readonly<Record<string, string>> = {}): string | undefined {
+  return routeName && query['tab'] === undefined ? homes.find((row) => row.routes[0] === routeName)?.module : undefined;
+}
+
+/**
+ * Whether an address asks the home for an act (`?new=`, `?start=`): that visit is no first visit,
+ * also once the home has taken the act out of its address, since the tour's navigation would drop it.
+ */
+export function asksAnAct(query: Readonly<Record<string, string>> = {}): boolean {
+  return query['new'] !== undefined || query['start'] !== undefined;
 }
 
 /**
