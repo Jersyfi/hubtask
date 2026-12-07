@@ -1650,15 +1650,20 @@ export class BoardStore {
   }
 
   /**
-   * The frame an address names (`/whiteboards/<id>#<frame>`, a frame's card, a page's embed), fitted
-   * into the room the islands and the dock leave, nothing chosen; false where it names no frame.
+   * The object an address names (`/whiteboards/<id>#<element>`, a frame's card, a page's embed),
+   * fitted into the room the islands and the dock leave: a frame with nothing chosen, any other
+   * object chosen (§12.4); false where it names none.
    */
-  fitNamedFrame(named: string): boolean {
-    const frame = named ? this.byId.get(named) : undefined;
-    if (frame?.kind !== 'FRAME') return false;
-    this.view = fitShown(this.view, box(frame), this.room());
+  fitNamed(named: string): boolean {
+    const object = named ? this.byId.get(named) : undefined;
+    if (!object) return false;
+    this.view = fitShown(this.view, box(object), this.room());
+    if (object.kind !== 'FRAME') {
+      this.choose([object.id]);
+      return true;
+    }
     // The phone's pager names the frame shown, not the first.
-    this.framePage = Math.max(0, this.frames.findIndex((e) => e.id === frame.id));
+    this.framePage = Math.max(0, this.frames.findIndex((e) => e.id === object.id));
     return true;
   }
 

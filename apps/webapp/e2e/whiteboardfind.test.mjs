@@ -7,7 +7,9 @@
 // caption and a table's cells are found, a comment's are not; the count is shown and announced;
 // Enter and Shift+Enter step round, the board moving each hit into the room the islands and the
 // field leave and ringing it; Escape closes and gives the focus back to the board. A reader finds
-// too, and a phone opens it from the board's menu. Chromium.
+// too, and a phone opens it from the board's menu. UC-CNV-01 check 25, the screen's half: search
+// finds a board by its words and opens it on the object, find holding the word its passage marks;
+// an address naming any object opens the board on it, chosen. Chromium.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,7 +48,7 @@ const COMMENT = {
 };
 
 /** The board opened and live, as a person sees it. */
-async function open(browser, { writable = true, width = 1440, height = 900, isMobile = false } = {}) {
+async function open(browser, { writable = true, width = 1440, height = 900, isMobile = false, path = `/whiteboards/${BOARD_ID}`, searched = [] } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height, isMobile ? { isMobile: true } : {});
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     ws.onMessage(() => {});
@@ -62,11 +64,20 @@ async function open(browser, { writable = true, width = 1440, height = 900, isMo
     if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: { ...board, writable } });
     if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [{ ...board, writable }] } });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [COMMENT] } });
+    // The server's answer for a board found by its words: the board, and the passage round them.
+    if (at.endsWith('/search:all')) {
+      searched.push(route.request().postDataJSON());
+      return route.fulfill({ json: {
+        data: [{ kind: 'WHITEBOARD', id: BOARD_ID, title: board.title, hub_id: HUB.id, collection_id: null, tile: null, snippet: '**«Review»**-Demo lief\nPairing worked', state: null, status: null, key: null, updated_at: board.updated_at, created_at: null, author_id: null, on: null }],
+        facets: [{ kind: 'WHITEBOARD', count: 1, more: false }],
+      } });
+    }
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     return stub(route);
   });
-  await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
+  await page.goto(`${served.origin}${path}`);
+  if (!path.startsWith('/whiteboards/')) return { page, context, failures };
   await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
   await page.waitForFunction((word) => document.querySelector('[data-board-status]')?.textContent.includes(word), writable ? 'Saved' : 'Read only', { timeout: 10_000 });
   return { page, context, failures };
@@ -196,4 +207,49 @@ test('chromium: on a phone the board\'s menu opens find at the top of the board'
   assert.equal(fits, true, 'the field runs past the phone\'s width');
   assert.equal((await ringInRoom(page)).inside, true);
   assert.deepEqual(failures, []);
+});
+
+test('chromium: search finds the board by its words, and the board opens on the first object holding the marked word (UC-CNV-01/25)', async (t) => {
+  const browser = await sharedChromium(t);
+  const searched = [];
+  const { page, context, failures } = await open(browser, { path: '/search', searched });
+  t.after(() => context.close());
+  await page.locator('main [data-head="search"] input[role="combobox"]').fill('review');
+  const hit = page.locator('main').getByRole('link', { name: /Retro Sprint 24/u });
+  await hit.waitFor({ timeout: 10_000 });
+  assert.ok(searched.some((body) => body.q === 'review'), `the search asked ${JSON.stringify(searched)}`);
+  // The passage is drawn without the board's Markdown marks, the found word marked.
+  assert.equal((await hit.locator('.snippet').textContent()).replace(/\s+/gu, ' ').trim(), 'Review-Demo lief Pairing worked');
+  assert.equal(await hit.locator('.snippet mark').textContent(), 'Review');
+  await hit.click();
+  await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
+  await field(page).waitFor();
+  assert.equal(await field(page).inputValue(), 'Review');
+  await bar(page).getByText('1 of 6', { exact: true }).waitFor();
+  assert.equal((await ringInRoom(page)).inside, true, 'the board did not open on the first hit');
+  assert.equal(page.url().includes('eview'), false, 'the search\'s word is in the address');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: an address naming an object opens the board on it, fitted and chosen; a frame\'s, with nothing chosen (§12.4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { path: `/whiteboards/${BOARD_ID}#s3` });
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
+  await canvas.locator('g.object.sticky.chosen').waitFor();
+  assert.match(await canvas.locator('g.chosen').textContent(), /Review-Termin/u);
+  const shown = await page.evaluate(() => {
+    const note = [...document.querySelectorAll('svg[role=application] g.object')].find((g) => g.textContent.includes('Review-Termin')).getBoundingClientRect();
+    const stage = document.querySelector('svg[role=application]').getBoundingClientRect();
+    return note.left >= stage.left && note.right <= stage.right && note.top >= stage.top && note.bottom <= stage.bottom;
+  });
+  assert.equal(shown, true, 'the named note is not in view');
+  assert.deepEqual(failures, []);
+
+  const other = await open(browser, { path: `/whiteboards/${BOARD_ID}#f1` });
+  t.after(() => other.context.close());
+  await other.page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
+  await other.page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+  assert.equal(await other.page.getByRole('application').locator('g.chosen').count(), 0, 'a frame\'s address chose it');
 });

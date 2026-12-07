@@ -57,6 +57,7 @@
   import { privateHubs } from '../data/privatehubs.svelte.ts';
   import { search } from '../data/search.svelte.ts';
   import { searchAll } from '../data/everything.ts';
+  import { askFind } from '../whiteboards/findasked.ts';
   import { content, parse, structural } from '../data/searchquery.ts';
   import { compactLine } from '../search/queryline.ts';
   import { views } from '../data/views.svelte.ts';
@@ -527,6 +528,7 @@
         return finish(() => onnavigate('/search'));
       }
       const path = hitPath(hit);
+      if (path) askFind(hit);
       if (path) finish(() => onnavigate(path));
       return;
     }

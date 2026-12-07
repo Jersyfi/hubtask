@@ -28,7 +28,8 @@
   });
 
   // As the person types: the first hit is shown, or that nothing was found.
-  let typed = '';
+  // The words the field opens with were shown already: by the board's opening, or before it closed.
+  let typed = untrack(() => store.findWords);
   $effect(() => {
     const words = store.findWords;
     untrack(() => {

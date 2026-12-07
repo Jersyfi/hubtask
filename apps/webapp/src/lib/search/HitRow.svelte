@@ -15,6 +15,8 @@
   import { workflows } from '../data/workflows.svelte.ts';
   import { formatRelative } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
+  import { plainOf } from '@hubtask/whiteboard';
+  import { askFind } from '../whiteboards/findasked.ts';
   import { marked, markWords, pathOf, saysItsKind, statusOfHit, tileOf, type Hit } from './everything.ts';
 
   interface Props {
@@ -28,6 +30,8 @@
   const { hit, words, onperson }: Props = $props();
 
   const tile = $derived(tileOf(hit));
+  // A board's passage is its words as stored, Markdown: drawn without the marks, as the board draws them.
+  const snippet = $derived(hit.kind === 'WHITEBOARD' && hit.snippet ? plainOf(hit.snippet) : hit.snippet);
   const href = $derived(pathOf(hit));
   const collection = $derived(hit.collection_id ? containers.find(hit.collection_id) : undefined);
   const hub = $derived(hit.hub_id ? containers.find(hit.hub_id) : collection?.parent_id ? containers.find(collection.parent_id) : undefined);
@@ -66,8 +70,8 @@
       <span class="title">{#each markWords(hit.title, words) as piece, index (index)}{#if piece.isFound}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>
       <VisuallyHidden>{t('app.search.kind_one', { kind: hit.kind })}</VisuallyHidden>
     </span>
-    {#if hit.snippet}
-      <span class="snippet">{#each marked(hit.snippet) as piece, index (index)}{#if piece.isFound}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>
+    {#if snippet}
+      <span class="snippet">{#each marked(snippet) as piece, index (index)}{#if piece.isFound}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>
     {/if}
     {#if meta.length > 0 || lozenge}
       <span class="meta">
@@ -85,7 +89,8 @@
 {/snippet}
 
 {#if href}
-  <a class="hit" {href} data-kind={hit.kind} data-hit-row={hit.id}>{@render body()}</a>
+  <!-- A board found by its words opens on them (§12.4); a click that opens another tab asks nothing here. -->
+  <a class="hit" {href} data-kind={hit.kind} data-hit-row={hit.id} onclick={(event) => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey) askFind(hit); }}>{@render body()}</a>
 {:else}
   <button type="button" class="hit" data-kind={hit.kind} data-hit-row={hit.id} onclick={() => onperson?.(hit)}>{@render body()}</button>
 {/if}
