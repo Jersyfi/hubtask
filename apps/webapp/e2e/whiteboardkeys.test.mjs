@@ -210,7 +210,7 @@ test('chromium: a board opened by its link takes the keys at once: C is the comm
   // The canvas's name is short; its keys are its one description.
   assert.equal(await canvas.getAttribute('aria-label'), 'Whiteboard “Keys”, 2 objects');
   const described = await canvas.evaluate((svg) => document.getElementById(svg.getAttribute('aria-describedby'))?.textContent ?? '');
-  assert.match(described, /^Tab walks the objects.*N adds a sticky note.*Enter edits it or opens a card, a file or a web link.*hold Ctrl or ⌘ and scroll to zoom\.$/u);
+  assert.match(described, /^Tab walks the objects.*N adds a sticky note.*Enter edits it or opens a card, a file or a web link.*Shift\+F10 opens its menu.*hold Ctrl or ⌘ and scroll to zoom\.$/u);
   assert.equal(described.match(/sticky note/gu)?.length, 1, 'the description says N once');
   await page.keyboard.press('c');
   assert.equal(await tool(page, 'COMMENT').getAttribute('aria-pressed'), 'true', 'C did not choose the comment tool');
