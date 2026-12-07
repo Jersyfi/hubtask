@@ -109,6 +109,8 @@ test('a PDF\'s pages put from their placeholder\'s place step aside from an obje
   // One row still: every object moved by the same step.
   const steps = new Set(elements.map((e, i) => `${e.x - (row[i]?.x ?? 0)},${e.y - (row[i]?.y ?? 0)}`));
   assert.equal(steps.size, 1);
-  // Nothing in the way: nothing moves.
+  // Nothing in the way: nothing moves, also where the row stands out of view.
   assert.deepEqual(steppedAside(row.map((e) => ({ ...e })), [], view).elements.map((e) => [e.x, e.y]), row.map((e) => [e.x, e.y]));
+  const far = row.map((e) => ({ ...e, x: e.x + 5_000 }));
+  assert.deepEqual(steppedAside(far, [picture], view).elements.map((e) => [e.x, e.y]), far.map((e) => [e.x, e.y]), 'an act out of view standing on nothing was moved');
 });

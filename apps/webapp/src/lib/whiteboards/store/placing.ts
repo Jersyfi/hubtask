@@ -118,7 +118,9 @@ export function landAside(placing: Box, others: readonly Box[], view: Viewport, 
  */
 export function steppedAside(elements: readonly Element[], others: readonly Box[], view: Viewport, room?: Box): { elements: Element[]; view: Viewport | undefined } {
   const area = bounds(elements);
-  if (!area) return { elements: [...elements], view: undefined };
+  // Standing on nothing, the act stays where its placeholders stood, also out of view (§8.1).
+  const isOn = (other: Box) => !!area && area.left < other.right && other.left < area.right && area.top < other.bottom && other.top < area.bottom;
+  if (!area || !others.some(isOn)) return { elements: [...elements], view: undefined };
   const { dx, dy, view: shown } = landAside(area, others, view, room);
   return { elements: dx === 0 && dy === 0 ? [...elements] : elements.map((e) => ({ ...e, x: e.x + dx, y: e.y + dy })), view: shown };
 }
