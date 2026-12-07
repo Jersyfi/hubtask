@@ -38,7 +38,9 @@ test('a module with settings at its home names them, to whoever that tab is offe
   assert.equal(settingsOf('TIME', (permission) => permission === 'APPROVE_TIME'), '/time/settings');
   assert.equal(settingsOf('AGENTS', all), '/agents/settings');
   assert.equal(settingsOf('AGENTS', (permission) => permission === 'STRUCTURE'), undefined);
-  for (const module of ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE', 'WHITEBOARD', 'GOALS']) assert.equal(settingsOf(module, all), undefined, module);
+  // The whiteboards' page is the administration's (`specification-client.md` §12.3).
+  assert.equal(settingsOf('WHITEBOARD', none), '/administration/whiteboards');
+  for (const module of ['WORKFLOWS', 'PLANNING', 'KNOWLEDGE', 'GOALS']) assert.equal(settingsOf(module, all), undefined, module);
 });
 
 // §2.8: the card's *Start with…* is the templates that switch the module on, one press each - at
