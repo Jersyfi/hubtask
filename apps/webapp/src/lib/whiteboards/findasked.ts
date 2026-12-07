@@ -12,7 +12,10 @@
 
 import { plainOf } from '@hubtask/whiteboard';
 
-const KEY = 'hubtask.whiteboards.find-asked';
+import { keyFor } from '../data/searchhandle.ts';
+
+/** Under the search's own prefix, so sign-out clears it with the search's words. Not a handle. */
+const KEY = keyFor('find-asked');
 
 function read(): { board: string; words: string } | undefined {
   try {
@@ -47,10 +50,12 @@ export function askFind(hit: { kind: string; id: string; snippet?: string | null
 
 /**
  * The words asked for this board; a board opened another way asks nothing. They stay until
- * `findDone`: a board's screen may be made twice while it opens.
+ * `findDone`: a board's screen may be made twice while it opens. Another board opened first lets
+ * them go: the hit was not followed.
  */
 export function takeFind(board: string): string | undefined {
   const asked = read();
+  if (asked && asked.board !== board) write(undefined);
   return asked?.board === board ? asked.words : undefined;
 }
 
