@@ -155,7 +155,8 @@ test('chromium: a card chosen with the mouse keeps the focus, so Enter does not 
   await sheet.getByText('Mad, sad, glad', { exact: true }).click();
   assert.equal(await focused(), 'radio:RETRO_MAD_SAD_GLAD:true');
   await page.keyboard.press('Enter');
-  assert.ok(await sheet.isVisible(), 'Enter after a pressed card closed the sheet');
+  // The dialog closes itself in the microtask after a press; by this evaluation it has.
+  assert.deepEqual(await page.evaluate(() => ({ isOpen: document.querySelector('[data-board-begin]')?.closest('dialog')?.open, at: document.activeElement instanceof HTMLInputElement ? document.activeElement.value : document.activeElement?.tagName })), { isOpen: true, at: 'RETRO_MAD_SAD_GLAD' }, 'Enter after a pressed card closed the sheet or moved the focus');
   assert.equal(made.length, 0);
   await sheet.getByRole('button', { name: 'Show all 15' }).click();
   assert.equal(await focused(), 'radio:FLOWCHART:false', 'the focus did not go to the first card Show all drew');
