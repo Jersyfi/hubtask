@@ -264,6 +264,12 @@ Seen in J4's second screen review and left for the coherence stage:
   was in the navigation" belongs in the design system's `NavLevel`, a follow-up the owner decides.
 - *Copy as picture* shows no busy sign while it waits for the picture's names and bytes.
 
+Seen by stage I's first builder and left for the coherence stage:
+- `ListMediaReferencingBoards` and the other `ListMediaReferencing*` queries name no `tenant_id`
+  and lean on row security alone, where every newer query names `current_tenant_id()`.
+- `specification-client.md` §12.4 wants a board-words hit to link the object, but
+  `specification.md` §3.4's query answers only the board and a passage; stage I decides how.
+
 ## 5. A family's checkpoint
 
 1. `make check`.
@@ -529,6 +535,8 @@ pull request names each; the owner may overrule it.
 | `specification-client.md` §3.5, the saver; §3.7, `writes` | "is the lowest among the states that say `writes: 2`. A writer announces `writes: 2` in its awareness at connect"; "A saver whose saves fail ... stops announcing `writes: 2` after its second failure in a row"; §3.7: "`writes` \| `2` for a writer" | The saver is the lowest among the writers of the highest scene version announced; a writer announces in `writes` the scene version it saves, 2 in this release, and counts as a writer where it is a whole number from 2; a new bullet "A newer writer"; a failing saver announces `saves: false` and keeps `writes` | Decided 2026-12-05, D-29: only code already in this release can step aside for a newer writer later. The sentence of a failing saver was not true before: `keep` announces `saves: false` and keeps `writes` (`BoardStore.keep`) |
 | `decisions.md` D-36, *Rules that change* | "then web addresses alone, one per line, written with http or https, each a web link; then a spreadsheet (§7.5)" | Web addresses alone become web links only where the clipboard's HTML holds no table's cells; a table's cells holding web addresses go on to the values (§7.5), into the chosen cells or the paste's menu, as before J4. §8.2 says so | A copy of one cell or one column of cells, from a spreadsheet or the board's own table, has no tab in its plain text, so the rule as written put web links and left the chosen cells empty. The independent review of J4 |
 | `decisions.md` D-37, *Open* | "If any of them opens the page, the mark is drawn without its link below the zoom where it is under 24 px, so a tap there chooses the card" | The walk measured 7 and 8 of 10 taps beside the mark opening the page at 29 % (the finger's tap is moved onto the link by the browser); the mark is now drawn without its link where it stands under 24 px, but only under a finger - a coarse pointer or a phone width, as `HandleSet` tells them apart. A mouse keeps the link at every zoom | The mark is 22 board units, so the rule read for every pointer would take the link away at 100 % and on every desktop, where no mistaken press was shown; the measurement was a finger's. Without its link at small zooms the mark also leaves a screen reader's list of links there |
+| `specification.md` §4.4, §7.1 | The codes of `createWhiteboardTemplate` and `changeWhiteboardTemplate`; NUL in a description not named; a board of no objects not named | Two codes more: `whiteboards.template_empty` (422, a board kept as a template holds no object — the table's CHECK asks 1 to 5,000) and `whiteboards.template_description_malformed` (422, a NUL, which PostgreSQL cannot store); a change that changes nothing writes nothing and spends no version | Without them the database would refuse the write and the caller would read a server fault (stage I) |
+| `specification.md` §3.4, §5.5 | `ListWhiteboardTemplates` selects the row's columns; the ports `whiteboard.MediaObjects.HeldByTemplate` and media `Objects.ReferencingWhiteboardTemplates` | The list also answers `lower(name)` as the database lowers it, which the cursor carries; one method `HeldByWhiteboardTemplate` answers both ports, implemented once by the media repository | A cursor lowered by Go could disagree with PostgreSQL's `lower` for some letters; one question, one name (stage I) |
 
 ## 11. Open for the owner
 

@@ -5,9 +5,15 @@ context: whiteboard
 actors: [PE-admin, PE-member, PE-agent, PE-scripter]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-04, P-05, P-06, P-18]
-state: specified
+state: partial
 tasks: []
-checked_by: []
+checked_by:
+  - core/domain/model/whiteboard/Template_test.go
+  - core/application/service/whiteboard/Templates_test.go
+  - core/application/service/media/ReadMedia_test.go
+  - core/application/service/lifecycle/RunRetentionTemplates_test.go
+  - test/integration/whiteboard_template_test.go
+  - test/integration/erasure_shown_pictures_test.go
 ---
 
 # Keep the workspace's templates
@@ -55,11 +61,7 @@ later removes the old one.
 
 ## Today
 
-* Check 1: not met — a workspace keeps no templates of its own; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 2: not met — a workspace keeps no templates of its own; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 3: not met — there is no *Save as template*; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 4: not met — the module's page lists no templates; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 5: not met — a workspace keeps no templates of its own; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 6: not met — there is no template operation at any door; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 7: not met — a workspace keeps no templates of its own; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
-* Check 8: not met — a workspace keeps no templates of its own; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 1: not met — the server keeps a board or a frame as a template; the board's menu offers no *Save as template* yet; the whiteboard concept builds it in stage I (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 2: not met — a board is made from a template through `createWhiteboard` with `template_id`; the sheet that offers the workspace's templates first is not built yet; stage I builds it (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 3: not met — the API refuses whoever may not change the workspace's shape; the screens that leave the acts out are not built yet; stage I builds them (`docs/backlog/whiteboard/build-plan.md` §4).
+* Check 4: not met — the module's page in the administration is not built yet; stage I builds it (`docs/backlog/whiteboard/build-plan.md` §4).

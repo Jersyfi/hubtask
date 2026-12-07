@@ -1336,6 +1336,12 @@ over `(lower(name), id)` through the cursor helper the other lists use, `page.to
 (a cheap count over the same statement). Module WHITEBOARD, judged at the workspace (no hub in
 the input, `Modules.go:808-863`).
 
+**As stage I built it** (`build-plan.md` §10). Two codes more, both 422:
+`whiteboards.template_empty` for a board of no objects and `whiteboards.template_description_malformed`
+for a NUL. The list answers `lower(name)` as the database lowers it for the cursor; one method,
+`HeldByWhiteboardTemplate`, answers both media ports of §5.5. A change that changes nothing writes
+nothing.
+
 ### 4.5 What is not added
 
 No operation renames or removes a member; no route for media bytes on the API's origin
