@@ -282,8 +282,9 @@ func TestATemplatesSourceCountAndName(t *testing.T) {
 	}
 }
 
-// UC-CNV-12 check 4 and 8: a rename holds the version read; a removal leaves a journal entry, and
-// under a hold on the workspace the template is only marked deleted and no longer offered.
+// UC-CNV-12 check 4 and 8: a rename holds the version read; a removal leaves a journal entry, a
+// board made from the template before keeps everything, and under a hold on the workspace the
+// template is only marked deleted and no longer offered.
 func TestATemplateRenamedAndRemoved(t *testing.T) {
 	tpl, _, kept, sink := templates(t)
 	ctx := context.Background()
@@ -307,9 +308,19 @@ func TestATemplateRenamedAndRemoved(t *testing.T) {
 	if last := sink.entries[len(sink.entries)-1]; last.Action != TemplateChangedAction {
 		t.Errorf("recorded %v", last.Action)
 	}
+	from, err := CreateWhiteboard{Studio: tpl.Studio}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{
+		"hub_id": hub.String(), "title": "Made from it", "template_id": id,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	remove := RemoveWhiteboardTemplate{Templates: tpl}.Descriptor().Handler
 	if _, err := remove.Invoke(ctx, shapingActor(anna), usecase.Input{"whiteboard_template_id": id}); err != nil {
 		t.Fatal(err)
+	}
+	board, _, _, err := ReadWhiteboard{Studio: tpl.Studio}.Execute(ctx, actor(anna), shared.MustParseID(from["id"].(string)))
+	if err != nil || len(board.Scene.Elements) != 1 || board.Scene.Elements[0].ID != "n1" {
+		t.Errorf("the board made from the removed template reads %v, %v; want its note", board.Scene.Elements, err)
 	}
 	if _, found := kept.templates[shared.MustParseID(id)]; found {
 		t.Error("the template is still stored")
