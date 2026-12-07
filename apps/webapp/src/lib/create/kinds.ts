@@ -35,6 +35,8 @@ export interface Here {
   readonly mayCapture: boolean;
   /** The hub one stands in; without one, only what needs no hub is offered. */
   readonly hubId?: string;
+  /** A hub or a collection is named as the place, whether or not it was read yet. */
+  readonly isPlaced?: boolean;
   /** The modules on at that hub (or in the workspace without one). */
   readonly modulesOn: readonly string[];
   /** The role there writes entries, pages and boards. */
@@ -50,8 +52,8 @@ export function kindsHere(here: Here): CreateKind[] {
   return [
     ...(here.mayCapture ? ['entry' as const] : []),
     ...(inHub && on('KNOWLEDGE') ? ['page' as const] : []),
-    // Outside a hub the new board's sheet asks for one (`specification-client.md` §12.1).
-    ...((inHub || here.hubId === undefined) && on('WHITEBOARD') ? ['whiteboard' as const] : []),
+    // Outside a hub - none named, not one still being read - the new board's sheet asks for one (`specification-client.md` §12.1).
+    ...((inHub || (here.hubId === undefined && !here.isPlaced)) && on('WHITEBOARD') ? ['whiteboard' as const] : []),
     ...(inHub && on('GOALS') ? ['goal' as const, 'dashboard' as const] : []),
     ...(inHub && on('ASSETS') ? ['asset' as const] : []),
     ...(on('TIME') && here.mayCapture ? ['time' as const] : []),

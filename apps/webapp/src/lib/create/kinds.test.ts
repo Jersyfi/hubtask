@@ -23,6 +23,10 @@ test('outside a hub a whiteboard is offered wherever the module is on; its sheet
   assert.deepEqual(kindsHere({ mayCapture: true, modulesOn: ['KNOWLEDGE'], mayWrite: true, mayShape: true }), ['entry']);
 });
 
+test('a hub named but not read yet is no place outside a hub: no whiteboard until its role is known', () => {
+  assert.deepEqual(kindsHere({ mayCapture: true, isPlaced: true, modulesOn: ['WHITEBOARD'], mayWrite: false, mayShape: false }), ['entry']);
+});
+
 test('large kinds open at once, small ones in their dialog (C-3)', () => {
   assert.deepEqual(['page', 'whiteboard', 'dashboard', 'entry', 'goal', 'asset', 'time'].filter((kind) => AT_ONCE.has(kind as never)), ['page', 'whiteboard', 'dashboard']);
 });

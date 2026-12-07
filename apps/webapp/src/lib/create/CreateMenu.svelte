@@ -103,6 +103,7 @@
     kindsHere({
       mayCapture: mayCaptureHere(),
       hubId: hub?.id,
+      isPlaced: Boolean(place.hub || place.collection),
       modulesOn: modulesHere(manifest.value?.modules_on, hubModules) as readonly string[],
       mayWrite: holds(role, 'WRITE_ITEMS').status === 'permitted',
       mayShape: holds(role, 'STRUCTURE').status === 'permitted',
