@@ -408,6 +408,12 @@ export type WhiteboardExportRequest = components['schemas']['WhiteboardExportReq
 export type WhiteboardConvertRequest = components['schemas']['WhiteboardConvertRequest'];
 export type WhiteboardConversion = components['schemas']['WhiteboardConversion'];
 export type WhiteboardReportRow = components['schemas']['WhiteboardReportRow'];
+/** A workspace's own board templates (UC-CNV-12). */
+export type WhiteboardTemplate = components['schemas']['WhiteboardTemplate'];
+export type WhiteboardTemplateRead = components['schemas']['WhiteboardTemplateRead'];
+export type WhiteboardTemplateList = components['schemas']['WhiteboardTemplateList'];
+export type WhiteboardTemplateCreate = components['schemas']['WhiteboardTemplateCreate'];
+export type WhiteboardTemplateChange = components['schemas']['WhiteboardTemplateChange'];
 export type WhiteboardVersion = components['schemas']['WhiteboardVersion'];
 export type WhiteboardVersionRead = components['schemas']['WhiteboardVersionRead'];
 export type WhiteboardVersionList = components['schemas']['WhiteboardVersionList'];
