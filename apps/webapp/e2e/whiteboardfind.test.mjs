@@ -288,6 +288,20 @@ test('chromium: an address naming an object opens the board on it, fitted and ch
   assert.ok(fitted.off <= 40, `the named frame is not fitted: its middle stands ${fitted.off} px from the view's`);
 });
 
+test('chromium: on a board already open, an address whose object alone changes opens the board on that object, chosen (§12.4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+  assert.equal(await canvas.locator('g.chosen').count(), 0);
+  await page.evaluate(() => { location.hash = 's3'; });
+  await canvas.locator('g.object.sticky.chosen').waitFor({ timeout: 5_000 });
+  assert.match(await canvas.locator('g.chosen').textContent(), /Review-Termin/u);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium 1280 px: where the dock leaves the view\'s corner no room for find, find is a row of the board\'s menu', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser, { width: 1280, height: 860 });

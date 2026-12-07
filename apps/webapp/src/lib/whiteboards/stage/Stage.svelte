@@ -80,6 +80,12 @@
       store.isOpened = true;
     });
   });
+  // An address whose object alone changes, on the board already open, opens the board on that object.
+  $effect(() => {
+    const onHash = () => store.fitNamed(decodeURIComponent(location.hash.slice(1)));
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  });
 
   // --- Pointer: the tools' reducers decide, this carries out what they answer -----------------------
 
