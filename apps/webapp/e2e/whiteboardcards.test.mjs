@@ -1423,7 +1423,7 @@ test('chromium: a version brought back that the whiteboard already shows says so
   // Version 2, the newest, holds the whiteboard as it stands.
   await page.locator('[data-board-side]').getByRole('button', { name: 'More for this version' }).first().click();
   await page.getByRole('menuitem', { name: 'Bring back' }).click();
-  await page.getByRole('dialog', { name: 'Bring this version back for everyone?' }).getByRole('button', { name: 'Bring it back' }).click();
+  // Nothing would change, so nothing is asked (N-09).
   const said = page.locator('.toast').filter({ hasText: 'already shows the version of' });
   await said.waitFor({ timeout: 5_000 });
   assert.match(await said.textContent(), /Nothing changed\./u);
@@ -1431,6 +1431,7 @@ test('chromium: a version brought back that the whiteboard already shows says so
   assert.equal(await page.locator('.toast').filter({ hasText: 'is back on the whiteboard' }).count(), 0);
   assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of now', 'n2:Added later']);
   assert.deepEqual(named, [], 'a version was named "Before bringing back" though nothing was brought back');
+  assert.equal(await page.getByRole('dialog', { name: 'Bring this version back for everyone?' }).count(), 0, 'the version the board shows was asked for');
   assert.deepEqual(failures, []);
 });
 
