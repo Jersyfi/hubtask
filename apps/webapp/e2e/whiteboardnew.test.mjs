@@ -41,7 +41,7 @@ function varUint(n) {
 const EMPTY_DRAWING = [Buffer.from([0, 1, ...varUint(2), 0, 0]), Buffer.from([0, 0, 1, 0])];
 
 /** A signed-in tab; every make of a board is answered and written down. */
-async function as(browser, { path, locale = 'en', workspaceLocale = 'en', modulesOn = ON, own = [], width = 1280, hubModulesOn = modulesOn } = {}) {
+async function as(browser, { path, locale = 'en', workspaceLocale = 'en', modulesOn = ON, own = [], width = 1280, hubs = [HUB], role, hubModulesOn = modulesOn } = {}) {
   const { context, page, failures } = await signedIn(browser, width, 860);
   const made = [];
   let title = '';
@@ -55,12 +55,20 @@ async function as(browser, { path, locale = 'en', workspaceLocale = 'en', module
     if (at === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: modulesOn } });
     if (at === '/tenant' && method === 'GET') return route.fulfill({ json: { ...WORKSPACE, default_locale: workspaceLocale } });
     if (/^\/containers\/[^/]+\/modules$/.test(at) && method === 'GET') return route.fulfill({ json: { modules_on: hubModulesOn } });
+    if (at === '/containers' && new URL(request.url()).searchParams.get('type') === 'HUB' && hubs.length > 1) return route.fulfill({ json: { data: hubs, page: { next_cursor: null, has_more: false } } });
+    // The reader's role in every hub and at the workspace, where a walk names one.
+    if (at === '/memberships' && role) {
+      const scope = new URL(request.url()).searchParams.get('scope_type');
+      const rows = scope === 'TENANT' ? [{ id: 'm0', scope_type: 'TENANT', account_id: ACCOUNT.id, role }] : scope === 'HUB' ? hubs.map((hub, i) => ({ id: `m${i + 1}`, scope_type: 'HUB', scope_id: hub.id, account_id: ACCOUNT.id, role })) : [];
+      return route.fulfill({ json: { data: rows, page: { next_cursor: null, has_more: false } } });
+    }
     if (at === '/whiteboard-templates' && method === 'GET') return route.fulfill({ json: { data: own, page: { next_cursor: null, has_more: false, total: own.length } } });
     const one = own.find((each) => at === `/whiteboard-templates/${each.id}`);
     if (one) return route.fulfill({ json: { ...one, scene_version: 2, elements: [{ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: one.name, color_token: 'amber' }] } });
-    if (at === `/hubs/${HUB.id}/whiteboards` && method === 'POST') {
+    const madeIn = hubs.find((hub) => at === `/hubs/${hub.id}/whiteboards` && method === 'POST');
+    if (madeIn) {
       const body = request.postDataJSON();
-      made.push(body);
+      made.push({ ...body, hub: madeIn.id });
       title = body.title;
       return route.fulfill({ status: 201, json: board(body.elements ?? [], title) });
     }
@@ -200,6 +208,39 @@ test('chromium: Create outside a hub offers a whiteboard; its sheet names the hu
   assert.match(made[0].title, /^Whiteboard, /u);
   await page.getByRole('textbox', { name: 'Title' }).waitFor({ timeout: 5_000 });
   assert.equal(await sheetOf(page).count(), 0, 'a board made from an answered sheet asked again');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: Create outside a hub asks which hub where several let the reader write; the board is made in the one chosen (C §12.1)', async (t) => {
+  const browser = await sharedChromium(t);
+  const GARDEN = { ...HUB, id: '01a0e2e0-0000-7000-8000-0000000047c1', name: 'Garden', order_key: 'a1' };
+  const { page, context, failures, made } = await as(browser, { path: '/profile', hubs: [HUB, GARDEN], role: 'OWNER' });
+  t.after(() => context.close());
+  await page.getByRole('banner').getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('group', { name: 'Create' }).locator('[data-kind="whiteboard"]').first().click();
+  const sheet = sheetOf(page);
+  const hub = sheet.getByRole('combobox', { name: 'Hub' });
+  await hub.waitFor({ timeout: 20_000 });
+  assert.equal(await sheet.getByText(/^In the hub /u).count(), 0, 'one hub is named where the reader chooses among several');
+  await hub.selectOption({ label: 'Garden' });
+  await sheet.getByRole('button', { name: 'Start empty' }).click();
+  await page.waitForURL((url) => url.pathname === `/whiteboards/${MADE}`, { timeout: 5_000 });
+  assert.equal(made.length, 1);
+  assert.equal(made[0].hub, GARDEN.id, 'the board was not made in the hub chosen');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a person who may write in no hub is told so by the sheet, which makes nothing (C §12.1)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, made } = await as(browser, { path: '/whiteboards?new=1', role: 'VIEWER' });
+  t.after(() => context.close());
+  const sheet = sheetOf(page);
+  // The paragraph, not the button's reason, which says the same in its tooltip.
+  await sheet.locator('p', { hasText: 'No hub where whiteboards are on lets you write.' }).waitFor({ timeout: 20_000 });
+  const primary = sheet.getByRole('button', { name: 'Start empty' });
+  assert.equal(await primary.getAttribute('aria-disabled'), 'true', 'the sheet offers to make a board nowhere');
+  await primary.click({ force: true });
+  assert.equal(made.length, 0, 'a board was made without a hub to write in');
   assert.deepEqual(failures, []);
 });
 
