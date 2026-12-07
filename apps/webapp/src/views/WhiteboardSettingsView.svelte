@@ -65,7 +65,10 @@
       {#snippet control()}
         <div class="value" data-whiteboard-setting="module">
           {#if module}
-            <ValueSource source={module.source} lock={module.locked_by} value={module.on ? t('app.signin_settings.on') : t('app.signin_settings.off')} />
+            <span class="state">
+              <strong>{t(module.on ? 'app.whiteboards.settings_module_on' : 'app.whiteboards.settings_module_off')}</strong>
+              <ValueSource source={module.source} lock={module.locked_by} value={module.on ? t('app.signin_settings.on') : t('app.signin_settings.off')} />
+            </span>
           {/if}
           <a href="/administration/modules">{t('app.whiteboards.settings_module_link')}</a>
         </div>
@@ -99,6 +102,7 @@
 </SettingsLayout>
 
 <style>
+  .state { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); }
   .value { display: grid; gap: var(--sp-050); justify-items: start; }
   .quiet, .note { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
   .limits { display: grid; gap: var(--sp-050); margin: 0; padding-inline-start: var(--sp-200); }

@@ -28,7 +28,7 @@
   primary={{ label: t('app.whiteboards.template_put_button'), onclick: () => { store.isTemplating = false; void putStart(store, store.templateStart, name); } }}>
   <div class="body">
     <p class="intro">{t('app.whiteboards.template_put_intro')}</p>
-    <SearchField label={t('app.whiteboards.templates_search')} isLabelHidden clearLabel={t('app.whiteboards.templates_search_clear')} bind:value={query} />
+    <SearchField label={t('app.whiteboards.templates_search')} isLabelHidden placeholder={t('app.whiteboards.templates_search')} clearLabel={t('app.whiteboards.templates_search_clear')} bind:value={query} />
     <BoardTemplates bind:chosen={store.templateStart} withBlank={false} {query} {manage} bind:summary />
   </div>
   {#snippet actions()}

@@ -183,7 +183,7 @@
   .group { display: grid; gap: var(--sp-100); }
   .group + .group { margin-block-start: var(--sp-300); }
   .head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-150); }
-  .group-label { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); font-weight: var(--fw-semibold); }
+  .group-label { margin: 0; color: var(--text-subtle); font-size: var(--fs-065); font-weight: var(--fw-semibold); text-transform: uppercase; }
   .manage, .none { font-size: var(--fs-075); }
   .none { margin: 0; color: var(--text-secondary); }
   .manage-row { display: flex; justify-content: flex-end; }

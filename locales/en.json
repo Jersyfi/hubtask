@@ -17524,5 +17524,7 @@
   "app.whiteboards.templates_none_found": "No template matches “{query}”.",
   "app.whiteboards.templates_manage": "Manage templates",
   "app.whiteboards.templates_in_administration": "In the administration",
-  "app.whiteboards.template_summary": "“{name}” · {frames, plural, one {# frame} other {# frames}}, {objects, plural, one {# object} other {# objects}}"
+  "app.whiteboards.template_summary": "“{name}” · {frames, plural, one {# frame} other {# frames}}, {objects, plural, one {# object} other {# objects}}",
+  "app.whiteboards.settings_module_on": "On",
+  "app.whiteboards.settings_module_off": "Off"
 }
