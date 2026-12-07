@@ -47,7 +47,7 @@ export function startAsked(asked: string | undefined, workspaceIds: readonly str
 
 /**
  * The card a gallery holds chosen: the chosen one while it is offered or a typed search hides it;
- * otherwise - a template removed, a list not arrived - the first card offered, where there is one.
+ * otherwise - a template removed - the first card offered, where there is one.
  */
 export function heldChoice(chosen: Start, offered: readonly Start[], query: string): Start {
   if (offered.includes(chosen) || query.trim() !== '' || offered.length === 0) return chosen;

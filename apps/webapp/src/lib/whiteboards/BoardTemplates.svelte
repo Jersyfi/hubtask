@@ -81,9 +81,10 @@
     return t(`app.whiteboards.start_${each.toLowerCase()}_hint`);
   };
   const offered = $derived(all.filter((each) => each === 'BLANK' || templateMatches(query, nameOf(each), hintOf(each))));
-  // A chosen card gone without a search is no choice either: the gallery holds the first one offered.
+  // A chosen card gone without a search is no choice either: the gallery holds the first one offered,
+  // once the workspace's list is read, as the new board's sheet does.
   $effect(() => {
-    if (look !== 'gallery') return;
+    if (look !== 'gallery' || !own.isReady) return;
     const held = heldChoice(chosen, offered, query);
     if (held !== chosen) untrack(() => (chosen = held));
   });
