@@ -288,8 +288,11 @@ test('chromium: Insert › Template finds templates by their words, says what th
     await dialog.getByRole('searchbox', { name: 'Search the templates' }).fill('RISKS');
     await dialog.getByRole('radio', { name: /^Sprint retro/u }).waitFor({ state: 'detached', timeout: 5_000 });
     assert.equal(await dialog.getByRole('radio').count(), 1, 'the search does not narrow to the one template whose line holds the words');
+    await dialog.getByText('In this workspace · 1', { exact: true }).waitFor({ timeout: 5_000 });
     await dialog.getByRole('searchbox', { name: 'Search the templates' }).fill('kanban');
     assert.equal(await dialog.getByRole('radio').count(), 1);
+    // A group's head counts the matches, not all it holds.
+    await dialog.getByText('From Hubtask · 1', { exact: true }).waitFor({ timeout: 5_000 });
     await dialog.getByRole('radio', { name: /^Kanban sketch/u }).check();
     await dialog.getByText('“Kanban sketch” · ', { exact: false }).waitFor({ timeout: 5_000 });
     assert.match(await dialog.locator('[data-template-summary]').innerText(), /^“Kanban sketch” · \d+ frames?, \d+ objects?$/u);

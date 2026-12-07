@@ -84,9 +84,12 @@
   });
   const card = (each: Start) => ({ value: each, label: nameOf(each), summary: hintOf(each), isBlank: each === 'BLANK', chips: isNewStart(each) ? [t('app.whiteboards.new_chip')] : undefined });
   // The gallery's two groups, as the new board's sheet draws them; blank stands first.
+  // A group's head counts what it offers, the search's matches while one is typed.
+  const ownOffered = $derived(offered.filter((each) => workspaceIdOf(each) !== undefined).length);
+  const shippedOffered = $derived(offered.filter((each) => shippedOf(each) !== undefined).length);
   const groups = $derived<ChoiceCardGroup[]>([
-    { label: t('app.whiteboards.new_group_workspace', { count: String(own.list.length) }), options: offered.filter((each) => each === 'BLANK' ? own.list.length > 0 : workspaceIdOf(each) !== undefined).map(card) },
-    { label: t('app.whiteboards.new_group_shipped', { count: String(TEMPLATES.length) }), options: offered.filter((each) => each === 'BLANK' ? own.list.length === 0 : shippedOf(each) !== undefined).map(card) },
+    { label: t('app.whiteboards.new_group_workspace', { count: String(ownOffered) }), options: offered.filter((each) => each === 'BLANK' ? own.list.length > 0 : workspaceIdOf(each) !== undefined).map(card) },
+    { label: t('app.whiteboards.new_group_shipped', { count: String(shippedOffered) }), options: offered.filter((each) => each === 'BLANK' ? own.list.length === 0 : shippedOf(each) !== undefined).map(card) },
   ].filter((group) => group.options.length > 0));
 </script>
 
