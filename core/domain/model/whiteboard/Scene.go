@@ -583,6 +583,20 @@ func (s Scene) Media() []shared.ID {
 	return out
 }
 
+// WithMedia answers the objects with each picture and file that names a key of to naming its
+// value instead: a template's office files, and a board's made from one, are copies of their own
+// (specification §7.1). The scene itself is not changed.
+func (s Scene) WithMedia(to map[shared.ID]shared.ID) Scene {
+	out := make([]Element, len(s.Elements))
+	for i, element := range s.Elements {
+		if copied, ok := to[element.Media]; ok && (element.Kind == KindImage || element.Kind == KindFile) {
+			element.Media = copied
+		}
+		out[i] = element
+	}
+	return Scene{Elements: out}
+}
+
 // Cards are the identifiers of the entries the board draws as cards, in drawing order.
 func (s Scene) Cards() []shared.ID {
 	var out []shared.ID

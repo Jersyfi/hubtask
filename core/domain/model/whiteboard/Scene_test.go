@@ -313,6 +313,39 @@ func TestImagesAndFilesNameTheirMedia(t *testing.T) {
 	}
 }
 
+// specification §7.1: a template's office files are copies; the objects that draw one name the copy,
+// every other object and the scene they came from stay as they were.
+func TestWithMediaNamesTheCopies(t *testing.T) {
+	const offer, copied, picture = shared.ID("0190a000-0000-7000-8000-000000000011"), shared.ID("0190a000-0000-7000-8000-000000000012"), shared.ID("0190a000-0000-7000-8000-000000000013")
+	scene := whiteboard.Scene{Elements: []whiteboard.Element{
+		{ID: "f", Kind: whiteboard.KindFile, Media: offer, Text: "Offer"},
+		{ID: "again", Kind: whiteboard.KindFile, Media: offer, Text: "Offer"},
+		{ID: "i", Kind: whiteboard.KindImage, Media: picture},
+		sticky("n"),
+	}}
+	cases := []struct {
+		name string
+		to   map[shared.ID]shared.ID
+		want []shared.ID
+	}{
+		{"an office file copied", map[shared.ID]shared.ID{offer: copied}, []shared.ID{copied, copied, picture, ""}},
+		{"nothing copied", nil, []shared.ID{offer, offer, picture, ""}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := scene.WithMedia(tc.to)
+			for i, element := range got.Elements {
+				if element.Media != tc.want[i] {
+					t.Errorf("%s names %q, want %q", element.ID, element.Media, tc.want[i])
+				}
+			}
+		})
+	}
+	if scene.Elements[0].Media != offer {
+		t.Fatal("the scene it came from changed")
+	}
+}
+
 // UC-CNV-01 check 24: a scene up to 4 MiB as stored is accepted; one byte more is refused with
 // both sizes.
 func TestCheckSceneSizeHoldsTheLimit(t *testing.T) {
