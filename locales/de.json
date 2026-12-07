@@ -12709,6 +12709,7 @@
   "app.whiteboards.export_background_dark": "Dunkel",
   "app.whiteboards.export_background_none": "Keiner",
   "app.whiteboards.export_copy": "Als Bild kopieren",
+  "app.whiteboards.export_copying": "Wird kopiert …",
   "app.whiteboards.export_save": "{format, select, png {PNG exportieren} svg {SVG exportieren} pdf {PDF exportieren} package {Paket exportieren} other {CSV exportieren}}",
   "app.whiteboards.export_save_png": "Als PNG speichern",
   "app.whiteboards.export_saving": "Wird exportiert …",

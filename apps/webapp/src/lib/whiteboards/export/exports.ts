@@ -499,7 +499,7 @@ export async function exportBoard(store: BoardStore, choice: Choice, { kept }: {
  * the picture's promise, so the press still counts while the picture is drawn; where the browser
  * has no such clipboard or refuses, the toast offers the file instead, saved by `saveInstead`.
  */
-export function copyPicture(store: BoardStore, choice: Choice, onLeft: (left: Left | undefined) => void, saveInstead: () => void): void {
+export async function copyPicture(store: BoardStore, choice: Choice, onLeft: (left: Left | undefined) => void, saveInstead: () => void): Promise<void> {
   const part = partOf(store, choice.what);
   try {
     drawable([part], choice.scale);
@@ -518,7 +518,8 @@ export function copyPicture(store: BoardStore, choice: Choice, onLeft: (left: Le
     refused();
     return;
   }
-  navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(async () => {
+  // Written inside the press, before anything is awaited, so the press still counts.
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(async () => {
     // One message: a second one said in the same turn would take the confirmation's place.
     toast.show({ text: t(part.some((e) => store.covered.has(e.id)) ? 'app.whiteboards.export_copied_covered' : 'app.whiteboards.export_copied') });
     onLeft(said(store, await read, 'app.whiteboards.export_pictures_unread', (await drawn).isFaceless));

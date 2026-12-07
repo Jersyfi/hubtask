@@ -18,6 +18,8 @@ const boardChoice = (store: BoardStore) => `${store.chosen?.id ?? ''}|${store.se
 /** A board's exports: whether one runs, and what the latest said, by the number it was started under. */
 class Exports {
   isBusy = $state(false);
+  /** A picture being copied: drawn and written to the clipboard. */
+  isCopying = $state(false);
   said = $state<{ run: number; left: Left | undefined } | undefined>();
   runs = 0;
 }
@@ -56,6 +58,10 @@ export class Exporting {
     return this.#exports.isBusy;
   }
 
+  get isCopying(): boolean {
+    return this.#exports.isCopying;
+  }
+
   /** What the last export since this opening could not carry. */
   get left(): Left | undefined {
     const said = this.#exports.said;
@@ -92,11 +98,12 @@ export class Exporting {
 
   /** Copies the part as a PNG; where the clipboard refuses, its toast saves the same PNG as an export, keeping no choice (§9.6). */
   copy(): void {
-    if (this.isBusy) return;
+    if (this.isBusy || this.isCopying) return;
     const choice: Choice = { ...this.sure, format: 'png' };
     const exports = this.#exports;
     const run = ++exports.runs;
-    copyPicture(this.#store, choice, (left) => (exports.said = { run, left }), () => void this.#run(choice, undefined));
+    exports.isCopying = true;
+    void copyPicture(this.#store, choice, (left) => (exports.said = { run, left }), () => void this.#run(choice, undefined)).finally(() => (exports.isCopying = false));
   }
 
   async #run(choice: Choice, kept: Choice | undefined): Promise<void> {

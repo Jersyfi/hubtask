@@ -656,6 +656,28 @@ test('chromium: copy as picture puts the board as a PNG on the clipboard and cha
   assert.deepEqual(failures, []);
 });
 
+// While the picture is drawn and written, *Copy as picture* says it is busy, as *Export* does.
+test('chromium: copy as picture is busy until the picture is on the clipboard', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: served.origin });
+  // The clipboard answers only once the walk lets it, as a slow picture would.
+  await page.evaluate(() => {
+    const write = navigator.clipboard.write.bind(navigator.clipboard);
+    navigator.clipboard.write = (items) => new Promise((resolve, reject) => { window.letCopyGo = () => write(items).then(resolve, reject); });
+  });
+  const pane = await openPane(page);
+  const copy = pane.getByRole('button', { name: 'Copy as picture' });
+  await copy.click();
+  await page.waitForFunction(() => typeof window.letCopyGo === 'function');
+  assert.equal(await copy.getAttribute('aria-busy'), 'true', 'copying shows no busy sign');
+  await page.evaluate(() => window.letCopyGo());
+  await page.getByText('The picture is on the clipboard.').first().waitFor();
+  await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') === null);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: copy as picture says that another person\'s covered note shows without its words, and says nothing of one\'s own (D-24)', async (t) => {
   const browser = await sharedChromium(t);
   const covered = (by) => ({ id: 'nc', kind: 'STICKY', x: 520, y: 400, width: 200, height: 160, text: 'Geheim', color_token: 'green', covered_by: by });
