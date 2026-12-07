@@ -9,6 +9,7 @@ import (
 	searchrepo "github.com/Jersyfi/hubtask/core/application/repository/search"
 	"github.com/Jersyfi/hubtask/core/application/service/search"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
@@ -44,7 +45,7 @@ func (f Finder) Find(ctx context.Context, actor appshared.ActorContext, q search
 	for i, row := range rows {
 		hubs[i] = row.HubID
 	}
-	readable, err := f.Studio.readableHubs(ctx, actor, hubs)
+	readable, err := f.Studio.searchable(ctx, actor, q, hubs)
 	if err != nil {
 		return search.Found{}, err
 	}
@@ -58,6 +59,24 @@ func (f Finder) Find(ctx context.Context, actor appshared.ActorContext, q search
 	// Both reads are bounded apart: there may be more only where one of them filled its batch.
 	found.More = len(named) >= search.Scan || len(worded) >= search.Scan
 	return found, f.passages(ctx, actor, q.Terms, worded, found.Hits)
+}
+
+// searchable answers, of the hubs given, those the reader reads and whose whiteboards are on: a hub
+// with the module off finds none of its boards, as every other door refuses them (UC-INS-21 check 5).
+func (s Studio) searchable(ctx context.Context, actor appshared.ActorContext, q search.Question, hubs []shared.ID) (map[shared.ID]bool, error) {
+	readable, err := s.readableHubs(ctx, actor, hubs)
+	if err != nil {
+		return nil, err
+	}
+	for hub, may := range readable {
+		if !may {
+			continue
+		}
+		if readable[hub], err = q.On(ctx, actor, hub, module.Whiteboard); err != nil {
+			return nil, err
+		}
+	}
+	return readable, nil
 }
 
 // passages gives each hit shown that was found by its words the passage round them.

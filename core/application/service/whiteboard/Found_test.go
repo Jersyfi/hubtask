@@ -4,11 +4,14 @@
 package whiteboard
 
 import (
+	"context"
 	"testing"
 
 	searchrepo "github.com/Jersyfi/hubtask/core/application/repository/search"
 	"github.com/Jersyfi/hubtask/core/application/service/search"
 	st "github.com/Jersyfi/hubtask/core/application/service/search/searchtest"
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
@@ -104,5 +107,48 @@ func TestABoardIsFoundByItsWordsInReadableHubsAlone(t *testing.T) {
 	}
 	if len(passed) != 1 || passed[0] != titled.ID {
 		t.Errorf("passages asked for %v, want the one hit shown", passed)
+	}
+}
+
+// switched answers the modules on at each hub; a hub it does not hold has none.
+type switched map[shared.ID]module.Set
+
+func (s switched) On(_ context.Context, _ appshared.ActorContext, hubID shared.ID) (module.Set, error) {
+	return s[hubID], nil
+}
+
+// A hub with whiteboards switched off finds none of its boards, by title or by words, nor the
+// comments on them, as every other door refuses them with module.off (UC-INS-21 check 5).
+func TestTheSearchFindsNoBoardWhereWhiteboardsAreOff(t *testing.T) {
+	titled := st.Row("0193a0c0-0000-7000-8000-0000000000d1", st.HubA, "Plan review")
+	worded := st.Row("0193a0c0-0000-7000-8000-0000000000d2", st.HubA, "Sprint 24")
+	worded.Text = "«Plan» for Monday"
+	comment := st.Row("0193a0c0-0000-7000-8000-0000000000d3", st.HubA, "Sprint 24")
+	comment.OnID, comment.Text = worded.ID, "the plan holds"
+	studio := Studio{UnitOfWork: st.UnitOfWork{}, Reader: st.HubReader{Hubs: map[shared.ID]bool{st.HubA: true}}}
+	for _, row := range []struct {
+		name  string
+		on    module.Set
+		finds int
+	}{
+		{"whiteboards on", module.Set{module.Whiteboard}, 3},
+		{"whiteboards off, pages on", module.Set{module.Knowledge}, 0},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			all := search.SearchAll{
+				Finders: map[string]search.Finder{
+					search.KindWhiteboard: Finder{Studio: studio, Names: st.Names{Rows: []searchrepo.Row{titled}, Words: []searchrepo.Row{worded}}},
+					search.KindComment:    OnBoards{Studio: studio, Names: st.Names{Rows: []searchrepo.Row{comment}}, Comments: true},
+				},
+				Modules: switched{st.HubA: row.on},
+			}
+			answer, err := all.Execute(t.Context(), st.Actor(boardsRead, "items:read"), search.SearchAllQuery{Words: "plan", Kinds: []string{search.KindWhiteboard, search.KindComment}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(answer.Hits) != row.finds {
+				t.Errorf("found %+v, want %d hits", answer.Hits, row.finds)
+			}
+		})
 	}
 }
