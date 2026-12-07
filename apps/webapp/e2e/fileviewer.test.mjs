@@ -333,6 +333,13 @@ test('chromium: on a board a picture is drawn as itself, a file as a card, and a
   await viewer.waitFor({ state: 'hidden', timeout: 5_000 });
   await canvas.getByRole('button', { name: 'Open survey.dwg' }).click();
   await viewer.getByRole('heading', { level: 2, name: 'survey.dwg' }).waitFor({ timeout: 5_000 });
+  // With Shift the mark is the card's: the press adds the card to the choice and opens nothing.
+  await page.keyboard.press('Escape');
+  await viewer.waitFor({ state: 'hidden', timeout: 5_000 });
+  await page.mouse.click(area.x + ((100 - vx) / vw) * area.width, area.y + ((80 - vy) / vh) * area.height);
+  await canvas.getByRole('button', { name: 'Open survey.dwg' }).click({ modifiers: ['Shift'] });
+  await page.getByRole('toolbar', { name: 'Several chosen · 2' }).waitFor({ timeout: 5_000 });
+  assert.equal(await viewer.count(), 0, 'Shift and a click on the open mark opened the file');
   assert.deepEqual(failures, []);
 });
 
