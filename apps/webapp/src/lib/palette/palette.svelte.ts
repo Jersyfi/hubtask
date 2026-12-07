@@ -107,6 +107,24 @@ class Palette {
     queueMicrotask(run);
   }
 
+  #field: Element | null = null;
+
+  /** The bar's field, while it is drawn, until the returned cleanup runs. */
+  hold(field: Element): () => void {
+    this.#field = field;
+    return () => {
+      if (this.#field === field) this.#field = null;
+    };
+  }
+
+  /**
+   * Whether this is the bar's field while the palette is closed. A row chosen without an opener,
+   * or Escape, leaves the focus there; nobody is typing, so a screen that opens may take it.
+   */
+  isIdle(element: Element | null): boolean {
+    return !this.#isOpen && element !== null && element === this.#field;
+  }
+
   /** Whether something else opened it - then Escape has a place to return focus to. */
   get hasOpener(): boolean {
     return this.#opener !== null;

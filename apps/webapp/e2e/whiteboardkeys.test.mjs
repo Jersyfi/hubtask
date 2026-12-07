@@ -278,6 +278,30 @@ test('chromium: a board opened beneath the command palette leaves the focus in t
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a board chosen in the command palette takes the focus once the palette closes, and C is the comment tool (§11.4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { path: '/whiteboards' });
+  t.after(() => context.close());
+  await context.route('**/api/v1/search:all', (route) => route.fulfill({ json: {
+    data: [{ kind: 'WHITEBOARD', id: BOARD_ID, title: 'Keys', hub_id: HUB.id, collection_id: null, tile: null, snippet: null, state: null, key: null, updated_at: null, created_at: null, author_id: null, on: null }],
+    facets: [{ kind: 'WHITEBOARD', count: 1, more: false }],
+  } }));
+  await page.getByRole('link', { name: /Keys/u }).first().waitFor({ timeout: 10_000 });
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('Keys');
+  // The board's row stands first and is what Enter opens.
+  await page.getByRole('option', { name: /^Keys/u }).waitFor({ timeout: 10_000 });
+  await page.keyboard.press('Enter');
+  await page.waitForURL(`**/whiteboards/${BOARD_ID}`, { timeout: 10_000 });
+  await drawn(page);
+  const canvas = page.getByRole('application');
+  assert.equal(await canvas.evaluate((svg) => svg === document.activeElement), true, `the board chosen in the palette does not hold the focus: ${JSON.stringify(await focused(page))}`);
+  await page.keyboard.press('c');
+  assert.equal(await tool(page, 'COMMENT').getAttribute('aria-pressed'), 'true', 'C did not choose the comment tool');
+  assert.equal(await page.getByRole('combobox').first().inputValue(), '', 'C was typed into the palette\'s field');
+  assert.deepEqual(failures, []);
+});
+
 // decisions.md D-39: the board is one Tab stop; the links drawn on it are reached from their object.
 const LINKED = [
   { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Pairing worked', color_token: 'green' },

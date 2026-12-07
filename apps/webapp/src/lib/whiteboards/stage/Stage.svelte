@@ -30,6 +30,7 @@
   import { toast } from '../../frame/toasts.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
+  import { palette } from '../../palette/palette.svelte.ts';
   import { ZOOM_STEP } from '../commands.ts';
   import { keyAct } from '../keymap.ts';
   import { cellKeyAct, type CellAct } from '../tablekeys.ts';
@@ -449,7 +450,8 @@
 
   /**
    * The board takes the focus once when it opens, so its keys and a paste act at once (§11.4);
-   * never from a layer or a text field outside it that holds the focus then.
+   * never from a layer or a text field outside it that holds the focus then. The palette's closed
+   * field is not one: choosing the board there leaves the focus in it.
    */
   let isFocusTaken = false;
   $effect(() => {
@@ -457,7 +459,8 @@
     if (!surface || isFocusTaken) return;
     isFocusTaken = true;
     untrack(() => {
-      if (layers.top() === null && !isTextField(document.activeElement)) surface.focus({ preventScroll: true });
+      const at = document.activeElement;
+      if (layers.top() === null && (!isTextField(at) || palette.isIdle(at))) surface.focus({ preventScroll: true });
     });
   });
 

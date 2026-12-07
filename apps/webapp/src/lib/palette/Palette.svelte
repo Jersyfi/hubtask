@@ -440,6 +440,11 @@
     if (node && !node.contains(document.activeElement)) node.querySelector('input')?.focus();
   });
 
+  $effect(() => {
+    const input = host === 'bar' ? form?.querySelector('input') : null;
+    return input ? palette.hold(input) : undefined;
+  });
+
   // Summoned again, the words left from the last question are selected: typing replaces them.
   $effect(() => {
     if (palette.summons === 0 || !isOpen) return;
