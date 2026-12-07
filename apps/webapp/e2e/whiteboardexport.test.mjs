@@ -368,6 +368,36 @@ test('chromium: a ticked entry card keeps its tick in a writer\'s picture and ha
   }
 });
 
+test('chromium: a picture made before the names of the people on its cards are read waits for them: an entry card keeps its person\'s initials (UC-CNV-03 check 2)', async (t) => {
+  const browser = await sharedChromium(t);
+  const ENTRY = '01a0e2e0-0000-7000-8000-00000000e0a7';
+  const cards = [{ id: 'ce', kind: 'CARD', x: 0, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: ENTRY } }];
+  let release;
+  const names = new Promise((resolve) => { release = resolve; });
+  const { page, context, failures } = await open(browser, { elements: cards, routes: async (ctx) => {
+    await ctx.route('**/api/v1/references:resolve', (route) => route.fulfill({ json: { data: [{
+      kind: 'ENTRY', id: ENTRY, anchor: null, available: true, title: 'Book the room', key: 'TAMA-9', number: 9, level: 'TASK', entry_type: 'task', completed: false,
+      archived: false, collection_id: HUB.id, assignee_id: OTHER.id, status_name: 'To do', status_category: 'TODO', start_at: null, due_at: null,
+    }] } }));
+    // The names are read once the walk lets them, as on a slow or busy server.
+    await ctx.route('**/api/v1/accounts:resolve', async (route) => { await names; return route.fallback(); });
+    await ctx.route(`**/api/v1/accounts/${OTHER.id}`, async (route) => { await names; return route.fallback(); });
+  } });
+  t.after(() => context.close());
+  await page.getByRole('application').locator('g.card[data-id="ce"]').getByText('TAMA-9').waitFor({ timeout: 10_000 });
+  const pane = await openPane(page);
+  await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+  await pane.getByRole('radio', { name: 'SVG' }).check();
+  const downloading = page.waitForEvent('download', { timeout: 20_000 });
+  await exportButton(pane).click();
+  await Promise.race([downloading, page.waitForFunction(() => document.querySelector('[aria-busy="true"]') !== null)]);
+  release();
+  const svg = (await readFile(await (await downloading).path())).toString('utf8');
+  assert.match(svg, />Book the room<\/text>/u);
+  assert.match(svg, />ML<\/text>/u, 'the card in the picture has no initials of its person');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a picture whose bytes cannot be read is named in the open pane, not in a toast over it, and drawn as its place and name; the pane holds its fullest state without scrolling (UC-CNV-03 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const lostPicture = { id: 'p2', kind: 'IMAGE', x: 300, y: 400, width: 200, height: 200, media_id: LOST };

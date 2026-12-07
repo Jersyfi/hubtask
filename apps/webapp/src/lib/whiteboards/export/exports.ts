@@ -136,6 +136,14 @@ async function facesOf(parts: readonly Element[]): Promise<string | undefined> {
   }
 }
 
+/**
+ * Waits for the names a picture of the part draws - the people on its entry cards, the makers of
+ * its notes - as it waits for its pictures' bytes: a picture once drawn draws no late name.
+ */
+function namesOf(store: BoardStore, part: readonly Element[]): Promise<void> {
+  return accounts.named(part.flatMap((e) => [store.cardOf(e)?.assignee_id, store.makers.get(e.id)]));
+}
+
 /** The picture of a part, its pictures and its faces inside; with `carries`, the board it was drawn from in its metadata. */
 function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pictures: Pictures, fonts: string | undefined, carries = false): string {
   const weights = faceWeights();
@@ -292,7 +300,7 @@ async function picturesOf(store: BoardStore, choice: Choice): Promise<{ blob: Bl
   if (choice.format === 'pdf') {
     const parts = choice.what === 'frames' ? store.frames.map((frame) => withinFrame(store.elements, frame)) : [partOf(store, choice.what)];
     drawable(parts, choice.scale);
-    const pictures = await pictureBytes(parts.flat());
+    const [pictures] = await Promise.all([pictureBytes(parts.flat()), namesOf(store, parts.flat())]);
     const fonts = await facesOf(parts.flat());
     const pages: PdfPage[] = [];
     // One page per frame in the frames pane's order (§9.4), each at the chosen scale.
@@ -308,7 +316,7 @@ async function picturesOf(store: BoardStore, choice: Choice): Promise<{ blob: Bl
   const part = partOf(store, choice.what);
   // An SVG is not drawn on a canvas: it knows no such bound.
   if (choice.format !== 'svg') drawable([part], choice.scale);
-  const pictures = await pictureBytes(part);
+  const [pictures] = await Promise.all([pictureBytes(part), namesOf(store, part)]);
   if (choice.format === 'svg') {
     const fonts = await facesOf(part);
     const blob = new Blob([svgOf(store, part, choice, pictures, fonts, true)], { type: 'image/svg+xml' });
@@ -493,7 +501,7 @@ export function copyPicture(store: BoardStore, choice: Choice, onLeft: (left: Le
     toast.show({ text: tooLarge(error as PictureTooLargeError, 'copy', choice.what), tone: 'danger' });
     return;
   }
-  const read = pictureBytes(part);
+  const read = Promise.all([pictureBytes(part), namesOf(store, part)]).then(([pictures]) => pictures);
   const drawn = read.then((pictures) => pngOf(store, choice, pictures));
   const png = drawn.then(({ blob }) => blob);
   const refused = () => toast.show({

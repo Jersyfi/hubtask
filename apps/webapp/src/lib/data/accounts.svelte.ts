@@ -110,6 +110,28 @@ class Accounts {
     if (wanted.length > 0) this.#batch.ask(wanted);
   }
 
+  /** Those waiting for names (`named`), each with the identifiers still being asked for. */
+  #waiting: { ids: readonly string[]; done: () => void }[] = [];
+
+  /**
+   * Asks for the names and answers once each is known, refused or given up for now - for what is
+   * drawn once and cannot draw a late name again, such as an exported picture.
+   */
+  named(ids: readonly (string | null | undefined)[]): Promise<void> {
+    this.resolve(ids);
+    const asked = ids.filter((id): id is string => !!id && this.#asking.has(id));
+    if (asked.length === 0) return Promise.resolve();
+    return new Promise((done) => this.#waiting.push({ ids: asked, done }));
+  }
+
+  #answered(): void {
+    this.#waiting = this.#waiting.filter((each) => {
+      if (each.ids.some((id) => this.#asking.has(id))) return true;
+      each.done();
+      return false;
+    });
+  }
+
   #batchMissing = false;
 
   readonly #batch = new ResolveBatch<AccountSummary>({
@@ -127,7 +149,10 @@ class Accounts {
     },
     idOf: (account) => account.id,
     settled: (found, unknown) => this.#settle(found, unknown),
-    gaveUp: (ids) => { for (const id of ids) this.#asking.delete(id); },
+    gaveUp: (ids) => {
+      for (const id of ids) this.#asking.delete(id);
+      this.#answered();
+    },
   });
 
   #settle(found: readonly AccountSummary[], unknown: readonly string[]): void {
@@ -157,6 +182,7 @@ class Accounts {
     this.#addressless = addressless;
     this.#managed = managed;
     this.#pictures = pictures;
+    this.#answered();
   }
 }
 
