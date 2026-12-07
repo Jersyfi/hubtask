@@ -29,6 +29,8 @@ var doorsAlike = []struct {
 	{"UC-AGT-05/4", []string{"listValueProvenance"}},
 	// UC-AGT-07 check 6: start a job and list an agent's jobs.
 	{"UC-AGT-07/6", []string{"startAgentJob", "listAgentJobs"}},
+	// UC-CNV-12 check 6: list, read, save, rename and remove the workspace's templates.
+	{"UC-CNV-12/6", []string{"listWhiteboardTemplates", "readWhiteboardTemplate", "createWhiteboardTemplate", "changeWhiteboardTemplate", "removeWhiteboardTemplate"}},
 	// UC-GOL-01 check 8: set, read, link and list goals.
 	{"UC-GOL-01/8", []string{"createGoal", "updateGoal", "readGoal", "linkGoalEntries", "unlinkGoalEntry", "listGoals", "listEntryGoals"}},
 	// UC-GOL-02 check 5: check in and list check-ins.

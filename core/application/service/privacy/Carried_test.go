@@ -22,6 +22,8 @@ var carried = []struct {
 	{"UC-AGT-03/5", []string{"agent_model"}, nil},
 	// UC-AGT-05 check 3: the provenance marks join the archive and the access export.
 	{"UC-AGT-05/3", []string{"ai_provenance"}, []string{"ai_provenance"}},
+	// UC-CNV-12 check 7: the workspace's templates with their files; the copy holds those a person made.
+	{"UC-CNV-12/7", []string{"whiteboard_template", "whiteboard_template_media"}, []string{"whiteboard_template"}},
 	// UC-PLN-04 check 4: a baseline with the entries' dates it holds.
 	{"UC-PLN-04/4", []string{"plan_baseline", "plan_baseline_entry"}, nil},
 	// UC-SVC-07 check 5: a request's rating.
