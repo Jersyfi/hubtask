@@ -925,7 +925,7 @@ test('chromium: Present shows the frames without the chrome, stepped by its keys
   assert.equal(await presenter.getByRole('dialog').count(), 0, 'a dialog stands after the presentation');
   // The board is where it was before presenting, at its zoom.
   await presenter.waitForFunction((before) => document.querySelector('[role=application]')?.getAttribute('viewBox') === before, viewBefore, { timeout: 5_000 });
-  // The focus is back on Present, where presenting was started (§10.3), not on the page's body.
+  // The focus is back on Present, where presenting was started, not on the page's body.
   await presenter.waitForFunction(() => document.activeElement?.closest('[data-board-present]') !== null, null, { timeout: 5_000 });
   await watcher.getByRole('application').locator('[data-board-trail]').waitFor({ state: 'detached', timeout: 5_000 });
   for (const { failures } of people) assert.deepEqual(failures, []);
