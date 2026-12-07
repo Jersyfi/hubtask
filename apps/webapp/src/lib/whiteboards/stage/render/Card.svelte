@@ -61,8 +61,8 @@
     {#if isMarkLink}<a
       href={cardPath(e)}
       tabindex="-1"
-      onpointerdown={(event) => event.stopPropagation()}
-      onclick={(event) => { if (event.ctrlKey || event.metaKey) return; event.preventDefault(); ctx.openCard(e); }}
+      onpointerdown={(event) => { if (!event.shiftKey) event.stopPropagation(); }}
+      onclick={(event) => { if (event.ctrlKey || event.metaKey) return; event.preventDefault(); if (!event.shiftKey) ctx.openCard(e); }}
       aria-label={t('app.whiteboards.card_open', { title: target.title ?? '' })}
     >{@render mark()}</a>{:else if ctx.isInteractive !== false}{@render mark()}{/if}
   {:else if target?.available}
@@ -70,13 +70,14 @@
     {@const state = status.label}
     {@const person = target.assignee_id ? ctx.personName(target.assignee_id) : ''}
     <!-- A note made a task is that task, live: key, person, status and tick (W-6). The key opens it; a
-         press on it starts no gesture, whose pointer capture would take the click. -->
+         press on it starts no gesture, whose pointer capture would take the click. With Shift the
+         press is the board's, as on a web link's ↗ and a file's mark: it chooses, and nothing opens. -->
     <rect class="card-top" x={e.x} y={e.y} width={e.width} height="3" />
     {#if ctx.isInteractive !== false}<a
       href={cardPath(e)}
       tabindex="-1"
-      onpointerdown={(event) => event.stopPropagation()}
-      onclick={(event) => { if (event.ctrlKey || event.metaKey) return; event.preventDefault(); ctx.openCard(e); }}
+      onpointerdown={(event) => { if (!event.shiftKey) event.stopPropagation(); }}
+      onclick={(event) => { if (event.ctrlKey || event.metaKey) return; event.preventDefault(); if (!event.shiftKey) ctx.openCard(e); }}
       aria-label={t('app.whiteboards.card_open', { title: target.title ?? '' })}
     ><text x={e.x + 12} y={e.y + 24} class="key open-key">{target.key ?? '↗'}</text></a>{:else}<text x={e.x + 12} y={e.y + 24} class="key">{target.key ?? ''}</text>{/if}
     {#each titleRows as row, i (i)}

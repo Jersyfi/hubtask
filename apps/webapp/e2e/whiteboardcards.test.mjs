@@ -208,6 +208,25 @@ test('chromium: a card\'s open mark opens in a new tab with Ctrl or ⌘ (D-39), 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: Shift and a click on a card\'s open mark, an entry\'s key or a page\'s mark, add the card to the choice and open nothing, as on a web link\'s ↗', async (t) => {
+  const browser = await sharedChromium(t);
+  const elements = [...CARDS, { id: 'e1', kind: 'CARD', x: 0, y: 120, width: 260, height: 112, target: { kind: 'ENTRY', id: START } }];
+  const { page, context, failures, canvas } = await open(browser, { elements });
+  t.after(() => context.close());
+  await canvas.locator('g.card[data-id=b1] text.count').waitFor({ timeout: 10_000 });
+  const at = page.url();
+  let opened = 0;
+  context.on('page', () => { opened += 1; });
+  // The page's card first: the bar of a chosen card stands above it and would cover the one above.
+  await canvas.locator('g.card[data-id=p1]').getByRole('link', { name: 'Open “Team rituals”' }).click({ modifiers: ['Shift'] });
+  await canvas.locator('g.card.chosen[data-id=p1]').waitFor({ timeout: 5_000 });
+  await canvas.locator('g.card[data-id=e1]').getByRole('link', { name: 'Open “Move the UI tests to quarantine”' }).click({ modifiers: ['Shift'] });
+  await page.getByRole('toolbar', { name: 'Several chosen · 2' }).waitFor({ timeout: 5_000 });
+  assert.equal(page.url(), at, 'Shift on the mark left the board');
+  assert.equal(opened, 0, 'Shift on the mark opened a tab or a window');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a long title stands in the lines its card holds, the last ended with an ellipsis, and whole in the card\'s title (UC-CNV-02 check 10)', async (t) => {
   const browser = await sharedChromium(t);
   const long = 'Handbook for everyone who joins the platform team this autumn';
