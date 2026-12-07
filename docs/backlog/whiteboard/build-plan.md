@@ -166,148 +166,149 @@ server capability, then families of screens, each built whole. `S` is `specifica
 Each of F2 to I is one worker's context; A, E and F are split so that each part is. F0 to F4 are the foundation; F-1 to F-3 are the import's three stages. A stage that
 outgrows it is handed over at a commit, with the next step named in this file's *State* line.
 
-**Noted for Z1.** Seen in J2's screen reviews and left for the coherence stage, one line each:
+**Noted for Z1.** What the reviews left for the coherence stage and Z1 could not look at. Every
+other line is fixed or sorted under "What Z1 left" below.
 
-- Messages with *Undo* pile up on a phone: five cover about 45 % of the board, and identical
-  messages do not name their object.
-- Some refusals state the fault but no next step: an import's unknown format, a name taken.
-- *Show everything* fits the board under the open import pane at 820.
+Seen in J2's screen reviews; not looked at in Z1, because a burst of full reloads would have spent
+the server's request budget the other walks needed, and a first request that times out cannot be
+made from the screen on `make dev`:
+
 - Under a burst of full reloads a screen draws partly for 8–10 s without a sign while refused
   reads are asked again (a hub's sidebar sections, counts, the avatar's initials): a pending state
   is owed for what a waiting read feeds.
-- The trash row's ⋯ menu does not close on Escape, and a row whose only item is disabled still
-  offers the menu.
-- Two versions saved in one minute cannot be told apart in the restore message and the history
-  list.
 - An import whose first request timed out while the server still works on it is refused on
   *Try again* (`idempotency.in_progress`); only *Choose another file* leads on.
-- After an import the announcer says "… objects read; the preview shows them." again after
-  "… objects brought in.".
-- The import message's 8 s can run out before a person reaches its *Undo*.
 
-Seen in J3's reviews and left for the coherence stage:
+Seen in J3's reviews; not looked at in Z1, because it needs two releases of the app at once:
 
-- A message with its act beside the sentence runs to five to seven lines in German on a phone;
-  below 600 px the act belongs under the sentence.
-- A phone cannot present: the acts are hidden on compact screens, and scene `present` has no phone
-  size.
-- At a phone's fitted zoom the maker's own "Covered for others" is not drawn, as notes are bars
-  there.
-- Following outlasts the end of presenting, and ends without a word when the person leaves.
-- A person who never pressed the board hears no timer tone while the bell shows on (the browsers'
-  rule on a gesture): an unprimed state is owed.
 - Two held writers of one release both keep trying to save.
-- The others' restore message matches the version by its time on the first page of the history;
-  sending the version's number through awareness would match it exactly.
-- A known kind reads with a capital inside a sentence: "Pinned to the chosen object (Sticky
-  note).".
-- The announcer keeps only the last sentence said in one tick: a refusal said together with another
-  message is lost, across the product. J3 kept the board's *Put back* from it (a toast's `isUnsaid`).
-- The phone's vote strip lacks the "of N" the desktop shows.
 
-Seen in J4's build and left for the coherence stage:
+Seen in J4's build; not looked at in Z1, because no screen reader was run:
 
-- An entry card's key is a link drawn in board units like a card's open mark; whether a finger's
-  tap beside it at a phone's fitted zoom opens the entry was not measured (D-37 measured the mark).
 - Under a finger a card's open mark without its link leaves a screen reader's list of links at
   small zooms; the board's links in that list were not tried with a screen reader (D-37, D-39).
-- A web link's drawing carries no `data-id`, unlike the other objects, so a walk finds it only by
-  its link's name.
 
-Seen in J4's screen review and left for the coherence stage:
+Seen in J4's screen review; not looked at in Z1, because no reader's or exported card was measured
+and the demo workspace has no person without a name:
 
-- On a phone a tap on a card shows no bar: *Open* is reached through *Properties* (an icon alone)
-  or the double tap, so D-37's "its bar offers *Open*" does not hold there.
-- The board's Tab stop comes before the title island in the Tab order.
-- A reader's canvas description names no keys, though Tab, Enter and Shift+F10 work for a reader.
 - An open entry card's status lozenge stands where it would follow the tick box also where no box
   is drawn (a reader's board, every picture), leaving a gap at its left (D-35).
 - Outside J4: the unnamed person's avatar shows initials taken from the placeholder words.
-- Outside J4: pasted plain text with a markdown link's syntax stays literal in a note.
-- Outside J4: the card dialog lists boards of one name with nothing to tell them apart.
 
-Seen in J4's second screen review and left for the coherence stage:
+Seen in J4's second screen review; not looked at in Z1, because no demo board holds 113 comment
+threads (Z2 measures the opening) and no pin stood near the top left:
 
-- Opening a board by mouse right after a sign-in that ended with Enter draws the focus ring once:
-  the browser carries the keyboard's modality.
 - On the third reload in a row of a board with 113 comment threads the pins took 7.6–8.9 s while
   the canvas took 0.4 s (suspected waits for refused reads; for Z2's measurement).
-- Tab onto the header's search field opens the palette, so Tab walks through all its rows.
-- The whiteboards' home sent `accounts:resolve` twice for the same ids.
 - Comment pins near the board's top left sit under the title island.
-- A mouse long press of 900 ms opens no menu on desktop (not compared with before).
-- A rename is refused as changed meanwhile while another writer saves the board: a saved scene
-  counts the board's version up, and the screen learns only its own saves' versions.
-- The section sidebar (`AreaNav.svelte`, `levelKey={label}`) still takes the focus to its back
-  button when the section changes from outside the sidebar; the rule "move the focus only when it
-  was in the navigation" belongs in the design system's `NavLevel`, a follow-up the owner decides.
-- *Copy as picture* shows no busy sign while it waits for the picture's names and bytes.
 
-Seen by stage I's first builder and left for the coherence stage:
-- `ListMediaReferencingBoards` and the other `ListMediaReferencing*` queries name no `tenant_id`
-  and lean on row security alone, where every newer query names `current_tenant_id()`.
-
-Seen by stage I's second builder and left for the coherence stage:
-- Once, *Create* on `/hubs/<id>/contents` offered *Whiteboard* and opened the home's sheet instead of making the board in that hub; the cause was not traced.
-
-Seen in stage I's third build and left for the coherence stage:
-
-- A blank *New whiteboard* in a hub makes the board before its sheet, so *Cancel* keeps an empty
-  board named after the day; a template's card and *Create* outside a hub ask first and *Cancel*
-  makes nothing.
-- The day in an empty board's name is the browser's day, not the workspace's time zone's.
-- A workspace template asked for by address (`?start=workspace:…`) is dropped while the
-  workspace's list is not read yet; the sheet then opens on *Empty*.
-
-Seen in stage I's fourth build: the second builder's *Create* on `/hubs/<id>/contents` opening
-the home's sheet had one cause - *Create* took its place from a hub's overview only, so on every
-other screen of a hub it stood nowhere; it takes the hub of every `hub-*` route now
-(`AppFrame.svelte`), and the module-off walk of `whiteboardnew` holds it. Left for the coherence
-stage:
-
-- *Contents* under *Show: Whiteboards* keeps "Search the pages" and "Only pages I wrote", and
-  counts "0 of 2".
-- A customer journey's table is drawn with rows as tall as their words, not the 80 units the
-  template gives them; the format holds no row height.
-- On `make dev`, a writer's and a reader's walk over the home and a board met several 429 answers
-  in the console (stage I's fifth build); what asked too often was not traced.
-
-Seen in stage I's sixth build and left for the coherence stage:
+Seen in stage I's sixth build; not looked at in Z1, because it is Z2's measurement:
 
 - A search page of 25 boards found by their words answers in 231 ms over 2,000 boards of 1,000
   notes (`TestTheWordsSearchAnswersInTime`, logged and not bound): each passage reads all of a
   board's words; a page of five answers in 51 ms.
 
-Seen in stage I's screen review and left for the coherence stage:
+Seen in stage I's second screen review; not looked at in Z1, because the demo workspace holds one
+template, the dialog of a board under a page was not opened, and no demo board holds an office file
+(no document server runs on `make dev`):
 
-- The day in an empty board's name follows the account's stored language, a template's name the
-  interface's.
-- Find on the whiteboard folds ß and ss into one; the workspace's search does not.
-- Tab leaves the design system's `Dialog` for one stop on its body before *Close*.
-- The home's split button lists the hubs' names without a heading.
-- A template's name refused as taken logs a 409 resource error in the console.
-- At 200 % (720 × 450) the new board's sheet shows less than one row of cards.
-
-Seen in stage I's third fix round and left for the coherence stage:
-
-- The home's *New whiteboard* makes the board in the first hub of a list ordered by each hub's
-  role and board count, which arrive one by one; a press before all arrived can make it in
-  another hub. Read in `ProductHomeView.svelte` (`createPlaces`), not reproduced (0 of 5 on
-  `make dev`); one board of the review landed in "Marketing & Kommunikation".
-
-Seen in stage I's second screen review and left for the coherence stage:
-
-- The palette's *Show all N hits* can count otherwise than the search page: the palette counted
-  4, the page 5 with a comment's hit.
 - With many templates, the administration's *Templates* row centres its label in a row several
   screens tall, and the label scrolls out of sight.
-- After the fit at 1280, the customer journey template's *+ Column* is cut off at the window's
-  edge.
 - In the dialog of a board under a page, an emptied title shows no placeholder that names the
   name the board then gets.
-- A search passage starts in the middle of a phrase without an ellipsis.
-- A reader's product tour of Whiteboard and of Pages shows no step and is still recorded as seen.
 - On a fitted board at 390, the office file's card could not be chosen.
+
+**What Z1 left.** The lines of the Noted lists and the Z1 reviews' findings that Z1 did not fix,
+each in one place.
+
+Follow-up issues, opened with the pull request:
+
+- Messages with *Undo* pile up on a phone: five cover about 45 % of the board, and identical
+  messages do not name their object. A rule for a stack of messages is the design system's.
+- *Show everything* fits the board under the open import pane at 820; the board's room does not
+  yet take that pane.
+- Two versions saved in one minute cannot be told apart in the restore message and the history
+  list; the others' restore message matches the version by its time on the history's first page.
+  Sending the version's number through awareness would match it exactly.
+- A message with its act beside the sentence runs to five to seven lines in German on a phone;
+  below 600 px the act belongs under the sentence.
+- A phone cannot present: the acts are hidden on compact screens, and scene `present` has no phone
+  size.
+- At a phone's fitted zoom the maker's own "Covered for others" is not drawn where notes are bars.
+- Following outlasts the end of presenting, and ends without a word when the person leaves.
+- The announcer keeps only the last sentence said in one tick, across the product.
+- An entry card's key is a link drawn in board units; whether a finger's tap beside it at a
+  phone's fitted zoom opens the entry was not measured.
+- The card dialog lists boards of one name with nothing to tell them apart.
+- Opening a board by mouse right after a sign-in that ended with Enter draws the focus ring once.
+- Tab onto the header's search field opens the palette, so Tab walks through all its rows.
+- The administrator's loads meet the rate limiter: one full load asks 78 to 108 requests, the
+  limit runs dry from about the sixth full load in one browser, and every refused read is healed
+  by the retry, the screens whole after 8 s. The whiteboards' home was seen asking
+  `accounts:resolve` twice for the same ids in such a run; the batch asks a refused read again
+  after its `Retry-After`, and a second request without a refusal was not reproduced. Both wait
+  for D-40's follow-up, fewer reads for each hub.
+- *New whiteboard* makes the board before its sheet, so *Cancel* keeps an empty board named after
+  the day; §12.1 opens the board at once by design, and empty boards that pile up are its cost.
+- *Contents* under *Show: Whiteboards* searches the pages only and filters by the pages one wrote;
+  a search of the hub's boards there is a step of its own.
+- A customer journey's table is drawn with rows as tall as their words, not the 80 units the
+  template gives them; the format holds no row height.
+- Find on the whiteboard folds ß and ss into one; the workspace's search does not.
+- At 200 % (720 × 450) the new board's sheet shows less than one row of cards: a height rule of
+  the design system's `Dialog`.
+- A chosen table's "+" for a column stands past the table, outside the fit and the reveal, which
+  take the objects' boxes: after the fit at 1280 the customer journey's lies past the window's
+  edge.
+- The embed dialog opens before its list of boards arrives, so the design system's `Dialog` finds
+  no field to focus and leaves the focus on its heading, while the task dialog focuses its first
+  field.
+- A product's tour not answered comes back in a fresh tab: the product is written as seen only
+  when its tour ends (`user-experience.md` §3.4, as built).
+
+Answered:
+
+- The import message's 8 s: a message holds while the pointer is on it or the focus is in it
+  (`ToastStack.svelte`), and one with an act dwells longer (`--dur-dwell-offering`).
+- A person who never pressed the board hears no timer tone: D-23 decided that the sound starts at
+  the first press on the board, as browsers allow, and decided no drawn state before it.
+- On a phone a tap on a card shows no bar: §8's row for scene `select` on the phone keeps the bar
+  at the foot until *Properties* asks for it; *Open* is reached there or by the double tap.
+- A markdown link's syntax typed or pasted into a note stays literal: a person's words are stored
+  as they read (`specification.md` §2.4, `text.ts`), so the brackets are escaped; a link is a mark,
+  and a bare address is linked.
+- A mouse long press opens no menu: the long press is a touch gesture (`specification-client.md`
+  §5.3); a mouse has the right click and Shift+F10.
+- A rename refused as changed meanwhile while another writer saves: not reproduced in Z1's second
+  walk.
+- `ListMediaReferencing*` name no `tenant_id`: every query runs in the transaction that sets
+  `app.tenant_id`, and row-level security holds it there (rule 3).
+- *Create* on a hub's *Contents* that opened the home's sheet: *Create* took its place from a
+  hub's overview only; it takes the hub of every `hub-*` route (`AppFrame.svelte`), and the
+  module-off walk of `whiteboardnew` holds it.
+- The day in an empty board's name and a template's name are both stored in the account's
+  language, else the workspace's (`make.ts`, `naming.ts`, `i18n-l10n.md` §2); a template's words
+  are put in the person's interface language (`specification-client.md` §12.1, L-4).
+- A template's name refused as taken logs a 409 in the console: Chromium writes every refused
+  request there; the app writes nothing.
+- *New whiteboard* in the first hub of a list that arrives hub by hub: read, not reproduced in five
+  runs.
+- A search passage starts inside a phrase without an ellipsis: pages', posts' and comments'
+  passages are cut by the same `ts_headline` without one, and a board's does as theirs do.
+- A reader's product tour shows no step and is recorded as seen: that reader has no step to take,
+  and a tour that ends is written as seen (`user-experience.md` §3.4).
+- A disabled *Present* drawn grey as if pressed: it is the design system's `Button`, whose
+  unavailable look the board does not style.
+
+For the owner:
+
+- The board's Tab stop comes before the title island in the Tab order. D-39 decided that the board
+  is one Tab stop, not where it stands; moving it changes the islands' order (§11).
+- The section sidebar takes the focus to its back button when the section changes from outside it.
+  The rule "move the focus only when it was in the navigation" belongs in the design system's
+  `NavLevel` (§11).
+- Tab leaves the design system's `Dialog` for one stop on its body before *Close*: D-12 decided the
+  `Dialog` wraps Tab itself, a follow-up task after this concept (`decisions.md`).
 
 ## 5. A family's checkpoint
 
@@ -515,8 +516,8 @@ overrule each; a worker does not add one without a reason a rule gives.
 | `admin` | The count of the workspace's templates stands in the row's name, "Templates · 3"; the scene draws it as a quiet number beside the name | `SettingRow` names a setting with words only and has no place for a count |
 | `admin` | Each template's *Remove* is the outlined danger button; the scene draws it as quiet danger text | `Button` has four tones - primary, secondary, subtle, danger - and none is quiet danger text; a new tone is a change to the design system |
 | `board` | At 1280 beside the sidebar, where the dock leaves the view's corner no room even without find, the corner stands above the dock's row, as on a tablet; the scene draws it level with the dock | Level with the dock it lay over *Insert* (Z1); raising it is the tablet's rule (`ViewIsland.svelte`) |
-
 | `select` | *Task from it* opens a dialog titled "Make a task from it" with a sentence under it, its focus on the collection, and no line on how many types there are; the scene titles it "Aufgabe daraus" with "Aus 1 Notiz" under it and focuses the type | Seen by Z1's second review and not changed in Z1: the title, the first field and the line are a step of their own on `TaskDialog.svelte` |
+
 ## 9. Use-case wordings corrected during the build
 
 Each is a `correction` in the pull request — the use case had copied a wording that
@@ -613,8 +614,8 @@ pull request names each; the owner may overrule it.
 | `specification-client.md` §10.2, "As G built it" | "A version brought back while private mode is on is covered as its scene says (`covered_by`) …; with private mode off it brings back no cover" | A version that names covered objects brings them back covered by their makers and turns private mode on again where a *Reveal* ended it, as a seed of the same saved scene does; whoever may write reveals them again (`Board.replace`) | Built in Z1. The version's words can be ones the maker changed or removed before the *Reveal*, which nobody else saw: brought back without a cover, a writer's restore showed them to every reader of the board |
 | `specification-client.md` §8.2, §8.4 | The PDF's small menu offers *As its card* and *As its pages* | Closed without a choice, by Escape, it says "“Plan.pdf” was not put on the whiteboard."; the menu keeps its two rows | Built in Z1. The PDF was dropped without a word; nothing is cut without a sentence (W-8) |
 | `specification-client.md` §8.1, §8.4 "Layout" | The act "is put where its placeholders stood"; one frame a page, "in a row from the drop point" | A PDF's row of pages is stepped aside as one from the board's objects and the placeholders under way when it is put (`store/placing.ts`, `steppedAside`) | Built in Z1. The row is wider than the placeholder that was laid aside, and stood over a picture already on the board |
-
 | `decisions.md` D-38, plan step 4 | `app.whiteboards.canvas_keys` is the one description of a writer's canvas, ending "drag the empty board to move around, hold Ctrl or ⌘ and scroll to zoom"; a reader's canvas is described by the reader's hint | The description is the person's keys - `canvas_keys` for a writer, `canvas_keys_read` (Tab, Enter, Shift+F10) for a reader - followed by the device's way to move: the reader's hint with a pointer, `canvas_touch` with a finger | Built in Z1. A reader's description named no keys though they work for a reader, and a phone's spoke of Ctrl, ⌘ and scrolling |
+
 ## 11. Open for the owner
 
 What the build cannot settle by a rule: each row names the cause with what was measured, the
