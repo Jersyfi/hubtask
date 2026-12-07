@@ -44,6 +44,7 @@ import { recents } from './recents.svelte.ts';
 import { forgetHubVisits } from './data/offlinehubs.ts';
 import { forgetBoardsOpened } from './whiteboards/opened.ts';
 import { forgetAllHanded } from './whiteboards/import/imported.ts';
+import { forgetTemplatesDrawn } from './whiteboards/templatesdrawn.ts';
 import { forgetPagesRead } from './pages/reading.ts';
 import { search } from './data/search.svelte.ts';
 import { recoveryNote } from './data/recoverynote.svelte.ts';
@@ -733,11 +734,12 @@ class Session {
       }).catch(() => {});
     // A passing message - an *Undo* least of all - belongs to the account that caused it.
     toast.clear();
-    // What this device remembered of the person who was signed in. Both hold their content - the
-    // titles of what they opened, the words they searched for - so both end where the replica ends
-    // rather than outliving them in a browser somebody else also uses.
+    // What this device remembered of the person who was signed in. Each holds their content - the
+    // titles of what they opened, the words they searched for, the templates' objects - so each
+    // ends where the replica ends rather than outliving them in a browser somebody else also uses.
     recents.forget();
     search.forget();
+    forgetTemplatesDrawn();
     forgetHubVisits(account);
     forgetBoardsOpened(account);
     // An import's report waiting for the board made of its file names the file and what it held.

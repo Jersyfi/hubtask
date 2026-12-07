@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 // The workspace's own templates as a screen offers them (`specification.md` §7.1): the list, and
-// the objects of those a screen draws, each read once for the whole app, by its id and version.
+// the objects of those a screen draws, each read once for the whole app (`templatesdrawn.ts`).
 
 import type { WhiteboardTemplate, WhiteboardTemplateList } from '@hubtask/sync-engine';
 import type { Element } from '@hubtask/whiteboard';
@@ -10,6 +10,7 @@ import { untrack } from 'svelte';
 
 import { resource } from '../data/resource.svelte.ts';
 import { templatesPath, whiteboardTemplates } from '../data/whiteboardTemplates.svelte.ts';
+import { askDrawn, drawnAt, whenDrawnChanges } from './templatesdrawn.ts';
 
 export interface OwnTemplates {
   readonly list: readonly WhiteboardTemplate[];
@@ -17,9 +18,9 @@ export interface OwnTemplates {
   drawnOf(id: string): readonly Element[];
 }
 
-/** A template's objects by `id@version`, shared by every gallery: two on one screen read once. */
-let drawn = $state<Record<string, readonly Element[]>>({});
-const asked = new Set<string>();
+/** Counts the changes to the objects read, so a screen drawing them draws again. */
+let arrived = $state(0);
+whenDrawnChanges(() => (arrived += 1));
 const keyOf = (template: WhiteboardTemplate) => `${template.id}@${template.version}`;
 
 /**
@@ -34,21 +35,16 @@ export function ownTemplates({ drawn: shown = () => [] }: { drawn?: () => readon
     const read = list.filter((each) => wanted.has(each.id));
     untrack(() => {
       for (const template of read) {
-        const key = keyOf(template);
-        if (asked.has(key)) continue;
-        asked.add(key);
-        void whiteboardTemplates.read(template.id).then(
-          (one) => (drawn = { ...drawn, [key]: one.elements as Element[] }),
-          () => asked.delete(key),
-        );
+        askDrawn(keyOf(template), () => whiteboardTemplates.read(template.id).then((one) => one.elements as Element[]));
       }
     });
   });
   return {
     get list() { return list; },
     drawnOf: (id) => {
+      void arrived;
       const template = list.find((each) => each.id === id);
-      return (template && drawn[keyOf(template)]) || [];
+      return template ? drawnAt(keyOf(template)) : [];
     },
   };
 }
