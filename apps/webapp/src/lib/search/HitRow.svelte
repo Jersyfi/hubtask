@@ -16,7 +16,7 @@
   import { formatRelative } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { plainOf } from '@hubtask/whiteboard';
-  import { askFind } from '../whiteboards/findasked.ts';
+  import { askFind } from '../whiteboards/findhit.ts';
   import { marked, markWords, pathOf, saysItsKind, statusOfHit, tileOf, type Hit } from './everything.ts';
 
   interface Props {

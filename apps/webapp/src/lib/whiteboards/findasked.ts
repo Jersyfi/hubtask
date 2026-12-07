@@ -7,10 +7,9 @@
  * with the word the passage marks, which shows and rings the first hit. The word is handed over in
  * the tab's `sessionStorage`, where the search's own words live (`searchhandle.ts`), and never in
  * the address: a search's words are content (`security.md` §9). Not in memory alone: a navigation
- * may load the page anew when a newer release is due (`release.ts`).
+ * may load the page anew when a newer release is due (`release.ts`). The hit's side is
+ * `findhit.ts`: this module stays out of the whiteboard package, since the app's frame reads it.
  */
-
-import { plainOf } from '@hubtask/whiteboard';
 
 import { keyFor } from '../data/searchhandle.ts';
 
@@ -36,16 +35,9 @@ function write(asked: { board: string; words: string } | undefined): void {
   }
 }
 
-/** The first word a board's passage marks, its Markdown's marks left out; none where it marks none. */
-export function markedWord(snippet: string | null | undefined): string | undefined {
-  const word = /«([^»]*)»/u.exec(plainOf(snippet ?? ''))?.[1]?.trim();
-  return word ? word : undefined;
-}
-
-/** Asks the board a hit opens to find the word its passage marks. A hit without a passage asks nothing. */
-export function askFind(hit: { kind: string; id: string; snippet?: string | null }): void {
-  const words = hit.kind === 'WHITEBOARD' ? markedWord(hit.snippet) : undefined;
-  write(words ? { board: hit.id, words } : undefined);
+/** Hands the words to the board a hit opens; none clears what an earlier hit handed over. */
+export function handFind(asked: { board: string; words: string } | undefined): void {
+  write(asked);
 }
 
 /**
@@ -57,6 +49,15 @@ export function takeFind(board: string): string | undefined {
   const asked = read();
   if (asked && asked.board !== board) write(undefined);
   return asked?.board === board ? asked.words : undefined;
+}
+
+/**
+ * A route that does not open the board asked for lets the words go: the hit was not followed, and
+ * a later opening of that board is not the hit's. The page loaded anew on the board keeps them.
+ */
+export function routeChanged(route: { readonly name: string | null; readonly params: Readonly<Record<string, string>> }): void {
+  const asked = read();
+  if (asked && !(route.name === 'whiteboard' && route.params['id'] === asked.board)) write(undefined);
 }
 
 /** The board opened on the words asked: a later opening asks nothing. */

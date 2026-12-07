@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { keysIn } from '../data/searchhandle.ts';
-import { askFind, findDone, markedWord, takeFind } from './findasked.ts';
+import { findDone, routeChanged, takeFind } from './findasked.ts';
+import { askFind, markedWord } from './findhit.ts';
 
 // The tab's storage, as a browser keeps it: a page loaded anew still reads it.
 const kept = new Map<string, string>();
@@ -40,6 +41,22 @@ test('another board opened first lets the words go; the board of the hit then op
   askFind({ kind: 'WHITEBOARD', id: 'b1', snippet: 'the «review» ran long' });
   assert.equal(takeFind('b2'), undefined, 'another board took the words');
   assert.equal(takeFind('b1'), undefined, 'the words outlived a visit to another board');
+});
+
+test('a route that does not open the board of the hit lets the words go; a later opening of that board takes nothing', () => {
+  askFind({ kind: 'WHITEBOARD', id: 'b1', snippet: 'the «review» ran long' });
+  routeChanged({ name: 'whiteboard', params: { id: 'b1' } });
+  assert.equal(takeFind('b1'), 'review', 'the route to the board of the hit lost the words');
+  routeChanged({ name: 'hub', params: { id: 'h1' } });
+  assert.equal(takeFind('b1'), undefined, 'the words outlived a visit elsewhere');
+});
+
+test('the words survive the page loaded anew on the board of the hit', () => {
+  askFind({ kind: 'WHITEBOARD', id: 'b1', snippet: 'the «review» ran long' });
+  // A newer release loads the page anew: the router's first route is the board's.
+  routeChanged({ name: 'whiteboard', params: { id: 'b1' } });
+  assert.equal(takeFind('b1'), 'review');
+  findDone();
 });
 
 test('sign-out finds the words among the search\'s keys, which it clears', () => {
