@@ -324,6 +324,22 @@ Seen in stage I's third fix round and left for the coherence stage:
   of five runs on `make dev`, while the server refused reads with 429; opened from the home it
   was fitted each time. Not traced.
 
+Seen in stage I's second screen review and left for the coherence stage:
+
+- The palette's *Show all N hits* can count otherwise than the search page: the palette counted
+  4, the page 5 with a comment's hit.
+- With many templates, the administration's *Templates* row centres its label in a row several
+  screens tall, and the label scrolls out of sight.
+- After the fit at 1280, the customer journey template's *+ Column* is cut off at the window's
+  edge.
+- In the dialog of a board under a page, an emptied title shows no placeholder that names the
+  name the board then gets.
+- A search passage starts in the middle of a phrase without an ellipsis.
+- A reader's product tour of Whiteboard and of Pages shows no step and is still recorded as seen.
+- On a fitted board at 390, the office file's card could not be chosen.
+- The workspace's administrator could not open the hub's product settings, so a hub with
+  whiteboards off in search was again not seen on the running app.
+
 ## 5. A family's checkpoint
 
 1. `make check`.
