@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 /**
- * Hubtask's board templates (research §4.3, the *Must* rows; user-experience.md §4): three
- * retrospectives, a Kanban board, a brainstorm, a flowchart and a user story map. A template is objects put on the board at a point; its
+ * Hubtask's fifteen board templates (research §4.3, the *Must* rows; user-experience.md §4;
+ * `specification.md` §7.2). A template is objects put on the board at a point; its
  * words come from the application in the reader's language, by the keys each template names.
  */
 
