@@ -72,6 +72,10 @@ func (r *reclaimable) ReferencingItems(
 func (r *reclaimable) ServesAvatar(context.Context, shared.ID) (bool, error)       { return false, nil }
 func (r *reclaimable) ServesWorkspace(context.Context, shared.ID) (bool, error)    { return false, nil }
 func (r *reclaimable) ServedDesks(context.Context, shared.ID) ([]shared.ID, error) { return nil, nil }
+func (r *reclaimable) HeldByWhiteboardTemplate(context.Context, shared.ID) (bool, error) {
+	return false, nil
+}
+
 func (r *reclaimable) ReferencingBoards(context.Context, shared.ID) ([]shared.ID, error) {
 	return nil, nil
 }
