@@ -5,6 +5,7 @@ package whiteboard
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sort"
 	"strings"
@@ -347,5 +348,50 @@ func TestATemplatesPictureIsPlacedByAnyWriter(t *testing.T) {
 	}
 	if !slices.Contains(boards.media[board.ID], templateLogo) {
 		t.Error("not placed")
+	}
+}
+
+// everyoneShapes lets everybody change the workspace's shape; reading a hub stays the gate's.
+type everyoneShapes struct{ gate }
+
+func (s everyoneShapes) Authorize(ctx context.Context, actor appshared.ActorContext, request access.Request) error {
+	if request.Permission == service.PermissionStructure {
+		return nil
+	}
+	return s.gate.Authorize(ctx, actor, request)
+}
+
+// specification.md §4.4: keeping a board or a frame as a template asks READ at the board's hub as
+// well; whoever shapes the workspace but may not read the hub does not find the board.
+func TestKeepingABoardAsATemplateAsksToReadItsHub(t *testing.T) {
+	tpl, _, kept, _ := templates(t)
+	ctx := context.Background()
+	board, _, err := CreateWhiteboard{Studio: tpl.Studio}.Execute(ctx, actor(anna), CreateWhiteboardCommand{
+		HubID: private, Title: "Secret", Scene: &domain.Scene{Elements: []domain.Element{
+			{ID: "f1", Kind: domain.KindFrame, Width: 400, Height: 400, Text: "Goals"},
+			{ID: "n1", Kind: domain.KindSticky, X: 10, Y: 10, Width: 100, Height: 100, Text: "Ship"},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tpl.Studio.Authorizer = everyoneShapes{gate{reader: true}}
+	create := CreateWhiteboardTemplate{Templates: tpl}.Descriptor().Handler
+	for _, c := range []struct {
+		name string
+		in   usecase.Input
+	}{
+		{"the whole board", usecase.Input{"name": "Whole", "whiteboard_id": board.ID.String()}},
+		{"a frame", usecase.Input{"name": "Frame", "whiteboard_id": board.ID.String(), "frame": "f1"}},
+	} {
+		if _, err := create.Invoke(ctx, shapingActor(bert), c.in); !errors.Is(err, shared.ErrNotFound) {
+			t.Errorf("%s: %v, want not found", c.name, err)
+		}
+	}
+	if len(kept.templates) != 0 {
+		t.Errorf("kept %d templates", len(kept.templates))
+	}
+	if _, err := create.Invoke(ctx, shapingActor(anna), usecase.Input{"name": "Whole", "whiteboard_id": board.ID.String()}); err != nil {
+		t.Errorf("Anna, who reads the hub: %v", err)
 	}
 }
