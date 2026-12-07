@@ -12226,7 +12226,7 @@
   "whiteboards.version_conflict": "Someone changed the whiteboard meanwhile. Reload it and try again.",
   "whiteboards.template_not_found": "The workspace has no such whiteboard template.",
   "whiteboards.template_source_missing": "Name either a whiteboard or objects to keep as a template, not both.",
-  "whiteboards.templates_full": "A workspace keeps at most {maximum} whiteboard templates.",
+  "whiteboards.templates_full": "A workspace keeps at most {maximum} whiteboard templates. Remove one under Administration › Whiteboards to make room.",
   "whiteboards.template_name_taken": "A whiteboard template of this name exists already.",
   "whiteboards.template_name_malformed": "A template's name is one line of 1 to {maximum} characters.",
   "whiteboards.template_description_too_long": "A template's description holds at most {maximum} characters.",

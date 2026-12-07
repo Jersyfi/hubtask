@@ -12226,7 +12226,7 @@
   "whiteboards.version_conflict": "Jemand hat das Whiteboard inzwischen geändert. Lade es neu und versuche es noch einmal.",
   "whiteboards.template_not_found": "Diese Whiteboard-Vorlage gibt es im Arbeitsbereich nicht.",
   "whiteboards.template_source_missing": "Nenne entweder ein Whiteboard oder Objekte, die als Vorlage gespeichert werden, nicht beides.",
-  "whiteboards.templates_full": "Ein Arbeitsbereich kann höchstens {maximum} Whiteboard-Vorlagen behalten.",
+  "whiteboards.templates_full": "Ein Arbeitsbereich kann höchstens {maximum} Whiteboard-Vorlagen behalten. Entferne eine unter Verwaltung › Whiteboards, um Platz zu schaffen.",
   "whiteboards.template_name_taken": "Eine Whiteboard-Vorlage mit diesem Namen gibt es schon.",
   "whiteboards.template_name_malformed": "Der Name einer Vorlage ist eine Zeile mit 1 bis {maximum} Zeichen.",
   "whiteboards.template_description_too_long": "Die Beschreibung einer Vorlage hat höchstens {maximum} Zeichen.",
