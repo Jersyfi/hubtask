@@ -2160,7 +2160,10 @@ instead (`CopyFiles`, `Scene.WithMedia`): the template keeps a copy of its own, 
 person who keeps it, and every board made from it gets a copy of its own, an upload of the person
 who makes it; the copies count against the workspace's storage. A file a living template holds is
 edited by nobody (UC-MED-06 check 2). A file a template holds is read by a member of the
-workspace (§8.1), asked as such, not by anyone whose token reads files.
+workspace (§8.1), asked as such, not by anyone whose token reads files. The row "Putting it on a
+drawn board" holds for pictures too: each office file the template keeps is placed as that
+board's own copy, which `attachWhiteboardMedia` answers in `placed_media_id` and the objects put
+name.
 
 ### 7.2 The shipped templates
 

@@ -3950,19 +3950,23 @@ template is the board "as it stood" and "not edited in place".
 (`core/application/service/media/CopyFiles.go`), the whiteboard module's port `FileCopier` on
 `Studio` and `Studio.copyOffice`; `CreateWhiteboardTemplate` and `CreateWhiteboard` with
 `template_id`; `reach.template` and `mayWrite` (`core/application/service/media/ReadMedia.go`,
-`Wopi.go`); the wiring in `cmd/server/main.go`; the contract's descriptions of
-`createWhiteboardTemplate` and `createWhiteboard`. No migration, no new contract member and no
-new repository method: a copy is an ordinary media row (`Objects.Insert`, READY, an attachment of
-the person who copied).
+`Wopi.go`); `AttachWhiteboardMedia`, which places an office file a template keeps as the board's
+own copy, and the client's `placeTemplateFiles` (`apps/webapp/src/lib/data/whiteboards.ts`), which
+`putStart.ts` uses to put a template on an open board; the wiring in `cmd/server/main.go`; the
+contract's descriptions of `createWhiteboardTemplate`, `createWhiteboard` and
+`attachWhiteboardMedia`, and one new read-only member, `placed_media_id` of
+`WhiteboardMediaPlacement`. No migration and no new repository method: a copy is an ordinary
+media row (`Objects.Insert`, READY, an attachment of the person who copied), and the storage
+ceiling is asked in the transaction that writes it.
 
 **Rules that change.**
 
 - UC-MED-06 check 2: the editor appears only for a person who may change an entry, a board or a
   page holding the file, "never for a file a template of the workspace keeps".
 - `docs/architecture/security.md` §8, the WOPI access token's write question: the same exception.
-- `specification.md` §7.1, "What it holds", "From a board or a frame" and "Making a board from it":
-  office files are copied, pictures placed. The released text stands; a note "As D-42 built it"
-  under the table and `build-plan.md` §10 say what holds.
+- `specification.md` §7.1, "What it holds", "From a board or a frame", "Making a board from it" and
+  "Putting it on a drawn board": office files are copied, pictures placed. The released text stands;
+  a note "As D-42 built it" under the table and `build-plan.md` §10 say what holds.
 - `docs/privacy/data-catalog.md`: a copy is an upload of the person who copied.
 - UC-CNV-12 needs no change: it now holds.
 
@@ -3974,24 +3978,35 @@ the person who copied).
   `media.edit_forbidden`; the same file without the template is edited. It failed without the
   change.
 - `TestOnlyAnOfficeFileIsCopiedAsTheCallersOwn`, `TestCopiesPastTheStorageCeilingAreRefused`
-  (`CopyFiles_test.go`).
+  (`CopyFiles_test.go`); `TestTheStorageCeilingIsAskedWhereTheCopiesAreWritten`: a ceiling that
+  writes as it admits is asked outside a read-only transaction. It failed before the move.
 - `TestATemplateAndEachBoardMadeFromItKeepTheirOwnOfficeFile` (`Templates_test.go`): the template
   names its own copy and holds it with the shared picture, the board keeps its file, two boards
   made from the template get two different copies. It failed without the copying.
+- `TestAnOfficeFileATemplateKeepsIsPlacedAsTheBoardsOwnCopy` (`Templates_test.go`): placed on two
+  boards, a template's office file becomes two copies, each named in `placed_media_id`; a
+  template's picture, an office file no template keeps and a picture are placed themselves. It
+  failed before the change. `TestARefusalBeforeCopyingStoresNoCopy`: a hub that is none and a full
+  set of templates are refused before anything is copied.
+- `whiteboards.test.ts`: `placeTemplateFiles` places the files first and the objects name the
+  board's own copy.
 - `TestATemplatesOfficeFileIsItsOwnCopyThatNobodyEdits` (`test/integration`): against PostgreSQL
   and the local store, workspace B copies nothing of A's; the copy holds the same bytes as a READY
   attachment of the keeper; standing on a board the keeper writes, it is refused editing, while the
-  original on an entry is opened. It failed without the refusal.
+  original on an entry is opened. It failed without the refusal. Put on boards of two hubs through
+  `AttachWhiteboardMedia`, it becomes two copies; after the template is removed, a writer of the
+  first hub opens their board's copy and is refused the other's. It failed without the copy.
 - The defect N1 found by the research, fixed in its own commit: a file a template holds was read by
   anyone whose token reads files (`served.portrait`); now by a member of the workspace
   (`TestATemplatesFileIsNotReadByWhoIsNoMember`, `ReadMedia_test.go`).
 
 **Open.**
 
-- Putting a workspace template on a board already open places the template's own copy on that
-  board (`putStart.ts`, `placeMedia`), so that board shows the office file read-only while the
-  template lives. Giving it a copy needs the put to learn the copy's id: a contract addition. A
-  follow-up for the owner.
+- Placing a template's office file on one board twice stores two copies: a retry is not known as
+  the same placing. Both stay on the board; nothing is lost.
+- A template refused `whiteboards.template_name_taken`, or a board refused after its copies were
+  made, leaves the copies as unplaced uploads; the orphan sweep reclaims them after its grace
+  (`MarkMediaOrphans`). Asking the name first needs a repository read the port does not offer.
 - A reader of hub P who copies P's office file onto a board of a hub they write may edit it
   (UC-MED-01 check 5 with UC-MED-06 check 2). Older than templates; a finding for the owner.
 - No document server runs on `make dev`, so editing was not walked in the app.
@@ -4020,7 +4035,9 @@ courtesy, not a secret (UC-CNV-05): a reader of the board still reads the words 
 **Where.** `Scene.Uncovered` (`core/domain/model/whiteboard/Scene.go`), `CreateWhiteboardTemplate`'s
 `source` (`core/application/service/whiteboard/Templates.go`), the dialog
 (`apps/webapp/src/lib/whiteboards/chrome/dialogs/SaveTemplateDialog.svelte`, `savetemplate.ts`),
-two message codes, the contract's description of `createWhiteboardTemplate`. No migration and no
+four locale keys (`app.whiteboards.save_template_covered_left_out`, `…_only_covered`,
+`…_keeps_board_rest`, `…_keeps_frame_rest`), the contract's description of
+`createWhiteboardTemplate`. No migration and no
 contract member: templates and private mode are unreleased.
 
 **Rules that change.**
@@ -4045,11 +4062,14 @@ contract member: templates and private mode are unreleased.
   the other person's and no `covered_by`, a board made from it holds no cover; objects that are all
   covered for the saver are refused `whiteboards.template_empty`. It failed before the service
   line.
-- `savetemplate.test.ts`: the dialog's objects and count.
+- `savetemplate.test.ts`: the dialog's objects and count, and its sentence of what comes along:
+  everything, everything else where notes are left out, none where nothing is kept.
 - `whiteboardtemplate.test.mjs`, "Save as template says how many notes covered for the person are
-  left out…": the line with its count for the whole board, the request unchanged, a frame holding
-  only another person's covered note waiting with "Everything here is covered for you. Save it
-  after Reveal." and sending nothing, a frame without covered notes saying nothing.
+  left out…": the line with its count for the whole board under "Everything else on the
+  whiteboard…", the request unchanged; a frame holding another person's covered note counting it;
+  a frame without covered notes saying no such line and "Everything in the frame…"; a whole board
+  holding only another person's covered note, whose button waits with "Everything here is covered
+  for you. Save it after Reveal." and says nothing of what comes along.
 
 **Open.**
 
@@ -4059,3 +4079,7 @@ contract member: templates and private mode are unreleased.
 - An API caller learns how many objects were left out only from `element_count`.
 - Before the person's account is known, every covered object counts as covered for them, their own
   too (`specification-client.md` §10.2), so the dialog's count can be one too high for that moment.
+- The dialog counts from the live board and the server from the saved one. A writer's dialog saves
+  the board before it posts (`store.keep()`), so after *Reveal* both agree. Whoever may shape the
+  workspace but only reads the board cannot save it: their dialog shows the live board, the
+  template keeps the board as a writer last saved it, for every object and not only covered ones.
