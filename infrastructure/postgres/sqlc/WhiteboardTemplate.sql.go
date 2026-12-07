@@ -156,8 +156,9 @@ SELECT id, name, lower(name)::text AS sort_name, description, jsonb_array_length
 FROM whiteboard_template
 WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
   AND ($1::text IS NULL
-       OR (lower(name), id) > ($1::text, $2::uuid))
-ORDER BY lower(name), id
+       OR (lower(name) COLLATE hubtask_name, id)
+          > ($1::text COLLATE hubtask_name, $2::uuid))
+ORDER BY lower(name) COLLATE hubtask_name, id
 LIMIT $3
 `
 
@@ -180,8 +181,9 @@ type ListWhiteboardTemplatesRow struct {
 	Version      int32
 }
 
-// One page by name, then id; the cursor names the last row's (lower(name), id), as the database
-// lowers it, so that the cursor and the order never disagree.
+// One page by name in the people's order (hubtask_name, i18n-l10n.md §5), then id; the cursor
+// names the last row's (lower(name), id) as the database lowers it, so that the cursor and the
+// order never disagree. At most 200 rows a workspace, so the sort needs no index of its own.
 func (q *Queries) ListWhiteboardTemplates(ctx context.Context, arg ListWhiteboardTemplatesParams) ([]ListWhiteboardTemplatesRow, error) {
 	rows, err := q.db.Query(ctx, listWhiteboardTemplates, arg.AfterName, arg.AfterID, arg.Size)
 	if err != nil {

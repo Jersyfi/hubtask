@@ -21,15 +21,17 @@ WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_
 FOR UPDATE;
 
 -- name: ListWhiteboardTemplates :many
--- One page by name, then id; the cursor names the last row's (lower(name), id), as the database
--- lowers it, so that the cursor and the order never disagree.
+-- One page by name in the people's order (hubtask_name, i18n-l10n.md §5), then id; the cursor
+-- names the last row's (lower(name), id) as the database lowers it, so that the cursor and the
+-- order never disagree. At most 200 rows a workspace, so the sort needs no index of its own.
 SELECT id, name, lower(name)::text AS sort_name, description, jsonb_array_length(scene)::int AS element_count,
        created_by, created_at, updated_by, updated_at, version
 FROM whiteboard_template
 WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
   AND (sqlc.narg('after_name')::text IS NULL
-       OR (lower(name), id) > (sqlc.narg('after_name')::text, sqlc.narg('after_id')::uuid))
-ORDER BY lower(name), id
+       OR (lower(name) COLLATE hubtask_name, id)
+          > (sqlc.narg('after_name')::text COLLATE hubtask_name, sqlc.narg('after_id')::uuid))
+ORDER BY lower(name) COLLATE hubtask_name, id
 LIMIT sqlc.arg('size');
 
 -- name: UpdateWhiteboardTemplate :execrows
