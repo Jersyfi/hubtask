@@ -5,6 +5,7 @@ package whiteboard
 
 import (
 	"context"
+	"strings"
 
 	searchrepo "github.com/Jersyfi/hubtask/core/application/repository/search"
 	"github.com/Jersyfi/hubtask/core/application/service/search"
@@ -21,7 +22,7 @@ type Finder struct {
 }
 
 // Find narrows the candidates to the readable hubs: the boards found by their titles first, then
-// those found by their words alone. A board found by its words alone carries the passage round them,
+// those found by their words alone. A board found by its words carries the passage round them,
 // made for the hits shown alone (specification.md §10.4: a passage reads all of a board's words).
 func (f Finder) Find(ctx context.Context, actor appshared.ActorContext, q search.Question) (search.Found, error) {
 	if actor.RequireScope(boardsRead) != nil {
@@ -79,15 +80,13 @@ func (s Studio) searchable(ctx context.Context, actor appshared.ActorContext, q 
 	return readable, nil
 }
 
-// passages gives each hit shown that was found by its words alone the passage round them. The
-// words' index holds the title too, so a board its title found would get a passage of other words.
+// passages gives each hit shown that was found by its words the passage round them. The words'
+// index holds the title too, so a board its title found may get a passage that marks nothing; it
+// gets none, as a passage of other words would show and hand no word to the board.
 func (f Finder) passages(ctx context.Context, actor appshared.ActorContext, terms []string, named, worded []searchrepo.Row, hits []search.Hit) error {
 	byWords := make(map[shared.ID]bool, len(worded))
 	for _, row := range worded {
 		byWords[row.ID] = true
-	}
-	for _, row := range named {
-		delete(byWords, row.ID)
 	}
 	var boards []shared.ID
 	for _, hit := range hits {
@@ -105,6 +104,11 @@ func (f Finder) passages(ctx context.Context, actor appshared.ActorContext, term
 		return err
 	}); err != nil {
 		return err
+	}
+	for _, row := range named {
+		if !strings.Contains(passage[row.ID], "«") {
+			delete(passage, row.ID)
+		}
 	}
 	for i := range hits {
 		hits[i].Snippet = passage[hits[i].ID]

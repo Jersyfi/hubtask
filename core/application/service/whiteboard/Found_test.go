@@ -66,7 +66,7 @@ func TestWhatIsOnABoardIsFoundInReadableHubsAlone(t *testing.T) {
 
 // UC-CNV-01 check 25: a board is found by its words with the passage that holds them, in the hubs
 // the reader reads alone; a board found by its title and its words is one hit, in its title's
-// place, without a passage; a token without the scope finds none.
+// place, with the passage where it marks a word; a token without the scope finds none.
 func TestABoardIsFoundByItsWordsInReadableHubsAlone(t *testing.T) {
 	titled := st.Row("0193a0c0-0000-7000-8000-0000000000c1", st.HubA, "Retro review")
 	worded := st.Row("0193a0c0-0000-7000-8000-0000000000c2", st.HubA, "Sprint 24")
@@ -86,8 +86,8 @@ func TestABoardIsFoundByItsWordsInReadableHubsAlone(t *testing.T) {
 	if found.Count != 2 || len(found.Hits) != 2 || found.More {
 		t.Fatalf("found %+v, want the two boards of the readable hub", found)
 	}
-	if found.Hits[0].ID != titled.ID || found.Hits[0].Snippet != "" {
-		t.Errorf("first hit %+v, want the board found by its title, without a passage", found.Hits[0])
+	if found.Hits[0].ID != titled.ID || found.Hits[0].Snippet != titledWords.Text {
+		t.Errorf("first hit %+v, want the board found by its title, with the passage that holds its words", found.Hits[0])
 	}
 	if found.Hits[1].ID != worded.ID || found.Hits[1].Snippet != worded.Text {
 		t.Errorf("second hit %+v, want the board found by its words, with the passage", found.Hits[1])
@@ -105,15 +105,35 @@ func TestABoardIsFoundByItsWordsInReadableHubsAlone(t *testing.T) {
 	if err != nil || one.Count != 2 || len(one.Hits) != 1 {
 		t.Fatalf("a page of one found %+v, %v", one, err)
 	}
-	if len(passed) != 0 {
-		t.Errorf("passages asked for %v, want none: the one hit shown was found by its title", passed)
+	if len(passed) != 1 || passed[0] != titled.ID {
+		t.Errorf("passages asked for %v, want the one hit shown alone", passed)
 	}
 	passed = nil
 	if _, err := finder.Find(t.Context(), st.Actor(boardsRead), search.Question{Terms: []string{"review"}, Size: 2}); err != nil {
 		t.Fatal(err)
 	}
-	if len(passed) != 1 || passed[0] != worded.ID {
-		t.Errorf("passages asked for %v, want the board found by its words alone", passed)
+	if len(passed) != 2 || passed[0] != titled.ID || passed[1] != worded.ID {
+		t.Errorf("passages asked for %v, want the two hits shown", passed)
+	}
+}
+
+// A board found by its title whose words also answer, but whose passage marks nothing - the words'
+// index holds the title, the passage does not - gets no passage: it would show other words and
+// hand no word to the board.
+func TestABoardFoundByItsTitleGetsNoPassageThatMarksNothing(t *testing.T) {
+	titled := st.Row("0193a0c0-0000-7000-8000-0000000000c4", st.HubA, "Retro review")
+	titledWords := titled
+	titledWords.Text = "the sprint ran long"
+	finder := Finder{
+		Studio: Studio{UnitOfWork: st.UnitOfWork{}, Reader: st.HubReader{Hubs: map[shared.ID]bool{st.HubA: true}}},
+		Names:  st.Names{Rows: []searchrepo.Row{titled}, Words: []searchrepo.Row{titledWords}},
+	}
+	found, err := finder.Find(t.Context(), st.Actor(boardsRead), search.Question{Terms: []string{"review"}, Size: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found.Hits) != 1 || found.Hits[0].ID != titled.ID || found.Hits[0].Snippet != "" {
+		t.Errorf("found %+v, want the board found by its title, without a passage", found.Hits)
 	}
 }
 
