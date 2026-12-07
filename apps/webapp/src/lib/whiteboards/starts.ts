@@ -45,6 +45,15 @@ export function startAsked(asked: string | undefined, workspaceIds: readonly str
   return id && workspaceIds.includes(id) ? (asked as Start) : undefined;
 }
 
+/**
+ * The card a gallery holds chosen: the chosen one while it is offered or a typed search hides it;
+ * otherwise - a template removed, a list not arrived - the first card offered, where there is one.
+ */
+export function heldChoice(chosen: Start, offered: readonly Start[], query: string): Start {
+  if (offered.includes(chosen) || query.trim() !== '' || offered.length === 0) return chosen;
+  return offered[0]!;
+}
+
 /** The day of an empty board's name ("28 November"), in the language the name is stored in. */
 export function boardDay(now: Date, locale: string): string {
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(now);

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { TEMPLATES } from '@hubtask/whiteboard';
 
-import { SHIPPED_SHOWN, boardDay, isDayName, shippedOf, shippedShown, startAsked, templateMatches, workspaceIdOf, workspaceStart } from './starts.ts';
+import { SHIPPED_SHOWN, boardDay, heldChoice, isDayName, shippedOf, shippedShown, startAsked, templateMatches, workspaceIdOf, workspaceStart } from './starts.ts';
 
 test('a workspace template is told apart from the shipped ones and from blank', () => {
   const id = '0193a5b4-0000-7000-8000-000000000001';
@@ -56,4 +56,14 @@ test('a template is found by its name or its line, case and accents set aside', 
   assert.equal(templateMatches('strasse', 'Straßenfest'), true, '"ss" does not find "ß"');
   assert.equal(templateMatches('Straße', 'Strassenfest'), true, '"ß" does not find "ss"');
   assert.equal(templateMatches('kanban', 'Mind map', undefined), false);
+});
+
+test('a chosen template no longer offered gives way to the first card, unless a typed search hides it', () => {
+  const gone = workspaceStart('0193a5b4-0000-7000-8000-000000000003');
+  const kept = workspaceStart('0193a5b4-0000-7000-8000-000000000004');
+  assert.equal(heldChoice(gone, [kept, 'KANBAN'], ''), kept, 'a removed template stays the choice');
+  assert.equal(heldChoice(gone, ['KANBAN'], '  '), 'KANBAN', 'blanks are no search');
+  assert.equal(heldChoice(gone, ['KANBAN'], 'kan'), gone, 'the search\'s hidden choice is given up');
+  assert.equal(heldChoice('SWOT', ['KANBAN', 'SWOT'], ''), 'SWOT');
+  assert.equal(heldChoice(gone, [], ''), gone, 'nothing offered yet is no choice to give it to');
 });

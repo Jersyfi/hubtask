@@ -23,7 +23,7 @@
   import { t } from '../i18n/i18n.svelte.ts';
   import BoardThumb from './BoardThumb.svelte';
   import { ownTemplates } from './ownTemplates.svelte.ts';
-  import { isNewStart, shippedOf, templateMatches, workspaceIdOf, workspaceStart, type Start } from './starts.ts';
+  import { heldChoice, isNewStart, shippedOf, templateMatches, workspaceIdOf, workspaceStart, type Start } from './starts.ts';
 
   interface Props {
     chosen?: Start;
@@ -81,6 +81,12 @@
     return t(`app.whiteboards.start_${each.toLowerCase()}_hint`);
   };
   const offered = $derived(all.filter((each) => each === 'BLANK' || templateMatches(query, nameOf(each), hintOf(each))));
+  // A chosen card gone without a search is no choice either: the gallery holds the first one offered.
+  $effect(() => {
+    if (look !== 'gallery') return;
+    const held = heldChoice(chosen, offered, query);
+    if (held !== chosen) untrack(() => (chosen = held));
+  });
   // A card the search hides is no choice: nothing is summed up, so nothing is offered to be put.
   $effect(() => {
     const objects = objectsOf(chosen);
