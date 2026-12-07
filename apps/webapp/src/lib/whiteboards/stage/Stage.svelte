@@ -522,11 +522,11 @@
   }
 
   /**
-   * A paste on the board (§8.2), in this order: files first; then the board's own format; then a
-   * Hubtask address alone, as its card; then web addresses alone, as web links, unless they are a
-   * table's cells; then a spreadsheet's values (§7.5), into the chosen cell or the paste's small
-   * menu; then plain text, one note per line. The board's own format is read after the addresses
-   * below, as no text is both.
+   * A paste on the board (§8.2), in this order: files first; then a Hubtask address alone, as its
+   * card; then web addresses alone, as web links, unless they are a table's cells; then the board's
+   * own format; then a spreadsheet's values (§7.5), into the chosen cell or the paste's small menu;
+   * then plain text, one note per line. §8.2 reads the board's own format before the addresses; no
+   * text is both, so the order between them changes nothing.
    */
   function pasted(event: ClipboardEvent) {
     if (focused() && store.writable && store.isConnecting) store.refuseConnecting();

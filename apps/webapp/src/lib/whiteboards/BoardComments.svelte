@@ -145,9 +145,9 @@
   /** A kind in words; one from a newer Hubtask as such. */
   const kindName = (kind: string) => (messages.has(`app.whiteboards.kind_${kind.toLowerCase()}`) ? t(`app.whiteboards.kind_${kind.toLowerCase()}`) : t('app.whiteboards.kind_unknown'));
 
-  /** A person by their name, for their face; `nameOf` says "You" of the reader. */
   /** A stored mention in this reader's words. */
   const mentioned = (person: string, stored: string) => mentionWord((each) => accounts.nameOf(each), t('app.people.unnamed'))(person, stored);
+  /** A person by their name, for their face; `nameOf` says "You" of the reader. */
   const personOf = (id: string | null) => (id ? (accounts.nameOf(id) ?? t('app.people.unnamed')) : t('app.people.unnamed'));
   const nameOf = (id: string | null) => (id && id === me ? t('app.whiteboards.comment_you') : personOf(id));
 </script>
