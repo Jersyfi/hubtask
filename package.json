@@ -17,7 +17,7 @@
     "unused": "knip --no-exit-code"
   },
   "devDependencies": {
-    "knip": "6.47.0"
+    "knip": "6.51.1"
   },
   "knip": {
     "workspaces": {
