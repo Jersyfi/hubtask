@@ -438,8 +438,10 @@ verify: gate-quick gate-unit gate-architecture gate-security gate-privacy gate-c
 .PHONY: gate-quick
 gate-quick:
 	$(call require_tool,golangci-lint)
+	@# Hidden directories are skipped as `./...` skips them: .claude/worktrees holds other checkouts.
 	@gofmt="$$($(GO) env GOROOT)/bin/gofmt"; \
-		test -z "$$($$gofmt -l . | grep -v '^vendor/')" || { echo "gofmt violations:"; $$gofmt -l .; exit 1; }
+		bad="$$(find . \( -path ./vendor -o -name '.?*' \) -prune -o -type f -name '*.go' -print0 | xargs -0 $$gofmt -l)"; \
+		test -z "$$bad" || { echo "gofmt violations:"; echo "$$bad"; exit 1; }
 	@diff=$$($(TOOLS_DIR)/golangci-lint fmt --diff ./... 2>&1); \
 		test -z "$$diff" || { echo "formatting violations - run 'make fmt':"; echo "$$diff"; exit 1; }
 	$(GO) vet ./...
