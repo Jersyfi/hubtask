@@ -110,7 +110,7 @@ test('chromium: Create in a hub makes a board named after the day; its sheet off
   const day = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'long' }).format(new Date());
   assert.equal(made[0].title, `Whiteboard, ${day}`);
   assert.ok(await sheet.getByRole('radio', { name: /^Empty/ }).isChecked(), 'blank is not the card chosen first');
-  assert.ok(await sheet.getByRole('button', { name: 'Import …' }).isVisible(), 'the sheet does not offer the import');
+  assert.ok(await sheet.getByRole('button', { name: 'Import…' }).isVisible(), 'the sheet does not offer the import');
   assert.match(await sheet.innerText(), /In the hub House/u);
   assert.equal(new URL(page.url()).search, '', 'the board keeps ?new=1 in its address');
   // One act, one name (§12.1's *Leave empty*): the sheet's head and its foot with *Empty* chosen.
@@ -195,10 +195,10 @@ test('chromium: a whiteboard made under a page is named after the day as the she
   const day = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'long' }).format(new Date());
   const field = dialog.getByRole('textbox', { name: 'Title' });
   assert.equal(await field.inputValue(), `Whiteboard, ${day}`);
-  // The sheet's words for the same things: *Empty* named after the day, and *Import …*.
+  // The sheet's words for the same things: *Empty* named after the day, and *Import…*.
   assert.ok(await dialog.getByRole('radio', { name: /^Empty/u }).isChecked());
   assert.match(await dialog.getByRole('radio', { name: /^Empty/u }).evaluate((radio) => radio.closest('label')?.textContent ?? ''), new RegExp(`“Whiteboard, ${day}”`, 'u'));
-  assert.equal(await dialog.getByText('Import …', { exact: true }).count(), 1);
+  assert.equal(await dialog.getByText('Import…', { exact: true }).count(), 1);
   assert.equal(await dialog.getByText('Blank', { exact: true }).count(), 0);
   await field.fill('');
   const make = dialog.getByRole('button', { name: 'Make the whiteboard' });
@@ -423,7 +423,7 @@ test('chromium: the home\'s Import… makes an empty board and asks for its file
   const browser = await sharedChromium(t);
   const { page, context, failures, made } = await as(browser, { path: '/whiteboards', own: OWN });
   t.after(() => context.close());
-  await page.getByRole('button', { name: 'Import …' }).click({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Import…' }).click({ timeout: 20_000 });
   await page.getByRole('dialog', { name: 'Bring a whiteboard in' }).waitFor({ timeout: 10_000 });
   assert.equal(made.length, 1, 'not one board made');
   assert.equal(made[0].hub, HUB.id);

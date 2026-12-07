@@ -172,7 +172,7 @@ const exportButton = (pane) => pane.getByRole('button', { name: /^Export (PNG|SV
 /** Opens the export pane from the board's menu. */
 async function openPane(page) {
   await page.locator('[data-board-menu]').first().click();
-  await page.getByRole('menuitem', { name: 'Export …' }).click();
+  await page.getByRole('menuitem', { name: 'Export…' }).click();
   const pane = page.getByRole('complementary', { name: 'Export' });
   await pane.waitFor();
   return pane;

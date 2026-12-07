@@ -281,7 +281,7 @@ export class BoardStore {
   isPickingCard = $state(false);
   /** *Insert* › *Emoji*'s picker, open. */
   isPickingEmoji = $state(false);
-  /** *Insert* › *Import …*'s dialog, open (§9.1). */
+  /** *Insert* › *Import…*'s dialog, open (§9.1). */
   isImporting = $state(false);
   /** The last import's report, kept in the import pane until it is closed (§9.1). */
   imported = $state.raw<Imported | undefined>(undefined);

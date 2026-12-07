@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 // The import on the screen (specification-client.md §9.1, §15.2): UC-CNV-11 checks 1, 3, 5 and 10.
-// *Insert* › *Import …* opens the dialog, by the keyboard too; its first step offers the files
+// *Insert* › *Import…* opens the dialog, by the keyboard too; its first step offers the files
 // Hubtask reads and the tools without an open file, and a tile and Next say its way; a file chosen
 // is uploaded once as an import and read by the server, its objects drawn small with their number
 // by kind and the report before anything is made; *Bring in* puts them on the open board as one
@@ -14,7 +14,7 @@
 // under a new key without staging or sending again; a use case's own 429 said at once; a refusal
 // said in the board's words; a file past the open board's room offers no *Bring in* and is made a
 // new board; a file past what any board holds is refused with its numbers as the reader writes
-// them; a reader is offered no *Import …*. A picture the file carried is placed before the put and
+// them; a reader is offered no *Import…*. A picture the file carried is placed before the put and
 // drawn, on this board and on a new one; values past a table's bounds are offered as notes; the
 // report stays until its own pane is closed, and *Take back* says when nothing of the import is
 // left. The files are the converter's own test files; what the server answers for them is stubbed,
@@ -269,7 +269,7 @@ function saveWhere(page, accepts) {
 /** Whether the dialog's title stands on one line in its bar: two lines are twice its line's height, less a rounding. */
 const isOneLine = (dialog) => dialog.locator('h2').first().evaluate((h) => h.getBoundingClientRect().height < 1.5 * parseFloat(getComputedStyle(h).lineHeight));
 
-/** *Insert* › *Import …*, by the mouse. */
+/** *Insert* › *Import…*, by the mouse. */
 /** The rate limiter's refusal as the server answers it (`presentation/rest/RateLimit.go`), naming its wait. */
 function limiterRefusal(seconds) {
   return {
@@ -293,7 +293,7 @@ async function watchSteps(page) {
 
 async function openImport(page) {
   await page.getByRole('button', { name: 'Insert' }).click();
-  await page.getByRole('menuitem', { name: /^Import …/u }).click();
+  await page.getByRole('menuitem', { name: /^Import…/u }).click();
   const dialog = page.getByRole('dialog', { name: 'Bring a whiteboard in' });
   await dialog.waitFor({ timeout: 5_000 });
   return dialog;
@@ -317,14 +317,14 @@ async function choose(page, dialog, file) {
   await dialog.locator('input[type="file"]').setInputFiles(file);
 }
 
-test('chromium: Import … reads a file, shows it small with its counts and report before anything is made, and puts it as one step one undo takes back (UC-CNV-11 checks 1 and 3)', async (t) => {
+test('chromium: Import… reads a file, shows it small with its counts and report before anything is made, and puts it as one step one undo takes back (UC-CNV-11 checks 1 and 3)', async (t) => {
   const server = serverOf({ 'flow.drawio': [DRAWIO] });
   const { page, context, failures, canvas } = await open(await sharedChromium(t), { server });
   t.after(() => context.close());
-  // By the keyboard: Insert opens its menu, the arrows reach Import …, Enter opens the dialog.
+  // By the keyboard: Insert opens its menu, the arrows reach Import…, Enter opens the dialog.
   await page.getByRole('button', { name: 'Insert' }).focus();
   await page.keyboard.press('Enter');
-  const item = page.getByRole('menuitem', { name: /^Import …/u });
+  const item = page.getByRole('menuitem', { name: /^Import…/u });
   await item.waitFor({ timeout: 5_000 });
   for (let i = 0; i < 12 && !(await item.evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
@@ -888,10 +888,10 @@ test('chromium: values past a table\'s bounds are offered as one note per row fr
   await choose(page, dialog, fixture('values.csv', 'text/csv'));
   await dialog.locator('[data-board-import="failed"]').waitFor({ timeout: 10_000 });
   assert.match(await dialog.textContent(), /a table holds at most 1,000 rows/u);
-  assert.equal(await heard.count('Reading …'), 1, 'the first reading is said');
+  assert.equal(await heard.count('Reading…'), 1, 'the first reading is said');
   await dialog.getByRole('button', { name: 'Read as one note per row' }).click();
   await dialog.getByText('2 notes', { exact: true }).waitFor({ timeout: 10_000 });
-  assert.equal(await heard.count('Reading …'), 2, 'the re-read as notes is said');
+  assert.equal(await heard.count('Reading…'), 2, 'the re-read as notes is said');
   const converts = server.sent.filter(([what]) => what === 'convert');
   assert.deepEqual(converts.map(([, , body]) => body.values_as ?? 'TABLE'), ['TABLE', 'NOTE_PER_ROW']);
   assert.equal(new Set(converts.map(([, , body]) => body.media_id)).size, 1, 'the same upload is read again');
@@ -900,10 +900,10 @@ test('chromium: values past a table\'s bounds are offered as one note per row fr
   await dialog.getByRole('button', { name: 'Back' }).first().click();
   await choose(page, dialog, fixture('values.tsv', 'text/tab-separated-values'));
   await dialog.getByText('1 table', { exact: true }).waitFor({ timeout: 10_000 });
-  const before = await heard.count('Reading …');
+  const before = await heard.count('Reading…');
   await dialog.getByRole('radio', { name: 'One note per cell' }).click();
   await dialog.getByText(/This file makes 6,000 objects/u).waitFor({ timeout: 10_000 });
-  assert.equal(await heard.count('Reading …'), before + 1, 'the re-read from the preview is said');
+  assert.equal(await heard.count('Reading…'), before + 1, 'the re-read from the preview is said');
   assert.equal(await dialog.locator('[data-board-import="preview"]').count(), 1);
   await dialog.getByText('1 table', { exact: true }).waitFor({ timeout: 5_000 });
   assert.equal(await dialog.getByRole('radio', { name: 'A table' }).isChecked(), true);
@@ -923,13 +923,13 @@ test('chromium: the file step goes back to the sources; the reading row leaves t
   await dialog.locator('[data-board-import="source"]').waitFor({ timeout: 5_000 });
   const heard = await hearing(page);
   await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
-  await dialog.getByRole('progressbar', { name: 'Reading …' }).waitFor({ timeout: 10_000 });
+  await dialog.getByRole('progressbar', { name: 'Reading…' }).waitFor({ timeout: 10_000 });
   // Said once, by the page's region receiving it as the reading starts; the bar beside the words
   // is no second live region.
-  await page.waitForFunction(() => window.heard.includes('Reading …'), null, { timeout: 5_000 });
-  assert.equal(await heard.count('Reading …'), 1);
-  assert.equal(await page.locator('[aria-live]:not(.announcement)', { hasText: 'Reading …' }).count(), 0, 'no second live region says the reading');
-  assert.equal(await dialog.getByText('Reading …', { exact: true }).isVisible(), true, 'the reading is written beside its bar');
+  await page.waitForFunction(() => window.heard.includes('Reading…'), null, { timeout: 5_000 });
+  assert.equal(await heard.count('Reading…'), 1);
+  assert.equal(await page.locator('[aria-live]:not(.announcement)', { hasText: 'Reading…' }).count(), 0, 'no second live region says the reading');
+  assert.equal(await dialog.getByText('Reading…', { exact: true }).isVisible(), true, 'the reading is written beside its bar');
   await dialog.getByRole('button', { name: 'Leave flow.drawio out' }).click();
   await dialog.locator('[data-board-import="file"]').waitFor({ timeout: 5_000 });
   release();
@@ -1009,20 +1009,20 @@ test('chromium: a file past what any board holds is refused with its numbers as 
   assert.deepEqual(failures, []);
 });
 
-test('chromium: a reader is offered no Import … (UC-CNV-11 check 10)', async (t) => {
+test('chromium: a reader is offered no Import… (UC-CNV-11 check 10)', async (t) => {
   const { page, context, failures } = await open(await sharedChromium(t), { writable: false });
   t.after(() => context.close());
   assert.equal(await page.getByRole('button', { name: 'Insert' }).count(), 0);
-  assert.equal(await page.getByRole('menuitem', { name: /^Import …/u }).count(), 0);
+  assert.equal(await page.getByRole('menuitem', { name: /^Import…/u }).count(), 0);
   assert.deepEqual(failures, []);
 });
 
-test('chromium: on a phone Import … is under ＋, and the dialog fills the screen (UC-CNV-11 check 1)', async (t) => {
+test('chromium: on a phone Import… is under ＋, and the dialog fills the screen (UC-CNV-11 check 1)', async (t) => {
   const server = serverOf({ 'flow.drawio': [DRAWIO], 'drawing.excalidraw': [PICTURED] });
   const { page, context, failures } = await open(await sharedChromium(t), { server, width: 390, height: 844 });
   t.after(() => context.close());
   await page.getByRole('button', { name: 'Insert' }).click();
-  await page.getByRole('menuitem', { name: /^Import …/u }).click();
+  await page.getByRole('menuitem', { name: /^Import…/u }).click();
   const dialog = page.getByRole('dialog', { name: 'Bring a whiteboard in' });
   await dialog.waitFor({ timeout: 5_000 });
   const box = await dialog.boundingBox();

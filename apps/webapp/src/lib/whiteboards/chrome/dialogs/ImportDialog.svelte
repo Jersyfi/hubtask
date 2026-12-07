@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // *Insert* › *Import …* (`specification-client.md` §9.1, scene import): where the board comes
+  // *Insert* › *Import…* (`specification-client.md` §9.1, scene import): where the board comes
   // from, the file, read by the server once uploaded, its objects drawn small with their counts and
   // the report before anything is made, then put on this board as one step or made a new board.
   // Pictures and a PDF leave for the board's own placing. The states live in `import/flow.ts`.

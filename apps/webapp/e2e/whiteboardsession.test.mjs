@@ -497,7 +497,7 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   // the board it carries leaves it out.
   const pictured = async () => {
     await moderator.locator('[data-board-menu]').first().click();
-    await moderator.getByRole('menuitem', { name: 'Export …' }).click();
+    await moderator.getByRole('menuitem', { name: 'Export…' }).click();
     const exporting = moderator.getByRole('complementary', { name: 'Export' });
     await exporting.getByRole('radio', { name: 'SVG' }).check();
     const downloading = moderator.waitForEvent('download', { timeout: 20_000 });

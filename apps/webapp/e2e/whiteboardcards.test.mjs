@@ -1048,7 +1048,7 @@ test('chromium: the comments pane shows open or resolved threads, those naming t
   await shown.getByRole('radio', { name: 'Resolved · 1' }).click();
   await page.waitForFunction((id) => [...document.querySelectorAll('[data-board-side] [data-board-thread]')].map((each) => each.dataset.boardThread).join() === id, DONE, { timeout: 5_000 });
   // The composer at the pane's foot says how a comment is pinned at a place.
-  await pane.getByPlaceholder('Pin a comment to a place with C …').waitFor({ timeout: 5_000 });
+  await pane.getByPlaceholder('Pin a comment to a place with C…').waitFor({ timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
 
@@ -1506,7 +1506,7 @@ test('chromium: while a version is looked at, nothing offered acts on the board 
   await page.keyboard.press('Escape');
   // b: the export pane says what a picture holds; what the server builds from the live board waits.
   await page.getByRole('button', { name: 'More on this whiteboard' }).click();
-  await page.getByRole('menuitem', { name: 'Export …' }).click();
+  await page.getByRole('menuitem', { name: 'Export…' }).click();
   const pane = page.locator('[data-board-side]');
   await pane.locator('[data-export-looking]').filter({ hasText: /^As of / }).waitFor({ timeout: 5_000 });
   for (const name of [/Hubtask package/u, /Notes as CSV/u]) assert.equal(await pane.getByRole('radio', { name }).isDisabled(), true, `${name} is offered on a version looked at`);
@@ -1522,7 +1522,7 @@ test('chromium: an SVG exported while a version is looked at carries that versio
   await page.locator('[data-board-side]').getByRole('radio', { name: /Before the retro/ }).check();
   await looked(page).waitFor({ timeout: 10_000 });
   await page.getByRole('button', { name: 'More on this whiteboard' }).click();
-  await page.getByRole('menuitem', { name: 'Export …' }).click();
+  await page.getByRole('menuitem', { name: 'Export…' }).click();
   const pane = page.locator('[data-board-side]');
   await pane.getByRole('radio', { name: /^SVG/u }).check();
   const download = page.waitForEvent('download');
@@ -2039,7 +2039,7 @@ test('chromium: a picture exported for others names a card out of the exporter\'
   t.after(() => context.close());
   await canvas.getByText('Not available to you').waitFor({ timeout: 10_000 });
   await page.getByRole('button', { name: 'More on this whiteboard' }).click();
-  await page.getByRole('menuitem', { name: 'Export …' }).click();
+  await page.getByRole('menuitem', { name: 'Export…' }).click();
   await page.locator('[data-board-side]').getByRole('radio', { name: /^SVG/u }).check();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export SVG' }).click();
