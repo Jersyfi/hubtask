@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { WorkflowList } from '@hubtask/sync-engine';
 
-import { BAR_KINDS, PAGE_KINDS, arrange, boardPassage, countBy, keyIn, ordered, kindsOn, marked, markWords, pathOf, requestOf, saysItsKind, scopesOf, sinceOf, statusOfHit, tileOf, wordsForUnknownKeys, type Hit } from './everything.ts';
+import { BAR_KINDS, PAGE_KINDS, PALETTE_ASKED, arrange, hitCount, boardPassage, countBy, keyIn, ordered, kindsOn, marked, markWords, pathOf, requestOf, saysItsKind, scopesOf, sinceOf, statusOfHit, tileOf, wordsForUnknownKeys, type Hit } from './everything.ts';
 
 const hit = (kind: Hit['kind'], id: string, extra: Partial<Hit> = {}): Hit => ({
   kind, id, title: id, hub_id: null, collection_id: null, tile: null, snippet: null, state: null, status: null, key: null, updated_at: null, created_at: null, author_id: null, on: null, ...extra,
@@ -35,6 +35,14 @@ test('the scopes: all with the sum, each kind that found something, here where o
   const scopes = scopesOf([{ kind: 'ENTRY', count: 9, more: false }, { kind: 'PAGE', count: 0, more: false }, { kind: 'FILE', count: 2, more: true }], ['ENTRY', 'PAGE', 'FILE'], true);
   assert.deepEqual(scopes.map((each) => [each.id, each.count]), [['ALL', 11], ['ENTRY', 9], ['FILE', 2], ['HERE', undefined]]);
   assert.equal(scopes[0]?.more, true);
+});
+
+// The palette's *Show all N hits* counts what the search page lists: comments too, which it asks
+// for the count alone and draws no scope of.
+test('the palette asks comments for its count and counts every kind it asked', () => {
+  assert.ok(PALETTE_ASKED.includes('COMMENT') && !BAR_KINDS.includes('COMMENT'));
+  assert.deepEqual([...PALETTE_ASKED].sort(), [...PAGE_KINDS].sort(), 'the palette counts other kinds than the search page lists');
+  assert.equal(hitCount([{ kind: 'ENTRY', count: 2, more: false }, { kind: 'COMMENT', count: 1, more: false }, { kind: 'PAGE', count: 4, more: false }], ['ENTRY', 'COMMENT']), 3);
 });
 
 // UC-WRK-27 check 6. The best hits first, one of each other kind after them.

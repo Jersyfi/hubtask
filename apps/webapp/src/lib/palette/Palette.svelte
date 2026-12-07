@@ -62,7 +62,7 @@
   import { content, parse, structural } from '../data/searchquery.ts';
   import { compactLine } from '../search/queryline.ts';
   import { views } from '../data/views.svelte.ts';
-  import { BAR_KINDS, arrange, keyIn, kindsOn, markWords, pathOf as hitPath, personLine, requestOf, saysItsKind, scopesOf, tileOf, type Answer, type Hit, type Scope } from '../search/everything.ts';
+  import { BAR_KINDS, PALETTE_ASKED, arrange, hitCount, keyIn, kindsOn, markWords, pathOf as hitPath, personLine, requestOf, saysItsKind, scopesOf, tileOf, type Answer, type Hit, type Scope } from '../search/everything.ts';
   import { workspace } from '../data/workspace.svelte.ts';
   import { viewport } from '../frame/viewport.svelte.ts';
   import { DRAWABLE } from '../entries/layouts.ts';
@@ -307,6 +307,7 @@
   // ------------------------------------------------------------------------------------------
 
   const kinds = $derived(kindsOn(BAR_KINDS, manifest.value?.modules_on as readonly string[] | undefined));
+  const asked = $derived(kindsOn(PALETTE_ASKED, manifest.value?.modules_on as readonly string[] | undefined));
   const scopes = $derived(scopesOf(answer.facets, kinds, hereHub !== undefined));
   const arranged = $derived(isCommandsOnly ? { best: [], more: [] } : arrange(answer.data, kinds, scope === 'ALL' || scope === 'HERE' ? undefined : scope));
   const foundByKey = $derived(new Map(answer.data.map((hit) => [`${hit.kind}:${hit.id}`, hit])));
@@ -353,7 +354,9 @@
   const allRow = $derived(rows.find((row) => row.kind === 'all'));
   const makeRow = $derived(rows.find((row) => row.kind === 'make'));
   const jumpRow = $derived(rows.find((row) => row.kind === 'jump'));
-  const total = $derived(scopes[0]?.count ?? 0);
+  const total = $derived(hitCount(answer.facets, asked));
+  /** The foot's words: the hits it opens, counted as the search page lists them; with none, the search itself. */
+  const allLabel = $derived(words === '' || total === 0 ? t('app.searchmenu.open') : t('app.palette.all_hits', { count: total }));
   /** A phone draws *Filter* and *Show all* as a foot under the hits, as thumbs reach them (palette m 4). */
   const hasPhoneFoot = $derived(host === 'dialog' && viewport.isCompact && words !== '' && !isCommandsOnly && allRow !== undefined);
   const scopeName = (each: Scope) => (each.id === 'HERE' ? t('app.palette.scope_here', { name: hereHub?.name ?? '' }) : t('app.palette.scope', { kind: each.id }));
@@ -384,7 +387,7 @@
    */
   let generation = 0;
   $effect(() => {
-    const body = isOpen && !isCommandsOnly ? requestOf(words, kinds, { size: 8, hubId: scope === 'HERE' ? hereHub?.id : undefined }) : undefined;
+    const body = isOpen && !isCommandsOnly ? requestOf(words, asked, { size: 8, hubId: scope === 'HERE' ? hereHub?.id : undefined }) : undefined;
     if (!body) {
       answer = { data: [], facets: [] };
       searching = false;
@@ -844,7 +847,7 @@
           onclick={() => pick(allRow)}
         >
           <Icon name="search" />
-          <span class="title">{words === '' ? t('app.searchmenu.open') : t('app.palette.all_hits', { count: String(total) })}</span>
+          <span class="title">{allLabel}</span>
           <span class="key" aria-hidden="true"><Kbd size="sm">{words === '' ? '↵' : '⌘↵'}</Kbd></span>
           <VisuallyHidden><span id={enterHintId}>{t('app.palette.enter_hint')}</span></VisuallyHidden>
         </button>
@@ -909,7 +912,7 @@
       {#if hasPhoneFoot && allRow}
         <div class="phone-foot">
           {#if scopes.length > 1}<Button tone="secondary" icon="funnel" onclick={() => (isFilterOpen = true)}>{t('app.palette.filter')}</Button>{/if}
-          <Button tone="primary" onclick={() => pick(allRow)}>{t('app.palette.all_hits', { count: String(total) })}</Button>
+          <Button tone="primary" onclick={() => pick(allRow)}>{allLabel}</Button>
         </div>
       {/if}
     </form>
