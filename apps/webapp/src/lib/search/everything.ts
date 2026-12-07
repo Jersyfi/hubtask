@@ -11,6 +11,7 @@
  */
 
 import { resolveKey } from '@hubtask/query';
+import { plainOf } from '@hubtask/whiteboard';
 import type { WorkflowList } from '@hubtask/sync-engine';
 
 import { boardShapeIn, statusCode, statusLabel } from '../data/workflows.ts';
@@ -176,6 +177,15 @@ export function marked(snippet: string): { readonly text: string; readonly isFou
   }
   if (at < snippet.length) pieces.push({ text: snippet.slice(at), isFound: false });
   return pieces;
+}
+
+/**
+ * A board's passage as one line: its words as stored are Markdown, drawn without the marks as the
+ * board draws them, and the line breaks between its objects' words drawn as " · " - a row of one
+ * line would otherwise run the words of two notes together.
+ */
+export function boardPassage(snippet: string): string {
+  return plainOf(snippet).split('\n').map((line) => line.trim()).filter((line) => line !== '').join(' · ');
 }
 
 /** A title's pieces, marked where they hold a typed word - titles carry no «». */

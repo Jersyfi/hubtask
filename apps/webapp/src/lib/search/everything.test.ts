@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { WorkflowList } from '@hubtask/sync-engine';
 
-import { BAR_KINDS, PAGE_KINDS, arrange, countBy, keyIn, ordered, kindsOn, marked, markWords, pathOf, requestOf, saysItsKind, scopesOf, sinceOf, statusOfHit, tileOf, wordsForUnknownKeys, type Hit } from './everything.ts';
+import { BAR_KINDS, PAGE_KINDS, arrange, boardPassage, countBy, keyIn, ordered, kindsOn, marked, markWords, pathOf, requestOf, saysItsKind, scopesOf, sinceOf, statusOfHit, tileOf, wordsForUnknownKeys, type Hit } from './everything.ts';
 
 const hit = (kind: Hit['kind'], id: string, extra: Partial<Hit> = {}): Hit => ({
   kind, id, title: id, hub_id: null, collection_id: null, tile: null, snippet: null, state: null, status: null, key: null, updated_at: null, created_at: null, author_id: null, on: null, ...extra,
@@ -132,4 +132,10 @@ test('an entry hit names its real status, as its board does', () => {
   assert.deepEqual(statusOfHit(hit('ENTRY', 'c', { status: 'in_progress', collection_id: 'x' }), undefined, t), { label: '«workflows.status.in_progress»', tone: 'warning' });
   assert.equal(statusOfHit(hit('ENTRY', 'd', { status: 'waiting', collection_id: 'x' }), undefined, t), undefined);
   assert.equal(statusOfHit(hit('ENTRY', 'e'), list, t), undefined);
+});
+
+test('a board\'s passage draws the line between two objects\' words as " · ", without the Markdown\'s marks', () => {
+  assert.equal(boardPassage('Align with finance\nReview the «vendor» contract\n\n**Mitigate** the risk'), 'Align with finance · Review the «vendor» contract · Mitigate the risk');
+  assert.equal(boardPassage('One note'), 'One note');
+  assert.deepEqual(marked(boardPassage('a\n«b»')).map((piece) => piece.isFound), [false, true]);
 });

@@ -220,8 +220,8 @@ test('chromium: search finds the board by its words, and the board opens on the 
   const hit = page.locator('main').getByRole('link', { name: /Retro Sprint 24/u });
   await hit.waitFor({ timeout: 10_000 });
   assert.ok(searched.some((body) => body.q === 'review'), `the search asked ${JSON.stringify(searched)}`);
-  // The passage is drawn without the board's Markdown marks, the found word marked.
-  assert.equal((await hit.locator('.snippet').textContent()).replace(/\s+/gu, ' ').trim(), 'Review-Demo lief Pairing worked');
+  // The passage is drawn without the board's Markdown marks, two objects' words apart, the found word marked.
+  assert.equal((await hit.locator('.snippet').textContent()).replace(/\s+/gu, ' ').trim(), 'Review-Demo lief · Pairing worked');
   assert.equal(await hit.locator('.snippet mark').textContent(), 'Review');
   await hit.click();
   await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });

@@ -15,9 +15,8 @@
   import { workflows } from '../data/workflows.svelte.ts';
   import { formatRelative } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
-  import { plainOf } from '@hubtask/whiteboard';
   import { askFind } from '../whiteboards/findhit.ts';
-  import { marked, markWords, pathOf, saysItsKind, statusOfHit, tileOf, type Hit } from './everything.ts';
+  import { boardPassage, marked, markWords, pathOf, saysItsKind, statusOfHit, tileOf, type Hit } from './everything.ts';
 
   interface Props {
     hit: Hit;
@@ -30,8 +29,7 @@
   const { hit, words, onperson }: Props = $props();
 
   const tile = $derived(tileOf(hit));
-  // A board's passage is its words as stored, Markdown: drawn without the marks, as the board draws them.
-  const snippet = $derived(hit.kind === 'WHITEBOARD' && hit.snippet ? plainOf(hit.snippet) : hit.snippet);
+  const snippet = $derived(hit.kind === 'WHITEBOARD' && hit.snippet ? boardPassage(hit.snippet) : hit.snippet);
   const href = $derived(pathOf(hit));
   const collection = $derived(hit.collection_id ? containers.find(hit.collection_id) : undefined);
   const hub = $derived(hit.hub_id ? containers.find(hit.hub_id) : collection?.parent_id ? containers.find(collection.parent_id) : undefined);
