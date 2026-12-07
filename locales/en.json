@@ -12419,7 +12419,6 @@
   "app.whiteboards.file_open_button": "Open the file",
   "app.whiteboards.canvas_live": "Whiteboard “{title}”, {count, plural, one {# object} other {# objects}}, drawn as people draw on it.",
   "app.whiteboards.board_in_words": "The whiteboard in words",
-  "app.whiteboards.outside_frames": "Outside any frame",
   "app.whiteboards.canvas_role": "whiteboard",
   "app.whiteboards.words": "Words",
   "app.whiteboards.someone": "Someone",
