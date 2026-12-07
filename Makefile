@@ -573,15 +573,22 @@ gate-contract:
 	$(call go_test,contract,./test/contract/...,)
 
 ## gate-architecture: Layer rules, bare-goroutine ban, use case parity, audit registry
+# ARCH_RUN=<Test>|<Test> runs only those tests, ARCH_RUN=actionlint only actionlint - for
+# gate-selftest, and only from the command line; unset runs everything.
+ARCH_ONLY := $(if $(filter command line,$(origin ARCH_RUN)),$(ARCH_RUN))
 .PHONY: gate-architecture
 gate-architecture:
-	$(call go_test,,./test/architecture/...,)
+ifneq ($(ARCH_ONLY),actionlint)
+	$(call go_test,,./test/architecture/...,$(if $(ARCH_ONLY),-run '^($(ARCH_ONLY))$$',))
+endif
+ifeq ($(filter-out actionlint,$(ARCH_ONLY)),)
 	@# The workflows, checked as source rather than as text. A `${{ }}` expression is only parsed
 	@# when GitHub runs it, and an invalid one fails the whole run before a single job starts -
 	@# with no job in the list to point at, which is a needle-in-a-haystack way to learn that a
 	@# string literal used double quotes. actionlint reads them here instead.
 	$(call require_tool,actionlint)
 	$(TOOLS_DIR)/actionlint
+endif
 
 ## gate-security: SG-1..SG-12
 .PHONY: gate-security
