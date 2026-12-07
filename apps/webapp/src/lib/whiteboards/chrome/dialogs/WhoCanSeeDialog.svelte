@@ -30,14 +30,17 @@
 
 <Dialog size="s" bind:isOpen={store.isShowingWho} title={t('app.whiteboards.who_title')} dismissLabel={t('app.create.close')}>
   {#if hub}
-    {#each said as each (each.code)}<p class="said">{t(each.code, each.params)}</p>{/each}
-    {#if href}<a class="people" {href} data-who-people>{t('app.whiteboards.who_people', { hub: hub.name })}</a>{/if}
+    <!-- One block: the dialog's body would set each sentence apart as a section of its own. -->
+    <div class="who">
+      {#each said as each (each.code)}<p>{t(each.code, each.params)}</p>{/each}
+      {#if href}<a {href} data-who-people>{t('app.whiteboards.who_people', { hub: hub.name })}</a>{/if}
+    </div>
   {:else}
     <div aria-busy="true"><Skeleton lines={2} /></div>
   {/if}
 </Dialog>
 
 <style>
-  .said { margin: 0 0 var(--sp-100); }
-  .people { display: inline-block; margin-block-start: var(--sp-050); }
+  .who { display: grid; gap: var(--sp-100); justify-items: start; }
+  .who p { margin: 0; }
 </style>
