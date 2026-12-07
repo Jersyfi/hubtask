@@ -10,7 +10,7 @@ import { elementId } from '@hubtask/whiteboard';
 import { newBoardPath, whiteboards } from '../data/whiteboards.svelte.ts';
 import { naming, t } from '../i18n/i18n.svelte.ts';
 import { startElements } from './BoardTemplates.svelte';
-import { boardDay, shippedOf, workspaceIdOf, type Start } from './starts.ts';
+import { boardDay, isDayName, shippedOf, workspaceIdOf, type Start } from './starts.ts';
 
 /**
  * Where an empty board opens whose sheet was already answered: its title ready to be typed over
@@ -24,9 +24,9 @@ export async function emptyBoardName(now: Date = new Date()): Promise<string> {
   return naming.t('app.whiteboards.default_name', { day: boardDay(now, naming.locale) });
 }
 
-/** Whether a board still has the name it was made with when empty, as `emptyBoardName` stored it. */
-export function isEmptyBoardName(title: string, now: Date = new Date()): boolean {
-  return title === naming.t('app.whiteboards.default_name', { day: boardDay(now, naming.locale) });
+/** Whether a board still has the name it was made with when empty, on the day it was made. */
+export function isEmptyBoardName(title: string, made: Date): boolean {
+  return isDayName(title, made, naming.locale, (day) => naming.t('app.whiteboards.default_name', { day }));
 }
 
 interface Making {

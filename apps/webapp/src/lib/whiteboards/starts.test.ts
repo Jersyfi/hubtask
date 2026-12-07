@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { TEMPLATES } from '@hubtask/whiteboard';
 
-import { SHIPPED_SHOWN, boardDay, shippedOf, shippedShown, startAsked, workspaceIdOf, workspaceStart } from './starts.ts';
+import { SHIPPED_SHOWN, boardDay, isDayName, shippedOf, shippedShown, startAsked, workspaceIdOf, workspaceStart } from './starts.ts';
 
 test('a workspace template is told apart from the shipped ones and from blank', () => {
   const id = '0193a5b4-0000-7000-8000-000000000001';
@@ -37,4 +37,13 @@ test("an empty board's day is written in the language of its name", () => {
   const day = new Date(2026, 10, 28, 12);
   assert.equal(boardDay(day, 'en'), 'November 28');
   assert.equal(boardDay(day, 'de'), '28. November');
+});
+
+test('a board keeps the day it was made in its empty name, whenever its sheet is answered', () => {
+  const named = (day: string) => `Whiteboard, ${day}`;
+  const made = new Date(2026, 10, 28, 23, 59);
+  const title = named(boardDay(made, 'en'));
+  assert.equal(isDayName(title, made, 'en', named), true);
+  assert.equal(isDayName(title, new Date(2026, 10, 29, 0, 1), 'en', named), false, 'the next day is not the day it was made');
+  assert.equal(isDayName('Retro', made, 'en', named), false);
 });

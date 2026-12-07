@@ -47,3 +47,8 @@ export function startAsked(asked: string | undefined, workspaceIds: readonly str
 export function boardDay(now: Date, locale: string): string {
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(now);
 }
+
+/** Whether a title is still the empty name a board was given on the day it was made (`named` words it). */
+export function isDayName(title: string, made: Date, locale: string, named: (day: string) => string): boolean {
+  return title === named(boardDay(made, locale));
+}

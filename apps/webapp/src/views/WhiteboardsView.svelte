@@ -105,7 +105,7 @@
     const board = current;
     if (!board) return;
     if (choice === 'BLANK') { startNaming(); return; }
-    if (name && isEmptyBoardName(board.title)) await act(() => whiteboards.rename(board, name));
+    if (name && isEmptyBoardName(board.title, new Date(board.created_at))) await act(() => whiteboards.rename(board, name));
   }
 
   /** The title's field open in the top-left island, its words chosen; on a phone, the rename dialog. */
