@@ -85,7 +85,7 @@
     <span class="vote-words">
       {#if voting.open && isPhone}
         <strong class="small">{writable ? t('app.whiteboards.vote_bar_left_short', { remaining: String(votesLeft), count: String(voting.perPerson) }) : t('app.whiteboards.vote_bar')}</strong>
-        <span class="quiet small">{t('app.whiteboards.vote_bar_voters_short', { voters: String(results.voters) })}</span>
+        <span class="quiet small">{eligible > 0 ? t('app.whiteboards.voted_of', { voters: String(results.voters), count: String(eligible) }) : t('app.whiteboards.vote_bar_voters_short', { voters: String(results.voters) })}</span>
       {:else if voting.open}
         <strong class="small">{t(voting.anonymous ? (voting.shownAtEnd ? 'app.whiteboards.vote_bar_anonymous_end' : 'app.whiteboards.vote_bar_anonymous') : voting.shownAtEnd ? 'app.whiteboards.vote_bar_end' : 'app.whiteboards.vote_bar')}</strong>
         <span class="quiet small">{writable

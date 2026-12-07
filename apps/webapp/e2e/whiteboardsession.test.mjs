@@ -376,6 +376,8 @@ test('chromium: on a phone a chosen note\'s bar at the foot starts with Vote and
   assert.deepEqual(await cutIn(sessionBar(phone)), [], 'the phone\'s bar of private mode alone cuts these');
   await moderator.locator('[data-board-part=session]').getByRole('button', { name: 'Start a vote' }).click();
   await sessionBar(phone).getByText('3 of 3 votes left').waitFor({ timeout: 10_000 });
+  // The phone's strip counts the voters as the desktop's does, "of" those who may vote (scene session).
+  await sessionBar(phone).getByText(/^0\s+of\s+2 voted$/u).waitFor({ timeout: 5_000 });
   await chooseNote(phone, 's1');
   await phone.getByRole('button', { name: 'Properties' }).click();
   const bar = phone.locator('[data-board-bar]');
