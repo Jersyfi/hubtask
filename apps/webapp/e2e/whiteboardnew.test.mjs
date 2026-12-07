@@ -306,6 +306,18 @@ test('chromium: the home\'s Templates tab heads its two groups, names who made e
 });
 
 //IMPORT-WALK
+test('chromium: the home\'s Import… makes an empty board and asks for its file (scene home 1)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, made } = await as(browser, { path: '/whiteboards', own: OWN });
+  t.after(() => context.close());
+  await page.getByRole('button', { name: 'Import …' }).click({ timeout: 20_000 });
+  await page.getByRole('dialog', { name: 'Bring a whiteboard in' }).waitFor({ timeout: 10_000 });
+  assert.equal(made.length, 1, 'not one board made');
+  assert.equal(made[0].hub, HUB.id);
+  assert.ok(!made[0].template_id && (made[0].elements ?? []).length === 0, 'the board made for an import is not empty');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: with the module off at the hub, neither Create, Contents nor the whiteboards\' home offers a whiteboard or its templates (UC-CNV-01 check 26)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await as(browser, { path: `/hubs/${HUB.id}/contents?kind=whiteboards`, hubModulesOn: OFF });

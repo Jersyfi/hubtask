@@ -397,6 +397,17 @@
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
     }
   }
+  /**
+   * The head's *Import…* (scene home 1): an empty board made where *New whiteboard* makes one, its
+   * import asked at once, as the sheet's *Import…* does; where several hubs take it the sheet asks which.
+   */
+  async function importBoardIn(hubId: string): Promise<void> {
+    try {
+      onnavigate(await makeBoard(hubId, 'BLANK', { then: 'import' }));
+    } catch (error) {
+      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
+    }
+  }
   /** A template card opens the new board's sheet with it chosen; the sheet asks the hub where there are several. */
   let isMaking = $state(false);
   let making = $state<Start>('BLANK');
@@ -531,6 +542,11 @@
       ? { label: t('app.product_home.import_plan'), onclick: () => { importInto = createPlaces[0]?.id; isImportingPlan = true; } }
       : undefined,
   );
+  const boardImport = $derived(
+    module === 'WHITEBOARD' && primary && !isUnusedHere
+      ? [{ label: t('app.whiteboards.put_import'), icon: 'cloud-upload' as const, onclick: () => (createPlaces.length === 1 && createPlaces[0] ? void importBoardIn(createPlaces[0].id) : startBoard('BLANK')) }] as const
+      : undefined,
+  );
   const startEmpty = $derived(firstCreate && starts.length > 0 ? { label: t('app.product_empty.start_empty'), onclick: () => createHubFrom() } : undefined);
   // The band of a product with its own colour (work-surface E-1): its tile and two or three figures,
   // each a word with its number, and none while the reads are out (P-11).
@@ -614,6 +630,7 @@
     {name}
     figures={bandFigures}
     primary={isUnusedHere ? undefined : primary}
+    secondary={boardImport}
     aside={module === 'KNOWLEDGE' ? todayNote : undefined}
     breadcrumb={{
       trail: [
