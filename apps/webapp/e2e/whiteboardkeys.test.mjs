@@ -16,7 +16,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
-import { ACCOUNT, HUB, ITEMS, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, DEFAULT_STRUCTURE, HUB, ITEMS, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -49,7 +49,7 @@ const PAGE_TARGET = { kind: 'PAGE', id: PAGE_ID, anchor: null, available: true, 
  * `held`: the socket answers only once it settles, and the walk goes on while the board says it is connecting;
  * `'down'`: the socket is closed at once, as a lost network.
  */
-async function open(browser, { writable = true, elements = ELEMENTS, held = undefined, path = `/whiteboards/${BOARD_ID}`, boardHeld = undefined } = {}) {
+async function open(browser, { writable = true, elements = ELEMENTS, held = undefined, path = `/whiteboards/${BOARD_ID}`, boardHeld = undefined, routes = undefined } = {}) {
   const { page, context, failures } = await signedIn(browser, 1440, 900);
   const saved = [];
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
@@ -81,6 +81,8 @@ async function open(browser, { writable = true, elements = ELEMENTS, held = unde
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     return stub(route);
   });
+  // A walk's own answers, asked before the shared ones.
+  if (routes) await routes(context);
   await page.goto(`${served.origin}${path}`);
   if (path !== `/whiteboards/${BOARD_ID}` || boardHeld) return { page, context, failures, saved };
   await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
@@ -299,6 +301,45 @@ test('chromium: a board chosen in the command palette takes the focus once the p
   await page.keyboard.press('c');
   assert.equal(await tool(page, 'COMMENT').getAttribute('aria-pressed'), 'true', 'C did not choose the comment tool');
   assert.equal(await page.getByRole('combobox').first().inputValue(), '', 'C was typed into the palette\'s field');
+  assert.deepEqual(failures, []);
+});
+
+// A hub beside the board's: its screen shows its own level in the sidebar.
+const GARDEN = { id: '01a0e2e0-0000-7000-8000-00000000b0fb', type: 'HUB', parent_id: null, name: 'Garden', order_key: 'a1', version: 1, structure: DEFAULT_STRUCTURE };
+const KEYS_HIT = { data: [{ kind: 'WHITEBOARD', id: BOARD_ID, title: 'Keys', hub_id: HUB.id, collection_id: null, tile: null, snippet: null, state: null, key: null, updated_at: null, created_at: null, author_id: null, on: null }], facets: [{ kind: 'WHITEBOARD', count: 1, more: false }] };
+
+test('chromium: a board of another hub chosen in the command palette keeps the focus while the sidebar turns to its hub; the sidebar\'s own change of hub still lands on All hubs (§11.4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { path: `/hubs/${GARDEN.id}`, routes: async (ctx) => {
+    await ctx.route(/\/api\/v1\/containers(\?|$)/u, (route) => {
+      const asked = new URL(route.request().url()).searchParams;
+      if (asked.get('type') === 'HUB') return route.fulfill({ json: { data: [HUB, GARDEN], page: { next_cursor: null, has_more: false } } });
+      if (asked.get('parent_id') === GARDEN.id) return route.fulfill({ json: { data: [], page: { next_cursor: null, has_more: false } } });
+      return route.fallback();
+    });
+    await ctx.route(`**/api/v1/containers/${GARDEN.id}`, (route) => route.fulfill({ json: GARDEN }));
+    await ctx.route('**/api/v1/search:all', (route) => route.fulfill({ json: KEYS_HIT }));
+  } });
+  t.after(() => context.close());
+  const side = page.locator('aside.sidenav');
+  await side.getByRole('region', { name: 'Garden' }).waitFor({ timeout: 10_000 });
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('Keys');
+  await page.getByRole('option', { name: /^Keys/u }).waitFor({ timeout: 10_000 });
+  await page.keyboard.press('Enter');
+  await page.waitForURL(`**/whiteboards/${BOARD_ID}`, { timeout: 10_000 });
+  await drawn(page);
+  await side.getByRole('region', { name: 'House' }).waitFor({ timeout: 5_000 });
+  const canvas = page.getByRole('application');
+  assert.equal(await canvas.evaluate((svg) => svg === document.activeElement), true, `the sidebar took the focus from the board: ${JSON.stringify(await focused(page))}`);
+  await page.keyboard.press('c');
+  assert.equal(await tool(page, 'COMMENT').getAttribute('aria-pressed'), 'true', 'C did not choose the comment tool');
+  assert.equal(await page.getByRole('dialog').count(), 0, 'C opened a dialog');
+  // A hub chosen in the sidebar's quick switch moves the focus to the new level's way back, as before.
+  await side.getByRole('button', { name: 'Switch hub' }).click();
+  await page.getByRole('dialog', { name: 'Switch hub' }).getByRole('link', { name: 'Garden' }).click();
+  await side.getByRole('region', { name: 'Garden' }).waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => document.activeElement?.closest('aside.sidenav') && document.activeElement.textContent?.includes('All hubs'), null, { timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
 

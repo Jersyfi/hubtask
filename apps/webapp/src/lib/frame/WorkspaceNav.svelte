@@ -223,6 +223,19 @@
   );
   const hubId = $derived(level.kind === 'hub' ? level.hubId : undefined);
   const hub = $derived(hubId ? containers.find(hubId) : undefined);
+  // `NavLevel` puts the focus on *‹ All hubs* when its hub changes, and not when it is first drawn.
+  // A change made outside the sidebar while something there holds the focus - a board of another
+  // hub opened from the palette takes it - draws the level anew, so the focus stays with the person.
+  let column = $state<HTMLElement | null>(null);
+  let drawnHub: string | undefined;
+  let hubDrawing = 0;
+  const hubDrawn = $derived.by(() => {
+    const at = document.activeElement;
+    const isElsewhere = at !== null && at !== document.body && !column?.contains(at);
+    if (hubId !== drawnHub && drawnHub !== undefined && isElsewhere) hubDrawing += 1;
+    drawnHub = hubId;
+    return hubDrawing;
+  });
   const tool = $derived(toolOf(route));
 
   // Every hub's level is read, as the tree always did: a collection's hub is then known on a deep
@@ -1568,7 +1581,7 @@
   {/if}
 </div>
 {:else}
-<div class="column" data-rail={isRail ? '' : undefined}>
+<div class="column" data-rail={isRail ? '' : undefined} bind:this={column}>
   {#if topRows.length > 0}
   <ul class="foryou" aria-label={t('app.nav.for_you')}>
     {#each topRows as row (row.id)}
@@ -1619,6 +1632,7 @@
       {/if}
     </ul>
   {:else if level.kind === 'hub' && hub}
+    {#key hubDrawn}
     <NavLevel
       levelKey={hub.id}
       label={hub.name}
@@ -1800,6 +1814,7 @@
         </NavGroup>
       {/if}
     </NavLevel>
+    {/key}
   {:else}
     <NavLevel levelKey="workspace" label={t('app.nav.workspace_band')}>
       <ReplicaMark state={containers.hubsState} />
