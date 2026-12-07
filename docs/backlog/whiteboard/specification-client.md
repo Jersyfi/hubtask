@@ -2418,8 +2418,10 @@ for whoever may shape the workspace.
 **As stage I built it** (`build-plan.md` §10): the hit's link is the board's; a click hands the
 first word the passage marks to the board in the tab's `sessionStorage`, and the board opens find on the board with
 it, showing and ringing the first object that holds it. An address naming any object opens the
-board on it, fitted, and chosen unless it is a frame; a change of the address's object on a board
-already open does the same.
+board on it, fitted, and chosen unless it is a frame. On a board already open, a change of the
+object alone that the browser announces as `hashchange` does the same: one typed in the address bar,
+or back and forward between such addresses. A link inside the app to the same board and another
+object moves nothing, since the router compares addresses without their fragment (`router.ts`).
 
 ### 12.5 *Who can see this*, and a board in a page (L-10)
 
