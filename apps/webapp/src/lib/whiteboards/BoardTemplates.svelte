@@ -38,7 +38,7 @@
     query?: string;
     /** Where the workspace's templates are managed: a link at the head of their group. */
     manage?: { label: string; href: string };
-    /** What the chosen card puts: its name, its frames and its objects (the gallery's footer). */
+    /** What the chosen card puts: its name, its frames and its objects (the gallery's footer); none while it is hidden. */
     summary?: { name: string; frames: number; objects: number };
   }
 
@@ -76,11 +76,12 @@
     return t(`app.whiteboards.start_${each.toLowerCase()}_hint`);
   };
   const offered = $derived(all.filter((each) => each === 'BLANK' || templateMatches(query, nameOf(each), hintOf(each))));
+  // A card the search hides is no choice: nothing is summed up, so nothing is offered to be put.
   $effect(() => {
     const objects = objectsOf(chosen);
     const id = workspaceIdOf(chosen);
     const count = id && objects.length === 0 ? (own.list.find((one) => one.id === id)?.element_count ?? 0) : objects.length;
-    summary = chosen === 'BLANK' ? undefined : { name: nameOf(chosen), frames: objects.filter((e) => e.kind === 'FRAME').length, objects: count };
+    summary = chosen === 'BLANK' || !offered.includes(chosen) ? undefined : { name: nameOf(chosen), frames: objects.filter((e) => e.kind === 'FRAME').length, objects: count };
   });
   const card = (each: Start) => ({ value: each, label: nameOf(each), summary: hintOf(each), isBlank: each === 'BLANK', chips: isNewStart(each) ? [t('app.whiteboards.new_chip')] : undefined });
   // The gallery's two groups, as the new board's sheet draws them; blank stands first.

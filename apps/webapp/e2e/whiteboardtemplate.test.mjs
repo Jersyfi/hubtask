@@ -387,6 +387,17 @@ test('chromium: Insert › Template finds templates by their words, says what th
     await dialog.getByRole('radio', { name: /^Kanban sketch/u }).check();
     await dialog.getByText('“Kanban sketch” · ', { exact: false }).waitFor({ timeout: 5_000 });
     assert.match(await dialog.locator('[data-template-summary]').innerText(), /^“Kanban sketch” · \d+ frames?, \d+ objects?$/u);
+    // A search that hides the chosen card leaves no choice: nothing is summed up or offered to be put.
+    const put = dialog.getByRole('button', { name: 'Put on the whiteboard', exact: true });
+    assert.equal(await put.getAttribute('aria-disabled'), null);
+    await dialog.getByRole('searchbox', { name: 'Search the templates' }).fill('retro');
+    await dialog.getByRole('radio', { name: /^Kanban sketch/u }).waitFor({ state: 'detached', timeout: 5_000 });
+    await dialog.locator('[data-template-summary]').waitFor({ state: 'detached', timeout: 5_000 });
+    assert.equal(await put.getAttribute('aria-disabled'), 'true', 'the hidden choice can still be put');
+    await dialog.getByText('The search hides the chosen template.').first().waitFor({ state: 'attached', timeout: 5_000 });
+    await dialog.getByRole('searchbox', { name: 'Search the templates' }).fill('kanban');
+    await dialog.locator('[data-template-summary]').waitFor({ timeout: 5_000 });
+    assert.equal(await put.getAttribute('aria-disabled'), null, 'the choice shown again is not offered again');
     await dialog.getByRole('searchbox', { name: 'Search the templates' }).fill('nothing like this');
     await dialog.getByText('No template matches “nothing like this”.').waitFor({ timeout: 5_000 });
     assert.deepEqual(failures, []);

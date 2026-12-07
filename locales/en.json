@@ -17529,6 +17529,7 @@
   "app.whiteboards.settings_import_note": "An import is no setting: whoever may write in a hub may import, and every import stands in the audit trail.",
   "app.whiteboards.templates_reread": "The template is shown as it is now.",
   "app.whiteboards.template_put_title": "Insert a template",
+  "app.whiteboards.template_hidden": "The search hides the chosen template.",
   "app.whiteboards.template_put_intro": "The template lands beside what is on the whiteboard already.",
   "app.whiteboards.templates_search": "Search the templates",
   "app.whiteboards.templates_search_clear": "Clear the search",

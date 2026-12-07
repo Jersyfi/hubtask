@@ -25,7 +25,12 @@
 </script>
 
 <Dialog size="l" bind:isOpen={store.isTemplating} title={t('app.whiteboards.template_put_title')} dismissLabel={t('app.links.cancel')}
-  primary={{ label: t('app.whiteboards.template_put_button'), onclick: () => { store.isTemplating = false; void putStart(store, store.templateStart, name); } }}>
+  primary={{
+    label: t('app.whiteboards.template_put_button'),
+    // The chosen card hidden by the search is no choice (`summary` is none then).
+    disabledReason: summary ? undefined : t('app.whiteboards.template_hidden'),
+    onclick: () => { store.isTemplating = false; void putStart(store, store.templateStart, name); },
+  }}>
   <div class="body">
     <p class="intro">{t('app.whiteboards.template_put_intro')}</p>
     <SearchField label={t('app.whiteboards.templates_search')} isLabelHidden placeholder={t('app.whiteboards.templates_search')} clearLabel={t('app.whiteboards.templates_search_clear')} bind:value={query} />
