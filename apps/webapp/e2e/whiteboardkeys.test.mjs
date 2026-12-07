@@ -630,7 +630,7 @@ test('chromium: a reader\'s dock holds select and hand and ends there (§11.6)',
   assert.deepEqual(failures, []);
 });
 
-test('chromium: the keys of a chosen object and of the board do their acts, and the board saves them (§11.4, §15.2)', async (t) => {
+test('chromium: the keys of a chosen object and of the board do their acts, and the board saves them (§11.4, §15.2, UC-CNV-01 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures, saved } = await open(browser);
   t.after(() => context.close());
@@ -654,8 +654,9 @@ test('chromium: the keys of a chosen object and of the board do their acts, and 
   await page.keyboard.up(' ');
   assert.doesNotMatch(await canvas.getAttribute('class'), /\bpanning\b/u, 'the hand stayed after Space');
 
-  // Tab chooses the note; the arrows move it by 10, with Shift by 50.
+  // Tab chooses the note, which is announced with its words; the arrows move it by 10, with Shift by 50.
   await page.keyboard.press('Tab');
+  await page.locator('#announcer, [aria-live]').filter({ hasText: 'Pairing worked' }).first().waitFor({ state: 'attached', timeout: 5_000 });
   const at = await note();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Shift+ArrowDown');
