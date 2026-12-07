@@ -103,7 +103,7 @@
             <span class="kind">{t(e.kind === 'CARD' ? `app.whiteboards.kind_card_${cardKind(e).toLowerCase()}` : kindCode(e.kind))}</span>
             <span class="words" title={words}>{words}</span>
             {#if votes.get(e.id)}<span class="meta">{isOwnVotes ? t('app.whiteboards.votes_mine', { count: votes.get(e.id) ?? 0 }) : t('app.whiteboards.votes_on', { count: String(votes.get(e.id)) })}</span>{/if}
-            {#if commentsOn(e.id) > 0}<span class="meta">{t('app.whiteboards.comment_pin', { count: String(commentsOn(e.id)) })}</span>{/if}
+            {#if commentsOn(e.id) > 0}<span class="meta">{t('app.whiteboards.comments_open', { count: commentsOn(e.id) })}</span>{/if}
             {#each stateOf(e) as said (said)}<span class="meta">{said}</span>{/each}
             <Button size="sm" tone="subtle" onclick={() => onshow(e.id)}>{t('app.whiteboards.list_show')}</Button>
           </li>

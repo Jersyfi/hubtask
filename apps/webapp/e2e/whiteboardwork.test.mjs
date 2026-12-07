@@ -684,6 +684,8 @@ test('chromium: the board reads as a list by frame in reading order (UC-CNV-01 c
   const heads = await groups.locator('h2, h3').allTextContents();
   assert.deepEqual(heads.slice(0, 2).map((each) => each.trim().replace(/\s*\d+$/u, '')), ['Went well', 'Next time'], 'the frames are not in reading order');
   assert.ok((await groups.first().textContent()).includes('Pairing worked'), 'a frame does not list its note');
+  // The list has no view to zoom, fit or map: the view's corner stands down with the dock.
+  assert.equal(await page.getByRole('button', { name: /^Zoom: / }).count(), 0, 'the view\'s corner stands over the list');
   await page.locator('[data-board-menu]').click();
   await page.getByRole('menu', { name: 'More on this whiteboard' }).getByRole('menuitem', { name: 'Show as a surface' }).click();
   await page.getByRole('application').waitFor();

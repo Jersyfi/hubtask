@@ -374,7 +374,8 @@
 
     <TouchHint {store} />
 
-    <ViewIsland {store} {presence} />
+    <!-- The list has no view to zoom, fit or map: the corner stands down with the dock. -->
+    {#if store.mode === 'surface'}<ViewIsland {store} {presence} />{/if}
 
     <LockTips {store} />
 
