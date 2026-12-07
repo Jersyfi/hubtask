@@ -466,6 +466,7 @@
       case 'view.zoom_out': store.zoomBy(1 / ZOOM_STEP); break;
       case 'view.zoom_reset': store.zoomReset(); break;
       case 'view.fit': store.fitAll(); break;
+      case 'view.find': store.openFind(); break;
       case 'view.fit_chosen': store.fitChosen(); break;
       case 'menu.open': {
         // At the choice's top end corner, as the pointer is not where the keyboard acts.
@@ -614,6 +615,13 @@
 
   const shownVotes = $derived(sessionState.shown);
   const ringed = $derived(sessionState.voting && !sessionState.voting.open ? mostVoted(sessionState.results.counts) : undefined);
+  /** Find on the board's marks (§12.4): every object with a hit, and the box of the hit shown. */
+  const found = $derived.by(() => {
+    const hits = store.found;
+    if (hits.length === 0) return undefined;
+    const at = hits[store.findAt];
+    return { ids: new Set(hits.map((hit) => hit.id)), at: at ? store.foundBox(at) : undefined };
+  });
   const pins = $derived(store.pins);
   /** The objects a comment is pinned to: their vote count steps aside from the pin at the same corner. */
   const pinned = $derived(new Set(pins.map((pin) => pin.thread.element_id).filter((id): id is string => !!id)));
@@ -738,6 +746,7 @@
     votes={shownVotes.counts}
     votesOwn={shownVotes.isOwn}
     {ringed}
+    {found}
     {voteX}
     {guides}
     {gaps}

@@ -242,3 +242,11 @@ test('Enter on a chosen web link opens its address, for a reader too', () => {
   assert.deepEqual(act(key('Enter'), board({ chosen: 'LINK' })), { id: 'link.open' });
   assert.deepEqual(act(key('Enter'), board({ chosen: 'LINK', isWritable: false })), { id: 'link.open' });
 });
+
+test('Ctrl or ⌘ with F opens find on the board, for a reader as for a writer; with Shift or Alt it is not the board\'s (§12.4)', () => {
+  assert.deepEqual(keyAct(key('f', { ctrl: true }), board()), { act: { id: 'view.find' }, prevents: true });
+  assert.deepEqual(act(key('f', { meta: true }), board({ isWritable: false })), { id: 'view.find' });
+  assert.equal(act(key('F', { ctrl: true, shift: true })), undefined);
+  assert.equal(act(key('f', { ctrl: true, alt: true })), undefined);
+  assert.equal(act(key('f', { ctrl: true }), board({ isEditing: true })), undefined, 'a field\'s own keys');
+});

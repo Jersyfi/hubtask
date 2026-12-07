@@ -16,7 +16,7 @@ function host(over: Partial<CommandHost> = {}): CommandHost & { calls: string[] 
     pickTool: (tool, byKeyboard, hold) => calls.push(`pick ${tool} ${byKeyboard} ${hold}`),
     undo: () => calls.push('undo'), redo: () => calls.push('redo'),
     zoomBy: (factor) => calls.push(`zoom ${factor}`), zoomReset: () => calls.push('reset'),
-    fitAll: () => calls.push('fit'), toggleMap: () => calls.push('map'),
+    fitAll: () => calls.push('fit'), toggleMap: () => calls.push('map'), openFind: () => calls.push('find'),
     ...over,
   };
 }
@@ -60,8 +60,11 @@ test('a step that cannot be taken says why; the view\'s commands act on the view
   const s = host();
   assert.equal(command('history.undo').reason?.(s), undefined);
   assert.equal(command('history.redo').reason?.(s), 'app.whiteboards.nothing_to_redo');
-  for (const id of ['view.zoom_in', 'view.zoom_out', 'view.zoom_reset', 'view.fit', 'view.map']) command(id).run(s);
-  assert.deepEqual(s.calls, [`zoom ${ZOOM_STEP}`, `zoom ${1 / ZOOM_STEP}`, 'reset', 'fit', 'map']);
+  for (const id of ['view.zoom_in', 'view.zoom_out', 'view.zoom_reset', 'view.fit', 'view.map', 'view.find']) command(id).run(s);
+  assert.deepEqual(s.calls, [`zoom ${ZOOM_STEP}`, `zoom ${1 / ZOOM_STEP}`, 'reset', 'fit', 'map', 'find']);
+  // Find is offered to a reader too, with its key (§12.4).
+  assert.equal(command('view.find').applies(host({ writable: false })), true);
+  assert.deepEqual(command('view.find').keys, ['⌘ F', 'Ctrl F']);
   assert.throws(() => command('nothing'));
   // Fit is drawn as the scene's corner frame.
   assert.equal(command('view.fit').icon, 'scan');

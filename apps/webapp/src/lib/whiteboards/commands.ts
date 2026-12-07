@@ -31,6 +31,7 @@ export interface CommandHost {
   zoomReset(): void;
   fitAll(): void;
   toggleMap(): void;
+  openFind(): void;
 }
 
 /** How a command was started: a press, a double press that holds a tool, or the keyboard. */
@@ -95,6 +96,7 @@ export const COMMANDS: readonly Command[] = [
   { id: 'view.zoom_reset', label: 'app.whiteboards.zoom_reset', icon: 'search', ...keysOf('view.zoom_reset'), applies: () => true, run: (s) => s.zoomReset() },
   { id: 'view.fit', label: 'app.whiteboards.fit', icon: 'scan', ...keysOf('view.fit'), applies: () => true, run: (s) => s.fitAll() },
   { id: 'view.map', label: 'app.whiteboards.minimap', icon: 'map', keys: [], aria: undefined, applies: () => true, run: (s) => s.toggleMap() },
+  { id: 'view.find', label: 'app.whiteboards.find', icon: 'search', ...keysOf('view.find'), applies: () => true, run: (s) => s.openFind() },
 ];
 
 /** The command of this id; every id the chrome names is in the list, so a missing one is a slip. */

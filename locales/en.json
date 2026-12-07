@@ -17526,5 +17526,16 @@
   "app.whiteboards.templates_in_administration": "In the administration",
   "app.whiteboards.template_summary": "“{name}” · {frames, plural, one {# frame} other {# frames}}, {objects, plural, one {# object} other {# objects}}",
   "app.whiteboards.settings_module_on": "On",
-  "app.whiteboards.settings_module_off": "Off"
+  "app.whiteboards.settings_module_off": "Off",
+  "app.whiteboards.find": "Find on the board",
+  "app.whiteboards.find_count": "{at} of {count}",
+  "app.whiteboards.find_none": "No hits",
+  "app.whiteboards.find_previous": "Previous hit",
+  "app.whiteboards.find_next": "Next hit",
+  "app.whiteboards.find_close": "Close find",
+  "app.shortcuts.board_view_find": "Find on the board",
+  "app.shortcuts.board_find_next": "Next hit",
+  "app.shortcuts.board_find_previous": "Previous hit",
+  "app.shortcuts.board_find_close": "Close",
+  "app.shortcuts.place.find": "In the find field"
 }

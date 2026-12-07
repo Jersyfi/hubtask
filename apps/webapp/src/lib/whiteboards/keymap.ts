@@ -5,7 +5,7 @@
  * Every key of the board and what it does (`specification-client.md` §2.7 R-6), pure so a test
  * reads it without a screen. Tab and Shift+Tab walk the objects and leave the board past either
  * end; Escape leads back; the space bar is the hand; Ctrl or ⌘ with A, Z, Y and D choose all, undo,
- * redo and duplicate, with + − 0 zoom; Shift+1 and Shift+2 fit the board and the choice; the
+ * redo and duplicate, with + − 0 zoom and with F find on the board; Shift+1 and Shift+2 fit the board and the choice; the
  * arrows move the choice, with Alt they resize it, and with nothing chosen they move the board;
  * Shift+F10 opens the object's menu; `]` and `[` order the choice, with Shift to the front and the
  * back; Ctrl or ⌘ with G groups, with Shift+G ungroups; Delete takes it off; Enter edits or opens;
@@ -75,6 +75,7 @@ export type KeyAct =
   | { id: 'view.zoom_reset' }
   | { id: 'view.fit' }
   | { id: 'view.fit_chosen' }
+  | { id: 'view.find' }
   | { id: 'menu.open' }
   | { id: 'remove' }
   | { id: 'edit' }
@@ -130,6 +131,8 @@ function actOf(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: boolean } 
     const far = key.shift ? 5 : 1;
     return does({ id: 'view.pan', dx: arrow[0] * PAN_STEP * far, dy: arrow[1] * PAN_STEP * far });
   }
+  // The browser's find is the board's while the canvas has focus, for a reader as for a writer (§12.4).
+  if (command('f')) return does({ id: 'view.find' });
   if (key.key === 'Enter' && s.chosen === 'CARD') return does({ id: 'card.open' });
   if (key.key === 'Enter' && s.chosen === 'FILE') return does({ id: 'file.open' });
   if (key.key === 'Enter' && s.chosen === 'LINK') return does({ id: 'link.open' });

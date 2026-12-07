@@ -5,9 +5,9 @@
   // object shown by the renderer of its kind with its votes, then what lies over the objects.
   // An object of a kind this client does not know is drawn as its place.
   import type { Component, ComponentProps } from 'svelte';
-  import type { HandleId } from '@hubtask/design-system/components';
+  import { tokenLength, type HandleId } from '@hubtask/design-system/components';
   import type { WhiteboardComment } from '@hubtask/sync-engine';
-  import { box, outlinePath, turnTransform, type Element, type ElementKind, type Gap, type Guide, type Pen, type Point, type Viewport } from '@hubtask/whiteboard';
+  import { box, outlinePath, turnTransform, type Box, type Element, type ElementKind, type Gap, type Guide, type Pen, type Point, type Viewport } from '@hubtask/whiteboard';
 
   import type { Peer } from '../peers.ts';
   import { GRID } from '../store/placing.ts';
@@ -45,6 +45,8 @@
     votesOwn?: boolean;
     /** The objects with the most votes, ringed once a vote has ended. */
     ringed?: ReadonlySet<string>;
+    /** Find on the board (§12.4): the objects with a hit, marked, and the box of the hit shown, ringed. */
+    found?: { ids: ReadonlySet<string>; at: Box | undefined };
     /** Where an object's vote count stands: aside from a pin at the same corner. */
     voteX: (e: Element, isChosen?: boolean) => number;
     guides: readonly Guide[];
@@ -82,7 +84,7 @@
   }
 
   const {
-    view, isLifted, isGridOn, moving, shown, ctx, votes, votesOwn = false, ringed, voteX, guides, gaps, framing, drafting, marquee, pen, connecting, handled, isWritable, onhandle, pins, pending, openThread, onpin, peers, trailed = [], edges, spotlight, ownTrail,
+    view, isLifted, isGridOn, moving, shown, ctx, votes, votesOwn = false, ringed, found, voteX, guides, gaps, framing, drafting, marquee, pen, connecting, handled, isWritable, onhandle, pins, pending, openThread, onpin, peers, trailed = [], edges, spotlight, ownTrail,
   }: Props = $props();
 
   const RENDERERS: Record<ElementKind, Component<{ element: Element; ctx: RenderContext }>> = {
@@ -119,6 +121,16 @@
       <path class="most-voted" d={outlinePath(e)} transform={turnTransform(e)} data-board-most-voted />
     {/if}
   {/each}
+  <!-- Over every object, as the scene marks the hits and rings the one shown. -->
+  {#if found}
+    {#each shown as e (e.id)}
+      {#if found.ids.has(e.id)}<path class="found" d={outlinePath(e)} transform={turnTransform(e)} data-board-found />{/if}
+    {/each}
+    {#if found.at}
+      {@const air = tokenLength('--sp-050') / view.zoom}
+      <rect class="found-at" x={found.at.left - air} y={found.at.top - air} width={found.at.right - found.at.left + 2 * air} height={found.at.bottom - found.at.top + 2 * air} rx={air} data-board-found-at />
+    {/if}
+  {/if}
   <!-- Over every object, so a neighbour drawn later does not cover a mark at the corner it shares (scene session). -->
   {#each [...votes] as [id, count] (id)}
     {@const e = ctx.byId.get(id)}
@@ -235,6 +247,8 @@
     .state[data-tone='success'] .state-fill { stroke: var(--status-success-border); }
     .state[data-tone='success'] .state-word { fill: var(--status-success-text); }
     .spotlight { fill: var(--bg-canvas); opacity: 0.94; pointer-events: none; }
+    .found { fill: none; stroke: var(--status-warning-border); stroke-width: var(--bw-hairline); vector-effect: non-scaling-stroke; pointer-events: none; }
+    .found-at { fill: none; stroke: var(--status-warning-accent); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; pointer-events: none; }
     .most-voted { fill: none; stroke: var(--accent-primary); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; pointer-events: none; }
     .pin { cursor: pointer; }
     .pin .pin-hit { fill: transparent; }

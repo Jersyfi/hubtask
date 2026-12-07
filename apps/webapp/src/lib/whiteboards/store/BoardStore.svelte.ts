@@ -74,6 +74,7 @@ import type { Gesture, Tool } from '../tools/types.ts';
 import { landAside, landingPoint, placed } from './placing.ts';
 import { beforeLive, coveredFor, coveredForOthers, savedCovers, type Covers } from './cover.ts';
 import { fitShown, revealed } from './reveal.ts';
+import { findOnBoard, type FindHit } from '../find.ts';
 import { heldByNewer } from './heldbynewer.ts';
 import { WaitSign } from './waitsign.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
@@ -147,6 +148,14 @@ export class BoardStore {
   covered = $derived<ReadonlySet<string>>(coveredFor(this.elements, this.#covers, actor.account?.id));
   /** The objects private mode covers for the others that this person made: their foot says so (D-25). */
   coveredForOthers = $derived<ReadonlySet<string>>(coveredForOthers(this.elements, this.#covers, actor.account?.id));
+  /** Find on the board (§12.4): whether its field is open, the words typed, and which hit is shown. */
+  isFinding = $state(false);
+  findWords = $state('');
+  findAt = $state(0);
+  /** Counts the asks to find: each one brings the focus to the field, its words chosen. */
+  findAsked = $state(0);
+  /** The hits for the words typed, in reading order; none while the field is closed. */
+  found = $derived<readonly FindHit[]>(this.isFinding ? findOnBoard(this.elements, this.findWords, this.covered, (ref) => this.chipName(ref)) : []);
   selected = $state<string[]>([]);
   status = $state<LiveStatus | 'reading'>('connecting');
   failedAttempts = $state(0);
@@ -454,7 +463,7 @@ export class BoardStore {
   backlinks = $state<WhiteboardBacklinkList['data'] | undefined>(undefined);
 
   /** The elements the screen's parts are placed by or hand the focus to. */
-  parts = $state<{ surface?: SVGSVGElement; tools: HTMLElement | null; zoombar: HTMLElement | null; editor?: HTMLElement; held?: HTMLElement }>({ tools: null, zoombar: null });
+  parts = $state<{ surface?: SVGSVGElement; tools: HTMLElement | null; zoombar: HTMLElement | null; editor?: HTMLElement; held?: HTMLElement; find: HTMLElement | null }>({ tools: null, zoombar: null, find: null });
   /** What a layout measures with: the screen's measurer, which the export shares (§4.2). */
   readonly #measure: Measurer;
   /** Rises when a chip's name may have changed: the resolved entries came. */
@@ -1016,6 +1025,56 @@ export class BoardStore {
     const placeholders = this.uploads.placeholders.map((each) => standing(each, least, this.view.zoom));
     const others = [...this.elements.filter((e) => e.kind !== 'CONNECTOR' && (isFrame || e.kind !== 'FRAME')).map((e) => box(e)), ...placeholders];
     return landAside(placing, others, this.view, this.room());
+  }
+
+  /**
+   * The board box of a hit: its object's, or the cell's where the hit is a cell of a table that
+   * stands upright.
+   */
+  foundBox(hit: FindHit): Box | undefined {
+    const e = this.byId.get(hit.id);
+    if (!e) return undefined;
+    if (!hit.cell || e.kind !== 'TABLE' || (e.rotation ?? 0) % 360 !== 0) return box(e);
+    const layout = this.#tableLayout(e);
+    const left = e.x + (layout.lefts[hit.cell.col] ?? 0);
+    const top = e.y + (layout.tops[hit.cell.row] ?? 0);
+    return { left, top, right: left + (layout.widths[hit.cell.col] ?? 0), bottom: top + (layout.heights[hit.cell.row] ?? 0) };
+  }
+
+  /**
+   * Shows the hit at a place in the hits, fitted in the room the islands and the find field leave
+   * (§12.4), and says where it stands; with no hit it says that nothing was found.
+   */
+  showFound(at: number): void {
+    const hits = this.found;
+    if (hits.length === 0) {
+      this.findAt = 0;
+      if (this.findWords.trim() !== '') announcer.say(t('app.whiteboards.find_none'));
+      return;
+    }
+    this.findAt = Math.min(Math.max(0, at), hits.length - 1);
+    const hit = hits[this.findAt];
+    const area = hit ? this.foundBox(hit) : undefined;
+    if (!area) return;
+    const room = this.room();
+    const surface = this.parts.surface?.getBoundingClientRect();
+    const field = this.parts.find?.getBoundingClientRect();
+    if (surface && field && field.height > 0) room.top = Math.max(room.top, field.bottom - surface.top);
+    this.view = fitShown(this.view, area, room);
+    announcer.say(t('app.whiteboards.find_count', { at: String(this.findAt + 1), count: String(hits.length) }));
+  }
+
+  /** Opens find on the board, or brings the focus back to its field. */
+  openFind(): void {
+    this.mode = 'surface';
+    this.isFinding = true;
+    this.findAsked += 1;
+  }
+
+  /** Closes find on the board; its marks go with it. */
+  closeFind(): void {
+    this.isFinding = false;
+    this.findAt = 0;
   }
 
   /** Shows the frame at a place in the frames' order, as the phone's pager does. */

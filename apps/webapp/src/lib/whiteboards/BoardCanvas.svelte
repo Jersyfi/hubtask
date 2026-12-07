@@ -59,6 +59,7 @@
   import DropOutline from './chrome/DropOutline.svelte';
   import { dragLeave, dragOver, dropped } from './media/drop.ts';
   import ViewIsland from './chrome/ViewIsland.svelte';
+  import FindBar from './chrome/FindBar.svelte';
   import LockTips from './chrome/LockTips.svelte';
   import SelectionBar from './chrome/SelectionBar.svelte';
   import BoardPane from './chrome/panes/BoardPane.svelte';
@@ -352,6 +353,8 @@
     <!-- The width the session bar may take where it stands: beside an open pane, or across the board. -->
     <div class="session-room" bind:clientWidth={sessionRoom} aria-hidden="true" data-beside-pane={isSessionBeside && !isSessionLevel ? '' : undefined}></div>
     <SessionStrip {store} {sessionState} {presence} isBeside={isSessionBeside} isLevel={isSessionLevel} room={sessionRoom} bind:width={store.islands.sessionWidth} bind:end={sessionEnd} />
+
+    {#if store.isFinding && store.mode === 'surface'}<FindBar {store} />{/if}
 
     <FileHint {store} />
     {#if store.writable}<StepsIsland {store} />{/if}

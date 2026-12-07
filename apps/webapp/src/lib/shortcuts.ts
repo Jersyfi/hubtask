@@ -28,7 +28,7 @@ export type Scope = 'everywhere' | 'palette' | 'list' | 'selection' | 'board';
  * Where on a board a key acts (`specification-client.md` §11.4, its *Where* column): the headings
  * of the board's part of *Help and shortcuts*.
  */
-export type BoardPlace = 'tools' | 'board' | 'chosen' | 'cell' | 'writing' | 'frames' | 'presenting';
+export type BoardPlace = 'tools' | 'board' | 'chosen' | 'cell' | 'find' | 'writing' | 'frames' | 'presenting';
 
 export interface Shortcut {
   readonly id: string;
@@ -80,6 +80,7 @@ export const BOARD_SHORTCUTS: readonly Shortcut[] = [
   board('view.zoom_reset', 'board', ['⌘ 0', 'Ctrl 0'], ['Meta+0', 'Control+0']),
   board('view.fit', 'board', ['Shift 1'], ['Shift+1']),
   board('view.fit_chosen', 'board', ['Shift 2'], ['Shift+2']),
+  board('view.find', 'board', ['⌘ F', 'Ctrl F'], ['Meta+F', 'Control+F']),
   board('view.pan', 'board', ['←↑↓→', 'Shift ←↑↓→'], ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'Shift+ArrowLeft', 'Shift+ArrowUp', 'Shift+ArrowRight', 'Shift+ArrowDown']),
   board('edit', 'chosen', ['Enter'], ['Enter']),
   board('remove', 'chosen', ['Delete', 'Backspace'], ['Delete', 'Backspace']),
@@ -104,6 +105,9 @@ export const BOARD_SHORTCUTS: readonly Shortcut[] = [
   board('cell.clear', 'cell', ['Delete', 'Backspace'], ['Delete', 'Backspace']),
   board('cell.leave', 'cell', ['Esc'], ['Escape']),
   board('cell.width', 'cell', ['Alt ←', 'Alt →', 'Alt Shift ←', 'Alt Shift →'], ['Alt+ArrowLeft', 'Alt+ArrowRight', 'Alt+Shift+ArrowLeft', 'Alt+Shift+ArrowRight']),
+  board('find.next', 'find', ['Enter'], ['Enter']),
+  board('find.previous', 'find', ['Shift Enter'], ['Shift+Enter']),
+  board('find.close', 'find', ['Esc'], ['Escape']),
   board('field.line', 'writing', ['Enter'], ['Enter']),
   board('field.done', 'writing', ['Esc'], ['Escape']),
   board('field.bold', 'writing', ['⌘ B', 'Ctrl B'], ['Meta+B', 'Control+B']),
