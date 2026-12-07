@@ -150,9 +150,11 @@ test('chromium: Connect to… in the object\'s menu joins it to another object c
   await page.locator('[data-board-bar]').getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'Connect to…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Connect to' });
-  await dialog.getByRole('combobox').selectOption({ label: 'Shape: Goal' });
+  // The dialog's title names the act once; its button is the act's verb (voice-and-tone §2.1).
+  assert.deepEqual(await dialog.getByText('Connect to', { exact: true }).evaluateAll((all) => all.map((each) => each.getBoundingClientRect().width > 4)), [true, false], 'the field draws the title a second time');
+  await dialog.getByRole('combobox', { name: 'Connect to' }).selectOption({ label: 'Shape: Goal' });
   const saving = saveWhere(page, (elements) => elements.some((e) => e.kind === 'CONNECTOR' && e.from === 'n1' && e.to === 's2'));
-  await dialog.getByRole('button', { name: 'Apply' }).click();
+  await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
   assert.equal(await canvas.locator('g.connector').count(), 2, 'no connector is drawn');
   await saving;
   assert.deepEqual(failures, []);

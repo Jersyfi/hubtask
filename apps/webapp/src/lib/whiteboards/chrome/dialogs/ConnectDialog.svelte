@@ -16,10 +16,11 @@
   {#if picking === 'address'}
     <Input label={t('app.whiteboards.link_address')} type="url" bind:value={store.pickedId} placeholder="https://" />
   {:else}
-    <Select label={t(picking === 'connect' ? 'app.whiteboards.connect_to' : 'app.whiteboards.add_to_selection')} placeholder={t('app.whiteboards.connect_to_choose')} bind:value={store.pickedId} options={store.others(picking === 'connect' && chosen ? [chosen.id] : store.selected)} />
+    <!-- The title names the field; said once on the screen, the label stays for a screen reader. -->
+    <Select label={t(picking === 'connect' ? 'app.whiteboards.connect_to' : 'app.whiteboards.add_to_selection')} isLabelHidden placeholder={t('app.whiteboards.connect_to_choose')} bind:value={store.pickedId} options={store.others(picking === 'connect' && chosen ? [chosen.id] : store.selected)} />
   {/if}
   {#snippet actions()}
     <Button tone="secondary" onclick={() => (store.picking = undefined)}>{t('app.links.cancel')}</Button>
-    <Button tone="primary" disabledReason={store.pickedId ? undefined : t('app.links.choose_first')} onclick={() => store.picked()}>{t('app.whiteboards.pick_confirm')}</Button>
+    <Button tone="primary" disabledReason={store.pickedId ? undefined : t('app.links.choose_first')} onclick={() => store.picked()}>{t(picking === 'connect' ? 'app.whiteboards.connect_confirm' : picking === 'add' ? 'app.whiteboards.add_confirm' : 'app.whiteboards.pick_confirm')}</Button>
   {/snippet}
 </Dialog>
