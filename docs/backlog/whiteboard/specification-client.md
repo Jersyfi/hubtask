@@ -2368,7 +2368,8 @@ of the link is said in words.
   `CANVAS:910`); the walk of §15.4 holds that a German interface puts German words (L-4).
 
 **As stage I built it** (`build-plan.md` §10): below `medium` the sheet is the `Dialog` drawn full
-screen, its primary in the bar, not a `Sheet`.
+screen, its primary in the bar, not a `Sheet`. On a phone the sheet offers every template; the
+board itself offers none.
 
 ### 12.2 With the module off (L-9)
 
@@ -2417,7 +2418,8 @@ for whoever may shape the workspace.
 **As stage I built it** (`build-plan.md` §10): the hit's link is the board's; a click hands the
 first word the passage marks to the board in the tab's `sessionStorage`, and the board opens find on the board with
 it, showing and ringing the first object that holds it. An address naming any object opens the
-board on it, fitted and chosen.
+board on it, fitted, and chosen unless it is a frame; a change of the address's object on a board
+already open does the same.
 
 ### 12.5 *Who can see this*, and a board in a page (L-10)
 
