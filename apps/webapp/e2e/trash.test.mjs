@@ -167,6 +167,9 @@ test('chromium: /trash?kind=PAGE asks for pages only and the filter says so', as
   const chip = page.getByRole('button', { name: /^Show: Pages/ });
   await chip.waitFor({ timeout: 5_000 });
   assert.deepEqual([...new Set(asked)], ['PAGE']);
+  // A page is deleted permanently with the trash or its retention, never alone: its row offers no
+  // menu whose one act is unavailable.
+  assert.equal(await page.getByRole('button', { name: /^More for Old onboarding notes/u }).count(), 0, 'the page\'s row offers a menu of nothing to do');
 
   await chip.click();
   await page.getByRole('radio', { name: 'Everything', exact: true }).check();

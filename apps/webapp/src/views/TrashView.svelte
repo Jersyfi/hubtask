@@ -259,18 +259,15 @@
     { id: 'kept', label: t('app.trash.column_kept'), priority: 3 },
   ]);
 
-  /** Delete permanently is destructive, so it lives in the row's ⋯ only (PS-6). */
-  function rowMenu(row: TrashEntry): DataRowMenu {
+  /**
+   * Delete permanently is destructive, so it lives in the row's ⋯ only (PS-6). A row that is deleted
+   * permanently only with the trash or its retention offers no menu: its one act could never run.
+   */
+  function rowMenu(row: TrashEntry): DataRowMenu | undefined {
+    if (!isPurgeableAlone(row.kind)) return undefined;
     return {
       label: t('app.page.more_for', { name: row.title }),
-      items: [
-        {
-          id: 'purge',
-          label: t('app.trash.purge'),
-          isDestructive: true,
-          disabledReason: isPurgeableAlone(row.kind) ? undefined : t(isContainer(row.kind) ? 'app.trash.purge_container' : 'app.trash.purge_document'),
-        },
-      ],
+      items: [{ id: 'purge', label: t('app.trash.purge'), isDestructive: true }],
     };
   }
 </script>
