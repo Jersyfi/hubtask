@@ -53,6 +53,7 @@
   import RestoreDialog from './chrome/dialogs/RestoreDialog.svelte';
   import TemplateDialog from './chrome/dialogs/TemplateDialog.svelte';
   import SaveTemplateDialog from './chrome/dialogs/SaveTemplateDialog.svelte';
+  import WhoCanSeeDialog from './chrome/dialogs/WhoCanSeeDialog.svelte';
   import EmojiDialog from './chrome/dialogs/EmojiDialog.svelte';
   import ImportDialog from './chrome/dialogs/ImportDialog.svelte';
   import MediaLayer from './chrome/MediaLayer.svelte';
@@ -388,6 +389,7 @@
 {#if store.restoring && store.isRestoreAsked}<RestoreDialog {store} asked={store.restoring} />{/if}
 {#if store.isTemplating}<TemplateDialog {store} />{/if}
 {#if store.isSavingTemplate}<SaveTemplateDialog {store} title={board.title} />{/if}
+{#if store.isShowingWho}<WhoCanSeeDialog {store} />{/if}
 {#if store.isPickingEmoji}<EmojiDialog {store} />{/if}
 {#if store.isImporting}<ImportDialog {store} />{/if}
 {#if store.picking}<ConnectDialog {store} picking={store.picking} />{/if}

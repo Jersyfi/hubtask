@@ -2418,6 +2418,9 @@ board on it, fitted and chosen.
   read by everyone who may read its hub, and written by everyone who may write it — and a link to the
   hub's settings (`/hubs/<id>/settings`, `routes.ts:330`), the section listing its people. Which
   section that is was not determined; the builder links the one the hub's settings name for people.
+  **As stage I built it** (`build-plan.md` §10): the link is `/hubs/<id>/settings/people`, drawn
+  only for whoever holds STRUCTURE in the hub; a board under a page also says that a restriction of
+  the page above it does not narrow who reads it.
 * **"/" in a page** offers *Whiteboard* in the Hubtask group (`apps/webapp/src/lib/pages/PageEditor.svelte:527-535`):
   a dialog lists the hub's boards (and, after choosing one, its frames, *Whole board* first) and
   inserts the block with `insertReference(editor, { kind: 'whiteboard', id, anchor }, true)`

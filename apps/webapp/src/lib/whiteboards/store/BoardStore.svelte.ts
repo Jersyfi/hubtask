@@ -274,6 +274,8 @@ export class BoardStore {
   isTemplating = $state(false);
   /** *Save as template* is open (UC-CNV-12). */
   isSavingTemplate = $state(false);
+  /** *Who can see this* is open (C §12.5). */
+  isShowingWho = $state(false);
   isPickingEntry = $state(false);
   /** *Page or whiteboard*: its dialog open (§8.7). */
   isPickingCard = $state(false);

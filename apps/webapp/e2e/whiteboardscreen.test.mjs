@@ -8,6 +8,8 @@
 // The administration's whiteboard page draws its four rows, and lists the workspace's templates
 // with who made them and when, *Rename* and *Remove* for whoever may shape the workspace; removing
 // asks first and names the template (UC-CNV-12 check 4); somebody else sees neither (check 3).
+// *Who can see this* in the board's menu says who reads and writes the board, and links the hub's
+// people only for whoever may open the hub's settings.
 //
 // Chromium only: what this asserts is the rendered layout.
 
@@ -38,8 +40,10 @@ const BOARD = {
   created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-10-30T09:00:00Z', version: 1,
 };
 
-async function open(browser, width, height, path, { boards = [], posted, live = false } = {}) {
+async function open(browser, width, height, path, { boards = [], posted, live = false, board = BOARD, memberships } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
+  let hubPeopleRead;
+  const hubPeople = new Promise((resolve) => { hubPeopleRead = resolve; });
   // Live: the realtime socket hands out an empty drawing and then an empty state vector, which a
   // writer answers and so turns live: the board seeds its saved objects and says it is saved.
   if (live) await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => { ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0])); });
@@ -47,7 +51,12 @@ async function open(browser, width, height, path, { boards = [], posted, live = 
   await context.route('**/api/v1/**', (route) => {
     const request = route.request();
     const at = new URL(request.url()).pathname;
-    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: BOARD });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board });
+    if (memberships && at.endsWith('/api/v1/memberships')) {
+      const scope = new URL(request.url()).searchParams.get('scope_type');
+      const rows = memberships.filter((each) => each.scope_type === scope);
+      return route.fulfill({ json: { data: rows, page: { next_cursor: null, has_more: false }, grantable_roles: [] } }).then(() => { if (scope === 'HUB') hubPeopleRead(); });
+    }
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
     if (at.endsWith(`/hubs/${HUB.id}/whiteboards`) && request.method() === 'POST') {
       posted?.push(request.postDataJSON());
@@ -60,7 +69,7 @@ async function open(browser, width, height, path, { boards = [], posted, live = 
     return stub(route);
   });
   await page.goto(`${served.origin}${path}`);
-  return { page, context, failures };
+  return { page, context, failures, hubPeople };
 }
 
 const box = (locator) => locator.boundingBox();
@@ -344,4 +353,49 @@ test('chromium: somebody who may not shape the workspace reads the templates on 
   await templates.getByText('Sprint retro').waitFor({ timeout: 5_000 });
   assert.equal(await templates.getByRole('button').count(), 0, 'an act on a template is offered');
   assert.equal(await page.getByRole('button', { name: /^(Rename|Remove) the template/u }).count(), 0);
+});
+
+const PAGE_ID = '01a0e2e0-0000-7000-8000-00000000b0d9';
+const whoOpens = async (page) => {
+  await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'More on this whiteboard' }).click();
+  await page.getByRole('menuitem', { name: 'Who can see this' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Who can see this whiteboard' });
+  await dialog.getByText(`Everyone who may read the hub “${HUB.name}” reads this whiteboard, and everyone who may write there changes it.`).waitFor({ timeout: 5_000 });
+  return dialog;
+};
+
+test('chromium: Who can see this says who reads and writes a board under a page, links the hub\'s people for its owner, and Escape gives the focus back', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, 1440, 900, `/whiteboards/${BOARD_ID}`, { board: { ...BOARD, parent_page_id: PAGE_ID } });
+  t.after(() => context.close());
+  const dialog = await whoOpens(page);
+  await dialog.getByText('A restriction on the page above it does not narrow this.').waitFor({ timeout: 5_000 });
+  const people = dialog.getByRole('link', { name: `People of “${HUB.name}”` });
+  await people.waitFor({ timeout: 5_000 });
+  assert.equal(await people.getAttribute('href'), `/hubs/${HUB.id}/settings/people`);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached', timeout: 5_000 });
+  const focused = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 160));
+  assert.ok(await page.getByRole('button', { name: 'More on this whiteboard' }).evaluate((button) => button === document.activeElement), `the focus is not back on the menu that opened it: ${focused}`);
+  // The link leads to the hub's people.
+  await page.getByRole('button', { name: 'More on this whiteboard' }).click();
+  await page.getByRole('menuitem', { name: 'Who can see this' }).click();
+  await page.getByRole('link', { name: `People of “${HUB.name}”` }).click();
+  await page.waitForURL(`**/hubs/${HUB.id}/settings/people`, { timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a reader of the hub reads who can see the board and is offered no link to the hub\'s settings', async (t) => {
+  const browser = await sharedChromium(t);
+  const memberships = [{ id: '01a0e2e0-0000-7000-8000-00000000b0da', scope_type: 'TENANT', account_id: ACCOUNT.id, role: 'VIEWER' }];
+  const { page, context, failures, hubPeople } = await open(browser, 1440, 900, `/whiteboards/${BOARD_ID}`, { board: { ...BOARD, writable: false }, memberships });
+  t.after(() => context.close());
+  const dialog = await whoOpens(page);
+  // The reader's role in the hub is read, and the dialog drawn after it: only then is no link an answer.
+  await hubPeople;
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await dialog.getByText('A restriction on the page above it', { exact: false }).count(), 0, 'a board at the top says a page lies above it');
+  assert.equal(await dialog.getByRole('link').count(), 0, 'a reader is offered the hub\'s settings');
+  assert.deepEqual(failures, []);
 });

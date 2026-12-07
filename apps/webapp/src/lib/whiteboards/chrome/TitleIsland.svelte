@@ -92,6 +92,7 @@
           { id: 'history', label: t('app.whiteboards.history'), icon: 'rotate-ccw-clock' as const },
         ]
       : []),
+    { id: 'who', label: t('app.whiteboards.who_menu'), icon: 'users', hasSeparatorBefore: true },
     { id: 'grid', label: t(store.isGridOn ? 'app.whiteboards.grid_off' : 'app.whiteboards.grid_on'), icon: 'columns-3', hasSeparatorBefore: true },
     ...viewRows,
     // The screen's verbs change the board: while a version is looked at they wait, with their reason.
@@ -105,6 +106,7 @@
   function menuChose(id: string) {
     if (id === 'template') store.isTemplating = true;
     else if (id === 'save-template') store.isSavingTemplate = true;
+    else if (id === 'who') store.isShowingWho = true;
     else if (id === 'grid') store.isGridOn = !store.isGridOn;
     else if (id === 'mode:list' || id === 'mode:surface') store.mode = id === 'mode:list' ? 'list' : 'surface';
     else if (id.startsWith('view.')) command(id).run(store);
