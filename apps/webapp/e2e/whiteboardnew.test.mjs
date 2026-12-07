@@ -137,7 +137,7 @@ test('chromium: a German interface puts a template\'s words in German, from the 
   const card = page.locator('[data-boards-templates] [data-board-start=BRAINSTORM] button');
   await card.waitFor({ timeout: 20_000 });
   await card.click();
-  const sheet = sheetOf(page, 'Womit beginnt ihr?');
+  const sheet = sheetOf(page, 'Womit beginnst du?');
   await sheet.waitFor({ timeout: 5_000 });
   assert.ok(await sheet.getByRole('radio', { name: /^Brainstorming/ }).isChecked(), 'the card pressed is not the one chosen');
   await sheet.getByRole('radio', { name: /^Kanban-Skizze/ }).check();

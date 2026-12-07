@@ -16892,7 +16892,7 @@
   "app.whiteboards.start_retro_mad_sad_glad": "Mad, sad, glad",
   "app.whiteboards.start_retro_mad_sad_glad_hint": "A retrospective by feeling.",
   "app.whiteboards.begin_title": "What do you start with?",
-  "app.whiteboards.begin_body": "A template puts frames, notes and connectors on the whiteboard and gives it its name. In your language.",
+  "app.whiteboards.begin_body": "A template puts frames, notes and connectors with words in your language on the whiteboard and gives it the template's name.",
   "app.whiteboards.begin_leave_empty": "Leave empty",
   "app.whiteboards.default_name": "Whiteboard, {day}",
   "app.whiteboards.new_group_workspace": "In this workspace · {count}",
