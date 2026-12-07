@@ -77,11 +77,6 @@ const REVEALED = Symbol('revealed');
 /** The origin of private mode's start: the old covers it takes off are nobody's to undo either. */
 const STARTED = Symbol('started');
 
-/** The live document's map of the session: in a board's history for a restore's private mode only. */
-export function sessionOf(doc: Y.Doc): Y.Map<unknown> {
-  return doc.getMap(SESSION);
-}
-
 /** Whether private mode is on in a board's live document: a cover counts only while it is (§10.2). */
 export function isPrivateOn(doc: Y.Doc): boolean {
   const raw = doc.getMap(SESSION).get('private') as { on?: unknown } | undefined;
@@ -263,8 +258,8 @@ export class Facilitation {
 
   /**
    * Switches private mode on: the objects put from now on are covered for all but their maker. A
-   * cover an undo brought back after an earlier *Reveal* comes off in the same change, so it never
-   * counts again.
+   * cover that counts for nothing comes off in the same change, so it never counts: one put offline
+   * while another person pressed *Reveal*, whose words everyone has read since.
    */
   startPrivate(board: Board, by: string, now: number): void {
     const start = () => {
@@ -276,14 +271,12 @@ export class Facilitation {
   }
 
   /**
-   * Private mode for a version brought back that names covers (UC-CNV-06): switched on where it is
-   * off, written again as it is where it is on, so the restore's step holds it and its redo after a
-   * *Reveal* switches it on again with the version's covers.
+   * Switches private mode on where it is off, for a cover that a restore, an undo or a redo puts on
+   * the board (§10.2): written in the caller's change, so the cover counts from the change that
+   * brings it. No cover comes off, unlike `startPrivate`: these are the ones to count.
    */
-  holdPrivate(board: Board, by: string, now: number): void {
-    const raw = this.#map.get('private');
-    if (this.#map.doc && isPrivateOn(this.#map.doc)) this.#map.set('private', { ...(raw as object) });
-    else this.startPrivate(board, by, now);
+  holdPrivate(by: string, now: number): void {
+    if (!this.#map.doc || !isPrivateOn(this.#map.doc)) this.#map.set('private', { on: true, by, since: now });
   }
 
   /**

@@ -19,7 +19,7 @@ import * as Y from 'yjs';
 
 import { normalised, normaliseMembers } from './normal.ts';
 import { MAX_COLS, MAX_ROWS, NEW_COL_WIDTH, TABLE_EDIT, columnWidth, gridOf, tableShape, type TableEdit } from './table.ts';
-import { Facilitation, isPrivateOn, sessionOf } from './facilitation.ts';
+import { Facilitation, isPrivateOn } from './facilitation.ts';
 import { freedEnds } from './route.ts';
 import { SceneIndex, type Ranked } from './sceneindex.ts';
 import type { Side } from './sides.ts';
@@ -217,8 +217,6 @@ const SEEDED = Symbol('seeded');
 const SETTLED = Symbol('settled');
 /** The origin of a maker named after the putting (`Board.claim`): nobody's to undo. */
 const CLAIMED = Symbol('claimed');
-/** Marks a restore's change (`Board.replace`): the one step of a board's history that holds private mode. */
-const RESTORED = Symbol('restored');
 
 /**
  * The JSON of one seed's update at most. Measured, an update is about 1.45 times its objects' JSON
@@ -301,23 +299,17 @@ export class BoardHistory {
   readonly #observers = new Set<() => void>();
   /** True while `undoStep` runs the manager with the other steps set aside. */
   #alone = false;
-
-  /** The steps on the stack while an undo runs, to find the one whose private mode it would end. */
-  #popping: readonly StackItem[] = [];
+  /** Whether the manager's own call threw in the last `#run`, not a listener as its change ended. */
+  #threw = false;
+  readonly #after: ((transaction: Y.Transaction, now: number) => void) | undefined;
 
   /**
-   * `coverStands`: whether a cover stands that the undo of a step neither takes away nor puts back -
-   * the undo then leaves on the private mode the step switched on in the `session` map, so no words
-   * put covered meanwhile show without *Reveal*.
+   * `after`: written at the end of every undo and redo, in its change (`#run`) - where a cover comes
+   * back, private mode switched on, so no device draws the covered words before it arrives (§10.2).
    */
-  constructor(manager: Y.UndoManager, session?: Y.Map<unknown>, coverStands?: (step: StackItem, transaction: Y.Transaction) => boolean) {
+  constructor(manager: Y.UndoManager, after?: (transaction: Y.Transaction, now: number) => void) {
     this.#manager = manager;
-    manager.deleteFilter = (item) => {
-      const transaction = manager.doc._transaction;
-      if (!manager.undoing || !coverStands || !transaction || item.parent !== session || item.parentSub !== 'private') return true;
-      const step = this.#popping.find((each) => Y.isDeleted(each.insertions, item.id)) ?? this.#popping.at(-1);
-      return !step || !coverStands(step, transaction);
-    };
+    this.#after = after;
     const tell = () => {
       if (!this.#alone) this.#tell();
     };
@@ -334,26 +326,53 @@ export class BoardHistory {
    * The manager's undo of the top step. One whose members were collected with a copy of their
    * object another replaced makes the manager throw once it has taken the step off (yjs 13.6,
    * `redoItem`): answered by whether an own copy was put back before, `undefined` for none. That
-   * throw comes before the manager sets `currStackItem`; a listener's throw comes after, and is the
-   * caller's. It leaves `currStackItem` set, and the manager pops no step while one is, so it is
-   * cleared before the throw: the next Ctrl+Z undoes the next step.
+   * throw comes from the manager's call before it sets `currStackItem`; a listener's throw - a
+   * history listener's as the call returns, a board listener's as the change ends - is the
+   * caller's. The first leaves `currStackItem` set, and the manager pops no step while one is, so it
+   * is cleared before the throw: the next Ctrl+Z undoes the next step.
    */
-  #pop(): boolean | undefined {
+  #pop(now: number): boolean | undefined {
     const { doc, undoStack } = this.#manager;
     const steps = undoStack.length;
     const clock = Y.getState(doc.store, doc.clientID);
-    this.#popping = [...undoStack];
     try {
-      return this.#manager.undo() !== null;
+      return this.#run('undoing', now) !== null;
     } catch (error) {
-      if (error instanceof TypeError && undoStack.length < steps && this.#manager.currStackItem === null) {
+      if (error instanceof TypeError && this.#threw && undoStack.length < steps && this.#manager.currStackItem === null) {
         return Y.getState(doc.store, doc.clientID) !== clock ? true : undefined;
       }
       this.#manager.currStackItem = null;
       throw error;
-    } finally {
-      this.#popping = [];
     }
+  }
+
+  /**
+   * The manager's undo or redo and `#after` in one change of the manager's origin: the manager's
+   * own change runs inside it (yjs 13.6, `transact` joins an open transaction), and records its
+   * step from it once it ends (`afterTransactionHandler`). The manager clears `undoing` or
+   * `redoing` as its call returns, before that end, so they are set again until then - the step
+   * goes on the other stack as it did without the outer change.
+   */
+  #run(kind: 'undoing' | 'redoing', now: number): StackItem | null {
+    const manager = this.#manager;
+    let popped: StackItem | null = null;
+    this.#threw = false;
+    try {
+      manager.doc.transact((transaction) => {
+        try {
+          popped = kind === 'undoing' ? manager.undo() : manager.redo();
+        } catch (error) {
+          this.#threw = true;
+          throw error;
+        } finally {
+          manager[kind] = true;
+          this.#after?.(transaction, now);
+        }
+      }, manager);
+    } finally {
+      manager[kind] = false;
+    }
+    return popped;
   }
 
   /** Whether a step is there whose undo changes the board: Ctrl+Z goes past those that would not. */
@@ -375,10 +394,10 @@ export class BoardHistory {
    * Answers whether a step changed the board; one that changes nothing is passed and dropped, and
    * so is one the manager cannot undo (`#pop`); the manager tells no listener of that, so this does.
    */
-  undo(): boolean {
+  undo(now = 0): boolean {
     let dropped = false;
     for (;;) {
-      const changed = this.#pop();
+      const changed = this.#pop(now);
       if (changed !== undefined) {
         if (dropped) this.#tell();
         return changed;
@@ -387,8 +406,8 @@ export class BoardHistory {
     }
   }
 
-  redo(): boolean {
-    return this.#manager.redo() !== null;
+  redo(now = 0): boolean {
+    return this.#run('redoing', now) !== null;
   }
 
   /** How many steps there are to undo: taken before an act, for `mark`. */
@@ -419,7 +438,7 @@ export class BoardHistory {
    * the stack set aside, and once afterwards: the step has left it either way, though a step
    * dropped fires no event.
    */
-  undoStep(step: HistoryStep): boolean {
+  undoStep(step: HistoryStep, now = 0): boolean {
     const stack = this.#manager.undoStack;
     const at = stack.indexOf(step as never);
     if (at < 0) return false;
@@ -429,7 +448,7 @@ export class BoardHistory {
     this.#alone = true;
     let changed: boolean;
     try {
-      changed = this.#pop() ?? false;
+      changed = this.#pop(now) ?? false;
     } finally {
       stack.unshift(...rest);
       this.#alone = false;
@@ -448,7 +467,9 @@ export class BoardHistory {
    * none there for `undoStep`, or one on the redo stack.
    */
   #changes(step: StackItem, held: (id: Y.ID) => boolean): boolean {
-    const store = this.#manager.doc.store;
+    const { doc: { store }, scope } = this.#manager;
+    // An item of another map the step's change wrote - private mode beside a restore - is no undo's.
+    const inScope = (item: Y.Item) => scope.some((type) => type instanceof Y.AbstractType && Y.isParentOf(type, item));
     const any = (set: typeof step.insertions, holds: (item: Y.Item) => boolean): boolean => {
       for (const [client, ranges] of set.clients) {
         const structs = store.clients.get(client);
@@ -456,7 +477,7 @@ export class BoardHistory {
         for (const { clock, len } of ranges) {
           for (let at = Y.findIndexSS(structs, clock); at < structs.length && structs[at]!.id.clock < clock + len; at += 1) {
             const struct = structs[at];
-            if (struct instanceof Y.Item && holds(struct)) return true;
+            if (struct instanceof Y.Item && inScope(struct) && holds(struct)) return true;
           }
         }
       }
@@ -590,7 +611,7 @@ export class Board {
 
   /**
    * Whether private mode covers the object's words for everyone but its maker: put while it was
-   * on, and it is on still - a cover an undo or a redo brings back after *Reveal* covers nothing.
+   * on, and it is on still - a cover that arrived after *Reveal* covers nothing.
    */
   isCovered(id: string): boolean {
     return this.carriesCover(id) && isPrivateOn(this.doc);
@@ -753,16 +774,14 @@ export class Board {
    * version brought back (UC-CNV-06). An object still standing keeps who made it. An object the
    * scene names covered (`covered_by`) is covered by that maker, and private mode is on again where a
    * *Reveal* ended it, as a seed of the same scene turns it on: the version's words may be ones its
-   * maker changed or removed before the *Reveal*, which nobody else saw. Private mode is part of the
-   * step: its undo ends what it switched on, unless a cover put since stands; its redo switches it on
-   * again. Past the board's limit nothing changes.
+   * maker changed or removed before the *Reveal*, which nobody else saw. Private mode is no part of
+   * the step: its undo leaves it on, as only *Reveal* ends it. Past the board's limit nothing changes.
    */
   replace(elements: readonly Element[], now = 0): boolean {
     if (elements.length > MAX_ELEMENTS) return false;
     const firstMaker = elements.map(coverOf).find((by) => by !== undefined);
-    this.doc.transact((transaction) => {
-      transaction.meta.set(RESTORED, true);
-      if (firstMaker) new Facilitation(this.doc).holdPrivate(this, firstMaker, now);
+    this.doc.transact(() => {
+      if (firstMaker) new Facilitation(this.doc).holdPrivate(firstMaker, now);
       const isPrivate = isPrivateOn(this.doc);
       const makers = new Map<string, string>();
       for (const id of this.#map.keys()) {
@@ -927,29 +946,23 @@ export class Board {
    * participant's arrive with the connection as their origin and are never undone by this one.
    */
   history(): BoardHistory {
-    const session = sessionOf(this.doc);
-    // The session's map is in the history for a restore's change alone, so one undo takes back the
-    // private mode it switched on (UC-CNV-06); a vote, the timer, *Reveal* or a switch stay nobody's step.
-    const manager: Y.UndoManager = new Y.UndoManager([this.#map, session], {
-      captureTimeout: CAPTURE_MS,
-      captureTransaction: (transaction) => !transaction.changed.has(session as unknown as Parameters<Y.Transaction['changed']['has']>[0]) || transaction.meta.has(RESTORED) || transaction.origin === manager,
-    });
-    return new BoardHistory(manager, session, (step, transaction) => this.#coverStands(step, transaction));
+    return new BoardHistory(new Y.UndoManager(this.#map, { captureTimeout: CAPTURE_MS }), (transaction, now) => this.#holdCovers(transaction, now));
   }
 
   /**
-   * Whether a covered object stands that the undo of `step`, running in `transaction`, neither takes
-   * away nor puts back: put after the restore, it keeps the restore's private mode on (§10.2).
+   * Private mode switched on where an undo or a redo, running in `transaction`, put a cover back
+   * while it is off: only *Reveal* takes a cover off (§10.2). The cover's maker is named as the one
+   * who switched it on, as a restore names the version's.
    */
-  #coverStands(step: StackItem, transaction: Y.Transaction): boolean {
-    const before = transaction.beforeState.get(this.doc.clientID) ?? 0;
+  #holdCovers(transaction: Y.Transaction, now: number): void {
+    if (isPrivateOn(this.doc)) return;
+    const from = transaction.beforeState.get(this.doc.clientID) ?? 0;
     for (const stored of this.#map.values()) {
-      const item = stored._item;
-      if (stored.get(COVER) !== true || !item || Y.isDeleted(step.insertions, item.id)) continue;
-      if (item.id.client === this.doc.clientID && item.id.clock >= before) continue;
-      return true;
+      const cover = stored._map.get(COVER);
+      if (!cover || cover.deleted || cover.id.client !== this.doc.clientID || cover.id.clock < from) continue;
+      new Facilitation(this.doc).holdPrivate(String(stored.get(MAKER) ?? ''), now);
+      return;
     }
-    return false;
   }
 
   /**

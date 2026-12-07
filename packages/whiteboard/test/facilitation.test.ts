@@ -11,10 +11,13 @@ import { Board, Facilitation, type Element } from '../src/index.ts';
 /**
  * Two devices' documents that exchange what each wrote only when synced - offline until then. What
  * arrives has the connection as its origin, as with the live connection: no device undoes it.
+ * `clients`: the devices' client identifiers, which decide which of two values set at once on one
+ * key stands.
  */
-function apart(): { a: Y.Doc; b: Y.Doc; sync: () => void } {
+function apart(clients?: readonly [number, number]): { a: Y.Doc; b: Y.Doc; sync: () => void } {
   const a = new Y.Doc();
   const b = new Y.Doc();
+  if (clients) [a.clientID, b.clientID] = clients;
   return {
     a,
     b,
@@ -191,45 +194,66 @@ test('UC-CNV-05 check 6: a seed after the server handed out nothing keeps what t
   assert.deepEqual(board.scene().map((e) => e.id), ['n1', 'c1', 'n2']);
 });
 
-test('UC-CNV-05 check 6: nobody undoes Reveal, and a cover an undo brings back covers nothing once private mode ended', () => {
-  const doc = new Y.Doc();
-  const board = new Board(doc);
-  const session = new Facilitation(doc);
+test('UC-CNV-05 check 6: nobody undoes Reveal, and a covered note an undo brings back after it is covered again, with private mode on for everyone in the same change', () => {
+  const { a, b, sync } = apart();
+  const board = new Board(a);
+  const session = new Facilitation(a);
   const history = board.history();
   session.startPrivate(board, 'ana', 1);
-  board.add({ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'mine' }, 'bo', true);
-  board.add({ id: 'n2', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'gone' }, 'bo', true);
-  history.stopCapturing();
+  sync();
+  const there = new Board(b);
+  there.add({ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'shown' }, 'bo', true);
+  there.add({ id: 'n2', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'never revealed' }, 'bo', true);
+  sync();
   board.remove(['n2']);
   history.stopCapturing();
   session.reveal(board);
-  assert.equal(history.undo(), true);
-  // The undo took back the removal, not Reveal: n2 is back with its cover, which covers nothing now.
-  assert.notEqual(board.get('n2'), undefined, 'the undo took back Reveal');
-  assert.deepEqual([board.isCovered('n1'), board.isCovered('n2'), session.private], [false, false, undefined]);
-  assert.equal(JSON.stringify(board.scene()).includes('covered_by'), false);
+  sync();
+  let changes = 0;
+  a.on('update', () => { changes += 1; });
+  assert.equal(history.undo(7), true);
+  sync();
+  assert.equal(changes, 1, 'the note came back in one change and private mode in another');
+  // The undo took back the removal, not Reveal: n1 stays shown, n2 is covered again for all but bo.
+  assert.deepEqual([there.isCovered('n1'), there.isCovered('n2'), there.makerOf('n2')], [false, true, 'bo']);
+  assert.deepEqual(new Facilitation(b).private, { by: 'bo', since: 7 });
+  assert.equal(there.scene().find((e) => e.id === 'n2')?.covered_by, 'bo', 'the save showed the note\'s words');
+  session.reveal(board);
+  sync();
+  assert.deepEqual([there.isCovered('n2'), new Facilitation(b).private], [false, undefined]);
 });
 
-test('UC-CNV-05 check 6: a cover an undo brought back after Reveal covers nothing when private mode starts anew, nor is it saved', () => {
+test('UC-CNV-05 check 6: a covered note whose putting is redone after Reveal is covered again, with private mode on', () => {
   const doc = new Y.Doc();
   const board = new Board(doc);
   const session = new Facilitation(doc);
   const history = board.history();
   session.startPrivate(board, 'ana', 1);
-  board.add({ id: 'n2', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'gone' }, 'bo', true);
+  board.add({ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'never revealed' }, 'ana', true);
   history.stopCapturing();
-  board.remove(['n2']);
-  history.stopCapturing();
+  assert.equal(history.undo(), true);
   session.reveal(board);
-  assert.equal(history.undo(), true);
+  assert.equal(history.redo(8), true);
+  assert.deepEqual([board.isCovered('n1'), session.private], [true, { by: 'ana', since: 8 }]);
+});
+
+test('UC-CNV-05 check 6: a cover that arrived after Reveal counts for nothing, and comes off when private mode is switched on by hand', () => {
+  const { a, b, sync } = apart();
+  const board = new Board(a);
+  const session = new Facilitation(a);
+  session.startPrivate(board, 'ana', 1);
+  sync();
+  // Put offline while private mode was on there, and Reveal pressed here meanwhile.
+  const there = new Board(b);
+  there.add({ id: 'n3', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'late' }, 'bo', true);
+  session.reveal(board);
+  sync();
+  assert.deepEqual([board.isCovered('n3'), board.carriesCover('n3')], [false, true]);
   session.startPrivate(board, 'cy', 2);
-  // n2 was shown to everyone after Reveal; the new private mode covers only what is put from now on.
-  assert.equal(board.isCovered('n2'), false);
-  assert.equal(JSON.stringify(board.scene()).includes('covered_by'), false);
-  // Nobody's undo puts that cover back: the next undo takes back the note's putting.
-  history.stopCapturing();
-  assert.equal(history.undo(), true);
-  assert.equal(board.get('n2'), undefined, 'an undo brought the old cover back');
+  sync();
+  // Everyone read n3 since Reveal; the new private mode covers only what is put from now on.
+  assert.deepEqual([there.isCovered('n3'), there.carriesCover('n3')], [false, false]);
+  assert.equal(JSON.stringify(there.scene()).includes('covered_by'), false);
 });
 
 test('UC-CNV-06: a version brought back is covered as its scene says, whether private mode is on or was revealed since', () => {
@@ -264,7 +288,7 @@ function coveredVersion(): Element[] {
   ];
 }
 
-test('UC-CNV-06: one undo takes back a restore with the private mode it switched on', () => {
+test('UC-CNV-06: the undo of a restore that switched private mode on brings the earlier objects back and leaves private mode on; its redo covers again', () => {
   const doc = new Y.Doc();
   const board = new Board(doc);
   const session = new Facilitation(doc);
@@ -276,11 +300,11 @@ test('UC-CNV-06: one undo takes back a restore with the private mode it switched
   assert.deepEqual(session.private, { by: 'bo', since: 5 });
   assert.equal(history.undo(), true);
   assert.deepEqual(board.elements().map((e) => e.id), ['n0']);
-  assert.equal(session.private, undefined, 'the undo of the restore left private mode on');
+  assert.deepEqual(session.private, { by: 'bo', since: 5 }, 'the undo of the restore ended private mode');
   assert.equal(history.redo(), true);
   assert.deepEqual([board.isCovered('n1'), session.private], [true, { by: 'bo', since: 5 }]);
   assert.equal(history.undo(), true);
-  assert.equal(session.private, undefined, 'the undo of a redone restore left private mode on');
+  assert.deepEqual(session.private, { by: 'bo', since: 5 }, 'the undo of a redone restore ended private mode');
 });
 
 test('UC-CNV-06: one undo of a restore leaves on the private mode that was on before it', () => {
@@ -347,12 +371,108 @@ test('UC-CNV-06: a restore\'s undo after Reveal leaves private mode off, and Rev
   assert.equal(session.private, undefined);
   assert.notEqual(session.timer, undefined, 'the undo stopped the timer');
   assert.equal(history.undo(), false);
-  session.startPrivate(board, 'cy', 20);
-  history.stopCapturing();
-  assert.equal(history.undo(), false, 'private mode switched on by hand was undone');
-  assert.deepEqual(session.private, { by: 'cy', since: 20 });
 });
 
+test('UC-CNV-05 check 6: private mode switched on by hand is nobody\'s step, and no writer\'s undo ends it', () => {
+  const { a, b, sync } = apart();
+  const board = new Board(a);
+  const session = new Facilitation(a);
+  const history = board.history();
+  board.add({ id: 'n0', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'open' }, 'ana');
+  history.stopCapturing();
+  session.startPrivate(board, 'ana', 1);
+  history.stopCapturing();
+  assert.equal(history.undo(), true);
+  assert.equal(board.get('n0'), undefined, 'the undo took back the switch, not the note put before it');
+  assert.deepEqual(session.private, { by: 'ana', since: 1 }, 'private mode switched on by hand was undone');
+  session.reveal(board);
+  assert.deepEqual([history.canUndo, history.undo(), session.private], [false, false, undefined], 'Reveal or the switch was undone');
+
+  // A second writer's private mode: neither this device's undo nor theirs ends it.
+  board.add({ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'ana\'s' }, 'ana');
+  history.stopCapturing();
+  sync();
+  const there = new Board(b);
+  const theirs = new Facilitation(b);
+  const theirHistory = there.history();
+  theirs.startPrivate(there, 'bo', 2);
+  there.add({ id: 'n2', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'bo\'s' }, 'bo', true);
+  theirHistory.stopCapturing();
+  sync();
+  assert.equal(history.undo(), true);
+  assert.equal(theirHistory.undo(), true);
+  sync();
+  assert.deepEqual([board.get('n1'), there.get('n2')], [undefined, undefined]);
+  assert.deepEqual([session.private, theirs.private], [{ by: 'bo', since: 2 }, { by: 'bo', since: 2 }]);
+});
+
+test('UC-CNV-06: a restore undone while another writer switched private mode on and put a covered note leaves it covered, whichever device\'s value stands', () => {
+  for (const clients of [[1, 2], [2, 1]] as const) {
+    const { a, b, sync } = apart(clients);
+    const board = new Board(a);
+    const history = board.history();
+    // Offline from each other: bo switches private mode on and puts a note; ana restores and undoes.
+    const there = new Board(b);
+    new Facilitation(b).startPrivate(there, 'bo', 1);
+    there.add({ id: 'n9', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'never revealed' }, 'bo', true);
+    board.replace(coveredVersion(), 5);
+    history.stopCapturing();
+    assert.equal(history.undo(), true);
+    sync();
+    for (const [doc, seen] of [[a, board], [b, there]] as const) {
+      assert.equal(seen.isCovered('n9'), true, `bo's note showed (clients ${clients.join(', ')})`);
+      assert.notEqual(new Facilitation(doc).private, undefined);
+    }
+  }
+});
+
+test('UC-CNV-06: the undo of a restore another writer emptied takes back what is left of it, and no older step in the same press', () => {
+  const { a, b, sync } = apart();
+  const board = new Board(a);
+  const history = board.history();
+  board.add({ id: 'y', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'before' }, 'ana');
+  history.stopCapturing();
+  board.add({ id: 'x', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'gone before' }, 'ana');
+  history.stopCapturing();
+  board.remove(['x']);
+  history.stopCapturing();
+  board.replace(coveredVersion(), 5);
+  history.stopCapturing();
+  sync();
+  const there = new Board(b);
+  there.remove(['n1', 'n2']);
+  there.add({ id: 'n9', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'never revealed' }, 'bo', true);
+  sync();
+  assert.equal(history.undo(), true);
+  assert.deepEqual(board.elements().map((e) => e.id).sort(), ['n9', 'y'], 'the press brought back more or less than the restore\'s earlier note');
+  sync();
+  assert.deepEqual([there.isCovered('n9'), new Facilitation(b).private], [true, { by: 'bo', since: 5 }]);
+});
+
+test('UC-CNV-06: a restore another writer emptied wholly has nothing left to undo: its Undo is not offered, and Ctrl+Z goes past it', () => {
+  const { a, b, sync } = apart();
+  const board = new Board(a);
+  const history = board.history();
+  board.add({ id: 'x', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'gone before' }, 'ana');
+  history.stopCapturing();
+  board.remove(['x']);
+  history.stopCapturing();
+  const before = history.size;
+  board.replace(coveredVersion(), 5);
+  history.stopCapturing();
+  const step = history.mark(before);
+  sync();
+  const there = new Board(b);
+  there.remove(['n1', 'n2']);
+  there.add({ id: 'n9', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'never revealed' }, 'bo', true);
+  sync();
+  // Private mode is not the restore's to take back (§10.2): what it switched on is no change its undo makes.
+  assert.equal(history.holds(step!), false, 'the emptied restore\'s message offers an Undo that changes nothing');
+  assert.equal(history.undo(), true);
+  assert.notEqual(board.get('x'), undefined);
+  sync();
+  assert.deepEqual([there.isCovered('n9'), new Facilitation(b).private], [true, { by: 'bo', since: 5 }]);
+});
 test('UC-CNV-06: a version without a cover brought back leaves private mode as it is', () => {
   const doc = new Y.Doc();
   const board = new Board(doc);
