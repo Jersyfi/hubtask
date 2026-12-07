@@ -659,9 +659,9 @@ END $$;
 -- +goose StatementEnd
 ```
 
-**As stage I built it** (`build-plan.md` §10): `whiteboard_words_of` leaves out an object whose
-`covered_by` is set, its cells included (`0456_whiteboard_words_uncovered.sql`), and that
-migration writes anew the words of the boards holding a covered object then. A covered object's
+**As stage I built it** (`build-plan.md` §10): `whiteboard_words_of` leaves out a note, a shape or
+a text whose `covered_by` is set (`0456_whiteboard_words_uncovered.sql`); no board is written anew,
+since no released version stores a covered object. A covered object's
 words are found by nobody until they are revealed; the search's passage would otherwise show them
 to everyone who may read the hub (`specification-client.md` §10.2).
 
