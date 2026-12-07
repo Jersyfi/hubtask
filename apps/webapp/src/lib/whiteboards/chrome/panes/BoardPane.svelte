@@ -55,7 +55,7 @@
   <CommentComposer
     boardId={store.board.id}
     pin={() => store.pinHere()}
-    pinLabel={chosen ? t('app.whiteboards.comment_at_object', { kind: t(kindCode(chosen.kind)) }) : store.commentAt ? t('app.whiteboards.comment_at_click') : t('app.whiteboards.comment_at_view')}
+    pinLabel={chosen ? t('app.whiteboards.comment_at_object', { kind: t(kindCode(chosen.kind, true)) }) : store.commentAt ? t('app.whiteboards.comment_at_click') : t('app.whiteboards.comment_at_view')}
     onsent={() => store.dropPendingPin()}
     onescape={() => store.giveUpPin()}
   />
