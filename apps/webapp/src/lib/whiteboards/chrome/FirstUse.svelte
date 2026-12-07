@@ -4,17 +4,12 @@
   // An empty board's first minute: what to do, said in its middle where the eye is, and on a board
   // just made the new board's sheet (`specification-client.md` §12.1, scene `empty`).
   import { Button, Kbd, ProductTile } from '@hubtask/design-system/components';
-  import type { Element } from '@hubtask/whiteboard';
 
   import { containers } from '../../data/containers.svelte.ts';
-  import { placeCarried } from '../../data/whiteboards.ts';
-  import { whiteboards } from '../../data/whiteboards.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
-  import { toast } from '../../frame/toasts.svelte.ts';
-  import { messages, t } from '../../i18n/i18n.svelte.ts';
-  import { renderProblem } from '../../problem.ts';
-  import { whiteboardTemplates } from '../../data/whiteboardTemplates.svelte.ts';
-  import { shippedOf, workspaceIdOf, type Start } from '../starts.ts';
+  import { t } from '../../i18n/i18n.svelte.ts';
+  import { type Start } from '../starts.ts';
+  import { putStart } from './putStart.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import NewBoard from './NewBoard.svelte';
 
@@ -25,22 +20,7 @@
 
   async function use(choice: Start, name: string) {
     store.isBeginning = false;
-    const shipped = shippedOf(choice);
-    if (shipped) store.putTemplate(shipped);
-    const id = workspaceIdOf(choice);
-    if (id) {
-      try {
-        const read = await whiteboardTemplates.read(id);
-        const put = store.putOwnTemplate(read.elements as Element[], name);
-        // Its pictures and files are placed on this board, or its readers read none.
-        const failed = await placeCarried(put, (media) => whiteboards.placeMedia(store.board.id, media));
-        if (failed.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: String(failed.length) }), tone: 'warning' });
-      } catch (error) {
-        toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
-        return;
-      }
-    }
-    onbegin?.(choice, name);
+    if (await putStart(store, choice, name)) onbegin?.(choice, name);
   }
 
   function leaveEmpty() {
