@@ -103,17 +103,18 @@ func TestAnErasureLeavesADeskItsLogo(t *testing.T) {
 }
 
 // UC-CNV-08 check 3, a board's readers read its pictures: a file the person uploaded that a
-// whiteboard, a page or an inventory object shows is the workspace's content, so their erasure
-// leaves the file and the three placements naming it (data-catalog.md).
+// whiteboard, a page, an inventory object or a workspace template shows is the workspace's content,
+// so their erasure leaves the file and the four placements naming it (data-catalog.md).
 func TestAnErasureKeepsTheFilesABoardAPageAndAnObjectShow(t *testing.T) {
 	ctx := context.Background()
 	subject := seedSubject(ctx, t, "emil-"+freshID(t).String()+"@example.org")
 	admin := adminPool(ctx, t)
-	board, page, object := freshID(t), freshID(t), freshID(t)
+	board, page, object, template := freshID(t), freshID(t), freshID(t), freshID(t)
 	pictures := map[string]shared.ID{
-		"whiteboard_media": shownPicture(ctx, t, subject, "ATTACHMENT"),
-		"page_media":       shownPicture(ctx, t, subject, "ATTACHMENT"),
-		"cmdb_ci_media":    shownPicture(ctx, t, subject, "ATTACHMENT"),
+		"whiteboard_media":          shownPicture(ctx, t, subject, "ATTACHMENT"),
+		"page_media":                shownPicture(ctx, t, subject, "ATTACHMENT"),
+		"cmdb_ci_media":             shownPicture(ctx, t, subject, "ATTACHMENT"),
+		"whiteboard_template_media": shownPicture(ctx, t, subject, "ATTACHMENT"),
 	}
 	for _, statement := range []struct {
 		sql  string
@@ -134,6 +135,11 @@ func TestAnErasureKeepsTheFilesABoardAPageAndAnObjectShow(t *testing.T) {
 			[]any{subject.tenant.String(), page.String(), pictures["page_media"].String()}},
 		{`INSERT INTO cmdb_ci_media (tenant_id, ci_id, media_id) VALUES ($1, $2, $3)`,
 			[]any{subject.tenant.String(), object.String(), pictures["cmdb_ci_media"].String()}},
+		{`INSERT INTO whiteboard_template (id, tenant_id, name, scene, created_by, created_at, updated_by, updated_at)
+		  VALUES ($1, $2, 'Retro', '[{"id":"n1","kind":"STICKY"}]', $3, now(), $3, now())`,
+			[]any{template.String(), subject.tenant.String(), subject.account.String()}},
+		{`INSERT INTO whiteboard_template_media (tenant_id, template_id, media_id) VALUES ($1, $2, $3)`,
+			[]any{subject.tenant.String(), template.String(), pictures["whiteboard_template_media"].String()}},
 	} {
 		if _, err := admin.Exec(ctx, statement.sql, statement.args...); err != nil {
 			t.Fatalf("showing the pictures: %v", err)
