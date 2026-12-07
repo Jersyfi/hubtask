@@ -58,13 +58,13 @@
   const glyph = $derived(state.glyph);
 
   /**
-   * What the view's corner folds into this menu (scene board): on a tablet the zoom, the map and
+   * What the view's corner folds into this menu (scene board): on a tablet find, the zoom, the map and
    * *Help and shortcuts*, the corner keeping the frames and *Fit*; on a phone, which draws no
    * corner, find on the board, the zoom, *Fit* and the map. The palette has them already, as the board's commands.
    */
   const viewRows = $derived.by<MenuItem[]>(() => {
     if (!viewport.isBelowExpanded) return [];
-    const ids = viewport.isCompact ? ['view.find', 'view.zoom_in', 'view.zoom_out', 'view.zoom_reset', 'view.fit', 'view.map'] : ['view.zoom_in', 'view.zoom_out', 'view.zoom_reset', 'view.map'];
+    const ids = viewport.isCompact ? ['view.find', 'view.zoom_in', 'view.zoom_out', 'view.zoom_reset', 'view.fit', 'view.map'] : ['view.find', 'view.zoom_in', 'view.zoom_out', 'view.zoom_reset', 'view.map'];
     const rows: MenuItem[] = ids.map((id, i) => {
       const it = command(id);
       return { id, label: t(it.label), icon: it.icon, shortcut: it.aria ? { drawn: it.keys, aria: it.aria } : undefined, hasSeparatorBefore: i === 0 };

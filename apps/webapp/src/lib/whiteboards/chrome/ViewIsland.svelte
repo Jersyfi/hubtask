@@ -3,8 +3,8 @@
 <script lang="ts">
   // The corner at the foot's end (W-1): find on the board, the frames, the zoom with its menu, *Fit*, the small map
   // and *Help and shortcuts*. The map comes on request; pressed it moves the view there, focused
-  // the arrows move the view. On a tablet the corner keeps find, the frames and *Fit*, in the dock's row
-  // where the dock leaves room; the zoom, the map and *Help* are rows of the board's menu. A phone
+  // the arrows move the view. On a tablet the corner keeps the frames and *Fit*, in the dock's row
+  // where the dock leaves room; find, the zoom, the map and *Help* are rows of the board's menu. A phone
   // draws no corner: a pinch zooms, and the board's menu holds find, the zoom, *Fit* and the map (scene
   // board). The map, once asked for, stands here at every width.
   import { BarSeam, Button, CanvasIsland, Icon, IconButton, Menu, Tooltip, tokenLength, type MenuItem } from '@hubtask/design-system/components';
@@ -25,7 +25,8 @@
   /** A tablet: the corner keeps the frames and *Fit* (scene board). */
   const isTablet = $derived(!viewport.isCompact && viewport.isBelowExpanded);
   /**
-   * Whether the dock leaves the corner no room in its row, the air between them included: measured
+   * Whether the dock leaves the corner no room in its row, the air between them included - on a
+   * tablet, and on a narrow desktop where the corner with find meets the dock: measured
    * across only, which raising the corner does not change.
    */
   $effect(() => {
@@ -33,7 +34,7 @@
     const dock = store.parts.tools?.getBoundingClientRect();
     const island = store.parts.zoombar?.getBoundingClientRect();
     const air = tokenLength('--sp-100');
-    store.isCornerRaised = isTablet && !!dock && !!island && island.width > 0 && dock.left < island.right + air && island.left < dock.right + air;
+    store.isCornerRaised = !viewport.isCompact && !!dock && !!island && island.width > 0 && dock.left < island.right + air && island.left < dock.right + air;
   });
   /** On a phone the selection's bar takes the band above the dock while it stands; the corner gives way. */
   const givesWay = $derived(viewport.isCompact && store.isBarAsked && store.selected.length > 0);
@@ -79,9 +80,11 @@
   {/if}
   {#if !viewport.isCompact}
     <CanvasIsland corner="bottom-end" class="island zoombar" label={t('app.whiteboards.view_controls')} bind:element={store.parts.zoombar}>
-      <Tooltip text={t(find.label)} keys={find.keys}>
-        <IconButton size="sm" icon={find.icon} tone="subtle" aria-pressed={store.isFinding} aria-keyshortcuts={find.aria} label={t(find.label)} onclick={() => (store.isFinding ? store.closeFind() : find.run(store))} data-board-find-button />
-      </Tooltip>
+      {#if !isTablet}
+        <Tooltip text={t(find.label)} keys={find.keys}>
+          <IconButton size="sm" icon={find.icon} tone="subtle" aria-pressed={store.isFinding} aria-keyshortcuts={find.aria} label={t(find.label)} onclick={() => (store.isFinding ? store.closeFind() : find.run(store))} data-board-find-button />
+        </Tooltip>
+      {/if}
       <Tooltip text={t('app.whiteboards.frames')}>
         <IconButton size="sm" icon="frame" tone="subtle" aria-pressed={store.pane === 'frames'} label={t('app.whiteboards.frames')} data-board-sheet="frames" onclick={() => store.togglePane('frames')} />
       </Tooltip>

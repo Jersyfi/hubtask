@@ -307,7 +307,7 @@ export class BoardStore {
   filesOver = $state.raw<{ pictures: number; pdfs: number; files: number } | undefined>(undefined);
   isFileHintShown = $state(false);
   firstPages = $state<Record<string, FirstPage>>({});
-  /** On a tablet the view's corner stands above the dock's row where the dock leaves it no room beside it. */
+  /** On a tablet or a narrow desktop the view's corner stands above the dock's row where the dock leaves it no room beside it. */
   isCornerRaised = $state(false);
   /** The top islands and the session bar as drawn: the bar stands level with the islands where it fits (W-5). */
   islands = $state<{ title: HTMLElement | null; people: HTMLElement | null; titleWidth: number; peopleWidth: number; sessionWidth: number }>({
