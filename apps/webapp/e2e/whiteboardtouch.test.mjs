@@ -156,6 +156,37 @@ test('chromium: a long press on an object opens its menu; on the empty board it 
   assert.deepEqual(failures, []);
 });
 
+// The sheet a long press opens on a phone comes up under the finger: lifting it acts on nothing.
+for (const writable of [true, false]) {
+  test(`chromium 390 px: lifting the finger of a long press leaves the sheet it opened open, its rows not run, for a ${writable ? 'writer' : 'reader'} (UC-CNV-04 check 9)`, async (t) => {
+    const browser = await sharedChromium(t);
+    const PAGE_ID = '01a0e2e0-0000-7000-8000-00000000b0d1';
+    const card = { id: 'c1', kind: 'CARD', x: 0, y: 200, width: 260, height: 52, target: { kind: 'PAGE', id: PAGE_ID } };
+    const targets = [{ kind: 'PAGE', id: PAGE_ID, anchor: null, available: true, title: 'Team rituals', icon: null, hub_id: HUB.id }];
+    const { page, context, failures, canvas, touch, saved } = await open(browser, { width: 390, height: 844, writable, elements: [ELEMENTS[0], card], targets });
+    t.after(() => context.close());
+    const before = page.url();
+    const area = await canvas.locator('g.card[data-id="c1"]').boundingBox();
+    const [x, y] = [area.x + area.width * 0.4, area.y + area.height * 0.7];
+    await touch('touchStart', [[x, y]]);
+    const sheet = page.getByRole('dialog', { name: writable ? 'Card' : /Card|Team rituals/u });
+    await sheet.getByRole('menuitem', { name: /Open “Team rituals”/u }).waitFor({ timeout: 5_000 });
+    // The finger stands over the sheet it opened: a writer's long one over its rows, a reader's short one over its scrim.
+    if (writable) assert.ok(y > (await sheet.boundingBox()).y, 'the finger stands above the writer\'s sheet');
+    await touch('touchEnd', []);
+    // Two frames on, what the release would do has been done.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    assert.equal(await sheet.isVisible(), true, 'the release closed the sheet');
+    assert.equal(await page.getByRole('dialog').count(), 1, 'the release opened a dialog from a row');
+    assert.equal(page.url(), before, 'the release opened the card');
+    assert.deepEqual(saved, [], 'the release changed the board');
+    // The sheet still takes a tap of its own: its close.
+    await sheet.getByRole('button', { name: /Close/u }).tap();
+    await sheet.waitFor({ state: 'detached', timeout: 5_000 });
+    assert.deepEqual(failures, []);
+  });
+}
+
 test('chromium 390 px: a double tap on a page\'s card opens the page; taps near its small open mark choose the card (D-37, WCAG 2.5.8)', async (t) => {
   const browser = await sharedChromium(t);
   const PAGE_ID = '01a0e2e0-0000-7000-8000-00000000b0d1';

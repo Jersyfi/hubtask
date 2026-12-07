@@ -146,8 +146,34 @@
   function startTimers(event: PointerEvent) {
     stopTimers();
     holdTimer = setTimeout(() => { router = held(router); store.gesture = router.gesture; }, HOLD_MS);
-    longTimer = setTimeout(() => { stopTimers(); run(longPressed(router, world()), event); }, LONG_PRESS_MS);
+    longTimer = setTimeout(() => {
+      stopTimers();
+      const step = longPressed(router, world());
+      if (step.effects.some((effect) => effect.kind === 'menu')) swallowRelease();
+      run(step, event);
+    }, LONG_PRESS_MS);
   }
+
+  /**
+   * The menu a long press opens comes up under the finger - on a phone a sheet over the board - and
+   * the release's click would press what is there. That click is swallowed; the next press or key
+   * ends the swallowing, so a release that sends no click costs no later tap.
+   */
+  let stopSwallowing = () => {};
+  function swallowRelease() {
+    stopSwallowing();
+    const swallow = (event: MouseEvent) => { event.preventDefault(); event.stopImmediatePropagation(); };
+    const stop = () => {
+      window.removeEventListener('click', swallow, true);
+      window.removeEventListener('pointerdown', stop, true);
+      window.removeEventListener('keydown', stop, true);
+    };
+    window.addEventListener('click', swallow, true);
+    window.addEventListener('pointerdown', stop, true);
+    window.addEventListener('keydown', stop, true);
+    stopSwallowing = stop;
+  }
+  onDestroy(() => stopSwallowing());
 
   function run(step: Step<RouterState>, event: Event) {
     router = step.state;
