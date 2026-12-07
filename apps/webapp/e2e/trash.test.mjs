@@ -77,9 +77,10 @@ test('chromium: a deletion a legal hold keeps says so, and counts no days', asyn
   });
   const kept = row('01a0e2e0-0000-7000-8000-0000000009a2', 'Invoices from the builder', true);
   const free = row('01a0e2e0-0000-7000-8000-0000000009a3', 'Paint samples', false);
+  const page0 = { ...row('01a0e2e0-0000-7000-8000-0000000009c2', 'Site diary', true), kind: 'PAGE', subtype: null, collection_id: null, version: 1 };
   await context.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^.*\/api\/v1/, '');
-    if (path === '/trash') return route.fulfill({ json: { data: [kept, free], page: { next_cursor: null, has_more: false } } });
+    if (path === '/trash') return route.fulfill({ json: { data: [kept, free, page0], page: { next_cursor: null, has_more: false } } });
     return stub(route);
   });
   await context.addInitScript(() => {
@@ -90,9 +91,12 @@ test('chromium: a deletion a legal hold keeps says so, and counts no days', asyn
   await page.goto(`${served.origin}/trash`);
   await page.getByText(kept.title).first().waitFor({ timeout: 15_000 });
 
-  // One line each: the held deletion says it is kept, the other counts its fifty days.
+  // One line each: the held deletions say they are kept, the other counts its fifty days.
   await page.getByText('Kept by a legal hold.').first().waitFor({ timeout: 5_000 });
-  assert.equal(await page.getByText('Kept by a legal hold.').count(), 1, 'the hold is said on more than the held deletion');
+  assert.equal(await page.getByText('Kept by a legal hold.').count(), 2, 'the hold is said on more or fewer than the held deletions');
+  // A held page is not deleted when the trash is emptied or its retention runs out: not said so.
+  await page.getByRole('row', { name: /Site diary/u }).getByText('Kept by a legal hold.').waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByText(/is deleted permanently when the trash is emptied/u).count(), 0, 'a held page says when it is deleted');
   assert.equal(await page.getByText(/Days left/).count(), 1, 'a held deletion counts down to a day it will not go');
   assert.equal(await page.getByText('Days left before it is deleted permanently: 50.').count(), 1, 'the other deletion stopped counting');
 });

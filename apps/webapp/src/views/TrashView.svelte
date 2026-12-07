@@ -361,10 +361,10 @@
             {#if whoDeleted(row)}· {whoDeleted(row)}{/if}
           </span>
         {:else}
-          <!-- A row with no menu says here why it cannot be deleted permanently alone. -->
+          <!-- A row with no menu says here why it cannot be deleted permanently alone; a held one is not deleted then. -->
           <span class="detail">
             {window(row)}
-            {#if !isPurgeableAlone(row.kind)}{t(isContainer(row.kind) ? 'app.trash.purge_container' : 'app.trash.purge_document')}{/if}
+            {#if !isPurgeableAlone(row.kind) && !row.held}{t(isContainer(row.kind) ? 'app.trash.purge_container' : 'app.trash.purge_document')}{/if}
           </span>
         {/if}
       {/snippet}
