@@ -284,10 +284,10 @@
   async function make() {
     if (isBusy) return;
     isBusy = true;
-    // A board whose title was emptied is named as every empty board is (`specification-client.md` §12.1).
-    const title = titleDraft.trim() || (await emptyBoardName());
     makeFailure = undefined;
     try {
+      // A board whose title was emptied is named as every empty board is (`specification-client.md` §12.1).
+      const title = titleDraft.trim() || (await emptyBoardName());
       const name = imported ? undefined : shippedOf(start);
       const templateId = imported ? undefined : workspaceIdOf(start);
       const elements = imported?.elements ?? (name ? startElements(name, (key) => t(`app.whiteboards.word_${key}`), elementId) : undefined);
