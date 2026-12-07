@@ -224,6 +224,27 @@ Seen in J4's build and left for the coherence stage:
 - A web link's drawing carries no `data-id`, unlike the other objects, so a walk finds it only by
   its link's name.
 
+Seen in J4's screen review and left for the coherence stage:
+
+- On a phone a tap on a card shows no bar: *Open* is reached through *Properties* (an icon alone)
+  or the double tap, so D-37's "its bar offers *Open*" does not hold there.
+- The board's Tab stop comes before the title island in the Tab order.
+- A reader's canvas description names no keys, though Tab, Enter and Shift+F10 work for a reader.
+- Web links put by a paste are announced but show no visible message.
+- An open entry card's status lozenge stands where it would follow the tick box also where no box
+  is drawn (a reader's board, every picture), leaving a gap at its left (D-35).
+- Outside J4: Enter in the rename dialog's title field does not submit.
+- Outside J4: the person picker's popover runs past the window's foot and covers *Send*.
+- Outside J4: the unnamed person's avatar shows initials taken from the placeholder words.
+- Outside J4: the phone's start dialog has no "Leave empty".
+- Outside J4: a reader going from a board to /whiteboards lands on "nothing at this address
+  /administration/modules" - twice in the review, and once in the fix round's own look, with no
+  key pressed. The product tour's third step goes to that address (`producttour.ts`), and a reader
+  has nothing for its first two to point at; that the tour took her there is read from the code,
+  not traced.
+- Outside J4: pasted plain text with a markdown link's syntax stays literal in a note.
+- Outside J4: the card dialog lists boards of one name with nothing to tell them apart.
+
 ## 5. A family's checkpoint
 
 1. `make check`.

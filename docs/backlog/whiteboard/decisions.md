@@ -581,6 +581,16 @@ person this device cannot name, chosen into a new comment or a reply, is stored 
 chooses a person whose account read fails on the network and asserts in both sent bodies a link
 labelled `@` alone to `hubtask:person/<id>`.
 
+**Fixed after J4's screen review.** On `make dev` a mention stored as `@` alone read "Somebody in
+this workspace" to everyone, the mentioned person included: the pane and the home asked the
+accounts batch for the comments' authors only, so the reader's app never learned the name of a
+person who was only mentioned. Both now ask for the named people too, in the same batch
+(`peopleNamed` in `whiteboards.ts`); no endpoint and no request per mention is added. Tests:
+`whiteboards.test.ts`; `whiteboardcards`, "a person named only as @ in another's comment reads, in
+the pane, …" and `whiteboardwork`, "the home words a comment's mentions stored as @ alone …", each
+for an account read that answers (the name) and one that fails (the unnamed word); all four failed
+on the build before.
+
 ## D-10 Design-system components changed inside this concept
 
 **Decision.** The owner accepts the design-system changes this concept made, by kind: everything
@@ -3002,6 +3012,15 @@ page's and a board's glyph on a card's tile is drawn at the side it is given", b
 `svg.ts` before; `whiteboardexport`, "an SVG breaks a card's long word as the board does …" and "a
 ticked entry card keeps its tick in a writer's picture and has none in a reader's …".
 
+**Fixed after J4's screen review.** The review saw an open entry card's status lozenge in a picture
+start where it would follow the tick box, a gap at its left. Read against the board, the picture is
+right as it stands: `Card.svelte` draws the lozenge at x + 42 whether the box is drawn or not, so a
+reader's board, which draws no box, shows the same gap (seen on `make dev` in the review's own
+captures). The picture draws no empty box and puts the lozenge where the reader's board puts it;
+`geometry.test.ts`, "a page's, a board's and an entry's card are drawn …", already asserts both.
+Nothing was changed. Whether the lozenge moves left where no box stands is a change to the board's
+card, noted for Z1 (`build-plan.md`).
+
 ## D-36 A web address pasted alone becomes a sticky note
 
 **Decision.** A text that is only a web address, pasted onto the board, became a sticky note with
@@ -3169,6 +3188,10 @@ board; they now land on the card beside the mark - from straight below it round 
 asserted to choose the card (0 of 10 opened the page). §8.7's "As H built it" note names the
 finger's case.
 
+**Seen in J4's screen review.** The decision's premise that the chosen card's bar offers *Open*
+does not hold on a phone: at 390 px a tap on a card shows no bar. There *Open* is reached through
+*Properties*, an icon alone in the dock, or by the double tap. Left for Z1 (`build-plan.md`).
+
 ## D-38 A freshly opened board does not take keyboard shortcuts
 
 **Decision.** A board that opened did not have the keyboard focus, so its keys and a paste did
@@ -3273,6 +3296,22 @@ whose read is held while the palette opens leaves the focus in the palette (pass
 before too: it holds the exception, not the change). `whiteboardkeys` 19 of 19, `whiteboardwork`
 22 of 22, `shell` 8 of 8 and `pagewhiteboard` 6 of 6 passed after the change. A screen reader was
 not tried.
+
+**Fixed after J4's screen review.** Two things `make dev` showed. A board chosen in the command
+palette with Enter left the focus in the palette's field in 3 of 4 tries, so C typed a "c" there:
+the palette, opened by its key with nothing focused, has no opener to return the focus to, closes
+with the focus in its own field, and the board read that field as a text field in use. The palette
+now names its bar field (`palette.hold`), and the board takes the focus from it while the palette
+is closed (`palette.isIdle`); an open palette keeps it, as the walk "a board opened beneath the
+command palette …" holds. The other: the canvas drew the browser's own ring whenever it held the
+focus, and a mouse press on a board that held the focus from the keyboard kept the keyboard's ring,
+as the browser does not judge a held focus again. The canvas draws no ring on plain focus now, only
+on `:focus-visible`, and a press on the board while it holds a keyboard's ring focuses it anew as a
+pointer does (`focusVisible: false`). On a full page load, a board opened by its address, the
+browser itself guesses and draws the ring until the first press. Tests: `whiteboardkeys`, "a board
+chosen in the command palette takes the focus once the palette closes …" (failed 5 of 5 on the build
+before, passed 5 of 5 after) and "the board draws its focus ring for the keyboard only …" (failed on
+the build before at the opening by the mouse, and without the press's new focus at the last press).
 
 ## D-39 Tab leaves the last object chosen while the focus moves on
 
@@ -3403,6 +3442,18 @@ share, so they are tested without the store: `openacts.test.ts` holds each addre
 five in reading order, none for covered words, and that the open acts - the whole of a reader's
 menu - hold no act that changes the board. `openAddress` opens only an http or https address
 (`isOpenable`), since a web link's or a word's address comes from another person's live document.
+
+**Fixed after J4's screen review.** Two things. On a phone the menu a long press opens is a sheet
+that comes up under the finger, and lifting the finger clicked what stood there: a writer's row ran
+("Add to the selection" opened its dialog), a reader's sheet closed on its scrim. The writer's case
+is older than J4, which changed only the reader's menu in this path. The stage now swallows the
+click of the release that follows a long press which opened the menu, until the next press or key
+begins, so a release that sends no click costs no later tap. And a web link's drawn arrow was a link
+to any address; it is a link now only where `isOpenable` holds, otherwise the plain arrow, as the
+embed draws it. Tests: `whiteboardtouch`, "lifting the finger of a long press leaves the sheet it
+opened open …" for a writer and a reader at 390 × 844 with Chromium's touch events (both failed 3
+of 3 on the build before); `whiteboardkeys`, "a web link whose address is not http or https is
+drawn without a link to follow …" (failed on the build before).
 
 ## D-40 With production limits, screens fail to open on their first load
 
