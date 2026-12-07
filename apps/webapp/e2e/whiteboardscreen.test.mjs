@@ -4,7 +4,7 @@
 // The whiteboard screens as user-experience.md §7.2 draws them: the canvas full-bleed with its
 // tools floating over it, every side sheet closed until its control opens it, a sheet that lies
 // over the canvas without moving it or hiding the tools, the tools at the foot on a phone with no
-// sideways scroll, and an empty hub that starts a board from a template in one press.
+// sideways scroll, and an empty hub whose template card opens the new board's sheet with it chosen.
 //
 // Chromium only: what this asserts is the rendered layout.
 
@@ -16,7 +16,7 @@ import { join, dirname } from 'node:path';
 import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
-import { ACCOUNT, HUB, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, HUB, MANIFEST, signedIn, stub } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -51,6 +51,9 @@ async function open(browser, width, height, path, { boards = [], posted, live = 
       return route.fulfill({ status: 201, json: { ...BOARD, id: '01a0e2e0-0000-7000-8000-00000000b0d2' } });
     }
     if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: boards } });
+    // Whiteboards are on: where they are off, the hub offers none of their templates (UC-CNV-01 check 26).
+    if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     return stub(route);
   });
   await page.goto(`${served.origin}${path}`);
@@ -197,7 +200,7 @@ test('chromium: on a phone the name and star stand once, and the list, the histo
   assert.deepEqual(failures, []);
 });
 
-test('chromium: an empty hub starts a board from a template in one press, named and drawn from it, with no dialog between (UC-CNV-01 check 12)', async (t) => {
+test('chromium: an empty hub\'s template card opens the new board\'s sheet with it chosen; using it makes the board named and drawn from it (UC-CNV-01 check 12)', async (t) => {
   const browser = await sharedChromium(t);
   const posted = [];
   const { page, context, failures } = await open(browser, 1280, 860, `/hubs/${HUB.id}/whiteboards`, { posted });
@@ -210,8 +213,12 @@ test('chromium: an empty hub starts a board from a template in one press, named 
     'the three retrospectives are not cards of their own',
   );
   await start.locator('[data-board-start=RETRO_MAD_SAD_GLAD] button').click();
+  const sheet = page.getByRole('dialog', { name: 'What do you start with?' });
+  await sheet.waitFor({ timeout: 5_000 });
+  assert.ok(await sheet.getByRole('radio', { name: /^Mad, sad, glad/ }).isChecked(), 'the card pressed is not the one chosen');
+  assert.equal(posted.length, 0, 'a board was made before the sheet was answered');
+  await sheet.getByRole('button', { name: 'Use “Mad, sad, glad”' }).click();
   await page.waitForFunction(() => location.pathname.startsWith('/whiteboards/'), null, { timeout: 5_000 });
-  assert.equal(await page.getByRole('dialog', { name: 'New whiteboard' }).count(), 0, 'a dialog stood between the card and the board');
 
   assert.equal(posted.length, 1);
   assert.equal(posted[0].title, 'Mad, sad, glad');

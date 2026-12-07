@@ -734,19 +734,21 @@ test('chromium: a timer started from Moderate is one bar at the top centre, leve
   assert.deepEqual(failures, []);
 });
 
-test('chromium: a board just made opens with its templates as a sheet and the first-use keys; a card puts its template (UC-CNV-01 check 12)', async (t) => {
+test('chromium: a board just made opens with its templates as a sheet and the first-use keys; a card chosen and used puts its template (UC-CNV-01 check 12)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures, saved } = await open(browser, { elements: [], path: `/whiteboards/${BOARD_ID}?new=1` });
   t.after(() => context.close());
-  const sheet = page.locator('[data-board-begin]');
+  const sheet = page.getByRole('dialog', { name: 'What do you start with?' });
   await sheet.waitFor({ timeout: 20_000 });
   await whenLive(page);
-  assert.equal(await sheet.locator('[data-board-start]').count(), 8, 'the sheet does not offer the eight starts');
+  // Blank, then the first five shipped templates until all are asked for.
+  assert.equal(await sheet.getByRole('radio').count(), 6, 'the sheet does not offer blank and the first five templates');
   await page.locator('[data-board-first-use]').waitFor();
   assert.deepEqual(await page.locator('[data-board-first-use] kbd').allTextContents(), ['N', 'Double click', 'Space']);
-  await sheet.locator('[data-board-start=KANBAN] button').click();
+  await sheet.getByRole('radio', { name: /^Kanban sketch/ }).check();
+  assert.equal(await page.getByRole('application').locator('g.frame, g.object').count(), 0, 'choosing a card put its template');
+  await sheet.getByRole('button', { name: 'Use “Kanban sketch”' }).click();
   await sheet.waitFor({ state: 'detached', timeout: 5_000 });
-  await page.getByRole('application').locator('g.frame, g.object').first().waitFor({ timeout: 5_000 });
   await page.waitForFunction(() => document.querySelectorAll('[role=application] g.object, [role=application] g.frame').length >= 3);
   assert.ok(saved.length >= 0);
   assert.deepEqual(failures, []);

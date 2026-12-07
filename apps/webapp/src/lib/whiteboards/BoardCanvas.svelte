@@ -34,7 +34,7 @@
   import PresentBar from './chrome/PresentBar.svelte';
   import { SessionState } from './store/sessionstate.svelte.ts';
   import BoardList from './BoardList.svelte';
-  import { type BoardStart } from './BoardTemplates.svelte';
+  import type { Start } from './starts.ts';
   import Stage from './stage/Stage.svelte';
   import BoardDock from './chrome/BoardDock.svelte';
   import FileHint from './chrome/FileHint.svelte';
@@ -91,13 +91,15 @@
     boardMenu?: { items: readonly MenuItem[]; onselect: (id: string) => void };
     /** A board just made: an empty one opens with the templates as a sheet (scene wnew). */
     isNew?: boolean;
-    /** What the new board's sheet was answered with, a template or blank. */
-    onbegin?: (choice: BoardStart) => void;
+    /** A board just made for a file: it opens with the import asking for it. */
+    isImportAsked?: boolean;
+    /** What the new board's sheet was answered with, a template or blank, and the name it brings. */
+    onbegin?: (choice: Start, name: string) => void;
     /** A thread to open at once, from the home's comments to the reader (scene whome 4). */
     thread?: string;
   }
 
-  const { board, collections, onnavigate, heading, back, boardMenu, isNew = false, onbegin, thread }: Props = $props();
+  const { board, collections, onnavigate, heading, back, boardMenu, isNew = false, isImportAsked = false, onbegin, thread }: Props = $props();
 
   const store = new BoardStore(untrack(() => board), (path) => onnavigate(path), measurer);
   // One pane open at a time beside the canvas, closed until its control opens it; a thread asked for opens the comments.
@@ -149,6 +151,7 @@
   const listStart = $derived(Math.max(roomStart, islandsEnd));
   /** The new board's sheet (scene wnew): open on a board just made and still empty. */
   store.isBeginning = untrack(() => isNew) && store.writable && saved.length === 0;
+  store.isImporting = untrack(() => isImportAsked) && store.writable;
 
   // --- The live document ---------------------------------------------------------------------------
 

@@ -19,7 +19,7 @@ import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
 } from '@hubtask/sync-engine';
 import {
-  zoomAt, ends, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, SAVES_FIELD, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, FIT_MARGIN, fit, isKnownKind, nestedFrameZ,
+  CLIPBOARD_FORMAT, zoomAt, ends, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, SAVES_FIELD, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, FIT_MARGIN, fit, isKnownKind, nestedFrameZ,
   isSaver, newerSaver, normalTurn, owesSave, seedLeft, paste, tidyGrid, tidyTree, treeSides, turnOf, waitFor, template, withGroups,
   MAX_TEXT_RUNES, SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, runeCount, storedText, textOfDoc, wholeSize,
   CONNECTOR_REACH, CONNECTOR_REACH_COARSE, placeOfEnds,
@@ -2825,6 +2825,21 @@ export class BoardStore {
     const area = bounds(this.selected.map((id) => this.byId.get(id) ?? this.model.get(id)).filter((e): e is Element => !!e));
     if (area) this.view = fit(this.view, area);
     this.#focusBoard();
+  }
+
+  /**
+   * A workspace template's objects where things land under new ids, in its own words, and the
+   * view fitted to them (`specification.md` §7.1). Answers what was put, for its files to be placed.
+   */
+  putOwnTemplate(elements: readonly Element[], name: string): Element[] {
+    this.isTemplating = false;
+    if (this.isConnecting) return [];
+    const next = paste({ format: CLIPBOARD_FORMAT, version: 2, elements: [...elements] }, this.landing(), () => elementId());
+    if (!this.putAll(next, t('app.whiteboards.template_put', { name }), true)) return [];
+    const area = bounds(this.selected.map((id) => this.byId.get(id) ?? this.model.get(id)).filter((e): e is Element => !!e));
+    if (area) this.view = fit(this.view, area);
+    this.#focusBoard();
+    return next;
   }
 
   /** The web link the dialog was given, where it was asked for. */

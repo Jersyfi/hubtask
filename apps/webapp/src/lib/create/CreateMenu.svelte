@@ -31,7 +31,7 @@
   import { modulesHere } from '../data/modules.ts';
   import { pages } from '../data/pages.svelte.ts';
   import { people } from '../data/people.svelte.ts';
-  import { newBoardPath, whiteboards } from '../data/whiteboards.svelte.ts';
+  import { makeBoard } from '../whiteboards/make.ts';
   import { renderProblem } from '../problem.ts';
   import { viewport } from '../frame/viewport.svelte.ts';
   import { defaultName, messages, t } from '../i18n/i18n.svelte.ts';
@@ -142,9 +142,9 @@
   }
 
   async function atOnce(kind: CreateKind, hubId: string): Promise<string> {
+    if (kind === 'whiteboard') return makeBoard(hubId);
     const title = await defaultName('app.create.untitled', { kind });
     if (kind === 'page') return `/pages/${(await pages.create(hubId, { title })).id}`;
-    if (kind === 'whiteboard') return newBoardPath((await whiteboards.create(hubId, { title })).id);
     return `/dashboards/${(await goals.createDashboard({ hub_id: hubId, name: title })).id}`;
   }
 
@@ -174,6 +174,8 @@
       return;
     }
     if (kind === 'asset' && hub) return onnavigate(`/hubs/${hub.id}/inventory?new=1`);
+    // No hub to make it in: the whiteboards' home asks for one in the new board's sheet.
+    if (kind === 'whiteboard') return onnavigate('/whiteboards?new=1');
     create.wish(kind);
     if (kind === 'goal') return onnavigate(hub ? `/hubs/${hub.id}/goals` : '/goals');
     if (kind === 'time') return onnavigate('/time');

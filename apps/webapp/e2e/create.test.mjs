@@ -177,13 +177,14 @@ test('chromium: the place is preset from where one stands, a chip one changes, a
   assert.match(await createOf(page).locator('label.place').innerText(), /in Kitchen/u);
   await page.keyboard.press('Escape');
 
-  // Standing nowhere and having made nothing: no hub, so only what needs none.
+  // Standing nowhere and having made nothing: no hub, so what needs none, and a whiteboard, whose
+  // sheet asks for the hub (`specification-client.md` §12.1).
   const fresh = await as(browser);
   t.after(() => fresh.context.close());
   await land(fresh.page, '/profile');
   await fresh.page.keyboard.press('c');
   await lineOf(fresh.page).waitFor({ timeout: 5_000 });
-  assert.deepEqual(await kindsOf(fresh.page), ['entry', 'time']);
+  assert.deepEqual(await kindsOf(fresh.page), ['entry', 'whiteboard', 'time']);
   // Choosing House in the chip brings the hub's kinds.
   await createOf(fresh.page).getByRole('combobox', { name: 'Where it is made' }).selectOption(`h:${HUB.id}`);
   await createOf(fresh.page).locator('[data-kind="page"]').first().waitFor({ timeout: 5_000 });
@@ -201,7 +202,7 @@ test('chromium: a page, a whiteboard and a dashboard are made at once; the other
   // A kind's letter makes it while the menu is open (check 5), and it is made at once (check 4).
   for (const [letter, call, path, title] of [
     ['s', `POST /hubs/${HUB.id}/pages`, `/pages/${MADE}`, 'Untitled page'],
-    ['w', `POST /hubs/${HUB.id}/whiteboards`, `/whiteboards/${MADE}`, 'Untitled whiteboard'],
+    ['w', `POST /hubs/${HUB.id}/whiteboards`, `/whiteboards/${MADE}`, /^Whiteboard, \w+ \d+$/u],
     ['d', 'POST /dashboards', `/dashboards/${MADE}`, 'Untitled dashboard'],
   ]) {
     await land(page, `/collections/${COLLECTION.id}`);
@@ -210,7 +211,8 @@ test('chromium: a page, a whiteboard and a dashboard are made at once; the other
     await page.waitForURL((url) => url.pathname === path, { timeout: 5_000 });
     const made = writes.find((each) => each.call === call);
     assert.ok(made, `${letter}: ${call} was not sent`);
-    assert.equal(made.body.title ?? made.body.name, title);
+    if (title instanceof RegExp) assert.match(made.body.title, title);
+    else assert.equal(made.body.title ?? made.body.name, title);
   }
 
   // The others open their own place to be made in.

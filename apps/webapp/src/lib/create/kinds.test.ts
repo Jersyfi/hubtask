@@ -14,8 +14,13 @@ test('in a hub one writes and shapes, every kind whose module is on (C-1)', () =
 
 test('a kind one may not create here is absent, not grey (C-2, P-05)', () => {
   assert.deepEqual(kindsHere({ mayCapture: true, hubId: 'h', modulesOn: ['KNOWLEDGE'], mayWrite: false, mayShape: false }), ['entry']);
-  assert.deepEqual(kindsHere({ mayCapture: false, modulesOn: all, mayWrite: true, mayShape: true }), []);
-  assert.deepEqual(kindsHere({ mayCapture: true, modulesOn: ['WHITEBOARD'], mayWrite: true, mayShape: true }), ['entry']);
+  assert.deepEqual(kindsHere({ mayCapture: false, modulesOn: ['KNOWLEDGE', 'GOALS', 'ASSETS', 'TIME'], mayWrite: true, mayShape: true }), []);
+  assert.deepEqual(kindsHere({ mayCapture: true, hubId: 'h', modulesOn: ['WHITEBOARD'], mayWrite: false, mayShape: false }), ['entry']);
+});
+
+test('outside a hub a whiteboard is offered wherever the module is on; its sheet asks for the hub', () => {
+  assert.deepEqual(kindsHere({ mayCapture: true, modulesOn: ['WHITEBOARD'], mayWrite: true, mayShape: true }), ['entry', 'whiteboard']);
+  assert.deepEqual(kindsHere({ mayCapture: true, modulesOn: ['KNOWLEDGE'], mayWrite: true, mayShape: true }), ['entry']);
 });
 
 test('large kinds open at once, small ones in their dialog (C-3)', () => {

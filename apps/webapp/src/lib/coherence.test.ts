@@ -102,9 +102,11 @@ test('the date, person and labels pickers open from the ⋯ as the rail opens th
 });
 
 test('the board’s start is the ladder’s dialog, not a panel of its own (D-4)', () => {
-  const text = sources.find(({ path }) => path === 'lib/whiteboards/chrome/FirstUse.svelte')?.text ?? '';
+  // The new board's sheet (`specification-client.md` §12.1) is the start, drawn over a board just made.
+  const text = sources.find(({ path }) => path === 'lib/whiteboards/chrome/NewBoard.svelte')?.text ?? '';
   assert.doesNotMatch(text, /role="dialog"/u);
-  assert.match(text, /<Dialog size="l" isOpen=\{true\} title=\{t\('app\.whiteboards\.begin_title'\)\}/u);
+  assert.match(text, /<Dialog size="l" bind:isOpen title=\{t\('app\.whiteboards\.begin_title'\)\}/u);
+  assert.match(sources.find(({ path }) => path === 'lib/whiteboards/chrome/FirstUse.svelte')?.text ?? '', /<NewBoard /u);
 });
 
 test('a row’s and a card’s state chip follow its entry type’s own level, as the server answers it per type (L-5)', () => {

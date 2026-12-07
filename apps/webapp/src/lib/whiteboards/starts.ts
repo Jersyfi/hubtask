@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+// What a new board starts from (`specification-client.md` §12.1): nothing, one of the shipped
+// templates, or one of the workspace's own, offered in that order of groups (`specification.md` §7.1).
+
+import { TEMPLATES, type TemplateName } from '@hubtask/whiteboard';
+
+/** A card of the new board's sheet: blank, a shipped template, or a workspace's template by its id. */
+export type Start = 'BLANK' | TemplateName | `workspace:${string}`;
+
+/** The shipped cards the sheet draws before *Show all* (scene `empty`). */
+export const SHIPPED_SHOWN = 5;
+
+export const workspaceStart = (id: string): Start => `workspace:${id}`;
+
+/** The workspace template a start names, or none. */
+export const workspaceIdOf = (start: Start): string | undefined => (start.startsWith('workspace:') ? start.slice('workspace:'.length) : undefined);
+
+/** The shipped template a start names, or none. */
+export const shippedOf = (start: Start): TemplateName | undefined =>
+  (TEMPLATES as readonly string[]).includes(start) ? (start as TemplateName) : undefined;
+
+/** The shipped cards drawn: the first few until all are asked for, and always the one chosen. */
+export function shippedShown(chosen: Start, isAll: boolean): TemplateName[] {
+  if (isAll) return [...TEMPLATES];
+  const first = TEMPLATES.slice(0, SHIPPED_SHOWN);
+  const one = shippedOf(chosen);
+  return one && !first.includes(one) ? [...first, one] : first;
+}
+
+/** A start asked for by address (`?start=`), kept only where it names a card that exists. */
+export function startAsked(asked: string | undefined, workspaceIds: readonly string[]): Start | undefined {
+  if (!asked) return undefined;
+  if (asked === 'BLANK' || shippedOf(asked as Start)) return asked as Start;
+  const id = workspaceIdOf(asked as Start);
+  return id && workspaceIds.includes(id) ? (asked as Start) : undefined;
+}
+
+/** The day of an empty board's name ("28 November"), in the language the name is stored in. */
+export function boardDay(now: Date, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(now);
+}

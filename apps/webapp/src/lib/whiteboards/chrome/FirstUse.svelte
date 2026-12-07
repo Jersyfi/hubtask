@@ -2,21 +2,51 @@
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
   // An empty board's first minute: what to do, said in its middle where the eye is, and on a board
-  // just made the sheet of templates (scene wnew).
-  import { Button, Dialog, Kbd, ProductTile } from '@hubtask/design-system/components';
+  // just made the new board's sheet (`specification-client.md` §12.1, scene `empty`).
+  import { Button, Kbd, ProductTile } from '@hubtask/design-system/components';
+  import type { Element } from '@hubtask/whiteboard';
 
+  import { containers } from '../../data/containers.svelte.ts';
+  import { placeCarried } from '../../data/whiteboards.ts';
+  import { whiteboards } from '../../data/whiteboards.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
-  import { t } from '../../i18n/i18n.svelte.ts';
-  import BoardTemplates, { templateOf, type BoardStart } from '../BoardTemplates.svelte';
+  import { toast } from '../../frame/toasts.svelte.ts';
+  import { messages, t } from '../../i18n/i18n.svelte.ts';
+  import { renderProblem } from '../../problem.ts';
+  import { whiteboardTemplates } from '../../data/whiteboardTemplates.svelte.ts';
+  import { shippedOf, workspaceIdOf, type Start } from '../starts.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
+  import NewBoard from './NewBoard.svelte';
 
-  const { store, onbegin }: { store: BoardStore; onbegin?: (choice: BoardStart) => void } = $props();
+  const { store, onbegin }: { store: BoardStore; onbegin?: (choice: Start, name: string) => void } = $props();
 
-  function begin(choice: BoardStart) {
+  let chosen = $state<Start>('BLANK');
+  const hubs = $derived([{ id: store.board.hub_id, label: containers.find(store.board.hub_id)?.name ?? '' }]);
+
+  async function use(choice: Start, name: string) {
     store.isBeginning = false;
-    const name = templateOf(choice);
-    if (name) store.putTemplate(name);
-    onbegin?.(choice);
+    const shipped = shippedOf(choice);
+    if (shipped) store.putTemplate(shipped);
+    const id = workspaceIdOf(choice);
+    if (id) {
+      try {
+        const read = await whiteboardTemplates.read(id);
+        const put = store.putOwnTemplate(read.elements as Element[], name);
+        // Its pictures and files are placed on this board, or its readers read none.
+        const failed = await placeCarried(put, (media) => whiteboards.placeMedia(store.board.id, media));
+        if (failed.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: String(failed.length) }), tone: 'warning' });
+      } catch (error) {
+        toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
+        return;
+      }
+    }
+    onbegin?.(choice, name);
+  }
+
+  function leaveEmpty() {
+    if (!store.isBeginning) return;
+    store.isBeginning = false;
+    onbegin?.('BLANK', store.board.title);
   }
 </script>
 
@@ -42,17 +72,12 @@
   </div>
 {/if}
 {#if store.isBeginning}
-  <!-- The overlay ladder's own dialog: closing it without a choice leaves the board empty. -->
-  <Dialog size="l" isOpen={true} title={t('app.whiteboards.begin_title')} dismissLabel={t('app.whiteboards.begin_leave_empty')}
-    onClose={() => { if (store.isBeginning) begin('BLANK'); }}>
-    <div class="begin" data-board-begin>
-      <p class="quiet">{t('app.whiteboards.begin_body')}</p>
-      <BoardTemplates look="tiles" bind:chosen={store.templateStart} onpick={begin} />
-    </div>
-    {#snippet actions()}
-      <Button tone="secondary" onclick={() => begin('BLANK')}>{t('app.whiteboards.begin_leave_empty')}</Button>
-    {/snippet}
-  </Dialog>
+  <!-- Closing it without a choice leaves the board empty, its name ready to be typed over. -->
+  <NewBoard bind:chosen {hubs} hubId={store.board.hub_id} blankName={store.board.title}
+    onuse={(choice, _hub, name) => void use(choice, name)}
+    onempty={leaveEmpty}
+    onimport={() => { store.isBeginning = false; store.isImporting = true; }}
+    onclose={leaveEmpty} />
 {/if}
 
 <style>
@@ -75,5 +100,4 @@
   .blank-title { margin: 0; font-size: var(--fs-300); font-weight: var(--fw-semibold); color: var(--text-primary); }
   .blank.beginning { inset-block: calc(var(--sp-1600) + var(--sp-400)) auto; margin-block: 0; }
   .keys { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--sp-050); }
-  .begin { display: grid; gap: var(--sp-200); }
 </style>

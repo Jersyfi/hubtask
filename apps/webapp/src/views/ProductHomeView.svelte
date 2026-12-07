@@ -38,7 +38,9 @@
   import type { CiClassList, CmdbHealth, ConfigTemplate, ConfigurationItem, ConfigTemplateList, ItemAggregateResult, MySprintList, PageList, PlanSchedule, PortfolioList, PostList, ReleaseDetail, SprintDetail, ReleaseList, SprintList, UnreadPostList, WhiteboardList } from '@hubtask/sync-engine';
   import { distinctNames } from '../lib/assets/inventoryscenes.ts';
   import { PORTFOLIOS } from '../lib/data/goals.svelte.ts';
-  import BoardTemplates, { type BoardStart } from '../lib/whiteboards/BoardTemplates.svelte';
+  import BoardTemplates from '../lib/whiteboards/BoardTemplates.svelte';
+  import MakeBoard from '../lib/whiteboards/MakeBoard.svelte';
+  import { startAsked, type Start } from '../lib/whiteboards/starts.ts';
   import BoardsForYou from '../lib/whiteboards/BoardsForYou.svelte';
   import { makeBoard } from '../lib/whiteboards/make.ts';
   import { boardsOpened, boardsToContinue } from '../lib/whiteboards/opened.ts';
@@ -58,9 +60,12 @@
     module: string;
     /** The view of the home, where it has several: the pages' *My notes*. */
     tab?: string;
+    /** The whiteboards' home asked to make a board (`?new=1`, *Create* outside a hub), a card chosen (`?start=`). */
+    isMakeAsked?: boolean;
+    startAsked?: string;
     onnavigate: (path: string) => void;
   }
-  const { module, tab, onnavigate }: Props = $props();
+  const { module, tab, isMakeAsked = false, startAsked: asked, onnavigate }: Props = $props();
 
   const row = $derived(productOf(module));
   const name = $derived(row ? t(row.code) : '');
@@ -382,18 +387,27 @@
     }));
   });
 
-  /** A board is made at once in the hub holding most of them (scene wnew): blank with its templates as a sheet, or from a card. */
-  async function makeBoardIn(hubId: string, choice: BoardStart = 'BLANK'): Promise<void> {
+  /** A blank board is made at once in the hub holding most of them, and opens with its sheet (`specification-client.md` §12.1). */
+  async function makeBoardIn(hubId: string): Promise<void> {
     try {
-      onnavigate(await makeBoard(hubId, choice));
+      onnavigate(await makeBoard(hubId));
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
     }
   }
-  function startBoard(choice: BoardStart): void {
-    const hub = createPlaces[0];
-    if (hub) void makeBoardIn(hub.id, choice);
+  /** A template card opens the new board's sheet with it chosen; the sheet asks the hub where there are several. */
+  let isMaking = $state(false);
+  let making = $state<Start>('BLANK');
+  function startBoard(choice: Start): void {
+    making = choice;
+    isMaking = true;
   }
+  let wasAsked = false;
+  $effect(() => {
+    if (module !== 'WHITEBOARD' || !isMakeAsked || wasAsked || isReading) return;
+    wasAsked = true;
+    untrack(() => startBoard(startAsked(asked, []) ?? 'BLANK'));
+  });
   /** The open comments naming the reader on the boards listed, for the band (scene whome 1). */
   let boardComments = $state(0);
   const hubName = (id: string) => containers.find(id)?.name ?? '';
@@ -1017,6 +1031,10 @@
     {/if}
   {/if}
 </WorkPage>
+
+{#if isMaking}
+  <MakeBoard bind:isOpen={isMaking} bind:chosen={making} hubs={createPlaces} {onnavigate} />
+{/if}
 {/if}
 
 {#if isImportingPlan && importInto}

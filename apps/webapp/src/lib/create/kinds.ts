@@ -50,7 +50,8 @@ export function kindsHere(here: Here): CreateKind[] {
   return [
     ...(here.mayCapture ? ['entry' as const] : []),
     ...(inHub && on('KNOWLEDGE') ? ['page' as const] : []),
-    ...(inHub && on('WHITEBOARD') ? ['whiteboard' as const] : []),
+    // Outside a hub the new board's sheet asks for one (`specification-client.md` §12.1).
+    ...((inHub || here.hubId === undefined) && on('WHITEBOARD') ? ['whiteboard' as const] : []),
     ...(inHub && on('GOALS') ? ['goal' as const, 'dashboard' as const] : []),
     ...(inHub && on('ASSETS') ? ['asset' as const] : []),
     ...(on('TIME') && here.mayCapture ? ['time' as const] : []),

@@ -33,7 +33,9 @@
   import { renderProblem } from '../lib/problem.ts';
   import { elementId } from '@hubtask/whiteboard';
   import BoardTemplates, { STARTS, startElements, templateOf, type BoardStart } from '../lib/whiteboards/BoardTemplates.svelte';
+  import MakeBoard from '../lib/whiteboards/MakeBoard.svelte';
   import { makeBoard } from '../lib/whiteboards/make.ts';
+  import type { Start } from '../lib/whiteboards/starts.ts';
   import CreateDialog from '../lib/product/CreateDialog.svelte';
 
   interface Props {
@@ -190,17 +192,23 @@
       lastSuggested = name;
     });
   });
-  /** A board is made at once (scene wnew); the dialog stays for one under a page and for an import. */
-  async function makeAtOnce(choice: BoardStart = 'BLANK', go: (path: string) => void = onnavigate) {
+  /**
+   * A board is made at once and opens with its sheet; a template card opens the sheet with it
+   * chosen (`specification-client.md` §12.1). The dialog stays for a board under a page.
+   */
+  async function makeAtOnce(go: (path: string) => void = onnavigate, then?: 'import') {
     try {
-      go(await makeBoard(hubId, choice));
+      go(await makeBoard(hubId, 'BLANK', then ? { then } : {}));
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
     }
   }
+  let isSheetOpen = $state(false);
+  let sheetStart = $state<Start>('BLANK');
   function startMaking(choice: BoardStart = 'BLANK') {
-    if (!parentAsked && !isImportOpen) {
-      void makeAtOnce(choice);
+    if (!parentAsked) {
+      if (choice === 'BLANK') void makeAtOnce();
+      else { sheetStart = choice; isSheetOpen = true; }
       return;
     }
     start = choice;
@@ -219,8 +227,8 @@
     wasAsked = true;
     untrack(() => {
       const choice = STARTS.find((each) => each === startAsked) ?? 'BLANK';
-      if (!parentAsked) {
-        void makeAtOnce(choice, onreplace ?? onnavigate);
+      if (!parentAsked && choice === 'BLANK') {
+        void makeAtOnce(onreplace ?? onnavigate);
         return;
       }
       startMaking(choice);
@@ -246,7 +254,7 @@
           label: t('app.whiteboards.new'),
           icon: 'plus',
           onclick: () => startMaking(),
-          menu: { label: t('app.split_more', { action: t('app.whiteboards.new') }), items: [{ id: 'import', label: t('app.whiteboards.import_menu'), icon: 'cloud-upload' as const }], onselect: () => { isImportOpen = true; start = 'BLANK'; titleDraft = ''; isMaking = true; } },
+          menu: { label: t('app.split_more', { action: t('app.whiteboards.new') }), items: [{ id: 'import', label: t('app.whiteboards.import_menu'), icon: 'cloud-upload' as const }], onselect: () => { if (!parentAsked) { void makeAtOnce(onnavigate, 'import'); return; } isImportOpen = true; start = 'BLANK'; titleDraft = ''; isMaking = true; } },
         }
       : undefined,
   );
@@ -344,7 +352,7 @@
     <p class="refusal">{refusal}</p>
   {:else if isReading}
     <div aria-busy="true"><Skeleton lines={5} /></div>
-  {:else if rows.length === 0 && shownKind === 'whiteboards' && mayWrite}
+  {:else if rows.length === 0 && shownKind === 'whiteboards' && mayWrite && isOn('WHITEBOARD')}
     <!-- No board yet: one starts from a template in one press (user-experience.md §4, §5.5). -->
     <div class="start" data-boards-start>
       <EmptyState kind="unused" title={t('app.whiteboards.empty')} description={t('app.whiteboards.empty_hint')} icon="layout-template" />
@@ -362,6 +370,10 @@
     </DataTable>
   {/if}
 </ListPage>
+
+{#if isSheetOpen}
+  <MakeBoard bind:isOpen={isSheetOpen} bind:chosen={sheetStart} hubs={[{ id: hubId, label: hub?.name ?? '' }]} {onnavigate} />
+{/if}
 
 {#if isMaking}
   <CreateDialog

@@ -1026,6 +1026,10 @@ export function stub(route) {
   if (/\/api\/v1\/containers\/[^/]+\/modules$/.test(path) && request.method() === 'GET') {
     return route.fulfill({ json: { modules_on: MANIFEST.modules_on ?? [] } });
   }
+  // The workspace keeps no board templates of its own (UC-CNV-12) unless a walk stubs some.
+  if (path.endsWith('/api/v1/whiteboard-templates') && request.method() === 'GET') {
+    return route.fulfill({ json: { data: [], page: { next_cursor: null, has_more: false, total: 0 } } });
+  }
   // The stream, **accepted and empty**: the connection is what the mark in the bar reads,
   // so a walk that refused it would draw *Reconnecting…* on every screenshot of every
   // screen. It carries the server's own reconnect suggestion and no records; what a walk needs
