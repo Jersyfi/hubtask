@@ -301,6 +301,9 @@ export class BoardHistory {
   #alone = false;
   /** Whether the manager's own call threw in the last `#run`, not a listener as its change ended. */
   #threw = false;
+  /** Set while `#run`'s change is open: a step popped there has no redo yet, so listeners wait. */
+  #running = false;
+  #toTell = false;
   readonly #after: ((transaction: Y.Transaction, now: number) => void) | undefined;
 
   /**
@@ -311,7 +314,9 @@ export class BoardHistory {
     this.#manager = manager;
     this.#after = after;
     const tell = () => {
-      if (!this.#alone) this.#tell();
+      if (this.#alone) return;
+      if (this.#running) this.#toTell = true;
+      else this.#tell();
     };
     // `stack-item-updated`: an own change merged into the step being captured adds no step, and
     // can leave an older one with nothing to change.
@@ -327,8 +332,7 @@ export class BoardHistory {
    * object another replaced makes the manager throw once it has taken the step off (yjs 13.6,
    * `redoItem`): answered by whether an own copy was put back before, `undefined` for none. That
    * throw comes from the manager's call before it sets `currStackItem`; a listener's throw - a
-   * history listener's as the call returns, a board listener's as the change ends - is the
-   * caller's. The first leaves `currStackItem` set, and the manager pops no step while one is, so it
+   * board listener's as the change ends, a history listener's after it (`#run`) - is the caller's. The first leaves `currStackItem` set, and the manager pops no step while one is, so it
    * is cleared before the throw: the next Ctrl+Z undoes the next step.
    */
   #pop(now: number): boolean | undefined {
@@ -357,6 +361,8 @@ export class BoardHistory {
     const manager = this.#manager;
     let popped: StackItem | null = null;
     this.#threw = false;
+    this.#running = true;
+    this.#toTell = false;
     try {
       manager.doc.transact((transaction) => {
         try {
@@ -371,7 +377,9 @@ export class BoardHistory {
       }, manager);
     } finally {
       manager[kind] = false;
+      this.#running = false;
     }
+    if (this.#toTell) this.#tell();
     return popped;
   }
 

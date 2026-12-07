@@ -390,6 +390,31 @@ test('a step another person changed over is no longer held, and Ctrl+Z is not of
   assert.equal(anna.get('A')?.color_token, 'blue');
 });
 
+// The manager tells of a popped step inside the change `#run` opens, before the step's redo is on
+// the redo stack: a listener asked then would close another toast whose step is still held.
+test('Ctrl+Z of a restore tells the listeners once its redo stands, and a removal\'s step stays held', () => {
+  const board = new Board(new Y.Doc());
+  const history = board.history();
+  board.add(sticky('n1'));
+  board.add(sticky('X', 300));
+  history.stopCapturing();
+  const before = history.size;
+  board.remove(['n1']);
+  history.stopCapturing();
+  const removal = history.mark(before);
+  assert.ok(removal);
+  board.replace([sticky('n1'), sticky('X', 300)]);
+  history.stopCapturing();
+  const seen: boolean[] = [];
+  history.observe(() => seen.push(history.holds(removal)));
+
+  assert.equal(history.undo(), true);
+  assert.equal(board.get('n1'), undefined, 'the restore is taken back');
+  assert.equal(history.holds(removal), true);
+  assert.ok(seen.length > 0, 'told');
+  assert.deepEqual(seen.filter((held) => !held), [], 'never told while the removal looked gone');
+});
+
 // An own change merged into the step being captured adds no step: its listeners must still hear
 // that a message's step was left with nothing to change.
 test('an own change merged into a later step that leaves a step with nothing to change tells the listeners', () => {
