@@ -1503,6 +1503,48 @@ test('chromium: the undo of a restore leaves private mode on, and its redo after
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
+test('chromium: an undo of a covered note\'s removal after Reveal, by the message\'s Undo or by Ctrl+Z, says private mode is on to the writer, and the other sees the session bar (UC-CNV-05 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan' };
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }], {
+    saved: [...ELEMENTS, { ...secret, covered_by: OTHER.id }], drawing: drawingOf(ELEMENTS, [{ element: secret, by: OTHER.id }]),
+  });
+  t.after(() => close(people));
+  const [remover, maker] = people.map(({ page }) => page);
+  const started = 'Private mode is on: new notes are covered for others until someone reveals them.';
+  const covered = remover.getByRole('application').locator('g.object[data-id=c1] [data-board-covered]');
+  await covered.waitFor({ timeout: 10_000 });
+  const heard = await hearing(remover);
+  const others = await hearing(maker);
+  const removeAndReveal = async () => {
+    await chooseNote(remover, 'c1');
+    await remover.keyboard.press('Delete');
+    await covered.waitFor({ state: 'detached', timeout: 5_000 });
+    await sessionBar(remover).getByRole('button', { name: 'Reveal' }).click();
+    await sessionBar(maker).getByRole('button', { name: 'Reveal' }).waitFor({ state: 'detached', timeout: 5_000 });
+  };
+
+  // The message's Undo.
+  await removeAndReveal();
+  await remover.locator('.toast', { hasText: 'Taken off the whiteboard.' }).last().getByRole('button', { name: 'Undo' }).click();
+  await heard.waitFor(`Undone. ${started}`);
+  await covered.waitFor({ timeout: 5_000 });
+  await sessionBar(maker).getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 5_000 });
+
+  // Ctrl+Z.
+  await removeAndReveal();
+  await remover.getByRole('application').focus();
+  await remover.keyboard.press('ControlOrMeta+z');
+  await heard.waitFor(`Your last change is undone. ${started}`);
+  await covered.waitFor({ timeout: 5_000 });
+  await sessionBar(maker).getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 5_000 });
+
+  assert.equal(await remover.getByRole('application').getByText('Secret plan').count(), 0, 'the undo showed words never revealed');
+  assert.deepEqual((await others.said()).filter((said) => said.includes(started)), [], 'the other was told the writer\'s sentence');
+  assert.equal(await maker.locator('.toast', { hasText: started }).count(), 0, 'the other was shown the writer\'s sentence');
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
 test('chromium: at 390 the lasting warning of words offered back stands clear of the History sheet\'s rows and of the islands (D-28)', async (t) => {
   const browser = await sharedChromium(t);
   const older = ELEMENTS.filter((e) => e.id !== 's1');
