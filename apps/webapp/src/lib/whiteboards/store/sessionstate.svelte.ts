@@ -14,7 +14,7 @@ import { elementId, type Board, type Facilitation } from '@hubtask/whiteboard';
 import { announcer } from '../../announce.svelte.ts';
 import { actor } from '../../data/account.svelte.ts';
 import { voterKey } from '../../data/whiteboards.svelte.ts';
-import { toast } from '../../frame/toasts.svelte.ts';
+import { toast, type ToastHandle } from '../../frame/toasts.svelte.ts';
 import { t } from '../../i18n/i18n.svelte.ts';
 import { TimerSound, isSoundOn, keepSound, soundStorage } from './sound.ts';
 
@@ -24,11 +24,13 @@ const TICK = 250;
 const RESCHEDULE_EVERY = 60_000;
 
 /**
- * What the session reads of its board: whether the live document is in, and the saved scene's
- * private mode; and where it tells the others of a *Reveal*.
+ * What the session reads of its board: whether the live document is in, whether the server's
+ * hand-out of it has ended, and the saved scene's private mode; and where it tells the others of a
+ * *Reveal*.
  */
 export interface SessionBoard {
   isLive(): boolean;
+  isHandedOut(): boolean;
   isSavedPrivate(): boolean;
   revealed(): void;
 }
@@ -58,6 +60,8 @@ export class SessionState {
   readonly #minted = new Map<string, string>();
   #wasRunning = false;
   readonly #board: SessionBoard;
+  /** The message that a *Reveal* ended private mode: it closes once private mode is on again. */
+  #revealedMessage: ToastHandle | undefined;
 
   /** Made while a component starts: the timer's reading runs while it stands. */
   constructor(session: Facilitation, board: SessionBoard) {
@@ -102,14 +106,29 @@ export class SessionState {
     });
   }
 
-  /** Reads the vote and the timer again after the live document changed them. */
-  changed = (): void => {
+  /**
+   * Reads the vote and the timer again after the live document changed them (`isOwn`: on this
+   * device). Private mode switched on closes a standing "Revealed"; where it arrived from another
+   * device after the server's hand-out, by a switch, a restore, an undo or a redo, it is said as
+   * the switch says it to its maker (§10.2). The hand-out, which replays the board's log, is no news.
+   */
+  changed = (isOwn = true): void => {
+    const wasPrivate = this.privacy !== undefined;
     this.voting = this.session.voting;
     this.results = this.session.results();
     this.timer = this.session.timer;
     this.privacy = this.session.private;
     this.shown = this.session.shownTo(this.myKey());
+    if (wasPrivate || this.privacy === undefined) return;
+    this.#revealedMessage?.dismiss();
+    this.#revealedMessage = undefined;
+    if (!isOwn && this.#board.isHandedOut()) toast.show({ text: t('app.whiteboards.private_started') });
   };
+
+  /** Says that another person revealed (§10.2), as this person's own *Reveal* is said. */
+  othersRevealed(): void {
+    this.#revealedMessage = toast.show({ text: t('app.whiteboards.private_revealed') });
+  }
 
   /**
    * Private mode as the bar and the pane show it: the live document's; before it arrives, the saved
@@ -179,7 +198,7 @@ export class SessionState {
     }
     this.session.reveal(board);
     this.#board.revealed();
-    toast.show({ text: t('app.whiteboards.private_revealed') });
+    this.#revealedMessage = toast.show({ text: t('app.whiteboards.private_revealed') });
   }
 
   setSound(isOn: boolean): void {

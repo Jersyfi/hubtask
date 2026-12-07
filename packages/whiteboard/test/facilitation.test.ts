@@ -435,6 +435,34 @@ test('UC-CNV-05 check 6: private mode switched on by hand is nobody\'s step, and
   assert.deepEqual([session.private, theirs.private], [{ by: 'bo', since: 2 }, { by: 'bo', since: 2 }]);
 });
 
+test('UC-CNV-05 check 6: a session\'s change is told as this device\'s own where it made it, as arrived where another device did, an undo\'s included', () => {
+  const { a, b, sync } = apart();
+  const board = new Board(a);
+  const session = new Facilitation(a);
+  const history = board.history();
+  const told: boolean[] = [];
+  const stop = new Facilitation(b).observe((isOwn) => told.push(isOwn));
+  const toldHere: boolean[] = [];
+  const stopHere = session.observe((isOwn) => toldHere.push(isOwn));
+  session.startPrivate(board, 'ana', 1);
+  sync();
+  // An undo that brings a covered note back after Reveal switches private mode on: this device's own.
+  board.add({ id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'covered' }, 'ana', true);
+  history.stopCapturing();
+  board.remove(['n1']);
+  history.stopCapturing();
+  session.reveal(board);
+  toldHere.length = 0;
+  told.length = 0;
+  assert.equal(history.undo(), true);
+  sync();
+  stop();
+  stopHere();
+  assert.deepEqual(session.private?.by, 'ana', 'the undo did not switch private mode on');
+  assert.ok(toldHere.length > 0 && toldHere.every((isOwn) => isOwn), `the undo was told as arrived here: ${toldHere.join(', ')}`);
+  assert.ok(told.length > 0 && told.every((isOwn) => !isOwn), `the undo was told as made there: ${told.join(', ')}`);
+});
+
 test('UC-CNV-06: a restore undone while another writer switched private mode on and put a covered note leaves it covered, whichever device\'s value stands', () => {
   for (const clients of [[1, 2], [2, 1]] as const) {
     const { a, b, sync } = apart(clients);

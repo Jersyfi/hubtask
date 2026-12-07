@@ -291,8 +291,9 @@ export class Facilitation {
     }, REVEALED);
   }
 
-  observe(changed: () => void): () => void {
-    const handler = () => changed();
+  /** Tells `changed` of each change, and whether this device made it (`isOwn`) or it arrived. */
+  observe(changed: (isOwn: boolean) => void): () => void {
+    const handler = (_: unknown, transaction: Y.Transaction) => changed(transaction.local);
     this.#map.observe(handler);
     this.#votes.observe(handler);
     return () => {

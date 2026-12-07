@@ -120,6 +120,7 @@ export class LiveDocument {
   #held: Uint8Array[] = [];
   #answered = false;
   #handedEmpty = false;
+  #handedOut = false;
   /** Local changes made while no answered connection carried them, merged into one update. */
   #unsent: Uint8Array[] = [];
   #unsentCount = 0;
@@ -188,6 +189,14 @@ export class LiveDocument {
   /** Whether the server's state has arrived on the current connection. */
   get synced(): boolean {
     return this.#synced;
+  }
+
+  /**
+   * Whether the server's state vector, which ends its hand-out, has arrived on any connection. A
+   * reader is `synced` at the hand-out's first message; what changes after it here is news.
+   */
+  get isHandedOut(): boolean {
+    return this.#handedOut;
   }
 
   #page(): LiveDocumentOptions['page'] {
@@ -307,6 +316,7 @@ export class LiveDocument {
         const encoder = encoding.createEncoder();
         encoding.writeVarUint(encoder, MESSAGE_SYNC);
         const kind = syncProtocol.readSyncMessage(decoder, encoder, this.doc, this);
+        if (kind === syncProtocol.messageYjsSyncStep1) this.#handedOut = true;
         // A reply to the server's state vector is everything this side holds - a writer's only.
         if (kind === syncProtocol.messageYjsSyncStep1 && this.#options.writable && encoding.length(encoder) > 1) {
           this.#send(encoding.toUint8Array(encoder));
@@ -360,6 +370,7 @@ export class LiveDocument {
       vector = Y.encodeStateVectorFromUpdate(Y.mergeUpdates(this.#held));
     }
     this.#handedEmpty = Y.decodeStateVector(vector).size === 0;
+    this.#handedOut = true;
     this.#held = [];
     this.#answered = true;
     const encoder = encoding.createEncoder();

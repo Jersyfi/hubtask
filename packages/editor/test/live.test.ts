@@ -90,6 +90,31 @@ test('words typed offline join the page when the device is back (UC-DOC-02 check
   live.destroy();
 });
 
+test('the hand-out ends with the server\'s state vector, for a reader, who is synced at its first message, as for a writer', async (t) => {
+  const source = new Y.Doc();
+  source.getText('t').insert(0, 'handed out');
+  const update = Y.encodeStateAsUpdate(source);
+  const encoder = encoding.createEncoder();
+  encoding.writeVarUint(encoder, 0);
+  encoding.writeVarUint(encoder, 2);
+  encoding.writeVarUint8Array(encoder, update);
+  const handedOut = encoding.toUint8Array(encoder);
+  for (const writable of [false, true]) {
+    const socket = new FakeSocket();
+    const live = new LiveDocument(new Y.Doc(), { open: () => socket, writable });
+    t.after(() => live.destroy());
+    await flush();
+    socket.open();
+    socket.push(handedOut);
+    await flush();
+    assert.equal(live.synced, !writable);
+    assert.equal(live.isHandedOut, false, `a ${writable ? 'writer' : 'reader'}'s hand-out ended before the state vector`);
+    socket.push(serverStep1());
+    await flush();
+    assert.equal(live.isHandedOut, true, `a ${writable ? 'writer' : 'reader'}'s hand-out did not end with the state vector`);
+  }
+});
+
 test('a reader sends no update, and a writer answers the server\'s request for a snapshot', async () => {
   const socket = new FakeSocket();
   const doc = new Y.Doc();

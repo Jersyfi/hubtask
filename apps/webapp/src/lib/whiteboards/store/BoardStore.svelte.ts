@@ -244,7 +244,7 @@ export class BoardStore {
   editing = $state<string | undefined>(undefined);
   draft = $state('');
   /** Tells the others that this device brought a version back (D-28): the presence's `restored`. */
-  onRestored: ((at: string, startedPrivate: boolean) => void) | undefined;
+  onRestored: ((at: string) => void) | undefined;
   /** The object written in, as it was when its field opened: offered back with the field's words if it leaves the board (D-28). */
   #editedKept: Element | undefined;
   /**
@@ -1361,7 +1361,7 @@ export class BoardStore {
   /**
    * An undo's or a redo's sentence, and the switch's where it brought a cover back and so switched
    * private mode on (§10.2): one sentence, as the live region keeps the last of one tick. The others
-   * see the session bar's private mode, as after a switch by hand.
+   * are told by their session, as of a switch by hand (`SessionState.changed`).
    */
   #saidWith(code: string, wasPrivate: boolean): string {
     return [t(code), ...(!wasPrivate && this.isPrivate ? [t('app.whiteboards.private_started')] : [])].join(' ');
@@ -1831,7 +1831,7 @@ export class BoardStore {
         return;
       }
       if (restored === 'refused') return;
-      this.onRestored?.(version.created_at, startedPrivate);
+      this.onRestored?.(version.created_at);
       this.selected = [];
       // A version that names covers switches private mode on (§10.2): said as the switch says it.
       const said = [t('app.whiteboards.version_back', { when }), ...(startedPrivate ? [t('app.whiteboards.private_started')] : [])];

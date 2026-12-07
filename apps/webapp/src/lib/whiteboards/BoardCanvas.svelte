@@ -187,8 +187,8 @@
   // --- Who else is here (research §4.1: cursors, presence, follow) ---------------------------------
 
   // The act of the message that another person brought a version back: the history, opened.
-  const presence = new Presence(() => store.connection, doc.clientID, store, () => { if (store.pane !== 'history') void store.togglePane('history'); }, (at) => store.versionNamed(at));
-  store.onRestored = (at, startedPrivate) => presence.restored(at, startedPrivate);
+  const presence = new Presence(() => store.connection, doc.clientID, store, () => { if (store.pane !== 'history') void store.togglePane('history'); }, (at) => store.versionNamed(at), () => sessionState.othersRevealed());
+  store.onRestored = (at) => presence.restored(at);
   // An account that arrives after the live document is told then, its name with it.
   $effect(() => {
     const account = actor.account;
@@ -254,7 +254,7 @@
 
   // --- Voting and the timer (research §4.2) --------------------------------------------------------
 
-  const sessionState = new SessionState(session, { isLive: () => store.isLive, isSavedPrivate: () => store.isSavedPrivate, revealed: () => presence.revealed() });
+  const sessionState = new SessionState(session, { isLive: () => store.isLive, isHandedOut: () => store.connection?.isHandedOut ?? false, isSavedPrivate: () => store.isSavedPrivate, revealed: () => presence.revealed() });
 
   // --- Comments pinned to objects and places (UC-CNV-09) -----------------------------------------
 

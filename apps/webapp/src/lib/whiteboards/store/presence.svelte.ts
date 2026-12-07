@@ -65,17 +65,20 @@ export class Presence {
 
   readonly #onHistory: () => void;
   readonly #versionName: (at: string) => Promise<string | undefined>;
+  readonly #onRevealed: () => void;
 
   /**
    * `onHistory` opens the board's history, the act of the message that another person brought a
-   * version back; `versionName` reads that version's name from the board's history, where it has one.
+   * version back; `versionName` reads that version's name from the board's history, where it has one;
+   * `onRevealed` says that another person revealed (§10.2).
    */
-  constructor(live: () => LiveDocument | undefined, self: number, at: ViewHolder, onHistory: () => void = () => undefined, versionName: (at: string) => Promise<string | undefined> = () => Promise.resolve(undefined)) {
+  constructor(live: () => LiveDocument | undefined, self: number, at: ViewHolder, onHistory: () => void, versionName: (at: string) => Promise<string | undefined>, onRevealed: () => void) {
     this.#live = live;
     this.#self = self;
     this.#at = at;
     this.#onHistory = onHistory;
     this.#versionName = versionName;
+    this.#onRevealed = onRevealed;
   }
 
   /** The view of the person followed, while any of theirs is on the board. */
@@ -111,15 +114,15 @@ export class Presence {
     // *Bring everyone to me* moves every view, one's own other ones too (D-22).
     const caller = broughtTo(all, this.#seen, !!this.#presenting);
     if (caller) this.#bringTo(caller);
-    if (revealer(all, this.#revealsSeen)) toast.show({ text: t('app.whiteboards.private_revealed') });
+    if (revealer(all, this.#revealsSeen)) this.#onRevealed();
     const restoring = restorer(all, this.#restoresSeen);
     if (restoring?.restore && !Number.isNaN(Date.parse(restoring.restore.at))) {
       const { at } = restoring.restore;
       const name = firstName(restoring.name);
-      const started = restoring.restore.private ? [t('app.whiteboards.private_started')] : [];
       // The name is read from the history, not sent through awareness: a version's name is the board's content.
+      // Private mode a restore switched on is said by the session, as any switch made elsewhere (§10.2).
       void this.#versionName(at).then((version) => toast.show({
-        text: [version ? t('app.whiteboards.version_back_by_named', { name, version }) : t('app.whiteboards.version_back_by', { name, when: formatDateTime(at, messages.locale) }), ...started].join(' '),
+        text: version ? t('app.whiteboards.version_back_by_named', { name, version }) : t('app.whiteboards.version_back_by', { name, when: formatDateTime(at, messages.locale) }),
         action: { label: t('app.whiteboards.history'), run: this.#onHistory },
       }));
     }
@@ -161,13 +164,10 @@ export class Presence {
     this.#live()?.awareness.setLocalStateField('reveal', { seq: this.#reveals });
   }
 
-  /**
-   * Tells the others that this device brought the version of `at` back (D-28), and whether that
-   * switched private mode on (§10.2): each of them says it once.
-   */
-  restored(at: string, startedPrivate = false): void {
+  /** Tells the others that this device brought the version of `at` back (D-28): each of them says it once. */
+  restored(at: string): void {
     this.#restores += 1;
-    this.#live()?.awareness.setLocalStateField('restore', { seq: this.#restores, at, ...(startedPrivate ? { private: true } : {}) });
+    this.#live()?.awareness.setLocalStateField('restore', { seq: this.#restores, at });
   }
 
   /** Tells the others which frame this device presents, or that it presents no more. */

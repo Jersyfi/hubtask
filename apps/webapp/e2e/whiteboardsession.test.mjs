@@ -409,7 +409,7 @@ test('chromium: on a phone a chosen note\'s bar at the foot starts with Vote and
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: private mode covers what the others put until Reveal, and the pane says the words are not secret (UC-CNV-05 check 6)', async (t) => {
+test('chromium: private mode covers what the others put until Reveal, is said to the others as it starts, and the pane says the words are not secret (UC-CNV-05 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }, { account: READER, writable: false }]);
   t.after(() => close(people));
@@ -422,6 +422,10 @@ test('chromium: private mode covers what the others put until Reveal, and the pa
   // Every writer, the one who switched it on too, reads the same sentence: anyone of them reveals.
   for (const page of [moderator, participant]) await sessionBar(page).getByText('New notes are covered for others until someone reveals them.').waitFor({ timeout: 10_000 });
   await sessionBar(reader).getByText('New notes are covered until someone reveals them.').waitFor({ timeout: 10_000 });
+  // The others are told in a message; the one who switched it on by their act.
+  const started = 'Private mode is on: new notes are covered for others until someone reveals them.';
+  for (const page of [participant, reader]) await page.locator('.toast', { hasText: started }).waitFor({ timeout: 10_000 });
+  assert.equal(await moderator.locator('.toast', { hasText: started }).count(), 0, 'the one who switched it on is told by a message too');
   // The reader, who never opens the pane, reads the honest sentence behind the bar's info mark.
   await sessionBar(reader).getByRole('button', { name: 'What covering means' }).click();
   await reader.getByText('Covering is a courtesy of the screen, not a secret.').waitFor({ timeout: 5_000 });
@@ -609,7 +613,7 @@ function historyOf(steps) {
   return (n = steps.length) => [...updates.slice(0, n), Buffer.from([0, 0, ...varUint(vectors[n].length), ...vectors[n]])];
 }
 
-test('chromium: a board opened after a Reveal neither shows nor says it, to a writer and to a reader, while private mode is on again and once it is off; a Reveal seen live tells everyone once (UC-CNV-05 check 6)', async (t) => {
+test('chromium: a board opened after a Reveal neither shows nor says it, nor that private mode is on, to a writer and to a reader, while private mode is on again and once it is off; a Reveal seen live tells everyone once (UC-CNV-05 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan' };
   // Private mode on, a covered note, Reveal, private mode on again: the log replays each change.
@@ -629,10 +633,12 @@ test('chromium: a board opened after a Reveal neither shows nor says it, to a wr
   const [moderator, participant, reader] = people.map(({ page }) => page);
   const revealed = 'Revealed. Every note shows its words.';
   const covering = (page) => (page === reader ? 'New notes are covered until someone reveals them.' : 'New notes are covered for others until someone reveals them.');
-  /** Neither the toast nor a live region says a Reveal on this page. */
+  const started = 'Private mode is on: new notes are covered for others until someone reveals them.';
+  /** Neither the toast nor a live region says a Reveal on this page, nor the private mode it opened with. */
   const saysNoReveal = async (page) => {
     assert.equal(await page.locator('.toast', { hasText: revealed }).count(), 0, 'an opening shows the toast of a Reveal before it');
     assert.deepEqual((await page.evaluate(() => window.heard)).filter((text) => text.includes(revealed)), [], 'an opening says a Reveal before it');
+    assert.deepEqual((await page.evaluate(() => window.heard)).filter((text) => text.includes(started)), [], 'an opening says the private mode it found');
   };
 
   for (const page of [moderator, participant, reader]) {
@@ -1451,7 +1457,7 @@ test('chromium: a version brought back is told once to the others with History, 
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: a version brought back that names a covered note says to the restorer and to the others that private mode is on again (UC-CNV-06, UC-CNV-05 check 6)', async (t) => {
+test('chromium: a version brought back that names a covered note says to the restorer and to the others that private mode is on again, the others in a message of its own (UC-CNV-06, UC-CNV-05 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan', covered_by: OTHER.id };
   const version = (seq, elements, name = null) => ({ seq, title: 'Retro', author_id: ACCOUNT.id, name, element_count: elements.length, created_at: `2026-11-2${seq}T16:05:00Z`, elements });
@@ -1464,7 +1470,9 @@ test('chromium: a version brought back that names a covered note says to the res
   await restorer.getByRole('menuitem', { name: 'Bring back' }).click();
   await restorer.getByRole('dialog', { name: 'Bring this version back for everyone?' }).getByRole('button', { name: 'Bring it back' }).click();
   await restorer.locator('.toast', { hasText: 'is back on the whiteboard' }).filter({ hasText: started }).waitFor({ timeout: 10_000 });
-  await writer.locator('.toast', { hasText: 'brought back the version' }).filter({ hasText: started }).waitFor({ timeout: 10_000 });
+  await writer.locator('.toast', { hasText: 'brought back the version' }).waitFor({ timeout: 10_000 });
+  await writer.locator('.toast', { hasText: started }).waitFor({ timeout: 10_000 });
+  assert.equal(await writer.locator('.toast', { hasText: started }).count(), 1, 'the others are told twice that private mode is on');
   await sessionBar(writer).getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 5_000 });
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
@@ -1503,7 +1511,7 @@ test('chromium: the undo of a restore leaves private mode on, and its redo after
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: an undo of a covered note\'s removal after Reveal, by the message\'s Undo or by Ctrl+Z, says private mode is on to the writer, and the other sees the session bar (UC-CNV-05 check 6)', async (t) => {
+test('chromium: an undo of a covered note\'s removal after Reveal, by the message\'s Undo or by Ctrl+Z, says private mode is on to the writer and to the other, and closes the Reveal\'s message (UC-CNV-05 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan' };
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }], {
@@ -1512,6 +1520,7 @@ test('chromium: an undo of a covered note\'s removal after Reveal, by the messag
   t.after(() => close(people));
   const [remover, maker] = people.map(({ page }) => page);
   const started = 'Private mode is on: new notes are covered for others until someone reveals them.';
+  const revealed = 'Revealed. Every note shows its words.';
   const covered = remover.getByRole('application').locator('g.object[data-id=c1] [data-board-covered]');
   await covered.waitFor({ timeout: 10_000 });
   const heard = await hearing(remover);
@@ -1522,6 +1531,13 @@ test('chromium: an undo of a covered note\'s removal after Reveal, by the messag
     await covered.waitFor({ state: 'detached', timeout: 5_000 });
     await sessionBar(remover).getByRole('button', { name: 'Reveal' }).click();
     await sessionBar(maker).getByRole('button', { name: 'Reveal' }).waitFor({ state: 'detached', timeout: 5_000 });
+    for (const page of [remover, maker]) await page.locator('.toast', { hasText: revealed }).waitFor({ timeout: 5_000 });
+  };
+  /** Private mode on again: no page keeps the Reveal's message, and the other is told in one of its own. */
+  const toldAgain = async (times) => {
+    await sessionBar(maker).getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 5_000 });
+    for (const page of [remover, maker]) await page.locator('.toast', { hasText: revealed }).first().waitFor({ state: 'detached', timeout: 5_000 });
+    await maker.waitForFunction(([text, count]) => window.announced.filter((said) => said === text).length === count, [started, times], { timeout: 5_000 });
   };
 
   // The message's Undo.
@@ -1529,7 +1545,7 @@ test('chromium: an undo of a covered note\'s removal after Reveal, by the messag
   await remover.locator('.toast', { hasText: 'Taken off the whiteboard.' }).last().getByRole('button', { name: 'Undo' }).click();
   await heard.waitFor(`Undone. ${started}`);
   await covered.waitFor({ timeout: 5_000 });
-  await sessionBar(maker).getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 5_000 });
+  await toldAgain(1);
 
   // Ctrl+Z.
   await removeAndReveal();
@@ -1537,11 +1553,11 @@ test('chromium: an undo of a covered note\'s removal after Reveal, by the messag
   await remover.keyboard.press('ControlOrMeta+z');
   await heard.waitFor(`Your last change is undone. ${started}`);
   await covered.waitFor({ timeout: 5_000 });
-  await sessionBar(maker).getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 5_000 });
+  await toldAgain(2);
 
   assert.equal(await remover.getByRole('application').getByText('Secret plan').count(), 0, 'the undo showed words never revealed');
-  assert.deepEqual((await others.said()).filter((said) => said.includes(started)), [], 'the other was told the writer\'s sentence');
-  assert.equal(await maker.locator('.toast', { hasText: started }).count(), 0, 'the other was shown the writer\'s sentence');
+  assert.deepEqual((await others.said()).filter((said) => said.includes(started)), [started, started], 'the other was told something else, or the writer\'s sentence');
+  assert.equal(await remover.locator('.toast', { hasText: started }).count(), 0, 'the writer was told by a message too');
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 

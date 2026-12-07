@@ -21,11 +21,8 @@ export interface Peer {
   summon?: number;
   /** How often this person revealed every covered note (*Reveal*, §10.2). */
   reveal?: number;
-  /**
-   * How often this person brought a version back, the last one's time, and whether it switched
-   * private mode on (D-28, §10.2).
-   */
-  restore?: { seq: number; at: string; private?: true };
+  /** How often this person brought a version back, and the last one's time (D-28). */
+  restore?: { seq: number; at: string };
   /** The frame this person presents (§10.3), and their pointer's trail: x and y pairs, oldest first (§10.5). */
   presenting?: string;
   trail?: number[];
@@ -47,10 +44,10 @@ export function peersOf(states: Map<number, unknown>, self: number, someone: str
   const out: Peer[] = [];
   states.forEach((state, id) => {
     if (id === self || !state) return;
-    const s = state as { account?: unknown; name?: unknown; cursor?: Point; view?: PeerView; writes?: unknown; summon?: { seq?: unknown }; reveal?: { seq?: unknown }; restore?: { seq?: unknown; at?: unknown; private?: unknown }; presenting?: { frame?: unknown }; trail?: unknown };
+    const s = state as { account?: unknown; name?: unknown; cursor?: Point; view?: PeerView; writes?: unknown; summon?: { seq?: unknown }; reveal?: { seq?: unknown }; restore?: { seq?: unknown; at?: unknown }; presenting?: { frame?: unknown }; trail?: unknown };
     const summon = typeof s.summon?.seq === 'number' ? s.summon.seq : undefined;
     const reveal = typeof s.reveal?.seq === 'number' ? s.reveal.seq : undefined;
-    const restore = typeof s.restore?.seq === 'number' && typeof s.restore.at === 'string' && s.restore.at.length <= RESTORE_AT_LENGTH ? { seq: s.restore.seq, at: s.restore.at, ...(s.restore.private === true ? { private: true as const } : {}) } : undefined;
+    const restore = typeof s.restore?.seq === 'number' && typeof s.restore.at === 'string' && s.restore.at.length <= RESTORE_AT_LENGTH ? { seq: s.restore.seq, at: s.restore.at } : undefined;
     const presenting = typeof s.presenting?.frame === 'string' ? s.presenting.frame : undefined;
     // Another client's trail is read only as pairs of numbers within the bound: anything else draws nothing.
     const trail = Array.isArray(s.trail) && s.trail.length <= TRAIL_NUMBERS && s.trail.length % 2 === 0 && s.trail.every((n) => typeof n === 'number' && Number.isFinite(n)) ? (s.trail as number[]) : undefined;
