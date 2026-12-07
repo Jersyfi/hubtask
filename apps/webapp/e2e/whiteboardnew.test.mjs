@@ -66,6 +66,10 @@ async function as(browser, { path, locale = 'en', modulesOn = ON, own = [], widt
     // One board stands, so the home draws its rows rather than its first-visit page.
     if (at === `/hubs/${HUB.id}/whiteboards`) return route.fulfill({ json: { data: [{ ...board([], 'Retro'), id: OLD }], page: { next_cursor: null, has_more: false } } });
     if (at === `/whiteboards/${MADE}` && method === 'GET') return route.fulfill({ json: board([], title) });
+    if (at === `/whiteboards/${MADE}` && method === 'PATCH') {
+      title = request.postDataJSON().title ?? title;
+      return route.fulfill({ json: { ...board([], title), version: 2 } });
+    }
     if (at === `/whiteboards/${MADE}/comments`) return route.fulfill({ json: { data: [] } });
     return stub(route);
   });
@@ -101,6 +105,24 @@ test('chromium: Create in a hub makes a board named after the day; its sheet off
   await field.waitFor({ timeout: 5_000 });
   assert.equal(await field.inputValue(), `Whiteboard, ${day}`);
   assert.ok(await field.evaluate((input) => document.activeElement === input && input.selectionStart === 0 && input.selectionEnd === input.value.length), 'the name is not chosen, ready to be typed over');
+  await page.keyboard.press('Escape');
+  await field.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('role')), 'application', 'Escape in the name leaves the focus on the page, not the board');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: Enter in a new board\'s name keeps it and gives the board the focus (C §12.1)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await as(browser, { path: `/whiteboards/${MADE}?new=name` });
+  t.after(() => context.close());
+  const field = page.getByRole('textbox', { name: 'Title' });
+  await field.waitFor({ timeout: 20_000 });
+  const renamed = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(`/whiteboards/${MADE}`), { timeout: 5_000 });
+  await field.fill('Launch plan');
+  await page.keyboard.press('Enter');
+  assert.equal((await renamed).postDataJSON().title, 'Launch plan');
+  await field.waitFor({ state: 'detached', timeout: 5_000 });
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('role')), 'application', 'Enter in the name leaves the focus on the page, not the board');
   assert.deepEqual(failures, []);
 });
 

@@ -124,9 +124,14 @@
     field.focus();
     field.select();
   }
+  /** Once named, the board takes the focus as it does when it opens, not the page's body. */
+  function toBoard(field: HTMLElement) {
+    field.closest('[data-board]')?.querySelector<SVGSVGElement>('[role="application"]')?.focus({ preventScroll: true });
+  }
   function nameKey(event: KeyboardEvent) {
-    if (event.key === 'Enter') { event.preventDefault(); (event.currentTarget as HTMLInputElement).blur(); }
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); titleDraft = current?.title ?? ''; isNaming = false; }
+    const field = event.currentTarget as HTMLInputElement;
+    if (event.key === 'Enter') { event.preventDefault(); toBoard(field); }
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); titleDraft = current?.title ?? ''; toBoard(field); isNaming = false; }
   }
   function nameDone() {
     if (!isNaming) return;
