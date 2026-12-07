@@ -64,12 +64,11 @@
                 <span class="act" bind:this={presenterAct}><Button size="sm" tone="primary" onclick={() => followPresenter(person.key)}>{t('app.whiteboards.follow')}</Button></span>
               {:else if person === presenter}
                 <span class="act" bind:this={presenterAct}>
-                  <Button size="sm" tone="subtle" aria-pressed={true} onclick={() => presence.follow(person.key)}>{t('app.whiteboards.following_you')}</Button>
+                  <Button size="sm" tone="subtle" aria-pressed={true} onclick={() => presence.follow(person.key)}>{t('app.whiteboards.follow')}</Button>
                 </span>
               {:else}
-                <Button size="sm" tone="subtle" aria-pressed={presence.following === person.key} onclick={() => presence.follow(person.key)}>
-                  {t(presence.following === person.key ? 'app.whiteboards.following_you' : 'app.whiteboards.follow')}
-                </Button>
+                <!-- A toggle keeps its name; pressed says that this person is followed (WAI-ARIA APG, button). -->
+                <Button size="sm" tone="subtle" aria-pressed={presence.following === person.key} onclick={() => presence.follow(person.key)}>{t('app.whiteboards.follow')}</Button>
               {/if}
             {/if}
           </div>

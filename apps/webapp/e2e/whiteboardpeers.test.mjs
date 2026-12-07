@@ -117,7 +117,8 @@ test('chromium: a reader sees who is there, follows them, and stops when they mo
   const follow = page.getByRole('button', { name: 'Follow', exact: true });
   await page.locator('[data-board-people]').getByText('Here now · 2').waitFor();
   await follow.click();
-  await page.getByRole('button', { name: 'Following', exact: true }).waitFor();
+  // A toggle keeps its name: pressed, it is still Follow (N-19).
+  await page.getByRole('button', { name: 'Follow', exact: true, pressed: true }).waitFor();
   await page.locator('[data-board-following]').getByText('You follow Ada').waitFor();
   assert.notEqual(await page.locator('.stage').evaluate((stage) => getComputedStyle(stage).boxShadow), 'none', 'following draws no frame');
   await page.keyboard.press('Escape');
@@ -232,7 +233,7 @@ test('chromium: whoever presents stands first in the island, named as presenting
   await follow.click();
   await page.locator('[data-board-following]').getByText('You follow Ada').waitFor({ timeout: 5_000 });
   // Followed, the row's act is the pressed toggle of every row, never a pressed primary.
-  const following = rows.first().getByRole('button', { name: 'Following', exact: true });
+  const following = rows.first().getByRole('button', { name: 'Follow', exact: true, pressed: true });
   assert.deepEqual([await following.getAttribute('aria-pressed'), await following.getAttribute('data-tone')], ['true', 'subtle']);
   assert.equal(await following.evaluate((button) => button === document.activeElement), true, 'the focus left the presenter\'s row');
   await page.waitForFunction(() => {
