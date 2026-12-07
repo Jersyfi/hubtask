@@ -56,6 +56,7 @@
   import { people } from '../data/people.svelte.ts';
   import { privateHubs } from '../data/privatehubs.svelte.ts';
   import { search } from '../data/search.svelte.ts';
+  import { HANDLE, mint } from '../data/searchhandle.ts';
   import { searchAll } from '../data/everything.ts';
   import { askFind } from '../whiteboards/findhit.ts';
   import { content, parse, structural } from '../data/searchquery.ts';
@@ -458,9 +459,16 @@
 
   /** Hands the words over and goes to the search screen, optionally narrowed or with the filter open. */
   function goSearch(narrowing: string, options: { handOver: boolean; openEditor?: boolean }) {
-    if (options.handOver && words !== '') search.handOver(words);
+    const isHanded = options.handOver && words !== '';
+    if (isHanded) search.handOver(words);
+    // Also kept under a handle of this tab's own (`searchhandle.ts`): a navigation that loads a
+    // newer release in full (`release.ts`) loses what was handed over, and the address names the
+    // handle, never the words.
+    const handle = isHanded ? mint((bytes) => crypto.getRandomValues(bytes)) : undefined;
+    if (handle) search.remember(handle, words);
     const carried = new URLSearchParams({
       ...(narrowing === '' ? {} : { f: narrowing }),
+      ...(handle ? { [HANDLE]: handle } : {}),
       ...(options.openEditor ? { edit: '1' } : {}),
     }).toString();
     finish(() => onnavigate(carried === '' ? '/search' : `/search?${carried}`));

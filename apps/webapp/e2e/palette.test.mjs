@@ -68,9 +68,17 @@ async function arrowToFocused(page, name) {
 }
 
 /** A signed-in tab whose reader holds `role` on the workspace and nothing below it, reading `locale`. */
-async function as(browser, role, { locale = 'en' } = {}) {
+async function as(browser, role, { locale = 'en', build } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  await context.route('**/api/v1/**', async (route) => {
+  await context.route('**/api/v1/**', async (asked) => {
+    // Where a walk names a server build, every answer carries it (api-guidelines.md §8).
+    const route = build === undefined ? asked : new Proxy(asked, {
+      get(target, name) {
+        if (name === 'fulfill') return (options = {}) => target.fulfill({ ...options, headers: { ...(options.headers ?? {}), 'X-Hubtask-Build': build } });
+        const value = Reflect.get(target, name);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
     const url = new URL(route.request().url());
     const path = url.pathname.replace(/^.*\/api\/v1/, '');
     if (path === '/accounts/me') return route.fulfill({ json: { ...ACCOUNT, locale } });
@@ -175,6 +183,32 @@ test('chromium: 375 px — the hits end in Filter and Show all, the scopes in a 
 
   await all.tap();
   await page.waitForFunction(() => location.pathname === '/search', null, { timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
+// A tab whose server names a newer build loads it in full at the next navigation (`release.ts`):
+// the words the palette hands to the search screen must survive that load, and never in the address.
+test('chromium: Show all hands its words to the search screen across a full load, the address naming a handle only', async (t) => {
+  const browser = await sharedChromium(t);
+  const { context, page, failures } = await as(browser, 'OWNER', { build: '/assets/index-newer.js' });
+  t.after(() => context.close());
+  const documents = [];
+  context.on('request', (request) => { if (request.resourceType() === 'document') documents.push(new URL(request.url()).pathname); });
+  const words = ITEMS[2].title.slice(0, 6);
+  await onKitchen(page);
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type(words);
+  const all = listOf(page).getByRole('option', { name: /^Show all \d+ hits/u });
+  await all.waitFor({ timeout: 10_000 });
+  // After the full load, the search screen asks with the words handed over.
+  const searched = page.waitForRequest((request) => request.method() === 'POST' && /\/api\/v1\/search/u.test(request.url()) && (request.postData() ?? '').includes(words) && documents.length > 1, { timeout: 10_000 });
+  await all.click();
+  await page.waitForFunction(() => location.pathname === '/search', null, { timeout: 10_000 });
+  await searched;
+  assert.ok(documents.length > 1, `no full load happened: ${JSON.stringify(documents)}`);
+  const address = new URL(page.url());
+  assert.match(address.search, /^\?s=[0-9a-f]{8}$/u);
+  assert.ok(!decodeURIComponent(page.url()).includes(words), 'the words went into the address');
   assert.deepEqual(failures, []);
 });
 
