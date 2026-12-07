@@ -526,7 +526,10 @@
       label: t(createAct.code),
       icon: 'plus' as const,
       onclick: () => go(first.id),
-      menu: createPlaces.length > 1 ? { label: t('app.split_more', { action: t(createAct.code) }), items: createPlaces, onselect: go } : undefined,
+      // The places are named as a group: a list of bare names would not say what choosing one does.
+      menu: createPlaces.length > 1
+        ? { label: t('app.split_more', { action: t(createAct.code) }), items: createPlaces.map((place, i) => (i === 0 ? { ...place, groupHeading: t(createAct.level === 'COLLECTION' ? 'app.nav.collections' : 'app.nav.hubs') } : place)), onselect: go }
+        : undefined,
     };
   });
   /** The pages' home's *start with a template* (scene phome): a new page from it opens at once where the act leads. */
