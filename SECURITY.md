@@ -57,7 +57,7 @@ and the rule behind the table is
 
 | Line | Security fixes | Support ends |
 |---|---|---|
-| `0.9.x` (current) | yes, in the latest `0.9` patch | when `1.0.0` is released |
+| `0.11.x` (current) | yes, in the latest `0.11` patch | when the next minor is released |
 | older `0.x` | no | ended with the release of the next minor |
 | from `1.0.0` | the latest minor of the current major, and the previous major | for the previous major, 12 months after the next major is released |
 
