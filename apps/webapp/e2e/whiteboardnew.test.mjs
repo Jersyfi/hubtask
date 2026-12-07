@@ -244,6 +244,12 @@ test('chromium: a person who may write in no hub is told so by the sheet, which 
   await primary.click({ force: true });
   assert.equal(made.length, 0, 'a board was made without a hub to write in');
   assert.deepEqual(failures, []);
+  // The same with a writer's role: the hub is named and the board can be made, so the sentence
+  // above was the reader's role and not a hub the walk failed to give.
+  const writer = await as(browser, { path: '/whiteboards?new=1', role: 'MEMBER' });
+  t.after(() => writer.context.close());
+  await sheetOf(writer.page).getByText('In the hub House').waitFor({ timeout: 20_000 });
+  assert.equal(await sheetOf(writer.page).getByText('No hub where whiteboards are on lets you write.').count(), 0);
 });
 
 test('chromium: the address lets go of the ask once it is taken: Cancel and Create again asks again, and Back reopens no sheet (C §12.1)', async (t) => {
@@ -338,21 +344,26 @@ test('chromium: the home\'s Import… makes an empty board and asks for its file
 
 test('chromium: with the module off at the hub, neither Create, Contents nor the whiteboards\' home offers a whiteboard or its templates (UC-CNV-01 check 26)', async (t) => {
   const browser = await sharedChromium(t);
+  const hubModules = (page) => page.waitForResponse((response) => /\/containers\/[^/]+\/modules$/u.test(new URL(response.url()).pathname), { timeout: 20_000 });
+  const drawn = (page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const { page, context, failures } = await as(browser, { path: `/hubs/${HUB.id}/contents?kind=whiteboards`, hubModulesOn: OFF });
   t.after(() => context.close());
   await page.getByRole('heading', { name: 'All contents' }).first().waitFor({ timeout: 20_000 });
   await page.getByRole('banner').getByRole('button', { name: 'Create' }).click();
   await page.getByRole('group', { name: 'Create' }).locator('[data-kind="entry"]').first().waitFor({ timeout: 5_000 });
-  // The hub's own modules arrive after the workspace's, which have whiteboards on.
-  await page.getByRole('group', { name: 'Create' }).locator('[data-kind="whiteboard"]').first().waitFor({ state: 'detached', timeout: 5_000 }).catch(() => undefined);
+  // The hub's own modules arrive after the workspace's, which have whiteboards on: Create offers no
+  // whiteboard once they are drawn.
+  await page.getByRole('group', { name: 'Create' }).locator('[data-kind="whiteboard"]').first().waitFor({ state: 'detached', timeout: 10_000 });
   assert.equal(await page.getByRole('group', { name: 'Create' }).locator('[data-kind="whiteboard"]').count(), 0, 'Create offers a whiteboard');
   await page.keyboard.press('Escape');
   assert.equal(await page.getByRole('button', { name: 'New whiteboard' }).count(), 0, 'Contents offers a new whiteboard');
   assert.equal(await page.locator('[data-board-start]').count(), 0, 'Contents offers the templates');
   // The workspace has whiteboards on, its one hub not: the home has nowhere to make a board.
+  const answered = hubModules(page);
   await page.goto(`${served.origin}/whiteboards`);
   await page.getByRole('heading', { name: 'Whiteboards', level: 1 }).waitFor({ timeout: 20_000 });
-  await page.getByRole('tab').first().waitFor({ state: 'attached', timeout: 10_000 }).catch(() => undefined);
+  await answered;
+  await drawn(page);
   assert.equal(await page.getByRole('button', { name: /New whiteboard/u }).count(), 0, 'the home offers a new whiteboard');
   assert.equal(await page.locator('[data-board-start]').count(), 0, 'the home offers the templates');
   assert.deepEqual(failures, []);
