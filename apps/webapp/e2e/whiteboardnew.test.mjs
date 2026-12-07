@@ -94,6 +94,7 @@ test('chromium: Create in a hub makes a board named after the day; its sheet off
   assert.ok(await sheet.getByRole('radio', { name: /^Empty/ }).isChecked(), 'blank is not the card chosen first');
   assert.ok(await sheet.getByRole('button', { name: 'Import …' }).isVisible(), 'the sheet does not offer the import');
   assert.match(await sheet.innerText(), /In the hub House/u);
+  assert.equal(new URL(page.url()).search, '', 'the board keeps ?new=1 in its address');
   await sheet.getByRole('button', { name: 'Leave empty' }).click();
   await sheet.waitFor({ state: 'detached', timeout: 5_000 });
   const field = page.getByRole('textbox', { name: 'Title' });
@@ -162,6 +163,33 @@ test('chromium: Create outside a hub offers a whiteboard; its sheet names the hu
   assert.match(made[0].title, /^Whiteboard, /u);
   await page.getByRole('textbox', { name: 'Title' }).waitFor({ timeout: 5_000 });
   assert.equal(await sheetOf(page).count(), 0, 'a board made from an answered sheet asked again');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: the address lets go of the ask once it is taken: Cancel and Create again asks again, and Back reopens no sheet (C §12.1)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, made } = await as(browser, { path: '/profile' });
+  t.after(() => context.close());
+  const createBoard = async () => {
+    await page.getByRole('banner').getByRole('button', { name: 'Create' }).click();
+    await page.getByRole('group', { name: 'Create' }).locator('[data-kind="whiteboard"]').first().click();
+  };
+  await createBoard();
+  const sheet = sheetOf(page);
+  await sheet.getByText('In the hub House').waitFor({ timeout: 20_000 });
+  await page.waitForURL((url) => url.pathname === '/whiteboards' && url.search === '', { timeout: 5_000 });
+  await sheet.getByRole('button', { name: 'Cancel' }).last().click();
+  await sheet.waitFor({ state: 'detached', timeout: 5_000 });
+  await createBoard();
+  await sheet.getByText('In the hub House').waitFor({ timeout: 10_000 });
+  await sheet.getByRole('button', { name: 'Start empty' }).click();
+  await page.waitForURL((url) => url.pathname === `/whiteboards/${MADE}` && url.search === '', { timeout: 5_000 });
+  assert.equal(made.length, 1);
+  await page.getByRole('textbox', { name: 'Title' }).waitFor({ timeout: 5_000 });
+  await page.goBack();
+  await page.waitForURL((url) => url.pathname === '/whiteboards', { timeout: 5_000 });
+  await page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 10_000 });
+  assert.equal(await sheetOf(page).count(), 0, 'Back reopened the sheet');
   assert.deepEqual(failures, []);
 });
 

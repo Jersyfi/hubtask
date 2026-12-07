@@ -64,8 +64,10 @@
     isMakeAsked?: boolean;
     startAsked?: string;
     onnavigate: (path: string) => void;
+    /** Replaces the address without a step back. */
+    onreplace?: (path: string) => void;
   }
-  const { module, tab, isMakeAsked = false, startAsked: asked, onnavigate }: Props = $props();
+  const { module, tab, isMakeAsked = false, startAsked: asked, onnavigate, onreplace }: Props = $props();
 
   const row = $derived(productOf(module));
   const name = $derived(row ? t(row.code) : '');
@@ -402,11 +404,20 @@
     making = choice;
     isMaking = true;
   }
+  // The ask is taken once and the address lets go of it, so that the next *Create* asks again and
+  // Back does not reopen the sheet.
   let wasAsked = false;
   $effect(() => {
-    if (module !== 'WHITEBOARD' || !isMakeAsked || wasAsked || isReading) return;
+    if (!isMakeAsked) {
+      wasAsked = false;
+      return;
+    }
+    if (module !== 'WHITEBOARD' || wasAsked || isReading) return;
     wasAsked = true;
-    untrack(() => startBoard(startAsked(asked, []) ?? 'BLANK'));
+    untrack(() => {
+      startBoard(startAsked(asked, []) ?? 'BLANK');
+      onreplace?.(`/whiteboards${tab ? `?tab=${encodeURIComponent(tab)}` : ''}`);
+    });
   });
   /** The open comments naming the reader on the boards listed, for the band (scene whome 1). */
   let boardComments = $state(0);

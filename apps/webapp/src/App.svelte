@@ -619,7 +619,7 @@
       <LazyView load={views.AgentView} props={{ id: route.params.id ?? '', base: '/agents', onnavigate: (path: string) => router.navigate(path) }} />
     {/key}
   {:else if route.name && PRODUCT_HOMES[route.name]}
-    <LazyView load={views.ProductHomeView} props={{ module: PRODUCT_HOMES[route.name], tab: route.query['tab'], isMakeAsked: route.query['new'] === '1', startAsked: route.query['start'], onnavigate: (path: string) => router.navigate(path) }} />
+    <LazyView load={views.ProductHomeView} props={{ module: PRODUCT_HOMES[route.name], tab: route.query['tab'], isMakeAsked: route.query['new'] === '1', startAsked: route.query['start'], onnavigate: (path: string) => router.navigate(path), onreplace: (path: string) => router.replace(path) }} />
   {:else if route.name === 'portal'}
     {#key route.path}
       <LazyView load={views.PortalView} props={{ collectionId: route.params.id ?? '', onnavigate: (path: string) => router.navigate(path) }} />
@@ -680,6 +680,7 @@
           isImportAsked: route.query['new'] === 'import',
           thread: route.query['comment'],
           onnavigate: (path: string) => router.navigate(path),
+          onreplace: (path: string) => router.replace(path),
         }}
       />
     {/key}

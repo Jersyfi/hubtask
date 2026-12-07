@@ -40,9 +40,17 @@
     /** A thread to open at once (`?comment=`), from the home's comments to the reader. */
     thread?: string;
     onnavigate: (path: string) => void;
+    /** Replaces the address without a step back: the ask of `?new=` is let go once taken. */
+    onreplace?: (path: string) => void;
   }
 
-  const { boardId, isNew = false, isAskedNaming = false, isImportAsked = false, thread, onnavigate }: Props = $props();
+  const { boardId, isNew = false, isAskedNaming = false, isImportAsked = false, thread, onnavigate, onreplace }: Props = $props();
+
+  // The ask is taken once: the address lets go of it, so that a reload or Back does not ask again.
+  const newAsked = untrack(() => isNew);
+  const importAsked = untrack(() => isImportAsked);
+  const namingWanted = untrack(() => isAskedNaming);
+  if (untrack(() => isNew || isAskedNaming || isImportAsked)) untrack(() => onreplace?.(`/whiteboards/${boardId}`));
 
   const opened = untrack(() => resource<WhiteboardRead>(boardPath(boardId)));
   const current = $derived(opened.state.status === 'ready' ? opened.state.data : undefined);
@@ -108,7 +116,7 @@
     if (viewport.isCompact) renaming = true;
     else isNaming = true;
   }
-  let namingAsked = untrack(() => isAskedNaming);
+  let namingAsked = namingWanted;
   $effect(() => {
     if (namingAsked && current) untrack(() => { namingAsked = false; startNaming(); });
   });
@@ -155,7 +163,7 @@
   </div>
 {:else}
   {#key current.id}
-    <BoardCanvas board={current} {collections} {onnavigate} {boardMenu} {isNew} {isImportAsked} {thread} onbegin={(choice, name) => void begun(choice, name)} back={hub ? boardsOf(hub.id) : '/whiteboards'}>
+    <BoardCanvas board={current} {collections} {onnavigate} {boardMenu} isNew={newAsked} isImportAsked={importAsked} {thread} onbegin={(choice, name) => void begun(choice, name)} back={hub ? boardsOf(hub.id) : '/whiteboards'}>
       {#snippet heading()}
         {#if viewport.isCompact}
           <!-- The bar draws the name and the star on a phone; the heading is read, not drawn twice. -->
