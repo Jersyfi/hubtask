@@ -60,7 +60,7 @@
   import { dragLeave, dragOver, dropped } from './media/drop.ts';
   import ViewIsland from './chrome/ViewIsland.svelte';
   import FindBar from './chrome/FindBar.svelte';
-  import { takeFind } from './findasked.ts';
+  import { findDone, takeFind } from './findasked.ts';
   import LockTips from './chrome/LockTips.svelte';
   import SelectionBar from './chrome/SelectionBar.svelte';
   import BoardPane from './chrome/panes/BoardPane.svelte';
@@ -115,6 +115,9 @@
     store.isFinding = true;
     store.findWords = askedFind;
   }
+  $effect(() => {
+    if (askedFind && store.isOpened) untrack(findDone);
+  });
   const { doc, session } = store;
   // The palette lists the board's commands that apply now and, with something chosen, the
   // selection's acts (§11.4); *Insert* and the board's menu add theirs where they are drawn.

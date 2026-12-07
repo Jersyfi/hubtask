@@ -2408,7 +2408,7 @@ for whoever may shape the workspace.
   (`CANVAS:256-259`); it opens any object, fitted and chosen.
 
 **As stage I built it** (`build-plan.md` §10): the hit's link is the board's; a click hands the
-first word the passage marks to the board, in memory, and the board opens find on the board with
+first word the passage marks to the board in the tab's `sessionStorage`, and the board opens find on the board with
 it, showing and ringing the first object that holds it. An address naming any object opens the
 board on it, fitted and chosen.
 
