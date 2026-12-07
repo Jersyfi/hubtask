@@ -4,7 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { GRID, PLACE_GAP, boardRoom, clearOf, landAside, landingPoint, placed } from './placing.ts';
+import type { Element } from '@hubtask/whiteboard';
+
+import { GRID, PLACE_GAP, boardRoom, clearOf, landAside, landingPoint, placed, steppedAside } from './placing.ts';
 
 const HOW = { shape: 'ELLIPSE' as const, isGridOn: false, frameName: 'Frame 1' };
 
@@ -89,4 +91,24 @@ test('a thing put by an act that finds no free place in the room lands beside it
   // A free place in the room: it lands there, and the view stays.
   const free = landAside(placing, [], view, room);
   assert.deepEqual([free.dx, free.dy, free.view], [0, 0, undefined]);
+});
+
+test('a PDF\'s pages put from their placeholder\'s place step aside from an object already there as one row (§8.1, G-07)', () => {
+  const view = { x: 0, y: 0, zoom: 1, width: 1600, height: 900 };
+  const picture = { left: 300, top: 0, right: 500, bottom: 200 };
+  // The placeholder was laid free of the picture, but the row of two pages is wider than it.
+  const row = [
+    { id: 'f1', kind: 'FRAME', x: 0, y: 0, width: 248, height: 330, text: 'Page 1' },
+    { id: 'f2', kind: 'FRAME', x: 288, y: 0, width: 248, height: 330, text: 'Page 2' },
+    { id: 'p1', kind: 'IMAGE', x: 24, y: 24, width: 200, height: 282 },
+    { id: 'p2', kind: 'IMAGE', x: 312, y: 24, width: 200, height: 282 },
+  ] as const satisfies readonly Element[];
+  const { elements } = steppedAside(row.map((e) => ({ ...e })), [picture], view);
+  const moved = elements.map((e) => ({ left: e.x, top: e.y, right: e.x + e.width, bottom: e.y + e.height }));
+  assert.ok(moved.every((b) => b.right <= picture.left || b.left >= picture.right || b.bottom <= picture.top || b.top >= picture.bottom), `a page stands on the picture: ${JSON.stringify(moved)}`);
+  // One row still: every object moved by the same step.
+  const steps = new Set(elements.map((e, i) => `${e.x - (row[i]?.x ?? 0)},${e.y - (row[i]?.y ?? 0)}`));
+  assert.equal(steps.size, 1);
+  // Nothing in the way: nothing moves.
+  assert.deepEqual(steppedAside(row.map((e) => ({ ...e })), [], view).elements.map((e) => [e.x, e.y]), row.map((e) => [e.x, e.y]));
 });

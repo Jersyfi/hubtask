@@ -3,7 +3,7 @@
 
 /** What the board store's commands build before they write it: pure, so a test reads it without a screen. */
 
-import { DEFAULT_SIZE, elementId, snap, type Box, type Element, type ElementKind, type Point, type Shape, type Viewport } from '@hubtask/whiteboard';
+import { DEFAULT_SIZE, bounds, elementId, snap, type Box, type Element, type ElementKind, type Point, type Shape, type Viewport } from '@hubtask/whiteboard';
 
 import { panToShow } from '../media/place.ts';
 
@@ -110,4 +110,15 @@ export function landAside(placing: Box, others: readonly Box[], view: Viewport, 
   const { dx, dy } = clearOf(placing, others, boardRoom(view, room));
   const moved = { left: placing.left + dx, top: placing.top + dy, right: placing.right + dx, bottom: placing.bottom + dy };
   return { dx, dy, view: panToShow(moved, view, room ?? { left: 0, top: 0, right: view.width, bottom: view.height }) };
+}
+
+/**
+ * An act's objects moved as one where they would stand on others (§8.1): a PDF's pages are put from
+ * their placeholder's place as a row wider than the placeholder that was laid aside.
+ */
+export function steppedAside(elements: readonly Element[], others: readonly Box[], view: Viewport, room?: Box): { elements: Element[]; view: Viewport | undefined } {
+  const area = bounds(elements);
+  if (!area) return { elements: [...elements], view: undefined };
+  const { dx, dy, view: shown } = landAside(area, others, view, room);
+  return { elements: dx === 0 && dy === 0 ? [...elements] : elements.map((e) => ({ ...e, x: e.x + dx, y: e.y + dy })), view: shown };
 }

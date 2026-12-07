@@ -71,7 +71,7 @@ import type { Start } from '../starts.ts';
 import { scaledPoints, sizedByKey } from '../tools/select.ts';
 import { withEnd } from '../tools/ends.ts';
 import type { Gesture, Tool } from '../tools/types.ts';
-import { landAside, landingPoint, placed } from './placing.ts';
+import { landAside, landingPoint, placed, steppedAside } from './placing.ts';
 import { beforeLive, coveredFor, coveredForOthers, savedCovers, type Covers } from './cover.ts';
 import { fitShown, revealed } from './reveal.ts';
 import { findOnBoard, type FindHit } from '../find.ts';
@@ -529,8 +529,10 @@ export class BoardStore {
       if (account) untrack(() => this.#claim(account));
     });
     this.uploads = new Uploads({
-      // Where its placeholders stood: the act stepped aside as it was laid out (§8.1).
-      put: (elements, said) => {
+      // Where its placeholders stood: the act stepped aside as it was laid out (§8.1); a PDF's row of
+      // pages, wider than its placeholder, steps aside again from what it would stand on.
+      put: (laid, said) => {
+        const { elements } = steppedAside(laid, this.#othersOf(false), this.view, this.room());
         const area = bounds(elements);
         if (this.putAll(elements, said) && area) {
           const view = viewAfterPut(area, this.view, this.room());
@@ -1025,10 +1027,14 @@ export class BoardStore {
    * the view that shows it where the room had no free place (§8.1).
    */
   #aside(placing: Box, isFrame: boolean): { dx: number; dy: number; view: Viewport | undefined } {
+    return landAside(placing, this.#othersOf(isFrame), this.view, this.room());
+  }
+
+  /** What an act steps aside from: the board's objects - frames too where it puts one - and the placeholders of uploads under way. */
+  #othersOf(isFrame: boolean): Box[] {
     const least = placeholderLeast();
     const placeholders = this.uploads.placeholders.map((each) => standing(each, least, this.view.zoom));
-    const others = [...this.elements.filter((e) => e.kind !== 'CONNECTOR' && (isFrame || e.kind !== 'FRAME')).map((e) => box(e)), ...placeholders];
-    return landAside(placing, others, this.view, this.room());
+    return [...this.elements.filter((e) => e.kind !== 'CONNECTOR' && (isFrame || e.kind !== 'FRAME')).map((e) => box(e)), ...placeholders];
   }
 
   /**
