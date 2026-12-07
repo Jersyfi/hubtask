@@ -468,7 +468,7 @@ test('chromium: Insert › Template finds templates by their words, says what th
 test('chromium: a template removed elsewhere is not offered when Insert › Template opens again, and a put it refuses reads the list again', async (t) => {
   const browser = await sharedChromium(t);
   const templates = [templateOf('01a0e2e0-0000-7000-8000-00000000b0e2', 'Release planning'), templateOf('01a0e2e0-0000-7000-8000-00000000b0e3', 'Sprint retro')];
-  const { page, context, own } = await framedBoard(browser, { answer: kept, templates });
+  const { page, context, own, failures } = await framedBoard(browser, { answer: kept, templates });
   t.after(() => context.close());
   const open = async () => {
     await page.locator('[data-board-insert]').click();
@@ -499,4 +499,5 @@ test('chromium: a template removed elsewhere is not offered when Insert › Temp
   await dialog.getByRole('radio', { name: /^Mind map/u }).waitFor({ timeout: 5_000 });
   assert.equal(await dialog.getByRole('radio', { name: /^Sprint retro/u }).count(), 0, 'the refused template is still offered');
   assert.equal(await dialog.getByRole('radio').first().isChecked(), true, 'the choice did not fall to the first card');
+  assert.deepEqual(failures, []);
 });
