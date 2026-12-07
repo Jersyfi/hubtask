@@ -385,6 +385,17 @@ test('chromium: the board draws its focus ring for the keyboard only: none when 
   // A mouse press after the keyboard takes the ring away again.
   await page.mouse.click(...empty);
   assert.deepEqual(await ring(), { focused: true, outline: 'none' }, 'a mouse press after the keyboard keeps the ring');
+  // A press on a handle of the chosen object takes it away as well.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  for (let i = 0; i < 25 && !(await ring()).focused; i += 1) await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  assert.deepEqual(await ring(), { focused: true, outline: 'solid' }, 'the board reached by the keyboard draws no ring');
+  const grip = await canvas.locator('[data-handle-set] g.grip').first().boundingBox();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.up();
+  assert.deepEqual(await ring(), { focused: true, outline: 'none' }, 'a mouse press on a handle keeps the keyboard\'s ring');
   assert.deepEqual(failures, []);
 });
 

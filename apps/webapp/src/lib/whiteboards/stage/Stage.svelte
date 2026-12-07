@@ -386,6 +386,8 @@
 
   /** A handle of the selection's box pressed: a grip sizes the choice, a quick handle draws an arrow or puts a neighbour; a connector's end re-attaches. */
   function handleStart(event: PointerEvent, handle: HandleId | LineHandle) {
+    // The handle keeps its press from the board, so `down` does not see it.
+    unring();
     // A grip, a turn or a line's handle pressed changes the board: while connecting, the board says it waits (D-30).
     if (store.isConnecting) { store.refuseConnecting(); return; }
     const chosenAll = store.selected.map((id) => store.model.get(id)).filter((e): e is Element => !!e);
