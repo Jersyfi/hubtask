@@ -211,8 +211,8 @@ const FRAMED = [
 const templateOf = (id, name, description = '') => ({ id, name, description, element_count: 2, created_by: ACCOUNT.id, created_at: '2026-12-01T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-12-01T09:00:00Z', version: 1 });
 
 /** A drawn board, the workspace's templates as `own` holds them, and each POST answered by `answer`. */
-async function framedBoard(browser, { permissions = MANIFEST.workspace_permissions, writable = true, answer, templates = [], elements = FRAMED } = {}) {
-  const { page, context, failures } = await signedIn(browser, 1440, 900);
+async function framedBoard(browser, { permissions = MANIFEST.workspace_permissions, writable = true, answer, templates = [], elements = FRAMED, width = 1440, height = 900 } = {}) {
+  const { page, context, failures } = await signedIn(browser, width, height);
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
   });
@@ -423,6 +423,12 @@ test('chromium: a writer and a reader of the board are offered no Save as templa
   t.after(() => context.close());
   await page.getByRole('button', { name: 'More on this whiteboard' }).click();
   await page.getByRole('menuitem', { name: 'Save as template…' }).waitFor({ timeout: 5_000 });
+  // On a phone the owner is offered no template on a board either (scene templates, the concept's §6.10).
+  const phone = await framedBoard(browser, { answer: kept, width: 390, height: 844 });
+  t.after(() => phone.context.close());
+  await phone.page.getByRole('button', { name: 'More on this whiteboard' }).click();
+  await phone.page.getByRole('menuitem', { name: 'Frames' }).waitFor({ timeout: 5_000 });
+  assert.equal(await phone.page.getByRole('menuitem', { name: 'Save as template…' }).count(), 0, 'a phone offers Save as template');
 });
 
 test('chromium: Insert › Template finds templates by their words, says what the chosen one puts, and leads whoever may shape the workspace to manage them (scene templates 1)', async (t) => {
