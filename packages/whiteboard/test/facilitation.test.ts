@@ -256,6 +256,26 @@ test('UC-CNV-05 check 6: a cover that arrived after Reveal counts for nothing, a
   assert.equal(JSON.stringify(there.scene()).includes('covered_by'), false);
 });
 
+test('UC-CNV-05 check 6: a cover that counted for nothing counts again once an undo brings its note back, until Reveal', () => {
+  const { a, b, sync } = apart();
+  const board = new Board(a);
+  const session = new Facilitation(a);
+  const history = board.history();
+  session.startPrivate(board, 'ana', 1);
+  sync();
+  new Board(b).add({ id: 'n3', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'late' }, 'bo', true);
+  session.reveal(board);
+  sync();
+  board.remove(['n3']);
+  history.stopCapturing();
+  assert.equal(history.undo(4), true);
+  // Everyone read n3 after Reveal; its cover comes back with it and counts, the cost of covering
+  // every cover an undo brings back (§10.2).
+  assert.deepEqual([board.isCovered('n3'), session.private], [true, { by: 'bo', since: 4 }]);
+  session.reveal(board);
+  assert.equal(board.isCovered('n3'), false);
+});
+
 test('UC-CNV-06: a version brought back is covered as its scene says, whether private mode is on or was revealed since', () => {
   const doc = new Y.Doc();
   const board = new Board(doc);
