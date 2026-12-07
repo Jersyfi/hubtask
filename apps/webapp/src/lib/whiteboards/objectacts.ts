@@ -8,7 +8,7 @@
  */
 
 import type { MenuItem } from '@hubtask/design-system/components';
-import { ALIGNS, MAX_COLS, MAX_ROWS, ROUTES, TURNING, hasHead, isKnownKind, tableShape, type Align, type Element, type Order, type TreeDirection } from '@hubtask/whiteboard';
+import { ALIGNS, MAX_COLS, MAX_ROWS, ROUTES, TURNING, hasHead, isKnownKind, tableShape, type Align, type Element, type Order, type Side, type TreeDirection } from '@hubtask/whiteboard';
 
 /** A route's glyph in the object's menu. */
 const ROUTE_GLYPHS = { STRAIGHT: 'move-up-right', ELBOW: 'corner-down-right', CURVED: 'spline' } as const;
@@ -78,6 +78,11 @@ export function waitingOnce(acts: readonly MenuItem[], reason: string | undefine
   return [{ id: 'waits', label: said, icon: 'info', disabledReason: '' }, ...waiting.map((item, i) => (i === 0 ? { ...item, hasSeparatorBefore: true } : item))];
 }
 
+/** The kinds a quick handle grows (§5.8), and the four sides *Add after* offers, in the handles' order. */
+const GROWS: ReadonlySet<string> = new Set(['STICKY', 'SHAPE', 'TEXT', 'CARD']);
+const ADD_AFTER: readonly Side[] = ['RIGHT', 'BOTTOM', 'LEFT', 'TOP'];
+const ADD_AFTER_ICONS = { RIGHT: 'arrow-right', BOTTOM: 'arrow-down', LEFT: 'arrow-left', TOP: 'arrow-up' } as const;
+
 /** The acts that change nothing on the board: they stay while the live document is awaited. */
 const LOOKS: ReadonlySet<string> = new Set(['copy', 'comment', 'add', 'open', 'file', 'link']);
 
@@ -134,6 +139,9 @@ function allActsOf(store: BoardStore, opening: object | undefined): MenuItem[] {
       ] : []),
       // A table's rows and columns (§7.4): around the chosen cell, else at the ends; none has a key.
       ...(chosen?.kind === 'TABLE' ? tableActs(store, chosen) : []),
+      // Add after, in four directions, as the quick handles add (§5.8); it has no key (§11.4).
+      ...(all.length === 1 && chosen && GROWS.has(chosen.kind)
+        ? ADD_AFTER.map((side) => ({ id: `grow:${side}`, label: t(`app.whiteboards.add_after_${side.toLowerCase()}`), icon: ADD_AFTER_ICONS[side] })) : []),
       // Tidy as tree, in three directions, where the object holds a tree (§5.6); it has no key.
       ...(chosen && chosen.kind !== 'CONNECTOR' && isKnown(chosen) && store.elements.some((e) => e.kind === 'CONNECTOR' && (e.from === chosen.id || e.to === chosen.id))
         ? TREE_DIRECTIONS.map((how) => ({ id: `tree:${how}`, label: t(`app.whiteboards.tree_${how.toLowerCase()}`), icon: 'git-branch' as const })) : []),
@@ -253,6 +261,7 @@ export function runAct(store: BoardStore, id: string): void {
   else if (id === 'swap' && one) store.swapEnds(one);
   else if (id === 'dependency' && one) void store.makeDependency(one);
   else if (id.startsWith('tree:')) store.tidyTree(id.slice(5) as TreeDirection);
+  else if (id.startsWith('grow:') && one) store.grow(one, id.slice(5) as Side);
   else if (id === 'connect' || id === 'add' || id === 'address') { store.picking = id; store.pickedId = id === 'address' ? one?.url ?? '' : ''; }
   else if (id === 'group') store.group();
   else if (id === 'grid') store.tidyGrid();

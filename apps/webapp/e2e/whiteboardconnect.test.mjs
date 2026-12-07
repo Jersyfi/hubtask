@@ -333,6 +333,29 @@ test('chromium: the line tool from an object to another\'s side attaches both en
   assert.deepEqual(failures, []);
 });
 
+test('chromium: the object\'s menu adds after it in four directions, as a quick handle does, connected and its field open (§5.8, §11.4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser);
+  t.after(() => context.close());
+  await clickAt(page, 80, 50);
+  await page.locator('[data-board-bar]').getByRole('button', { name: 'More' }).click();
+  const names = await page.getByRole('menuitem', { name: /^Add after: / }).allTextContents();
+  assert.deepEqual(names.map((each) => each.trim()), ['Add after: to the right', 'Add after: below', 'Add after: to the left', 'Add after: above']);
+  await page.getByRole('menuitem', { name: 'Add after: below' }).click();
+  await page.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  assert.equal(await canvas.locator('g.object.shape').count(), 3, 'the act put no copy');
+  const saving = saveWhere(page, (elements) => elements.some((e) => e.kind === 'SHAPE' && e.text === 'Below'));
+  await page.keyboard.type('Below');
+  await page.keyboard.press('Escape');
+  const elements = (await saving).postDataJSON().elements;
+  const below = elements.find((e) => e.text === 'Below');
+  const from = elements.find((e) => e.id === 's1');
+  assert.ok(below.y >= from.y + from.height + 80, `the copy does not stand 80 below the shape: ${below.y}`);
+  const line = elements.find((e) => e.kind === 'CONNECTOR' && e.to === below.id);
+  assert.deepEqual([line?.from, line?.from_side, line?.to_side], ['s1', 'BOTTOM', 'TOP'], 'the copy is not connected from the side it was added after');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a quick handle\'s drag let go on the empty board opens the small menu; Enter puts a connected note, Escape leaves a free end (§5.8)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures, canvas } = await open(browser);
