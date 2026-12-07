@@ -81,7 +81,7 @@
 <style>
   /* Below the top islands' band and the session bar, whichever ends lower (scene find). */
   :global(.canvas-island.find) {
-    inset-block-start: max(calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-200)), calc(var(--room-start, 0px) + var(--sp-100)));
+    inset-block-start: max(calc(var(--sp-200) + var(--density-control-md-min) + var(--sp-200)), calc(var(--room-start, var(--sp-100)) + var(--sp-100)));
     gap: var(--sp-050);
   }
   /* Beside an open pane the field centres in the room the pane leaves. */
@@ -91,7 +91,7 @@
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width < 600px) {
-    :global(.canvas-island.find) { inset-block-start: max(calc(var(--sp-100) + var(--density-control-md-min) + var(--sp-100)), calc(var(--room-start, 0px) + var(--sp-100))); }
+    :global(.canvas-island.find) { inset-block-start: max(calc(var(--sp-100) + var(--density-control-md-min) + var(--sp-100)), calc(var(--room-start, var(--sp-100)) + var(--sp-100))); }
     :global(.canvas-island.find[data-beside-pane]) { inset-inline-end: 0; }
     .field { inline-size: auto; flex: 1 1 auto; }
   }

@@ -247,8 +247,8 @@
     .state[data-tone='success'] .state-fill { stroke: var(--status-success-border); }
     .state[data-tone='success'] .state-word { fill: var(--status-success-text); }
     .spotlight { fill: var(--bg-canvas); opacity: 0.94; pointer-events: none; }
-    .found { fill: none; stroke: var(--status-warning-border); stroke-width: var(--bw-hairline); vector-effect: non-scaling-stroke; pointer-events: none; }
-    .found-at { fill: none; stroke: var(--status-warning-accent); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; pointer-events: none; }
+    .found { fill: none; stroke: var(--label-amber-fg); stroke-width: var(--bw-hairline); vector-effect: non-scaling-stroke; pointer-events: none; }
+    .found-at { fill: none; stroke: var(--label-amber-fg); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; pointer-events: none; }
     .most-voted { fill: none; stroke: var(--accent-primary); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; pointer-events: none; }
     .pin { cursor: pointer; }
     .pin .pin-hit { fill: transparent; }
