@@ -48,7 +48,7 @@ const COMMENT = {
 };
 
 /** The board opened and live, as a person sees it. */
-async function open(browser, { writable = true, width = 1440, height = 900, isMobile = false, path = `/whiteboards/${BOARD_ID}`, searched = [], asked } = {}) {
+async function open(browser, { writable = true, width = 1440, height = 900, isMobile = false, path = `/whiteboards/${BOARD_ID}`, searched = [], elements = ELEMENTS, asked } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height, isMobile ? { isMobile: true } : {});
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     ws.onMessage(() => {});
@@ -61,7 +61,7 @@ async function open(browser, { writable = true, width = 1440, height = 900, isMo
     if (at.endsWith(`/whiteboards/${BOARD_ID}`) && route.request().method() === 'PATCH') {
       return route.fulfill({ json: { ...board, writable, elements: route.request().postDataJSON().elements ?? ELEMENTS } });
     }
-    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: { ...board, writable } });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: { ...board, writable, elements, element_count: elements.length } });
     if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [{ ...board, writable }] } });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [COMMENT] } });
     // The server's answer for a board found by its words: the board, and the passage round them.
@@ -240,6 +240,20 @@ test('chromium: a word handed over by a hit that no longer stands on the board s
   assert.equal(await field(page).inputValue(), 'walrus');
   await bar(page).getByText('No hits', { exact: true }).first().waitFor();
   await announced(page, 'No hits');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: find does not find the words of a note somebody else covered (§10.2)', async (t) => {
+  const browser = await sharedChromium(t);
+  const covered = { id: 'sc', kind: 'STICKY', x: 600, y: 60, width: 180, height: 150, text: 'Review the secret', color_token: 'amber', covered_by: OTHER.id };
+  const { page, context, failures } = await open(browser, { elements: [...ELEMENTS, covered] });
+  t.after(() => context.close());
+  await page.keyboard.press('Control+f');
+  await field(page).fill('review');
+  await bar(page).getByText('1 of 6', { exact: true }).waitFor();
+  assert.equal(await page.locator('[data-board-found]').count(), 6, 'the covered note is found');
+  await field(page).fill('secret');
+  await bar(page).getByText('No hits', { exact: true }).first().waitFor();
   assert.deepEqual(failures, []);
 });
 
