@@ -196,6 +196,10 @@ test('chromium 390 px: a phone offers no template on a board, neither in the boa
   // The empty board's hint offers none either.
   await page.getByText('An empty whiteboard', { exact: true }).waitFor({ timeout: 10_000 });
   assert.equal(await page.getByRole('button', { name: 'Put a template on the whiteboard…' }).count(), 0, 'the empty board offers a template on a phone');
+  // Nor does Insert, whose other things a phone keeps.
+  await page.getByRole('button', { name: 'Insert', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Emoji' }).waitFor({ timeout: 5_000 });
+  assert.equal(await page.getByRole('menuitem', { name: 'Template', exact: true }).count(), 0, 'Insert offers a template on a phone');
   assert.deepEqual(failures, []);
 });
 
