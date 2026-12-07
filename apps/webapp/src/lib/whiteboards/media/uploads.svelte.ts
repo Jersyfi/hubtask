@@ -25,6 +25,7 @@ import { drawPage, openPdf } from '../../files/pdf.ts';
 import { formatFileSize } from '../../i18n/bytes.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { renderProblem } from '../../problem.ts';
+import { toast } from '../../frame/toasts.svelte.ts';
 import { SIZES_AT_ONCE, fewAtATime, naturalSize } from './natural.ts';
 import { Placing, uploadPages, type PageUp } from './run.ts';
 import { PDF_PAGES_MOST, PDF_PAGE_WIDTH, PICTURE_TYPES, kindOfFile, pageFileName, pagesRow, pictureBox, shortOf, type Room } from './place.ts';
@@ -224,7 +225,11 @@ export class Uploads {
         void waiting.doc.destroy();
         if (this.#admits(1, 1)) void this.#upload(waiting.file, waiting.centre, { ...DEFAULT_SIZE.FILE });
       } else if (how === 'pages' && this.#admits(2 * pages, pages)) void this.#putPages(waiting);
-      else void waiting.doc.destroy();
+      else {
+        void waiting.doc.destroy();
+        // The menu closed without a choice: what the act leaves out is said, never dropped in silence (W-8).
+        if (how === 'none') toast.show({ text: t('app.whiteboards.pdf_left_out', { name: waiting.file.name }), tone: 'info' });
+      }
     }
     this.#askNext();
   }

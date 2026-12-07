@@ -12577,6 +12577,7 @@
   "app.whiteboards.file_put": "{name} put on the whiteboard.",
   "app.whiteboards.files_put": "{count, plural, one {# file put on the whiteboard.} other {# files put on the whiteboard.}}",
   "app.whiteboards.pdf_heading": "{name} · {count, plural, one {# page} other {# pages}}",
+  "app.whiteboards.pdf_left_out": "“{name}” was not put on the whiteboard.",
   "app.whiteboards.pdf_as_card": "As its card",
   "app.whiteboards.pdf_as_card_hint": "A card with its first page",
   "app.whiteboards.pdf_as_pages": "As its pages",

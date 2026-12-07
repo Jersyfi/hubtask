@@ -376,6 +376,20 @@ test('chromium: a file up while another of its drop is still on its way stands a
   assert.deepEqual(failures, []);
 });
 
+test('chromium: Escape on a PDF\'s small menu puts nothing and says that the PDF was not put (G-06, W-8)', async (t) => {
+  const { page, context, failures, canvas, media: store } = await open(await sharedChromium(t));
+  t.after(() => context.close());
+  await canvas.focus();
+  await dropFiles(page, [{ name: 'Brief.pdf', type: 'application/pdf', b64: pdfOf(3) }], { x: 600, y: 300 });
+  const menu = page.getByRole('menu', { name: 'Brief.pdf · 3 pages' });
+  await menu.waitFor({ timeout: 10_000 });
+  await page.keyboard.press('Escape');
+  await menu.waitFor({ state: 'detached', timeout: 5_000 });
+  await page.locator('.toast', { hasText: '“Brief.pdf” was not put on the whiteboard.' }).waitFor({ timeout: 5_000 });
+  assert.equal(store.sent.filter(([what]) => what === 'stage').length, 0, 'the PDF was uploaded');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a PDF asks how it lands; as its pages each page is a picture in a frame of its own, in a row, as one step; a longer one says how many it has (UC-CNV-08 check 7)', async (t) => {
   const { page, context, failures, canvas, media: store } = await open(await sharedChromium(t));
   t.after(() => context.close());
