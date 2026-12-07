@@ -189,6 +189,7 @@
   // The act of the message that another person brought a version back: the history, opened.
   const presence = new Presence(() => store.connection, doc.clientID, store, () => { if (store.pane !== 'history') void store.togglePane('history'); }, (at) => store.versionNamed(at), () => sessionState.othersRevealed());
   store.onRestored = (at) => presence.restored(at);
+  store.onRestoreUndone = () => presence.restoreUndone();
   // An account that arrives after the live document is told then, its name with it.
   $effect(() => {
     const account = actor.account;

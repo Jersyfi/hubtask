@@ -14,7 +14,7 @@ import { actor } from '../../data/account.svelte.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { announcer } from '../../announce.svelte.ts';
 import { formatDateTime } from '../../i18n/datetime.ts';
-import { toast } from '../../frame/toasts.svelte.ts';
+import { toast, type ToastHandle } from '../../frame/toasts.svelte.ts';
 import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, othersOf, peersOf, peopleOf, personKey, pointsOnTurn, presenterOf, presentingStarts, restorer, revealer, toldState, trailOf, trailedOf, viewCentre, type Peer, type Person, type TrailPoint } from '../peers.ts';
 
 /** The least time between two tellings of this device's view and cursor, in milliseconds. */
@@ -54,6 +54,8 @@ export class Presence {
   /** How often this device brought a version back, and each other person's count as last seen (D-28). */
   #restores = 0;
   readonly #restoresSeen = new Map<number, number>();
+  /** The message of each view's restore while it stands: closed once that view's undo took the restore back. */
+  readonly #restoreMessages = new Map<number, ToastHandle>();
   /** The views seen presenting: each start is said once (D-21). */
   readonly #presentingSeen = new Set<number>();
   /** While this device presents: the frame, and the pointer's recent positions (§10.3, §10.5). */
@@ -115,16 +117,26 @@ export class Presence {
     const caller = broughtTo(all, this.#seen, !!this.#presenting);
     if (caller) this.#bringTo(caller);
     if (revealer(all, this.#revealsSeen)) this.#onRevealed();
+    // A restore taken back by its undo withdraws `restore`: its message is no longer true.
+    for (const [id, message] of this.#restoreMessages) {
+      if (!all.some((peer) => peer.id === id && !peer.restore)) continue;
+      message.dismiss();
+      this.#restoreMessages.delete(id);
+    }
     const restoring = restorer(all, this.#restoresSeen);
     if (restoring?.restore && !Number.isNaN(Date.parse(restoring.restore.at))) {
-      const { at } = restoring.restore;
+      const { id, restore: { at, seq } } = restoring;
       const name = firstName(restoring.name);
       // The name is read from the history, not sent through awareness: a version's name is the board's content.
       // Private mode a restore switched on is said by the session, as any switch made elsewhere (§10.2).
-      void this.#versionName(at).then((version) => toast.show({
-        text: version ? t('app.whiteboards.version_back_by_named', { name, version }) : t('app.whiteboards.version_back_by', { name, when: formatDateTime(at, messages.locale) }),
-        action: { label: t('app.whiteboards.history'), run: this.#onHistory },
-      }));
+      void this.#versionName(at).then((version) => {
+        if (!this.views.some((peer) => peer.id === id && peer.restore?.seq === seq)) return;
+        this.#restoreMessages.get(id)?.dismiss();
+        this.#restoreMessages.set(id, toast.show({
+          text: version ? t('app.whiteboards.version_back_by_named', { name, version }) : t('app.whiteboards.version_back_by', { name, when: formatDateTime(at, messages.locale) }),
+          action: { label: t('app.whiteboards.history'), run: this.#onHistory },
+        }));
+      });
     }
     // A start waits while the account is read, as one's own other view cannot be told apart yet;
     // a read that ended without one (refused or failed) holds it no longer.
@@ -168,6 +180,14 @@ export class Presence {
   restored(at: string): void {
     this.#restores += 1;
     this.#live()?.awareness.setLocalStateField('restore', { seq: this.#restores, at });
+  }
+
+  /**
+   * Withdraws `restore` once this device's undo took its restore back: the others' message of it
+   * closes. The count stays, so the next restore is told again.
+   */
+  restoreUndone(): void {
+    this.#live()?.awareness.setLocalStateField('restore', undefined);
   }
 
   /** Tells the others which frame this device presents, or that it presents no more. */

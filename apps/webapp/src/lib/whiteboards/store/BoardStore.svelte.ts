@@ -245,6 +245,10 @@ export class BoardStore {
   draft = $state('');
   /** Tells the others that this device brought a version back (D-28): the presence's `restored`. */
   onRestored: ((at: string) => void) | undefined;
+  /** Tells the others that this device's undo took its restore back: their message of it closes. */
+  onRestoreUndone: (() => void) | undefined;
+  /** The step of this device's last restore while the others' message of it may stand. */
+  #restoreStep: HistoryStep | undefined;
   /** The object written in, as it was when its field opened: offered back with the field's words if it leaves the board (D-28). */
   #editedKept: Element | undefined;
   /**
@@ -1315,6 +1319,7 @@ export class BoardStore {
     announcer.say(this.#saidWith(this.history.undo(Date.now()) ? 'app.whiteboards.undone' : 'app.whiteboards.nothing_to_undo', wasPrivate));
     this.#historyChanged();
     this.#importGone();
+    this.#restoreGone();
   }
 
   /**
@@ -1328,6 +1333,14 @@ export class BoardStore {
     announcer.say(this.#saidWith(this.history.undoStep(step, Date.now()) ? 'app.undo.done' : 'app.whiteboards.nothing_to_undo', wasPrivate));
     this.#historyChanged();
     this.#importGone();
+    this.#restoreGone();
+  }
+
+  /** A restore this device's undo took back: the others' message that it was brought back is no longer true. */
+  #restoreGone(): void {
+    if (!this.#restoreStep || this.history.holds(this.#restoreStep)) return;
+    this.#restoreStep = undefined;
+    this.onRestoreUndone?.();
   }
 
   /** What the bar offers and which toasts stay, read again: a step passed or dropped tells no listener. */
@@ -1832,6 +1845,7 @@ export class BoardStore {
       }
       if (restored === 'refused') return;
       this.onRestored?.(version.created_at);
+      this.#restoreStep = step;
       this.selected = [];
       // A version that names covers switches private mode on (§10.2): said as the switch says it.
       const said = [t('app.whiteboards.version_back', { when }), ...(startedPrivate ? [t('app.whiteboards.private_started')] : [])];

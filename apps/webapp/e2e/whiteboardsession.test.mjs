@@ -1457,6 +1457,36 @@ test('chromium: a version brought back is told once to the others with History, 
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
+test('chromium: the restorer\'s undo of a version brought back closes the others\' message of it, by the message\'s Undo and by Ctrl+Z, and the next restore is told again (D-28)', async (t) => {
+  const browser = await sharedChromium(t);
+  const older = ELEMENTS.filter((e) => e.id !== 's2');
+  const version = (seq, elements, name = null) => ({ seq, title: 'Retro', author_id: ACCOUNT.id, name, element_count: elements.length, created_at: `2026-11-2${seq}T16:05:00Z`, elements });
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }], { versions: [version(2, ELEMENTS), version(1, older, 'Before the retro')] });
+  t.after(() => close(people));
+  const [restorer, writer] = people.map(({ page }) => page);
+  const pane = restorer.locator('[data-board-side]');
+  const told = writer.locator('.toast', { hasText: 'brought back the version' });
+  const bringBack = async () => {
+    if (!(await pane.getByRole('button', { name: 'More for this version' }).first().isVisible())) await restorer.locator('[data-board-sheet=history]').click();
+    await pane.getByRole('button', { name: 'More for this version' }).nth(1).click();
+    await restorer.getByRole('menuitem', { name: 'Bring back' }).click();
+    await restorer.getByRole('dialog', { name: 'Bring this version back for everyone?' }).getByRole('button', { name: 'Bring it back' }).click();
+    await told.waitFor({ timeout: 10_000 });
+    return restorer.locator('.toast', { hasText: 'is back on the whiteboard' });
+  };
+  // The message's Undo.
+  const back = await bringBack();
+  await back.getByRole('button', { name: 'Undo' }).click();
+  await told.waitFor({ state: 'detached', timeout: 5_000 });
+  await writer.getByRole('application').locator('g.object[data-id=s2]').waitFor({ timeout: 5_000 });
+  // Ctrl+Z, after a second restore that is told again.
+  await bringBack();
+  await restorer.getByRole('application').focus();
+  await restorer.keyboard.press('ControlOrMeta+z');
+  await told.waitFor({ state: 'detached', timeout: 5_000 });
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
 test('chromium: a version brought back that names a covered note says to the restorer and to the others that private mode is on again, the others in a message of its own (UC-CNV-06, UC-CNV-05 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan', covered_by: OTHER.id };
