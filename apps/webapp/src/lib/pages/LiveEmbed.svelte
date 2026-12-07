@@ -72,7 +72,7 @@
 
 <LiveBlock
   title={title ?? t('app.pages.reference_loading')}
-  icon={isBoard ? 'layout-template' : 'square-check'}
+  icon={isBoard ? 'frame' : 'square-check'}
   product={isBoard ? 'whiteboards' : undefined}
   liveLabel={isRefused ? undefined : t('app.pages.live')}
   openLabel={mayOpen ? t(isBoard ? 'app.pages.live_open_board' : 'app.pages.live_open_view') : undefined}

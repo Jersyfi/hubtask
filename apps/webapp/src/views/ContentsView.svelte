@@ -367,7 +367,7 @@
   {:else if rows.length === 0 && shownKind === 'whiteboards' && mayWrite && isOn('WHITEBOARD')}
     <!-- No board yet: one starts from a template in one press (user-experience.md §4, §5.5). -->
     <div class="start" data-boards-start>
-      <EmptyState kind="unused" title={t('app.whiteboards.empty')} description={t('app.whiteboards.empty_hint')} icon="layout-template" />
+      <EmptyState kind="unused" title={t('app.whiteboards.empty')} description={t('app.whiteboards.empty_hint')} icon="frame" />
       <BoardTemplates look="tiles" blankName={dayBoardName()} onpick={(choice) => startMaking(choice)} />
     </div>
   {:else if rows.length === 0}

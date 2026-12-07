@@ -52,7 +52,7 @@
   <div class="blank" class:beginning={store.isBeginning} data-board-blank>
     {#if store.writable}
       <!-- The first use's hint (scene wnew 2): the three ways in, as keys. -->
-      <span class="blank-mark"><ProductTile icon="layout-template" product="whiteboards" size="md" /></span>
+      <span class="blank-mark"><ProductTile icon="frame" product="whiteboards" size="md" /></span>
       <p class="blank-title">{t('app.whiteboards.first_title')}</p>
       {#if viewport.isCompact}
         <p class="quiet">{t('app.whiteboards.first_phone')}</p>

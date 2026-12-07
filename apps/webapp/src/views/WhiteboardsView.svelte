@@ -175,7 +175,7 @@
           <VisuallyHidden><h1>{current.title}</h1></VisuallyHidden>
         {:else}
           <div class="trail">
-            <ProductTile icon="layout-template" product="whiteboards" size="sm" />
+            <ProductTile icon="frame" product="whiteboards" size="sm" />
             {#if isNaming}
               <VisuallyHidden><h1>{current.title}</h1></VisuallyHidden>
               <input class="title-field" aria-label={t('app.whiteboards.board_title')} maxlength="200" bind:value={titleDraft} use:chooseAll onkeydown={nameKey} onblur={nameDone} />

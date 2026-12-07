@@ -111,7 +111,6 @@ export function scopesOf(facets: readonly Facet[], kinds: readonly Kind[], hasHe
     const facet = facets.find((each) => each.kind === kind);
     return facet && facet.count > 0 ? [{ id: kind, count: facet.count, more: facet.more }] : [];
   });
-  const total = counted.reduce((sum, each) => sum + each.count, 0);
   return [
     { id: 'ALL', count: hitCount(facets, kinds), more: counted.some((each) => each.more) },
     ...counted,
@@ -273,7 +272,7 @@ export function tileOf(hit: Pick<Hit, 'kind' | 'state' | 'on'>): { readonly icon
     case 'POST':
       return { icon: 'bell', product: 'pages' };
     case 'WHITEBOARD':
-      return { icon: mark ?? 'layout-template', product: 'whiteboards' };
+      return { icon: mark ?? 'frame', product: 'whiteboards' };
     case 'GOAL':
       return { icon: 'flag', product: 'goals' };
     case 'DASHBOARD':

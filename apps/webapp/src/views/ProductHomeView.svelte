@@ -553,11 +553,11 @@
   const startEmpty = $derived(firstCreate && starts.length > 0 ? { label: t('app.product_empty.start_empty'), onclick: () => createHubFrom() } : undefined);
   // The band of a product with its own colour (work-surface E-1): its tile and two or three figures,
   // each a word with its number, and none while the reads are out (P-11).
-  const BANDS: Partial<Record<string, { product: 'plans' | 'assets' | 'pages' | 'whiteboards'; icon: 'calendar' | 'shield' | 'book-open' | 'layout-template' }>> = {
+  const BANDS: Partial<Record<string, { product: 'plans' | 'assets' | 'pages' | 'whiteboards'; icon: 'calendar' | 'shield' | 'book-open' | 'frame' }>> = {
     PLANNING: { product: 'plans', icon: 'calendar' },
     KNOWLEDGE: { product: 'pages', icon: 'book-open' },
     ASSETS: { product: 'assets', icon: 'shield' },
-    WHITEBOARD: { product: 'whiteboards', icon: 'layout-template' },
+    WHITEBOARD: { product: 'whiteboards', icon: 'frame' },
   };
   const band = $derived(BANDS[module]);
   const bandFigures = $derived.by((): string[] => {

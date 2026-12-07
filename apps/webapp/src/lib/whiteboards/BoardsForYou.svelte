@@ -137,7 +137,7 @@
       {#each toYou as each (each.said.id)}
         <li data-board-comment={each.thread.id}>
           <ListRow href={at(each)} onactivate={() => onnavigate(at(each))} label={t('app.product_home.boards_comment_open')}>
-            {#snippet leading()}<span class="tile"><Icon name="layout-template" size="sm" /></span>{/snippet}
+            {#snippet leading()}<span class="tile"><Icon name="frame" size="sm" /></span>{/snippet}
             <span class="said">{t('app.product_home.boards_comment_said', { name: accounts.nameOf(each.said.author_id) ?? t('app.people.unnamed'), words: each.words })}</span>
             <span class="where">{whereOf(each)}</span>
             {#snippet trailing()}<span class="open">{t('app.product_home.boards_comment_open')}</span>{/snippet}

@@ -149,6 +149,6 @@ export function hubPlaces(hubId: string, modulesOn: readonly string[]): readonly
 export function hubPlaceOf(hubId: string, module: string): PlaceView | undefined {
   const tool = HUB_TOOLS.find((each) => each.module === module);
   if (tool) return { id: tool.id, code: tool.code, icon: tool.icon, href: toolPath(hubId, tool.id) };
-  if (module === 'WHITEBOARD') return { id: 'contents', code: 'app.nav.all_contents', icon: 'layout-template', href: `/hubs/${hubId}/contents?kind=whiteboards` };
+  if (module === 'WHITEBOARD') return { id: 'contents', code: 'app.nav.all_contents', icon: 'frame', href: `/hubs/${hubId}/contents?kind=whiteboards` };
   return hubPlaces(hubId, [module]).find((each) => each.id === 'contents' || each.id === 'posts');
 }

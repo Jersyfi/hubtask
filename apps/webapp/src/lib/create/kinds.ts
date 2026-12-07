@@ -22,7 +22,7 @@ export const AT_ONCE: ReadonlySet<CreateKind> = new Set(['page', 'whiteboard', '
 export const TILES: Readonly<Record<CreateKind, { readonly icon: string; readonly product?: 'pages' | 'whiteboards' | 'goals' | 'assets' | 'time' }>> = {
   entry: { icon: 'square-check' },
   page: { icon: 'book-open', product: 'pages' },
-  whiteboard: { icon: 'layout-template', product: 'whiteboards' },
+  whiteboard: { icon: 'frame', product: 'whiteboards' },
   goal: { icon: 'flag', product: 'goals' },
   dashboard: { icon: 'layout-grid', product: 'goals' },
   asset: { icon: 'shield', product: 'assets' },
