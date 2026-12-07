@@ -183,6 +183,31 @@ test('chromium: a page\'s card shows its title and a board\'s its title and how 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a card\'s open mark opens in a new tab with Ctrl or ⌘, and a web link\'s ↗ opens on a plain click as a card\'s mark does (N-37, N-43)', async (t) => {
+  const browser = await sharedChromium(t);
+  const elements = [...CARDS, { id: 'l1', kind: 'LINK', x: 0, y: 200, width: 260, height: 64, url: 'https://example.org/plan' }];
+  const { page, context, failures, canvas } = await open(browser, { elements });
+  t.after(() => context.close());
+  const boardCard = canvas.locator('g.card[data-id=b1]');
+  await boardCard.locator('text.count').waitFor({ timeout: 10_000 });
+  await context.route('https://example.org/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>plan</title>' }));
+  const at = page.url();
+  const opened = context.waitForEvent('page');
+  await boardCard.getByRole('link', { name: 'Open “Roadmap 2027”' }).click({ modifiers: ['ControlOrMeta'] });
+  const tab = await opened;
+  await tab.waitForLoadState();
+  assert.equal(new URL(tab.url()).pathname + new URL(tab.url()).hash, `/whiteboards/${OTHER_BOARD}#q1`, 'Ctrl or ⌘ on the mark did not open the board in a new tab');
+  assert.equal(page.url(), at, 'the board left its own tab');
+  await tab.close();
+  const out = context.waitForEvent('page');
+  await canvas.getByRole('link', { name: 'Open example.org in a new tab' }).click();
+  const outside = await out;
+  assert.equal(outside.url(), 'https://example.org/plan', 'a plain click on ↗ opened nothing');
+  await outside.close();
+  assert.equal(page.url(), at);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a long title stands in the lines its card holds, the last ended with an ellipsis, and whole in the card\'s title (UC-CNV-02 check 10)', async (t) => {
   const browser = await sharedChromium(t);
   const long = 'Handbook for everyone who joins the platform team this autumn';
