@@ -14,7 +14,7 @@
   import { messages, t } from '../../../i18n/i18n.svelte.ts';
   import { renderProblem, type RenderedProblem } from '../../../problem.ts';
   import BoardThumb from '../../BoardThumb.svelte';
-  import { chosenFrame, coveredAway, keptOf } from '../../savetemplate.ts';
+  import { chosenFrame, coveredAway, keepsSentence, keptOf } from '../../savetemplate.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
 
   const { store, title }: { store: BoardStore; title: string } = $props();
@@ -26,6 +26,7 @@
   const kept = $derived(keptOf(store.elements, what === 'frame' ? frame : undefined, store.covered));
   const away = $derived(coveredAway(store.elements, what === 'frame' ? frame : undefined, store.covered));
   const onlyCovered = $derived(kept.length === 0 && away > 0);
+  const keeps = $derived(keepsSentence(what === 'frame', kept.length, away));
   let name = $state(untrack(() => (frame ? frameName : title)));
   let description = $state('');
   let isBusy = $state(false);
@@ -81,7 +82,7 @@
     <div class="kept">
       <span class="thumb" aria-hidden="true">{#if kept.length > 0}<BoardThumb elements={kept} />{/if}</span>
       <div class="said">
-        <p>{t(what === 'frame' ? 'app.whiteboards.save_template_keeps_frame' : 'app.whiteboards.save_template_keeps_board')}</p>
+        {#if keeps}<p>{t(keeps)}</p>{/if}
         {#if away > 0}<p>{t('app.whiteboards.save_template_covered_left_out', { count: away })}</p>{/if}
       </div>
     </div>

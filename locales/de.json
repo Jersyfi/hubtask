@@ -17490,6 +17490,8 @@
   "app.whiteboards.save_template_description": "Beschreibung",
   "app.whiteboards.save_template_keeps_board": "Alles auf dem Whiteboard kommt mit, so wie es steht, auch die Worte der Notizen und die Bilder.",
   "app.whiteboards.save_template_keeps_frame": "Alles im Rahmen kommt mit, so wie es steht, auch die Worte der Notizen und die Bilder.",
+  "app.whiteboards.save_template_keeps_board_rest": "Alles andere auf dem Whiteboard kommt mit, so wie es steht, auch die Worte der Notizen und die Bilder.",
+  "app.whiteboards.save_template_keeps_frame_rest": "Alles andere im Rahmen kommt mit, so wie es steht, auch die Worte der Notizen und die Bilder.",
   "app.whiteboards.save_template_covered_left_out": "{count, plural, one {# verdeckte Notiz einer anderen Person wird weggelassen.} other {# verdeckte Notizen anderer Personen werden weggelassen.}} Speichere nach dem Aufdecken erneut, um sie mitzunehmen.",
   "app.whiteboards.save_template_only_covered": "Hier ist alles für dich verdeckt. Speichere es nach dem Aufdecken.",
   "app.whiteboards.save_template_button": "Vorlage speichern",

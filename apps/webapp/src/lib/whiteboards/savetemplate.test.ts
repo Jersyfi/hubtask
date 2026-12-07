@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { Element } from '@hubtask/whiteboard';
 
-import { chosenFrame, coveredAway, keptOf } from './savetemplate.ts';
+import { chosenFrame, coveredAway, keepsSentence, keptOf } from './savetemplate.ts';
 
 const frame = { id: 'f1', kind: 'FRAME', x: 0, y: 0, width: 400, height: 300, text: 'Retro' } as Element;
 const inside = { id: 'n1', kind: 'STICKY', x: 20, y: 20, width: 100, height: 100, text: 'Liked' } as Element;
@@ -37,4 +37,12 @@ test('what private mode covers for the person saving is left out, with its conne
   assert.equal(coveredAway(all, undefined, covered), 1);
   assert.equal(coveredAway(all, frame, covered), 1, 'the frame holds the covered note');
   assert.equal(coveredAway([frame, inside, outside, theirs], frame, new Set(['n2'])), 0, 'a covered note outside the frame is not counted');
+});
+
+test('the dialog claims everything only where nothing is left out, and nothing where nothing is kept', () => {
+  assert.equal(keepsSentence(false, 3, 0), 'app.whiteboards.save_template_keeps_board');
+  assert.equal(keepsSentence(true, 3, 0), 'app.whiteboards.save_template_keeps_frame');
+  assert.equal(keepsSentence(false, 3, 1), 'app.whiteboards.save_template_keeps_board_rest');
+  assert.equal(keepsSentence(true, 3, 2), 'app.whiteboards.save_template_keeps_frame_rest');
+  assert.equal(keepsSentence(false, 0, 1), undefined);
 });

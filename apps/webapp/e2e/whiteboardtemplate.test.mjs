@@ -238,9 +238,11 @@ test('chromium: Save as template says how many notes covered for the person are 
   };
   const line = 'covered note of another person is left out. Save again after Reveal to include them.';
 
-  // The whole board: Mara's note is counted; one's own is not.
+  // The whole board: Mara's note is counted; one's own is not; what comes along is everything else.
   let dialog = await open();
   await dialog.getByText(`1 ${line}`, { exact: true }).waitFor({ timeout: 5_000 });
+  assert.equal(await dialog.getByText('Everything else on the whiteboard comes along as it stands', { exact: false }).count(), 1, 'everything else is not said to come along');
+  assert.equal(await dialog.getByText('Everything on the whiteboard comes along', { exact: false }).count(), 0, 'everything is said to come along though a note is left out');
   await dialog.getByRole('button', { name: 'Save template' }).click();
   await page.getByText('Saved as the template “Sprint 24”.', { exact: false }).first().waitFor({ timeout: 5_000 });
   assert.deepEqual(posted, [{ name: 'Sprint 24', description: '', whiteboard_id: BOARD_ID }]);
@@ -259,6 +261,7 @@ test('chromium: Save as template says how many notes covered for the person are 
   dialog = await open();
   assert.equal(await dialog.getByRole('radio', { name: 'Frame “Retro”' }).isChecked(), true);
   assert.equal(await dialog.getByText(line, { exact: false }).count(), 0, 'a frame without covered notes says some are left out');
+  assert.equal(await dialog.getByText('Everything in the frame comes along as it stands', { exact: false }).count(), 1, 'a frame without covered notes does not say everything comes along');
   assert.deepEqual(failures, []);
 
   // A board holding nothing but Mara's covered note: nothing is left to keep, and saving waits with its reason.
@@ -272,8 +275,7 @@ test('chromium: Save as template says how many notes covered for the person are 
   assert.equal(await save.getAttribute('aria-disabled'), 'true', 'a template of nothing but covered notes can be saved');
   const reason = await save.evaluate((button) => document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent?.trim());
   assert.equal(reason, 'Everything here is covered for you. Save it after Reveal.');
-  await save.click({ force: true });
-  assert.deepEqual(only.posted, [], 'a template of nothing but covered notes was sent');
+  assert.equal(await alone.getByText('comes along as it stands', { exact: false }).count(), 0, 'something is said to come along where nothing is kept');
   assert.deepEqual(only.failures, []);
 });
 

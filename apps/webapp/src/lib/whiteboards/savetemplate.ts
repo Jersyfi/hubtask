@@ -25,6 +25,16 @@ export function keptOf(elements: readonly Element[], frame: Element | undefined,
   return leftOut(frame ? withinFrame(elements, frame) : elements, covered);
 }
 
+/**
+ * What the dialog says comes along: everything, everything else where covered notes are left out,
+ * and no sentence where nothing is kept, which the button's reason says.
+ */
+export function keepsSentence(isFrame: boolean, kept: number, away: number): string | undefined {
+  if (kept === 0) return undefined;
+  if (away > 0) return isFrame ? 'app.whiteboards.save_template_keeps_frame_rest' : 'app.whiteboards.save_template_keeps_board_rest';
+  return isFrame ? 'app.whiteboards.save_template_keeps_frame' : 'app.whiteboards.save_template_keeps_board';
+}
+
 /** How many objects covered for this person the template leaves out: what the dialog says. */
 export function coveredAway(elements: readonly Element[], frame: Element | undefined, covered: ReadonlySet<string>): number {
   return (frame ? withinFrame(elements, frame) : elements).filter((e) => covered.has(e.id)).length;

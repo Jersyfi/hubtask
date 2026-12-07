@@ -17490,6 +17490,8 @@
   "app.whiteboards.save_template_description": "Description",
   "app.whiteboards.save_template_keeps_board": "Everything on the whiteboard comes along as it stands, the words of the notes and the pictures too.",
   "app.whiteboards.save_template_keeps_frame": "Everything in the frame comes along as it stands, the words of the notes and the pictures too.",
+  "app.whiteboards.save_template_keeps_board_rest": "Everything else on the whiteboard comes along as it stands, the words of the notes and the pictures too.",
+  "app.whiteboards.save_template_keeps_frame_rest": "Everything else in the frame comes along as it stands, the words of the notes and the pictures too.",
   "app.whiteboards.save_template_covered_left_out": "{count, plural, one {# covered note of another person is left out.} other {# covered notes of other people are left out.}} Save again after Reveal to include them.",
   "app.whiteboards.save_template_only_covered": "Everything here is covered for you. Save it after Reveal.",
   "app.whiteboards.save_template_button": "Save template",
