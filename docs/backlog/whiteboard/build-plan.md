@@ -244,6 +244,22 @@ Seen in J4's screen review and left for the coherence stage:
 - Outside J4: pasted plain text with a markdown link's syntax stays literal in a note.
 - Outside J4: the card dialog lists boards of one name with nothing to tell them apart.
 
+Seen in J4's second screen review and left for the coherence stage:
+
+- A writer's plain click on a web link's ↗ only chooses the link, while a plain click on a card's
+  open mark opens it (⌘-click opens the link): two marks that look alike act differently.
+- Opening a board by mouse right after a sign-in that ended with Enter draws the focus ring once:
+  the browser carries the keyboard's modality.
+- On the third reload in a row of a board with 113 comment threads the pins took 7.6–8.9 s while
+  the canvas took 0.4 s (suspected waits for refused reads; for Z2's measurement).
+- Tab onto the header's search field opens the palette, so Tab walks through all its rows.
+- The whiteboards' home sent `accounts:resolve` twice for the same ids.
+- Comment pins near the board's top left sit under the title island.
+- ⌘-click on a card's open mark opens in the same tab.
+- A mouse long press of 900 ms opens no menu on desktop (not compared with before).
+- A rename is refused as changed meanwhile while another writer saves the board: a saved scene
+  counts the board's version up, and the screen learns only its own saves' versions.
+
 ## 5. A family's checkpoint
 
 1. `make check`.

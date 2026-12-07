@@ -3031,6 +3031,17 @@ captures). The picture draws no empty box and puts the lozenge where the reader'
 Nothing was changed. Whether the lozenge moves left where no box stands is a change to the board's
 card, noted for Z1 (`build-plan.md`).
 
+**Fixed after J4's second screen review.** An SVG made about 1 s after opening the board drew its
+entry cards without initials (1 of 1). The picture reads a card's person with `accounts.nameOf`
+while it draws (`export/exports.ts`, `svgOf`), and the names are asked only once the cards are
+resolved (`BoardStore.resolveCards`), so a picture drawn before their answer drew none. A picture
+now waits for the names it draws, the cards' people and the notes' makers, beside its pictures'
+bytes (`accounts.named`, answered once each name is known, refused or given up). Test:
+`whiteboardexport`, "a picture made before the names of the people on its cards are read waits for
+them …", which holds the names' read until the export is under way (failed 3 of 3 on the build
+before, passed 3 of 3 after). Open: offline, or while the server refuses the reads, the picture
+waits until the names are given up after their five tries, then draws without them.
+
 ## D-36 A web address pasted alone becomes a sticky note
 
 **Decision.** A text that is only a web address, pasted onto the board, became a sticky note with
@@ -3322,6 +3333,29 @@ browser itself guesses and draws the ring until the first press. Tests: `whitebo
 chosen in the command palette takes the focus once the palette closes …" (failed 5 of 5 on the build
 before, passed 5 of 5 after) and "the board draws its focus ring for the keyboard only …" (failed on
 the build before at the opening by the mouse, and without the press's new focus at the last press).
+
+**Fixed after J4's second screen review.** Three things `make dev` showed. From a page at 1440, a
+board of another hub chosen in the command palette lost the focus to the sidebar's *‹ All hubs* in
+9 of 16 tries, so C opened *Create*: the board focused its canvas, and about 18 ms later `NavLevel`
+(`packages/design-system/src/NavLevel.svelte`, its effect on `levelKey`) focused the new level's
+way back, as it does on every change of the hub's level. A page and a board of different hubs stand
+on different levels; at 820 the sidebar is a rail without `NavLevel`. `NavLevel` moves the focus at
+a change of `levelKey` and never at its first drawing, so `WorkspaceNav.svelte` now draws the hub's
+level anew when its hub changes while something outside the sidebar holds the focus; a change made
+in the sidebar, or with the focus nowhere, still lands on *‹ All hubs*. No design-system change. In
+7 of those tries the palette opened *Create entry “…”* instead of the board: Enter with nothing
+marked opens *All results* (`Palette.svelte`, `submit`), and only a hit is marked first; the
+review's script pressed ↓ until a marked row's words held the board's name, which the create row
+does, as it quotes the typed words, while the hits had not arrived (the session's reads were being
+refused). It is not the palette's fault. Escape from a palette opened over the focused board left
+the focus in the palette's field: `palette.summon()` kept an opener only if it was an HTML element,
+and the canvas is an SVG element; it keeps that too. A mouse press on a selection handle kept the
+keyboard's ring: the handle keeps its press from the board, so the board's `down` and its `unring`
+did not run; `handleStart` calls `unring` too. Tests in `whiteboardkeys`: "a board of another hub
+chosen in the command palette keeps the focus …" (failed 4 of 4 on the build before, passed 5 of 5
+after; it also holds that the sidebar's quick switch still lands on *‹ All hubs*), "Escape from the
+command palette opened over the board …" (failed before) and "the board draws its focus ring for
+the keyboard only …", extended by a press on a handle (failed before at that press).
 
 ## D-39 Tab leaves the last object chosen while the focus moves on
 
