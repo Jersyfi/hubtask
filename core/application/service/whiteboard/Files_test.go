@@ -23,6 +23,8 @@ var (
 	// templateLogo is Bert's picture that a template of the workspace holds.
 	templateLogo = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c205")
 	annasOffer   = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c206")
+	// templatePlan is Bert's office file that a template of the workspace keeps.
+	templatePlan = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c207")
 )
 
 // uploads holds Anna's picture, one on a board of the private hub, an upload not confirmed and
@@ -43,6 +45,8 @@ func (uploads) Find(_ context.Context, id shared.ID) (media.Object, error) {
 		return media.Object{ID: id, Status: media.StatusReady, Usage: media.UsageAttachment, CreatedBy: anna, FileName: "offer.docx"}, nil
 	case templateLogo:
 		return media.Object{ID: id, Status: media.StatusReady, Usage: media.UsageAttachment, CreatedBy: bert}, nil
+	case templatePlan:
+		return media.Object{ID: id, Status: media.StatusReady, Usage: media.UsageAttachment, CreatedBy: bert, FileName: "plan.docx"}, nil
 	}
 	return media.Object{}, shared.ErrNotFound.WithDetail("media.not_found")
 }
@@ -58,7 +62,7 @@ func (u uploads) FindMany(ctx context.Context, ids []shared.ID) ([]media.Object,
 }
 
 func (uploads) HeldByWhiteboardTemplate(_ context.Context, id shared.ID) (bool, error) {
-	return id == templateLogo, nil
+	return id == templateLogo || id == templatePlan, nil
 }
 
 func (uploads) ReferencingBoards(_ context.Context, id shared.ID) ([]shared.ID, error) {
@@ -108,11 +112,11 @@ func TestAPictureIsPlacedOnABoard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := (AttachWhiteboardMedia{Studio: s}).Execute(context.Background(), actor(anna), other.ID, annasPicture); err != nil {
+	if _, err := (AttachWhiteboardMedia{Studio: s}).Execute(context.Background(), actor(anna), other.ID, annasPicture); err != nil {
 		t.Fatalf("the uploader copied: %v", err)
 	}
 	// An upload staged for another use is refused as an item's attachments refuse it.
-	if err := (AttachWhiteboardMedia{Studio: s}).Execute(context.Background(), actor(anna), other.ID, annasAvatar); detail(err) != "media.usage_mismatch" {
+	if _, err := (AttachWhiteboardMedia{Studio: s}).Execute(context.Background(), actor(anna), other.ID, annasAvatar); detail(err) != "media.usage_mismatch" {
 		t.Errorf("the uploader's avatar was placed: %v", err)
 	}
 	if slices.Contains(boards.media[other.ID], annasAvatar) {
@@ -129,16 +133,16 @@ func TestAPictureIsPlacedOnABoard(t *testing.T) {
 	} {
 		s2 := s
 		s2.Authorizer = gate{}
-		if err := (AttachWhiteboardMedia{Studio: s2}).Execute(context.Background(), actor(bert), other.ID, c.object); detail(err) != c.want {
+		if _, err := (AttachWhiteboardMedia{Studio: s2}).Execute(context.Background(), actor(bert), other.ID, c.object); detail(err) != c.want {
 			t.Errorf("%s: got %v", c.name, err)
 		}
 	}
 	s3 := s
 	s3.Authorizer = gate{}
-	if err := (AttachWhiteboardMedia{Studio: s3}).Execute(context.Background(), actor(bert), other.ID, annasPicture); err != nil {
+	if _, err := (AttachWhiteboardMedia{Studio: s3}).Execute(context.Background(), actor(bert), other.ID, annasPicture); err != nil {
 		t.Errorf("a picture a readable board holds: %v", err)
 	}
-	if err := (AttachWhiteboardMedia{Studio: s}).Execute(context.Background(), actor(bert), other.ID, annasPicture); detail(err) != "containers.not_found" {
+	if _, err := (AttachWhiteboardMedia{Studio: s}).Execute(context.Background(), actor(bert), other.ID, annasPicture); detail(err) != "containers.not_found" {
 		t.Errorf("a reader who may not write placed a file: %v", err)
 	}
 }
@@ -153,7 +157,7 @@ func TestPlacingWhatABoardHoldsAgainIsARetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := (AttachWhiteboardMedia{Studio: s}).Execute(ctx, actor(anna), board.ID, annasPicture); err != nil {
+	if _, err := (AttachWhiteboardMedia{Studio: s}).Execute(ctx, actor(anna), board.ID, annasPicture); err != nil {
 		t.Fatal(err)
 	}
 	ids := counter{n: 900}
@@ -161,13 +165,13 @@ func TestPlacingWhatABoardHoldsAgainIsARetry(t *testing.T) {
 		boards.media[board.ID] = append(boards.media[board.ID], ids.NewID())
 	}
 	recorded := len(sink.entries)
-	if err := (AttachWhiteboardMedia{Studio: s}).Execute(ctx, actor(anna), board.ID, annasPicture); err != nil {
+	if _, err := (AttachWhiteboardMedia{Studio: s}).Execute(ctx, actor(anna), board.ID, annasPicture); err != nil {
 		t.Fatalf("the retry answered %v", err)
 	}
 	if len(sink.entries) != recorded {
 		t.Fatal("a retry that changed nothing was recorded")
 	}
-	if err := (AttachWhiteboardMedia{Studio: s}).Execute(ctx, actor(anna), board.ID, privatePic); detail(err) != "whiteboards.media_full" {
+	if _, err := (AttachWhiteboardMedia{Studio: s}).Execute(ctx, actor(anna), board.ID, privatePic); detail(err) != "whiteboards.media_full" {
 		t.Fatalf("a new file on a full board answered %v", err)
 	}
 }

@@ -29021,6 +29021,9 @@ type WhiteboardList struct {
 type WhiteboardMediaPlacement struct {
 	// MediaId A confirmed upload.
 	MediaId openapi_types.UUID `json:"media_id"`
+
+	// PlacedMediaId The file the board now holds: the upload named, or for an office file a template of the workspace keeps, the board's own copy of it. Objects put on the board name this one.
+	PlacedMediaId *openapi_types.UUID `json:"placed_media_id,omitempty"`
 }
 
 // WhiteboardMove defines model for WhiteboardMove.

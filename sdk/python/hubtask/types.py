@@ -6536,6 +6536,7 @@ class WhiteboardCommentChange(TypedDict, total=False):
 
 class WhiteboardMediaPlacement(TypedDict, total=False):
     media_id: Required[str]
+    placed_media_id: str
 
 class WhiteboardBacklinkList(TypedDict, total=False):
     data: Required[list[dict[str, Any]]]

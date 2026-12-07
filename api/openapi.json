@@ -38003,7 +38003,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "whiteboard place-file",
         "summary": "Place an uploaded file on a whiteboard",
-        "description": "Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -74328,6 +74328,12 @@
             "type": "string",
             "format": "uuid",
             "description": "A confirmed upload."
+          },
+          "placed_media_id": {
+            "type": "string",
+            "format": "uuid",
+            "readOnly": true,
+            "description": "The file the board now holds: the upload named, or for an office file a template of the workspace keeps, the board's own copy of it. Objects put on the board name this one.\n"
           }
         }
       },

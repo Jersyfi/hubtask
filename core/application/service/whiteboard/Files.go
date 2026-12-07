@@ -43,22 +43,24 @@ type MediaObjects interface {
 // Placing is what grants reading, so it is judged here and not by the scene: the object is one
 // the writer uploaded, one a board they may read already holds - a picture copied from one
 // board to another - or one a template of the workspace holds (UC-CNV-12 check 2). Anything else is not found, as GetMedia answers it (T-04).
+// An office file a template keeps is placed as the board's own copy, as on a board made from the
+// template (specification §7.1).
 type AttachWhiteboardMedia struct{ Studio Studio }
 
-// Execute places the object.
-func (h AttachWhiteboardMedia) Execute(ctx context.Context, actor appshared.ActorContext, boardID, mediaID shared.ID) error {
+// Execute places the object and answers the one the board holds: the object, or its copy.
+func (h AttachWhiteboardMedia) Execute(ctx context.Context, actor appshared.ActorContext, boardID, mediaID shared.ID) (shared.ID, error) {
 	if h.Studio.Media == nil {
-		return shared.ErrNotFound.WithDetail("whiteboards.media_not_found")
+		return "", shared.ErrNotFound.WithDetail("whiteboards.media_not_found")
 	}
 	if err := actor.RequireScope(boardsWrite); err != nil {
-		return err
+		return "", err
 	}
 	board, err := h.Studio.placeOf(ctx, actor, boardID, false)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err := h.Studio.authorizeWrite(ctx, actor, board.HubID, board.ID, BoardMediaPlacedAction); err != nil {
-		return err
+		return "", err
 	}
 	var object media.Object
 	var holders []shared.ID
@@ -75,30 +77,40 @@ func (h AttachWhiteboardMedia) Execute(ctx context.Context, actor appshared.Acto
 		return err
 	})
 	if errors.Is(err, shared.ErrNotFound) || (err == nil && (object.Status != media.StatusReady || object.DeletedAt != nil)) {
-		return shared.ErrNotFound.WithDetail("whiteboards.media_not_found")
+		return "", shared.ErrNotFound.WithDetail("whiteboards.media_not_found")
 	}
 	if err != nil {
-		return err
+		return "", err
 	}
 	if object.CreatedBy != actor.AccountID && !heldByTemplate {
 		mayRead, err := h.anyReadable(ctx, actor, holders)
 		if err != nil {
-			return err
+			return "", err
 		}
 		if !mayRead {
-			return shared.ErrNotFound.WithDetail("whiteboards.media_not_found")
+			return "", shared.ErrNotFound.WithDetail("whiteboards.media_not_found")
 		}
 	}
 	// An avatar or an import is not a board's to show, and an erasure would keep it once placed.
 	if err := object.Attachable(media.UsageAttachment); err != nil {
-		return err
+		return "", err
 	}
-	return h.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+	placing := mediaID
+	if heldByTemplate && media.IsOfficeFile(object.ContentType, object.FileName) {
+		// Every member reads a template: the template's own file on a board its writers edit would
+		// carry one hub's edit to every board it is put on once the template is gone.
+		_, files, err := h.Studio.copyOffice(ctx, actor, domain.Scene{}, []shared.ID{mediaID})
+		if err != nil {
+			return "", err
+		}
+		placing = files[0]
+	}
+	return placing, h.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		if _, err := h.Studio.find(ctx, board.ID, true, false); err != nil {
 			return err
 		}
 		// The board holds it already: a retry, answered as the first placing was, full board or not.
-		held, err := h.Studio.Boards.HoldsMedia(ctx, board.ID, mediaID)
+		held, err := h.Studio.Boards.HoldsMedia(ctx, board.ID, placing)
 		if err != nil || held {
 			return err
 		}
@@ -110,7 +122,7 @@ func (h AttachWhiteboardMedia) Execute(ctx context.Context, actor appshared.Acto
 			return shared.ErrConflict.WithDetail("whiteboards.media_full").
 				WithParams(map[string]string{"maximum": strconv.Itoa(domain.MaxFiles)})
 		}
-		if err := h.Studio.Boards.AttachMedia(ctx, board.ID, mediaID); err != nil {
+		if err := h.Studio.Boards.AttachMedia(ctx, board.ID, placing); err != nil {
 			return err
 		}
 		return h.Studio.record(ctx, actor, BoardMediaPlacedAction, board, nil)
@@ -136,9 +148,11 @@ func (h AttachWhiteboardMedia) Descriptor() usecase.Descriptor {
 		Name: AttachWhiteboardMediaName, Permission: service.PermissionWriteItems,
 		Summary: "Places a confirmed upload on a whiteboard, so that its pictures and file objects draw it and " +
 			"every reader of the board may read it: one the caller uploaded, one a board they may read holds, or one " +
-			"a template of the workspace holds.",
-		SideEffects: "Writes the placement and an audit entry.",
-		TokenScope:  boardsWrite,
+			"a template of the workspace holds. An office file a template keeps is placed as the board's own copy, " +
+			"which placed_media_id names.",
+		SideEffects: "Writes the placement and an audit entry; for an office file a template keeps, stores a copy " +
+			"that counts against the workspace's storage.",
+		TokenScope: boardsWrite,
 		Input: []usecase.Field{
 			{Name: "whiteboard_id", Kind: usecase.KindID, Required: true, Description: "The board."},
 			{Name: "media_id", Kind: usecase.KindID, Required: true, Description: "A confirmed upload."},
@@ -153,10 +167,11 @@ func (h AttachWhiteboardMedia) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			if err := h.Execute(ctx, actor, board, object); err != nil {
+			placed, err := h.Execute(ctx, actor, board, object)
+			if err != nil {
 				return nil, err
 			}
-			return usecase.Output{"media_id": object.String()}, nil
+			return usecase.Output{"media_id": object.String(), "placed_media_id": placed.String()}, nil
 		}),
 	})
 }

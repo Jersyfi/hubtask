@@ -29027,6 +29027,9 @@ type WhiteboardList struct {
 type WhiteboardMediaPlacement struct {
 	// MediaId A confirmed upload.
 	MediaId openapi_types.UUID `json:"media_id"`
+
+	// PlacedMediaId The file the board now holds: the upload named, or for an office file a template of the workspace keeps, the board's own copy of it. Objects put on the board name this one.
+	PlacedMediaId *openapi_types.UUID `json:"placed_media_id,omitempty"`
 }
 
 // WhiteboardMove defines model for WhiteboardMove.
@@ -46982,7 +46985,7 @@ type ClientInterface interface {
 
 	// AttachWhiteboardMediaWithBody Place an uploaded file on a whiteboard
 	//
-	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -46991,7 +46994,7 @@ type ClientInterface interface {
 
 	// AttachWhiteboardMedia Place an uploaded file on a whiteboard
 	//
-	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -72247,7 +72250,7 @@ func (c *Client) ListWhiteboardMedia(ctx context.Context, whiteboardId Whiteboar
 
 // AttachWhiteboardMediaWithBody Place an uploaded file on a whiteboard
 //
-// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -72266,7 +72269,7 @@ func (c *Client) AttachWhiteboardMediaWithBody(ctx context.Context, whiteboardId
 
 // AttachWhiteboardMedia Place an uploaded file on a whiteboard
 //
-// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -128851,7 +128854,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttachWhiteboardMediaWithBodyWithResponse Place an uploaded file on a whiteboard
 	//
-	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -128860,7 +128863,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttachWhiteboardMediaWithResponse Place an uploaded file on a whiteboard
 	//
-	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -194590,7 +194593,7 @@ func (c *ClientWithResponses) ListWhiteboardMediaWithResponse(ctx context.Contex
 
 // AttachWhiteboardMediaWithBodyWithResponse Place an uploaded file on a whiteboard
 //
-// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -194605,7 +194608,7 @@ func (c *ClientWithResponses) AttachWhiteboardMediaWithBodyWithResponse(ctx cont
 
 // AttachWhiteboardMediaWithResponse Place an uploaded file on a whiteboard
 //
-// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

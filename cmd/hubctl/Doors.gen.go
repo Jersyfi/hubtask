@@ -3454,7 +3454,7 @@ var generatedCommands = []door{
 		Body: []doorParam{
 			{Name: "media_id", Kind: "uuid", Help: "A confirmed upload", Required: true},
 		},
-		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"media_id"}},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"media_id", "placed_media_id"}},
 	{Group: "whiteboard", Verb: "restore", OperationID: "restoreWhiteboard", Method: "POST", Path: "/whiteboards/{whiteboardId}:restore", Summary: "Bring a whiteboard back from the trash",
 		PathParams: []doorParam{
 			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},

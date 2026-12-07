@@ -505,6 +505,53 @@ func TestATemplateAndEachBoardMadeFromItKeepTheirOwnOfficeFile(t *testing.T) {
 	}
 }
 
+// specification §7.1: an office file a template keeps, put on a board, is placed as the board's own
+// copy and the answer names it, so an edit on that board reaches neither the template nor another
+// board; a template's picture, an office file no template keeps and a picture are placed themselves.
+func TestAnOfficeFileATemplateKeepsIsPlacedAsTheBoardsOwnCopy(t *testing.T) {
+	tpl, boards, _, _ := templates(t)
+	copies := &copier{office: map[shared.ID]bool{templatePlan: true, annasOffer: true}}
+	tpl.Studio.Copier = copies
+	ctx := context.Background()
+	place := AttachWhiteboardMedia{Studio: tpl.Studio}.Descriptor().Handler
+	var placed []shared.ID
+	for _, title := range []string{"One", "Two"} {
+		board, _, err := CreateWhiteboard{Studio: tpl.Studio}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: title})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := place.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": board.ID.String(), "media_id": templatePlan.String()})
+		if err != nil {
+			t.Fatalf("the template's office file: %v", err)
+		}
+		own := shared.MustParseID(out["placed_media_id"].(string))
+		if out["media_id"] != templatePlan.String() || own == templatePlan {
+			t.Fatalf("answered %v", out)
+		}
+		if got := boards.media[board.ID]; !slices.Equal(got, []shared.ID{own}) {
+			t.Errorf("%s holds %v, want its own copy alone", title, got)
+		}
+		placed = append(placed, own)
+		for _, same := range []shared.ID{templateLogo, annasOffer, annasPicture} {
+			out, err := place.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": board.ID.String(), "media_id": same.String()})
+			if err != nil {
+				t.Fatalf("placing %v: %v", same, err)
+			}
+			if out["placed_media_id"] != same.String() || !slices.Contains(boards.media[board.ID], same) {
+				t.Errorf("%v was placed as %v", same, out["placed_media_id"])
+			}
+		}
+	}
+	if placed[0] == placed[1] {
+		t.Errorf("two boards share the copy %v", placed[0])
+	}
+	for _, asked := range copies.asked {
+		if !slices.Equal(asked, []shared.ID{templatePlan}) {
+			t.Errorf("copying was asked for %v", asked)
+		}
+	}
+}
+
 // UC-CNV-12 check 2: a picture a template holds is placed on a board by any writer, though another
 // person uploaded it.
 func TestATemplatesPictureIsPlacedByAnyWriter(t *testing.T) {
@@ -514,7 +561,7 @@ func TestATemplatesPictureIsPlacedByAnyWriter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := (AttachWhiteboardMedia{Studio: tpl.Studio}).Execute(ctx, actor(anna), board.ID, templateLogo); err != nil {
+	if _, err := (AttachWhiteboardMedia{Studio: tpl.Studio}).Execute(ctx, actor(anna), board.ID, templateLogo); err != nil {
 		t.Fatalf("the template's picture: %v", err)
 	}
 	if !slices.Contains(boards.media[board.ID], templateLogo) {
