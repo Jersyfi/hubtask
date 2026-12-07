@@ -98,7 +98,10 @@ test('chromium: the board has no head; islands in the four corners and the dock 
   const zoom = await box(page.locator('.zoombar'));
   assert.ok(title.x - stage.x < 40 && title.y - stage.y < 40, 'menu and title are not top left');
   assert.ok(stage.x + stage.width - (people.x + people.width) < 40 && people.y - stage.y < 40, 'people and moderation are not top right');
-  assert.ok(stage.x + stage.width - (zoom.x + zoom.width) < 40 && stage.y + stage.height - (zoom.y + zoom.height) < 40, 'the zoom is not bottom right');
+  // At the foot, or just above the dock's row where the two would meet beside the sidebar (N-61).
+  const isAtFoot = stage.y + stage.height - (zoom.y + zoom.height) < 40;
+  const isAboveDock = zoom.y + zoom.height <= tools.y && stage.y + stage.height - (zoom.y + zoom.height) < 40 + tools.height + 40;
+  assert.ok(stage.x + stage.width - (zoom.x + zoom.width) < 40 && (isAtFoot || isAboveDock), 'the zoom is not bottom right');
   const controls = [title, people, zoom, tools];
   const cover = controls.reduce((sum, each) => sum + each.width * each.height, 0) / (stage.width * stage.height);
   assert.ok(cover < 0.08, `the controls cover ${(cover * 100).toFixed(1)} % of the surface`);
