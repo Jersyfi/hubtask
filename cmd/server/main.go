@@ -5232,6 +5232,7 @@ func run() error {
 			// The templates a legal hold kept after their deletion, removed once none does
 			// (data-retention.md §4).
 			DeletedTemplates:           postgres.DeletedTemplateRepository{},
+			DeletedWhiteboardTemplates: postgres.DeletedWhiteboardTemplateRepository{},
 			History:                    notifications,
 			// The outbox's own rows: ADR-0007's second countermeasure, for a table that would
 			// otherwise only ever grow.

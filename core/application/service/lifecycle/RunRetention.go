@@ -127,6 +127,9 @@ type RunRetention struct {
 	// each once no hold does (data-retention.md §4). Optional: wired without it, they stay until a
 	// pass that has it.
 	DeletedTemplates repository.DeletedTemplates
+	// DeletedWhiteboardTemplates are the workspace's whiteboard templates deleted while a hold on the
+	// workspace covered them, swept as the entry templates are.
+	DeletedWhiteboardTemplates repository.DeletedTemplates
 }
 
 // OrphanedHubs is the work context's catch-all for private hubs without a member.
@@ -445,11 +448,16 @@ func (h RunRetention) Execute(
 		}
 	}
 
-	templates, err := h.sweepDeletedTemplates(ctx, started)
+	templates, err := h.sweepDeletedTemplates(ctx, started, h.DeletedTemplates, templateTable)
 	if err != nil {
 		return outcome, err
 	}
 	outcome.add(templates)
+	boardTemplates, err := h.sweepDeletedTemplates(ctx, started, h.DeletedWhiteboardTemplates, whiteboardTemplateTable)
+	if err != nil {
+		return outcome, err
+	}
+	outcome.add(boardTemplates)
 
 	// Reported as one outcome, so that the job's decision about coming back straight away covers
 	// every kind: a pass that emptied the trash and left a full batch of notifications has not
@@ -1313,8 +1321,8 @@ const RetentionRunAction audit.Action = "retention.executed"
 // behind it. A template still held counts as blocked, never as matched, so a hold that stands for
 // months does not bring the job straight back (Exhausted). No audit entry: the deletion was
 // audited (`template.deleted`), and so is the release that lets it go.
-func (h RunRetention) sweepDeletedTemplates(ctx context.Context, started time.Time) (Outcome, error) {
-	if h.DeletedTemplates == nil {
+func (h RunRetention) sweepDeletedTemplates(ctx context.Context, started time.Time, deleted repository.DeletedTemplates, table string) (Outcome, error) {
+	if deleted == nil {
 		return Outcome{}, nil
 	}
 	holds, err := h.Purger.Holds.Active(ctx)
@@ -1329,7 +1337,7 @@ func (h RunRetention) sweepDeletedTemplates(ctx context.Context, started time.Ti
 	batch := h.Purger.BatchSize
 	var after shared.ID
 	for {
-		page, err := h.DeletedTemplates.Deleted(ctx, after, batch)
+		page, err := deleted.Deleted(ctx, after, batch)
 		if err != nil {
 			return outcome, err
 		}
@@ -1344,14 +1352,14 @@ func (h RunRetention) sweepDeletedTemplates(ctx context.Context, started time.Ti
 			}
 			released = append(released, template.ID)
 		}
-		removed, err := h.DeletedTemplates.Remove(ctx, released)
+		removed, err := deleted.Remove(ctx, released)
 		if err != nil {
 			return outcome, err
 		}
 		removals := make([]domain.Removal, 0, len(removed))
 		for _, id := range removed {
 			removals = append(removals, domain.Removal{
-				Entity: templateTable, EntityID: id, Reason: domain.DeletedByRetention,
+				Entity: table, EntityID: id, Reason: domain.DeletedByRetention,
 			})
 		}
 		if err := h.Purger.record(ctx, removals, started); err != nil {
@@ -1368,5 +1376,9 @@ func (h RunRetention) sweepDeletedTemplates(ctx context.Context, started time.Ti
 	return outcome, nil
 }
 
-// templateTable is the template's table, in the words the journal and the tombstone use.
-const templateTable = "template"
+// templateTable and whiteboardTemplateTable are the templates' tables, in the words the journal
+// and the tombstone use.
+const (
+	templateTable           = "template"
+	whiteboardTemplateTable = "whiteboard_template"
+)
