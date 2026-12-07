@@ -49,8 +49,8 @@ const PAGE_TARGET = { kind: 'PAGE', id: PAGE_ID, anchor: null, available: true, 
  * `held`: the socket answers only once it settles, and the walk goes on while the board says it is connecting;
  * `'down'`: the socket is closed at once, as a lost network.
  */
-async function open(browser, { writable = true, elements = ELEMENTS, held = undefined, path = `/whiteboards/${BOARD_ID}`, boardHeld = undefined, routes = undefined } = {}) {
-  const { page, context, failures } = await signedIn(browser, 1440, 900);
+async function open(browser, { writable = true, elements = ELEMENTS, held = undefined, path = `/whiteboards/${BOARD_ID}`, boardHeld = undefined, routes = undefined, hasTouch = false } = {}) {
+  const { page, context, failures } = await signedIn(browser, 1440, 900, { hasTouch });
   const saved = [];
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     ws.onMessage(() => {});
@@ -1149,4 +1149,22 @@ test('chromium: the zoom\'s menu draws an act\'s keys one way, as the object\'s 
   assert.equal((await zoomIn.innerText()).includes('Ctrl'), false, `the zoom row draws two ways: ${await zoomIn.innerText()}`);
   assert.match(await zoomIn.innerText(), /⌘/u, 'the zoom row draws no key');
   assert.deepEqual(failures, []);
+});
+// The canvas's description names the keys for each person, and how to move around for the device:
+// a reader's names Tab and Enter, a finger's speaks of no scrolling and no Ctrl or ⌘.
+test('chromium: a reader\'s canvas description names the keys a reader has; a touch screen\'s names no mouse or Ctrl (§13 4.1.2)', async (t) => {
+  const browser = await sharedChromium(t);
+  const described = (page) => page.getByRole('application').evaluate((svg) => document.getElementById(svg.getAttribute('aria-describedby'))?.textContent ?? '');
+  const reader = await open(browser, { writable: false });
+  t.after(() => reader.context.close());
+  const read = await described(reader.page);
+  assert.match(read, /^Tab walks the objects/u, `a reader's description names no keys: ${read}`);
+  assert.match(read, /Enter opens a card, a file or a web link/u);
+  assert.match(read, /hold Ctrl or ⌘ and scroll to zoom\.$/u);
+  const touch = await open(browser, { hasTouch: true });
+  t.after(() => touch.context.close());
+  const said = await described(touch.page);
+  assert.match(said, /^Tab walks the objects/u);
+  assert.equal(/scroll|Ctrl/u.test(said), false, `a touch screen's description speaks of the mouse: ${said}`);
+  assert.deepEqual([...reader.failures, ...touch.failures], []);
 });

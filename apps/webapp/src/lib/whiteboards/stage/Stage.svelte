@@ -787,7 +787,8 @@
     {edges}
   />
 </svg>
-<VisuallyHidden><span id="board-canvas-hint">{t(store.writable ? 'app.whiteboards.canvas_keys' : 'app.whiteboards.hint_read')}</span></VisuallyHidden>
+<!-- The keys the person has, then how this device moves around: a finger speaks of no mouse. -->
+<VisuallyHidden><span id="board-canvas-hint">{t(store.writable ? 'app.whiteboards.canvas_keys' : 'app.whiteboards.canvas_keys_read')} {t(viewport.isCoarse ? 'app.whiteboards.canvas_touch' : 'app.whiteboards.hint_read')}</span></VisuallyHidden>
 
 <style>
   /* Choosing never selects the words drawn on the board as the page's text. */
