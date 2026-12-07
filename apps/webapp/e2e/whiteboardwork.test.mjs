@@ -531,6 +531,62 @@ test('chromium: a connector inside a frame is chosen by a click, its bar offers 
   assert.deepEqual(failures, []);
 });
 
+/**
+ * The board's reads and writes as the server keeps its version: each write that changes the board
+ * counts it up, and a write naming another version in `If-Match` is refused. Answers the writes.
+ */
+async function versioned(context, { title = 'Retro', elements = ELEMENTS } = {}) {
+  const stored = { version: 1, title, elements };
+  const writes = [];
+  await context.route(`**/api/v1/whiteboards/${BOARD_ID}`, (route) => {
+    const request = route.request();
+    if (request.method() === 'GET') return route.fulfill({ json: board(stored.elements, { title: stored.title, version: stored.version }) });
+    if (request.method() !== 'PATCH') return route.fallback();
+    const change = request.postDataJSON();
+    const named = request.headers()['if-match'];
+    const write = { fields: Object.keys(change).sort().join(','), ifMatch: named };
+    writes.push(write);
+    if (named !== undefined && named !== `"${stored.version}"`) {
+      write.status = 409;
+      return route.fulfill({ status: 409, contentType: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title: 'version conflict', status: 409, code: 'version_conflict', detail_code: 'whiteboards.version_conflict' }) });
+    }
+    write.status = 200;
+    if (change.title !== undefined) stored.title = change.title;
+    if (change.elements !== undefined) stored.elements = change.elements;
+    stored.version += 1;
+    return route.fulfill({ json: board(stored.elements, { title: stored.title, version: stored.version }) });
+  });
+  return writes;
+}
+
+test('chromium: a board changed and saved in this session is renamed from its menu, the rename naming the version its save answered', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  const writes = await versioned(context);
+  const canvas = page.getByRole('application');
+  await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
+  await whenLive(page);
+  // A change: the first object chosen by the keyboard and taken off, saved.
+  await canvas.focus();
+  await page.keyboard.press('Tab');
+  const savedScene = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID) && 'elements' in (response.request().postDataJSON() ?? {}));
+  await page.keyboard.press('Delete');
+  assert.equal((await savedScene).status(), 200);
+  await whenLive(page);
+  await page.getByRole('button', { name: 'More on this whiteboard' }).click();
+  await page.getByRole('menuitem', { name: 'Rename' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Rename' });
+  await dialog.getByRole('textbox', { name: 'Title' }).fill('Retro, renamed');
+  const renamed = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID) && 'title' in (response.request().postDataJSON() ?? {}));
+  await dialog.getByRole('button', { name: 'Rename' }).click();
+  assert.equal((await renamed).status(), 200, `the rename was refused: ${JSON.stringify(writes)}`);
+  assert.deepEqual(writes.map((each) => [each.fields, each.ifMatch, each.status]), [['elements,scene_version', undefined, 200], ['title', '"2"', 200]]);
+  await page.getByRole('heading', { name: 'Retro, renamed' }).waitFor({ timeout: 5_000 });
+  assert.equal(await page.locator('.toast').filter({ hasText: 'changed the whiteboard meanwhile' }).count(), 0, 'a conflict was said');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: the dock answers its keys, a placing tool springs back, a double click holds it and the pen stays, a note names who put it there (UC-CNV-01 checks 11, 14)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser);

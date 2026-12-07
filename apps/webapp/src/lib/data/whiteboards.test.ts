@@ -6,6 +6,7 @@ import { test } from 'node:test';
 
 import {
   BOARD_COLOURS,
+  BoardVersions,
   SWATCH_COLOURS,
   backlinkHref, chipLabel, linkAddress, placeCarried, boardFileName, boardInWords, chipEntries, clockOf, lengthOf, commentParts, entryOfNote, liveBoardPath, mentionOf, notesInFrame, peerColour, pictureColours, pinOf, readNative,
   mentionWord, mentionsBack, namesMe, openToYou, peopleNamed, rewritable, sceneChange, threadsOf, voterKey,
@@ -290,4 +291,16 @@ test('a chip is named by the person, the mention\'s label, the entry\'s key or t
   assert.equal(name({ kind: 'entry', id: 'E1', anchor: null }), 'TAMA-31');
   assert.equal(name({ kind: 'entry', id: 'e2', anchor: null }), 'Plan');
   assert.equal(name({ kind: 'entry', id: 'e3', anchor: null }), '–');
+});
+
+test('a write of the board names the newest version known: the one read, or a later one its own save answered', () => {
+  const versions = new BoardVersions();
+  const read = { id: 'b1', version: 3 };
+  assert.equal(versions.of(read), 3);
+  versions.saw({ id: 'b1', version: 4 });
+  versions.saw({ id: 'b2', version: 9 });
+  assert.equal(versions.of(read), 4, 'a save counted the version up');
+  versions.saw({ id: 'b1', version: 2 });
+  assert.equal(versions.of(read), 4, 'an older answer does not take the version back');
+  assert.equal(versions.of({ id: 'b1', version: 6 }), 6, 'a newer read wins');
 });

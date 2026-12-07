@@ -23,6 +23,25 @@ export function sceneChange(elements: NonNullable<WhiteboardChange['elements']>)
   return { elements, scene_version: SCENE_VERSION };
 }
 
+/**
+ * The version a write of the board names in `If-Match`: the newest of the one read and those its
+ * own saves answered. A saved scene counts the board's version up, and the screen does not read the
+ * board again after a save, so the version it read is stale after the first change.
+ */
+export class BoardVersions {
+  readonly #seen = new Map<string, number>();
+
+  /** Notes the version an answer carries. */
+  saw(board: { readonly id: string; readonly version: number }): void {
+    if (board.version > (this.#seen.get(board.id) ?? 0)) this.#seen.set(board.id, board.version);
+  }
+
+  /** The newest version known of the board. */
+  of(board: { readonly id: string; readonly version: number }): number {
+    return Math.max(board.version, this.#seen.get(board.id) ?? 0);
+  }
+}
+
 /** The ten label colours a sticky note or shape may take, in the design system's order. */
 export const BOARD_COLOURS = ['amber', 'lime', 'green', 'teal', 'blue', 'violet', 'magenta', 'red', 'orange', 'slate'] as const;
 

@@ -7,7 +7,8 @@
  *
  * **A scene write is not an edit of a form.** While people draw together the live document is the
  * board; the canvas saves the scene beside it without `If-Match`, the write landing on what stands,
- * so two writers' saves never refuse each other. A title is written with the board's version.
+ * so two writers' saves never refuse each other. A title is written with the newest version known
+ * of the board, its own saves' answers among them (`BoardVersions`).
  */
 
 import type {
@@ -17,7 +18,7 @@ import type {
 import { SCENE_VERSION } from '@hubtask/whiteboard';
 
 import { engine, INTENT } from './engine.ts';
-import { liveBoardPath, sceneChange } from './whiteboards.ts';
+import { BoardVersions, liveBoardPath, sceneChange } from './whiteboards.ts';
 
 export * from './whiteboards.ts';
 
@@ -33,6 +34,8 @@ const CONVERT_TIMEOUT_MS = 32_000;
 const touched = (hubId: string, boardId: string) => [boardPath(boardId), boardsPath(hubId)];
 
 class Whiteboards {
+  readonly #versions = new BoardVersions();
+
   /** Makes a board; every make names the version of the scene this client writes. */
   create(hubId: string, body: WhiteboardCreate): Promise<WhiteboardRead> {
     return engine.mutate<WhiteboardRead>('POST', boardsPath(hubId), { ...body, scene_version: SCENE_VERSION }, {
@@ -44,9 +47,9 @@ class Whiteboards {
   rename(board: Whiteboard, title: string): Promise<WhiteboardRead> {
     const change: WhiteboardChange = { title };
     return engine.mutate<WhiteboardRead>('PATCH', boardPath(board.id), change, {
-      ifMatch: `"${board.version}"`,
+      ifMatch: `"${this.#versions.of(board)}"`,
       invalidates: touched(board.hub_id, board.id),
-    });
+    }).then((read) => this.#saw(read));
   }
 
   /**
@@ -57,7 +60,12 @@ class Whiteboards {
   saveScene(board: Whiteboard, elements: NonNullable<WhiteboardChange['elements']>): Promise<WhiteboardRead> {
     return engine.mutate<WhiteboardRead>('PATCH', boardPath(board.id), sceneChange(elements), {
       invalidates: [boardsPath(board.hub_id)],
-    });
+    }).then((read) => this.#saw(read));
+  }
+
+  #saw(read: WhiteboardRead): WhiteboardRead {
+    this.#versions.saw(read);
+    return read;
   }
 
   /** Places the board in the content tree: under a page of its hub or at the top (UC-CNV-10 check 2). */
