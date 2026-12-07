@@ -1469,6 +1469,40 @@ test('chromium: a version brought back that names a covered note says to the res
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
+test('chromium: the undo of a restore leaves private mode on, and its redo after Reveal covers the note again and says private mode is on (UC-CNV-06, UC-CNV-05 check 6)', async (t) => {
+  const browser = await sharedChromium(t);
+  const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan', covered_by: OTHER.id };
+  const version = (seq, elements, name = null) => ({ seq, title: 'Retro', author_id: ACCOUNT.id, name, element_count: elements.length, created_at: `2026-11-2${seq}T16:05:00Z`, elements });
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }], { versions: [version(2, ELEMENTS), version(1, [...ELEMENTS, secret], 'Before the retro')] });
+  t.after(() => close(people));
+  const [restorer, writer] = people.map(({ page }) => page);
+  const started = 'Private mode is on: new notes are covered for others until someone reveals them.';
+  const covered = restorer.getByRole('application').locator('[data-board-covered]');
+  await restorer.locator('[data-board-sheet=history]').click();
+  await restorer.locator('[data-board-side]').getByRole('button', { name: 'More for this version' }).nth(1).click();
+  await restorer.getByRole('menuitem', { name: 'Bring back' }).click();
+  await restorer.getByRole('dialog', { name: 'Bring this version back for everyone?' }).getByRole('button', { name: 'Bring it back' }).click();
+  const back = restorer.locator('.toast', { hasText: 'is back on the whiteboard' }).filter({ hasText: started });
+  await back.waitFor({ timeout: 10_000 });
+  await covered.waitFor({ timeout: 5_000 });
+  const heard = await hearing(restorer);
+  await back.getByRole('button', { name: 'Undo' }).click();
+  await covered.waitFor({ state: 'detached', timeout: 5_000 });
+  await heard.waitFor('Undone.');
+  // Only Reveal ends private mode (§10.2): the undo leaves it on for everyone, and says nothing of it.
+  for (const page of [restorer, writer]) await sessionBar(page).getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 5_000 });
+  await sessionBar(restorer).getByRole('button', { name: 'Reveal' }).click();
+  await sessionBar(writer).getByRole('button', { name: 'Reveal' }).waitFor({ state: 'detached', timeout: 5_000 });
+  await restorer.getByRole('application').focus();
+  await restorer.keyboard.press('ControlOrMeta+Shift+z');
+  await heard.waitFor(`Your change is back. ${started}`);
+  await covered.waitFor({ timeout: 5_000 });
+  assert.equal(await restorer.getByRole('application').getByText('Secret plan').count(), 0, 'the redo showed words never revealed');
+  await sessionBar(writer).getByRole('button', { name: 'Reveal' }).waitFor({ timeout: 5_000 });
+  assert.deepEqual((await heard.said()).filter((said) => said.includes(started)), [`Your change is back. ${started}`], 'the undo or Reveal said private mode is on');
+  for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
 test('chromium: at 390 the lasting warning of words offered back stands clear of the History sheet\'s rows and of the islands (D-28)', async (t) => {
   const browser = await sharedChromium(t);
   const older = ELEMENTS.filter((e) => e.id !== 's1');

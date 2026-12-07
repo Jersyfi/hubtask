@@ -1311,7 +1311,8 @@ export class BoardStore {
   undo(): void {
     if (this.isConnecting || this.#refuseLooking()) return;
     this.selected = [];
-    announcer.say(t(this.history.undo() ? 'app.whiteboards.undone' : 'app.whiteboards.nothing_to_undo'));
+    const wasPrivate = this.isPrivate;
+    announcer.say(this.#saidWith(this.history.undo(Date.now()) ? 'app.whiteboards.undone' : 'app.whiteboards.nothing_to_undo', wasPrivate));
     this.#historyChanged();
     this.#importGone();
   }
@@ -1323,7 +1324,8 @@ export class BoardStore {
   undoStep(step: HistoryStep): void {
     if (this.isConnecting || this.#refuseLooking()) return;
     this.selected = [];
-    announcer.say(t(this.history.undoStep(step) ? 'app.undo.done' : 'app.whiteboards.nothing_to_undo'));
+    const wasPrivate = this.isPrivate;
+    announcer.say(this.#saidWith(this.history.undoStep(step, Date.now()) ? 'app.undo.done' : 'app.whiteboards.nothing_to_undo', wasPrivate));
     this.#historyChanged();
     this.#importGone();
   }
@@ -1352,7 +1354,17 @@ export class BoardStore {
   redo(): void {
     if (this.isConnecting || this.#refuseLooking()) return;
     this.selected = [];
-    announcer.say(t(this.history.redo() ? 'app.whiteboards.redone' : 'app.whiteboards.nothing_to_redo'));
+    const wasPrivate = this.isPrivate;
+    announcer.say(this.#saidWith(this.history.redo(Date.now()) ? 'app.whiteboards.redone' : 'app.whiteboards.nothing_to_redo', wasPrivate));
+  }
+
+  /**
+   * An undo's or a redo's sentence, and the switch's where it brought a cover back and so switched
+   * private mode on (§10.2): one sentence, as the live region keeps the last of one tick. The others
+   * see the session bar's private mode, as after a switch by hand.
+   */
+  #saidWith(code: string, wasPrivate: boolean): string {
+    return [t(code), ...(!wasPrivate && this.isPrivate ? [t('app.whiteboards.private_started')] : [])].join(' ');
   }
 
   /**
