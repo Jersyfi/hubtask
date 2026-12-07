@@ -107,6 +107,31 @@ export async function placeCarried(elements: readonly Element[], place: (mediaId
   return ids.filter((_, i) => outcomes[i]?.status === 'rejected');
 }
 
+/**
+ * Places the uploads a workspace template's objects draw and answers the objects as the board then
+ * holds them: an office file a template keeps is placed as the board's own copy, which the server
+ * names in `placed_media_id` (`specification.md` §7.1). Answers the uploads that could not be
+ * placed too; those draw as a placeholder.
+ */
+export async function placeTemplateFiles(
+  elements: readonly Element[],
+  place: (mediaId: string) => Promise<{ placed_media_id?: string }>,
+): Promise<{ elements: Element[]; failed: string[] }> {
+  const ids = [...new Set(elements.flatMap((e) => ((e.kind === 'IMAGE' || e.kind === 'FILE') && e.media_id ? [e.media_id] : [])))];
+  const outcomes = await Promise.allSettled(ids.map((id) => place(id)));
+  const held = new Map<string, string>();
+  const failed: string[] = [];
+  ids.forEach((id, i) => {
+    const outcome = outcomes[i];
+    if (outcome?.status === 'fulfilled') held.set(id, outcome.value.placed_media_id ?? id);
+    else failed.push(id);
+  });
+  return {
+    elements: elements.map((e) => (e.media_id && held.has(e.media_id) ? { ...e, media_id: held.get(e.media_id) } : e)),
+    failed,
+  };
+}
+
 /** The longest web address a link keeps (`whiteboards.link_url_invalid`). */
 const MAX_URL_LENGTH = 2048;
 

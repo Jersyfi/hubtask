@@ -400,6 +400,7 @@ export type WhiteboardList = components['schemas']['WhiteboardList'];
 export type WhiteboardCreate = components['schemas']['WhiteboardCreate'];
 export type WhiteboardChange = components['schemas']['WhiteboardChange'];
 export type WhiteboardMove = components['schemas']['WhiteboardMove'];
+export type WhiteboardMediaPlacement = components['schemas']['WhiteboardMediaPlacement'];
 export type ContainerMovePreview = components['schemas']['ContainerMovePreview'];
 export type MoveFinding = components['schemas']['MoveFinding'];
 export type WhiteboardElement = components['schemas']['WhiteboardElement'];

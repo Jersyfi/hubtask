@@ -226,6 +226,7 @@ export type {
   WhiteboardCreate,
   WhiteboardChange,
   WhiteboardMove,
+  WhiteboardMediaPlacement,
   ContainerMovePreview,
   MoveFinding,
   WhiteboardElement,

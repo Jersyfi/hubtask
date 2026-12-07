@@ -8,7 +8,7 @@ import {
   BOARD_COLOURS,
   BoardVersions,
   SWATCH_COLOURS,
-  backlinkHref, chipLabel, linkAddress, placeCarried, boardFileName, boardInWords, chipEntries, clockOf, lengthOf, commentParts, entryOfNote, liveBoardPath, mentionOf, notesInFrame, peerColour, pictureColours, pinOf, readNative,
+  backlinkHref, chipLabel, linkAddress, placeCarried, placeTemplateFiles, boardFileName, boardInWords, chipEntries, clockOf, lengthOf, commentParts, entryOfNote, liveBoardPath, mentionOf, notesInFrame, peerColour, pictureColours, pinOf, readNative,
   mentionWord, mentionsBack, namesMe, openToYou, peopleNamed, rewritable, sceneChange, threadsOf, voterKey,
 } from './whiteboards.ts';
 
@@ -222,6 +222,27 @@ test('pictures and files carried onto a board - pasted from another or imported 
   );
   assert.deepEqual(placed, ['m1', 'm2']);
   assert.deepEqual(failed, ['m2']);
+});
+
+test('a workspace template\'s files are placed before its objects are put, and the objects name what the board holds: an office file its own copy (specification §7.1)', async () => {
+  const placed: string[] = [];
+  const { elements, failed } = await placeTemplateFiles(
+    [
+      { id: 'i1', kind: 'IMAGE', x: 0, y: 0, width: 10, height: 10, media_id: 'logo' },
+      { id: 'f1', kind: 'FILE', x: 0, y: 0, width: 10, height: 10, media_id: 'plan' },
+      { id: 'f2', kind: 'FILE', x: 0, y: 0, width: 10, height: 10, media_id: 'plan' },
+      { id: 'f3', kind: 'FILE', x: 0, y: 0, width: 10, height: 10, media_id: 'gone' },
+      { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 10, height: 10, text: 'plan' },
+    ],
+    async (id) => {
+      placed.push(id);
+      if (id === 'gone') throw new Error('not found');
+      return { media_id: id, placed_media_id: id === 'plan' ? 'own-plan' : id };
+    },
+  );
+  assert.deepEqual(placed, ['logo', 'plan', 'gone']);
+  assert.deepEqual(elements.map((e) => e.media_id), ['logo', 'own-plan', 'own-plan', 'gone', undefined]);
+  assert.deepEqual(failed, ['gone']);
 });
 
 test('a web link is kept as an address the server takes: a space in it encoded, anything but http(s) or too long refused; a host alone taken as https', () => {

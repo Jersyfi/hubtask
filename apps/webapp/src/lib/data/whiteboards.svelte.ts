@@ -13,7 +13,7 @@
 
 import type {
   Whiteboard, WhiteboardChange, WhiteboardConversion, WhiteboardConvertRequest, WhiteboardCreate, WhiteboardExport, WhiteboardRead, WhiteboardVersionList, WhiteboardVersionRead,
-  WhiteboardBacklinkList, WhiteboardComment, WhiteboardCommentCreate, WhiteboardMove,
+  WhiteboardBacklinkList, WhiteboardComment, WhiteboardCommentCreate, WhiteboardMediaPlacement, WhiteboardMove,
 } from '@hubtask/sync-engine';
 import { SCENE_VERSION } from '@hubtask/whiteboard';
 
@@ -119,7 +119,7 @@ class Whiteboards {
   }
 
   /** An upload made one of the board's files, so its readers read it (UC-CNV-08). */
-  placeMedia(boardId: string, mediaId: string): Promise<{ media_id: string }> {
+  placeMedia(boardId: string, mediaId: string): Promise<WhiteboardMediaPlacement> {
     return engine.mutate('POST', `${boardPath(boardId)}/media`, { media_id: mediaId }, { invalidates: [] });
   }
 
