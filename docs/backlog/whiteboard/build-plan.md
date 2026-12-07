@@ -224,7 +224,8 @@ each in one place.
 Follow-up issues, opened with the pull request:
 
 - Messages with *Undo* pile up on a phone: five cover about 45 % of the board, and identical
-  messages do not name their object. A rule for a stack of messages is the design system's.
+  messages do not name their object. A rule for a stack of messages is owed in the webapp's own
+  `ToastStack` (`apps/webapp/src/lib/frame/`).
 - *Show everything* fits the board under the open import pane at 820; the board's room does not
   yet take that pane.
 - Two versions saved in one minute cannot be told apart in the restore message and the history
@@ -265,13 +266,18 @@ Follow-up issues, opened with the pull request:
   field.
 - A product's tour not answered comes back in a fresh tab: the product is written as seen only
   when its tour ends (`user-experience.md` §3.4, as built).
+- A person who never pressed the board hears no timer tone: the bell shows the sound as on before
+  the first press or key on the board, and no tone plays until then, since the browser allows sound
+  only after a gesture (`TimerSound.prime`). A drawn state for a sound not yet allowed is owed.
+- A rename is refused as changed meanwhile when another writer saved the board since this screen
+  read it: a saved scene counts the board's version up (`Whiteboard.sql`, the scene's update), and
+  the screen learns only its own saves' versions (`whiteboards.svelte.ts`, `#saw`), so the rename's
+  `If-Match` names an older one. Not reproduced in Z1's second walk; the cause is read in the code.
 
 Answered:
 
 - The import message's 8 s: a message holds while the pointer is on it or the focus is in it
   (`ToastStack.svelte`), and one with an act dwells longer (`--dur-dwell-offering`).
-- A person who never pressed the board hears no timer tone: D-23 decided that the sound starts at
-  the first press on the board, as browsers allow, and decided no drawn state before it.
 - On a phone a tap on a card shows no bar: §8's row for scene `select` on the phone keeps the bar
   at the foot until *Properties* asks for it; *Open* is reached there or by the double tap.
 - A markdown link's syntax typed or pasted into a note stays literal: a person's words are stored
@@ -279,8 +285,6 @@ Answered:
   and a bare address is linked.
 - A mouse long press opens no menu: the long press is a touch gesture (`specification-client.md`
   §5.3); a mouse has the right click and Shift+F10.
-- A rename refused as changed meanwhile while another writer saves: not reproduced in Z1's second
-  walk.
 - `ListMediaReferencing*` name no `tenant_id`: every query runs in the transaction that sets
   `app.tenant_id`, and row-level security holds it there (rule 3).
 - *Create* on a hub's *Contents* that opened the home's sheet: *Create* took its place from a
