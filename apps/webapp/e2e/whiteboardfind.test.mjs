@@ -48,7 +48,7 @@ const COMMENT = {
 };
 
 /** The board opened and live, as a person sees it. */
-async function open(browser, { writable = true, width = 1440, height = 900, isMobile = false, path = `/whiteboards/${BOARD_ID}`, searched = [] } = {}) {
+async function open(browser, { writable = true, width = 1440, height = 900, isMobile = false, path = `/whiteboards/${BOARD_ID}`, searched = [], asked } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height, isMobile ? { isMobile: true } : {});
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     ws.onMessage(() => {});
@@ -76,6 +76,8 @@ async function open(browser, { writable = true, width = 1440, height = 900, isMo
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     return stub(route);
   });
+  // A word a search's hit handed to the board, as the tab's storage keeps it (findasked.ts).
+  if (asked) await page.addInitScript((kept) => sessionStorage.setItem('hubtask.search.find-asked', JSON.stringify(kept)), asked);
   await page.goto(`${served.origin}${path}`);
   if (!path.startsWith('/whiteboards/')) return { page, context, failures };
   await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
@@ -228,6 +230,16 @@ test('chromium: search finds the board by its words, and the board opens on the 
   await bar(page).getByText('1 of 6', { exact: true }).waitFor();
   assert.equal((await ringInRoom(page)).inside, true, 'the board did not open on the first hit');
   assert.equal(page.url().includes('eview'), false, 'the search\'s word is in the address');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a word handed over by a hit that no longer stands on the board says No hits', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { asked: { board: BOARD_ID, words: 'walrus' } });
+  t.after(() => context.close());
+  assert.equal(await field(page).inputValue(), 'walrus');
+  await bar(page).getByText('No hits', { exact: true }).first().waitFor();
+  await announced(page, 'No hits');
   assert.deepEqual(failures, []);
 });
 

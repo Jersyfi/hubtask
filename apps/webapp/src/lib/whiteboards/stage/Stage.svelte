@@ -72,7 +72,11 @@
       // A thread asked for by the address opens the board on it, once the comments arrive (BoardCanvas);
       // a search's hit, on the first object find shows.
       if (store.isFinding && store.found.length > 0) store.showFound(0);
-      else if (!store.threadAsked && !store.fitNamed(decodeURIComponent(location.hash.slice(1)))) store.fitOpening();
+      else {
+        // A word asked that no longer stands on the board is said, as typing it would say it.
+        if (store.isFinding) store.showFound(0);
+        if (!store.threadAsked && !store.fitNamed(decodeURIComponent(location.hash.slice(1)))) store.fitOpening();
+      }
       store.isOpened = true;
     });
   });
