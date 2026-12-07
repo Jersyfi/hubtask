@@ -241,6 +241,7 @@ test('UC-CNV-05 check 6: a cover that arrived after Reveal counts for nothing, a
   const { a, b, sync } = apart();
   const board = new Board(a);
   const session = new Facilitation(a);
+  const history = board.history();
   session.startPrivate(board, 'ana', 1);
   sync();
   // Put offline while private mode was on there, and Reveal pressed here meanwhile.
@@ -249,9 +250,17 @@ test('UC-CNV-05 check 6: a cover that arrived after Reveal counts for nothing, a
   session.reveal(board);
   sync();
   assert.deepEqual([board.isCovered('n3'), board.carriesCover('n3')], [false, true]);
+  board.add({ id: 'n4', kind: 'STICKY', x: 200, y: 0, width: 100, height: 100, text: 'mine' }, 'cy');
+  history.stopCapturing();
   session.startPrivate(board, 'cy', 2);
   sync();
   // Everyone read n3 since Reveal; the new private mode covers only what is put from now on.
+  assert.deepEqual([there.isCovered('n3'), there.carriesCover('n3')], [false, false]);
+  assert.equal(JSON.stringify(there.scene()).includes('covered_by'), false);
+  // Nobody's undo puts that cover back: the next undo takes back the note put before.
+  assert.equal(history.undo(), true);
+  sync();
+  assert.equal(board.get('n4'), undefined, 'an undo brought the old cover back');
   assert.deepEqual([there.isCovered('n3'), there.carriesCover('n3')], [false, false]);
   assert.equal(JSON.stringify(there.scene()).includes('covered_by'), false);
 });
