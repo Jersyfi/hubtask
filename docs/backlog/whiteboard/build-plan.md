@@ -302,6 +302,8 @@ stage:
   half covered when it opens.
 - A customer journey's table is drawn with rows as tall as their words, not the 80 units the
   template gives them; the format holds no row height.
+- On `make dev`, a writer's and a reader's walk over the home and a board met several 429 answers
+  in the console (stage I's fifth build); what asked too often was not traced.
 
 ## 5. A family's checkpoint
 
@@ -501,6 +503,7 @@ overrule each; a worker does not add one without a reason a rule gives.
 | `admin` | A board's limits read "4.2 MB" and "67.1 MB" where the scene says "4 MB" and "64 MB" | The page writes the manifest's bytes as the app writes every file's size (`apps/webapp/src/lib/i18n/bytes.ts`, units of 1,000); the manifest answers 4 MiB and 64 MiB |
 | `admin` | Each template's row carries *Rename* beside *Remove* | The scene draws no place for a rename, which UC-CNV-12's story and check 3 name; this page is where the workspace's templates are managed (§10) |
 | `home` | *Import…* and *New whiteboard* stand in the head on *For you* only; the scene draws them on *Templates* too | The home's head draws its acts on its first tab only (`ProductHomeView.svelte`, `primary`), as before this stage |
+| `admin` | The page's head has no product tile beside its title, and the section repeats the title "Whiteboards" as its heading | `SettingsLayout`'s head has no place for a tile, and `SettingsSection` needs a title; every settings page of one section repeats it (`ModulesView.svelte`); neither component was changed |
 
 ## 9. Use-case wordings corrected during the build
 
