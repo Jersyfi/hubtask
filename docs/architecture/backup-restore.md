@@ -383,7 +383,9 @@ read `restore_run` for the result instead.
   included. An import lists the columns its binary knows, so such a pod drops the rest. In the
   levels' rollout, with its release gate still closed, that is an entry type's `level_key`, the
   trash columns of goals, dashboards, sprints, releases and time records (0461, 0464: a trashed goal
-  comes back live) and a jumble entry's `target_page_id`; an entry's `level` and `part_of_id` and
+  comes back live), a jumble entry's `target_page_id`, the workspace's pictures
+  (`workspace_picture`, 0449) and the acknowledged emergency-access notices
+  (`private_hub_access_acknowledgement`, 0448), so members are asked again; an entry's `level` and `part_of_id` and
   the `level` rows only once the gate has opened. Nothing refuses such a restore, and the operator
   has no switch to hold one: the release notes ask administrators not to restore until every pod
   runs the new release.
