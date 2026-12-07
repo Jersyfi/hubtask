@@ -17477,7 +17477,7 @@
   "app.whiteboards.save_template_menu": "Als Vorlage speichern …",
   "app.whiteboards.who_menu": "Wer kann das sehen",
   "app.whiteboards.who_title": "Wer kann dieses Whiteboard sehen",
-  "app.whiteboards.who_sentence": "Alle, die den Hub „{hub}“ lesen dürfen, lesen dieses Whiteboard, und alle, die dort schreiben dürfen, ändern es.",
+  "app.whiteboards.who_sentence": "Alle, die den Hub „{hub}“ lesen dürfen, lesen dieses Whiteboard, und alle, die dort Einträge schreiben dürfen, ändern es.",
   "app.whiteboards.who_page": "Eine Einschränkung der Seite darüber engt das nicht ein.",
   "app.whiteboards.who_people": "Personen in „{hub}“",
   "app.whiteboards.save_template_title": "Als Vorlage speichern",

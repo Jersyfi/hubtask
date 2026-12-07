@@ -378,7 +378,7 @@ const whoOpens = async (page) => {
   await page.getByRole('button', { name: 'More on this whiteboard' }).click();
   await page.getByRole('menuitem', { name: 'Who can see this' }).click();
   const dialog = page.getByRole('dialog', { name: 'Who can see this whiteboard' });
-  await dialog.getByText(`Everyone who may read the hub “${HUB.name}” reads this whiteboard, and everyone who may write there changes it.`).waitFor({ timeout: 5_000 });
+  await dialog.getByText(`Everyone who may read the hub “${HUB.name}” reads this whiteboard, and everyone who may write entries there changes it.`).waitFor({ timeout: 5_000 });
   return dialog;
 };
 

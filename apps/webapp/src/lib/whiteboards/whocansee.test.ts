@@ -17,8 +17,8 @@ const words = (messages: typeof english, hub: string, isUnderPage: boolean) =>
   whoCanSee(hub, isUnderPage).map((said) => messages.t(said.code, said.params)).join(' ');
 
 test('a board at the top of its hub is read by the hub\'s readers and written by its writers, in one sentence', () => {
-  assert.equal(words(english, 'Product', false), 'Everyone who may read the hub “Product” reads this whiteboard, and everyone who may write there changes it.');
-  assert.equal(words(deutsch, 'Produkt', false), 'Alle, die den Hub „Produkt“ lesen dürfen, lesen dieses Whiteboard, und alle, die dort schreiben dürfen, ändern es.');
+  assert.equal(words(english, 'Product', false), 'Everyone who may read the hub “Product” reads this whiteboard, and everyone who may write entries there changes it.');
+  assert.equal(words(deutsch, 'Produkt', false), 'Alle, die den Hub „Produkt“ lesen dürfen, lesen dieses Whiteboard, und alle, die dort Einträge schreiben dürfen, ändern es.');
 });
 
 test('a board under a page says that the page\'s restriction does not reach it (UC-CNV-10, Where it ends)', () => {
