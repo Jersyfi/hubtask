@@ -2479,7 +2479,7 @@ func run() error {
 	// address, server to server, with a token that names the workspace.
 	mediaRead := mediaservice.GetMedia{
 		Objects: mediaObjects, Containers: containers, Transfers: mediaTransfers,
-		Reader: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+		Reader: authorizer, Members: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 		Pages: knowledgeservice.PageMediaReach{Space: pageSpace}, CiFiles: mediaObjects,
 	}
 	// The document server the administration entered may sit on a private network where the
