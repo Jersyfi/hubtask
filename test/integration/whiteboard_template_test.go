@@ -215,7 +215,8 @@ func TestATemplatesFilesAndItsDeletionUnderAHold(t *testing.T) {
 }
 
 // Rule 3, specification.md §8.1: from workspace B nothing of workspace A's templates is counted,
-// found, listed, changed, deleted, removed, placed or read.
+// found, listed, changed, deleted, removed, placed or read; its deleted templates are
+// TestDeletedWhiteboardTemplatesStayInTheirWorkspace's.
 func TestWhiteboardTemplatesStayInTheirWorkspace(t *testing.T) {
 	ctx := context.Background()
 	kept := seedBoardTemplate(ctx, t, freshName(t))
@@ -259,12 +260,6 @@ func TestWhiteboardTemplatesStayInTheirWorkspace(t *testing.T) {
 		if err := repo.Remove(ctx, kept.ID, 1); templateDetail(err) != "whiteboards.template_version_conflict" {
 			t.Errorf("B removed it: %v", err)
 		}
-		if page, err := (postgres.DeletedWhiteboardTemplateRepository{}).Deleted(ctx, shared.ID(""), 1000); err != nil || len(page) != 0 {
-			t.Errorf("B listed deleted templates %v, %v", page, err)
-		}
-		if removed, err := (postgres.DeletedWhiteboardTemplateRepository{}).Remove(ctx, []shared.ID{kept.ID}); err != nil || len(removed) != 0 {
-			t.Errorf("B removed %v, %v", removed, err)
-		}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -280,6 +275,41 @@ func TestWhiteboardTemplatesStayInTheirWorkspace(t *testing.T) {
 			t.Errorf("A's template after B: %+v, %v", got, err)
 		}
 		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Rule 3, specification.md §5.5: the retention pass of workspace B neither lists nor sweeps a
+// template workspace A deleted under a hold; A still lists it.
+func TestDeletedWhiteboardTemplatesStayInTheirWorkspace(t *testing.T) {
+	ctx := context.Background()
+	kept := seedBoardTemplate(ctx, t, freshName(t))
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error { return boardTemplateRepo().SetDeleted(ctx, kept.ID, time.Now(), 1) }); err != nil {
+		t.Fatal(err)
+	}
+	deleted := postgres.DeletedWhiteboardTemplateRepository{}
+	listed := func(page []lifecyclerepo.DeletedTemplate) bool {
+		return slices.ContainsFunc(page, func(d lifecyclerepo.DeletedTemplate) bool { return d.ID == kept.ID })
+	}
+	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
+		if page, err := deleted.Deleted(ctx, shared.ID(""), 1000); err != nil || listed(page) {
+			t.Errorf("B listed A's deleted template: %v, %v", page, err)
+		}
+		if removed, err := deleted.Remove(ctx, []shared.ID{kept.ID}); err != nil || len(removed) != 0 {
+			t.Errorf("B removed %v, %v", removed, err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		page, err := deleted.Deleted(ctx, shared.ID(""), 1000)
+		if err != nil || !listed(page) {
+			t.Errorf("A no longer lists its deleted template: %v, %v", page, err)
+		}
+		_, err = deleted.Remove(ctx, []shared.ID{kept.ID})
+		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
