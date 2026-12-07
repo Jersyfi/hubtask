@@ -4,7 +4,8 @@
 /**
  * The board read as a list (work surface §3): each frame with the objects whose middle stands in
  * it, then the objects in no frame, each in reading order - rows from the top, left to right in a
- * row. Arrows and strokes are not read; what they join is.
+ * row. A connector follows the objects of the group its start stands in, read as "A → B: label"
+ * (`specification-client.md` §13); strokes are not read.
  */
 
 import type { Element } from '@hubtask/whiteboard';
@@ -50,7 +51,20 @@ export function listOfBoard(elements: readonly Element[], frames: readonly Eleme
     for (const e of items) placed.add(e.id);
     return { frame, items: readingOrder(items) };
   });
-  const loose = elements.filter((e) => READ.has(e.kind) && !placed.has(e.id));
-  if (loose.length > 0) groups.push({ items: readingOrder(loose) });
+  const loose: ListGroup = { items: readingOrder(elements.filter((e) => READ.has(e.kind) && !placed.has(e.id))) };
+  const groupOf = new Map<string, ListGroup>();
+  for (const group of [...groups, loose]) for (const e of group.items) groupOf.set(e.id, group);
+  for (const e of elements) if (e.kind === 'CONNECTOR') (groupOf.get(e.from ?? '') ?? loose).items.push(e);
+  if (loose.items.length > 0) groups.push(loose);
   return groups;
+}
+
+/**
+ * A connector's row: "A → B: label", each end named by the object it is attached to, "—" where an
+ * end is free or its object is gone.
+ */
+export function connectorLine(e: Pick<Element, 'from' | 'to' | 'text'>, nameOf: (id: string) => string | undefined): string {
+  const end = (id: string | null | undefined) => (id ? nameOf(id) : undefined) || '—';
+  const label = (e.text ?? '').trim();
+  return `${end(e.from)} → ${end(e.to)}${label ? `: ${label}` : ''}`;
 }

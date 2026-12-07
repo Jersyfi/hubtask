@@ -270,6 +270,26 @@ for (const width of [1440, 820]) {
   });
 }
 
+test('chromium: the list says a connector as "A → B: label" under its start\'s frame, and an object\'s turn and lock in its row (specification-client §13)', async (t) => {
+  const browser = await sharedChromium(t);
+  const elements = [
+    { id: 'f1', kind: 'FRAME', x: 0, y: 0, width: 800, height: 400, text: 'Plan' },
+    { id: 's1', kind: 'STICKY', x: 40, y: 40, width: 180, height: 150, text: 'Idea', rotation: 90, locked: true },
+    { id: 'e1', kind: 'CARD', x: 400, y: 40, width: 260, height: 112, target: { kind: 'ENTRY', id: START } },
+    { id: 'c1', kind: 'CONNECTOR', x: 0, y: 0, width: 0, height: 0, from: 's1', to: 'e1', text: 'leads to' },
+  ];
+  const { page, context, failures, canvas } = await open(browser, { elements, targets: [entryTarget(START, 'TAMA-18', 'Launch')] });
+  t.after(() => context.close());
+  await canvas.locator('g.card[data-id=e1]').waitFor({ timeout: 10_000 });
+  await page.locator('[data-board-menu]').click();
+  await page.getByRole('menu', { name: 'More on this whiteboard' }).getByRole('menuitem', { name: 'Show as a list' }).click();
+  const plan = page.getByRole('region', { name: /^Plan/u });
+  await plan.waitFor({ timeout: 5_000 });
+  const rows = await plan.getByRole('listitem').evaluateAll((all) => all.map((row) => [...row.querySelectorAll('.kind, .words, .meta')].map((each) => each.textContent.trim()).join(' | ')));
+  assert.deepEqual(rows, ['Sticky note | Idea | Rotated 90° | Locked', 'Entry card | TAMA-18 Launch', 'Connector | Idea → TAMA-18 Launch: leads to'], `the list's rows: ${rows.join(' / ')}`);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: *Page or whiteboard* in *Insert* puts a page\'s card; a Hubtask address pasted alone becomes its card (UC-CNV-02 checks 10 and 11)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };

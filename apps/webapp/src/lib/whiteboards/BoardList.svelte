@@ -9,7 +9,7 @@
 
   import { t } from '../i18n/i18n.svelte.ts';
   import { cardKind } from './cards.ts';
-  import { listOfBoard } from './list.ts';
+  import { connectorLine, listOfBoard } from './list.ts';
   import { kindCode } from './bars.ts';
 
   interface Props {
@@ -39,6 +39,19 @@
   }
 
   const groups = $derived(listOfBoard(elements, frames));
+  const byId = $derived(new Map(elements.map((e) => [e.id, e])));
+
+  /** What an object is called in the list: a card by its key and title, any other by its words. */
+  function wordsOfRow(e: Element): string {
+    const card = e.kind === 'CARD' ? cardOf(e) : undefined;
+    return card ? `${card.key ?? ''} ${(card.available ? card.title : undefined) ?? t('app.whiteboards.card_unavailable')}`.trim() : wordsOf(e);
+  }
+
+  /** A row's turn and lock, said where the board draws them (§13). */
+  function stateOf(e: Element): string[] {
+    const turned = Math.round(e.rotation ?? 0) % 360;
+    return [...(turned !== 0 ? [t('app.whiteboards.list_rotated', { degrees: String(turned) })] : []), ...(e.locked ? [t('app.whiteboards.locked')] : [])];
+  }
   const commentsOn = (id: string) => pins.filter((pin) => pin.thread.element_id === id).reduce((sum, pin) => sum + pin.count, 0);
 </script>
 
@@ -59,6 +72,7 @@
             <li class="row table-row">
               <span class="kind">{t('app.whiteboards.kind_table')}</span>
               <span class="words">{tableName(e)}</span>
+              {#each stateOf(e) as said (said)}<span class="meta">{said}</span>{/each}
               <Button size="sm" tone="subtle" onclick={() => onshow(e.id)}>{t('app.whiteboards.list_show')}</Button>
               <div class="cells-scroll">
                 <!-- A board's own table in ARIA's roles: a routed view draws its lists as DataTable, and this is a board's words, not a list. -->
@@ -72,8 +86,16 @@
                 </div>
               </div>
             </li>
+          {:else if e.kind === 'CONNECTOR'}
+            {@const line = connectorLine(e, (id) => { const end = byId.get(id); return end ? wordsOfRow(end) : undefined; })}
+            <li class="row">
+              <span class="kind">{t(kindCode(e.kind))}</span>
+              <span class="words" title={line}>{line}</span>
+              {#each stateOf(e) as said (said)}<span class="meta">{said}</span>{/each}
+              <Button size="sm" tone="subtle" onclick={() => onshow(e.id)}>{t('app.whiteboards.list_show')}</Button>
+            </li>
           {:else}
-          {@const words = card ? `${card.key ?? ''} ${(card.available ? card.title : undefined) ?? t('app.whiteboards.card_unavailable')}` : wordsOf(e) || '—'}
+          {@const words = wordsOfRow(e) || '—'}
           <li class="row">
             {#if card?.available && card.kind === 'ENTRY' && writable}
               <Checkbox label={card.title ?? ''} checked={card.completed ?? false} isLabelHidden onchange={() => ontick(e)} />
@@ -82,6 +104,7 @@
             <span class="words" title={words}>{words}</span>
             {#if votes.get(e.id)}<span class="meta">{isOwnVotes ? t('app.whiteboards.votes_mine', { count: votes.get(e.id) ?? 0 }) : t('app.whiteboards.votes_on', { count: String(votes.get(e.id)) })}</span>{/if}
             {#if commentsOn(e.id) > 0}<span class="meta">{t('app.whiteboards.comment_pin', { count: String(commentsOn(e.id)) })}</span>{/if}
+            {#each stateOf(e) as said (said)}<span class="meta">{said}</span>{/each}
             <Button size="sm" tone="subtle" onclick={() => onshow(e.id)}>{t('app.whiteboards.list_show')}</Button>
           </li>
           {/if}

@@ -16881,6 +16881,7 @@
   "app.whiteboards.card_state_in_progress": "In Arbeit",
   "app.whiteboards.card_state_done": "Erledigt",
   "app.whiteboards.list_loose": "Außerhalb eines Rahmens",
+  "app.whiteboards.list_rotated": "Um {degrees}° gedreht",
   "app.whiteboards.list_show": "Zeigen",
   "app.whiteboards.start_retro_start_stop_continue": "Start, Stop, Weiter",
   "app.whiteboards.start_retro_start_stop_continue_hint": "Retrospektive in drei Spalten.",
