@@ -8,7 +8,9 @@
 -- No board is written anew: no released version stores a covered object, so every board a
 -- database holds when this runs has the words the new function gives. Safe for rolling updates
 -- (rule 12): the function keeps its signature and the trigger calls it alike for every pod's
--- writes.
+-- writes. During the rollout a pod of the version before knows no `covered_by` and drops it on a
+-- save, so a note covered and saved through such a pod is uncovered and indexed; nothing is built
+-- against that.
 
 -- +goose Up
 -- +goose StatementBegin
