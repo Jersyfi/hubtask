@@ -8,7 +8,7 @@ import {
   BOARD_COLOURS,
   SWATCH_COLOURS,
   backlinkHref, chipLabel, linkAddress, placeCarried, boardFileName, boardInWords, chipEntries, clockOf, lengthOf, commentParts, entryOfNote, liveBoardPath, mentionOf, notesInFrame, peerColour, pictureColours, pinOf, readNative,
-  mentionWord, mentionsBack, namesMe, openToYou, rewritable, sceneChange, threadsOf, voterKey,
+  mentionWord, mentionsBack, namesMe, openToYou, peopleNamed, rewritable, sceneChange, threadsOf, voterKey,
 } from './whiteboards.ts';
 
 test('a board lives at its own live document', () => {
@@ -157,6 +157,17 @@ test('a person whose name the writer\'s device does not know is stored as a bare
   assert.equal(again.words, '@Somebody then @Somebody');
   assert.equal(mentionsBack(again.words, again.named), two, 'two nameless people come back in their order');
   assert.equal(namesMe([{ body: two, deleted: false }], b), true, 'a nameless mention still names its person');
+});
+
+test('the people a screen asks names for are those the comments name, each once, beside their authors', () => {
+  const [a, b] = ['0190a000-0000-7000-8000-0000000000a1', '0190a000-0000-7000-8000-0000000000b2'];
+  const comments = [
+    { body: `Ask ${mentionOf(a, '')} and ${mentionOf(b, 'Bob')}` },
+    { body: `Thanks ${mentionOf(a.toUpperCase(), 'Ann')}` },
+    { body: 'No one named' },
+  ];
+  assert.deepEqual(peopleNamed(comments), [a, b], 'a nameless mention is asked for too, and a person once');
+  assert.deepEqual(peopleNamed([]), []);
 });
 
 test('"only to me" keeps the threads that name the reader in a comment not taken back', () => {

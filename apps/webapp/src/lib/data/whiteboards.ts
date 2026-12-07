@@ -338,6 +338,11 @@ export function mentionsBack(words: string, named: readonly Named[]): string {
   return out;
 }
 
+/** The people the comments name, each once: a screen asks their names with the authors', so its reader's app words a mention stored as `@` alone. */
+export function peopleNamed(comments: readonly { readonly body: string }[]): string[] {
+  return [...new Set(comments.flatMap((comment) => commentParts(comment.body).flatMap((part) => ('person' in part ? [part.person] : []))))];
+}
+
 /** Whether a thread names this person in one of its comments that is not taken back: the pane's "only to me". */
 export function namesMe(comments: readonly { readonly body: string; readonly deleted: boolean }[], me: string): boolean {
   const mine = me.toLowerCase();

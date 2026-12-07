@@ -15,7 +15,7 @@
   import { actor } from '../data/account.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
   import { engine } from '../data/engine.ts';
-  import { mentionWord, openToYou, type ToYou } from '../data/whiteboards.ts';
+  import { mentionWord, openToYou, peopleNamed, type ToYou } from '../data/whiteboards.ts';
   import { boardCommentsPath, boardPath } from '../data/whiteboards.svelte.ts';
   import { formatRelative } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
@@ -63,7 +63,7 @@
   );
   $effect(() => oncomments?.(toYou.length));
   $effect(() => {
-    const ids = [...drawn.flatMap((board) => [board.created_by, board.updated_by]), ...toYou.map((each) => each.said.author_id)];
+    const ids = [...drawn.flatMap((board) => [board.created_by, board.updated_by]), ...toYou.map((each) => each.said.author_id), ...peopleNamed(toYou.map((each) => each.said))];
     untrack(() => accounts.resolve(ids));
   });
 

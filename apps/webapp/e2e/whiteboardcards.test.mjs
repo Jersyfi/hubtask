@@ -24,7 +24,7 @@ import { join, dirname } from 'node:path';
 import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
-import { ACCOUNT, COLLECTION, HUB, ITEMS, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, COLLECTION, HUB, INVITED, ITEMS, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -1869,6 +1869,25 @@ test('chromium: a person this device cannot name, chosen into a new comment or a
   assert.equal((await replied).postDataJSON().body, `Thanks [@](hubtask:person/${OTHER.id})`);
   assert.deepEqual(failures, []);
 });
+
+// A person who is only named in a comment, stored as @ alone: the reader's app asks for their account
+// with the authors' and words the mention itself.
+for (const answers of [true, false]) {
+  test(`chromium: a person named only as @ in another's comment reads, in the pane, ${answers ? 'as their name once their account is read' : 'as the unnamed word when their account cannot be read'} (UC-CNV-09)`, async (t) => {
+    const browser = await sharedChromium(t);
+    const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
+    const body = `Ask [@](hubtask:person/${INVITED.id}) about the lane`;
+    const { page, context, failures } = await open(browser, { elements: [note], comments: [comment(THREAD, { author_id: OTHER.id, body })], nameless: answers ? [] : [INVITED.id] });
+    t.after(() => context.close());
+    const asked = page.waitForRequest((request) => request.url().endsWith(`/accounts/${INVITED.id}`), { timeout: 10_000 });
+    await page.locator('[data-board-sheet=comments]').click();
+    await asked;
+    const thread = page.locator(`[data-board-side] [data-board-thread="${THREAD}"]`);
+    await thread.getByText('Mara Lind').first().waitFor({ timeout: 10_000 });
+    await thread.getByText(`Ask @${answers ? INVITED.display_name : 'Somebody in this workspace'} about the lane`).waitFor({ timeout: 10_000 });
+    assert.deepEqual(failures, []);
+  });
+}
 
 test('chromium: Escape in the person picker closes the picker only - the pending pin, the words and the pane stay; Escape again gives the pin up (UC-CNV-09)', async (t) => {
   const browser = await sharedChromium(t);

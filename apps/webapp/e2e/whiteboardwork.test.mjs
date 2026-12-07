@@ -22,7 +22,7 @@ import { Board, Doc } from '@hubtask/whiteboard';
 import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
-import { ACCOUNT, HUB, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, HUB, INVITED, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -89,7 +89,7 @@ function drawingOf(elements) {
   return [Buffer.from([0, 1, ...varUint(update.length), ...update]), Buffer.from([0, 0, ...varUint(vector.length), ...vector])];
 }
 
-async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, path = `/whiteboards/${BOARD_ID}`, hasTouch = false, comments = [], boards, drawing = EMPTY_DRAWING, clock = false, title = 'Retro' } = {}) {
+async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, path = `/whiteboards/${BOARD_ID}`, hasTouch = false, comments = [], boards, drawing = EMPTY_DRAWING, clock = false, title = 'Retro', nameless = [] } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height, { hasTouch });
   if (clock) await page.clock.install();
   // The board draws its saved scene before its live document connects: a walk that talks to the socket waits for it.
@@ -103,10 +103,13 @@ async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, 
     for (const message of [drawing].flat()) ws.send(message);
   });
   const saved = [];
+  /** Every request to the API, by its path, in the order asked. */
+  const requested = [];
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', (route) => {
     const request = route.request();
     const at = new URL(request.url()).pathname;
+    requested.push(at);
     if (at.endsWith(`/whiteboards/${BOARD_ID}`) && request.method() === 'PATCH') {
       saved.push(request.postDataJSON());
       return route.fulfill({ json: board(request.postDataJSON().elements ?? elements, { title }) });
@@ -117,10 +120,12 @@ async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, 
     if (at.endsWith('/references:resolve')) return route.fulfill({ json: { data: [TARGET] } });
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    // A person this device cannot name: the read of their account fails on the network, as offline.
+    if (nameless.some((id) => at.endsWith(`/accounts/${id}`))) return route.abort('internetdisconnected');
     return stub(route);
   });
   await page.goto(`${served.origin}${path}`);
-  return { page, context, failures, saved, connection, sent };
+  return { page, context, failures, saved, connection, sent, requested };
 }
 
 const box = (locator) => locator.boundingBox();
@@ -697,6 +702,30 @@ test('chromium: the home lists the boards with their people, the templates row a
   await page.locator('[data-board-part=comments] [data-board-thread]').first().waitFor({ timeout: 10_000 });
   assert.deepEqual(failures, []);
 });
+
+// Mentions stored as @ alone: the home asks for the named people's accounts with the authors' and
+// words each mention in the reader's app - the reader's own name, another's, or the unnamed word.
+for (const answers of [true, false]) {
+  test(`chromium: the home words a comment's mentions stored as @ alone by the reader's app: ${answers ? 'each person\'s name once their account is read' : 'the unnamed word where an account cannot be read'} (UC-CNV-09 check 5)`, async (t) => {
+    const browser = await sharedChromium(t);
+    const comments = [{
+      id: '01a0e2e0-0000-7000-8000-00000000c0f1', whiteboard_id: BOARD_ID, parent_id: null, author_id: OTHER.id,
+      body: `[@](hubtask:person/${ACCOUNT.id}) ask [@](hubtask:person/${INVITED.id}) about the room`, element_id: 's1', x: 0, y: 0,
+      resolved: false, resolved_at: null, resolved_by: null, created_at: '2026-11-13T09:00:00Z', edited_at: null, deleted: false, version: 1,
+    }];
+    const { page, context, failures, requested } = await open(browser, { path: '/whiteboards', comments, nameless: answers ? [] : [INVITED.id] });
+    t.after(() => context.close());
+    const account = `/accounts/${INVITED.id}`;
+    // Checked and waited for in one turn, so a request between the two cannot be missed.
+    const asked = requested.some((at) => at.endsWith(account)) ? Promise.resolve() : page.waitForRequest((request) => request.url().endsWith(account), { timeout: 20_000 });
+    const row = page.locator('[data-boards-comments] [data-board-comment]');
+    await row.waitFor({ timeout: 20_000 });
+    await asked;
+    const words = `@Jérôme Winkel ask @${answers ? INVITED.display_name : 'Somebody in this workspace'} about the room`;
+    await row.getByText(words).waitFor({ timeout: 10_000 });
+    assert.deepEqual(failures, []);
+  });
+}
 
 test('chromium: the home draws the boards opened on this device first, else the last changed (UC-CNV-10 check 8)', async (t) => {
   const browser = await sharedChromium(t);

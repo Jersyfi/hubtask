@@ -15,7 +15,7 @@
   import PersonPicker from '../people/PersonPicker.svelte';
   import { actor } from '../data/account.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
-  import { commentParts, mentionWord, mentionsBack, namesMe, rewritable, threadsOf, whiteboards } from '../data/whiteboards.svelte.ts';
+  import { commentParts, mentionWord, mentionsBack, namesMe, peopleNamed, rewritable, threadsOf, whiteboards } from '../data/whiteboards.svelte.ts';
   import type { Named } from '../data/whiteboards.ts';
   import { toast } from '../frame/toasts.svelte.ts';
   import { formatDateTime, formatRelative } from '../i18n/datetime.ts';
@@ -61,7 +61,7 @@
   let namingRewrite = $state('');
 
   $effect(() => {
-    const ids = comments.map((each) => each.author_id);
+    const ids = [...comments.map((each) => each.author_id), ...peopleNamed(comments)];
     untrack(() => accounts.resolve(ids));
   });
 
