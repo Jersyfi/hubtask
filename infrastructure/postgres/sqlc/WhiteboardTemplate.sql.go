@@ -151,7 +151,7 @@ func (q *Queries) InsertWhiteboardTemplate(ctx context.Context, arg InsertWhiteb
 }
 
 const listWhiteboardTemplates = `-- name: ListWhiteboardTemplates :many
-SELECT id, name, description, jsonb_array_length(scene)::int AS element_count,
+SELECT id, name, lower(name)::text AS sort_name, description, jsonb_array_length(scene)::int AS element_count,
        created_by, created_at, updated_by, updated_at, version
 FROM whiteboard_template
 WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
@@ -170,6 +170,7 @@ type ListWhiteboardTemplatesParams struct {
 type ListWhiteboardTemplatesRow struct {
 	ID           pgtype.UUID
 	Name         string
+	SortName     string
 	Description  string
 	ElementCount int32
 	CreatedBy    pgtype.UUID
@@ -179,7 +180,8 @@ type ListWhiteboardTemplatesRow struct {
 	Version      int32
 }
 
-// One page by name, then id; the cursor names the last row's (lower(name), id).
+// One page by name, then id; the cursor names the last row's (lower(name), id), as the database
+// lowers it, so that the cursor and the order never disagree.
 func (q *Queries) ListWhiteboardTemplates(ctx context.Context, arg ListWhiteboardTemplatesParams) ([]ListWhiteboardTemplatesRow, error) {
 	rows, err := q.db.Query(ctx, listWhiteboardTemplates, arg.AfterName, arg.AfterID, arg.Size)
 	if err != nil {
@@ -192,6 +194,7 @@ func (q *Queries) ListWhiteboardTemplates(ctx context.Context, arg ListWhiteboar
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.SortName,
 			&i.Description,
 			&i.ElementCount,
 			&i.CreatedBy,

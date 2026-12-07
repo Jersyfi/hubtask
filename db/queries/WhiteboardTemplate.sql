@@ -21,8 +21,9 @@ WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_
 FOR UPDATE;
 
 -- name: ListWhiteboardTemplates :many
--- One page by name, then id; the cursor names the last row's (lower(name), id).
-SELECT id, name, description, jsonb_array_length(scene)::int AS element_count,
+-- One page by name, then id; the cursor names the last row's (lower(name), id), as the database
+-- lowers it, so that the cursor and the order never disagree.
+SELECT id, name, lower(name)::text AS sort_name, description, jsonb_array_length(scene)::int AS element_count,
        created_by, created_at, updated_by, updated_at, version
 FROM whiteboard_template
 WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
