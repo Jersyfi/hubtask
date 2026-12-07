@@ -4745,4 +4745,29 @@ export class HubtaskClient {
   nameWhiteboardVersion(whiteboardId: string, seq: string, body: NonNullable<operations["nameWhiteboardVersion"]['requestBody']>['content']["application/merge-patch+json"], options: CallOptions = {}): Promise<operations["nameWhiteboardVersion"]['responses'][200]['content']["application/json"]> {
     return this.call("PATCH", "/whiteboards/{whiteboardId}/versions/{seq}", { "whiteboardId": whiteboardId, "seq": seq }, undefined, {  }, body, "json", "application/merge-patch+json", "json", options.signal);
   }
+
+  /** The workspace's whiteboard templates */
+  listWhiteboardTemplates(options: CallOptions & { readonly query?: NonNullable<operations["listWhiteboardTemplates"]['parameters']['query']> } = {}): Promise<operations["listWhiteboardTemplates"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/whiteboard-templates", {  }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Keep a board or a frame as a template of the workspace */
+  createWhiteboardTemplate(body: NonNullable<operations["createWhiteboardTemplate"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["createWhiteboardTemplate"]['responses'][201]['content']["application/json"]> {
+    return this.call("POST", "/whiteboard-templates", {  }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** Read a whiteboard template with its objects */
+  readWhiteboardTemplate(whiteboardTemplateId: string, options: CallOptions = {}): Promise<operations["readWhiteboardTemplate"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/whiteboard-templates/{whiteboardTemplateId}", { "whiteboardTemplateId": whiteboardTemplateId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Rename or describe a whiteboard template */
+  changeWhiteboardTemplate(whiteboardTemplateId: string, body: NonNullable<operations["changeWhiteboardTemplate"]['requestBody']>['content']["application/merge-patch+json"], options: CallOptions & { readonly ifMatch?: string } = {}): Promise<operations["changeWhiteboardTemplate"]['responses'][200]['content']["application/json"]> {
+    return this.call("PATCH", "/whiteboard-templates/{whiteboardTemplateId}", { "whiteboardTemplateId": whiteboardTemplateId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/merge-patch+json", "json", options.signal);
+  }
+
+  /** Remove a whiteboard template */
+  removeWhiteboardTemplate(whiteboardTemplateId: string, options: CallOptions & { readonly ifMatch?: string } = {}): Promise<void> {
+    return this.call("DELETE", "/whiteboard-templates/{whiteboardTemplateId}", { "whiteboardTemplateId": whiteboardTemplateId }, undefined, { "If-Match": options.ifMatch }, undefined, "none", undefined, "void", options.signal);
+  }
 }

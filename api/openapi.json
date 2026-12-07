@@ -37489,7 +37489,7 @@
         "x-hubtask-rest-location": "/whiteboards/{id}",
         "x-hubtask-cli": "whiteboard create",
         "summary": "Make a new whiteboard",
-        "description": "Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent, and its pictures and files are placed on the board. Needs WRITE_ITEMS on the hub.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -38003,7 +38003,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "whiteboard place-file",
         "summary": "Place an uploaded file on a whiteboard",
-        "description": "Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -38151,6 +38151,177 @@
                 }
               }
             }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/whiteboard-templates": {
+      "get": {
+        "tags": [
+          "whiteboards"
+        ],
+        "operationId": "listWhiteboardTemplates",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "whiteboard templates",
+        "summary": "The workspace's whiteboard templates",
+        "description": "The templates the workspace keeps for its boards, by name, without their objects. Any member of the workspace reads them. At most 200 exist.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of the templates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhiteboardTemplateList"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "whiteboards"
+        ],
+        "operationId": "createWhiteboardTemplate",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-rest-location": "/whiteboard-templates/{id}",
+        "x-hubtask-cli": "whiteboard template-add",
+        "summary": "Keep a board or a frame as a template of the workspace",
+        "description": "Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures and files the objects draw are kept with it. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhiteboardTemplateCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhiteboardTemplateRead"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/whiteboard-templates/{whiteboardTemplateId}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/WhiteboardTemplateId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "whiteboards"
+        ],
+        "operationId": "readWhiteboardTemplate",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "whiteboard template",
+        "summary": "Read a whiteboard template with its objects",
+        "description": "Any member of the workspace reads it.",
+        "responses": {
+          "200": {
+            "description": "The template with its objects",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhiteboardTemplateRead"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "whiteboards"
+        ],
+        "operationId": "changeWhiteboardTemplate",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "whiteboard template-set",
+        "summary": "Rename or describe a whiteboard template",
+        "description": "Needs the right to change the workspace's shape.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhiteboardTemplateChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhiteboardTemplate"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "whiteboards"
+        ],
+        "operationId": "removeWhiteboardTemplate",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "whiteboard template-rm",
+        "summary": "Remove a whiteboard template",
+        "description": "Deletes the template at once; there is no trash. The board it was made from and the boards made from it keep their objects and files. Under a legal hold on the workspace it is kept, unreadable, until the hold ends. Needs the right to change the workspace's shape.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
           },
           "4XX": {
             "$ref": "#/components/responses/Problem"
@@ -38726,6 +38897,15 @@
       },
       "WhiteboardId": {
         "name": "whiteboardId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "WhiteboardTemplateId": {
+        "name": "whiteboardTemplateId",
         "in": "path",
         "required": true,
         "schema": {
@@ -79173,6 +79353,167 @@
           }
         }
       },
+      "WhiteboardTemplate": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "element_count",
+          "created_by",
+          "created_at",
+          "updated_by",
+          "updated_at",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "element_count": {
+            "type": "integer"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer"
+          }
+        }
+      },
+      "WhiteboardTemplateRead": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WhiteboardTemplate"
+          },
+          {
+            "type": "object",
+            "required": [
+              "elements",
+              "scene_version"
+            ],
+            "properties": {
+              "elements": {
+                "type": "array",
+                "maxItems": 5000,
+                "items": {
+                  "$ref": "#/components/schemas/WhiteboardElement"
+                }
+              },
+              "scene_version": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "WhiteboardTemplateList": {
+        "type": "object",
+        "required": [
+          "data",
+          "page"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WhiteboardTemplate"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        }
+      },
+      "WhiteboardTemplateCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "whiteboard_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The board whose objects are kept. Exactly one of whiteboard_id and elements."
+          },
+          "frame": {
+            "type": "string",
+            "description": "With whiteboard_id: one frame's objects only."
+          },
+          "elements": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5000,
+            "items": {
+              "$ref": "#/components/schemas/WhiteboardElement"
+            }
+          },
+          "scene_version": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ]
+          }
+        }
+      },
+      "WhiteboardTemplateChange": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
       "WhiteboardCreate": {
         "type": "object",
         "required": [
@@ -79219,6 +79560,11 @@
               2
             ],
             "description": "The version of the scene the client writes (the whiteboard's scene, version 2, adds tables, outlines, heads, lines, rotation and text sizes); 1 when not sent."
+          },
+          "template_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A workspace template to start from: its objects become the board's when elements is not sent, and its pictures and files are placed on the board."
           }
         }
       },

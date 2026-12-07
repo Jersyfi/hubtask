@@ -12274,6 +12274,42 @@ func (e WhiteboardReportRowCode) Valid() bool {
 	}
 }
 
+// Defines values for WhiteboardTemplateCreateSceneVersion.
+const (
+	WhiteboardTemplateCreateSceneVersionN1 WhiteboardTemplateCreateSceneVersion = 1
+	WhiteboardTemplateCreateSceneVersionN2 WhiteboardTemplateCreateSceneVersion = 2
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardTemplateCreateSceneVersion enum.
+func (e WhiteboardTemplateCreateSceneVersion) Valid() bool {
+	switch e {
+	case WhiteboardTemplateCreateSceneVersionN1:
+		return true
+	case WhiteboardTemplateCreateSceneVersionN2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardTemplateReadSceneVersion.
+const (
+	WhiteboardTemplateReadSceneVersionN1 WhiteboardTemplateReadSceneVersion = 1
+	WhiteboardTemplateReadSceneVersionN2 WhiteboardTemplateReadSceneVersion = 2
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardTemplateReadSceneVersion enum.
+func (e WhiteboardTemplateReadSceneVersion) Valid() bool {
+	switch e {
+	case WhiteboardTemplateReadSceneVersionN1:
+		return true
+	case WhiteboardTemplateReadSceneVersionN2:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkflowStatusCategory.
 const (
 	WorkflowStatusCategoryBACKLOG    WorkflowStatusCategory = "BACKLOG"
@@ -28791,7 +28827,10 @@ type WhiteboardCreate struct {
 
 	// SceneVersion The version of the scene the client writes (the whiteboard's scene, version 2, adds tables, outlines, heads, lines, rotation and text sizes); 1 when not sent.
 	SceneVersion *WhiteboardCreateSceneVersion `json:"scene_version,omitempty"`
-	Title        string                        `json:"title"`
+
+	// TemplateId A workspace template to start from: its objects become the board's when elements is not sent, and its pictures and files are placed on the board.
+	TemplateId *openapi_types.UUID `json:"template_id,omitempty"`
+	Title      string              `json:"title"`
 }
 
 // WhiteboardCreateSceneVersion The version of the scene the client writes (the whiteboard's scene, version 2, adds tables, outlines, heads, lines, rotation and text sizes); 1 when not sent.
@@ -29053,6 +29092,66 @@ type WhiteboardReportRow struct {
 
 // WhiteboardReportRowCode A stable code the client says in words.
 type WhiteboardReportRowCode string
+
+// WhiteboardTemplate defines model for WhiteboardTemplate.
+type WhiteboardTemplate struct {
+	CreatedAt    time.Time           `json:"created_at"`
+	CreatedBy    *openapi_types.UUID `json:"created_by"`
+	Description  string              `json:"description"`
+	ElementCount int                 `json:"element_count"`
+	Id           openapi_types.UUID  `json:"id"`
+	Name         string              `json:"name"`
+	UpdatedAt    time.Time           `json:"updated_at"`
+	UpdatedBy    *openapi_types.UUID `json:"updated_by"`
+	Version      int                 `json:"version"`
+}
+
+// WhiteboardTemplateChange defines model for WhiteboardTemplateChange.
+type WhiteboardTemplateChange struct {
+	Description *string `json:"description,omitempty"`
+	Name        *string `json:"name,omitempty"`
+}
+
+// WhiteboardTemplateCreate defines model for WhiteboardTemplateCreate.
+type WhiteboardTemplateCreate struct {
+	Description *string              `json:"description,omitempty"`
+	Elements    *[]WhiteboardElement `json:"elements,omitempty"`
+
+	// Frame With whiteboard_id: one frame's objects only.
+	Frame        *string                               `json:"frame,omitempty"`
+	Name         string                                `json:"name"`
+	SceneVersion *WhiteboardTemplateCreateSceneVersion `json:"scene_version,omitempty"`
+
+	// WhiteboardId The board whose objects are kept. Exactly one of whiteboard_id and elements.
+	WhiteboardId *openapi_types.UUID `json:"whiteboard_id,omitempty"`
+}
+
+// WhiteboardTemplateCreateSceneVersion defines model for WhiteboardTemplateCreate.SceneVersion.
+type WhiteboardTemplateCreateSceneVersion int
+
+// WhiteboardTemplateList defines model for WhiteboardTemplateList.
+type WhiteboardTemplateList struct {
+	Data []WhiteboardTemplate `json:"data"`
+	Page PageInfo             `json:"page"`
+}
+
+// WhiteboardTemplateRead defines model for WhiteboardTemplateRead.
+type WhiteboardTemplateRead struct {
+	CreatedAt    time.Time                          `json:"created_at"`
+	CreatedBy    *openapi_types.UUID                `json:"created_by"`
+	Description  string                             `json:"description"`
+	ElementCount int                                `json:"element_count"`
+	Elements     []WhiteboardElement                `json:"elements"`
+	Id           openapi_types.UUID                 `json:"id"`
+	Name         string                             `json:"name"`
+	SceneVersion WhiteboardTemplateReadSceneVersion `json:"scene_version"`
+	UpdatedAt    time.Time                          `json:"updated_at"`
+	UpdatedBy    *openapi_types.UUID                `json:"updated_by"`
+	Version      int                                `json:"version"`
+}
+
+// WhiteboardTemplateReadSceneVersion defines model for WhiteboardTemplateRead.SceneVersion.
+type WhiteboardTemplateReadSceneVersion int
 
 // WhiteboardVersion defines model for WhiteboardVersion.
 type WhiteboardVersion struct {
@@ -30075,6 +30174,9 @@ type WeekOfTimesheet = openapi_types.Date
 
 // WhiteboardId defines model for WhiteboardId.
 type WhiteboardId = openapi_types.UUID
+
+// WhiteboardTemplateId defines model for WhiteboardTemplateId.
+type WhiteboardTemplateId = openapi_types.UUID
 
 // WopiAccessToken defines model for WopiAccessToken.
 type WopiAccessToken = string
@@ -33137,6 +33239,30 @@ type ChangeWhiteboardCommentParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// ListWhiteboardTemplatesParams defines parameters for ListWhiteboardTemplates.
+type ListWhiteboardTemplatesParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
+}
+
+// CreateWhiteboardTemplateParams defines parameters for CreateWhiteboardTemplate.
+type CreateWhiteboardTemplateParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// RemoveWhiteboardTemplateParams defines parameters for RemoveWhiteboardTemplate.
+type RemoveWhiteboardTemplateParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// ChangeWhiteboardTemplateParams defines parameters for ChangeWhiteboardTemplate.
+type ChangeWhiteboardTemplateParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
 // UpdateWhiteboardParams defines parameters for UpdateWhiteboard.
 type UpdateWhiteboardParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
@@ -34423,6 +34549,12 @@ type TryVoiceSentenceJSONRequestBody = VoiceTry
 
 // ChangeWhiteboardCommentApplicationMergePatchPlusJSONRequestBody defines body for ChangeWhiteboardComment for application/merge-patch+json ContentType.
 type ChangeWhiteboardCommentApplicationMergePatchPlusJSONRequestBody = WhiteboardCommentChange
+
+// CreateWhiteboardTemplateJSONRequestBody defines body for CreateWhiteboardTemplate for application/json ContentType.
+type CreateWhiteboardTemplateJSONRequestBody = WhiteboardTemplateCreate
+
+// ChangeWhiteboardTemplateApplicationMergePatchPlusJSONRequestBody defines body for ChangeWhiteboardTemplate for application/merge-patch+json ContentType.
+type ChangeWhiteboardTemplateApplicationMergePatchPlusJSONRequestBody = WhiteboardTemplateChange
 
 // UpdateWhiteboardApplicationMergePatchPlusJSONRequestBody defines body for UpdateWhiteboard for application/merge-patch+json ContentType.
 type UpdateWhiteboardApplicationMergePatchPlusJSONRequestBody = WhiteboardChange
@@ -37530,6 +37662,21 @@ type ServerInterface interface {
 	// ChangeWhiteboardComment Change a whiteboard comment
 	// (PATCH /whiteboard-comments/{commentId})
 	ChangeWhiteboardComment(w http.ResponseWriter, r *http.Request, commentId openapi_types.UUID, params ChangeWhiteboardCommentParams)
+	// ListWhiteboardTemplates The workspace's whiteboard templates
+	// (GET /whiteboard-templates)
+	ListWhiteboardTemplates(w http.ResponseWriter, r *http.Request, params ListWhiteboardTemplatesParams)
+	// CreateWhiteboardTemplate Keep a board or a frame as a template of the workspace
+	// (POST /whiteboard-templates)
+	CreateWhiteboardTemplate(w http.ResponseWriter, r *http.Request, params CreateWhiteboardTemplateParams)
+	// RemoveWhiteboardTemplate Remove a whiteboard template
+	// (DELETE /whiteboard-templates/{whiteboardTemplateId})
+	RemoveWhiteboardTemplate(w http.ResponseWriter, r *http.Request, whiteboardTemplateId WhiteboardTemplateId, params RemoveWhiteboardTemplateParams)
+	// ReadWhiteboardTemplate Read a whiteboard template with its objects
+	// (GET /whiteboard-templates/{whiteboardTemplateId})
+	ReadWhiteboardTemplate(w http.ResponseWriter, r *http.Request, whiteboardTemplateId WhiteboardTemplateId)
+	// ChangeWhiteboardTemplate Rename or describe a whiteboard template
+	// (PATCH /whiteboard-templates/{whiteboardTemplateId})
+	ChangeWhiteboardTemplate(w http.ResponseWriter, r *http.Request, whiteboardTemplateId WhiteboardTemplateId, params ChangeWhiteboardTemplateParams)
 	// TrashWhiteboard Put a whiteboard in the trash
 	// (DELETE /whiteboards/{whiteboardId})
 	TrashWhiteboard(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId)
@@ -66865,6 +67012,219 @@ func (siw *ServerInterfaceWrapper) ChangeWhiteboardComment(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// ListWhiteboardTemplates operation middleware
+func (siw *ServerInterfaceWrapper) ListWhiteboardTemplates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWhiteboardTemplatesParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWhiteboardTemplates(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateWhiteboardTemplate operation middleware
+func (siw *ServerInterfaceWrapper) CreateWhiteboardTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateWhiteboardTemplateParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateWhiteboardTemplate(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveWhiteboardTemplate operation middleware
+func (siw *ServerInterfaceWrapper) RemoveWhiteboardTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "whiteboardTemplateId" -------------
+	var whiteboardTemplateId WhiteboardTemplateId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "whiteboardTemplateId", r.PathValue("whiteboardTemplateId"), &whiteboardTemplateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whiteboardTemplateId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RemoveWhiteboardTemplateParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveWhiteboardTemplate(w, r, whiteboardTemplateId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadWhiteboardTemplate operation middleware
+func (siw *ServerInterfaceWrapper) ReadWhiteboardTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "whiteboardTemplateId" -------------
+	var whiteboardTemplateId WhiteboardTemplateId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "whiteboardTemplateId", r.PathValue("whiteboardTemplateId"), &whiteboardTemplateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whiteboardTemplateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadWhiteboardTemplate(w, r, whiteboardTemplateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeWhiteboardTemplate operation middleware
+func (siw *ServerInterfaceWrapper) ChangeWhiteboardTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "whiteboardTemplateId" -------------
+	var whiteboardTemplateId WhiteboardTemplateId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "whiteboardTemplateId", r.PathValue("whiteboardTemplateId"), &whiteboardTemplateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whiteboardTemplateId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ChangeWhiteboardTemplateParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeWhiteboardTemplate(w, r, whiteboardTemplateId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // TrashWhiteboard operation middleware
 func (siw *ServerInterfaceWrapper) TrashWhiteboard(w http.ResponseWriter, r *http.Request) {
 
@@ -68825,6 +69185,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboards/{whiteboardId}/versions", wrapper.ListWhiteboardVersions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboards/{whiteboardId}/versions/{seq}", wrapper.ReadWhiteboardVersion)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/whiteboards/{whiteboardId}/versions/{seq}", wrapper.NameWhiteboardVersion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboard-templates", wrapper.ListWhiteboardTemplates)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboard-templates", wrapper.CreateWhiteboardTemplate)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/whiteboard-templates/{whiteboardTemplateId}", wrapper.RemoveWhiteboardTemplate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboard-templates/{whiteboardTemplateId}", wrapper.ReadWhiteboardTemplate)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/whiteboard-templates/{whiteboardTemplateId}", wrapper.ChangeWhiteboardTemplate)
 
 	return m
 }

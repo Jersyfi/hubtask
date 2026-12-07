@@ -109,6 +109,8 @@ FROM (
     + (SELECT count(*) FROM workspace_picture w WHERE w.media_id = o.id)
     -- A board's pictures and files, trashed boards included: they may come back.
     + (SELECT count(*) FROM whiteboard_media b WHERE b.media_id = o.id)
+    -- A workspace template's pictures and files, deleted templates under a hold included.
+    + (SELECT count(*) FROM whiteboard_template_media t WHERE t.media_id = o.id)
     -- A page's pictures and files, trashed pages included, for the same reason.
     + (SELECT count(*) FROM page_media g WHERE g.media_id = o.id)
     -- An inventory object's files, until the object goes.
@@ -172,6 +174,13 @@ SELECT DISTINCT w.hub_id
 FROM whiteboard_media b JOIN whiteboard w ON w.tenant_id = b.tenant_id AND w.id = b.whiteboard_id
 WHERE b.media_id = sqlc.arg('media_id')::uuid AND w.deleted_at IS NULL
 LIMIT 50;
+
+-- name: MediaHeldByWhiteboardTemplate :one
+-- Whether a living template of the workspace holds an object: any member may then read and place it.
+SELECT EXISTS (SELECT 1 FROM whiteboard_template_media t
+                JOIN whiteboard_template w ON w.tenant_id = t.tenant_id AND w.id = t.template_id
+               WHERE t.tenant_id = current_tenant_id() AND t.media_id = sqlc.arg('media_id')::uuid
+                 AND w.deleted_at IS NULL);
 
 -- name: ListMediaReferencingPages :many
 -- The pages that hold an object, for GetMedia's authorisation: whoever may read one of those pages

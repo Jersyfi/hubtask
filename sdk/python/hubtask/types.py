@@ -7437,6 +7437,46 @@ WhiteboardElement = TypedDict("WhiteboardElement", {
     "covered_by": str,
 }, total=False)
 
+class WhiteboardTemplate(TypedDict, total=False):
+    id: Required[str]
+    name: Required[str]
+    description: Required[str]
+    element_count: Required[int]
+    created_by: Required[str | None]
+    created_at: Required[str]
+    updated_by: Required[str | None]
+    updated_at: Required[str]
+    version: Required[int]
+
+class WhiteboardTemplateRead(TypedDict, total=False):
+    id: Required[str]
+    name: Required[str]
+    description: Required[str]
+    element_count: Required[int]
+    created_by: Required[str | None]
+    created_at: Required[str]
+    updated_by: Required[str | None]
+    updated_at: Required[str]
+    version: Required[int]
+    elements: Required[list["WhiteboardElement"]]
+    scene_version: Required[int]
+
+class WhiteboardTemplateList(TypedDict, total=False):
+    data: Required[list["WhiteboardTemplate"]]
+    page: Required["PageInfo"]
+
+class WhiteboardTemplateCreate(TypedDict, total=False):
+    name: Required[str]
+    description: str
+    whiteboard_id: str
+    frame: str
+    elements: list["WhiteboardElement"]
+    scene_version: int
+
+class WhiteboardTemplateChange(TypedDict, total=False):
+    name: str
+    description: str
+
 class WhiteboardCreate(TypedDict, total=False):
     title: Required[str]
     elements: list["WhiteboardElement"]
@@ -7444,6 +7484,7 @@ class WhiteboardCreate(TypedDict, total=False):
     parent_page_id: str | None
     after_id: str | None
     scene_version: int
+    template_id: str
 
 class WhiteboardMove(TypedDict, total=False):
     parent_page_id: str | None

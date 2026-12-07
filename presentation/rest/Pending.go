@@ -2154,6 +2154,26 @@ func (pending) ListWhiteboardMedia(w http.ResponseWriter, r *http.Request, _ ope
 	notAvailable(w, r)
 }
 
+func (pending) ListWhiteboardTemplates(w http.ResponseWriter, r *http.Request, _ openapi.ListWhiteboardTemplatesParams) {
+	notAvailable(w, r)
+}
+
+func (pending) CreateWhiteboardTemplate(w http.ResponseWriter, r *http.Request, _ openapi.CreateWhiteboardTemplateParams) {
+	notAvailable(w, r)
+}
+
+func (pending) ReadWhiteboardTemplate(w http.ResponseWriter, r *http.Request, _ openapi.WhiteboardTemplateId) {
+	notAvailable(w, r)
+}
+
+func (pending) ChangeWhiteboardTemplate(w http.ResponseWriter, r *http.Request, _ openapi.WhiteboardTemplateId, _ openapi.ChangeWhiteboardTemplateParams) {
+	notAvailable(w, r)
+}
+
+func (pending) RemoveWhiteboardTemplate(w http.ResponseWriter, r *http.Request, _ openapi.WhiteboardTemplateId, _ openapi.RemoveWhiteboardTemplateParams) {
+	notAvailable(w, r)
+}
+
 func (pending) ListWhiteboardBacklinks(w http.ResponseWriter, r *http.Request, _ openapi.WhiteboardId) {
 	notAvailable(w, r)
 }

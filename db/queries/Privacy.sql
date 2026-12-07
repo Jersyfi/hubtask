@@ -501,6 +501,9 @@ WHERE m.tenant_id = current_tenant_id()
   )
   AND NOT EXISTS (
     SELECT 1 FROM cmdb_ci_media i WHERE i.tenant_id = m.tenant_id AND i.media_id = m.id
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM whiteboard_template_media t WHERE t.tenant_id = m.tenant_id AND t.media_id = m.id
   );
 
 -- name: DeleteMediaObject :execrows
