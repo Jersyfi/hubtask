@@ -238,7 +238,7 @@
         <details class="said" id={wordsId} data-board-words>
           <summary>{t('app.whiteboards.board_in_words')}</summary>
           {#each said as part (part.key)}
-            {#if part.frame !== undefined}<p class="part">{part.frame || t('app.whiteboards.kind_frame')}</p>{:else if said.length > 1}<p class="part">{t('app.whiteboards.outside_frames')}</p>{/if}
+            {#if part.frame !== undefined}<p class="part">{part.frame || t('app.whiteboards.kind_frame')}</p>{:else if said.length > 1}<p class="part">{t('app.whiteboards.list_loose')}</p>{/if}
             {#if part.words.length > 0}
               <ul class="said-list">{#each part.words as words, i (i)}<li>{words}</li>{/each}</ul>
             {/if}

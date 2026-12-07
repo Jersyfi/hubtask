@@ -3,7 +3,7 @@
 
 // A board in a page (specification-client.md §8.6, §12.5, L-10): UC-CNV-03 check 6. "/" in a page
 // offers Whiteboard in the Hubtask group; its dialog lists the hub's boards and then the chosen
-// board's frames, Whole board first, and inserts the live board or one frame of it as the page's
+// board's frames, Whole whiteboard first, and inserts the live board or one frame of it as the page's
 // block. A board's address pasted on an empty line becomes the block; pasted inside words it stays
 // a link. The embed draws what the board draws - a picture as itself, a file card - and a reader
 // of the page sees it too; a note private mode covers stays covered in it, as the saved scene says
@@ -109,7 +109,7 @@ const pasteText = (page, text) => page.evaluate((words) => {
   document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }));
 }, text);
 
-test('chromium: "/" offers Whiteboard; its dialog lists the hub\'s boards, then the frames with Whole board first, and inserts one frame live, drawing its picture and file card (UC-CNV-03 check 6, L-10)', async (t) => {
+test('chromium: "/" offers Whiteboard; its dialog lists the hub\'s boards, then the frames with Whole whiteboard first, and inserts one frame live, drawing its picture and file card (UC-CNV-03 check 6, L-10)', async (t) => {
   const { page, failures, close, text } = await opened(await sharedChromium(t));
   t.after(close);
   await text.getByText('Welcome to the team.').click();
@@ -123,14 +123,14 @@ test('chromium: "/" offers Whiteboard; its dialog lists the hub\'s boards, then 
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Embed a whiteboard' });
   await dialog.waitFor({ timeout: 5_000 });
-  const boards = dialog.getByRole('group', { name: 'Which board' });
+  const boards = dialog.getByRole('group', { name: 'Which whiteboard' });
   await boards.getByRole('radio', { name: 'Retro board' }).waitFor({ timeout: 5_000 });
   assert.deepEqual(await boards.getByRole('radio').evaluateAll((all) => all.map((r) => r.labels?.[0]?.innerText.trim())), PD_BOARDS.map((b) => b.title));
   await boards.getByRole('radio', { name: 'Retro board' }).check();
   const frames = dialog.getByRole('group', { name: 'Where on Retro board' });
   await frames.waitFor({ timeout: 5_000 });
-  assert.deepEqual(await frames.getByRole('radio').evaluateAll((all) => all.map((r) => r.labels?.[0]?.innerText.trim())), ['Whole board', 'Went well', 'To change']);
-  assert.ok(await frames.getByRole('radio', { name: 'Whole board' }).isChecked(), 'the whole board is chosen first');
+  assert.deepEqual(await frames.getByRole('radio').evaluateAll((all) => all.map((r) => r.labels?.[0]?.innerText.trim())), ['Whole whiteboard', 'Went well', 'To change']);
+  assert.ok(await frames.getByRole('radio', { name: 'Whole whiteboard' }).isChecked(), 'the whole board is chosen first');
   await frames.getByRole('radio', { name: 'Went well' }).check();
   const saving = saveWhere(page, (body) => body.includes(`hubtask:whiteboard/${RETRO.id}#f1`));
   await dialog.getByRole('button', { name: 'Insert', exact: true }).click();
