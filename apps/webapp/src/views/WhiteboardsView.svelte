@@ -140,7 +140,9 @@
 
 {#if renaming}
   <Dialog size="s" bind:isOpen={renaming} title={t('app.whiteboards.rename')} dismissLabel={t('app.links.cancel')}>
-    <Input label={t('app.whiteboards.board_title')} bind:value={titleDraft} maxlength={200} />
+    <form onsubmit={(event) => { event.preventDefault(); if (titleDraft.trim()) void rename(); }}>
+      <Input label={t('app.whiteboards.board_title')} bind:value={titleDraft} maxlength={200} />
+    </form>
     {#snippet actions()}
       <Button tone="secondary" onclick={() => (renaming = false)}>{t('app.links.cancel')}</Button>
       <Button tone="primary" disabledReason={titleDraft.trim() ? undefined : t('app.whiteboards.needs_title')} onclick={() => void rename()}>{t('app.whiteboards.rename')}</Button>
@@ -149,6 +151,7 @@
 {/if}
 
 <style>
+  form { margin: 0; }
   .waiting { display: grid; gap: var(--sp-150); padding: var(--sp-300); }
   .title { margin: 0; font-size: var(--fs-400); font-weight: var(--fw-semibold); }
   .trail { display: flex; align-items: center; gap: var(--sp-050); min-inline-size: 0; }

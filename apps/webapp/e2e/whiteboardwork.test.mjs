@@ -587,6 +587,26 @@ test('chromium: a board changed and saved in this session is renamed from its me
   assert.deepEqual(failures, []);
 });
 
+test('chromium: Enter in the rename dialog\'s title field renames the board', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  const writes = await versioned(context);
+  await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
+  await whenLive(page);
+  await page.getByRole('button', { name: 'More on this whiteboard' }).click();
+  await page.getByRole('menuitem', { name: 'Rename' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Rename' });
+  await dialog.getByRole('textbox', { name: 'Title' }).fill('Retro by Enter');
+  const renamed = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith(BOARD_ID) && 'title' in (response.request().postDataJSON() ?? {}), { timeout: 5_000 });
+  await page.keyboard.press('Enter');
+  assert.equal((await renamed).status(), 200);
+  assert.deepEqual(writes.map((each) => [each.fields, each.ifMatch, each.status]), [['title', '"1"', 200]]);
+  await dialog.waitFor({ state: 'detached', timeout: 5_000 });
+  await page.getByRole('heading', { name: 'Retro by Enter' }).waitFor({ timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: the dock answers its keys, a placing tool springs back, a double click holds it and the pen stays, a note names who put it there (UC-CNV-01 checks 11, 14)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser);

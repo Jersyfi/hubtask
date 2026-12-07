@@ -233,7 +233,6 @@ Seen in J4's screen review and left for the coherence stage:
 - Web links put by a paste are announced but show no visible message.
 - An open entry card's status lozenge stands where it would follow the tick box also where no box
   is drawn (a reader's board, every picture), leaving a gap at its left (D-35).
-- Outside J4: Enter in the rename dialog's title field does not submit.
 - Outside J4: the person picker's popover runs past the window's foot and covers *Send*.
 - Outside J4: the unnamed person's avatar shows initials taken from the placeholder words.
 - Outside J4: the phone's start dialog has no "Leave empty".
