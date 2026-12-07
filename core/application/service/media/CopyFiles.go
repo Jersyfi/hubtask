@@ -38,8 +38,8 @@ func (h CopyFiles) CopyOfficeFiles(ctx context.Context, actor appshared.ActorCon
 		return nil, nil
 	}
 	var sources []media.Object
+	var bytes int64
 	err := h.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		var bytes int64
 		for _, id := range ids {
 			object, err := h.Objects.Find(ctx, id)
 			if err != nil {
@@ -51,11 +51,7 @@ func (h CopyFiles) CopyOfficeFiles(ctx context.Context, actor appshared.ActorCon
 			sources = append(sources, object)
 			bytes += object.ByteSize
 		}
-		if len(sources) == 0 || h.Quota == nil {
-			return nil
-		}
-		// The storage ceiling (multi-tenancy.md §4): the copies count as uploads do.
-		return h.Quota.MediaBytes(ctx, actor.TenantID.String(), bytes)
+		return nil
 	})
 	if err != nil || len(sources) == 0 {
 		return nil, err
@@ -76,6 +72,13 @@ func (h CopyFiles) CopyOfficeFiles(ctx context.Context, actor appshared.ActorCon
 		copies = append(copies, copied)
 	}
 	err = h.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		// The storage ceiling (multi-tenancy.md §4): the copies count as uploads do. Asked here, as
+		// admitting may clear a crossing it had marked, a write.
+		if h.Quota != nil {
+			if err := h.Quota.MediaBytes(ctx, actor.TenantID.String(), bytes); err != nil {
+				return err
+			}
+		}
 		for _, copied := range copies {
 			if err := h.Objects.Insert(ctx, copied); err != nil {
 				return err
@@ -85,7 +88,8 @@ func (h CopyFiles) CopyOfficeFiles(ctx context.Context, actor appshared.ActorCon
 		return scheduleReconciliation(ctx, h.Jobs, actor.TenantID)
 	})
 	if err != nil {
-		// The new bytes are nobody's: removed now rather than left for a sweep that never sees them.
+		// The new bytes are nobody's, refused or not written: removed now rather than left for a
+		// sweep that never sees them.
 		removeCopied()
 		return nil, err
 	}

@@ -4,12 +4,15 @@
 package media
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
 
 	domain "github.com/Jersyfi/hubtask/core/domain/model/media"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/port/clock"
+	"github.com/Jersyfi/hubtask/core/port/persistence"
 )
 
 // counted mints identifiers one after another.
@@ -94,7 +97,46 @@ func TestCopiesPastTheStorageCeilingAreRefused(t *testing.T) {
 	if _, err := copier.CopyOfficeFiles(t.Context(), actor(mediaRead, mediaWrite), []shared.ID{files["offer.docx"]}); detail(err) != "capacity.media_bytes" {
 		t.Fatalf("past the ceiling: %v", err)
 	}
-	if len(records.stored) != before || len(bytes.puts) != 0 {
-		t.Fatalf("stored %d records and %d objects past the ceiling", len(records.stored)-before, len(bytes.puts))
+	if len(records.stored) != before {
+		t.Fatalf("stored %d records past the ceiling", len(records.stored)-before)
+	}
+	for _, put := range bytes.puts {
+		if _, kept := bytes.content[put.Key]; kept {
+			t.Errorf("the copied bytes under %q are kept past the ceiling", put.Key)
+		}
+	}
+}
+
+// readOnlyMarked is a unit of work whose read-only transactions refuse a write, as PostgreSQL's do.
+type readOnlyMarked struct{ unitOfWork }
+
+type readOnlyKey struct{}
+
+func (u *readOnlyMarked) WithinReadOnly(ctx context.Context, scope persistence.Scope, fn func(context.Context) error) error {
+	return u.unitOfWork.WithinReadOnly(context.WithValue(ctx, readOnlyKey{}, true), scope, fn)
+}
+
+// writingQuota writes when it admits, as the guard clears a standing crossing of the ceiling.
+type writingQuota struct{}
+
+func (writingQuota) MediaBytes(ctx context.Context, _ string, _ int64) error {
+	if ctx.Value(readOnlyKey{}) != nil {
+		return errors.New("cannot execute UPDATE in a read-only transaction")
+	}
+	return nil
+}
+
+// multi-tenancy.md §4: the ceiling may write when it admits - a crossing it had marked is cleared -
+// so it is asked in the transaction that writes the copies, not in a read-only one.
+func TestTheStorageCeilingIsAskedWhereTheCopiesAreWritten(t *testing.T) {
+	copier, records, _, files := copyHarness()
+	copier.UnitOfWork = &readOnlyMarked{}
+	copier.Quota = writingQuota{}
+	copies, err := copier.CopyOfficeFiles(t.Context(), actor(mediaRead, mediaWrite), []shared.ID{files["offer.docx"]})
+	if err != nil {
+		t.Fatalf("a ceiling that writes as it admits: %v", err)
+	}
+	if _, ok := records.stored[copies[files["offer.docx"]]]; !ok {
+		t.Fatalf("no copy stored: %v", copies)
 	}
 }
