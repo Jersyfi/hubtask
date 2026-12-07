@@ -28,9 +28,13 @@ const keyOf = (template: WhiteboardTemplate) => `${template.id}@${template.versi
 /**
  * Subscribes, in the calling component, to the workspace's templates. `drawn` names the ids the
  * screen draws: only their objects are read, a template the list alone names is never read whole.
+ * `fresh` reads a list already held again as the component opens: a dialog offering templates to
+ * use offers none an administrator removed elsewhere meanwhile.
  */
-export function ownTemplates({ drawn: shown = () => [] }: { drawn?: () => readonly string[] } = {}): OwnTemplates {
+export function ownTemplates({ drawn: shown = () => [], fresh = false }: { drawn?: () => readonly string[]; fresh?: boolean } = {}): OwnTemplates {
   const listed = resource<WhiteboardTemplateList>(templatesPath);
+  // A list not held yet is read by the subscription itself; reading it here too would ask twice.
+  if (fresh && listed.state.status === 'ready') void listed.refresh();
   const list = $derived(listed.state.status === 'ready' ? listed.state.data.data : []);
   $effect(() => {
     const wanted = new Set(shown());

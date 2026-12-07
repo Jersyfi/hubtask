@@ -236,6 +236,7 @@ async function framedBoard(browser, { permissions = MANIFEST.workspace_permissio
     if (path.endsWith('/whiteboard-templates')) { listed += 1; return route.fulfill({ json: { data: own, page: { next_cursor: null, has_more: false, total: own.length } } }); }
     const one = own.find((each) => path.endsWith(`/whiteboard-templates/${each.id}`));
     if (one) return route.fulfill({ json: { ...one, scene_version: 2, elements: FRAMED.slice(0, 2) } });
+    if (/\/whiteboard-templates\/[^/]+$/u.test(path)) return route.fulfill({ status: 404, contentType: 'application/problem+json', json: { status: 404, code: 'not_found', detail_code: 'whiteboards.template_not_found' } });
     return stub(route);
   });
   await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
@@ -455,4 +456,40 @@ test('chromium: Insert › Template finds templates by their words, says what th
     assert.deepEqual(failures, []);
     await context.close();
   }
+});
+
+test('chromium: a template removed elsewhere is not offered when Insert › Template opens again, and a put it refuses reads the list again', async (t) => {
+  const browser = await sharedChromium(t);
+  const templates = [templateOf('01a0e2e0-0000-7000-8000-00000000b0e2', 'Release planning'), templateOf('01a0e2e0-0000-7000-8000-00000000b0e3', 'Sprint retro')];
+  const { page, context, own } = await framedBoard(browser, { answer: kept, templates });
+  t.after(() => context.close());
+  const open = async () => {
+    await page.locator('[data-board-insert]').click();
+    await page.getByRole('menuitem', { name: 'Template' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Insert a template' });
+    await dialog.waitFor({ timeout: 5_000 });
+    return dialog;
+  };
+  let dialog = await open();
+  await dialog.getByRole('radio', { name: /^Release planning/u }).waitFor({ timeout: 5_000 });
+  await dialog.getByRole('button', { name: 'Cancel' }).last().click();
+  await dialog.waitFor({ state: 'detached', timeout: 5_000 });
+
+  // An administrator removes it in another tab: the list held here still names it.
+  own.splice(0, 1);
+  dialog = await open();
+  await dialog.getByRole('radio', { name: /^Release planning/u }).waitFor({ state: 'detached', timeout: 5_000 });
+  assert.equal(await dialog.getByRole('radio', { name: /^Sprint retro/u }).count(), 1, 'the template still kept is not offered');
+
+  // Removed while the dialog is open: the put is refused, said, and the list is read again.
+  await dialog.getByRole('radio', { name: /^Sprint retro/u }).check();
+  own.splice(0, 1);
+  const reread = page.waitForRequest((request) => request.method() === 'GET' && new URL(request.url()).pathname.endsWith('/whiteboard-templates'), { timeout: 5_000 });
+  await dialog.getByRole('button', { name: 'Put on the whiteboard', exact: true }).click();
+  await page.getByText('The workspace has no such whiteboard template.', { exact: false }).first().waitFor({ timeout: 5_000 });
+  await reread;
+  dialog = await open();
+  await dialog.getByRole('radio', { name: /^Mind map/u }).waitFor({ timeout: 5_000 });
+  assert.equal(await dialog.getByRole('radio', { name: /^Sprint retro/u }).count(), 0, 'the refused template is still offered');
+  assert.equal(await dialog.getByRole('radio').first().isChecked(), true, 'the choice did not fall to the first card');
 });

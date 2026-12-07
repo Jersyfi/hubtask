@@ -26,6 +26,7 @@
   import { CHANGED_WITHIN, changedFrom, pages, pagesPath, spaceLabelsPath, type ChangedWithin } from '../lib/data/pages.svelte.ts';
   import { people } from '../lib/data/people.svelte.ts';
   import { boardsPath, placeCarried, readNative, whiteboards } from '../lib/data/whiteboards.svelte.ts';
+  import { whiteboardTemplates } from '../lib/data/whiteboardTemplates.svelte.ts';
   import { toast } from '../lib/frame/toasts.svelte.ts';
   import { page as frame } from '../lib/frame/page.svelte.ts';
   import { formatPlainDay } from '../lib/i18n/datetime.ts';
@@ -307,6 +308,7 @@
       onnavigate(`/whiteboards/${made.id}`);
     } catch (error) {
       makeFailure = renderProblem(error as never, messages).message;
+      await whiteboardTemplates.rereadWhenGone(error);
     } finally {
       isBusy = false;
     }

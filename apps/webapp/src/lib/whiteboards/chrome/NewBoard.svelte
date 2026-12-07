@@ -14,7 +14,7 @@
   import { startElements } from '../BoardTemplates.svelte';
   import BoardThumb from '../BoardThumb.svelte';
   import { ownTemplates } from '../ownTemplates.svelte.ts';
-  import { isNewStart, shippedOf, shippedShown, workspaceIdOf, workspaceStart, type Start } from '../starts.ts';
+  import { heldChoice, isNewStart, shippedOf, shippedShown, workspaceIdOf, workspaceStart, type Start } from '../starts.ts';
 
   interface Props {
     isOpen?: boolean;
@@ -40,8 +40,14 @@
     if (!hubs.some((hub) => hub.id === hubId) && hubs[0]) untrack(() => (hubId = hubs[0]!.id));
   });
 
-  const templates = ownTemplates({ drawn: () => templates.list.map((each) => each.id) });
+  const templates = ownTemplates({ drawn: () => templates.list.map((each) => each.id), fresh: true });
   const own = $derived(templates.list);
+  // A workspace template removed meanwhile is no choice: the sheet holds the first card.
+  $effect(() => {
+    if (!templates.isReady) return;
+    const held = heldChoice(chosen, ['BLANK', ...own.map((each) => workspaceStart(each.id)), ...TEMPLATES], '');
+    if (held !== chosen) untrack(() => (chosen = held));
+  });
 
   let isAll = $state(false);
   let sheet = $state<HTMLElement | undefined>(undefined);

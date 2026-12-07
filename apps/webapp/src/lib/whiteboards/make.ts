@@ -8,6 +8,7 @@
 import { elementId } from '@hubtask/whiteboard';
 
 import { newBoardPath, whiteboards } from '../data/whiteboards.svelte.ts';
+import { whiteboardTemplates } from '../data/whiteboardTemplates.svelte.ts';
 import { naming, t } from '../i18n/i18n.svelte.ts';
 import { startElements } from './BoardTemplates.svelte';
 import { boardDay, isDayName, shippedOf, workspaceIdOf, type Start } from './starts.ts';
@@ -51,7 +52,11 @@ export async function makeBoard(hubId: string, choice: Start = 'BLANK', making: 
   const workspaceId = workspaceIdOf(choice);
   if (workspaceId) {
     // The server copies the template's objects and places its files (`specification.md` §7.1).
-    const made = await whiteboards.create(hubId, { title: making.templateName ?? (await emptyBoardName()), template_id: workspaceId, ...parent });
+    const title = making.templateName ?? (await emptyBoardName());
+    const made = await whiteboards.create(hubId, { title, template_id: workspaceId, ...parent }).catch(async (error: unknown) => {
+      await whiteboardTemplates.rereadWhenGone(error);
+      throw error;
+    });
     return `/whiteboards/${made.id}`;
   }
   const shipped = shippedOf(choice);

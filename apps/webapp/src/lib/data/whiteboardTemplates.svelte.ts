@@ -16,17 +16,28 @@ import { engine, INTENT } from './engine.ts';
 export const templatesPath = '/whiteboard-templates?size=200';
 const templatePath = (id: string) => `/whiteboard-templates/${id}`;
 
+/** Whether a refusal says the template is gone: removed meanwhile, by somebody elsewhere. */
+export const isTemplateGone = (error: unknown): boolean => (error as { detailCode?: unknown } | undefined)?.detailCode === 'whiteboards.template_not_found';
+
 class WhiteboardTemplates {
   /** One template with its objects, to make or draw a board from. */
   async read(id: string): Promise<WhiteboardTemplateRead> {
     const state = await engine.refresh<WhiteboardTemplateRead>({ path: templatePath(id) });
-    if (state.status !== 'ready') throw state.status === 'failed' ? state.error : new Error('template');
+    if (state.status !== 'ready') {
+      if (state.status === 'failed') await this.rereadWhenGone(state.error);
+      throw state.status === 'failed' ? state.error : new Error('template');
+    }
     return state.data;
   }
 
   /** Reads the list again, as after a refused write whose version was stale. */
   async reread(): Promise<void> {
     await engine.refresh({ path: templatesPath });
+  }
+
+  /** Reads the list again where a refusal says a template it names is gone, so no screen offers it. */
+  async rereadWhenGone(error: unknown): Promise<void> {
+    if (isTemplateGone(error)) await this.reread();
   }
 
   create(body: WhiteboardTemplateCreate): Promise<WhiteboardTemplateRead> {
