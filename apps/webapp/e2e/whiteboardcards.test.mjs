@@ -58,7 +58,7 @@ const TARGETS = [
 // vector, which a writer answers and so turns live, seeding the saved scene.
 const EMPTY_DRAWING = [Buffer.from([0, 1, 2, 0, 0]), Buffer.from([0, 0, 1, 0])];
 
-async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS, privateHub = false, failComments = false, connecting = false, resolving, unlisted = false, holdFonts, nameless = [] }) {
+async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS, privateHub = false, failComments = false, connecting = false, resolving, unlisted = false, holdFonts, nameless = [], batch = false }) {
   const { page, context, failures } = await signedIn(browser, width, height);
   if (holdFonts) await context.route(/\.woff2$/u, (route) => (holdFonts.isOpen ? route.fallback() : holdFonts.held.push(route)));
   // Connecting: the socket opens and the server hands nothing out, so the board stays read from its saved scene.
@@ -66,6 +66,8 @@ async function open(browser, { elements, writable = true, width = 1280, height =
   const asked = [];
   /** Every request to the API, by its path, in the order asked. */
   const requested = [];
+  /** The identifiers of each batch read of names, in the order asked. */
+  const resolved = [];
   await context.unroute('**/api/v1/**');
   await context.route('**/api/v1/**', (route) => {
     const request = route.request();
@@ -112,6 +114,17 @@ async function open(browser, { elements, writable = true, width = 1280, height =
     if (unlisted && at.endsWith(`/containers/${COLLECTION.id}`)) return route.fulfill({ json: COLLECTION });
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    // The batch read of names as the contract has it: the accounts found, as another member sees
+    // them; a list holding an identifier that is no UUID is refused whole, as the server does.
+    if (batch && at.endsWith('/accounts:resolve')) {
+      const { ids } = request.postDataJSON();
+      resolved.push(ids);
+      if (ids.some((id) => !/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/u.test(id))) {
+        return route.fulfill({ status: 400, contentType: 'application/problem+json', body: JSON.stringify({ status: 400, code: 'malformed_request' }) });
+      }
+      const found = [ACCOUNT, OTHER, INVITED].filter((each) => ids.includes(each.id));
+      return route.fulfill({ json: { data: found.map(({ id, kind, display_name, status }) => ({ id, kind, display_name, status })) } });
+    }
     // A person this device cannot name: the read of their account fails on the network, as offline.
     if (nameless.some((id) => at.endsWith(`/accounts/${id}`))) return route.abort('internetdisconnected');
     return stub(route);
@@ -121,7 +134,7 @@ async function open(browser, { elements, writable = true, width = 1280, height =
   await canvas.locator('[data-id]').first().waitFor({ timeout: 20_000 });
   // Before its live document arrives a writer's board takes no change: a person acts once it says it is saved.
   if (writable && !connecting) await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
-  return { page, context, failures, canvas, asked, comments, requested };
+  return { page, context, failures, canvas, asked, comments, requested, resolved };
 }
 
 /** Where a board point is on the screen, read from the canvas's viewBox. */
@@ -1888,6 +1901,29 @@ for (const answers of [true, false]) {
     assert.deepEqual(failures, []);
   });
 }
+
+test('chromium: a comment whose person address is malformed reads as its words and keeps every name of the pane from the batch read (UC-CNV-09)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
+  const malformed = '[@x](hubtask:person/------------------------------------)';
+  const comments = [
+    comment(THREAD, { author_id: OTHER.id, body: `Ask ${mention(INVITED.id, '')} about the lane` }),
+    comment(TO_ME, { author_id: OTHER.id, element_id: null, x: 400, y: 0, body: `see ${malformed}` }),
+  ];
+  const { page, context, failures, resolved } = await open(browser, { elements: [note], comments, batch: true });
+  t.after(() => context.close());
+  await page.locator('[data-board-sheet=comments]').click();
+  const pane = page.locator('[data-board-side]');
+  const first = pane.locator(`[data-board-thread="${THREAD}"]`);
+  await first.getByText(`Ask @${INVITED.display_name} about the lane`).waitFor({ timeout: 10_000 });
+  await first.getByText(OTHER.display_name).first().waitFor({ timeout: 5_000 });
+  const second = pane.locator(`[data-board-thread="${TO_ME}"]`);
+  await second.getByText(`see ${malformed}`).waitFor({ timeout: 5_000 });
+  await second.getByText(OTHER.display_name).first().waitFor({ timeout: 5_000 });
+  assert.ok(resolved.flat().includes(INVITED.id), 'the named person was not asked in the batch');
+  assert.ok(!resolved.flat().some((id) => id.startsWith('-')), 'the malformed address was asked in the batch');
+  assert.deepEqual(failures, []);
+});
 
 test('chromium: Escape in the person picker closes the picker only - the pending pin, the words and the pane stay; Escape again gives the pin up (UC-CNV-09)', async (t) => {
   const browser = await sharedChromium(t);

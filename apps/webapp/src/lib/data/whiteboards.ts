@@ -255,7 +255,9 @@ export function threadsOf<C extends Pinned>(comments: readonly C[], withResolved
 /** The address a comment names a person by, and the words it is drawn as. */
 export const mentionOf = (accountId: string, name: string) => `[@${name.replace(/[[\]]/gu, '')}](hubtask:person/${accountId})`;
 
-const MENTION = /\[@([^\]]*)\]\(hubtask:person\/([0-9a-fA-F-]{36})\)/gu;
+// The server's shape exactly (Comment.go): any other address is text, and never reaches the batch
+// read of names, which refuses a whole list for one malformed identifier.
+const MENTION = /\[@([^\]]*)\]\(hubtask:person\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\)/gu;
 
 /** A comment's words cut into text and the people it names, so a person is drawn as their name. */
 export function commentParts(body: string): ({ text: string } | { person: string; name: string })[] {

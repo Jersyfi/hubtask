@@ -115,6 +115,11 @@ test('a person is named by their address and drawn by their name (UC-CNV-09 chec
   assert.equal(body, `Ask [@Bert B](hubtask:person/${id}) today`);
   assert.deepEqual(commentParts(body), [{ text: 'Ask ' }, { person: id, name: 'Bert B' }, { text: ' today' }]);
   assert.deepEqual(commentParts('plain'), [{ text: 'plain' }]);
+  // The server's shape only (Comment.go): a malformed address is the text it stores.
+  const malformed = '[@x](hubtask:person/------------------------------------)';
+  assert.deepEqual(commentParts(`see ${malformed}`), [{ text: `see ${malformed}` }]);
+  const unshaped = '[@x](hubtask:person/0190a0000-000-7000-8000-0000000000d1)';
+  assert.deepEqual(commentParts(unshaped), [{ text: unshaped }]);
 });
 
 test('a comment rewritten in its plain field shows each person as @Name and keeps their address (UC-CNV-09 check 7)', () => {
@@ -168,6 +173,8 @@ test('the people a screen asks names for are those the comments name, each once,
   ];
   assert.deepEqual(peopleNamed(comments), [a, b], 'a nameless mention is asked for too, and a person once');
   assert.deepEqual(peopleNamed([]), []);
+  // A 36-character address of another shape would make the server refuse the whole batch.
+  assert.deepEqual(peopleNamed([{ body: '[@x](hubtask:person/------------------------------------)' }, ...comments]), [a, b], 'a malformed address is asked for');
 });
 
 test('"only to me" keeps the threads that name the reader in a comment not taken back', () => {
