@@ -246,7 +246,7 @@ type placed struct {
 // one; an empty row or cell makes none.
 func (r *reading) notes(data []byte, perCell bool) error {
 	var kept []placed
-	var joined bytes.Buffer
+	var joined []byte
 	found := 0
 	keep := func(words string, row, col int) {
 		if found++; found <= domain.MaxElements {
@@ -265,14 +265,15 @@ func (r *reading) notes(data []byte, perCell bool) error {
 		case perCell:
 			keep(string(value), row, col)
 		default:
-			if joined.Len() > 0 {
-				joined.WriteByte('\n')
+			joined = room(joined, len(value)+1)
+			if len(joined) > 0 {
+				joined = append(joined, '\n')
 			}
-			joined.Write(value)
+			joined = append(joined, value...)
 		}
-		if last && joined.Len() > 0 {
-			keep(joined.String(), row, 0)
-			joined.Reset()
+		if last && len(joined) > 0 {
+			keep(string(joined), row, 0)
+			joined = joined[:0]
 		}
 	})
 	if err != nil {
@@ -292,6 +293,18 @@ func (r *reading) notes(data []byte, perCell bool) error {
 		}
 	}
 	return nil
+}
+
+// room answers b with room for n more bytes, doubled by hand as bytes.Buffer doubles it: the race
+// detector's build compiles bytes.Buffer's append(b, make(…)...) without its optimisation, so that
+// each doubling is allocated twice (security.md §7).
+func room(b []byte, n int) []byte {
+	if len(b)+n <= cap(b) {
+		return b
+	}
+	grown := make([]byte, len(b), max(2*cap(b), len(b)+n))
+	copy(grown, b)
+	return grown
 }
 
 // notesInAGrid puts one sticky note per text in a grid of ten columns.
