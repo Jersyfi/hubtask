@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	repository "github.com/Jersyfi/hubtask/core/application/repository/whiteboard"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 )
 
@@ -71,66 +72,79 @@ func TestValuesAreReadAsEncodingCSVReadsThem(t *testing.T) {
 
 // TestValuesStayWithinTheirMemory holds text and values, recognised or named, to the memory of
 // TestEveryReaderStaysWithinItsMemory however many lines, however wide a row and however long a
-// quoted field: no record is built, and recognising values allocates nothing.
+// quoted field: no record is built. Each shape is read at two sizes (small, large), and what it
+// takes beyond is held to the rule's multiple of the bytes beyond, in a process of its own (alone).
 func TestValuesStayWithinTheirMemory(t *testing.T) {
+	t.Parallel()
 	tooMany, tableTooLarge := "whiteboards.convert_too_many_elements", "whiteboards.convert_table_too_large"
 	row := func(field string, n int) []byte { return append(bytes.Repeat([]byte(field), n), "a\n"...) }
-	const size = 32 << 20
-	lines := func(head, line string) []byte {
-		var out bytes.Buffer
-		out.WriteString(head)
-		for out.Len() < size {
-			out.WriteString(line)
+	lines := func(head, line string) func(int) []byte {
+		return func(size int) []byte {
+			var out bytes.Buffer
+			out.WriteString(head)
+			for out.Len() < size {
+				out.WriteString(line)
+			}
+			return out.Bytes()
 		}
-		return out.Bytes()
+	}
+	named := func(format domain.Format, as domain.ValuesAs, content func(int) []byte) func(int) repository.ConvertSource {
+		return func(size int) repository.ConvertSource {
+			s := source(content(size))
+			s.Format, s.ValuesAs, s.HeadRow = format, as, false
+			return s
+		}
+	}
+	recognised := func(content func(int) []byte) func(int) repository.ConvertSource {
+		return func(size int) repository.ConvertSource { return source(content(size)) }
 	}
 	for _, tc := range []struct {
 		name    string
-		content []byte
+		content func(size int) repository.ConvertSource
 		code    string
 	}{
-		{"one line", bytes.Repeat([]byte("ab "), size/3), ""},
-		{"one line of wide characters", bytes.Repeat([]byte("é "), size/3), ""},
-		{"one line of commas", bytes.Repeat([]byte("a, b "), size/5), ""},
-		{"a line a note", lines("", "ab cd\n"), tooMany},
-		{"lines ended CR LF", lines("", "ab cd\r\n"), tooMany},
-		{"an item of many lines", lines("- item\n", "continuation\n"), ""},
-		{"values", lines("", "a,b\n"), tableTooLarge},
-		{"tab-separated values", lines("", "a\tb\n"), tableTooLarge},
-		{"a row of 8 MiB of commas", append(bytes.Repeat([]byte(","), 8<<20), "\n,\n"...), ""},
-		{"two rows of 2 Mi fields", append(row("a,", 2<<20), row("a,", 2<<20)...), tableTooLarge},
-		{"a quoted field of 8 MiB", []byte(`"` + strings.Repeat("a", 8<<20) + `",b` + "\nc,d\n"), ""},
-		{"a quoted field of 8 MiB of quotes", []byte(`"` + strings.Repeat(`""`, 4<<20) + `",b` + "\nc,d\n"), ""},
-		{"tab-separated rows of 2 Mi fields", append(row("a\t", 2<<20), row("a\t", 2<<20)...), tableTooLarge},
+		{"recognised: one line", recognised(func(size int) []byte { return bytes.Repeat([]byte("ab "), size/3) }), ""},
+		{"recognised: one line of wide characters", recognised(func(size int) []byte { return bytes.Repeat([]byte("é "), size/3) }), ""},
+		{"recognised: one line of commas", recognised(func(size int) []byte { return bytes.Repeat([]byte("a, b "), size/5) }), ""},
+		{"recognised: a line a note", recognised(lines("", "ab cd\n")), tooMany},
+		{"recognised: lines ended CR LF", recognised(lines("", "ab cd\r\n")), tooMany},
+		{"recognised: an item of many lines", recognised(lines("- item\n", "continuation\n")), ""},
+		{"recognised: values", recognised(lines("", "a,b\n")), tableTooLarge},
+		{"recognised: tab-separated values", recognised(lines("", "a\tb\n")), tableTooLarge},
+		{"recognised: a row of commas", recognised(func(size int) []byte { return append(bytes.Repeat([]byte(","), size), "\n,\n"...) }), ""},
+		{"recognised: two rows of many fields", recognised(func(size int) []byte { return append(row("a,", size/4), row("a,", size/4)...) }), tableTooLarge},
+		{"recognised: a quoted field", recognised(func(size int) []byte { return []byte(`"` + strings.Repeat("a", size) + `",b` + "\nc,d\n") }), ""},
+		{"recognised: a quoted field of quotes", recognised(func(size int) []byte { return []byte(`"` + strings.Repeat(`""`, size/2) + `",b` + "\nc,d\n") }), ""},
+		{"recognised: tab-separated rows of many fields", recognised(func(size int) []byte { return append(row("a\t", size/4), row("a\t", size/4)...) }), tableTooLarge},
+		{"named: a row of many fields, as a table", named(domain.FormatCSV, domain.ValuesAsTable, func(size int) []byte { return row("a,", size/2) }), tableTooLarge},
+		{"named: a row of many fields, a note a row", named(domain.FormatCSV, domain.ValuesAsNotePerRow, func(size int) []byte { return row("a,", size/2) }), ""},
+		{"named: a row of many fields, a note a cell", named(domain.FormatCSV, domain.ValuesAsNotePerCell, func(size int) []byte { return row("a,", size/2) }), tooMany},
+		{"named: tab-separated, a row of tabs", func(size int) repository.ConvertSource {
+			s := source(bytes.Repeat([]byte("\t"), size))
+			s.Format = domain.FormatTSV
+			return s
+		}, "whiteboards.convert_file_malformed"},
 	} {
-		t.Run("recognised: "+tc.name, func(t *testing.T) { holdsItsMemory(t, source(tc.content), 0, tc.code) })
-	}
-	for _, tc := range []struct {
-		name string
-		as   domain.ValuesAs
-		code string
-	}{
-		{"as a table", domain.ValuesAsTable, tableTooLarge},
-		{"a note a row", domain.ValuesAsNotePerRow, ""},
-		{"a note a cell", domain.ValuesAsNotePerCell, tooMany},
-	} {
-		t.Run("named: a row of 4 Mi fields, "+tc.name, func(t *testing.T) {
-			s := source(row("a,", 4<<20))
-			s.Format, s.ValuesAs, s.HeadRow = domain.FormatCSV, tc.as, false
-			holdsItsMemory(t, s, 0, tc.code)
+		t.Run(tc.name, func(t *testing.T) {
+			if !alone(t) {
+				return
+			}
+			first, second := tc.content(small), tc.content(large)
+			total, peak, read := holdsItsMemory(t, first, 0, tc.code, byRule)
+			totalAfter, peakAfter, readAfter := holdsItsMemory(t, second, 0, tc.code, byRule)
+			heldGrownBy(t, first, second, peak, peakAfter, readAfter-read, byRule.held)
+			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, byRule.total)
 		})
 	}
-	t.Run("named: tab-separated, a row of 8 Mi tabs", func(t *testing.T) {
-		s := source(bytes.Repeat([]byte("\t"), 8<<20))
-		s.Format = domain.FormatTSV
-		holdsItsMemory(t, s, 0, "whiteboards.convert_file_malformed")
-	})
-	t.Run("recognising allocates nothing", func(t *testing.T) {
-		data := append(bytes.Repeat([]byte(`"a""b",`), 1<<20), "c\nd,e\n"...)
-		if allocations := testing.AllocsPerRun(3, func() { _, _ = isCSV(context.Background(), data) }); allocations > 0 {
-			t.Fatalf("recognising values allocated %.0f times", allocations)
-		}
-	})
+}
+
+// TestRecognisingValuesAllocatesNothing: recognising values builds no record. It runs alone, not
+// beside TestValuesStayWithinTheirMemory, since it counts the whole process's allocations.
+func TestRecognisingValuesAllocatesNothing(t *testing.T) {
+	data := append(bytes.Repeat([]byte(`"a""b",`), 1<<20), "c\nd,e\n"...)
+	if allocations := testing.AllocsPerRun(3, func() { _, _ = isCSV(context.Background(), data) }); allocations > 0 {
+		t.Fatalf("recognising values allocated %.0f times", allocations)
+	}
 }
 
 // TestRecognisingStopsAtTheDeadline: the loops that recognise a text or a JSON document ask for

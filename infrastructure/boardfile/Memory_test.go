@@ -10,7 +10,11 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"fmt"
+	"os"
+	"os/exec"
+	"regexp"
 	"runtime"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -175,23 +179,36 @@ func TestAnArchiveOfTooManyEntriesIsRefusedBeforeItsDirectoryIsRead(t *testing.T
 // conversion: with one at a time, a 1 GiB server (`mem_limit: 1g`) keeps the rest. What a
 // conversion allocates in all is held to a multiple too, so that a collection is not what keeps
 // the peak down.
-const (
-	peakPerByte  = 4
-	totalPerByte = 8
-	sceneHeap    = 128 << 20
+const sceneHeap = 128 << 20
+
+// perByte is what a reader may hold at once and allocate in all per byte it reads.
+type perByte struct{ held, total uint64 }
+
+// byRule is the rule's multiple. decoding is the bound of a reader that uses encoding/json or
+// encoding/xml: the rule's multiple and, in the race build, what those decoders alone take more
+// there (MemoryRace_test.go), so that the race build judges the readers by the same rule.
+var (
+	byRule   = perByte{held: 4, total: 8}
+	decoding = perByte{held: byRule.held + raceHeld, total: byRule.total + raceAllocated}
 )
 
 // measure converts and answers what the conversion allocated in all, the most heap it held at
-// once above where it started, sampled every millisecond, and its refusal.
+// once above where it started, sampled every millisecond, and its refusal. The collector runs each
+// time the heap grows by a tenth while it measures, so that the heap held is what the conversion
+// keeps, not the garbage left until a collection happens to run: what a server near its memory
+// limit (GOMEMLIMIT) keeps too.
 func measure(s repository.ConvertSource) (total, peak uint64, refusal *shared.Error) {
 	runtime.GC()
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
+	defer debug.SetGCPercent(debug.SetGCPercent(10))
 	var highest atomic.Uint64
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	concurrency.Go(ctx, "memory-sampler", func(ctx context.Context) {
 		defer close(done)
+		every := time.NewTicker(time.Millisecond)
+		defer every.Stop()
 		var m runtime.MemStats
 		for {
 			runtime.ReadMemStats(&m)
@@ -199,7 +216,7 @@ func measure(s repository.ConvertSource) (total, peak uint64, refusal *shared.Er
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(time.Millisecond):
+			case <-every.C:
 			}
 		}
 	})
@@ -211,6 +228,49 @@ func measure(s repository.ConvertSource) (total, peak uint64, refusal *shared.Er
 		peak = top - before.HeapInuse
 	}
 	return after.TotalAlloc - before.TotalAlloc, peak, shared.AsError(err)
+}
+
+// isolated names, in a process started by alone, the one test it is to run.
+const isolated = "BOARDFILE_MEMORY_TEST"
+
+// side bounds the processes alone runs at once to the processors, and to twelve: each holds what
+// the race build keeps beside the heap, several times the heap. The tests that measure in such
+// processes run in parallel with each other, after the tests that run alone, so that their
+// processes share the processors.
+var side = make(chan struct{}, min(12, runtime.GOMAXPROCS(0)))
+
+// alone runs a test in a test process of its own and answers true in that process; in the one that
+// started it, it judges the process's outcome and answers false. What a conversion allocates and
+// holds is read from the process's own totals, so a measurement needs a process to itself; in
+// processes of their own, measurements run side by side, which the race build, converting some
+// fifteen times slower, needs to stay within the package's time.
+func alone(t *testing.T) bool {
+	t.Helper()
+	if os.Getenv(isolated) == t.Name() {
+		return true
+	}
+	t.Parallel()
+	side <- struct{}{}
+	defer func() { <-side }()
+	path := strings.Split(t.Name(), "/")
+	for i, name := range path {
+		path[i] = "^" + regexp.QuoteMeta(name) + "$"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	run := exec.CommandContext(ctx, os.Args[0], "-test.run="+strings.Join(path, "/"), "-test.count=1", "-test.v")
+	run.Env = append(os.Environ(), isolated+"="+t.Name())
+	out, err := run.CombinedOutput()
+	if err != nil || !bytes.Contains(out, []byte("--- PASS: "+t.Name())) {
+		t.Errorf("in a process of its own: %v\n%s", err, out)
+		return false
+	}
+	for line := range strings.Lines(string(out)) {
+		if strings.Contains(line, " read: ") || strings.Contains(line, "--- PASS: "+t.Name()) {
+			t.Log(strings.TrimSpace(line))
+		}
+	}
+	return false
 }
 
 // carried wraps a native document as the board an SVG of the whiteboard carries.
@@ -250,13 +310,41 @@ func atEveryBound(n int, kind string) []byte {
 // to a case-insensitive decoder), a member given twice, objects each inside their own bounds and
 // together past what a board stores. Each shape is read at two sizes, and what it takes beyond the
 // smaller is held to the same multiple of the bytes beyond it, so that a reader growing per byte
-// faster than the bound fails however much the fixed allowance leaves room at one size. The sizes
-// lie 14 MiB apart, just under the most an archive or a carried board yields, so that the slack
-// adds about one byte per byte: a reader at 6 × held at once fails. A shape is
-// made only when it is read, so that the test holds nothing else while it measures: the collector
-// paces itself by what is held, as on the server.
+// faster than the bound fails however much the fixed allowance leaves room at one size. The larger
+// is four times the smaller, so that a buffer grown by doubling stands at the same share of each;
+// a shape whose fixed part is longer than the smaller size is read a second time as much longer.
+// Each shape is measured in a process of its own (alone).
 func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
-	const small, large = 1 << 20, domain.MaxDocumentYield - 1<<20
+	t.Parallel()
+	for _, tc := range jsonShapes(t, domain.MaxDocumentYield-1<<20) {
+		t.Run(tc.name, func(t *testing.T) {
+			if !alone(t) {
+				return
+			}
+			first, yields := tc.content(small)
+			total, peak, read := holdsItsMemory(t, source(first), yields, tc.code, decoding)
+			second, yields := tc.content(max(large, len(first)+large-small))
+			if bytes.Equal(first, second) {
+				return
+			}
+			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(second), yields, tc.code, decoding)
+			heldGrownBy(t, source(first), source(second), peak, peakAfter, readAfter-read, decoding.held)
+			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, decoding.total)
+		})
+	}
+}
+
+// shape is a JSON document that once grew a reader, as many bytes long as it is asked to be; yields
+// is what an archive or a carried board yields of it.
+type shape struct {
+	name    string
+	content func(size int) (content []byte, yields int)
+	code    string
+}
+
+// jsonShapes are the hostile JSON documents, read natively, from a package, from an SVG, as XMind
+// and through detection; large is the size of a picture of the most a document yields.
+func jsonShapes(t *testing.T, large int) []shape {
 	const native = `{"format":"hubtask.whiteboard","version":2,`
 	list := func(key, member string) func(int) []byte {
 		return func(size int) []byte { return many(native+`"`+key+`":[`, member, `]}`, size) }
@@ -287,13 +375,6 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 	const excalidraw = `{"type":"excalidraw",`
 	const tldraw = `{"tldrawFileFormatVersion":1,"records":[{"typeName":"page","id":"page:a"},`
 	const canvas = `{"nodes":[`
-	// A shape's content is as many bytes long as it is asked to be; yields is what an archive or a
-	// carried board yields of it.
-	type shape struct {
-		name    string
-		content func(size int) (content []byte, yields int)
-		code    string
-	}
 	documents := []struct {
 		name    string
 		content func(int) []byte
@@ -451,19 +532,7 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 				strings.Repeat("AAAA", large/4) + `"}}}`)
 		})), ""},
 	)
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			first, yields := tc.content(small)
-			total, peak, read := holdsItsMemory(t, source(first), yields, tc.code)
-			second, yields := tc.content(large)
-			if bytes.Equal(first, second) {
-				return
-			}
-			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(second), yields, tc.code)
-			heldGrownBy(t, source(first), source(second), peak, peakAfter, readAfter-read)
-			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, totalPerByte)
-		})
-	}
+	return cases
 }
 
 // numberedJSON repeats a member with a number of its own, separated by commas, until the document
@@ -486,31 +555,30 @@ func numberedJSON(head, member, tail string) func(int) []byte {
 // TestEveryXMLReaderStaysWithinItsMemory holds the readers of SVG, OPML and FreeMind to the memory
 // above. A part of a document (an element, an attribute, a comment, an instruction, a section)
 // costs the decoder more than the rule's multiple of its bytes however short it is, so what bounds
-// that cost is MaxXMLParts: a shape is read with the most parts the bounds let through and held to
-// the rule there, and at 24 MiB, past the bounds, it is refused before it is read. A shape the
-// bounds let through at 24 MiB is read at 8 MiB too, and what it takes beyond is held to the rule's
-// multiple of the bytes beyond.
+// that cost is MaxXMLParts: a shape whose parts grow with its size is read with the most parts the
+// bounds let through and held to the rule there, and just past the bounds it is refused before it
+// is read. A shape whose parts do not grow, one value of the whole size, is read at both sizes,
+// and what it takes beyond is held to the rule's multiple of the bytes beyond. Each shape is
+// measured in a process of its own (alone).
 func TestEveryXMLReaderStaysWithinItsMemory(t *testing.T) {
-	const most, middle = 24 << 20, 8 << 20
+	t.Parallel()
 	for _, x := range xmlShapes() {
 		t.Run(x.name, func(t *testing.T) {
-			// A board-first SVG's drawing is only scanned (D-05): the bounds hold the board alone.
-			bounded := x.content(most)
-			if end := boardFirst(bounded); end > 0 {
-				bounded = bounded[:end]
+			if !alone(t) {
+				return
 			}
-			if withinParts(bounded, false) != nil {
-				holdsItsMemory(t, source(x.content(mostLetThrough(x.content, most))), 0, x.code)
-				total, got := allocated(source(x.content(most)))
+			if most, past, grows := mostLetThrough(x.content); grows {
+				holdsItsMemory(t, source(x.content(most)), 0, x.code, decoding)
+				total, got := allocated(source(x.content(past)))
 				if got == nil || got.DetailCode != "whiteboards.convert_too_many_parts" || total > 1<<20 {
-					t.Errorf("at %d MiB answered %v after allocating %d KiB; want a refusal before it is read", most>>20, got, total>>10)
+					t.Errorf("at %d KiB answered %v after allocating %d KiB; want a refusal before it is read", past>>10, got, total>>10)
 				}
 				return
 			}
-			total, peak, read := holdsItsMemory(t, source(x.content(middle)), 0, x.code)
-			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(x.content(most)), 0, x.code)
-			heldGrownBy(t, source(x.content(middle)), source(x.content(most)), peak, peakAfter, readAfter-read)
-			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, totalPerByte)
+			total, peak, read := holdsItsMemory(t, source(x.content(small)), 0, x.code, decoding)
+			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(x.content(large)), 0, x.code, decoding)
+			heldGrownBy(t, source(x.content(small)), source(x.content(large)), peak, peakAfter, readAfter-read, decoding.held)
+			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, decoding.total)
 		})
 	}
 }
@@ -540,15 +608,45 @@ func TestAFullBoardsSvgStaysWithinItsMemory(t *testing.T) {
 	if withinParts(drawing(middle), false) == nil {
 		t.Fatal("the drawing passes the XML bounds; the case needs one past them")
 	}
-	total, peak, read := holdsItsMemory(t, source(drawing(middle)), len(board), "")
-	totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(drawing(most)), len(board), "")
-	heldGrownBy(t, source(drawing(middle)), source(drawing(most)), peak, peakAfter, readAfter-read)
-	grownBy(t, "allocated in all", total, totalAfter, readAfter-read, totalPerByte)
+	total, peak, read := holdsItsMemory(t, source(drawing(middle)), len(board), "", decoding)
+	totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(drawing(most)), len(board), "", decoding)
+	heldGrownBy(t, source(drawing(middle)), source(drawing(most)), peak, peakAfter, readAfter-read, decoding.held)
+	grownBy(t, "allocated in all", total, totalAfter, readAfter-read, decoding.total)
 }
 
-// mostLetThrough answers, to 16 KiB, the largest size up to most of a shape the bounds let through.
-func mostLetThrough(content func(int) []byte, most int) int {
-	low, high := 0, most
+// largestLetThrough is past the size at which every shape whose parts grow passes the bounds
+// (draw.io's named diagrams, at about 16 MiB, the last): a shape the bounds let through further,
+// such as cells of a thousand-key style each, is read as one whose parts do not grow.
+const largestLetThrough = 24 << 20
+
+// mostLetThrough answers, to 16 KiB, the largest size of a shape the bounds let through and a size
+// past them, and whether its parts grow with its size at all. They grow in step with it, so the
+// search starts where two smaller sizes point.
+func mostLetThrough(content func(int) []byte) (most, past int, grows bool) {
+	const step = 256 << 10
+	elements, parts := counted(content(step))
+	moreElements, moreParts := counted(content(2 * step))
+	if moreElements == elements && moreParts == parts {
+		return 0, 0, false
+	}
+	steps := 1 << 30
+	if moreElements > elements {
+		steps = (domain.MaxXMLElements - moreElements) / (moreElements - elements)
+	}
+	if moreParts > parts {
+		steps = min(steps, (domain.MaxXMLParts-moreParts)/(moreParts-parts))
+	}
+	guess := (2 + steps) * step
+	if guess > largestLetThrough {
+		return 0, 0, false
+	}
+	low, high := guess-guess/16, guess+guess/16
+	for low > 0 && withinParts(content(low), false) != nil {
+		low /= 2
+	}
+	for withinParts(content(high), false) == nil {
+		high *= 2
+	}
 	for high-low > 16<<10 {
 		middle := (low + high) / 2
 		if withinParts(content(middle), false) == nil {
@@ -557,34 +655,50 @@ func mostLetThrough(content func(int) []byte, most int) int {
 			high = middle
 		}
 	}
-	return low
+	return low, high, true
 }
 
-// slack is what a measurement may vary by between two runs of the same reader: when a collection
-// happens to run.
-const slack = 16 << 20
+// counted answers the elements and parts withinParts counts of a document; of a board-first SVG
+// only the board, since its drawing is only scanned (D-05).
+func counted(data []byte) (elements, parts int) {
+	if end := boardFirst(data); end > 0 {
+		data = data[:end]
+	}
+	budget := newXMLBudget()
+	_ = budget.take(data, false)
+	return domain.MaxXMLElements - budget.elements, domain.MaxXMLParts - budget.parts
+}
 
-// heldGrownBy holds the peak's growth as grownBy does. A peak counts the garbage no collection had
-// taken yet, which varies by run by more than slack on a busy machine; a growth past the bound is
+// small and large are the two sizes a shape is read at: the larger four times the smaller, so that
+// a buffer grown by doubling stands at the same share of each, an eighth below a doubling. Just
+// past a doubling a buffer is twice what it holds, and the shapes whose decoder holds one value of
+// the whole document twice (detected: a JSON whose unknown member comes first) allocate about 10
+// bytes a byte there.
+const small, large = 1792 << 10, 7 << 20
+
+// heldGrownBy holds the peak's growth as grownBy does. A peak varies by run with the moments the
+// sampler and the collector happen to meet, more so on a busy machine; a growth past the bound is
 // measured twice more at each size and judged on each size's least peak. A reader that holds more
 // holds it in every run, so the least peak still catches it.
-func heldGrownBy(t *testing.T, small, large repository.ConvertSource, peak, peakAfter, more uint64) {
+func heldGrownBy(t *testing.T, small, large repository.ConvertSource, peak, peakAfter, more, perByte uint64) {
 	t.Helper()
-	if peakAfter > peak && peakAfter-peak > peakPerByte*more+slack {
+	if peakAfter > peak && peakAfter-peak > (perByte+1)*more {
 		for range 2 {
 			_, again, _ := measure(small)
 			_, againAfter, _ := measure(large)
 			peak, peakAfter = min(peak, again), min(peakAfter, againAfter)
 		}
 	}
-	grownBy(t, "held at once", peak, peakAfter, more, peakPerByte)
+	grownBy(t, "held at once", peak, peakAfter, more, perByte)
 }
 
-// grownBy holds what a reader took more at the larger size to perByte times the bytes it read more.
+// grownBy holds what a reader took more at the larger size to perByte times the bytes it read more,
+// and one byte a byte more for what a measurement varies by between runs: a reader two bytes a byte
+// past the bound fails.
 func grownBy(t *testing.T, what string, before, after, more uint64, perByte uint64) {
 	t.Helper()
-	if after > before && after-before > perByte*more+slack {
-		t.Errorf("%s %d MiB more for %d KiB more read; the bound is %d × the bytes", what, (after-before)>>20, more>>10, perByte)
+	if after > before && after-before > (perByte+1)*more {
+		t.Errorf("%s %d KiB more for %d KiB more read; the bound is %d × the bytes", what, (after-before)>>10, more>>10, perByte)
 	}
 }
 
@@ -626,7 +740,7 @@ func xmlShapes() []xmlShape {
 		}
 	}
 	whole := func(head, unit, tail string) func(int) []byte {
-		return func(size int) []byte { return []byte(head + strings.Repeat(unit, size) + tail) }
+		return func(size int) []byte { return []byte(head + strings.Repeat(unit, size/len(unit)) + tail) }
 	}
 	thousand := strings.Repeat(` a=""`, domain.MaxXMLAttributes)
 	var declarations strings.Builder
@@ -695,7 +809,7 @@ func xmlShapes() []xmlShape {
 // holdsItsMemory converts and holds the answer to code, "" for a conversion, and the memory to the
 // bounds above of the bytes read: the source and what an archive or a carried board yields. It
 // answers what it measured and the bytes read.
-func holdsItsMemory(t *testing.T, s repository.ConvertSource, yields int, code string) (total, peak, read uint64) {
+func holdsItsMemory(t *testing.T, s repository.ConvertSource, yields int, code string, bound perByte) (total, peak, read uint64) {
 	t.Helper()
 	total, peak, got := measure(s)
 	if answered := ""; got != nil {
@@ -708,10 +822,10 @@ func holdsItsMemory(t *testing.T, s repository.ConvertSource, yields int, code s
 	}
 	read = uint64(len(s.Content) + yields)
 	t.Logf("%d KiB read: peak %d MiB, %d MiB in all", read>>10, peak>>20, total>>20)
-	if limit := peakPerByte*read + sceneHeap; peak > limit {
+	if limit := bound.held*read + sceneHeap; peak > limit {
 		t.Errorf("held %d MiB at once for %d KiB read; the bound is %d MiB", peak>>20, read>>10, limit>>20)
 	}
-	if limit := totalPerByte*read + 2*sceneHeap; total > limit {
+	if limit := bound.total*read + 2*sceneHeap; total > limit {
 		t.Errorf("allocated %d MiB in all for %d KiB read; the bound is %d MiB", total>>20, read>>10, limit>>20)
 	}
 	return total, peak, read
