@@ -157,10 +157,10 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
   const ids = new Set(part.map((e) => e.id));
   // The board a picture carries is the one it shows: a version looked at, else the live document.
   const drawn = store.looking ? store.elements : store.model.scene();
-  const board = carries ? carriedBoard(store.board.title, new Date().toISOString(), leftOut(drawn.filter((e) => ids.has(e.id)), store.covered)) : undefined;
+  const board = carries ? carriedBoard(store.title, new Date().toISOString(), leftOut(drawn.filter((e) => ids.has(e.id)), store.covered)) : undefined;
   const theme = choice.background === 'dark' ? 'dark' : 'light';
   return toSvg(part, {
-    title: store.board.title,
+    title: store.title,
     colours: pictureColours(theme),
     isPaperless: choice.background === 'none',
     scale: choice.scale,
@@ -302,7 +302,7 @@ function said(store: BoardStore, pictures: Pictures, code: 'app.whiteboards.expo
 }
 
 async function picturesOf(store: BoardStore, choice: Choice): Promise<{ blob: Blob; name: string; pictures: Pictures; isFaceless: boolean }> {
-  const title = store.board.title;
+  const title = store.title;
   if (choice.format === 'pdf') {
     const parts = choice.what === 'frames' ? store.frames.map((frame) => withinFrame(store.elements, frame)) : [partOf(store, choice.what)];
     drawable(parts, choice.scale);
@@ -462,7 +462,7 @@ async function csvOf(store: BoardStore, what: What): Promise<Blob> {
  */
 export async function exportBoard(store: BoardStore, choice: Choice, { kept }: { kept?: Choice } = {}): Promise<Left | undefined> {
   if (kept) keepChoice(kept);
-  const title = store.board.title;
+  const title = store.title;
   try {
     if (choice.format === 'package') {
       let made: Awaited<ReturnType<typeof packageOf>>;

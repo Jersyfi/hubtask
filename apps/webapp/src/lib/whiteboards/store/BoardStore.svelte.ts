@@ -122,6 +122,8 @@ const handing = () => actor.account?.id ?? platform.lastAccount();
 
 export class BoardStore {
   readonly board: WhiteboardRead;
+  /** The board's name as it stands now: a rename changes it, the read the store was made from keeps the old. */
+  title = $state('');
   /** Whether this person may write the board: what its live document, its saver and its seed go by. */
   readonly mayWrite: boolean;
   /**
@@ -518,6 +520,7 @@ export class BoardStore {
 
   constructor(board: WhiteboardRead, navigate: (path: string) => void, measure: Measurer) {
     this.board = board;
+    this.title = board.title;
     this.#measure = measure;
     this.#navigate = navigate;
     this.mayWrite = board.writable;
@@ -2690,7 +2693,7 @@ export class BoardStore {
       toast.show({ text: t('app.whiteboards.file_unavailable'), tone: 'danger' });
       return;
     }
-    viewer.open({ files, index, owner: { title: this.board.title } });
+    viewer.open({ files, index, owner: { title: this.title } });
   }
 
   /** Draws the first page of every PDF card not drawn yet. */

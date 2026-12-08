@@ -44,7 +44,7 @@
     asked = undefined;
     if (!store.isBeginning) return;
     store.isBeginning = false;
-    onbegin?.('BLANK', store.board.title);
+    onbegin?.('BLANK', store.title);
   }
 </script>
 
@@ -72,7 +72,7 @@
 {/if}
 {#if store.isBeginning}
   <!-- Closing it without a choice leaves the board empty, its name ready to be typed over. -->
-  <NewBoard bind:chosen {hubs} hubId={store.board.hub_id} blankName={store.board.title} isBusy={asked !== undefined}
+  <NewBoard bind:chosen {hubs} hubId={store.board.hub_id} blankName={store.title} isBusy={asked !== undefined}
     onuse={(choice, _hub, name) => (asked = { choice, name })}
     onempty={leaveEmpty}
     onimport={() => { store.isBeginning = false; store.isImporting = true; }}

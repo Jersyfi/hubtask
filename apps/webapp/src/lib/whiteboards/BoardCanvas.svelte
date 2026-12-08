@@ -106,6 +106,7 @@
   const { board, collections, onnavigate, heading, back, boardMenu, isNew = false, isImportAsked = false, onbegin, thread }: Props = $props();
 
   const store = new BoardStore(untrack(() => board), (path) => onnavigate(path), measurer);
+  $effect(() => { store.title = board.title; });
   // One pane open at a time beside the canvas, closed until its control opens it; a thread asked for opens the comments.
   if (untrack(() => thread)) store.pane = 'comments';
   store.openThread = untrack(() => thread);

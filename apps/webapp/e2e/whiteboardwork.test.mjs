@@ -604,6 +604,8 @@ test('chromium: Enter in the rename dialog\'s title field renames the board', as
   assert.deepEqual(writes.map((each) => [each.fields, each.ifMatch, each.status]), [['title', '"1"', 200]]);
   await dialog.waitFor({ state: 'detached', timeout: 5_000 });
   await page.getByRole('heading', { name: 'Retro by Enter' }).waitFor({ timeout: 5_000 });
+  // The board itself is named as the heading names it now.
+  assert.match(await page.getByRole('application').getAttribute('aria-label'), /^Whiteboard “Retro by Enter”/u, 'the board keeps its old name');
   assert.deepEqual(failures, []);
 });
 

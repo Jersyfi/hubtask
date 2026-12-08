@@ -739,7 +739,7 @@
   class:drawing={store.tool !== 'select' && store.tool !== 'HAND' && !store.spaceHeld}
   class:panning={store.tool === 'HAND' || store.spaceHeld}
   role="application"
-  aria-label={t('app.whiteboards.canvas', { title: store.board.title, count: String(elements.length) })}
+  aria-label={t('app.whiteboards.canvas', { title: store.title, count: String(elements.length) })}
   aria-roledescription={t('app.whiteboards.canvas_role')}
   aria-describedby="board-canvas-hint"
   tabindex="0"
