@@ -81,7 +81,7 @@ import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
 import { shortWords } from './votes.ts';
 import { uploadLimitOf } from '../../data/media.ts';
-import { actLayout, gridOf as actGrid, standing, viewAfterPut } from '../media/place.ts';
+import { actLayout, gridOf as actGrid, panToShow, standing, viewAfterPut } from '../media/place.ts';
 import { Uploads } from '../media/uploads.svelte.ts';
 import { bringIn, placedAt, reportOf, titleOf, type Target } from '../import/flow.ts';
 import { forgetHanded, handTo, handedTo, type Imported } from '../import/imported.ts';
@@ -2438,9 +2438,10 @@ export class BoardStore {
     if (!added) { toast.show({ text: this.fullText(), tone: 'danger' }); return; }
     this.#unmade([next, line]);
     this.choose([next.id]);
-    // Put past the view's edge or under an island or the dock, it is brought into the room, as a
-    // choice by Tab is (2.4.11).
-    const shown = revealed(this.view, box(next), this.room());
+    // Put past the view's edge or under an island or the dock, it is brought into the room (2.4.11)
+    // with the room's margin, as a put act is: the room's sides are the stage's own edges, where a
+    // box moved the least way stands flush and its outline is cut.
+    const shown = panToShow(box(next), this.view, this.room());
     if (shown) this.view = shown;
     this.edit(next.id);
   }

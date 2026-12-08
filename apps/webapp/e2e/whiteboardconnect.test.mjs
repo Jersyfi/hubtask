@@ -43,8 +43,8 @@ const boardOf = (elements, writable = true) => ({
   updated_by: OTHER.id, updated_at: '2026-11-30T09:00:00Z', version: 1, scene_version: 2,
 });
 
-async function open(browser, elements = ELEMENTS, writable = true, drawn = true) {
-  const { page, context, failures } = await signedIn(browser, 1440, 900);
+async function open(browser, elements = ELEMENTS, writable = true, drawn = true, [width, height] = [1440, 900]) {
+  const { page, context, failures } = await signedIn(browser, width, height);
   const saved = [];
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
     ws.onMessage(() => {}); ws.send(Buffer.from([0, 1, 2, 0, 0])); ws.send(Buffer.from([0, 0, 1, 0]));
@@ -380,6 +380,39 @@ test('chromium: Add after below or above an object at the edge of the room bring
     assert.ok(added.y >= 0 && added.y + added.height <= window.height, `Add after: ${side} put the note out of view: ${JSON.stringify(added)}`);
     for (const [name, cover] of Object.entries(covers)) assert.ok(apart(added, cover), `Add after: ${side} put the note under the ${name}: ${JSON.stringify([added, cover])}`);
     assert.deepEqual(failures, []);
+  }
+});
+
+test('chromium: Add after to the right or to the left of an object at the room\'s side brings the new object with its outline wholly into view at 1280 and 390, and moves no view where there is room (§5.8, §13 2.4.11)', async (t) => {
+  const browser = await sharedChromium(t);
+  // Two notes apart: the board opens fitted, one at the room's start and the other at its end.
+  const notes = (apart) => [
+    { id: 'west', kind: 'STICKY', x: 0, y: 0, width: 160, height: 120, text: 'West', color_token: 'amber' },
+    { id: 'east', kind: 'STICKY', x: apart, y: 0, width: 160, height: 120, text: 'East', color_token: 'amber' },
+  ];
+  const viewBox = (page) => page.getByRole('application').getAttribute('viewBox');
+  for (const [width, height, apart] of [[1280, 800, 2400], [390, 844, 400]]) {
+    for (const [id, side, isRoom] of [['east', 'to the right', false], ['west', 'to the left', false], ['east', 'to the left', true]]) {
+      const { page, context, failures, canvas } = await open(browser, notes(apart), true, true, [width, height]);
+      t.after(() => context.close());
+      const at = await canvas.locator(`g.object[data-id=${id}]`).boundingBox();
+      await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+      const before = await viewBox(page);
+      // A phone's bar at the foot holds no More: the object's menu is reached by Shift+F10 there.
+      if (width < 600) await page.keyboard.press('Shift+F10');
+      else await page.locator('[data-board-bar]').getByRole('button', { name: 'More' }).click();
+      await page.getByRole('menuitem', { name: `Add after: ${side}` }).click();
+      await page.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+      const added = await canvas.locator('g.object.chosen').boundingBox();
+      const stage = await canvas.boundingBox();
+      // The chosen outline's corner squares stand half outside the object's box.
+      const reach = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--layout-handle')) / 2);
+      const where = `${width} px, Add after: ${side} of ${id}: ${JSON.stringify([added, stage])}`;
+      assert.ok(added.x - stage.x >= reach && stage.x + stage.width - (added.x + added.width) >= reach, `the new note or its outline is cut at the side, ${where}`);
+      assert.ok(added.y >= stage.y && added.y + added.height <= stage.y + stage.height, `the new note is out of view, ${where}`);
+      if (isRoom) assert.equal(await viewBox(page), before, `the view moved though the new note had room, ${where}`);
+      assert.deepEqual(failures, []);
+    }
   }
 });
 
