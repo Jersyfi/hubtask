@@ -150,6 +150,15 @@ export function isWarm(element: Element | null): boolean {
   return showing !== undefined || performance.now() - lastGone < intentOf(element);
 }
 
+/**
+ * Whether the bubble listens for the control's focus. A drawn mark in an SVG without a `tabindex`
+ * is a pointer mark: Chromium makes an SVG element focusable once it has a focus listener, and a
+ * press would then move focus off the canvas and draw the browser's outline.
+ */
+export function takesFocus(control: Element): boolean {
+  return !(control instanceof SVGElement) || control.hasAttribute('tabindex');
+}
+
 function durationOf(element: Element | null, property: string): number {
   if (!element) return 0;
   const value = getComputedStyle(element).getPropertyValue(property).trim();

@@ -490,7 +490,10 @@ rather than standing at the edge pointing at nothing. `apps/webapp/e2e/bubblepla
 
 **Which tier, in one sentence:** what is needed to do it right *now* is B; what explains *why* is
 C; what says why it *cannot* be done now is D; and where the name already says it all, there is no
-help text. The owner's three conditions (2026-11-24) hold for every tier:
+help text. A tooltip on a mark drawn in an SVG — a board's lock mark, a quick handle — shows under
+the pointer, never on focus: such a mark is a pointer mark, no tab stop, and a press leaves the focus
+where it was (the keyboard reaches what it stands for by a bar or a menu). Only a mark with a
+`tabindex` is listened to for focus. The owner's three conditions (2026-11-24) hold for every tier:
 
 1. **A description stays visible.** A field's or a setting's description — what it is, what it does
    — is never moved behind the ⓘ; only a hint's why, background and examples are.

@@ -31,7 +31,7 @@
 
   import Kbd from './Kbd.svelte';
   import { anchorTo, type Placement } from './anchor.ts';
-  import { claimBubble, graceOf, guard, intentOf, isWarm, releaseBubble, type GuardOptions } from './reason.ts';
+  import { claimBubble, graceOf, guard, intentOf, isWarm, releaseBubble, takesFocus, type GuardOptions } from './reason.ts';
 
   interface Props {
     /** The id the control's `aria-describedby` names. */
@@ -159,9 +159,12 @@
     node.addEventListener('pointerleave', onLeave);
     // `focus` and `blur` caught on the way down rather than `focusin`: WebKit sends no `focusin` for
     // a date field.
-    node.addEventListener('focus', show, { capture: true });
-    node.addEventListener('blur', onFocusout, { capture: true });
-    node.addEventListener('keydown', onKeydown);
+    const isFocusable = takesFocus(node);
+    if (isFocusable) {
+      node.addEventListener('focus', show, { capture: true });
+      node.addEventListener('blur', onFocusout, { capture: true });
+      node.addEventListener('keydown', onKeydown);
+    }
     const lift = isGuarding && node instanceof HTMLElement ? guard([node, ...forwarders], show, guardOptions) : () => {};
     return () => {
       clearTimeout(leaving);
@@ -169,6 +172,7 @@
       lift();
       node.removeEventListener('pointerenter', onEnter);
       node.removeEventListener('pointerleave', onLeave);
+      if (!isFocusable) return;
       node.removeEventListener('focus', show, { capture: true });
       node.removeEventListener('blur', onFocusout, { capture: true });
       node.removeEventListener('keydown', onKeydown);

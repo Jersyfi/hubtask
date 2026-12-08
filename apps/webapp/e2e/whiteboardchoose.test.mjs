@@ -772,6 +772,10 @@ test('chromium: the bar holds each kind\'s row in the concept\'s order, the lock
   assert.ok(said.y >= mark.y + mark.height - 1 && Math.abs(said.x + said.width / 2 - corner.x) < 2, `the lock's bubble does not stand under its mark: ${JSON.stringify([said, mark])}`);
   assert.equal(await lockMark.getAttribute('aria-describedby'), await bubble.getAttribute('id'));
   assert.equal(await canvas.locator('[data-lock-mark] title').count(), 0, 'the mark keeps a native title beside its bubble');
+  // Pressed, the mark takes no focus from the board and draws no outline of the browser's own.
+  await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2);
+  const pressed = await lockMark.evaluate((node) => ({ onMark: node.contains(document.activeElement), onBoard: document.activeElement?.getAttribute('role'), outline: getComputedStyle(node).outlineStyle }));
+  assert.deepEqual(pressed, { onMark: false, onBoard: 'application', outline: 'none' }, 'a press on the lock mark focuses the mark, not the board');
   // The chosen box's dashed line stops at the mark's disc: the mark is drawn over it.
   assert.ok(await canvas.evaluate((svg) => {
     const box = svg.querySelector('[data-handle-set]');

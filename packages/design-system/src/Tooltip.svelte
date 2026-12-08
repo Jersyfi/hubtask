@@ -21,6 +21,7 @@
 
   import Reason from './_Reason.svelte';
   import { rectAnchor, type Placement } from './anchor.ts';
+  import { takesFocus } from './reason.ts';
 
   interface Props {
     /** The description. Resolved text (ADR-0011), and short: this is not a place for a paragraph. */
@@ -38,7 +39,8 @@
     children?: Snippet;
     /**
      * The control being described, where it is not inside the tooltip: a mark in an SVG drawing,
-     * which no HTML element can wrap. The bubble is drawn from its box on the screen.
+     * which no HTML element can wrap. The bubble is drawn from its box on the screen. Without a
+     * `tabindex` it is a pointer mark: its bubble shows on hover, and a press does not focus it.
      */
     control?: SVGElement | null;
   }
@@ -66,11 +68,12 @@
     const place = () => made.place(node.getBoundingClientRect());
     place();
     phantom = made.element;
+    const isFocusable = takesFocus(node);
     node.addEventListener('pointerenter', place);
-    node.addEventListener('focus', place, { capture: true });
+    if (isFocusable) node.addEventListener('focus', place, { capture: true });
     return () => {
       node.removeEventListener('pointerenter', place);
-      node.removeEventListener('focus', place, { capture: true });
+      if (isFocusable) node.removeEventListener('focus', place, { capture: true });
       made.release();
       phantom = null;
     };

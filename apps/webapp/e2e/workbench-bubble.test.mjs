@@ -104,6 +104,20 @@ for (const theme of ['light', 'dark']) {
   });
 }
 
+test('chromium: a drawn mark with a tooltip, pressed, takes no focus and draws no outline; hovered, it says its tip', async (t) => {
+  const page = await story(t, 'wave-1-overlays-tooltip--drawn', 'dark');
+  const mark = page.getByRole('img', { name: 'Locked' });
+  const box = await mark.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.getByRole('tooltip').filter({ hasText: 'Is not moved, changed or deleted' }).waitFor();
+  const after = await mark.evaluate((node) => ({ focused: node.matches(':focus') || node.contains(document.activeElement), outline: getComputedStyle(node).outlineStyle }));
+  assert.deepEqual(after, { focused: false, outline: 'none' }, 'a press on the drawn mark focuses it, and the browser draws its own outline');
+  // A pointer mark is no tab stop: the keyboard reaches what it stands for by other ways.
+  await page.keyboard.press('Tab');
+  assert.equal(await mark.evaluate((node) => node.contains(document.activeElement)), false, 'the drawn mark is a tab stop');
+  assert.ok(await mark.getAttribute('aria-describedby'), 'the mark lost its description');
+});
+
 test('chromium: a help tip closes when the page scrolls its ⓘ out of the window', async (t) => {
   const page = await story(t, 'wave-1-overlays-help-tip--label', 'light', { width: 1280, height: 420 });
   const tip = page.getByRole('button', { name: 'More about Expires', exact: true });
