@@ -15,6 +15,8 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 )
 
+// UC-CNV-11 check 6: words over 2,000 characters are shortened, at a space near the bound where
+// one stands.
 func TestLongWordsAreShortenedAtASpaceNearTheBound(t *testing.T) {
 	cases := []struct {
 		name      string

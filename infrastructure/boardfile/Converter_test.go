@@ -533,6 +533,7 @@ func TestPlainTextBecomesNotes(t *testing.T) {
 	}
 }
 
+// UC-CNV-11 check 6: words over 2,000 characters are shortened and named in the report.
 func TestLongWordsAreShortenedAndReported(t *testing.T) {
 	converted := convert(t, source([]byte(strings.Repeat("x", 2100)+"\nshort\n")))
 	if len([]rune(converted.Scene.Elements[0].Text)) != 2000 {
@@ -575,7 +576,7 @@ func TestAPdfBecomesItsCard(t *testing.T) {
 
 // D-04: a drawing cut off or damaged is recognised by the top-level members read before it stopped,
 // as XML by its root, and refused as malformed naming its format; a text that does not begin like a
-// drawing stays text (UC-CNV-11 checks 2 and 6).
+// drawing stays text (UC-CNV-11 check 2).
 func TestADamagedDrawingIsRefusedAsItsFormat(t *testing.T) {
 	for _, tc := range []struct {
 		file   string
