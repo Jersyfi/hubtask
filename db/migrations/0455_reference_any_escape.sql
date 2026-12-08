@@ -6,8 +6,8 @@
 -- (a character, or a backslash and the character after it), reference.MaxLabelLength, written
 -- `{0,250}` twice since PostgreSQL bounds a repetition at 255; the web app's backtracking search
 -- needs the bound to stay linear, and the three grammars agree only if all three hold it.
--- Otherwise as migration 0454 wrote it. A new migration rather than a correction of 0454, though 0454 is not merged: databases
--- this branch ran on already hold 0454 and would never see a correction of it.
+-- Otherwise as migration 0454 wrote it. A database that ran 0454 never runs it again, so a
+-- correction of it is a migration of its own.
 --
 -- Safe for rolling updates (rule 12): the function keeps its signature, and older code calls it
 -- alike. It answers differently for a backslash before a line end and for a label past 500 units;
