@@ -1449,7 +1449,8 @@ test('chromium: a version brought back is told once to the others with History, 
   await asked.getByText('The version “Before the retro” replaces the whiteboard for everyone drawing on it now.', { exact: false }).waitFor({ timeout: 5_000 });
   const kept = restorer.waitForRequest((request) => request.method() === 'PATCH' && /\/versions\/2$/u.test(request.url()), { timeout: 10_000 });
   await asked.getByRole('button', { name: 'Bring it back' }).click();
-  assert.equal((await kept).postDataJSON().name, 'Before bringing back “Before the retro”');
+  // The name kept is quoted where it is shown, so it holds no quotes of its own.
+  assert.equal((await kept).postDataJSON().name, 'Before bringing back Before the retro');
   await restorer.locator('.toast', { hasText: 'The version “Before the retro” is back on the whiteboard; what stood before is kept in the history.' }).waitFor({ timeout: 10_000 });
   // The writer is told who brought which version back, by its name, once, with History; the restorer by their own act only.
   const told = writer.locator('.toast', { hasText: /Jérôme brought back the version “Before the retro”; what stood before is kept in the history\./u });
