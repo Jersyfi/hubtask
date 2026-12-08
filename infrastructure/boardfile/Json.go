@@ -30,6 +30,7 @@ const (
 // words a document yields stay within the bytes read.
 type jsonStream struct {
 	ctx     context.Context
+	data    []byte
 	decoder *json.Decoder
 	format  domain.Format
 	depth   int
@@ -47,7 +48,7 @@ type jsonStream struct {
 
 func newJSONStream(ctx context.Context, data []byte, format domain.Format) *jsonStream {
 	return &jsonStream{
-		ctx: ctx, decoder: json.NewDecoder(bytes.NewReader(data)), format: format,
+		ctx: ctx, data: data, decoder: json.NewDecoder(bytes.NewReader(data)), format: format,
 		numbers: mostNumbers, cells: mostCells, topics: domain.MaxOutlineNodes, links: domain.MaxElements,
 	}
 }
@@ -182,10 +183,16 @@ func (j *jsonStream) list(each func() error) (bool, error) {
 	return true, j.close()
 }
 
-// scan reads a value without decoding it, refusing nesting past MaxNesting.
+// scan reads a value without decoding it, refusing nesting past MaxNesting. A number, a boolean,
+// null or an empty list or object is read as tokens, which take no decoder; anything else by
+// Decode, which reads it without materialising a member but takes a pooled decoder for each value,
+// which the race detector drops at random (security.md §7).
 func (j *jsonStream) scan() (scanned, error) {
 	if err := j.tick(); err != nil {
 		return scanned{}, err
+	}
+	if rest := bytes.TrimLeft(j.data[min(int(j.decoder.InputOffset()), len(j.data)):], " \t\r\n:,"); len(rest) > 0 && byTokens(rest) {
+		return j.scanTokens()
 	}
 	if j.decoder.Decode(&j.scanned) != nil {
 		return scanned{}, j.malformed()
@@ -194,6 +201,41 @@ func (j *jsonStream) scan() (scanned, error) {
 		return scanned{}, domain.ConvertTooDeep()
 	}
 	return j.scanned, nil
+}
+
+// byTokens answers whether the value rest starts with is a scalar other than a string, or an empty
+// list or object.
+func byTokens(rest []byte) bool {
+	switch rest[0] {
+	case '"':
+		return false
+	case '[', '{':
+		inner := bytes.TrimLeft(rest[1:], " \t\r\n")
+		return len(inner) > 0 && inner[0] == rest[0]+2 // ']' and '}' follow '[' and '{' by two
+	}
+	return true
+}
+
+// scanTokens reads what byTokens lets through, as Decode would scan it.
+func (j *jsonStream) scanTokens() (scanned, error) {
+	token, err := j.decoder.Token()
+	if err != nil {
+		return scanned{}, j.malformed()
+	}
+	delim, opened := token.(json.Delim)
+	switch {
+	case !opened:
+		return scanned{null: token == nil}, nil
+	case delim != '[' && delim != '{':
+		return scanned{}, j.malformed()
+	}
+	if _, err := j.decoder.Token(); err != nil {
+		return scanned{}, j.malformed()
+	}
+	if j.depth+1 > domain.MaxNesting {
+		return scanned{}, domain.ConvertTooDeep()
+	}
+	return scanned{depth: 1, list: delim == '['}, nil
 }
 
 // pass reads a value token by token and keeps none: a list's members past its bound are counted
