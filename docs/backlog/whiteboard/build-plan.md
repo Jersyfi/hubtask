@@ -114,6 +114,14 @@ presented."
 Note on F4 to F7: "line" may mean the pen (freehand) or the connector tool *Line* (L). The triage
 checks both for F4 and F5.
 
+Notes for the release:
+
+- The pull request's description names `UC-CNV-01 — decision #<issue>` for check 16 (the owner's
+  finding F6; the issue is opened at the release), and `correction` for the renumbered checks of
+  UC-CNV-05 (6 to 10) and UC-CNV-09 (8).
+- A database migrated on this branch before the migrations were renumbered (0451–0456 →
+  0468–0473) is rebuilt, not upgraded.
+
 ## 1. The cut checklist
 
 Items 1–7, 9 and 10 of `docs/backlog/README.md`, "Cutting a milestone".
