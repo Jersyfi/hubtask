@@ -92,6 +92,11 @@
   let router: RouterState = IDLE;
   const gesture = $derived(store.gesture);
   /**
+   * A pen, the marker or the eraser draws where it is pressed: the choice keeps its box but offers
+   * no grips, and the comments' pins take no press, so neither takes a stroke's start (§5.3).
+   */
+  const isDrawing = $derived(store.tool === 'STROKE' || store.tool === 'HIGHLIGHTER' || store.tool === 'ERASER');
+  /**
    * Notes are drawn flat below the zoom at which a note's words at the kind's default size fall
    * under the far-out size: there a shadow on thousands of notes costs frames. One zoom for the
    * whole board, so it is tied to the default and never to a note's own size.
@@ -738,6 +743,7 @@
   class="canvas"
   class:drawing={store.tool !== 'select' && store.tool !== 'HAND' && !store.spaceHeld}
   class:panning={store.tool === 'HAND' || store.spaceHeld}
+  class:pens={isDrawing}
   role="application"
   aria-label={t('app.whiteboards.canvas', { title: store.title, count: String(elements.length) })}
   aria-roledescription={t('app.whiteboards.canvas_role')}
@@ -774,7 +780,7 @@
     {pen}
     {connecting}
     handled={store.selected.length > 0 && !store.editing && gesture?.kind !== 'move' && gesture?.kind !== 'connect' && gesture?.kind !== 'end' && !store.dropping ? store.selected : undefined}
-    isWritable={store.writable}
+    isWritable={store.writable && !isDrawing}
     onhandle={handleStart}
     {pins}
     pending={store.pendingPin && { ...store.pendingPin, initials: initialsOf(actor.account?.display_name ?? '') }}
@@ -795,6 +801,7 @@
   .canvas { display: block; inline-size: 100%; block-size: 100%; touch-action: none; cursor: grab; user-select: none; }
   .canvas.drawing { cursor: crosshair; }
   .canvas.panning { cursor: grab; }
+  .canvas.pens :global(.pin) { pointer-events: none; }
   .canvas:focus { outline: none; }
   .canvas:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: calc(-1 * var(--bw-ring)); }
 </style>

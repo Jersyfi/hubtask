@@ -695,6 +695,72 @@ test('chromium: the dock answers its keys, a placing tool springs back, a double
   assert.deepEqual(failures, []);
 });
 
+/** The objects the page sent on the socket: its sync updates applied in order to an empty document. */
+function sentElements(sent) {
+  const doc = new Doc();
+  for (const message of sent) {
+    if (typeof message === 'string' || message[0] !== 0 || (message[1] !== 1 && message[1] !== 2)) continue;
+    let at = 2;
+    let length = 0;
+    for (let shift = 0; ; shift += 7) {
+      const byte = message[at++];
+      length += (byte & 0x7f) * 2 ** shift;
+      if (byte < 0x80) break;
+    }
+    Y.applyUpdate(doc, new Uint8Array(message.subarray(at, at + length)));
+  }
+  return new Board(doc).elements();
+}
+/** The strokes sent on the socket, once `count` of them have left or the page has had its turns. */
+async function sentStrokes(page, sent, count) {
+  let found = [];
+  for (let round = 0; round < 50 && (found = sentElements(sent).filter((e) => e.kind === 'STROKE')).length < count; round += 1) await page.evaluate(() => 0);
+  return found;
+}
+/** Drags the mouse from a window point by a distance, in steps. */
+async function stroke(page, from, dx = 120, dy = 60) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + dx, from.y + dy, { steps: 6 });
+  await page.mouse.up();
+}
+
+test('chromium: with the pen chosen, a stroke begun on a chosen note\'s grip or quick handle draws and sizes nothing; the marker begun on a comment pin draws and opens no thread', async (t) => {
+  const browser = await sharedChromium(t);
+  const pin = {
+    id: '01a0e2e0-0000-7000-8000-00000000c0c1', whiteboard_id: BOARD_ID, parent_id: null, author_id: ACCOUNT.id, body: 'Look here', element_id: null, x: 650, y: 360,
+    resolved: false, resolved_at: null, resolved_by: null, created_at: '2026-12-05T10:05:00Z', edited_at: null, deleted: false, version: 1,
+  };
+  const { page, context, failures, sent } = await open(browser, { comments: [pin] });
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
+  await whenLive(page);
+  const strokes = () => canvas.locator('path.stroke').count();
+  const note = canvas.locator('g.sticky', { hasText: 'Pairing worked' });
+  const noteBox = await box(note.locator('path').first());
+  const mid = await screenOf(page, 110, 105);
+  await page.mouse.click(mid.x, mid.y);
+  await canvas.locator('[data-handle=se]').waitFor({ timeout: 5_000 });
+  const grip = await box(canvas.locator('[data-handle=se]'));
+  const quick = await box(canvas.locator('[data-handle=quick-e]'));
+  await canvas.focus();
+  await page.keyboard.press('p');
+
+  await stroke(page, { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 });
+  await stroke(page, { x: quick.x + quick.width / 2, y: quick.y + quick.height / 2 });
+  await page.keyboard.press('m');
+  const at = await screenOf(page, 650, 360);
+  await stroke(page, { x: at.x + 8, y: at.y - 8 });
+  const pens = (await sentStrokes(page, sent, 3)).map((e) => e.pen).sort();
+  assert.deepEqual(await box(note.locator('path').first()), noteBox, 'a stroke on the grip sized the note');
+  assert.equal(await canvas.locator('g.connector').count(), 0, 'a stroke on the quick handle drew a line');
+  assert.equal(await page.locator('[data-board-side]').count(), 0, 'a stroke on the pin opened its thread');
+  assert.equal(await strokes(), 3, 'a stroke begun on a handle or a pin is not drawn');
+  assert.deepEqual(pens, ['HIGHLIGHTER', 'PEN', 'PEN'], 'the strokes did not leave on the socket');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: the board reads as a list by frame in reading order (UC-CNV-01 check 13)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser);
