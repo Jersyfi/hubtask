@@ -227,7 +227,7 @@ test('chromium: a board opened by its link takes the keys at once: C is the comm
   assert.deepEqual(failures, []);
 });
 
-test('chromium: after Insert › Web link the dialog takes the focus in its field and the board has it with the link chosen once put, and Delete takes it off; a cancelled dialog leaves the focus on Insert (§13 2.4.3)', async (t) => {
+test('chromium: after Insert › Web link the dialog takes the focus in its field and the board has it with the link chosen once put, by the button or by Enter, and Delete takes it off; a cancelled dialog leaves the focus on Insert (§13 2.4.3)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser);
   t.after(() => context.close());
@@ -264,6 +264,16 @@ test('chromium: after Insert › Web link the dialog takes the focus in its fiel
   await page.keyboard.press('Delete');
   await canvas.getByRole('link', { name: 'Open example.org in a new tab' }).waitFor({ state: 'detached', timeout: 5_000 });
   await removed;
+
+  // Enter in the field puts it as the button does, an address without its scheme too.
+  const entered = await openLink();
+  await page.keyboard.type('example.org/notes');
+  const put = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID) && (request.postDataJSON().elements ?? []).some((e) => e.kind === 'LINK' && e.url === 'https://example.org/notes'), { timeout: 15_000 });
+  await page.keyboard.press('Enter');
+  await entered.waitFor({ state: 'detached', timeout: 5_000 });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'application', null, { timeout: 5_000 });
+  await canvas.getByRole('link', { name: 'Open example.org in a new tab' }).waitFor({ timeout: 5_000 });
+  await put;
   assert.deepEqual(failures, []);
 });
 

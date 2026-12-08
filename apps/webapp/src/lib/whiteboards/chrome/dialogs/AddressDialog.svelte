@@ -10,12 +10,20 @@
 
   const { store }: { store: BoardStore } = $props();
   const linkError = $derived(!store.linkDraft.trim() || linkAddress(store.linkDraft) ? undefined : t('whiteboards.link_url_invalid'));
+  const isPuttable = $derived(!!store.linkDraft.trim() && !linkError);
 </script>
 
 <Dialog size="s" bind:isOpen={store.isLinking} title={t('app.whiteboards.link_put')} dismissLabel={t('app.links.cancel')}>
-  <Input label={t('app.whiteboards.link_address')} type="url" bind:value={store.linkDraft} error={linkError} placeholder="https://" />
+  <!-- Enter puts it as the button does; `novalidate`, as an address without its scheme is one the browser's own check refuses. -->
+  <form class="form" novalidate onsubmit={(event) => { event.preventDefault(); if (isPuttable) store.putLink(); }}>
+    <Input label={t('app.whiteboards.link_address')} type="url" bind:value={store.linkDraft} error={linkError} placeholder="https://" />
+  </form>
   {#snippet actions()}
     <Button tone="secondary" onclick={() => (store.isLinking = false)}>{t('app.links.cancel')}</Button>
-    <Button tone="primary" disabledReason={store.linkDraft.trim() && !linkError ? undefined : t('whiteboards.link_url_invalid')} onclick={() => store.putLink()}>{t('app.whiteboards.link_put_confirm')}</Button>
+    <Button tone="primary" disabledReason={isPuttable ? undefined : t('whiteboards.link_url_invalid')} onclick={() => store.putLink()}>{t('app.whiteboards.link_put_confirm')}</Button>
   {/snippet}
 </Dialog>
+
+<style>
+  .form { margin: 0; }
+</style>
