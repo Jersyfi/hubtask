@@ -1138,7 +1138,8 @@ workspace's deletion.
 
 A scene is of version 1 or 2. Version 2 adds members - rotation, fill, a line's colour, width and
 style, the words' size (12 to 144) and alignment, a table's cells, a frame's place among the
-slides, `covered_by` - and is derived from what the scene holds, never stored (`Scene.Version`). A
+slides - and is derived from what the scene holds, never stored (`Scene.Version`); `covered_by`
+does not make a scene of version 2. A
 save names the version its client knows (`scene_version`); one that does not name 2 is refused
 (`whiteboards.scene_version_old`, 409) while the board's saved scene is of version 2, so an older
 client never drops what it does not know. A save places the saver's own uploads its objects name
@@ -1149,8 +1150,10 @@ by its title and by the words on its objects. A workspace keeps up to 200 whiteb
 its own (`whiteboard_template`): keeping, renaming and removing one asks STRUCTURE at the
 workspace, any member reads them, and a template keeps its pictures and its own copy of each office
 file. `covered_by` marks a note private mode covers; it is a courtesy of the screen, never a
-permission; on the server only the words search reads and a template leave covered objects out
-(`Scene.Uncovered`).
+permission. On the server only two things leave covered objects out. The words search reads leave
+out every covered object's words, for its maker too, until it is revealed (`whiteboard_words_of`).
+A template leaves out the objects another person covers, with the connectors attached to them, and
+keeps, without their cover, the objects the person keeping it covers (`Scene.Uncovered`).
 
 A board's history is `Version`s (`whiteboard_version`): every save of the scene or the title leaves
 one, folded into the last within a drawing session (`SessionGap`, ten minutes, whoever saved - a

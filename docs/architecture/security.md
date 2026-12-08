@@ -191,7 +191,8 @@ Details in [multi-tenancy.md](./multi-tenancy.md). The security core:
   invisible characters are written out, so a link cannot hide where it leads.
 * **Private mode on a board is a courtesy of the screen, not a secret.** A covered note's words are
   in the live document every participant's device holds; only the screens cover them. The server
-  leaves covered words out of the words search reads and out of a template.
+  leaves every covered object's words out of the words search reads, and leaves out of a template
+  the objects another person covers; the person who keeps the template keeps their own.
 * **CEL expressions** run under a time, depth and cost limit (`cel-go` cost budget), with no network
   or time functions beyond the ones provided.
 
