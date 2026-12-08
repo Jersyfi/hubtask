@@ -940,10 +940,6 @@ test('chromium: the file step goes back to the sources; the reading row leaves t
   assert.deepEqual(failures, []);
 });
 
-// The server holds a file placed twice on a board once (`AttachWhiteboardMedia`). A put the board
-// refuses after its pictures were placed - someone else filled the board meanwhile - and pressed
-// again places them again; the board counts each once, so the room it offers the next import is
-// the room the server gives.
 test('chromium: a file of no kind a board reads is refused in a sentence the page\'s one region says once', async (t) => {
   const server = serverOf({});
   const { page, context, failures } = await open(await sharedChromium(t), { server });
@@ -958,6 +954,10 @@ test('chromium: a file of no kind a board reads is refused in a sentence the pag
   assert.deepEqual(failures, []);
 });
 
+// The server holds a file placed twice on a board once (`AttachWhiteboardMedia`). A put the board
+// refuses after its pictures were placed - someone else filled the board meanwhile - and pressed
+// again places them again; the board counts each once, so the room it offers the next import is
+// the room the server gives.
 test('chromium: a put refused after its picture was placed and pressed again counts the picture once', async (t) => {
   const notes = Array.from({ length: 4996 }, (_, i) => ({ ...NOTE, id: `b${i}`, x: (i % 100) * 200, y: Math.floor(i / 100) * 160, text: `${i}` }));
   const live = liveOf(notes);
