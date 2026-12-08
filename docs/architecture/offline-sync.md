@@ -649,8 +649,10 @@ it, order it and decide who may touch it.
   real editors' updates (`Coverage_test.go`, fixtures from `packages/editor/scripts/coverage-fixtures.mjs`).
 * **Authorisation** is the realtime service's (`core/application/service/realtime`): a document's
   kind names the place it sits at (a `Locator`), and reading needs READ there, writing WRITE_ITEMS,
-  with the token scopes `items:read` and `items:write`. Asked when the connection opens and again,
-  without a record, before every catch-up: access ended while connected closes it with `4403`. The
+  with the token scopes `items:read` and `items:write`. A document whose kind's module is off at its
+  hub is refused (`module.off`) as the module's operations are. Asked when the connection opens and
+  again, without a record, before every catch-up: access ended or the module switched off while
+  connected closes it with `4403`. The
   credential the connection was admitted with is asked again every thirty seconds: a session
   revoked, signed out or expired since, a disabled account, or a credential that now names another
   person closes it with `4401` and the code of the refusal - the client renews its pair then, as
@@ -698,9 +700,21 @@ it, order it and decide who may touch it.
   objects (`packages/whiteboard`): each object a map of its own, keyed by its identifier, ordered
   by a number per object, and naming the account that put it there (`by`; never in the saved
   scene, so an object seeded from one names nobody). A writer seeds an empty document from the
-  board's saved scene and saves the scene beside the document a moment after the drawing stops,
-  without `If-Match`; a reader is connected read-only and, before the document holds anything,
-  draws the scene as last saved.
+  board's saved scene, a large one in parts of at most 256 KiB under a `seeding` mark; a reader is
+  connected read-only and, before the document holds anything, draws the scene as last saved. One
+  writer saves the scene beside the document, without `If-Match` (A-4, `packages/whiteboard`
+  `saver.ts`): among the writers present, one that announces the highest scene version it writes
+  (`writes`), and among those the one with the lowest client identifier of the document. The others
+  save only when they leave with unsaved changes. The saver waits for a pause of 1.2 seconds up to a
+  scene of 1 MiB, rising evenly to 10 seconds at 4 MiB, and no change waits longer than 10 seconds;
+  a saver whose saves fail twice in a row announces `saves: false`, and the next writer saves. The
+  document holds beside the objects the session's state (`facilitation`: the votes, the timer,
+  private mode) and, on an object private mode covers, its maker (`covered`). A board's awareness
+  carries, beside the cursor and the selection, `account`, `name`, `writes`, `saves`, the view's
+  centre (`view`), *Bring everyone to me* (`summon`), a *Reveal* (`reveal`), a version brought back
+  (`restore`), the frame presented (`presenting`) and the presenter's `trail`. The server relays
+  awareness as it arrives and judges none of it, so what a board reads from it - who saves, who
+  calls everyone, who revealed - is the clients' word.
   Offline, an open board keeps being drawn on and merges when the connection is back.
 * **Unsent words are kept on the device.** A writer's local changes of a page or a board that no
   answered connection carried yet are merged into one update and kept in the account's own store

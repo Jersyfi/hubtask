@@ -812,6 +812,11 @@ bar - at `r-lg` on `bg-raised`.
   `FloatingToolbar` takes a `room`: the bar and its anchor lie in that element, are not raised to the
   top layer, and flip and shift inside it, so a canvas's bar never covers its islands or its dock;
   what does not fit the room's width folds, in order, under the `overflow` snippet's ⋯.
+  `ContextMenu` is a menu opened at a point, not at a trigger - a right click, a long press or
+  Shift+F10 on what has no element of its own, an object on a canvas: `Menu`'s keys and layers, a
+  sheet from the foot on a phone, and, given a `room`, kept inside it, moved up and back and
+  scrolled inside where it is taller. `IconButton`'s `count` is a mark at the glyph's end corner,
+  not read out, since the button's name says it.
 The status sheet's rows are 64 px with hairlines.
 
 **The work surface's tokens.** `product.<id>.surface` and `.ink` for the eight products alias the

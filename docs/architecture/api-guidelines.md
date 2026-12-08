@@ -363,7 +363,7 @@ the application layer (rule 2).
 | **Optimistic locking** | `ETag` on `GET`, `If-Match` on `PATCH`/`PUT`. A stale `If-Match` answers `409 version_conflict` with the current version — **not** `412`, and the same code answers a conflict found without a precondition, since the recovery is the same: re-read and reapply ([ADR-0025](../adr/ADR-0025-precondition-failures.md)). A `412` could only ever be added beside it |
 | **Partial updates** | `PATCH` with JSON Merge Patch (RFC 7396); `null` deletes a field explicitly |
 | **Bulk** | `POST /items:bulk` with at most 500 operations; a result per operation (`207`-like in the body, HTTP 200); `atomic: true` enforces all-or-nothing |
-| **Bounded, synchronous** | `/views/{id}:export` and `/templates/{id}:instantiate` answer in the request, bounded by `max_export_rows` and `max_template_nodes` in `/meta/capabilities`; a capped export says so in `Export-Truncated` |
+| **Bounded, synchronous** | `/views/{id}:export` and `/templates/{id}:instantiate` answer in the request, bounded by `max_export_rows` and `max_template_nodes` in `/meta/capabilities`; a capped export says so in `Export-Truncated`. `/hubs/{hubId}/whiteboards:convert` reads a file into a board in the request, bounded by `max_convert_content`, `max_package_entries` and `max_package_bytes` and by its own deadline; a file past a bound is refused, never cut, and `dry_run` stores nothing |
 | **Long running** | Work that cannot be bounded to one request (a tenant's export or deletion, an audit export, a backup and its verification, a restore, an import, a re-seal, a re-index) answers `202 Accepted` with `/jobs/{id}`. Other `202`s say in the contract what they hand back |
 | **Jobs** | Cancelling is cooperative: the pass stops at its next write boundary and leaves nothing in the database, though what it already put outside stays. A finished, failed or cancelled job answers `409`. A job that cannot measure progress answers `progress: null` |
 | **Rate limits** | Per token and tenant; headers `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`, and `Retry-After` on `429` |
@@ -477,6 +477,12 @@ bounded number of times. The webapp loads the newer release with one full page l
 navigation once the API has named one other build on several answers in a row, at most once per
 build and tab. A client without the header, and a server of a release before this one, keep the
 plain `404`.
+
+A write that carries a document whole names the version of its shape it knows. A whiteboard's save
+names `scene_version`; one that names an older version than the board's saved scene holds is
+refused `409 whiteboards.scene_version_old` and stores nothing, so a client of an older release
+never drops the members it does not know. The server accepts a new member one release
+before any client writes it.
 
 Breaking changes are: removing or renaming a field, changing a type, adding a required field,
 removing an enum value from *requests*, changing semantics, changing a default, removing an error
