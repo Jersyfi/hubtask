@@ -190,6 +190,8 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
     widths: lineWidths(),
     // A ticked card's box and tick as the board's check box draws them (`render/Card.svelte`).
     tick: { radius: tokenLength('--r-sm'), stroke: tokenLength('--bw-ring') },
+    // A card's tile's and status's corner as the board draws them (`render/Card.svelte`).
+    corner: tokenLength('--r-xs'),
     // A card's title in the lines the board breaks it into, measured as the board measures (`render/Card.svelte`).
     titleLines: (title, width, most, isBold) => titleLines(title, width, most, isBold ? { size: 14, bold: true } : { size: 14 }, measurer),
     // A card as the screen draws it, at the moment of the picture: what it names, with its count, person and status.

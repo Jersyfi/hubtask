@@ -311,10 +311,11 @@ test('a page\'s, a board\'s and an entry\'s card are drawn with their data as on
     },
     glyphs: { page: glyph('book-open'), board: glyph('frame'), frame: glyph('frame-name') },
     card: (id) => shown[id],
+    corner: 3,
   });
-  // A page's card: its band and tile in the pages' colours, the pages' glyph or its own icon, its title.
+  // A page's card: its band and tile in the pages' colours at the corner it is given, the pages' glyph or its own icon, its title.
   assert.match(svg, /<rect x="0" y="0" width="260" height="3" fill="pages-ink"\/>/u);
-  assert.match(svg, /<rect x="12" y="14" width="24" height="24" rx="4" fill="pages-bg"\/>/u);
+  assert.match(svg, /<rect x="12" y="14" width="24" height="24" rx="3" fill="pages-bg"\/>/u);
   assert.match(svg, /stroke="pages-ink"[^>]*><path d="book-open"\/><\/svg>/u);
   assert.match(svg, />📘<\/text>/u);
   assert.match(svg, /font-weight="600" fill="ink">Team rituals</u);
@@ -325,7 +326,7 @@ test('a page\'s, a board\'s and an entry\'s card are drawn with their data as on
   assert.match(svg, /fill="subtle">TAMA-10</u);
   assert.match(svg, /<circle cx="238" cy="239" r="10" fill="person-bg"/u);
   assert.match(svg, /fill="person-fg" text-anchor="middle">MN</u);
-  assert.match(svg, /<rect x="42" y="299" width="[\d.]+" height="20" rx="4" fill="info-bg" stroke="info-border"\/>/u);
+  assert.match(svg, /<rect x="42" y="299" width="[\d.]+" height="20" rx="3" fill="info-bg" stroke="info-border"\/>/u);
   assert.match(svg, /fill="info-fg">In progress</u);
   // No control: no link, no open mark's glyph, no empty tick box.
   assert.doesNotMatch(svg, /<a[\s>]|external-link|width="22" height="22"/u);

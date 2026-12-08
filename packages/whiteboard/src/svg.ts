@@ -154,6 +154,8 @@ export interface PictureOptions {
   widths: Readonly<Record<'THIN' | 'MEDIUM' | 'THICK', number>>;
   /** A ticked card's check box as the screen draws it: its corner (`r.sm`) and its tick's stroke (`bw.ring`), read from the tokens. */
   tick?: { radius: number; stroke: number };
+  /** A card's tile's and status's corner as the screen draws them (`r.xs`), read from the tokens. */
+  corner?: number;
   margin?: number;
 }
 
@@ -267,10 +269,11 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
     const out: string[] = [];
     const bold = options.weights ? ` font-weight="${escape(options.weights.bold)}"` : ' font-weight="600"';
     const subtle = colours.subtle ?? colours.line;
+    const corner = options.corner !== undefined ? ` rx="${n1(options.corner)}"` : '';
     if (shown.kind === 'PAGE' || shown.kind === 'WHITEBOARD') {
       const tone = colours.product?.(shown.kind) ?? { surface: colours.surface, ink: colours.line };
       out.push(`<rect x="${n1(e.x)}" y="${n1(e.y)}" width="${n1(e.width)}" height="3" fill="${tone.ink}"/>`);
-      out.push(`<rect x="${n1(e.x + 12)}" y="${n1(e.y + 14)}" width="${CARD_TILE}" height="${CARD_TILE}" rx="4" fill="${tone.surface}"/>`);
+      out.push(`<rect x="${n1(e.x + 12)}" y="${n1(e.y + 14)}" width="${CARD_TILE}" height="${CARD_TILE}"${corner} fill="${tone.surface}"/>`);
       const glyph = shown.kind === 'PAGE' ? options.glyphs?.page : options.glyphs?.board;
       if (shown.kind === 'PAGE' && shown.icon) out.push(`<text x="${n1(e.x + 12 + CARD_TILE / 2)}" y="${n1(e.y + 14 + CARD_TILE / 2 + 5)}" font-size="${CARD_GLYPH}" text-anchor="middle">${escape(shown.icon)}</text>`);
       else if (glyph) out.push(glyphCentred(glyph, e.x + 12 + CARD_TILE / 2, e.y + 14 + CARD_TILE / 2, tone.ink));
@@ -291,7 +294,7 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
     }
     if (shown.status) {
       const { label, bg, fg, border } = shown.status;
-      out.push(`<rect x="${n1(e.x + 42)}" y="${n1(e.y + e.height - 33)}" width="${n1(Math.min(e.width - 54, 16 + label.length * 7.5))}" height="20" rx="4" fill="${bg}"${border ? ` stroke="${border}"` : ''}/>`);
+      out.push(`<rect x="${n1(e.x + 42)}" y="${n1(e.y + e.height - 33)}" width="${n1(Math.min(e.width - 54, 16 + label.length * 7.5))}" height="20"${corner} fill="${bg}"${border ? ` stroke="${border}"` : ''}/>`);
       out.push(`<text x="${n1(e.x + 50)}" y="${n1(e.y + e.height - 19)}" font-size="12"${bold} fill="${fg}">${escape(label)}</text>`);
     }
     // A ticked card keeps its tick as the screen's check box draws it (`render/Card.svelte`): the
