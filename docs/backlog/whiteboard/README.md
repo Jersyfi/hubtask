@@ -608,7 +608,7 @@ for it. The texts are in [`specification.md`](./specification.md) §9. Each chan
 | UC-CNV-06 | New check 6: a version is looked at before it is brought back | decision |
 | UC-CNV-08 | New checks 5–8: drop, paste and several files; proportions; a PDF as its pages; a save places the saver's own files | decision |
 | UC-CNV-08 | *Where it ends*, third bullet replaced: a picture the page may not read back is named in the export's message | decision |
-| UC-CNV-09 | New check 7: the author rewrites a comment on the screen | decision |
+| UC-CNV-09 | New check 8: the author rewrites a comment on the screen | decision |
 | UC-CNV-11 (new) | Bring a board in from a file: §7 | decision |
 | UC-CNV-12 (new) | Keep the workspace's templates: §9.1 | decision |
 

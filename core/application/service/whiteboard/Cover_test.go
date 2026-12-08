@@ -11,7 +11,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
-// Private mode's cover (UC-CNV-05 check 3): a note's `covered_by` is stored and read back as it was
+// Private mode's cover (UC-CNV-05 check 7): a note's `covered_by` is stored and read back as it was
 // sent, a kind private mode does not cover loses it, a save without it takes it off, and one that
 // names no account is refused at its path.
 func TestACoverIsStoredReadBackAndTakenOff(t *testing.T) {

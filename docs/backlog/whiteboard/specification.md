@@ -1456,8 +1456,8 @@ too; `attachWhiteboardMedia` refuses it `media.usage_mismatch`, as an item's att
 | `whiteboard.FileConverter` | `core/application/repository/whiteboard/Converter.go` (new), as `importer.Converter` (`core/application/repository/importer/Port.go:113-118`) | §6.1 |
 | `search.Names` | `core/application/repository/search/Names.go:60-86` | + `WhiteboardWords(ctx, ask) ([]Row, error)` (`SearchWhiteboardWords`; `Row.Text` the passage round the hit, never the board's words whole) |
 | `media` repository `Objects` | the media repository port | + `ReferencingWhiteboardTemplates(ctx, mediaID) (bool, error)` for `GetMedia` (`ReadMedia.go:220-222` gains: an object a living template holds is read by any member of the workspace) |
-| `realtime.Place` | `core/application/service/realtime/Documents.go:44-56` | + `Module module.Key`, `HubID shared.ID` |
-| `realtime.Modules` | `core/application/service/realtime` (new, consumer-defined) | `On(ctx, actor, hubID) (module.Set, error)` — `setting.Modules.On` (`Modules.go:160-175`) implements it |
+| `realtime.Place` | `core/application/service/realtime/Documents.go:45-61` | `Product module.Key`, `HubID shared.ID` — main's, which the whiteboard's `Locator.Locate` fills with `module.Whiteboard` |
+| `realtime.ModulesInUse` | `core/application/service/realtime/Documents.go:63-66` (main's) | `RequireOption(ctx, actor, hubID, collectionID, ref) error` — `setting.Modules.RequireOption` implements it; `Documents.productOn` asks it |
 | `media.IngestedFile` | `core/application/service/media/IngestMedia.go:81-87` (a service input, not a port) | + `ID shared.ID` (zero mints one), + `UploadedBy shared.ID` (zero records none, as today) |
 
 ### 5.6 The live document's door asks the module switch (A-9, S-17)
@@ -2425,16 +2425,16 @@ types beyond the twenty outlines - the research's *Should* rows."
 
 New checks:
 
-5. A vote started with *show at the end* (on by default) shows each person only their own votes
+6. A vote started with *show at the end* (on by default) shows each person only their own votes
    and how many people voted until it ends, and everyone's at the end.
-6. Whoever may write the board switches private mode on: from then each person's new notes show
+7. Whoever may write the board switches private mode on: from then each person's new notes show
    their words to that person only and are covered for everyone else, until *Reveal*; the pane
    says the words are in the live board every participant holds.
-7. *Present* shows the board without its chrome, frame by frame in the frames' order, stepped with
+8. *Present* shows the board without its chrome, frame by frame in the frames' order, stepped with
    the arrows and the space bar, with a counter; Esc ends it, and the pointer leaves a short
    trail everyone sees.
-8. *Bring everyone to me* makes every participant's board follow the caller until they move it.
-9. The timer plays a short sound when the time is up, which each person can mute.
+9. *Bring everyone to me* makes every participant's board follow the caller until they move it.
+10. The timer plays a short sound when the time is up, which each person can mute.
 
 *Where it ends*, first bullet becomes: "* No visitors by link, reactions or polls - the research's
 *Should* and *Later* rows. Private mode is a courtesy of the screen, not a secret."
@@ -2459,7 +2459,7 @@ storage of another origin that does not allow it — is named in the export's me
 
 ### 9.8 UC-CNV-09 — Discuss a whiteboard where it is drawn
 
-7. On the *Whiteboard* screen the author of a comment rewrites it in place.
+8. On the *Whiteboard* screen the author of a comment rewrites it in place.
 
 ### 9.9 UC-CNV-11 — Bring a board in from a file (new)
 
