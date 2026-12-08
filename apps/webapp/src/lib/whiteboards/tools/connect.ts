@@ -35,13 +35,13 @@ export function moved(g: ConnectGesture, pointer: PointerInfo, world: World): Co
 /**
  * Let go: a quick handle pressed and let go where it was puts the neighbour on its side; on an
  * object the line attaches there; on the empty board a quick handle's line asks what to put there,
- * the tool's keeps a free end. A press of the tool that never moved draws nothing. The tool is used
- * once whatever it met.
+ * the tool's keeps a free end. The tool is used once by a line it drew; a press that never moved
+ * draws nothing and leaves the tool chosen, so the drag that follows draws.
  */
 export function up(g: ConnectGesture, pointer: PointerInfo, still: boolean): readonly Effect[] {
   if (g.side && still) return [command('neighbour.put', { of: g.from ?? '', side: g.side })];
+  if (still) return [];
   const used = g.byHandle ? [] : [command('tool.used', {})];
-  if (still) return used;
   const fromSide = g.side ? HANDLE_SIDE[g.side] : null;
   const at = { x: g.endX, y: g.endY };
   if (!g.target && g.byHandle && g.from && fromSide) return [command('drop.menu', { from: g.from, fromSide, at, client: pointer.client })];

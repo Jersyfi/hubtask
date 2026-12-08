@@ -322,6 +322,27 @@ test('chromium: the line tool draws a line with free ends on the empty board, ch
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a press of the line tool let go within 4 px draws nothing and keeps the tool, so the next drag draws the line; after it the dock shows select (§6.5)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, canvas } = await open(browser);
+  t.after(() => context.close());
+  await canvas.focus();
+  await page.keyboard.press('l');
+  const at = await screenOf(page, 700, 200);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 3, at.y + 1);
+  await page.mouse.up();
+  assert.equal(await canvas.locator('g.connector').count(), 1, 'a press that did not move drew a line');
+  assert.equal(await page.locator('[data-tool=CONNECTOR]').getAttribute('aria-pressed'), 'true', 'a press that drew nothing used the line tool up');
+  const drawn = saveWhere(page, (elements) => elements.some((e) => e.kind === 'CONNECTOR' && !e.from && !e.to && e.x === 700 && e.y === 200));
+  await dragTo(page, at, 900, 300);
+  await drawn;
+  assert.equal(await canvas.locator('g.connector').count(), 2, 'the drag after the press drew no line');
+  assert.equal(await page.locator('[data-tool=select]').getAttribute('aria-pressed'), 'true', 'the dock does not show select after the line');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: the line tool from an object to another\'s side attaches both ends, the side kept (§6.5)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser);

@@ -482,7 +482,8 @@ N, R, T; the tool springs back unless held (`WB/dock.ts:51-54`).
 point); drafting --move--> drafting (draft line, target highlighted within the snap radius);
 drafting --up on an object--> idle, `connector.add` attached; --up on empty, started from a
 handle--> menu at the point (§5.8); --up on empty, started with L--> idle, a line with a free end;
---cancel--> idle. Without a drag, *Connect to…* in the object's menu joins the chosen object to
+--cancel--> idle. L springs back to select after a line it drew; a press let go within 4 px draws
+nothing and leaves L chosen, so the drag after it draws. Without a drag, *Connect to…* in the object's menu joins the chosen object to
 another chosen from a list (§5.9), and the four handles of §5.8 draw from it (L-8).
 
 **`draw`** (P, M) and **`erase`** (E): as today (`CANVAS:468-476, 589-593`); `cancel` drops the

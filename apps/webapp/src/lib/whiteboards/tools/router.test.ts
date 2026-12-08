@@ -78,7 +78,7 @@ test('the line tool joins the object pressed to the one let go on, draws free en
   assert.deepEqual(pointerUp(drawn.state, pointer({ x: 2300, y: 2100 }), world('CONNECTOR')).effects[1], {
     kind: 'command', id: 'connector.add', args: { from: null, fromSide: null, fromAt: { x: 2000, y: 2000 }, to: null, toSide: null, toAt: { x: 2300, y: 2100 }, announce: false },
   });
-  assert.deepEqual(ids(pointerUp(free.state, pointer({ x: 2001, y: 2000 }), world('CONNECTOR')).effects), ['release', 'tool.used'], 'a click draws nothing');
+  assert.deepEqual(ids(pointerUp(free.state, pointer({ x: 2001, y: 2000 }), world('CONNECTOR')).effects), ['release'], 'a click draws nothing and keeps the tool');
   // A line may start on a locked object, which it does not change (§5.4).
   assert.deepEqual(ids(pointerDown(IDLE, pointer({ x: 50, y: 50 }), world('CONNECTOR', { get: () => undefined, hitAt: () => ({ ...NOTE, locked: true }) })).effects), ['capture']);
 });
