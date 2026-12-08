@@ -682,9 +682,11 @@ func counted(data []byte) (elements, parts int) {
 
 // small and large are the two sizes a shape is read at: the larger four times the smaller, so that
 // a buffer grown by doubling stands at the same share of each, an eighth below a doubling. Just
-// past a doubling a buffer is twice what it holds, and the shapes whose decoder holds one value of
-// the whole document twice (detected: a JSON whose unknown member comes first) allocate about 10
-// bytes a byte there.
+// past a doubling such a buffer is twice what it holds: encoding/json's decoder holds a value it
+// decodes whole, or a long string, in one, so that JSON Canvas files an edge names, read twice,
+// allocate 9.42 bytes a byte there (7.73 at large) and a JSON Canvas note's words 8.94 (5.57),
+// past the rule's multiple. Shapes whose cost past a doubling is the reader's own are read there
+// too (pastDoubling).
 const small, large = 1792 << 10, 7 << 20
 
 // heldGrownBy holds the peak's growth as grownBy does. A peak varies by run with the moments the
