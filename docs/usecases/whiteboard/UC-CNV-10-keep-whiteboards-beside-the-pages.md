@@ -49,4 +49,4 @@ After the sprint the team creates *Retro Sprint 41* from ＋ on the page *Team*.
 
 ## Today
 
-* Check 7: not met — a board under a page the reader may not read stands at the top of *Contents*, not under the nearest page they may read: the client does not know the hidden page's ancestors.
+* Check 7: not met — a board under a page the reader may not read stands at the top of *Contents*, not under the nearest page they may read: the client does not know the hidden page's ancestors; tracked in `docs/backlog/whiteboard/build-plan.md`, "What Z1 left".

@@ -289,6 +289,9 @@ Follow-up issues, opened with the pull request:
 - The automatic name "Before bringing back …" is stored in the restorer's language and read as
   stored by everyone. D-08 decided a marker on the version that each reader's app words, a contract
   change and a follow-up task after this concept (`decisions.md`).
+- UC-CNV-10 check 7 is not met: a board under a page the reader may not read stands at the top of
+  *Contents*, not under the nearest page they may read, because the client does not know the
+  hidden page's ancestors.
 
 Answered:
 
