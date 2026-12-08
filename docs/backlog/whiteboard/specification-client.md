@@ -488,7 +488,8 @@ another chosen from a list (§5.9), and the four handles of §5.8 draw from it (
 
 **`draw`** (P, M) and **`erase`** (E): as today (`CANVAS:468-476, 589-593`); `cancel` drops the
 stroke being drawn. While one of them is chosen a press draws or erases where it lands: the choice
-keeps its box without grips or quick handles, and the comments' pins take no press.
+keeps its box without grips or quick handles, a chosen table without its edges, and the comments'
+pins, a card's tick, an entry's key and a card's or a web link's open mark take no press.
 
 **`comment`** (C): down → idle with `comment.place` at the press point or at the object; the pane
 opens with a new thread there (L-5).

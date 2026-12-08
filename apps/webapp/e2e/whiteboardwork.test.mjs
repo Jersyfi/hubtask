@@ -89,7 +89,7 @@ function drawingOf(elements) {
   return [Buffer.from([0, 1, ...varUint(update.length), ...update]), Buffer.from([0, 0, ...varUint(vector.length), ...vector])];
 }
 
-async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, path = `/whiteboards/${BOARD_ID}`, hasTouch = false, comments = [], boards, drawing = EMPTY_DRAWING, clock = false, title = 'Retro', nameless = [] } = {}) {
+async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, path = `/whiteboards/${BOARD_ID}`, hasTouch = false, comments = [], boards, drawing = EMPTY_DRAWING, clock = false, title = 'Retro', nameless = [], targets = [TARGET] } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height, { hasTouch });
   if (clock) await page.clock.install();
   // The board draws its saved scene before its live document connects: a walk that talks to the socket waits for it.
@@ -117,7 +117,7 @@ async function open(browser, { width = 1280, height = 860, elements = ELEMENTS, 
     if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board(elements, { title }) });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: comments } });
     if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: boards ?? [board(elements, { title })] } });
-    if (at.endsWith('/references:resolve')) return route.fulfill({ json: { data: [TARGET] } });
+    if (at.endsWith('/references:resolve')) return route.fulfill({ json: { data: targets } });
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: modulesAt([...(MANIFEST.modules_on ?? []), 'WHITEBOARD']) });
     // A person this device cannot name: the read of their account fails on the network, as offline.
@@ -730,13 +730,13 @@ async function stroke(page, from, dx = 120, dy = 60) {
   await page.mouse.up();
 }
 
-test('chromium: with the pen chosen, a stroke begun on a chosen note\'s grip or quick handle draws and sizes nothing; the marker begun on a comment pin draws and opens no thread', async (t) => {
+test('chromium: with the pen chosen, a stroke begun on a chosen note\'s grip or quick handle draws and sizes nothing; the marker begun on a comment pin draws and opens no thread; on a task card\'s tick or key the pen draws and the eraser erases, and nothing is ticked or opened', async (t) => {
   const browser = await sharedChromium(t);
   const pin = {
     id: '01a0e2e0-0000-7000-8000-00000000c0c1', whiteboard_id: BOARD_ID, parent_id: null, author_id: ACCOUNT.id, body: 'Look here', element_id: null, x: 650, y: 360,
     resolved: false, resolved_at: null, resolved_by: null, created_at: '2026-12-05T10:05:00Z', edited_at: null, deleted: false, version: 1,
   };
-  const { page, context, failures, sent } = await open(browser, { comments: [pin] });
+  const { page, context, failures, sent, requested } = await open(browser, { comments: [pin] });
   t.after(() => context.close());
   const canvas = page.getByRole('application');
   await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
@@ -763,6 +763,64 @@ test('chromium: with the pen chosen, a stroke begun on a chosen note\'s grip or 
   assert.equal(await page.locator('[data-board-side]').count(), 0, 'a stroke on the pin opened its thread');
   assert.equal(await strokes(), 3, 'a stroke begun on a handle or a pin is not drawn');
   assert.deepEqual(pens, ['HIGHLIGHTER', 'PEN', 'PEN'], 'the strokes did not leave on the socket');
+
+  // A task card's tick and key are the board's too while a pen is in hand: a stroke begun on them
+  // draws, and the eraser begun on the tick erases; nothing is ticked and nothing opens.
+  const card = canvas.locator('g.card[data-id=c1]');
+  await card.getByRole('checkbox').waitFor({ timeout: 10_000 });
+  const tick = await box(card.getByRole('checkbox'));
+  const key = await box(card.locator('.open-key'));
+  const at0 = page.url();
+  await page.keyboard.press('p');
+  await stroke(page, { x: tick.x + tick.width / 2, y: tick.y + tick.height / 2 });
+  await stroke(page, { x: key.x + key.width / 2, y: key.y + key.height / 2 });
+  assert.equal((await sentStrokes(page, sent, 5)).length, 5, 'a stroke begun on the card\'s tick or key did not leave on the socket');
+  assert.equal(await strokes(), 5, 'a stroke begun on the card\'s tick or key is not drawn');
+  await page.keyboard.press('e');
+  await stroke(page, { x: tick.x + tick.width / 2, y: tick.y + tick.height / 2 });
+  for (let round = 0; round < 50 && (await strokes()) > 4; round += 1) await page.evaluate(() => 0);
+  assert.equal(await strokes(), 4, 'the eraser begun on the card\'s tick erased nothing');
+  assert.equal(page.url(), at0, 'a stroke begun on the card\'s key opened the card');
+  assert.deepEqual(requested.filter((path) => path.includes(ENTRY_ID) && /:(complete|reopen)$/u.test(path)), [], 'a stroke begun on the card\'s tick ticked its entry');
+  assert.equal(await card.getByRole('checkbox').getAttribute('aria-checked'), 'false', 'the card is drawn ticked');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: with the pen chosen, a stroke begun on a page card\'s ↗, a web link\'s ↗ or where a chosen table\'s "+" stood draws, and opens or adds nothing', async (t) => {
+  const browser = await sharedChromium(t);
+  const pageId = '01a0e2e0-0000-7000-8000-00000000a0f1';
+  const elements = [
+    { id: 'p1', kind: 'CARD', x: 0, y: 0, width: 260, height: 52, target: { kind: 'PAGE', id: pageId } },
+    { id: 'l1', kind: 'LINK', x: 0, y: 100, width: 260, height: 64, url: 'https://example.org/plan' },
+    { id: 't1', kind: 'TABLE', x: 0, y: 220, width: 480, height: 103, rows: 3, cols: 3, col_widths: [160, 160, 160], cells: [['Was', 'Wer', 'Bis'], ['Review', 'Jana', '2. Dez.'], ['', '', '']] },
+  ];
+  const targets = [{ kind: 'PAGE', id: pageId, anchor: null, available: true, title: 'Team rituals', icon: null, hub_id: HUB.id }];
+  const { page, context, failures, sent } = await open(browser, { elements, targets });
+  t.after(() => context.close());
+  await context.route('https://example.org/**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>plan</title>' }));
+  const tabs = [];
+  context.on('page', (opened) => tabs.push(opened));
+  const canvas = page.getByRole('application');
+  await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
+  await whenLive(page);
+  const at0 = page.url();
+  const table = canvas.locator('g.object.table[data-id="t1"]');
+  const cell = await screenOf(page, 80, 300);
+  await page.mouse.click(cell.x, cell.y);
+  const plus = canvas.locator('[data-board-col-plus]');
+  await plus.waitFor({ timeout: 5_000 });
+  const plusAt = await box(plus);
+  const pageMark = await box(canvas.getByRole('link', { name: 'Open “Team rituals”' }));
+  const linkMark = await box(canvas.getByRole('link', { name: 'Open example.org in a new tab' }));
+  await canvas.focus();
+  await page.keyboard.press('p');
+
+  for (const from of [pageMark, linkMark, plusAt]) await stroke(page, { x: from.x + from.width / 2, y: from.y + from.height / 2 }, 60, 40);
+  assert.equal((await sentStrokes(page, sent, 3)).length, 3, 'a stroke begun on a mark or a "+" did not leave on the socket');
+  assert.equal(await canvas.locator('path.stroke').count(), 3, 'a stroke begun on a mark or a "+" is not drawn');
+  assert.equal(page.url(), at0, 'a stroke begun on the page card\'s mark opened the page');
+  assert.equal(tabs.length, 0, 'a stroke begun on the web link\'s mark opened it');
+  assert.equal(await table.getAttribute('data-cols'), '3', 'a stroke begun on the table\'s "+" added a column');
   assert.deepEqual(failures, []);
 });
 

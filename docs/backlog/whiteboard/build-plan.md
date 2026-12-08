@@ -70,7 +70,9 @@ presented."
   Touch not tested." **Done**: walked with Playwright's mouse in Chromium, four ways lost a stroke
   and are fixed - a press of the line tool let go within 4 px used the tool up, so the drag after it
   drew a selection box (it now keeps the tool); with a pen, the marker or the eraser chosen a chosen
-  object's grips and quick handles and the comments' pins took the press (they now take none); and a
+  object's grips and quick handles, a chosen table's edges, the comments' pins, a task card's tick
+  (which ticked the entry) and key, and a page's or a board's card's ↗ took the press (they now take
+  none, found by the round's independent review); and a
   dock tool's tooltip, opened by the focus a mouse's click gives, stood over the board above the
   dock and took the next press (a mouse's press of a working control now closes its tooltip). Not
   lost, by walk: a fast or one-step drag after P by key or click, a click or a 3 px flick (a dot),

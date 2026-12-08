@@ -93,7 +93,8 @@
   const gesture = $derived(store.gesture);
   /**
    * A pen, the marker or the eraser draws where it is pressed: the choice keeps its box but offers
-   * no grips, and the comments' pins take no press, so neither takes a stroke's start (§5.3).
+   * no grips, a chosen table no edges, and the comments' pins and a card's tick and marks take no
+   * press, so none takes a stroke's start (§5.3).
    */
   const isDrawing = $derived(store.tool === 'STROKE' || store.tool === 'HIGHLIGHTER' || store.tool === 'ERASER');
   /**
@@ -609,8 +610,8 @@
   /** A chosen table's edges (§7.4): a writer's, while it is chosen alone, unlocked and not being edited or moved. */
   const edges = $derived.by(() => {
     const table = chosen;
-    // The held space bar's or the hand's drag moves the board, wherever it starts (§2.5): no edge stands in its way.
-    if (!store.writable || table?.kind !== 'TABLE' || table.locked || store.editing || (gesture && gesture.kind !== 'press') || store.spaceHeld || store.tool === 'HAND') return undefined;
+    // The held space bar's, the hand's or a pen's drag is the board's, wherever it starts (§2.5): no edge stands in its way.
+    if (!store.writable || table?.kind !== 'TABLE' || table.locked || store.editing || (gesture && gesture.kind !== 'press') || store.spaceHeld || store.tool === 'HAND' || isDrawing) return undefined;
     return {
       table, laid: drawnTable(ctx, table), zoom: store.view.zoom, hover: store.lastPoint, hasEnds: !viewport.isCompact, focus: store.chosenCells?.id === table.id ? store.chosenCells.focus : undefined,
       oninsert: (axis: 'row' | 'col', at: number) => store.insertLine(table.id, axis, at),
@@ -801,7 +802,7 @@
   .canvas { display: block; inline-size: 100%; block-size: 100%; touch-action: none; cursor: grab; user-select: none; }
   .canvas.drawing { cursor: crosshair; }
   .canvas.panning { cursor: grab; }
-  .canvas.pens :global(.pin) { pointer-events: none; }
+  .canvas.pens :global(.pin), .canvas.pens :global(.card .tick), .canvas.pens :global(.card a), .canvas.pens :global(.card a *) { pointer-events: none; }
   .canvas:focus { outline: none; }
   .canvas:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: calc(-1 * var(--bw-ring)); }
 </style>
