@@ -4,17 +4,67 @@
 package boardfile
 
 import (
-	"regexp"
 	"strings"
 	"unicode/utf8"
 
 	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 )
 
-var (
-	heading  = regexp.MustCompile(`^(#{1,6})[ \t]+(.*)$`)
-	listItem = regexp.MustCompile(`^([ \t]*)(?:[-*+]|\d+\.)[ \t]+(.*)$`)
-)
+// The line shapes below are read by hand, not by package regexp: it runs once a line, and its
+// matcher's state comes from a sync.Pool, which the race detector empties at random, so that every
+// line would then allocate 32 KiB anew (security.md §7).
+
+// heading reads `#{1,6}[ \t]+` and answers the number of hashes and the words after.
+func heading(line string) (rank int, words string, ok bool) {
+	for rank < len(line) && line[rank] == '#' {
+		rank++
+	}
+	if rank == 0 || rank > 6 {
+		return 0, "", false
+	}
+	words, ok = afterBlanks(line[rank:])
+	return rank, words, ok
+}
+
+// listItem reads `[ \t]*` and a marker, `-`, `*`, `+` or digits and a dot, then `[ \t]+`, and
+// answers the indentation and the words after.
+func listItem(line string) (indent, words string, ok bool) {
+	rest := strings.TrimLeft(line, " \t")
+	indent = line[:len(line)-len(rest)]
+	switch digits := leadingDigits(rest); {
+	case rest == "":
+		return "", "", false
+	case rest[0] == '-' || rest[0] == '*' || rest[0] == '+':
+		rest = rest[1:]
+	case digits > 0 && digits < len(rest) && rest[digits] == '.':
+		rest = rest[digits+1:]
+	default:
+		return "", "", false
+	}
+	words, ok = afterBlanks(rest)
+	return indent, words, ok
+}
+
+// numberedLine reads `[0-9]+\. `, a numbered item as detection knows it.
+func numberedLine(line []byte) bool {
+	digits := leadingDigits(string(line))
+	return digits > 0 && len(line) > digits+1 && line[digits] == '.' && line[digits+1] == ' '
+}
+
+// leadingDigits answers how many ASCII digits the text starts with.
+func leadingDigits(text string) int {
+	n := 0
+	for n < len(text) && text[n] >= '0' && text[n] <= '9' {
+		n++
+	}
+	return n
+}
+
+// afterBlanks answers the text after at least one space or tab.
+func afterBlanks(text string) (string, bool) {
+	rest := strings.TrimLeft(text, " \t")
+	return rest, len(rest) < len(text)
+}
 
 // markdownNode is a node while the outline is read: its rank orders it under the nodes above.
 type markdownNode struct {
@@ -76,15 +126,15 @@ func (r *reading) markdown(data []byte) error {
 		if nodes > domain.MaxOutlineNodes {
 			return tooMany(2*nodes - 1)
 		}
-		if match := heading.FindStringSubmatch(line); match != nil {
-			headingRank = len(match[1])
-			add(&markdownNode{words: strings.TrimSpace(match[2]), rank: headingRank})
+		if rank, words, ok := heading(line); ok {
+			headingRank = rank
+			add(&markdownNode{words: strings.TrimSpace(words), rank: headingRank})
 			nodes++
 			continue
 		}
-		if match := listItem.FindStringSubmatch(line); match != nil {
-			indent := strings.Count(match[1], "\t") + strings.Count(match[1], " ")/2
-			add(&markdownNode{words: strings.TrimSpace(match[2]), rank: headingRank + 1 + indent})
+		if blanks, words, ok := listItem(line); ok {
+			indent := strings.Count(blanks, "\t") + strings.Count(blanks, " ")/2
+			add(&markdownNode{words: strings.TrimSpace(words), rank: headingRank + 1 + indent})
 			nodes++
 			continue
 		}

@@ -305,8 +305,6 @@ func detectXML(ctx context.Context, data []byte) (domain.Format, bool, error) {
 	return "", false, nil
 }
 
-var numbered = regexp.MustCompile(`^\d+\. `)
-
 // detectText tells values, a Markdown outline and plain text apart, reading the lines where they
 // stand and keeping nothing.
 func detectText(ctx context.Context, data []byte) (domain.Format, error) {
@@ -324,7 +322,7 @@ func detectText(ctx context.Context, data []byte) (domain.Format, error) {
 			}
 		}
 		if bytes.HasPrefix(line, []byte("#")) || bytes.HasPrefix(line, []byte("- ")) || bytes.HasPrefix(line, []byte("* ")) ||
-			bytes.HasPrefix(line, []byte("+ ")) || numbered.Match(line) {
+			bytes.HasPrefix(line, []byte("+ ")) || numberedLine(line) {
 			return domain.FormatMarkdown, nil
 		}
 	}
