@@ -7,7 +7,7 @@
 // `layout.nav.scrollbar`, round, inset from both edges, on a track that shows the surface behind
 // it; faint at rest, `border.default` while its surface is hovered, holds focus or scrolls - the
 // page's only while it scrolls - and wider under the pointer. The page and a menu keep their bar's
-// room before they scroll. A system that overlays its scrollbars keeps its own (the probe, asked
+// room before they scroll. The page tells the browser its colour scheme. A system that overlays its scrollbars keeps its own (the probe, asked
 // again on a resize or focus), and so do forced colours. Chromium only.
 
 import { test } from 'node:test';
@@ -92,6 +92,8 @@ function assertDrawn(bar, zone, where) {
 for (const scheme of ['light', 'dark']) {
   test(`chromium: 1280 × 800, scrollbars, ${scheme} — the page's bar is thin, round and faint with the pointer in the window, border.default while it scrolls, wider under the pointer`, async (t) => {
     const { browser, page, failures } = await openEntry(t, { scheme });
+    // What the browser draws itself - an overlay bar, a native control - is drawn for the theme.
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), scheme, 'the page does not tell the browser its colour scheme');
     assert.equal(await page.evaluate(() => document.documentElement.dataset.scrollbars), undefined, 'the probe took classic scrollbars for overlay ones');
     assert.ok(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight), 'the page does not scroll at this height');
     const zone = await hitZone(page);

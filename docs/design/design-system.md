@@ -1146,7 +1146,9 @@ client's entry asks a box that always scrolls whether its bar takes room, and se
 `data-scrollbars="overlay"` on the root where it does not; then none of this applies. It asks
 again when the window is resized, shown or focused, so switching the system between overlay and
 classic bars applies without a reload. Forced colours
-keep the system's bar too. `apps/webapp/e2e/scrollbar.test.mjs` walks it with classic scrollbars
+keep the system's bar too. Each theme block of the tokens sets `color-scheme` to its mode, so what
+the browser draws itself — an overlay bar, a native control's parts — is drawn for a dark page in
+the dark theme. `apps/webapp/e2e/scrollbar.test.mjs` walks it with classic scrollbars
 shown.
 
 What paints over what and what `Escape` reaches are **different lists**. A tooltip paints above a

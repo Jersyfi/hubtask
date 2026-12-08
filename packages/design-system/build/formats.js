@@ -65,7 +65,9 @@ export const cssFormat = ({ dictionary }) => {
   const blocks = [
     `:root {\n${declarations([...all.filter(isPrimitive), ...all.filter(isMotion), ...all.filter(isSound), ...all.filter(isLayout)])}\n}`,
     ...['light', 'dark'].map(
-      (mode) => `[data-theme="${mode}"] {\n${declarations(all.filter(inMode(mode)))}\n}`,
+      // `color-scheme` too: what the browser draws itself - an overlay scrollbar, a native
+      // control's parts - is drawn for the mode, not for a light page (design-system.md §6).
+      (mode) => `[data-theme="${mode}"] {\n  color-scheme: ${mode};\n${declarations(all.filter(inMode(mode)))}\n}`,
     ),
     ...DENSITY_MODES.map((mode) => {
       // The default is declared on `:root` as well as on its own attribute, so that setting the
