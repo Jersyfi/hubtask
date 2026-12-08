@@ -24,7 +24,7 @@ import (
 )
 
 // boardWithWords writes a board of a hub whose scene holds a note and a table, the words given in
-// each; 0452's trigger fills its words as on any save.
+// each; 0469's trigger fills its words as on any save.
 func boardWithWords(ctx context.Context, t *testing.T, tenant, hub shared.ID, title, note, cell string) shared.ID {
 	t.Helper()
 	id := freshID(t)
@@ -192,7 +192,7 @@ func TestTheWordsOnABoardAreFoundByWhoeverMayReadItsHub(t *testing.T) {
 // batch with a word every board holds, then the passages of a page of five.
 func TestTheWordsSearchAnswersInTime(t *testing.T) {
 	ctx := context.Background()
-	pool, _ := databaseMigratedTo(ctx, t, "whiteboard_words_in_time", 453)
+	pool, _ := databaseMigratedTo(ctx, t, "whiteboard_words_in_time", 470)
 	const boards, notes = 2000, 1000
 	var scene strings.Builder
 	scene.WriteString("[")
@@ -283,11 +283,11 @@ func TestTheWordsSearchAnswersInTime(t *testing.T) {
 	}
 }
 
-// Migration 0456: the words search reads leave out a note, a shape or a text private mode covers,
+// Migration 0473: the words search reads leave out a note, a shape or a text private mode covers,
 // for every pod's saves, keeping the board's other words; once revealed, the words are there again.
 func TestACoveredObjectsWordsAreFoundByNobody(t *testing.T) {
 	ctx := context.Background()
-	pool, _ := databaseMigratedTo(ctx, t, "whiteboard_words_uncovered", 456)
+	pool, _ := databaseMigratedTo(ctx, t, "whiteboard_words_uncovered", 473)
 	const scene = `[{"id":"n1","kind":"STICKY","x":0,"y":0,"width":160,"height":160,"text":"open zebra"},` +
 		`{"id":"n2","kind":"STICKY","x":200,"y":0,"width":160,"height":160,"text":"secret walrus","covered_by":"0193a0c0-0000-7000-8000-00000000aaaa"},` +
 		`{"id":"r1","kind":"SHAPE","shape":"RECTANGLE","x":0,"y":300,"width":200,"height":100,"text":"hidden narwhal","covered_by":"0193a0c0-0000-7000-8000-00000000aaaa"}]`

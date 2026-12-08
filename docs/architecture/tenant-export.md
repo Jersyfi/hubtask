@@ -278,8 +278,8 @@ re-mints identities must rewrite exactly these).
 | 149 | `cmdb_asset_moves` | `cmdb_asset_move` | `id` | `ci_id`→cmdb_assets, `hub_id`→containers, `assigned_to`→accounts, `stockroom_id`→cmdb_cis (each cleared when absent) (each step of an asset's life with its moment and who moved it, migration 0430, UC-AST-12) |
 | 150 | `cmdb_ci_media` | `cmdb_ci_media` | `ci_id/media_id` | `ci_id`→cmdb_cis, `media_id`→media_objects (the files an inventory object holds, migration 0434, UC-AST-01) |
 | 151 | `cmdb_ci_history` | `cmdb_ci_history` | `id` | `ci_id`→cmdb_cis (an inventory object's own history: who did what and when, migration 0435, UC-AST-01) |
-| 152 | `whiteboard_templates` | `whiteboard_template` | `id` | — (a workspace's own whiteboard templates, migration 0451, UC-CNV-12: a name, a description and `scene`, the objects as JSON in the contract's shape) |
-| 153 | `whiteboard_template_media` | `whiteboard_template_media` | `template_id`, `media_id` | `template_id`→whiteboard_templates, `media_id`→media_objects (the pictures and files placed on a template, migration 0451) |
+| 152 | `whiteboard_templates` | `whiteboard_template` | `id` | — (a workspace's own whiteboard templates, migration 0468, UC-CNV-12: a name, a description and `scene`, the objects as JSON in the contract's shape) |
+| 153 | `whiteboard_template_media` | `whiteboard_template_media` | `template_id`, `media_id` | `template_id`→whiteboard_templates, `media_id`→media_objects (the pictures and files placed on a template, migration 0468) |
 | 54 | `audit` | `audit_log` | `seq` | — (last, and read-only on import: an insert into the middle of a hash chain is a rewrite, not a restore) |
 
 Cross-references between two rows of the same file (a collection's hub, a subtask's parent, a

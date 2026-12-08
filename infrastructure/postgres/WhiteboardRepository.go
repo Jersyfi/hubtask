@@ -33,7 +33,7 @@ func boardFailed(what string, err error) error {
 }
 
 // sceneElement is an object as the `scene` column stores it: the contract's shape (schema
-// WhiteboardElement), which the triggers of migrations 0240 and 0452 read for `kind`, `text`,
+// WhiteboardElement), which the triggers of migrations 0240 and 0469 read for `kind`, `text`,
 // `cells` and `target`. A member of version 2 is left out where it holds its absent value, so a
 // scene of version 1 is stored byte for byte as before.
 type sceneElement struct {

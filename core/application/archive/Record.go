@@ -844,7 +844,7 @@ var entities = []Entity{
 			{Field: "media_id", Table: "media_object"},
 		},
 	},
-	// A workspace's own whiteboard templates (migration 0451, UC-CNV-12), shaped as its boards,
+	// A workspace's own whiteboard templates (migration 0468, UC-CNV-12), shaped as its boards,
 	// then the files placed on them, after the objects they name.
 	{Name: "whiteboard_templates", Table: "whiteboard_template", Whole: true, Unmarked: true, Later: true, Keys: []string{"id"}},
 	{

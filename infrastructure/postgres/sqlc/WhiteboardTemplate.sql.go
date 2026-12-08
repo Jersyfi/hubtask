@@ -32,7 +32,7 @@ const countWhiteboardTemplates = `-- name: CountWhiteboardTemplates :one
 SELECT count(*) FROM whiteboard_template WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
 `
 
-// A workspace's own whiteboard templates (UC-CNV-12, migration 0451). Every statement names the
+// A workspace's own whiteboard templates (UC-CNV-12, migration 0468). Every statement names the
 // tenant; which of them the caller may run is the use case's question (rule 2).
 // The living templates, counted before an insert. Two creates at once may pass the count
 // together; a 201st template harms nothing, so no lock is taken.

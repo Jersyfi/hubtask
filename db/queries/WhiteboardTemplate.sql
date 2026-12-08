@@ -1,4 +1,4 @@
--- A workspace's own whiteboard templates (UC-CNV-12, migration 0451). Every statement names the
+-- A workspace's own whiteboard templates (UC-CNV-12, migration 0468). Every statement names the
 -- tenant; which of them the caller may run is the use case's question (rule 2).
 
 -- name: CountWhiteboardTemplates :one

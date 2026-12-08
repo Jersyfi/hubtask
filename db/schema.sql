@@ -1869,7 +1869,7 @@ CREATE TABLE whiteboard (
   updated_by uuid NOT NULL,
   updated_at timestamptz NOT NULL,
   version    integer NOT NULL DEFAULT 1,
-  -- The words on the board and their search document, filled by a trigger (migration 0452).
+  -- The words on the board and their search document, filled by a trigger (migration 0469).
   search_words    text NOT NULL DEFAULT '',
   search_document tsvector,
   UNIQUE (tenant_id, id),
@@ -2247,7 +2247,7 @@ CREATE POLICY tenant_isolation ON whiteboard_media
   USING (tenant_id = current_tenant_id()) WITH CHECK (tenant_id = current_tenant_id());
 GRANT SELECT, INSERT, DELETE ON whiteboard_media TO hubtask_app;
 
--- A workspace's own whiteboard templates and the files placed on them (migration 0451, UC-CNV-12).
+-- A workspace's own whiteboard templates and the files placed on them (migration 0468, UC-CNV-12).
 CREATE TABLE whiteboard_template (
   id          uuid PRIMARY KEY,
   tenant_id   uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,

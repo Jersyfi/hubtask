@@ -241,7 +241,7 @@ a Markdown list, the native file and a `JSON_CANVAS` text node - are escaped by 
 they read as written (`PlainWords`, `core/domain/model/whiteboard/Conversion.go`); the marks a
 reader writes from a file's structure (HTML, rich text) are kept, their words escaped. A reference
 is found by the reference trigger with an escaped bracket neither starting nor ending one
-(`db/migrations/0455_reference_any_escape.sql`, which rewrites 0454's; the same grammar as
+(`db/migrations/0472_reference_any_escape.sql`, which rewrites 0471's; the same grammar as
 `reference.Extract` and the web app's `referencesIn`); a label may hold an escaped `]`. In a label
 a backslash escapes any one character, a line end included, written for each dialect (the
 trigger's `(?s)`, Go's `(?s:.)`, JavaScript's `[^]`). A label holds at most 500 units, a character or a
@@ -477,7 +477,7 @@ Migration numbers are the next free ones at build time, in this order; today the
 Every file ends with the forward-only `Down` block every migration carries
 (`db/migrations/0249_reply_template.sql`, last lines).
 
-### 3.1 `0451_whiteboard_template.sql` — a workspace's own templates
+### 3.1 `0468_whiteboard_template.sql` — a workspace's own templates
 
 Expand only: new tables nothing older reads. Shaped as `reply_template` (a workspace's own rows,
 `0249_reply_template.sql`) and `whiteboard_media` (`0242_whiteboard_media.sql:10-27`).
@@ -547,7 +547,7 @@ key of `whiteboard_template_media` leads with `(tenant_id, template_id)`, which 
 from the template; `whiteboard_template_media_object_idx` serves the cascade from `media_object`
 (`TestEveryCascadingForeignKeyHasAnIndex`).
 
-### 3.2 `0452_whiteboard_words.sql` — the words on a board, and the references of the new kinds
+### 3.2 `0469_whiteboard_words.sql` — the words on a board, and the references of the new kinds
 
 Changes an existing table (structural): two columns with defaults, a trigger, two functions
 replaced. Safe for a rolling update: a pod of today writes neither column, and the trigger fills
@@ -559,7 +559,7 @@ writes.
 -- scene: a card's anchor and a table's cells. search_words is every text of the scene in drawing
 -- order, a table's cells row by row, bounded so that its tsvector stays under PostgreSQL's limit;
 -- search_document is the title (A) and the words (B) under 'simple', since a board has no
--- content language. Both are the trigger's; nothing writes them by hand but 0453's backfill of
+-- content language. Both are the trigger's; nothing writes them by hand but 0470's backfill of
 -- the boards written before. Expand only (rule 12).
 -- +goose Up
 ALTER TABLE whiteboard ADD COLUMN IF NOT EXISTS search_words text NOT NULL DEFAULT '';
@@ -660,7 +660,7 @@ END $$;
 ```
 
 **As stage I built it** (`build-plan.md` §10): `whiteboard_words_of` leaves out a note, a shape or
-a text whose `covered_by` is set (`0456_whiteboard_words_uncovered.sql`); no board is written anew,
+a text whose `covered_by` is set (`0473_whiteboard_words_uncovered.sql`); no board is written anew,
 since no released version stores a covered object. A covered object's
 words are found by nobody until they are revealed; the search's passage would otherwise show them
 to everyone who may read the hub (`specification-client.md` §10.2).
@@ -669,18 +669,18 @@ Why the self-reference rule changes: a card of one of the board's own frames is 
 anchor; a reference to the board itself without an anchor stays left out, as today
 (`0240_whiteboard.sql:85`).
 
-The boards written before the trigger get their words in 0453, not here: a transaction that alters
+The boards written before the trigger get their words in 0470, not here: a transaction that alters
 a released table must not also rewrite its rows, since the `ALTER`'s lock would hold every reader
 and writer of `whiteboard` for the whole backfill
 (`test/architecture/migrationlocks_test.go`, `TestNoMigrationBackfillsInsideTheTransactionThatAltersAReleasedTable`).
-Measured in F2 (`TestTheWordsBackfillFillsTheBoardsWrittenBefore`, which runs 0453 itself over
+Measured in F2 (`TestTheWordsBackfillFillsTheBoardsWrittenBefore`, which runs 0470 itself over
 boards whose words are empty and asserts the words and the cursor): its resumed run fills 201
 boards of 1,000 notes and builds the index in 1.2 s, 6.0 ms a board, so the 2,000 boards of §10.4's
 fixture take about 12 s, extrapolated, not measured.
 
-### 3.3 `0453_whiteboard_search_index.sql` — the backfill and the index
+### 3.3 `0470_whiteboard_search_index.sql` — the backfill and the index
 
-Without a transaction: first the words of every board written before 0452's trigger, as a keyset
+Without a transaction: first the words of every board written before 0469's trigger, as a keyset
 walk over the primary key in batches of 200 boards, one transaction each, resumable through
 `migration_cursor`, with a policy of its own for a migrator without `BYPASSRLS` — the pattern of
 `0219_entry_field_value_backfill.sql`; neither scene nor title is written, so no other trigger

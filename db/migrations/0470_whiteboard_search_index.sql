@@ -1,4 +1,4 @@
--- The words of every board written before 0452's trigger, then the index they are found through.
+-- The words of every board written before 0469's trigger, then the index they are found through.
 -- The backfill is a keyset walk over the primary key, one transaction per batch, as 0219's: no
 -- lock on the board table outlives a batch, a run killed between batches resumes after the last
 -- one it committed (migration_cursor), and a migrator without BYPASSRLS gives itself a policy for
@@ -17,7 +17,7 @@ DECLARE
   batch        uuid[];
   cursor_id    uuid;
 BEGIN
-  SELECT position::uuid INTO cursor_id FROM migration_cursor WHERE name = '0453_whiteboard_search_index';
+  SELECT position::uuid INTO cursor_id FROM migration_cursor WHERE name = '0470_whiteboard_search_index';
   cursor_id := coalesce(cursor_id, '00000000-0000-0000-0000-000000000000');
   SELECT rolsuper OR rolbypassrls INTO unrestricted FROM pg_roles WHERE rolname = current_user;
   IF NOT unrestricted THEN
@@ -38,11 +38,11 @@ BEGIN
 
     cursor_id := batch[array_upper(batch, 1)];
     INSERT INTO migration_cursor (name, position, updated_at)
-    VALUES ('0453_whiteboard_search_index', cursor_id::text, clock_timestamp())
+    VALUES ('0470_whiteboard_search_index', cursor_id::text, clock_timestamp())
     ON CONFLICT (name) DO UPDATE SET position = EXCLUDED.position, updated_at = EXCLUDED.updated_at;
     COMMIT;
   END LOOP;
-  DELETE FROM migration_cursor WHERE name = '0453_whiteboard_search_index';
+  DELETE FROM migration_cursor WHERE name = '0470_whiteboard_search_index';
 
   IF NOT unrestricted THEN
     EXECUTE 'DROP POLICY search_words_backfill ON whiteboard';

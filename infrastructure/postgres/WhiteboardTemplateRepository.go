@@ -32,7 +32,7 @@ func NewWhiteboardTemplateRepository(cursors security.CursorCodec) WhiteboardTem
 
 var _ repository.Templates = WhiteboardTemplateRepository{}
 
-// whiteboardTemplateNameIndex is the unique index of a living template's name (0451).
+// whiteboardTemplateNameIndex is the unique index of a living template's name (0468).
 const whiteboardTemplateNameIndex = "whiteboard_template_name_uq"
 
 func whiteboardTemplateFailed(what string, err error) error {

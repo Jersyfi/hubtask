@@ -468,7 +468,7 @@ func box(e Element) (left, top, right, bottom float64) {
 
 // References are what the scene points at: each card's object, and the `hubtask:` links of its
 // texts and a table's cells, once each, the strongest drawing winning. A link back to the board
-// itself is left out; one to a frame of it is kept, as the trigger of migration 0452 keeps it.
+// itself is left out; one to a frame of it is kept, as the trigger of migration 0469 keeps it.
 func (s Scene) References(self shared.ID) []reference.Found {
 	var found []reference.Found
 	index := map[reference.Reference]int{}

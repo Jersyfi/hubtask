@@ -50,7 +50,7 @@ func everyKindOn(board, entry, picture shared.ID) whiteboard.Scene {
 
 // UC-CNV-01 checks 15-19 and UC-CNV-02 check 10, against PostgreSQL: a board of every kind is read
 // as it was written; a card of one of its own frames is a reference with its anchor, a table's
-// cell is read for its links, and the words of the cells are the board's words (migration 0452).
+// cell is read for its links, and the words of the cells are the board's words (migration 0469).
 func TestABoardOfEveryKindIsReadAsItWasWritten(t *testing.T) {
 	ctx := context.Background()
 	hub, board, entry := seedBoard(ctx, t)
@@ -116,13 +116,13 @@ func TestTheWordsOfAFullBoardFitTheIndex(t *testing.T) {
 	}
 }
 
-// Migration 0453's backfill over boards written before 0452's trigger (specification §3.3): their
+// Migration 0470's backfill over boards written before 0469's trigger (specification §3.3): their
 // words are empty, the walk is stopped in its second batch as a killed process would stop it, and
 // the second run resumes after the last batch committed, fills every board's words and leaves no
 // ledger row. The time of the second run is logged per board, boards of 1,000 notes each.
 func TestTheWordsBackfillFillsTheBoardsWrittenBefore(t *testing.T) {
 	ctx := context.Background()
-	pool, dsn := databaseMigratedTo(ctx, t, "whiteboard_words_backfill", 452)
+	pool, dsn := databaseMigratedTo(ctx, t, "whiteboard_words_backfill", 469)
 	const boards, notes = 401, 1000
 	var scene strings.Builder
 	scene.WriteString("[")
@@ -145,7 +145,7 @@ func TestTheWordsBackfillFillsTheBoardsWrittenBefore(t *testing.T) {
 		FROM h, generate_series(1, $2) AS g`, scene.String(), boards); err != nil {
 		t.Fatalf("seeding the boards: %v", err)
 	}
-	// 0452's trigger filled their words already; the backfill is for boards written before it.
+	// 0469's trigger filled their words already; the backfill is for boards written before it.
 	if _, err := pool.Exec(ctx, `UPDATE whiteboard SET search_words = '', search_document = NULL`); err != nil {
 		t.Fatal(err)
 	}
@@ -173,11 +173,11 @@ func TestTheWordsBackfillFillsTheBoardsWrittenBefore(t *testing.T) {
 			t.Fatalf("stopping the walk: %v", err)
 		}
 	}
-	if err := dbtest.MigrateTo(ctx, dsn, 453); err == nil {
+	if err := dbtest.MigrateTo(ctx, dsn, 470); err == nil {
 		t.Fatal("the stopped walk reported success")
 	}
 	var position string
-	if err := pool.QueryRow(ctx, `SELECT position FROM migration_cursor WHERE name = '0453_whiteboard_search_index'`).Scan(&position); err != nil || position != last {
+	if err := pool.QueryRow(ctx, `SELECT position FROM migration_cursor WHERE name = '0470_whiteboard_search_index'`).Scan(&position); err != nil || position != last {
 		t.Fatalf("the stopped walk left the position %q (%v), want the first batch's last board %s", position, err, last)
 	}
 	if done := wordsFilled(ctx, t, pool); done != 200 {
@@ -196,7 +196,7 @@ func TestTheWordsBackfillFillsTheBoardsWrittenBefore(t *testing.T) {
 		}
 	}
 	began := time.Now()
-	if err := dbtest.MigrateTo(ctx, dsn, 453); err != nil {
+	if err := dbtest.MigrateTo(ctx, dsn, 470); err != nil {
 		t.Fatalf("the second run failed: %v", err)
 	}
 	took := time.Since(began)
@@ -258,7 +258,7 @@ func escapedReferenceTexts(a, b shared.ID) []struct {
 	}
 }
 
-// PostgreSQL's regular expressions are not Go's: the trigger's grammar (migration 0455) finds in
+// PostgreSQL's regular expressions are not Go's: the trigger's grammar (migration 0472) finds in
 // each of the sixteen texts what reference.Extract finds, and a board and a page holding them keep
 // exactly those references.
 func TestTheTriggerSkipsAnEscapedReference(t *testing.T) {

@@ -2,7 +2,7 @@
 -- scene: a card's anchor and a table's cells. search_words is every text of the scene in drawing
 -- order, a table's cells row by row, bounded so that its tsvector stays under PostgreSQL's limit;
 -- search_document is the title (A) and the words (B) under 'simple', since a board has no
--- content language. Both are the trigger's; nothing writes them by hand but 0453's backfill of
+-- content language. Both are the trigger's; nothing writes them by hand but 0470's backfill of
 -- the boards written before. Expand only (rule 12).
 -- +goose Up
 ALTER TABLE whiteboard ADD COLUMN IF NOT EXISTS search_words text NOT NULL DEFAULT '';

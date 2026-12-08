@@ -126,7 +126,7 @@ type Found struct {
 	Strength  Strength
 }
 
-// addressPattern is the grammar of a reference, the same as entry_references_of (migration 0455).
+// addressPattern is the grammar of a reference, the same as entry_references_of (migration 0472).
 // An escape pair - a backslash before a character of specification.md §2.4's escape row - is a
 // match of its own without a kind, so an escaped bracket neither starts nor ends a reference. In a
 // label a backslash escapes any one character, a line end too: `(?s:.)`, as the trigger's `(?s)`
