@@ -65,15 +65,51 @@ func (j *jsonStream) tick() error {
 	return nil
 }
 
-// scalar decodes a string, a number or a boolean into its place; null leaves it as it is.
+// scalar decodes a string, a number or a boolean into its place; null leaves it as it is. A value
+// is read as a token, not by Decode: Decode takes a pooled decoder for each value, which the race
+// detector drops at random, so that each value would allocate one anew (security.md §7). An int,
+// read once a document, keeps Decode, which refuses a fraction.
 func (j *jsonStream) scalar(into any) error {
 	if err := j.tick(); err != nil {
 		return err
 	}
-	if j.decoder.Decode(into) != nil {
+	if _, whole := into.(*int); whole {
+		if j.decoder.Decode(into) != nil {
+			return j.malformed()
+		}
+		return nil
+	}
+	token, err := j.decoder.Token()
+	if err != nil {
 		return j.malformed()
 	}
-	return nil
+	switch value := token.(type) {
+	case nil:
+		if place, ok := into.(**bool); ok {
+			*place = nil
+		}
+		return nil
+	case string:
+		if place, ok := into.(*string); ok {
+			*place = value
+			return nil
+		}
+	case float64:
+		if place, ok := into.(*float64); ok {
+			*place = value
+			return nil
+		}
+	case bool:
+		switch place := into.(type) {
+		case *bool:
+			*place = value
+			return nil
+		case **bool:
+			*place = &value
+			return nil
+		}
+	}
+	return j.malformed()
 }
 
 // open reads the start of an object or a list, refusing nesting past MaxNesting; false for null,
