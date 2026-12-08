@@ -21,7 +21,7 @@ import { join, dirname } from 'node:path';
 import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
-import { ACCOUNT, HUB, MANIFEST, PERMISSIONS, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, HUB, MANIFEST, PERMISSIONS, modulesAt, signedIn, stub } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -68,7 +68,7 @@ async function open(browser, width, height, path, { boards = [], posted, live = 
     if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: boards } });
     // Whiteboards are on: where they are off, the hub offers none of their templates (UC-CNV-01 check 26).
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
-    if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: modulesAt([...(MANIFEST.modules_on ?? []), 'WHITEBOARD']) });
     return stub(route);
   });
   await page.goto(`${served.origin}${path}`);
