@@ -67,15 +67,16 @@ test('a board, a frame or a selection is drawn as an SVG document with its words
     colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', accent: 'accent', inverse: 'inverse', label: (token) => (token === 'amber' ? 'amber-colour' : undefined) },
     card: (id) => (id === 'e1' ? { title: 'Book the train', key: 'trv-12', completed: true } : undefined),
     unavailable: 'Not available',
+    tick: { radius: 4, stroke: 1.5 },
   });
   assert.match(svg, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/);
   assert.match(svg, />Fish &amp; <\/tspan><\/text>.*>&lt;chips&gt;</, 'each line is its own text, its runs spans');
   assert.match(svg, /fill="amber-colour"/);
   assert.match(svg, /Book the train/);
   assert.match(svg, />trv-12</, 'the key');
-  // A ticked card keeps its tick, drawn as the screen's check box: filled in the accent, its tick a
-  // stroke in the inverse ink (`render/Card.svelte`, CheckMark).
-  assert.match(svg, /<rect x="12" y="379" width="20" height="20" rx="6" fill="accent" stroke="accent"\/><path d="M17 389l3.5 3.5 7-7" fill="none" stroke="inverse" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"\/>/u, 'a ticked card does not draw the screen\'s check box');
+  // A ticked card keeps its tick, drawn as the screen's check box: filled in the accent at the
+  // corner it is given, its tick a stroke of the width it is given in the inverse ink (`render/Card.svelte`, CheckMark).
+  assert.match(svg, /<rect x="12" y="379" width="20" height="20" rx="4" fill="accent" stroke="accent"\/><path d="M17 389l3.5 3.5 7-7" fill="none" stroke="inverse" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"\/>/u, 'a ticked card does not draw the screen\'s check box');
   assert.doesNotMatch(svg, />✓</u, 'the tick is a character of a font, not the screen\'s stroke');
   // One marker per head kind and colour, the same the board draws (specification-client.md §6.3).
   assert.match(svg, /marker-end="url\(#wb-head-arrow-ink\)"/);

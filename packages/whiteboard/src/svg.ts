@@ -152,6 +152,8 @@ export interface PictureOptions {
    * with the width drawn (`dashOf`).
    */
   widths: Readonly<Record<'THIN' | 'MEDIUM' | 'THICK', number>>;
+  /** A ticked card's check box as the screen draws it: its corner (`r.sm`) and its tick's stroke (`bw.ring`), read from the tokens. */
+  tick?: { radius: number; stroke: number };
   margin?: number;
 }
 
@@ -293,12 +295,12 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
       out.push(`<text x="${n1(e.x + 50)}" y="${n1(e.y + e.height - 19)}" font-size="12"${bold} fill="${fg}">${escape(label)}</text>`);
     }
     // A ticked card keeps its tick as the screen's check box draws it (`render/Card.svelte`): the
-    // box filled in the accent at `r.sm`, the tick a stroke of `bw.ring`. The empty box is a
-    // control and stays out of the picture.
+    // box filled in the accent at `r.sm`, the tick a stroke of `bw.ring` (`options.tick`). The
+    // empty box is a control and stays out of the picture.
     if (shown.completed && shown.tick !== false) {
       const fill = colours.accent ?? colours.line;
-      out.push(`<rect x="${n1(e.x + 12)}" y="${n1(e.y + e.height - 33)}" width="20" height="20" rx="6" fill="${fill}" stroke="${fill}"/>`);
-      out.push(`<path d="M${n1(e.x + 17)} ${n1(e.y + e.height - 23)}l3.5 3.5 7-7" fill="none" stroke="${colours.inverse ?? colours.paper}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`);
+      out.push(`<rect x="${n1(e.x + 12)}" y="${n1(e.y + e.height - 33)}" width="20" height="20"${options.tick ? ` rx="${n1(options.tick.radius)}"` : ''} fill="${fill}" stroke="${fill}"/>`);
+      out.push(`<path d="M${n1(e.x + 17)} ${n1(e.y + e.height - 23)}l3.5 3.5 7-7" fill="none" stroke="${colours.inverse ?? colours.paper}"${options.tick ? ` stroke-width="${n1(options.tick.stroke)}"` : ''} stroke-linecap="round" stroke-linejoin="round"/>`);
     }
     return out.join('');
   };
