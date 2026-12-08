@@ -363,7 +363,8 @@ test('chromium: a ticked entry card keeps its tick in a writer\'s picture and ha
     const pane = await openPane(page);
     const svg = (await save(page, pane, { what: 'The whole whiteboard', format: 'SVG', scale: '1×', background: 'Light' })).bytes.toString('utf8');
     assert.match(svg, /text-decoration="line-through"[^>]*>Book the room</u, 'the ticked card\'s words are struck through for both');
-    assert.equal(/>✓<\/text>/u.test(svg), writable, writable ? 'the writer\'s picture lost the tick' : 'the reader\'s picture draws a tick the board does not');
+    // The tick as the board's check box draws it: a stroke, not a character of a font.
+    assert.equal(/<path d="M[\d.]+ [\d.]+l3\.5 3\.5 7-7"/u.test(svg), writable, writable ? 'the writer\'s picture lost the tick' : 'the reader\'s picture draws a tick the board does not');
     assert.deepEqual(failures, []);
     await context.close();
   }
