@@ -5,8 +5,10 @@
   import { lineLook, strokePath, strokeWidthOf, type Element } from '@hubtask/whiteboard';
 
   import type { RenderContext } from './context.ts';
+  import { dashedOf } from './lines.ts';
 
   const { element: e, ctx }: { element: Element; ctx: RenderContext } = $props();
+  const dash = $derived(dashedOf(e));
 </script>
 
 <path
@@ -16,4 +18,6 @@
   d={strokePath(e)}
   style:stroke={ctx.inkOf(e)}
   style:stroke-width={String(strokeWidthOf(e))}
+  style:stroke-dasharray={dash?.dasharray}
+  style:stroke-linecap={dash?.linecap}
 />

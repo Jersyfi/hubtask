@@ -7,11 +7,13 @@
   import { NOTE_PADDING, headId, labelBox, lineLook, plainOf, pointAlong, routeOf, textSizeOf, type Element, type Head } from '@hubtask/whiteboard';
 
   import type { RenderContext } from './context.ts';
+  import { dashedOf } from './lines.ts';
   import Words from './Words.svelte';
 
   const { element: e, ctx }: { element: Element; ctx: RenderContext } = $props();
   const isChosen = $derived(ctx.chosen.has(e.id));
   const path = $derived(routeOf(e, ctx.byId));
+  const dash = $derived(dashedOf(e));
   /** Chosen, the line and its heads stand in the accent. */
   const colour = $derived(headColour(e, isChosen));
   const marker = (head: Head | undefined) => (head && head !== 'NONE' ? `url(#${headId(head, colour)}${ctx.markerScope ?? ''})` : undefined);
@@ -34,6 +36,8 @@
     d={path.d}
     class={`line width-${lineLook(e).width.toLowerCase()} style-${lineLook(e).style.toLowerCase()}`}
     style:stroke={isChosen ? undefined : ctx.tokenInk(e.color_token)}
+    style:stroke-dasharray={dash?.dasharray}
+    style:stroke-linecap={dash?.linecap}
     marker-start={marker(e.start ?? 'NONE')}
     marker-end={marker(e.end ?? 'ARROW')}
   />
@@ -51,12 +55,10 @@
 </g>
 
 <style>
-  /* Its line, width and style (§6.5, specification.md §2.1): a dash scales with the medium width. */
+  /* Its line and width (§6.5, specification.md §2.1); its dashes are `dashOf`'s, set on the line. */
   .line { fill: none; stroke: var(--text-secondary); stroke-width: var(--layout-line-medium); stroke-linejoin: round; }
   .line.width-thin { stroke-width: var(--layout-line-thin); }
   .line.width-thick { stroke-width: var(--layout-line-thick); }
-  .line.style-dashed { stroke-dasharray: calc(4 * var(--layout-line-medium)) calc(3 * var(--layout-line-medium)); }
-  .line.style-dotted { stroke-dasharray: 0 calc(3 * var(--layout-line-medium)); stroke-linecap: round; }
   .label-pill { fill: var(--bg-canvas); }
   .chosen .line { stroke: var(--accent-primary); }
   /* Chosen, a label's pill is its handle (§6.5): ringed in the accent. */

@@ -26,6 +26,7 @@ export { TURNING, TURN_STEP, cornersOf, normalTurn, toLocal, toWorld, turnOf, tu
 export { ALIGNS, alignBoxes, distribute, equalGaps, tidyGrid } from './arrange.ts';
 export type { Align, Gap, GapSnap, Item, Moves } from './arrange.ts';
 export { GridIndex } from './spatial.ts';
+export { dashOf } from './lines.ts';
 export { MAX_STROKE_POINTS, PEN_WIDTH, penWidth, simplify, strokeWidthOf, strokePath, strokePoints, strokesOf, touches } from './draw.ts';
 export { align, fromMinimap, minimap } from './guides.ts';
 export type { Alignment, Guide, Minimap } from './guides.ts';

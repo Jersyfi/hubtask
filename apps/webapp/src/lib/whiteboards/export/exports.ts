@@ -30,6 +30,7 @@ import { platform } from '../../platform/index.ts';
 import { renderProblem } from '../../problem.ts';
 import { cardStatus, titleLines } from '../cards.ts';
 import { faceWeights, measurer } from '../stage/measure.ts';
+import { lineWidths } from '../stage/render/lines.ts';
 import type { BoardStore } from '../store/BoardStore.svelte.ts';
 import { leftOut } from '../store/cover.ts';
 import { packageLimitsOf, packageRefusal, type PackageRefusal } from './bound.ts';
@@ -186,7 +187,7 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
     fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--font-ui').trim() || 'sans-serif',
     ...(fonts ? { fonts } : {}),
     // The lines' widths the board draws (`layout.line.*`), read from the page's tokens.
-    widths: { THIN: tokenLength('--layout-line-thin'), MEDIUM: tokenLength('--layout-line-medium'), THICK: tokenLength('--layout-line-thick') },
+    widths: lineWidths(),
     // A card's title in the lines the board breaks it into, measured as the board measures (`render/Card.svelte`).
     titleLines: (title, width, most, isBold) => titleLines(title, width, most, isBold ? { size: 14, bold: true } : { size: 14 }, measurer),
     // A card as the screen draws it, at the moment of the picture: what it names, with its count, person and status.

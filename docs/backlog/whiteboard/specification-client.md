@@ -2232,7 +2232,10 @@ export const VOTING: readonly CommandId[] = ['vote.give', 'vote.take'];
 * `line.style` opens the line's popover with what `specification.md` §2.3 carries for the kind: a
   shape's outline colour (`stroke_token`), width and style; a connector's colour (its one colour,
   `color_token`), width and style; a frame's and a stroke's width and style, their colour being
-  the bar's `colour`.
+  the bar's `colour`. A line's dashes are ratios of the width it is drawn at, one function
+  (`dashOf`, `packages/whiteboard/src/lines.ts`) for the screen and every picture: dotted is a
+  round dot every three widths, dashed a dash of four widths with three between as seen, a
+  stroke's round caps counted. So a gap stays open at every width and zoom.
 * `task.make` on several objects is *n tasks from it*: it applies where notes or shapes with words
   are chosen, as today (`CANVAS:927-930, 1816-1821`).
 * `LOCKED` replaces a kind's bar when every chosen object is locked; `lock` is then pressed and

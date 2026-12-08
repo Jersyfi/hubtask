@@ -173,13 +173,12 @@
     .frame.chosen .frame-name { fill: var(--accent-primary); }
     .frame-glyph { color: var(--text-secondary); stroke-width: var(--bw-ring); }
     .frame.chosen .frame-glyph { color: var(--accent-primary); }
-    /* A frame's and a stroke's width and style (specification.md §2.1); a connector and a shape draw
-       their own (`render/Connector.svelte`, `render/Shape.svelte`). */
+    /* A frame's and a stroke's width (specification.md §2.1); a connector and a shape draw their own
+       (`render/Connector.svelte`, `render/Shape.svelte`), and every line's dashes are `dashOf`'s,
+       set on the line by its renderer (`render/lines.ts`). */
     :is(.frame > path, .stroke).width-thin { stroke-width: var(--layout-line-thin); }
     :is(.frame > path, .stroke).width-medium { stroke-width: var(--layout-line-medium); }
     :is(.frame > path, .stroke).width-thick { stroke-width: var(--layout-line-thick); }
-    :is(.frame > path, .stroke).style-dashed { stroke-dasharray: calc(4 * var(--layout-line-medium)) calc(3 * var(--layout-line-medium)); }
-    :is(.frame > path, .stroke).style-dotted { stroke-dasharray: 0 calc(3 * var(--layout-line-medium)); stroke-linecap: round; }
     .stroke { fill: none; stroke: var(--text-primary); stroke-linecap: round; stroke-linejoin: round; }
     .stroke.highlighter { stroke-opacity: 0.4; }
     /* A shape draws its own outline (`render/Shape.svelte`). */

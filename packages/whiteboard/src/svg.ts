@@ -13,6 +13,7 @@ import { bounds } from './geometry.ts';
 import { turnTransform } from './rotation.ts';
 import { outlinePath } from './shapes.ts';
 import { HEAD_SHAPES, HEAD_VIEW, headId, labelBox, pointAlong, routeOf } from './route.ts';
+import { dashOf } from './lines.ts';
 import { isKnownKind, lineLook, type Element, type Head } from './scene.ts';
 import { drawingOrder } from './sceneindex.ts';
 import { TABLE_ROUND, cellLayout, hasHead, headPath, tableLayout } from './table.ts';
@@ -147,7 +148,8 @@ export interface PictureOptions {
   fontFamily?: string;
   /**
    * The three widths of a line (`layout.line.*`, read from the tokens), as the screen draws a
-   * connector's, a shape's and a frame's `stroke_width`; a dash and a head scale with the medium.
+   * connector's, a shape's and a frame's `stroke_width`; a head scales with the medium, a dash
+   * with the width drawn (`dashOf`).
    */
   widths: Readonly<Record<'THIN' | 'MEDIUM' | 'THICK', number>>;
   margin?: number;
@@ -249,15 +251,10 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
   /** The heads drawn, one marker per kind and colour (specification-client.md §6.3). */
   const heads = new Map<string, { head: Exclude<Head, 'NONE'>; ink: string }>();
   const layout = options.layout ?? ((e: Element) => layoutOf(e, COUNTED));
-  /**
-   * A line's width and dashes as the screen draws them (`BoardSvg`): its own width or the kind's,
-   * a dash four mediums long with three between, a dot every three mediums.
-   */
-  const lineOf = (e: Element, width?: number) => {
-    const look = lineLook(e);
-    const step = options.widths.MEDIUM;
-    const dash = look.style === 'DASHED' ? ` stroke-dasharray="${n1(4 * step)} ${n1(3 * step)}"` : look.style === 'DOTTED' ? ` stroke-dasharray="0 ${n1(3 * step)}" stroke-linecap="round"` : '';
-    return ` stroke-width="${n1(width ?? options.widths[look.width])}"${dash}`;
+  /** A line's width and dashes as the screen draws them: its own width or the kind's, dashed by `dashOf`. */
+  const lineOf = (e: Element, width = options.widths[lineLook(e).width]) => {
+    const dash = dashOf(e, width);
+    return ` stroke-width="${n1(width)}"${dash ? ` stroke-dasharray="${dash.dasharray}"${dash.linecap === 'round' ? ' stroke-linecap="round"' : ''}` : ''}`;
   };
   /** A glyph centred on a point, in its own ink, as `DrawnIcon` draws it on the board. */
   const glyphCentred = (glyph: Glyph, x: number, y: number, ink: string) =>

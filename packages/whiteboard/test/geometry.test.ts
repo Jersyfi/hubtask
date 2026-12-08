@@ -181,10 +181,10 @@ test('the export draws a connector\'s width, style, heads and labelled pill, and
     title: 't', colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => undefined, labelInk: (token) => `${token}-ink` }, unavailable: '-', margin: 0,
     layout: (e) => layoutOf(e, counted), widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
   });
-  assert.match(svg, /<path d="M 100 30 L 400 30" fill="none" stroke="red-ink" stroke-width="3" stroke-dasharray="7 5.3" stroke-linejoin="round" marker-start="url\(#wb-head-circle-red\)" marker-end="url\(#wb-head-triangle-red\)"\/>/u);
+  assert.match(svg, /<path d="M 100 30 L 400 30" fill="none" stroke="red-ink" stroke-width="3" stroke-dasharray="12 9" stroke-linejoin="round" marker-start="url\(#wb-head-circle-red\)" marker-end="url\(#wb-head-triangle-red\)"\/>/u);
   assert.match(svg, /<marker id="wb-head-circle-red" [^>]*><path d="[^"]+" fill="red-ink"\/>/u);
   assert.match(svg, /<rect x="[\d.]+" y="[\d.]+" width="[\d.]+" height="[\d.]+" rx="7" fill="paper"\/><text[^>]*><tspan[^>]*>yes</u, 'the label stands on no pill, or not at its size');
-  assert.match(svg, /<path d="[^"]+" fill="none" stroke="teal-ink" stroke-width="3" stroke-dasharray="0 5.3" stroke-linecap="round"\/>/u, 'the shape\'s line is not drawn');
+  assert.match(svg, /<path d="[^"]+" fill="none" stroke="teal-ink" stroke-width="3" stroke-dasharray="0 9" stroke-linecap="round"\/>/u, 'the shape\'s line is not drawn');
 });
 
 test('the export draws a frame\'s and a stroke\'s width and style, and each kind without them at its default, as the screen does', async () => {
@@ -203,10 +203,15 @@ test('the export draws a frame\'s and a stroke\'s width and style, and each kind
     widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
   });
   assert.match(svg, /<path d="[^"]+" fill="none" stroke="line" stroke-width="1.5"\/>/u, 'a frame without a width is not drawn thin and solid');
-  assert.match(svg, /<path d="[^"]+" fill="none" stroke="line" stroke-width="3" stroke-dasharray="7 5.3"\/>/u, 'a frame\'s width and style are not drawn');
-  assert.match(svg, /stroke="ink" stroke-width="1.5" stroke-dasharray="0 5.3" stroke-linecap="round" stroke-linejoin="round"\/>/u, 'a stroke\'s width and style are not drawn');
+  assert.match(svg, /<path d="[^"]+" fill="none" stroke="line" stroke-width="3" stroke-dasharray="12 9"\/>/u, 'a frame\'s width and style are not drawn');
+  assert.match(svg, /stroke="ink" stroke-width="1.5" stroke-dasharray="0 4.5" stroke-linecap="round" stroke-linejoin="round"\/>/u, 'a stroke\'s width and style are not drawn');
   assert.match(svg, /stroke="ink" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.4"\/>/u, 'a highlighter is not drawn at its pen\'s width');
   assert.doesNotMatch(svg, /stroke-dasharray="8 6"/u, 'a frame is dashed where the screen draws it solid');
+  // A thick pen's dashes and dots, scaled to its width: a round cap grows each by half a width at each end.
+  const thick: Element = { ...pen, id: 't', stroke_width: 'THICK', stroke_style: 'DASHED' };
+  const drawn = toSvg([thick, { ...thick, id: 'u', x: 300, stroke_style: 'DOTTED' }], { title: 't', colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => undefined }, unavailable: '-', margin: 0, widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 } });
+  assert.match(drawn, /stroke-width="6" stroke-dasharray="18 24" stroke-linecap="round"/u, 'a thick pen\'s dashes do not leave a gap');
+  assert.match(drawn, /stroke-width="6" stroke-dasharray="0 18" stroke-linecap="round"/u, 'a thick pen\'s dots do not leave a gap');
 });
 
 test('the export sizes a connector\'s heads for the medium width it is given, as the screen sizes them for layout.line.medium', () => {

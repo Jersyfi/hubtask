@@ -7,9 +7,11 @@
 
   import type { RenderContext } from './context.ts';
   import CoverMark from './CoverMark.svelte';
+  import { dashedOf } from './lines.ts';
   import Words from './Words.svelte';
 
   const { element: e, ctx }: { element: Element; ctx: RenderContext } = $props();
+  const dash = $derived(dashedOf(e));
 </script>
 
 <g class="object shape" class:chosen={ctx.chosen.has(e.id)} class:locked={e.locked} transform={turnTransform(e)} data-id={e.id}>
@@ -19,6 +21,8 @@
     class:unfilled={e.fill === 'NONE'}
     style:fill={e.color_token && e.fill !== 'NONE' ? ctx.fillOf(e) : undefined}
     style:stroke={ctx.tokenInk(e.stroke_token)}
+    style:stroke-dasharray={dash?.dasharray}
+    style:stroke-linecap={dash?.linecap}
   />
   {#if ctx.editing !== e.id && e.text}
     {@const isCovered = ctx.covered?.(e) ?? false}
@@ -34,11 +38,9 @@
 </g>
 
 <style>
-  /* Its outline's colour, width and style, and its fill or none (specification.md §2.1). */
+  /* Its outline's colour and width, and its fill or none (specification.md §2.1); its dashes are `dashOf`'s. */
   .object.shape > path { fill: var(--bg-raised); stroke: var(--text-primary); stroke-width: var(--layout-line-thin); }
   .object.shape > path.unfilled { fill: none; }
   .object.shape > path.width-medium { stroke-width: var(--layout-line-medium); }
   .object.shape > path.width-thick { stroke-width: var(--layout-line-thick); }
-  .object.shape > path.style-dashed { stroke-dasharray: calc(4 * var(--layout-line-medium)) calc(3 * var(--layout-line-medium)); }
-  .object.shape > path.style-dotted { stroke-dasharray: 0 calc(3 * var(--layout-line-medium)); stroke-linecap: round; }
 </style>

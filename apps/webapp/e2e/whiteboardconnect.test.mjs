@@ -557,6 +557,21 @@ test('chromium: a shape, a connector, a stroke and a frame take a line width and
     return pick;
   };
   const savedAs = (id, accepts) => saveWhere(page, (elements) => elements.some((e) => e.id === id && accepts(e)));
+  /** A drawn line's dash and gap as seen, from its computed style: a round cap grows a dash by half its width at each end. */
+  const dashSeen = (locator) => locator.evaluate((path) => {
+    const style = getComputedStyle(path);
+    const width = Number.parseFloat(style.strokeWidth);
+    const [on, off] = style.strokeDasharray.split(/[\s,]+/u).map((each) => Number.parseFloat(each));
+    const cap = style.strokeLinecap === 'round' ? width : 0;
+    return { width, mark: on + cap, gap: off - cap, isRound: style.strokeLinecap === 'round' };
+  });
+  /** A dashed line's dashes read as dashes and a dotted line's as round dots, each with a gap at least the width wide. */
+  const gapped = async (locator, style, what) => {
+    const seen = await dashSeen(locator);
+    assert.ok(seen.gap >= seen.width - 0.1, `${what}: a gap of ${seen.gap} at a width of ${seen.width}`);
+    if (style === 'DOTTED') assert.ok(seen.isRound && Math.abs(seen.mark - seen.width) < 0.1, `${what}: not round dots (${JSON.stringify(seen)})`);
+    else assert.ok(seen.mark >= 2 * seen.width, `${what}: a dash of ${seen.mark} at a width of ${seen.width}`);
+  };
 
   await clickAt(page, 80, 50);
   const shaped = savedAs('s1', (e) => e.stroke_token === 'teal' && e.stroke_width === 'THICK' && e.stroke_style === 'DASHED' && e.fill === 'NONE');
@@ -568,6 +583,7 @@ test('chromium: a shape, a connector, a stroke and a frame take a line width and
   assert.deepEqual(await shapePath.evaluate((path) => [...path.classList].filter((c) => /^(width|style)-|unfilled/u.test(c)).sort()), ['style-dashed', 'unfilled', 'width-thick']);
   assert.equal(await shapePath.evaluate((path) => getComputedStyle(path).fill), 'none', 'a shape of no fill is filled');
   assert.equal(await shapePath.evaluate((path) => getComputedStyle(path).strokeWidth), '3px', 'a thick outline is not drawn thick');
+  await gapped(shapePath, 'DASHED', 'a thick dashed outline');
   const plain = await canvas.locator('g.object.shape[data-id="s2"] > path').evaluate((path) => [getComputedStyle(path).stroke, getComputedStyle(path).strokeWidth]);
   assert.notEqual(plain[0], 'none', 'a shape of its own line draws no outline');
   assert.equal(plain[1], '1.5px', 'a shape\'s own line is not thin');
@@ -578,12 +594,14 @@ test('chromium: a shape, a connector, a stroke and a frame take a line width and
   await lined;
   const line = canvas.locator('g.connector[data-id="c1"] .line');
   assert.deepEqual(await line.evaluate((path) => [...path.classList].filter((c) => /^(width|style)-/u.test(c)).sort()), ['style-dotted', 'width-thin']);
+  await gapped(line, 'DOTTED', 'a thin dotted connector');
 
   await clickAt(page, 100, 310);
   const stroked = savedAs('p1', (e) => e.stroke_width === 'THICK' && e.stroke_style === 'DASHED');
   await lineOf('p1', undefined, 'Thick', 'Dashed');
   await stroked;
   assert.ok(await canvas.locator('path.stroke.style-dashed').count() === 1, 'the stroke is not drawn dashed');
+  await gapped(canvas.locator('path.stroke'), 'DASHED', 'a thick dashed pen stroke');
   // No longer chosen, the connector's head at its end is drawn by the marker of its kind and its colour (§6.3).
   assert.equal(await line.getAttribute('marker-end'), 'url(#wb-head-arrow-red)', 'the head is not at the end that carries it, in the line\'s colour');
   const [ink, head] = await line.evaluate((path) => [getComputedStyle(path).stroke, getComputedStyle(document.querySelector('#wb-head-arrow-red path')).stroke]);
@@ -594,6 +612,7 @@ test('chromium: a shape, a connector, a stroke and a frame take a line width and
   await lineOf('f1', undefined, 'Thick', 'Dotted');
   await framed;
   assert.deepEqual(await canvas.locator('g.frame > path').evaluate((path) => [...path.classList].filter((c) => /^(width|style)-/u.test(c)).sort()), ['style-dotted', 'width-thick']);
+  await gapped(canvas.locator('g.frame > path'), 'DOTTED', 'a thick dotted frame');
   assert.deepEqual(failures, []);
 });
 
