@@ -104,7 +104,7 @@ export function standing(box: { x: number; y: number; width: number; height: num
 }
 
 /** The room's margin round an act the view pans to show, in screen pixels. */
-const SHOW_MARGIN = GRID_GAP;
+export const SHOW_MARGIN = GRID_GAP;
 
 /**
  * The view panned as little as shows `area` (board units) in the room the islands leave (`room`,

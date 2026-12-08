@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { Element } from '@hubtask/whiteboard';
 
+import { SHOW_MARGIN } from '../media/place.ts';
 import { GRID, PLACE_GAP, boardRoom, clearOf, landAside, landingPoint, placed, steppedAside } from './placing.ts';
 
 const HOW = { shape: 'ELLIPSE' as const, isGridOn: false, frameName: 'Frame 1' };
@@ -91,6 +92,18 @@ test('a thing put by an act that finds no free place in the room lands beside it
   // A free place in the room: it lands there, and the view stays.
   const free = landAside(placing, [], view, room);
   assert.deepEqual([free.dx, free.dy, free.view], [0, 0, undefined]);
+});
+
+test('a thing put by an act at the room\'s edge lands the margin the view keeps inside it, so none of it stands at the edge (§8.1)', () => {
+  const view = { x: 0, y: 0, zoom: 2, width: 800, height: 600 };
+  const room = { left: 0, top: 40, right: 800, bottom: 520 };
+  // Centred on a point 10 pixels inside the room's end: half of it past the edge.
+  const placing = { left: 395 - 65, top: 100, right: 395 + 65, bottom: 156 };
+  const landed = landAside(placing, [], view, room);
+  assert.equal(landed.view, undefined, 'the view moved for a thing the room holds');
+  const margin = SHOW_MARGIN / view.zoom;
+  assert.equal(placing.right + landed.dx, 400 - margin, 'not the margin inside the room\'s end');
+  assert.equal(landed.dy, 0);
 });
 
 test('a PDF\'s pages put from their placeholder\'s place step aside from an object already there as one row (§8.1, G-07)', () => {

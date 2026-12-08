@@ -466,6 +466,29 @@ test('chromium: *Put entries* puts several ticked entries at once as cards side 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: *Put entries* where the pointer last stood at the board\'s end puts the card whole in view (UC-CNV-02 check 12, §8.1)', async (t) => {
+  const browser = await sharedChromium(t);
+  const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };
+  const { page, context, failures, canvas } = await open(browser, { elements: [note], width: 1440, height: 900 });
+  t.after(() => context.close());
+  const area = await canvas.boundingBox();
+  await page.mouse.move(area.x + area.width - 12, area.y + area.height / 2);
+  await page.getByRole('button', { name: 'Insert' }).click();
+  await page.getByRole('menuitem', { name: /^Entry/u }).click();
+  const dialog = page.getByRole('dialog', { name: 'Put entries' });
+  await dialog.getByRole('textbox', { name: 'Find an entry' }).fill('tiles');
+  await dialog.getByRole('checkbox', { name: ITEMS[0].title }).check();
+  const put = saveWhere(page, (elements) => elements.some((e) => e.kind === 'CARD'));
+  await dialog.getByRole('button', { name: 'Put 1 entry' }).click();
+  const card = (await put).postDataJSON().elements.find((e) => e.kind === 'CARD');
+  const drawn = canvas.locator(`g.card[data-id="${card.id}"]`);
+  await drawn.waitFor({ timeout: 10_000 });
+  const box = await drawn.boundingBox();
+  assert.ok(box.x + box.width <= area.x + area.width && box.x >= area.x, `the card stands past the board's edge: ${box.x} to ${box.x + box.width}, the board ${area.x} to ${area.x + area.width}`);
+  assert.ok(box.y >= area.y && box.y + box.height <= area.y + area.height, `the card stands past the board's top or foot: ${box.y} to ${box.y + box.height}`);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: *Put entries* says truly where the entries land (UC-CNV-02 check 12)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };

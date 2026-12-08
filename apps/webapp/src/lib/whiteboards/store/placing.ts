@@ -5,7 +5,7 @@
 
 import { DEFAULT_SIZE, bounds, elementId, snap, type Box, type Element, type ElementKind, type Point, type Shape, type Viewport } from '@hubtask/whiteboard';
 
-import { panToShow } from '../media/place.ts';
+import { SHOW_MARGIN, panToShow } from '../media/place.ts';
 
 /** The step objects land on while the grid is on, in board units. */
 export const GRID = 20;
@@ -103,11 +103,14 @@ export function clearOf(placing: Box, others: readonly Box[], within?: Box): { d
 
 /**
  * Where a box put by an act lands, and the view that shows it (§8.1): stepped aside inside the
- * visible room (`room`, stage pixels), and where the room had no free place, the view panned -
- * never zoomed - as little as shows it. Undefined view where it shows already.
+ * visible room (`room`, stage pixels) by the margin a pan keeps, and where the room had no free
+ * place, the view panned - never zoomed - as little as shows it. Undefined view where it shows already.
  */
 export function landAside(placing: Box, others: readonly Box[], view: Viewport, room?: Box): { dx: number; dy: number; view: Viewport | undefined } {
-  const { dx, dy } = clearOf(placing, others, boardRoom(view, room));
+  const seen = boardRoom(view, room);
+  const margin = SHOW_MARGIN / view.zoom;
+  const inside = { left: seen.left + margin, top: seen.top + margin, right: seen.right - margin, bottom: seen.bottom - margin };
+  const { dx, dy } = clearOf(placing, others, inside);
   const moved = { left: placing.left + dx, top: placing.top + dy, right: placing.right + dx, bottom: placing.bottom + dy };
   return { dx, dy, view: panToShow(moved, view, room ?? { left: 0, top: 0, right: view.width, bottom: view.height }) };
 }
