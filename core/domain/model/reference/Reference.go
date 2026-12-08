@@ -121,9 +121,10 @@ func (r Reference) Address() string {
 }
 
 // Link is the reference as a mention in a text, labelled on one line. A bracket would end the
-// label early and Extract would not read the reference, so the label drops them.
+// label early and Extract would not read the reference, so the label drops them; a backslash would
+// escape the closing bracket (addressPattern), so it is escaped itself.
 func (r Reference) Link(label string) string {
-	label = strings.Join(strings.Fields(strings.NewReplacer("[", "", "]", "").Replace(label)), " ")
+	label = strings.Join(strings.Fields(strings.NewReplacer("[", "", "]", "", `\`, `\\`).Replace(label)), " ")
 	return "[" + label + "](" + r.Address() + ")"
 }
 
