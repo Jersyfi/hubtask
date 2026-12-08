@@ -32,6 +32,8 @@ export interface SessionBoard {
   isLive(): boolean;
   isHandedOut(): boolean;
   isSavedPrivate(): boolean;
+  /** Whether the hub uses *Sessions*: where it does not, no vote and no timer is offered or shown (UC-CNV-05 check 5). */
+  hasSessions(): boolean;
   revealed(): void;
 }
 
@@ -77,6 +79,14 @@ export class SessionState {
       account = now;
       untrack(() => this.changed());
     });
+    // The hub's options arrive after the live document, and may change while the board is open.
+    let sessions = board.hasSessions();
+    $effect(() => {
+      const now = this.#board.hasSessions();
+      if (now === sessions) return;
+      sessions = now;
+      untrack(() => this.changed());
+    });
     // The tones are put ahead on the sound's clock whenever the end changes or the sound is muted (D-23).
     $effect(() => {
       const endsAt = this.#soundEndsAt;
@@ -115,11 +125,14 @@ export class SessionState {
    */
   changed = (isOwn = true): void => {
     const wasPrivate = this.privacy !== undefined;
-    this.voting = this.session.voting;
-    this.results = this.session.results();
-    this.timer = this.session.timer;
+    // Without *Sessions* a vote or a timer in the live document - started by a client of its own -
+    // is neither shown nor answered (`known-traps.md`, whiteboard sessions).
+    const hasSessions = this.#board.hasSessions();
+    this.voting = hasSessions ? this.session.voting : undefined;
+    this.results = hasSessions ? this.session.results() : { counts: new Map(), voters: 0 };
+    this.timer = hasSessions ? this.session.timer : undefined;
     this.privacy = this.session.private;
-    this.shown = this.session.shownTo(this.myKey());
+    this.shown = hasSessions ? this.session.shownTo(this.myKey()) : { counts: new Map(), isOwn: false };
     if (wasPrivate || this.privacy === undefined) return;
     this.#revealedMessage?.dismiss();
     this.#revealedMessage = undefined;
@@ -169,11 +182,13 @@ export class SessionState {
   }
 
   vote(id: string): void {
+    if (!this.voting) return;
     if (this.session.vote(this.myKey(), id)) announcer.say(t('app.whiteboards.voted', { remaining: String(Math.max(0, this.votesLeft - 1)) }));
     else announcer.say(t('app.whiteboards.no_votes_left'));
   }
 
   unvote(id: string): void {
+    if (!this.voting) return;
     if (this.session.unvote(this.myKey(), id)) announcer.say(t('app.whiteboards.unvoted'));
   }
 

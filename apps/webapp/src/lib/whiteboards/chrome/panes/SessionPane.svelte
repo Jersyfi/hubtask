@@ -37,6 +37,8 @@
 {/snippet}
 
 <Stack gap="200">
+  <!-- The timer and the vote are the hub's option *Sessions*; private mode and *Bring everyone to me* stay (UC-CNV-05 check 5). -->
+  {#if store.hasSessions}
   <section class="section" data-session-section="timer">
     {@render head('timer', t('app.whiteboards.timer'), remaining?.running ? t('app.whiteboards.session_running') : remaining && remaining.left > 0 ? t('app.whiteboards.session_paused') : undefined)}
     {#if remaining}
@@ -86,6 +88,7 @@
       <div><Button size="sm" tone="secondary" icon="vote" disabledReason={waits} onclick={() => sessionState.startVoting()}>{t('app.whiteboards.voting_start')}</Button></div>
     {/if}
   </section>
+  {/if}
 
   <section class="section" data-session-section="private">
     {@render head('eye-off', t('app.whiteboards.private'), sessionState.isPrivate ? t('app.whiteboards.session_running') : undefined)}

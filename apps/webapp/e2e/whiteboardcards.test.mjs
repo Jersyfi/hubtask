@@ -24,7 +24,7 @@ import { join, dirname } from 'node:path';
 import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
-import { ACCOUNT, COLLECTION, HUB, INVITED, ITEMS, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, COLLECTION, HUB, INVITED, ITEMS, MANIFEST, OTHER, modulesAt, signedIn, stub } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -115,7 +115,7 @@ async function open(browser, { elements, writable = true, width = 1280, height =
     if (unlisted && at.endsWith('/containers') && new URL(request.url()).searchParams.get('parent_id') === HUB.id) return route.fulfill({ json: { data: [], page: { next_cursor: null, has_more: false } } });
     if (unlisted && at.endsWith(`/containers/${COLLECTION.id}`)) return route.fulfill({ json: COLLECTION });
     if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
-    if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: modulesAt([...(MANIFEST.modules_on ?? []), 'WHITEBOARD']) });
     // The batch read of names as the contract has it: the accounts found, as another member sees
     // them; a list holding an identifier that is no UUID is refused whole, as the server does.
     if (batch && at.endsWith('/accounts:resolve')) {

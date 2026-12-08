@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// A session on a board with two or three people at once (UC-CNV-05 checks 4, 6, 7, 8, 9 and 10,
+// A session on a board with two or three people at once (UC-CNV-05 checks 4, 5, 6, 7, 8, 9 and 10,
 // UC-CNV-01 check 11's vote keys): a vote shown at the end, given and taken back by the bar, by
 // + and − and on a phone's bar; the session bar beside an open pane at 820; private mode covering
 // and revealing, in a copy too; presenting by its keys with the trail the others see; *Bring
-// everyone to me*; the timer's sound and its mute; a reader without *Moderate*.
+// everyone to me*; the timer's sound and its mute; a reader without *Moderate*; no vote and no
+// timer where the hub does not use *Sessions*.
 //
 // Each person is a browser context of their own. The realtime socket is played by the test as a
 // relay: every page gets the server's hand-out of the drawing, and what one page sends reaches the
@@ -24,7 +25,7 @@ import { sharedChromium } from './browser.mjs';
 import { choose } from './choose.mjs';
 
 import { serve } from './serve.mjs';
-import { ACCOUNT, HUB, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, HUB, MANIFEST, OTHER, modulesAt, signedIn, stub } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -71,7 +72,7 @@ function drawingOf(elements, covered = []) {
  * The people of one session, each in a context of their own, joined by the relay. A person is
  * `{ account, writable, width, height }`; the first is the moderator.
  */
-async function session(browser, people, { clock = false, saved = ELEMENTS, drawing = drawingOf(ELEMENTS), held, heard = false, hereWithin = 10_000, versions = [] } = {}) {
+async function session(browser, people, { clock = false, saved = ELEMENTS, drawing = drawingOf(ELEMENTS), held, heard = false, hereWithin = 10_000, versions = [], options } = {}) {
   const sockets = [];
   // No awareness is kept for a page that comes later: the server keeps none either.
   const handedOut = [];
@@ -123,7 +124,11 @@ async function session(browser, people, { clock = false, saved = ELEMENTS, drawi
       if (versioned) return route.fulfill({ json: versions.find((each) => each.seq === Number(versioned[1])) });
       if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [board(person.writable)] } });
       if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
-      if (/\/containers\/[^/]+\/modules$/.test(at)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+      // The hub uses every option of its products, *Sessions* too, unless the walk names its options.
+      if (/\/containers\/[^/]+\/modules$/.test(at)) {
+        const here = modulesAt([...(MANIFEST.modules_on ?? []), 'WHITEBOARD']);
+        return route.fulfill({ json: options ? { ...here, options_on: options } : here });
+      }
       return stub(route);
     });
     await page.goto(`${served.origin}/whiteboards/${BOARD_ID}`);
@@ -1709,4 +1714,33 @@ test('chromium: a writer whose live document is slow is told so at the first pre
   await later[0].page.clock.runFor(2_000);
   await waits(later[0].page).waitFor({ timeout: 5_000 });
   for (const { failures } of [...quick, ...slow, ...dragging, ...later]) assert.deepEqual(failures, []);
+});
+
+// Votes and the timer are Whiteboards' option *Sessions*: where the hub does not use it, a vote and
+// a timer that a client of its own put into the live document are neither offered nor shown, and
+// private mode and *Bring everyone to me* stay (`known-traps.md`, whiteboard sessions).
+test('chromium: where the hub does not use Sessions the board offers no vote and no timer and shows none running, and private mode and Bring everyone to me stay (UC-CNV-05 check 5)', async (t) => {
+  const browser = await sharedChromium(t);
+  const doc = new Doc();
+  new Board(doc).seed(ELEMENTS);
+  const running = new Facilitation(doc);
+  running.startVoting({ id: 'v1', perPerson: 3, anonymous: false, shownAtEnd: false, startedBy: OTHER.id });
+  running.vote(OTHER.id, 's1');
+  running.startTimer(5 * 60_000, Date.now());
+  const update = Y.encodeStateAsUpdate(doc);
+  const vector = Y.encodeStateVector(doc);
+  const drawing = [Buffer.from([0, 1, ...varUint(update.length), ...update]), Buffer.from([0, 0, ...varUint(vector.length), ...vector])];
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }], { drawing, options: modulesAt([...(MANIFEST.modules_on ?? []), 'WHITEBOARD']).options_on.filter((option) => option !== 'whiteboard.sessions') });
+  t.after(() => close(people));
+  const [{ page, failures }] = people;
+  await page.locator('[data-board-status]').getByText('Saved').waitFor({ timeout: 10_000 });
+  await page.locator('[data-board-sheet=session]').click();
+  const pane = page.locator('[data-board-part=session]');
+  await pane.locator('[data-session-section=private]').waitFor({ timeout: 5_000 });
+  assert.equal(await pane.locator('[data-session-section=bring]').count(), 1, 'Bring everyone to me is gone');
+  assert.deepEqual(await pane.locator('[data-session-section]').evaluateAll((all) => all.map((each) => each.dataset.sessionSection)), ['private', 'bring'], 'the pane offers a timer or a vote');
+  assert.equal(await sessionBar(page).getByRole('timer').count(), 0, 'the bar shows a timer running');
+  assert.equal(await page.getByRole('button', { name: 'End and show' }).count(), 0, 'the bar offers to end a vote');
+  assert.equal(await marks(page, 'mine').count() + await marks(page, 'all').count(), 0, 'the board draws votes');
+  assert.deepEqual(failures, []);
 });

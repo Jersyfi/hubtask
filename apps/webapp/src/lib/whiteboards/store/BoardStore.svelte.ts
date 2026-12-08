@@ -236,6 +236,11 @@ export class BoardStore {
   mode = $state<'surface' | 'list'>('surface');
   pane = $state<Pane | undefined>(undefined);
   isGridOn = $state(false);
+  /**
+   * Whether the board's hub uses Whiteboards' option *Sessions*, votes and the timer: off until the
+   * hub's options are read, as nothing an option brings is offered before (`optionGates.ts`).
+   */
+  hasSessions = $state(false);
   /** The small map comes on request (W-1). */
   isMapShown = $state(false);
   /** The frame a phone's pager shows (§7). */

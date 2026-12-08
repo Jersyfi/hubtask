@@ -78,6 +78,7 @@
   import { containers } from '../data/containers.svelte.ts';
   import { engine } from '../data/engine.ts';
   import { media } from '../data/media.svelte.ts';
+  import { modules } from '../data/modules.svelte.ts';
   import { boardCommentsPath, peerColour } from '../data/whiteboards.svelte.ts';
   import { people } from '../data/people.svelte.ts';
   import { viewport } from '../frame/viewport.svelte.ts';
@@ -256,7 +257,16 @@
 
   // --- Voting and the timer (research §4.2) --------------------------------------------------------
 
-  const sessionState = new SessionState(session, { isLive: () => store.isLive, isHandedOut: () => store.connection?.isHandedOut ?? false, isSavedPrivate: () => store.isSavedPrivate, revealed: () => presence.revealed() });
+  const sessionState = new SessionState(session, { isLive: () => store.isLive, isHandedOut: () => store.connection?.isHandedOut ?? false, isSavedPrivate: () => store.isSavedPrivate, hasSessions: () => store.hasSessions, revealed: () => presence.revealed() });
+
+  // Votes and the timer are the option *Sessions* of the board's hub (UC-CNV-05 check 5).
+  $effect(() => {
+    const hub = board.hub_id;
+    store.hasSessions = false;
+    return untrack(() => modules.here(hub, (next) => {
+      if (next.status === 'ready') store.hasSessions = (next.data.options_on ?? []).includes('whiteboard.sessions');
+    }));
+  });
 
   // --- Comments pinned to objects and places (UC-CNV-09) -----------------------------------------
 
