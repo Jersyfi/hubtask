@@ -110,7 +110,8 @@ export class SessionState {
    * Reads the vote and the timer again after the live document changed them (`isOwn`: on this
    * device). Private mode switched on closes a standing "Revealed"; where it arrived from another
    * device after the server's hand-out, by a switch, a restore, an undo or a redo, it is said as
-   * the switch says it to its maker (§10.2). The hand-out, which replays the board's log, is no news.
+   * the switch says it to its maker (§10.2). The hand-out, which replays the board's log, is no news;
+   * a reader's has no end the device can see, so a reader's bar alone shows it.
    */
   changed = (isOwn = true): void => {
     const wasPrivate = this.privacy !== undefined;

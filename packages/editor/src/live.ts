@@ -192,8 +192,8 @@ export class LiveDocument {
   }
 
   /**
-   * Whether the server's state vector, which ends its hand-out, has arrived on any connection. A
-   * reader is `synced` at the hand-out's first message; what changes after it here is news.
+   * Whether the server's state vector, which ends its hand-out, has arrived on any connection; what
+   * changes after it is news. The server sends it to a writer only, so a reader's stays false.
    */
   get isHandedOut(): boolean {
     return this.#handedOut;
@@ -316,7 +316,6 @@ export class LiveDocument {
         const encoder = encoding.createEncoder();
         encoding.writeVarUint(encoder, MESSAGE_SYNC);
         const kind = syncProtocol.readSyncMessage(decoder, encoder, this.doc, this);
-        if (kind === syncProtocol.messageYjsSyncStep1) this.#handedOut = true;
         // A reply to the server's state vector is everything this side holds - a writer's only.
         if (kind === syncProtocol.messageYjsSyncStep1 && this.#options.writable && encoding.length(encoder) > 1) {
           this.#send(encoding.toUint8Array(encoder));

@@ -101,8 +101,10 @@ async function session(browser, people, { clock = false, saved = ELEMENTS, drawi
       if (gate === 'down') { ws.close(); return; }
       // `drawing` as a function is asked at each connection too: the server may hold another by then.
       const handOut = typeof drawing === 'function' ? drawing() : drawing;
+      // A reader is sent no state vector: the server asks only a writer for what it holds.
+      const given = person.writable ? handOut : handOut.filter((message) => !(message[0] === 0 && message[1] === 0));
       handedOut[index] = (gate ?? Promise.resolve()).then(() => {
-        for (const message of handOut) ws.send(message);
+        for (const message of given) ws.send(message);
       });
     });
     await context.unroute('**/api/v1/**');
@@ -409,7 +411,7 @@ test('chromium: on a phone a chosen note\'s bar at the foot starts with Vote and
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: private mode covers what the others put until Reveal, is said to the others as it starts, and the pane says the words are not secret (UC-CNV-05 check 6)', async (t) => {
+test('chromium: private mode covers what the others put until Reveal, is said to the other writers as it starts and shown to a reader by the bar, and the pane says the words are not secret (UC-CNV-05 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }, { account: READER, writable: false }]);
   t.after(() => close(people));
@@ -422,10 +424,12 @@ test('chromium: private mode covers what the others put until Reveal, is said to
   // Every writer, the one who switched it on too, reads the same sentence: anyone of them reveals.
   for (const page of [moderator, participant]) await sessionBar(page).getByText('New notes are covered for others until someone reveals them.').waitFor({ timeout: 10_000 });
   await sessionBar(reader).getByText('New notes are covered until someone reveals them.').waitFor({ timeout: 10_000 });
-  // The others are told in a message; the one who switched it on by their act.
+  // The other writer is told in a message; the one who switched it on by their act. A reader is
+  // shown it by the bar alone: the server ends a reader's hand-out with nothing, so a reader's
+  // device cannot tell a switch from the board's log replayed at opening (specification-client.md §10.2).
   const started = 'Private mode is on: new notes are covered for others until someone reveals them.';
-  for (const page of [participant, reader]) await page.locator('.toast', { hasText: started }).waitFor({ timeout: 10_000 });
-  assert.equal(await moderator.locator('.toast', { hasText: started }).count(), 0, 'the one who switched it on is told by a message too');
+  await participant.locator('.toast', { hasText: started }).waitFor({ timeout: 10_000 });
+  for (const page of [moderator, reader]) assert.equal(await page.locator('.toast', { hasText: started }).count(), 0, `${page === reader ? 'a reader' : 'the one who switched it on'} is told by a message`);
   // The reader, who never opens the pane, reads the honest sentence behind the bar's info mark.
   await sessionBar(reader).getByRole('button', { name: 'What covering means' }).click();
   await reader.getByText('Covering is a courtesy of the screen, not a secret.').waitFor({ timeout: 5_000 });

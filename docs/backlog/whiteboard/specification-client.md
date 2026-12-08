@@ -2126,18 +2126,21 @@ again. Only *Reveal* ends private mode and takes a cover off: no undo or redo en
 board's history holds nothing of the session's map. A restore, an undo or a redo that puts an
 object carrying a cover on the board while private mode is off switches it on in the same change,
 so no device draws those words uncovered. The person who acted reads "Private mode is on: …" after
-the act's own sentence, or alone after a switch by hand. Every other device reads it in a message of
-its own when private mode goes on there after the server's hand-out, whatever switched it on (the
-switch, a restore, an undo or a redo; `SessionState.changed`, told by `Facilitation.observe` whether
-the change was its own), and a "Revealed" message still standing closes on every device. The
-hand-out at opening replays the board's log and says nothing: a reader's live document is in at its
-first message, so the end is the server's state vector (`LiveDocument.isHandedOut`). `restore`
-carries no more than §3.7 says. Nothing is said where private mode was on. This changes what G built: a cover an undo brings back counts, where G's note above
-says a cover counts only while private mode is on. Starting private mode by hand still takes off
-a cover that counts for nothing: one on a note put, or brought back by an undo, a redo or a
-restore, on a device that had not yet received another person's *Reveal*. That device saw private
-mode on and switched nothing on, so after the merge the note carries a cover while private mode is
-off, and its words show to everyone (`build-plan.md` §11).
+the act's own sentence, or alone after a switch by hand. Every other writer's device reads it in a
+message of its own when private mode goes on there after the server's hand-out, whatever switched
+it on (the switch, a restore, an undo or a redo; `SessionState.changed`, told by
+`Facilitation.observe` whether the change was its own), and a "Revealed" message still standing
+closes on every device. The hand-out at opening replays the board's log and says nothing. Its end
+is the server's state vector (`LiveDocument.isHandedOut`), which the server sends a writer only: a
+reader is sent the snapshot and the log's updates and nothing after them that marks their end, so a
+reader's device cannot tell a switch from the replay, and a reader is shown private mode by the
+session bar alone, at opening and later. `restore` carries no more than §3.7 says. Nothing is said
+where private mode was on. This changes what G built: a cover an undo brings back counts, where
+G's note above says a cover counts only while private mode is on. Starting private mode by hand
+still takes off a cover that counts for nothing: one on a note put, or brought back by an undo, a
+redo or a restore, on a device that had not yet received another person's *Reveal*. That device
+saw private mode on and switched nothing on, so after the merge the note carries a cover while
+private mode is off, and its words show to everyone (`build-plan.md` §11).
 The cost: after the undo of a restore that switched private mode on, private mode stays on until
 someone presses *Reveal*; and such a note put offline, read by everyone since, is covered again
 when an undo brings it back after a removal (`build-plan.md` §10, §11).
