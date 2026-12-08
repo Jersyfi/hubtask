@@ -2013,10 +2013,15 @@ content, is read to its first MiB; past it, its words are reported `text_shorten
 tag or an escape cut at the MiB. Rich content
 is read back as HTML with only `&` and `<` escaped. The second fix round's sentence on memory now
 holds for the XML readers too: `TestEveryXMLReaderStaysWithinItsMemory` reads each hostile shape
-with the most parts the bounds let through, and at 24 MiB, where the bounds refuse it, it is
-refused with less than 1 MiB allocated; a shape the bounds let through is read at 8 and 24 MiB and
-its growth held to the same multiples. `TestEveryReaderStaysWithinItsMemory` reads the JSON shapes
-at 1 and 15 MiB in the same way, so that a reader past about 5 times its bytes at once fails. At
+whose parts grow with its size with the most parts the bounds let through, and just past the
+bounds it is refused with less than 1 MiB allocated; a shape of one value of the whole size is
+read at 1.75 and 7 MiB and its growth held to the same multiples, with one byte a byte for what a
+measurement varies by. `TestEveryReaderStaysWithinItsMemory` and `TestValuesStayWithinTheirMemory`
+read their shapes at 1.75 and 7 MiB in the same way, so that a reader two bytes a byte past a multiple
+fails. Each shape is measured in a test process of its own, with the collector running each time
+the heap grows by a tenth, so that what is held is what the reader keeps. In the race build, which
+`gate-unit` runs, a reader that uses `encoding/json` or `encoding/xml` is allowed 4 bytes a byte
+more at once and in all: what those decoders alone take more there, measured. At
 64 MiB the largest peaks measured are an OPML outline's `text` of HTML (270 MiB at once, 334 MiB in
 all), an SVG element's name (256 and 320 MiB) and an SVG carrying a board's text of 64 MiB of
 base64 (288 and 320 MiB), refused `convert_too_large` only after the decoder has built the text
