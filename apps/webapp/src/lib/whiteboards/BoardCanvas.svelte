@@ -406,8 +406,10 @@
   .board { position: relative; display: flex; flex-direction: column; block-size: 100%; min-block-size: 0; }
   /* Presenting where the browser grants no full screen: the board fills the window (§10.3). */
   .board[data-presenting] { position: fixed; inset: 0; z-index: var(--z-dialog); block-size: auto; }
-  /* design-system-lint-ignore: `primitive.breakpoint.expanded` (905px); a media query cannot read a custom property. */
-  @media (width < 905px) {
+  /* Where the frame does not bound the page - narrower than `expanded`, or lower than `medium` - the
+     board takes the window below the app bar itself; at 100% of an unbounded region it had no height. */
+  /* design-system-lint-ignore: `primitive.breakpoint.expanded` (905px) and `medium` (600px); a media query cannot read a custom property. */
+  @media (width < 905px), (height < 600px) {
     .board { block-size: calc(100dvh - var(--layout-appbar-height)); }
   }
   /* Clipped, not hidden: nothing in it - a tall field's caret - scrolls the board's frame away. */
