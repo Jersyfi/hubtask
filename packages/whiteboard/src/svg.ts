@@ -44,13 +44,13 @@ export interface Colours {
   border?: string;
   /** A page's or a board's colours (`product.pages`, `product.whiteboards`): its card's band, tile and glyph. */
   product?: (kind: 'PAGE' | 'WHITEBOARD') => { surface: string; ink: string };
-  /** An entry card's band (`accent.primary`); the line where it is not given. */
+  /** An entry card's band and a ticked card's box (`accent.primary`); the line where it is not given. */
   accent?: string;
   /** The person on an entry card: the circle (`accent.primary-subtle`) and the initials (`text.brand`). */
   person?: { surface: string; ink: string };
   /** A card's quiet words, its key and a board's count (`text.subtle`); the line where it is not given. */
   subtle?: string;
-  /** A file card's field above its name (`bg.recess`), its kind's mark (`bg.emphasis`) and the mark's words (`text.inverse`). */
+  /** A file card's field above its name (`bg.recess`), its kind's mark (`bg.emphasis`) and the mark's words and a card's tick (`text.inverse`, the paper where it is not given). */
   recess?: string;
   emphasis?: string;
   inverse?: string;
@@ -295,10 +295,13 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
       out.push(`<rect x="${n1(e.x + 42)}" y="${n1(e.y + e.height - 33)}" width="${n1(Math.min(e.width - 54, 16 + label.length * 7.5))}" height="20" rx="4" fill="${bg}"${border ? ` stroke="${border}"` : ''}/>`);
       out.push(`<text x="${n1(e.x + 50)}" y="${n1(e.y + e.height - 19)}" font-size="12"${bold} fill="${fg}">${escape(label)}</text>`);
     }
-    // A ticked card keeps its tick; the empty box is a control and stays out of the picture.
+    // A ticked card keeps its tick as the screen's check box draws it (`render/Card.svelte`): the
+    // box filled in the accent at `r.sm`, the tick a stroke of `bw.ring`. The empty box is a
+    // control and stays out of the picture.
     if (shown.completed && shown.tick !== false) {
-      out.push(`<rect x="${n1(e.x + 12)}" y="${n1(e.y + e.height - 34)}" width="22" height="22" rx="4" fill="${colours.paper}" stroke="${colours.ink}"/>`);
-      out.push(`<text x="${n1(e.x + 23)}" y="${n1(e.y + e.height - 17)}" font-size="14" fill="${colours.ink}" text-anchor="middle">✓</text>`);
+      const fill = colours.accent ?? colours.line;
+      out.push(`<rect x="${n1(e.x + 12)}" y="${n1(e.y + e.height - 33)}" width="20" height="20" rx="6" fill="${fill}" stroke="${fill}"/>`);
+      out.push(`<path d="M${n1(e.x + 17)} ${n1(e.y + e.height - 23)}l3.5 3.5 7-7" fill="none" stroke="${colours.inverse ?? colours.paper}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`);
     }
     return out.join('');
   };

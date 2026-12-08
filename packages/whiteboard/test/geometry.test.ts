@@ -64,7 +64,7 @@ test('zooming keeps the point under the pointer, and fitting shows a box whole',
 test('a board, a frame or a selection is drawn as an SVG document with its words escaped (UC-CNV-03 check 2)', () => {
   const svg = toSvg([{ ...a, text: 'Fish & <chips>', color_token: 'amber' }, b, link, { id: 'c', kind: 'CARD', x: 0, y: 300, width: 260, height: 112, target: { kind: 'ENTRY', id: 'e1' } }], { widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
     title: 'Retro',
-    colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: (token) => (token === 'amber' ? 'amber-colour' : undefined) },
+    colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', accent: 'accent', inverse: 'inverse', label: (token) => (token === 'amber' ? 'amber-colour' : undefined) },
     card: (id) => (id === 'e1' ? { title: 'Book the train', key: 'trv-12', completed: true } : undefined),
     unavailable: 'Not available',
   });
@@ -73,7 +73,10 @@ test('a board, a frame or a selection is drawn as an SVG document with its words
   assert.match(svg, /fill="amber-colour"/);
   assert.match(svg, /Book the train/);
   assert.match(svg, />trv-12</, 'the key');
-  assert.match(svg, />✓</, 'a ticked card keeps its tick');
+  // A ticked card keeps its tick, drawn as the screen's check box: filled in the accent, its tick a
+  // stroke in the inverse ink (`render/Card.svelte`, CheckMark).
+  assert.match(svg, /<rect x="12" y="379" width="20" height="20" rx="6" fill="accent" stroke="accent"\/><path d="M17 389l3.5 3.5 7-7" fill="none" stroke="inverse" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"\/>/u, 'a ticked card does not draw the screen\'s check box');
+  assert.doesNotMatch(svg, />✓</u, 'the tick is a character of a font, not the screen\'s stroke');
   // One marker per head kind and colour, the same the board draws (specification-client.md §6.3).
   assert.match(svg, /marker-end="url\(#wb-head-arrow-ink\)"/);
   assert.match(svg, /<marker id="wb-head-arrow-ink" [^>]*orient="auto-start-reverse"/);
@@ -362,9 +365,10 @@ test('a ticked card without its tick, as a reader\'s board draws it, keeps its w
   });
   const reader = toSvg([card], options(false));
   assert.match(reader, /text-decoration="line-through">Book the room</u);
-  assert.doesNotMatch(reader, />✓</u);
-  assert.match(toSvg([card], options(true)), />✓</u);
-  assert.match(toSvg([card], options()), />✓</u, 'drawn where not said');
+  const tick = /<path d="M17 89l3\.5 3\.5 7-7"/u;
+  assert.doesNotMatch(reader, tick);
+  assert.match(toSvg([card], options(true)), tick);
+  assert.match(toSvg([card], options()), tick, 'drawn where not said');
 });
 
 test('a card\'s words in the export stay inside the card, the last line cut with an ellipsis', () => {
