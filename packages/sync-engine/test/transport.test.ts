@@ -567,6 +567,13 @@ test('a streamed transfer the connection refuses is sent once more, whole; to a 
     onProgress: (sent, total) => progress.push([sent, total]),
   });
 
+  // Over https a runtime that streams tries the stream first; one that does not sends it whole.
+  if (streamsRequestBodies()) {
+    assert.equal(calls.length, 2, 'no stream was tried over https, or no retry followed its refusal');
+    assert.ok(calls[0]?.body instanceof ReadableStream, 'the first attempt over https did not stream');
+  } else {
+    assert.equal(calls.length, 1);
+  }
   const last = calls.at(-1);
   assert.ok(last && !(last.body instanceof ReadableStream), 'the retry still streamed');
   assert.equal(new Headers(last?.headers).get('Content-Type'), 'image/png');
@@ -580,15 +587,31 @@ test('a streamed transfer the connection refuses is sent once more, whole; to a 
   assert.equal(calls.length, 1, 'a stream was tried to a plain-HTTP address');
   assert.ok(!(calls[0]?.body instanceof ReadableStream));
 
-  // And a refusal that is not about streaming is what it was: offline, once.
-  const always = (async () => { throw new TypeError('Failed to fetch'); }) as unknown as typeof globalThis.fetch;
+  // And a refusal that is not about streaming is what it was: offline, once - the stream refused,
+  // then the whole bytes refused too.
+  const refused: RequestInit[] = [];
+  const always = (async (_url: string | URL | Request, init: RequestInit = {}) => {
+    refused.push(init);
+    throw new TypeError('Failed to fetch');
+  }) as unknown as typeof globalThis.fetch;
   await assert.rejects(
     () => new FetchTransport({ baseUrl: '/api/v1', fetch: always }).transfer({
-      url: 'http://minio.internal:9000/b/o', method: 'PUT', body: new Uint8Array(3), timeoutMs: 1000,
+      url: 'https://bucket.example:9000/b/o', method: 'PUT', body: new Uint8Array(3), timeoutMs: 1000,
     }),
     (error: unknown) => error instanceof TransportError && error.kind === 'offline',
   );
+  assert.equal(refused.length, streamsRequestBodies() ? 2 : 1);
 });
+
+/** The transport's own feature test: whether this runtime streams a request body. */
+function streamsRequestBodies(): boolean {
+  let asked = false;
+  const request = new Request('data:,', {
+    body: new ReadableStream(), method: 'POST',
+    get duplex() { asked = true; return 'half'; },
+  } as RequestInit);
+  return asked && !request.headers.has('Content-Type');
+}
 
 test('a bucket refusing the bytes is a problem with its status, readable body or not', async () => {
   const { fetch } = recordingFetch(() => new Response('<Error><Code>AccessDenied</Code></Error>', { status: 403 }));
