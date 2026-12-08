@@ -5,7 +5,7 @@ context: whiteboard
 actors: [PE-admin, PE-member, PE-agent, PE-scripter]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-04, P-05, P-06, P-18]
-state: built
+state: verified
 tasks: []
 checked_by: [core/domain/model/whiteboard/Template_test.go, core/domain/model/whiteboard/Scene_test.go, apps/webapp/src/lib/whiteboards/savetemplate.test.ts, core/application/service/whiteboard/Templates_test.go, core/application/service/media/ReadMedia_test.go, core/application/service/lifecycle/RunRetentionTemplates_test.go, test/integration/whiteboard_template_test.go, test/integration/whiteboard_template_doors_test.go, test/architecture/doorsalike_test.go, core/application/service/privacy/Carried_test.go, test/integration/erasure_shown_pictures_test.go, apps/webapp/e2e/whiteboardnew.test.mjs, apps/webapp/e2e/whiteboardtemplate.test.mjs, apps/webapp/e2e/whiteboardscreen.test.mjs]
 ---

@@ -484,8 +484,9 @@ func withoutNulls(value any) any {
 	return value
 }
 
-// UC-CNV-11 check 9: the same text converted through the catalogue, REST, MCP and a rule's action
-// answers the same objects, counts and report, and each conversion leaves one entry of one shape.
+// UC-CNV-11 checks 4 and 9: the same outline converted through the catalogue, REST, MCP and a
+// rule's action answers the same tree, counts and report, and each conversion leaves one entry of
+// one shape.
 func TestAConversionAnswersTheSameThroughEveryDoor(t *testing.T) {
 	ctx := context.Background()
 	world := newConvertWorld(ctx, t)

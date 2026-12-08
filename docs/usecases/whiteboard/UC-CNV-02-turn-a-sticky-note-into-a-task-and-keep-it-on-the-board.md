@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-18, P-19]
 state: built
 tasks: []
-checked_by: [packages/whiteboard/test/scene.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, core/application/service/work/LinksWhiteboard_test.go, test/integration/whiteboard_repository_test.go, core/domain/model/whiteboard/Scene_test.go, core/application/service/work/Links_test.go, test/integration/entry_link_test.go, apps/webapp/e2e/whiteboardwork.test.mjs, apps/webapp/src/lib/whiteboards/cards.test.ts, apps/webapp/e2e/whiteboardcards.test.mjs]
+checked_by: [packages/whiteboard/test/scene.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, core/application/service/work/LinksWhiteboard_test.go, test/integration/whiteboard_repository_test.go, core/domain/model/whiteboard/Scene_test.go, core/application/service/work/Links_test.go, test/integration/entry_link_test.go, apps/webapp/e2e/whiteboardwork.test.mjs, apps/webapp/src/lib/whiteboards/cards.test.ts, apps/webapp/e2e/whiteboardcards.test.mjs, core/domain/model/whiteboard/SceneVersion_test.go, test/integration/whiteboard_words_test.go]
 ---
 
 # Turn a sticky note into a task and keep it on the board

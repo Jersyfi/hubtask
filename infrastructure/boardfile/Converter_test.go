@@ -197,6 +197,7 @@ func TestAPackageOfTooManyEntriesIsRefused(t *testing.T) {
 	}
 }
 
+// UC-CNV-11 check 7: an archive is bounded by what it yields.
 func TestAZipIsBoundedByWhatItYields(t *testing.T) {
 	// A board whose entry declares a few bytes and inflates past the bound of a package's board.
 	var out bytes.Buffer
@@ -340,6 +341,7 @@ func TestADeclarationAfterTheBoardIsStillRefused(t *testing.T) {
 	}
 }
 
+// UC-CNV-11 check 4: an outline becomes a tree of shapes joined by connectors, laid out to the right.
 func TestMarkdownListsBecomeTrees(t *testing.T) {
 	converted := convert(t, source(fixture(t, "outline.md")))
 	var shapes, links []domain.Element
@@ -481,6 +483,7 @@ func TestAZipWithoutADirectoryIsAnotherZip(t *testing.T) {
 	}
 }
 
+// UC-CNV-11 check 4: values become a table, a note per row or a note per cell, as chosen.
 func TestValuesBecomeATableOrNotes(t *testing.T) {
 	csv := fixture(t, "values.csv")
 	table := convert(t, source(csv)).Scene.Elements
@@ -669,6 +672,7 @@ func TestAFormatNamedIsHeldToItsContent(t *testing.T) {
 	}
 }
 
+// UC-CNV-11 check 7: an XML file that declares a document type or an entity is refused unsafe.
 func TestADoctypeIsRefused(t *testing.T) {
 	for _, content := range []string{
 		string(fixture(t, "doctype.opml")),
@@ -848,6 +852,7 @@ func TestALabelCutKeepsNoPieceOfMarkup(t *testing.T) {
 	})
 }
 
+// UC-CNV-11 check 7: a picture is accepted by its bytes alone.
 func TestAPictureIsJudgedByItsBytes(t *testing.T) {
 	claimed := `<svg xmlns="http://www.w3.org/2000/svg"><metadata><hubtask-board xmlns="urn:hubtask:whiteboard" version="2">` +
 		base64.StdEncoding.EncodeToString([]byte(`{"format":"hubtask.whiteboard","version":2,"elements":[{"id":"p","kind":"IMAGE","x":0,"y":0,"width":1,"height":1,"media_id":"0192f000-0000-7000-8000-0000000000a1"}]}`)) +
@@ -865,7 +870,7 @@ func TestAPictureIsJudgedByItsBytes(t *testing.T) {
 }
 
 // TestNothingIsFetched gives the converter files naming addresses everywhere they can be named: no
-// client exists to call, and each address is reported or ignored, never followed.
+// client exists to call, and each address is reported or ignored, never followed (UC-CNV-11 check 7).
 func TestNothingIsFetched(t *testing.T) {
 	converted := convert(t, source(fixture(t, "remote.opml")))
 	if converted.Scene.Elements[0].Text != "Seen" {

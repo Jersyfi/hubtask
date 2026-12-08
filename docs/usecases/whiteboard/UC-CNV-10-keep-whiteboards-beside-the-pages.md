@@ -49,4 +49,4 @@ After the sprint the team creates *Retro Sprint 41* from ＋ on the page *Team*.
 
 ## Today
 
-* Check 7: met in part — a board under a page the reader does not see stands at the top of *Contents* (`apps/webapp/src/lib/navigation.test.ts`, `contentsTree`); the client does not know the hidden page's ancestors, so *its nearest page they may read* is not drawn.
+* Check 7: not met — a board under a page the reader may not read stands at the top of *Contents*, not under the nearest page they may read: the client does not know the hidden page's ancestors.
