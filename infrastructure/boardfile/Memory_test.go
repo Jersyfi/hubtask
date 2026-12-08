@@ -393,6 +393,9 @@ func jsonShapes(t *testing.T, large int) []shape {
 		{"a table's rows under cElls", inElement("TABLE", "cElls", `[""]`), malformed},
 		{"an unknown member of numbers", inElement("STICKY", "zz", "0"), ""},
 		{"an unknown member of lists", inElement("STICKY", "zz", "[[[]]]"), ""},
+		// A number other than 0 is boxed by each token that reads it: an unknown member scanned at a time.
+		{"unknown members of whole numbers", sized(native+`"elements":[{"id":"a","kind":"STICKY","x":0,"y":0,"width":9,"height":9,`, `"":1`, `}]}`), ""},
+		{"unknown members of fractions", sized(native+`"elements":[{"id":"a","kind":"STICKY","x":0,"y":0,"width":9,"height":9,`, `"":-0.5`, `}]}`), ""},
 		{"files", list("files", "{}"), "whiteboards.convert_too_many_files"},
 		{"Files", list("Files", "{}"), ""},
 		{"strokes each within their bounds", fixed(func() []byte { return atEveryBound(1200, "STROKE") }), tooLarge},
