@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 /**
- * Who saves a board (`specification-client.md` §3.5, A-4): among the writers present that take
+ * Who saves a board (`specification-client.md` §3.5): among the writers present that take
  * part in saving, one of the highest scene version announced, and among those the one whose live
  * document client identifier is the lowest. A writer announces in its awareness state the scene
  * version it saves (`writes`); a reader says nothing of the kind. A writer whose saves failed says
@@ -84,7 +84,7 @@ export const LONGEST_WAIT_MS = 10_000;
 const MIB = 1024 * 1024;
 
 /**
- * The pause after the last change before the saver saves (A-4): 1,200 ms up to 1 MiB, then evenly
+ * The pause after the last change before the saver saves (§3.5): 1,200 ms up to 1 MiB, then evenly
  * longer to 10 s at 4 MiB, so a large scene is written less often while it is drawn on.
  */
 export function pauseFor(sceneBytes: number): number {

@@ -3,7 +3,7 @@
 
 /**
  * A board's objects in drawing order, kept up to date by the objects that changed instead of a
- * full sort per change (`specification-client.md` §5.9, A-6). The order is two layers (§3.3):
+ * full sort per change (`specification-client.md` §5.9). The order is two layers (§3.3):
  * every frame, then every other object, each by `z`, ties broken by identifier, the last on top -
  * the order `Board.elements()` answers. A frame so lies under what it holds whenever it is drawn.
  */

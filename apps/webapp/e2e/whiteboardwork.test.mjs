@@ -178,7 +178,7 @@ test('chromium: a chosen note carries the bar above it in its order, and the car
   // Above the note, or below it where the room above cannot hold the bar clear of its quick handles.
   const chosenBox = await box(page.getByRole('application').locator('g.chosen'));
   assert.ok(above.y + above.height <= chosenBox.y || above.y >= chosenBox.y + chosenBox.height, 'the bar covers the selection');
-  // Its act is a quiet button like the bar's others, never a brand tint of its own (B-3, scene select).
+  // Its act is a quiet button like the bar's others, never a brand tint of its own (`whiteboard/README.md` §6.3, mockup scene select).
   const task = bar.locator('[data-bar="task.make"] button');
   assert.equal(await task.getAttribute('data-tone'), 'subtle', 'Make a task is not the bar\'s quiet button');
   // *Task from it* creates, so it is a dialog of size S (G6, L-7).
@@ -190,7 +190,7 @@ test('chromium: a chosen note carries the bar above it in its order, and the car
 
 // A click on a connector inside a frame chose the frame behind it, so its route and its removal
 // were out of reach.
-test('chromium: an object of a kind the board does not know is drawn as its place, never its members (A-10)', async (t) => {
+test('chromium: an object of a kind the board does not know is drawn as its place, never its members (specification-client.md §3.4)', async (t) => {
   const browser = await sharedChromium(t);
   // A kind this release does not know, with members of its own.
   const later = {
@@ -278,7 +278,7 @@ test('chromium: opening a board whose live document holds the scene the server a
   assert.deepEqual(failures, []);
 });
 
-// Every writer saved after each pause, so a board with ten people on it was written ten times (A-4).
+// Every writer saved after each pause, so a board with ten people on it was written ten times (`specification-client.md` §3.5).
 test('chromium: a writer with a lower live identifier saves the board, so this one sends no save; once it leaves, this one saves what is unsaved, then each change', async (t) => {
   const browser = await sharedChromium(t);
   const elements = ELEMENTS.filter((e) => e.kind !== 'CARD');

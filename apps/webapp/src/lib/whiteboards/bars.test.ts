@@ -26,7 +26,7 @@ test('what does not apply is left out, and seams only stand between items', () =
   assert.deepEqual(barOf('STICKY', (id) => id !== 'task.make' && id !== 'colour' && !id.startsWith('text.')), ['comment', 'lock', 'more']);
 });
 
-test('the locked bar replaces a kind\'s when every chosen object is locked; an unknown kind has lock and ⋯ (W-10, A-10)', () => {
+test('the locked bar replaces a kind\'s when every chosen object is locked; an unknown kind has lock and ⋯ (W-10, specification-client.md §3.4)', () => {
   assert.equal(barKind([{ kind: 'STICKY', locked: true }, { kind: 'SHAPE', locked: true }]), 'LOCKED');
   assert.equal(barKind([{ kind: 'STICKY', locked: true }, { kind: 'SHAPE' }]), 'SEVERAL');
   assert.deepEqual(barOf('LOCKED', all), ['lock', '|', 'comment', 'more']);

@@ -628,7 +628,7 @@ const newer = {
 
 const unknownOf = (element: Element | undefined): Record<string, unknown> => ({ ...element?.extra });
 
-test('keeps members it does not know (A-10): read, update, elements, replace, seed, copy and paste', async () => {
+test('keeps members it does not know (specification-client.md §3.4): read, update, elements, replace, seed, copy and paste', async () => {
   const { copy, paste, readCopied } = await import('../src/index.ts');
   const seeded = new Board(new Y.Doc());
   assert.equal(seeded.seed([newer.note, newer.table, newer.card]), true);

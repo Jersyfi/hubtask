@@ -145,7 +145,7 @@ func TestAVersionOneSceneReadsAndSavesUnchanged(t *testing.T) {
 	}
 }
 
-// A-10: a client of the previous release reads a board of version 2, projects each object onto
+// specification.md §2.10: a client of the previous release reads a board of version 2, projects each object onto
 // the members it knows (packages/whiteboard/src/scene.ts before this release) and saves. The save
 // is refused and the stored scene keeps everything: by the version's rule, or - where the board
 // holds a table, which the projection strips of its grid - by the table's own rule, which judges

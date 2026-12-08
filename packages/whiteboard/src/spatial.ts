@@ -3,7 +3,7 @@
 
 /**
  * Which objects may lie at a point or in a box, answered from a grid of square cells instead of a
- * pass over every object (`specification-client.md` §5.9, A-6). It answers candidates: the caller
+ * pass over every object (`specification-client.md` §5.9). It answers candidates: the caller
  * tests each one precisely. An object covering more cells than `LARGE_CELLS` - a large frame -
  * stands in a list of its own that every query also answers.
  */
