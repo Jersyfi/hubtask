@@ -818,8 +818,10 @@ later says nothing (D-28, `restorer` in `peers.ts`).
 
 **As Z1 built it** (`build-plan.md` §10): an undo on the restorer's device that takes its restore
 back, by the message's *Undo* or by Ctrl/⌘ Z, withdraws `restore` from its awareness, and each other
-device closes the message of that restore, which is no longer true (`Presence.restoreUndone`). The
-count stays with the restorer, so the next restore is told again; a redo of the restore is not told.
+device closes the message of that restore, which is no longer true (`Presence.restoreUndone`). It is
+the restore's step leaving the undo stack in that undo: also where Ctrl/⌘ Z goes past a restore
+another writer emptied, never where another step is undone. The count stays with the restorer, so
+the next restore is told again; a redo of the restore is not told.
 
 ---
 

@@ -530,6 +530,27 @@ test('UC-CNV-06: a restore another writer emptied wholly has nothing left to und
   sync();
   assert.deepEqual([there.isCovered('n9'), new Facilitation(b).private], [true, { by: 'bo', since: 5 }]);
 });
+
+test('UC-CNV-06: an emptied restore stays on the undo stack while a later step is undone, and leaves it only when Ctrl+Z goes past it', () => {
+  const { a, b, sync } = apart();
+  const board = new Board(a);
+  const history = board.history();
+  const before = history.size;
+  board.replace(coveredVersion(), 5);
+  history.stopCapturing();
+  const step = history.mark(before)!;
+  sync();
+  new Board(b).remove(['n1', 'n2']);
+  sync();
+  board.add({ id: 'later', kind: 'STICKY', x: 0, y: 0, width: 100, height: 100, text: 'later' }, 'ana');
+  history.stopCapturing();
+  // Its undo would change nothing, yet it is there: the others' message of it still stands.
+  assert.deepEqual([history.holds(step), history.has(step)], [false, true]);
+  assert.equal(history.undo(), true);
+  assert.equal(history.has(step), true, 'the undo of a later step took the restore off the stack');
+  history.undo();
+  assert.equal(history.has(step), false, 'Ctrl+Z went past the emptied restore and kept it');
+});
 test('UC-CNV-06: a version without a cover brought back leaves private mode as it is', () => {
   const doc = new Y.Doc();
   const board = new Board(doc);

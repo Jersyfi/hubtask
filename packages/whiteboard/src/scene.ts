@@ -433,6 +433,11 @@ export class BoardHistory {
     return stack.length > before ? (stack[stack.length - 1] as unknown as HistoryStep) : undefined;
   }
 
+  /** Whether the step is still on the undo stack, whether or not its undo would change the board. */
+  has(step: HistoryStep): boolean {
+    return this.#manager.undoStack.includes(step as never);
+  }
+
   /** Whether the step is still there and its undo by `undoStep` would change the board. */
   holds(step: HistoryStep): boolean {
     const redo = lowestDeleting(this.#manager.redoStack);

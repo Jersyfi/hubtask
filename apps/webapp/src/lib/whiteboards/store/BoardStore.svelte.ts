@@ -1316,10 +1316,11 @@ export class BoardStore {
     if (this.isConnecting || this.#refuseLooking()) return;
     this.selected = [];
     const wasPrivate = this.isPrivate;
+    const restoreThere = this.#restoreThere();
     announcer.say(this.#saidWith(this.history.undo(Date.now()) ? 'app.whiteboards.undone' : 'app.whiteboards.nothing_to_undo', wasPrivate));
     this.#historyChanged();
     this.#importGone();
-    this.#restoreGone();
+    this.#restoreGone(restoreThere);
   }
 
   /**
@@ -1330,15 +1331,24 @@ export class BoardStore {
     if (this.isConnecting || this.#refuseLooking()) return;
     this.selected = [];
     const wasPrivate = this.isPrivate;
+    const restoreThere = this.#restoreThere();
     announcer.say(this.#saidWith(this.history.undoStep(step, Date.now()) ? 'app.undo.done' : 'app.whiteboards.nothing_to_undo', wasPrivate));
     this.#historyChanged();
     this.#importGone();
-    this.#restoreGone();
+    this.#restoreGone(restoreThere);
   }
 
-  /** A restore this device's undo took back: the others' message that it was brought back is no longer true. */
-  #restoreGone(): void {
-    if (!this.#restoreStep || this.history.holds(this.#restoreStep)) return;
+  /** Whether this device's last restore is still on the undo stack, read before an undo. */
+  #restoreThere(): boolean {
+    return this.#restoreStep !== undefined && this.history.has(this.#restoreStep);
+  }
+
+  /**
+   * A restore this device's undo took off the undo stack: the others' message that it was brought
+   * back is no longer true. One whose undo would change nothing stands while another step is undone.
+   */
+  #restoreGone(wasThere: boolean): void {
+    if (!wasThere || this.#restoreThere()) return;
     this.#restoreStep = undefined;
     this.onRestoreUndone?.();
   }
