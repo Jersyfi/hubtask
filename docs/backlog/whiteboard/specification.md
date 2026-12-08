@@ -2193,7 +2193,7 @@ No new setting. Every row reads existing code:
 
 | Row | Shows | From |
 |---|---|---|
-| The switch | on or off at this level, the level that decided, who locked it (P-07), in words; a link to *Administration › Modules*, the one place the switch is changed (P-06) | `listModules` (`GET /tenant/modules`, `?hub_id`, `api/openapi.yaml:19820-19845`; `core/application/service/setting/Modules.go:660`, `ListModulesName`); the modules page changes it with `setModule` (`Modules.go:694`) |
+| The switch | on or off at this level, the level that decided, who locked it (P-07), in words; a link to *Administration › Products*, the one place the switch is changed (P-06) | `listModules` (`GET /tenant/modules`, `?hub_id`, `api/openapi.yaml:19820-19845`; `core/application/service/setting/Modules.go:660`, `ListModulesName`); the modules page changes it with `setModule` (`Modules.go:694`) |
 | History | the `WHITEBOARD_HISTORY` rule in force, linked to the retention page, its one place (P-06); where the workspace wrote none, the default of 90 days | `listRetentionPolicies` (`api/openapi.yaml:10086-10131`), kind `WHITEBOARD_HISTORY` (`core/domain/model/lifecycle/Catalogue.go:421`), `WhiteboardVersionDays = 90` (`Catalogue.go:423-425`) |
 | Templates | the workspace's templates: name, who made it, when; *Remove* for whoever holds STRUCTURE | `listWhiteboardTemplates`, `removeWhiteboardTemplate` (§4.4) |
 | Limits | 5,000 objects, 4 MiB of saved objects, 500 files a board; the largest upload, which the operator sets (`HUBTASK_MAX_UPLOAD_BYTES`, 64 MiB by default, `infrastructure/environment/EnvConfig.go:164`) | `/meta/capabilities` `limits` (§4.2), `max_upload_bytes` (`GetCapabilities.go:571`) |

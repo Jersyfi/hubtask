@@ -508,7 +508,7 @@ Whiteboards have one place in the administration, on the module's own page (P-06
 
 | Row | What it shows |
 |---|---|
-| The switch | On or off at this level, and who decided where it is locked (P-07), in words, with a link to *Administration › Modules*, where the switch is changed |
+| The switch | On or off at this level, and who decided where it is locked (P-07), in words, with a link to *Administration › Products*, where the switch is changed |
 | History | The retention rule in force for board versions (90 days where the workspace set none), linked to its one place |
 | Templates | The workspace's templates: name, who made it, when; *Remove* |
 | Limits | The limits in force, as sentences: 5,000 objects, 4 MiB of saved objects and 500 files a board, and the largest file the installation accepts (64 MiB unless the operator set another) |

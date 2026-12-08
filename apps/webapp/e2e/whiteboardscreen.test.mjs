@@ -291,7 +291,7 @@ test('chromium: the administration\'s whiteboard page says the switch, the histo
   const { page, context, failures, templates } = await administration(browser);
   t.after(() => context.close());
   const module = page.locator('[data-whiteboard-setting="module"]');
-  assert.equal(await module.getByRole('link', { name: 'See it in “Modules”' }).getAttribute('href'), '/administration/modules');
+  assert.equal(await module.getByRole('link', { name: 'See it in “Products”' }).getAttribute('href'), '/administration/modules');
   await page.locator('[data-whiteboard-setting="history"]').getByText('Versions stay 90 days.').waitFor({ timeout: 5_000 });
   assert.equal(await page.getByRole('link', { name: 'See it in “Retention and holds”' }).getAttribute('href'), '/administration/retention/rules');
   for (const [name, day] of [['Sprint retro', 'Nov 12'], ['Release planning', 'Oct 3']]) {
@@ -307,8 +307,8 @@ test('chromium: the administration\'s whiteboard page says the switch, the histo
   // Sizes as the app writes every file's size (`i18n/bytes.ts`): 4 MiB is 4.2 MB.
   assert.match(await limits.innerText(), /A saved whiteboard is at most 4\.2\sMB\./u);
   assert.match(await limits.innerText(), /A file is at most 67\.1\sMB; the installation sets that\./u);
-  // The page is the Modules row's in the administration's navigation (scene admin).
-  assert.equal(await page.getByRole('link', { name: 'Modules', exact: true }).first().getAttribute('aria-current'), 'page');
+  // The page is the Products row's in the administration's navigation (scene admin).
+  assert.equal(await page.getByRole('link', { name: 'Products', exact: true }).first().getAttribute('aria-current'), 'page');
   assert.deepEqual(failures, []);
 });
 
