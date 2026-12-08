@@ -143,3 +143,70 @@ func TestACopyIsRefusedWhereTheBoardOrANewBoardWouldBe(t *testing.T) {
 		t.Errorf("a refused copy wrote a board: %d boards, want %d", len(boards.boards), count)
 	}
 }
+
+// Specification §7.1 and known-traps.md: a copy hands a board's objects beyond its readers, so
+// another person's object private mode covers is left out with the connector to it, and the
+// copier's own stays with its words, uncovered.
+func TestACopyLeavesOutWhatPrivateModeCoversForTheCopier(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	s.Products = products{}
+	source := drawn(t, s, boards, hub)
+	source.Scene.Elements = append(source.Scene.Elements,
+		domain.Element{ID: "mine", Kind: domain.KindSticky, X: 200, Y: 10, Width: 100, Height: 100, Text: "Anna's words", CoveredBy: anna},
+		domain.Element{ID: "his", Kind: domain.KindSticky, X: 400, Y: 10, Width: 100, Height: 100, Text: "Bert's words", CoveredBy: bert},
+		domain.Element{ID: "tie", Kind: domain.KindConnector, From: "mine", To: "his"},
+	)
+	boards.boards[source.ID] = source
+
+	out, err := CopyWhiteboard{Studio: s}.Descriptor().Handler.Invoke(context.Background(), actor(anna), usecase.Input{"whiteboard_id": source.ID.String()})
+	if err != nil {
+		t.Fatalf("copying: %v", err)
+	}
+	copied := boards.boards[shared.MustParseID(out.String("id"))]
+	var mine bool
+	for _, element := range copied.Scene.Elements {
+		if element.ID == "his" || element.ID == "tie" || !element.CoveredBy.IsZero() {
+			t.Errorf("the copy carries %+v", element)
+		}
+		mine = mine || (element.ID == "mine" && element.Text == "Anna's words")
+	}
+	if !mine {
+		t.Error("the copier's own covered note is not in the copy with its words")
+	}
+}
+
+// Specification §7.1: a board's copy gets an office file of its own, so an edit of the copy's file
+// reaches neither the board it was copied from nor any other; its picture is shared.
+func TestACopyKeepsAnOfficeFileOfItsOwn(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	s.Products = products{}
+	copies := &copier{office: map[shared.ID]bool{annasOffer: true}}
+	s.Copier = copies
+	source := drawn(t, s, boards, hub)
+	source.Scene.Elements = append(source.Scene.Elements, domain.Element{ID: "o1", Kind: domain.KindFile, Width: 240, Height: 80, Media: annasOffer, Text: "Offer"})
+	boards.boards[source.ID] = source
+	if err := boards.AttachMedia(context.Background(), source.ID, annasOffer); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := CopyWhiteboard{Studio: s}.Descriptor().Handler.Invoke(context.Background(), actor(anna), usecase.Input{"whiteboard_id": source.ID.String()})
+	if err != nil {
+		t.Fatalf("copying: %v", err)
+	}
+	id := shared.MustParseID(out.String("id"))
+	var own shared.ID
+	for _, element := range boards.boards[id].Scene.Elements {
+		if element.ID == "o1" {
+			own = element.Media
+		}
+	}
+	if own.IsZero() || own == annasOffer {
+		t.Fatalf("the copy's file card draws %v, want a copy of its own", own)
+	}
+	if !slices.Contains(boards.media[id], own) || slices.Contains(boards.media[id], annasOffer) || !slices.Contains(boards.media[id], drawnPicture) {
+		t.Errorf("the copy holds %v, want its own office file and the shared picture", boards.media[id])
+	}
+	if !slices.Contains(boards.media[source.ID], annasOffer) {
+		t.Errorf("the source holds %v, want its office file still", boards.media[source.ID])
+	}
+}
