@@ -51,7 +51,7 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 		switch kind {
 		case html.TextToken:
 			if skip == 0 {
-				out.words(spaces.ReplaceAllString(token.Data, " "))
+				out.words(collapseSpaces(token.Data))
 			}
 		case html.StartTagToken, html.EndTagToken, html.SelfClosingTagToken:
 			start := kind != html.EndTagToken
@@ -110,7 +110,7 @@ func htmlWords(fragment io.Reader) (words string, rich, cut bool) {
 			if lastText >= 0 {
 				kept := html.UnescapeString(cutMarkup.ReplaceAllString(lastRaw, ""))
 				out.cut(lastText)
-				out.words(spaces.ReplaceAllString(kept, " "))
+				out.words(collapseSpaces(kept))
 			}
 			return strings.ToValidUTF8(out.escaped(), ""), rich, true
 		}
@@ -215,8 +215,33 @@ func attribute(token html.Token, name string) string {
 // buffer, several times its size, and a board keeps 2,000 characters of it.
 const maxLabelHTML = 1 << 20
 
-var (
-	spaces = regexp.MustCompile(`\s+`)
-	// cutMarkup is the start of a tag or an escape at the end of a text cut at maxLabelHTML.
-	cutMarkup = regexp.MustCompile(`(<[/!?]?[A-Za-z]*|&#?[A-Za-z0-9]*)$`)
-)
+// cutMarkup is the start of a tag or an escape at the end of a text cut at maxLabelHTML.
+var cutMarkup = regexp.MustCompile(`(<[/!?]?[A-Za-z]*|&#?[A-Za-z0-9]*)$`)
+
+// collapseSpaces writes each run of `\s` (space, tab, line feed, form feed, carriage return) as one
+// space. It is not package regexp, which runs once a text and takes its matcher from a sync.Pool
+// that the race detector empties at random, so that each text would allocate one anew
+// (security.md §7).
+func collapseSpaces(text string) string {
+	isSpace := func(c byte) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\f' || c == '\r' }
+	changes := false
+	for i := 0; i < len(text) && !changes; i++ {
+		changes = isSpace(text[i]) && (text[i] != ' ' || i+1 < len(text) && isSpace(text[i+1]))
+	}
+	if !changes {
+		return text
+	}
+	var out strings.Builder
+	out.Grow(len(text))
+	for i := 0; i < len(text); i++ {
+		if !isSpace(text[i]) {
+			out.WriteByte(text[i])
+			continue
+		}
+		out.WriteByte(' ')
+		for i+1 < len(text) && isSpace(text[i+1]) {
+			i++
+		}
+	}
+	return out.String()
+}
