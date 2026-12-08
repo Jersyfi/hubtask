@@ -284,6 +284,11 @@ Follow-up issues, opened with the pull request:
   read it: a saved scene counts the board's version up (`Whiteboard.sql`, the scene's update), and
   the screen learns only its own saves' versions (`whiteboards.svelte.ts`, `#saw`), so the rename's
   `If-Match` names an older one. Not reproduced in Z1's second walk; the cause is read in the code.
+- A message's *Undo* says "Undone." (`app.undo.done`), Ctrl/⌘ Z on the board "Your last change is
+  undone." (`app.whiteboards.undone`): one act, two sentences.
+- The automatic name "Before bringing back …" is stored in the restorer's language and read as
+  stored by everyone. D-08 decided a marker on the version that each reader's app words, a contract
+  change and a follow-up task after this concept (`decisions.md`).
 
 Answered:
 
