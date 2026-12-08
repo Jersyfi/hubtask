@@ -2853,7 +2853,13 @@ export class BoardStore {
       const made = pasted[i];
       if (maker && made) covers.set(made.id, maker);
     });
-    this.putAll(pasted, t('app.whiteboards.pasted', { count: String(pasted.length) }), false, covers);
+    // A duplicate stands beside its original, where the person did not point: the view pans as
+    // little as shows it, never zooms (§8.1). An Alt-drag's copy stands under the pointer.
+    const copyArea = bounds(pasted);
+    if (this.putAll(pasted, t('app.whiteboards.pasted', { count: String(pasted.length) }), false, covers) && offset !== 0 && copyArea) {
+      const shown = panToShow(copyArea, this.view, this.room());
+      if (shown) this.view = shown;
+    }
     return new Map(copied.elements.map((e, i) => [e.id, pasted[i]?.id ?? e.id]));
   }
 

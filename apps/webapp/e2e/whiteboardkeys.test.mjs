@@ -1077,6 +1077,34 @@ test('chromium: Tab to an object under the dock moves the board so the object li
   assert.deepEqual(failures, []);
 });
 
+test('chromium: Ctrl/⌘ D on a note at the room\'s edge moves the board as little as shows the copy, at the same zoom (§8.1)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  const area = await canvas.boundingBox();
+  const note = canvas.locator('g.object', { hasText: 'Pairing worked' });
+  // The wheel moves the board until the note's end stands 10 pixels inside the board's.
+  const before = await note.boundingBox();
+  const end = area.x + area.width - 10;
+  await page.mouse.move(area.x + 40, area.y + area.height / 2);
+  await page.mouse.wheel(before.x + before.width - end, 0);
+  await page.waitForFunction((x) => {
+    const box = [...document.querySelectorAll('svg[role=application] g.object')].find((g) => g.textContent.includes('Pairing worked'))?.getBoundingClientRect();
+    return box && Math.abs(box.right - x) < 2;
+  }, end, { timeout: 5_000 });
+  const span = async () => (await canvas.getAttribute('viewBox')).split(/\s+/u).map(Number)[2];
+  const zoom = await span();
+  await note.click();
+  await page.keyboard.press('ControlOrMeta+d');
+  await page.waitForFunction(() => document.querySelectorAll('svg[role=application] g.object').length === 3, null, { timeout: 5_000 });
+  const copy = await canvas.locator('g.object.chosen').boundingBox();
+  assert.ok(copy.x + copy.width <= area.x + area.width, `the copy stands past the board's end: its end ${copy.x + copy.width}, the board's ${area.x + area.width}`);
+  assert.ok(copy.x >= area.x, `the board moved past the copy's start: ${copy.x}`);
+  assert.equal(await span(), zoom, 'the duplicate zoomed the board');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: the palette lists the board\'s acts with their keys, and a row runs its act (§11.4)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser);
