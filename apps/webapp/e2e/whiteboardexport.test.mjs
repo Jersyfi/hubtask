@@ -499,6 +499,8 @@ test('chromium: the part, the scale and the background change what is saved, and
   assert.deepEqual((await offeredOptions(what)).map((option) => [option.label, option.isDisabled]), [
     ['The whole whiteboard', false], ['The chosen frame — No frame is chosen.', true], ['The chosen objects — Nothing is chosen.', true], ['Every frame · 2', false],
   ], 'what can be exported now, and why not');
+  // Escape closes the open list alone: the pane around it stays (layers.ts).
+  assert.equal(await pane.isVisible(), true, 'Escape in the list closed the pane too');
   // The format's mark is a round dot, as wide as it is high.
   const mark = await pane.getByRole('radio', { name: 'PDF' }).evaluate((input) => { const box = input.nextElementSibling.getBoundingClientRect(); return [box.width, box.height]; });
   assert.equal(mark[0], mark[1], `the mark is round: ${mark}`);

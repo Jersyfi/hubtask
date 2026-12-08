@@ -7,7 +7,8 @@
   //
   // **Not modal.** The canvas under it stays live - people keep drawing while a reader reads the
   // comments - so it traps no focus and takes no place in the layer register; `Escape` inside it
-  // closes it, and only that `Escape`.
+  // closes it, and only that `Escape`: while a list or menu opened inside it is up, that one is
+  // what the key closes (layers.ts).
   //
   // Focus goes to its heading when it opens. Where focus goes when it closes is the caller's: only
   // the caller knows whether the control that opened it still stands.
@@ -18,6 +19,7 @@
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import type { IconName } from './icons/index.ts';
+  import { layers } from './layers.ts';
   import { scrollEdges } from './scrollEdges.ts';
 
   interface Props extends HTMLAttributes<HTMLElement> {
@@ -47,7 +49,7 @@
   });
 
   function onkeydown(event: KeyboardEvent) {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || layers.size > 0) return;
     event.stopPropagation();
     onClose();
   }
