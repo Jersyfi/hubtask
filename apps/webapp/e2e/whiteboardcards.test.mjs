@@ -58,7 +58,7 @@ const TARGETS = [
 // vector, which a writer answers and so turns live, seeding the saved scene.
 const EMPTY_DRAWING = [Buffer.from([0, 1, 2, 0, 0]), Buffer.from([0, 0, 1, 0])];
 
-async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS, privateHub = false, failComments = false, connecting = false, resolving, unlisted = false, holdFonts, nameless = [], batch = false }) {
+async function open(browser, { elements, writable = true, width = 1280, height = 860, comments = [], versions = [], path = `/whiteboards/${BOARD_ID}`, targets = TARGETS, privateHub = false, failComments = false, connecting = false, resolving, unlisted = false, holdFonts, nameless = [], batch = false, pages }) {
   const { page, context, failures } = await signedIn(browser, width, height);
   if (holdFonts) await context.route(/\.woff2$/u, (route) => (holdFonts.isOpen ? route.fallback() : holdFonts.held.push(route)));
   // Connecting: the socket opens and the server hands nothing out, so the board stays read from its saved scene.
@@ -75,6 +75,8 @@ async function open(browser, { elements, writable = true, width = 1280, height =
     requested.push(at);
     if (at.endsWith(`/whiteboards/${BOARD_ID}`) && request.method() === 'PATCH') return route.fulfill({ json: board(request.postDataJSON().elements ?? elements, writable) });
     if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: board(elements, writable) });
+    // The hub's pages, from the first read: the navigation reads them as the board opens.
+    if (pages && at.endsWith(`/hubs/${HUB.id}/pages`) && request.method() === 'GET') return route.fulfill({ json: { data: pages } });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`) && request.method() === 'POST') {
       const made = { ...comment(`01a0e2e0-0000-7000-8000-00000000c0d${comments.length}`), element_id: null, ...request.postDataJSON() };
       comments.push(made);
@@ -337,9 +339,8 @@ test('chromium: the list says a connector as "A → B: label" under its start\'s
 test('chromium: *Page or whiteboard* in *Insert* puts a page\'s card; a Hubtask address pasted alone becomes its card (UC-CNV-02 checks 10 and 11)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };
-  const { page, context, failures, canvas } = await open(browser, { elements: [note] });
+  const { page, context, failures, canvas } = await open(browser, { elements: [note], pages: [pageRow(PAGE_ID, 'Team rituals')] });
   t.after(() => context.close());
-  await page.route(`**/api/v1/hubs/${HUB.id}/pages`, (route) => route.fulfill({ json: { data: [pageRow(PAGE_ID, 'Team rituals')] } }));
   await page.getByRole('button', { name: 'Insert' }).click();
   await page.getByRole('menuitem', { name: 'Page or whiteboard' }).click();
   const dialog = page.getByRole('dialog', { name: 'Page or whiteboard' });
@@ -409,10 +410,9 @@ test('chromium: web addresses pasted alone become web links, one per line, and C
 test('chromium: *Page or whiteboard* offers each page with its icon and the page it stands under, narrowed by its words (UC-CNV-02 check 10)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Retro', color_token: 'amber' };
-  const { page, context, failures } = await open(browser, { elements: [note] });
-  t.after(() => context.close());
   const CHILD = '01a0e2e0-0000-7000-8000-00000000c0a4';
-  await page.route(`**/api/v1/hubs/${HUB.id}/pages`, (route) => route.fulfill({ json: { data: [pageRow(PAGE_ID, 'Team rituals', { icon: '📘' }), pageRow(CHILD, 'Retro notes', { parent_id: PAGE_ID, position: 'a1' })] } }));
+  const { page, context, failures } = await open(browser, { elements: [note], pages: [pageRow(PAGE_ID, 'Team rituals', { icon: '📘' }), pageRow(CHILD, 'Retro notes', { parent_id: PAGE_ID, position: 'a1' })] });
+  t.after(() => context.close());
   await page.getByRole('button', { name: 'Insert' }).click();
   await page.getByRole('menuitem', { name: 'Page or whiteboard' }).click();
   const dialog = page.getByRole('dialog', { name: 'Page or whiteboard' });

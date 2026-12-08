@@ -333,7 +333,7 @@ test('chromium: Import… reads a file, shows it small with its counts and repor
   // Step one: where the board comes from, the files Hubtask reads with what arrives, and the tools
   // without an open format with their honest way.
   const first = (await dialog.textContent()).replace(/\s+/gu, ' ');
-  assert.match(first, /Files Hubtask reads.*draw\.io Shapes, connectors with their labels, one frame per page Compressed or not \.drawio\s?\.xml/u);
+  assert.match(first, /Files Hubtask reads.*draw\.io Shapes, connectors with their labels, one frame per page Compressed or not \.drawio \+1 \.xml/u);
   assert.match(first, /From a tool without an open file.*Another online whiteboard.*There: Export → PDF, one frame per page/u);
   assert.equal(await dialog.getByRole('radio').count(), 9, 'six files Hubtask reads and three tools');
   const heard = await hearing(page);
@@ -704,9 +704,9 @@ test('chromium: a confirmation the limiter refused for longer than the app waits
   await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
   await dialog.locator('[data-board-import="failed"]').waitFor({ timeout: 10_000 });
   assert.match(await dialog.textContent(), /flow\.drawio could not be brought in.*Too many requests/u);
-  // The ✕ in the bar, then the foot: the ways out stay beside the way on.
+  // The foot's ways out stand beside the way on; with them the head draws no ✕ (design-system.md §11.8).
   const offered = await dialog.getByRole('button').evaluateAll((all) => all.filter((b) => b.checkVisibility()).map((b) => b.getAttribute('aria-label') ?? b.textContent.trim()));
-  assert.deepEqual(offered, ['Close', 'Choose another file', 'Close', 'Try again']);
+  assert.deepEqual(offered, ['Choose another file', 'Close', 'Try again']);
   // The app waits out no minute: the refusal is said at once, and the page's clock run on sends
   // nothing by itself before Try again's confirmation.
   await page.clock.runFor(1_500);
