@@ -312,12 +312,13 @@
         <OutlinePicker heading={t('app.whiteboards.shape')} value={chosen.shape ?? 'RECTANGLE'} onpick={(next) => { isOutlining = false; store.restyle({ shape: next }); }} />
       </Popover>
     {:else if id === 'line.style' && chosen}
-      {@const width = lineLook(chosen).width}
-      {@const style = chosen.stroke_style ?? 'SOLID'}
+      {@const { width, style } = lineLook(chosen)}
+      <!-- A marker has no line style: its width alone (specification-client.md §11.3). -->
+      {@const isMarker = chosen.kind === 'STROKE' && chosen.pen === 'HIGHLIGHTER'}
       <Popover label={t('app.whiteboards.line')} bind:isOpen={isLining} placement={{ side: 'block-start', align: 'start' }}>
-        {#snippet trigger(props)}<IconButton size="sm" disabledReason={waits} icon="pen-line" label={`${t('app.whiteboards.line')}: ${t(`app.whiteboards.line_width_${width.toLowerCase()}`)}, ${t(`app.whiteboards.line_style_${style.toLowerCase()}`)}`} {...props} />{/snippet}
+        {#snippet trigger(props)}<IconButton size="sm" disabledReason={waits} icon="pen-line" label={`${t('app.whiteboards.line')}: ${t(`app.whiteboards.line_width_${width.toLowerCase()}`)}${isMarker ? '' : `, ${t(`app.whiteboards.line_style_${style.toLowerCase()}`)}`}`} {...props} />{/snippet}
         <div class="line-pop" data-board-line>
-          <p class="colours-head">{t('app.whiteboards.line')} <span>{chosen.kind === 'SHAPE' ? t('app.whiteboards.line_of_shape') : t(`app.whiteboards.kind_${chosen.kind.toLowerCase()}`)}</span></p>
+          <p class="colours-head">{t('app.whiteboards.line')} <span>{chosen.kind === 'SHAPE' ? t('app.whiteboards.line_of_shape') : isMarker ? t('app.whiteboards.tool_highlighter') : t(`app.whiteboards.kind_${chosen.kind.toLowerCase()}`)}</span></p>
           {#if chosen.kind === 'SHAPE' || chosen.kind === 'CONNECTOR'}
             {@const field = chosen.kind === 'SHAPE' ? 'stroke_token' : 'color_token'}
             <SwatchGroup label={t('app.whiteboards.line_colour')} value={chosen[field] ?? 'ink'}
@@ -330,12 +331,12 @@
               {#each LINE_WIDTHS as each (each)}<button type="button" class="segment" aria-pressed={each === width} onclick={() => store.restyle({ stroke_width: each })}>{t(`app.whiteboards.line_width_${each.toLowerCase()}`)}</button>{/each}
             </div>
           </div>
-          <div class="line-row">
+          {#if !isMarker}<div class="line-row">
             <span class="line-name" id="board-line-style">{t('app.whiteboards.line_style')}</span>
             <div class="segments" role="group" aria-labelledby="board-line-style">
               {#each LINE_STYLES as each (each)}<button type="button" class="segment" aria-pressed={each === style} onclick={() => store.restyle({ stroke_style: each })}>{t(`app.whiteboards.line_style_${each.toLowerCase()}`)}</button>{/each}
             </div>
-          </div>
+          </div>{/if}
         </div>
       </Popover>
     {:else if (id === 'connector.head.start' || id === 'connector.head.end') && chosen}

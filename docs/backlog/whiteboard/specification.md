@@ -2311,10 +2311,11 @@ New checks:
 
 15. Whoever may write the board rotates a note, a shape, a text or a picture, in steps of 15° with
     Shift held and by *Rotate by 90°*; reading the board back answers each `rotation` as drawn.
-16. Whoever may write the board gives a shape, a connector, a stroke and a frame a line width
-    (thin, medium, thick) and style (solid, dashed, dotted); a shape an outline colour and a fill
-    of a label colour, paper or none; and a connector, a stroke and a frame their one colour;
-    reading the board back answers each as drawn.
+16. Whoever may write the board gives a shape, a connector, a pen's stroke and a frame a line
+    width (thin, medium, thick) and style (solid, dashed, dotted), and a marker's stroke a line
+    width, a marker being drawn solid; a shape an outline colour and a fill of a label colour,
+    paper or none; and a connector, a stroke and a frame their one colour; reading the board back
+    answers each as drawn.
 17. The shape tool offers twenty outlines in two groups, basic and flowchart, drawn as outlines;
     a shape's outline is changed in the bar, and reading the board back answers each.
 18. Whoever may write the board puts a table of up to 20 columns and 100 rows, writes in its cells,

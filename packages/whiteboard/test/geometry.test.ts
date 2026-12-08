@@ -206,6 +206,10 @@ test('the export draws a frame\'s and a stroke\'s width and style, and each kind
   assert.match(svg, /<path d="[^"]+" fill="none" stroke="line" stroke-width="3" stroke-dasharray="12 9"\/>/u, 'a frame\'s width and style are not drawn');
   assert.match(svg, /stroke="ink" stroke-width="1.5" stroke-dasharray="0 4.5" stroke-linecap="round" stroke-linejoin="round"\/>/u, 'a stroke\'s width and style are not drawn');
   assert.match(svg, /stroke="ink" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.4"\/>/u, 'a highlighter is not drawn at its pen\'s width');
+  // A marker has no line style: one stored dotted, by an older client or a file, is drawn solid.
+  assert.equal(lineLook({ ...marker, stroke_style: 'DOTTED' }).style, 'SOLID', 'a marker reads a line style');
+  const dotted = toSvg([{ ...marker, stroke_style: 'DOTTED' }], { title: 't', colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => undefined }, unavailable: '-', margin: 0, widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 } });
+  assert.doesNotMatch(dotted, /stroke-dasharray/u, 'a marker stored dotted is exported dotted');
   assert.doesNotMatch(svg, /stroke-dasharray="8 6"/u, 'a frame is dashed where the screen draws it solid');
   // A thick pen's dashes and dots, scaled to its width: a round cap grows each by half a width at each end.
   const thick: Element = { ...pen, id: 't', stroke_width: 'THICK', stroke_style: 'DASHED' };

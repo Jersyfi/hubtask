@@ -87,7 +87,7 @@ func TestTldrawIsRead(t *testing.T) {
 		pen.Width != 20 || pen.Height != 30 || pen.Colour != shared.LabelTokenGreen || pen.StrokeWidth != domain.StrokeThin {
 		t.Errorf("draw: %+v", pen)
 	}
-	if marker := at["marker"]; marker.Pen != domain.PenHighlighter || marker.Colour != shared.LabelTokenAmber {
+	if marker := at["marker"]; marker.Pen != domain.PenHighlighter || marker.Colour != shared.LabelTokenAmber || marker.StrokeStyle != "" {
 		t.Errorf("highlight: %+v", marker)
 	}
 	if rule := at["rule"]; rule.Kind != domain.KindStroke || rule.Points[1] != (domain.Point{X: 100, Y: 50}) || rule.X != 200 {

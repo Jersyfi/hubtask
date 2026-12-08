@@ -37,3 +37,11 @@ test('a dashed or dotted line keeps a gap at least its width wide at every width
     }
   }
 });
+
+test('a solid line and a marker of any stored style are drawn without dashes', () => {
+  const marker: Element = { id: 'h', kind: 'STROKE', pen: 'HIGHLIGHTER', x: 0, y: 0, width: 10, height: 10, points: [0, 0, 10, 10], stroke_style: 'DOTTED' };
+  assert.equal(dashOf(marker, strokeWidthOf(marker)), undefined, 'a marker stored dotted is drawn dotted');
+  assert.equal(dashOf({ ...marker, stroke_style: 'DASHED' }, 16), undefined, 'a marker stored dashed is drawn dashed');
+  assert.equal(dashOf({ ...marker, pen: 'PEN', stroke_style: 'SOLID' }, 3), undefined);
+  assert.equal(dashOf({ kind: 'CONNECTOR' }, 1.75), undefined);
+});

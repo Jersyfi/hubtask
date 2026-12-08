@@ -6,6 +6,7 @@
   {"id":"c1","kind":"CONNECTOR","x":240,"y":90,"width":60,"height":0,"from":"s1","to":"t1","from_side":"RIGHT","to_side":"LEFT","route":"CURVED","start":"CIRCLE","end":"TRIANGLE"},
   {"id":"w1","kind":"WIDGET","x":0,"y":700,"width":10,"height":10},
   {"id":"c2","kind":"CONNECTOR","x":0,"y":0,"width":10,"height":10,"from":"w1","to":"s1"},
-  {"id":"k1","kind":"STROKE","x":700,"y":300,"width":40,"height":20,"pen":"PEN","points":[0,0,40,20]}
+  {"id":"k1","kind":"STROKE","x":700,"y":300,"width":40,"height":20,"pen":"PEN","points":[0,0,40,20]},
+  {"id":"k2","kind":"STROKE","x":700,"y":400,"width":40,"height":20,"pen":"HIGHLIGHTER","points":[0,0,40,20],"stroke_style":"DOTTED"}
  ],
  "files":[]}

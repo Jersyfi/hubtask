@@ -313,6 +313,10 @@ func (r *reading) nativeElement(raw nativeElement) (domain.Element, bool) {
 		ToSide: domain.Side(raw.ToSide), Pen: domain.Pen(raw.Pen), URL: raw.URL, ColWidths: raw.ColWidths,
 		NoHead: raw.Head != nil && !*raw.Head,
 	}
+	// A marker has no line style: one an older file carries is not read.
+	if e.Kind == domain.KindStroke && e.Pen == domain.PenHighlighter {
+		e.StrokeStyle = ""
+	}
 	var ok bool
 	for _, member := range []struct {
 		value float64

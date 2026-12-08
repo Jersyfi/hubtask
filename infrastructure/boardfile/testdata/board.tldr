@@ -50,7 +50,7 @@
   {"typeName": "shape", "id": "shape:packed", "type": "draw", "parentId": "page:p1", "index": "aC", "x": 0, "y": 900,
    "rotation": 0, "props": {"color": "black", "segments": [{"type": "free", "path": "AAAAAAAA"}]}},
   {"typeName": "shape", "id": "shape:marker", "type": "highlight", "parentId": "page:p1", "index": "aD", "x": 100, "y": 800,
-   "rotation": 0, "props": {"color": "yellow", "size": "l", "segments": [{"type": "free", "points": [{"x": 0, "y": 0, "z": 0.5}, {"x": 50, "y": 0, "z": 0.5}]}]}},
+   "rotation": 0, "props": {"color": "yellow", "size": "l", "dash": "dotted", "segments": [{"type": "free", "points": [{"x": 0, "y": 0, "z": 0.5}, {"x": 50, "y": 0, "z": 0.5}]}]}},
   {"typeName": "shape", "id": "shape:rule", "type": "line", "parentId": "page:p1", "index": "aE", "x": 200, "y": 800,
    "rotation": 0, "props": {"color": "black", "dash": "solid", "size": "m", "spline": "line",
      "points": {"b": {"id": "b", "index": "a2", "x": 100, "y": 50}, "a": {"id": "a", "index": "a1", "x": 0, "y": 0}}}},

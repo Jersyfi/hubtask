@@ -2231,8 +2231,11 @@ export const VOTING: readonly CommandId[] = ['vote.give', 'vote.take'];
 
 * `line.style` opens the line's popover with what `specification.md` §2.3 carries for the kind: a
   shape's outline colour (`stroke_token`), width and style; a connector's colour (its one colour,
-  `color_token`), width and style; a frame's and a stroke's width and style, their colour being
-  the bar's `colour`. A line's dashes are ratios of the width it is drawn at, one function
+  `color_token`), width and style; a frame's and a pen stroke's width and style, and a marker
+  stroke's width alone, their colour being the bar's `colour`. A marker has no line style: it is
+  drawn solid on the screen and in every picture whatever `stroke_style` it carries, a new one
+  stores none, and an import does not read one on a highlighter. Several chosen objects have the
+  `SEVERAL` bar, which holds no `line.style`, so a choice of pens and markers styles neither. A line's dashes are ratios of the width it is drawn at, one function
   (`dashOf`, `packages/whiteboard/src/lines.ts`) for the screen and every picture: dotted is a
   round dot every three widths, dashed a dash of four widths with three between as seen, a
   stroke's round caps counted. So a gap stays open at every width and zoom.

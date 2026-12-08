@@ -616,6 +616,33 @@ test('chromium: a shape, a connector, a stroke and a frame take a line width and
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a marker\'s Line offers its width and no style, a marker stored dotted is drawn solid, and a pen\'s Line still offers both (UC-CNV-01 check 16)', async (t) => {
+  const browser = await sharedChromium(t);
+  const marker = { id: 'm1', kind: 'STROKE', pen: 'HIGHLIGHTER', x: 300, y: 300, width: 200, height: 10, points: [0, 0, 100, 10, 200, 0], color_token: 'amber', stroke_style: 'DOTTED' };
+  const { page, context, failures, canvas } = await open(browser, [...LINES, marker]);
+  t.after(() => context.close());
+  const drawn = canvas.locator('path.stroke.highlighter');
+  assert.equal(await drawn.evaluate((path) => getComputedStyle(path).strokeDasharray), 'none', 'a marker stored dotted is drawn dotted');
+  const bar = page.locator('[data-board-bar]');
+  await clickAt(page, 400, 305);
+  const trigger = bar.getByRole('button', { name: /^Line: / });
+  await trigger.waitFor({ timeout: 5_000 });
+  assert.equal(await bar.getByRole('button', { name: 'Line: Medium', exact: true }).count(), 1, 'the marker\'s Line names a style');
+  await trigger.click();
+  const pop = page.locator('[data-board-line]');
+  await pop.getByRole('group', { name: 'Width' }).waitFor({ timeout: 5_000 });
+  assert.equal(await pop.getByRole('group', { name: 'Style' }).count(), 0, 'the marker\'s Line offers a style');
+  // What the marker stored is kept as it was: nothing is rewritten, it is only drawn solid.
+  const thick = saveWhere(page, (elements) => elements.some((e) => e.id === 'm1' && e.stroke_width === 'THICK' && e.stroke_style === 'DOTTED'));
+  await pop.getByRole('button', { name: 'Thick' }).click();
+  await thick;
+  await page.keyboard.press('Escape');
+  await clickAt(page, 100, 310);
+  await bar.getByRole('button', { name: /^Line: / }).click();
+  await pop.getByRole('group', { name: 'Style' }).waitFor({ timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: the shape tool offers twenty outlines in two groups as pictures, and puts the one picked (UC-CNV-01 check 17)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures, canvas } = await open(browser);

@@ -109,6 +109,10 @@ func TestNativeVersionOneAndTwoAreRead(t *testing.T) {
 	if at["f1"].Slide != 1 || at["k1"].Points[1] != (domain.Point{X: 40, Y: 20}) {
 		t.Fatalf("frame or stroke: %+v %+v", at["f1"], at["k1"])
 	}
+	// A marker has no line style: one an older file carries is not read.
+	if k := at["k2"]; k.Pen != domain.PenHighlighter || k.StrokeStyle != "" {
+		t.Fatalf("a marker keeps a line style: %+v", k)
+	}
 	if _, kept := at["w1"]; kept || at["c2"].From != "" || at["c2"].To != "s1" {
 		t.Fatalf("an unknown kind is left out and frees its connector's end: %+v", at["c2"])
 	}

@@ -651,7 +651,10 @@ func (r *reading) tldrawStroke(s tldrawRecord, out domain.Element, at spot, line
 		out.Pen = domain.PenHighlighter
 	}
 	out.Colour = r.named(tldrawColours, props.Color, false, out.ID).token
-	r.tldrawDash(&out, props.Dash)
+	// A marker has no line style: a dash on a highlight is not read.
+	if out.Pen != domain.PenHighlighter {
+		r.tldrawDash(&out, props.Dash)
+	}
 	if sized {
 		out.StrokeWidth = line
 	}

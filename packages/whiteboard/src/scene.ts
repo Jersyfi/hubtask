@@ -162,13 +162,15 @@ export const MEMBER_DEFAULTS: Readonly<Record<string, Readonly<Record<string, un
 
 /**
  * A line's width and style as drawn: the object's own, else its kind's default (`MEMBER_DEFAULTS`),
- * so the screen, the bar, the export, the thumbnail and the embed read one default per kind.
+ * so the screen, the bar, the export, the thumbnail and the embed read one default per kind. A
+ * marker has no line style: it is solid whatever an older client or a file stored.
  */
-export function lineLook(e: Pick<Element, 'kind' | 'stroke_width' | 'stroke_style'>): { width: StrokeWidth; style: StrokeStyle } {
+export function lineLook(e: Pick<Element, 'kind' | 'pen' | 'stroke_width' | 'stroke_style'>): { width: StrokeWidth; style: StrokeStyle } {
   const defaults = Object.hasOwn(MEMBER_DEFAULTS, e.kind) ? MEMBER_DEFAULTS[e.kind] : undefined;
+  const isMarker = e.kind === 'STROKE' && e.pen === 'HIGHLIGHTER';
   return {
     width: e.stroke_width ?? (defaults?.stroke_width as StrokeWidth | undefined) ?? 'MEDIUM',
-    style: e.stroke_style ?? (defaults?.stroke_style as StrokeStyle | undefined) ?? 'SOLID',
+    style: isMarker ? 'SOLID' : e.stroke_style ?? (defaults?.stroke_style as StrokeStyle | undefined) ?? 'SOLID',
   };
 }
 
