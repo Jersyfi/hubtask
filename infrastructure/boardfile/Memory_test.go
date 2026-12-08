@@ -445,6 +445,7 @@ func jsonShapes(t *testing.T, large int) []shape {
 		xmind("markers", sized(`[{"rootTopic":{"id":"r","title":"r","markers":[`, `{}`, `]}}]`), ""),
 		xmind("notes", sized(`[{"rootTopic":{"id":"r","title":"r","notes":[`, `{}`, `]}}]`), ""),
 		shape{"detected: a JSON whose unknown member comes first", alone(sized(`{"zz":[`, `[{}]`, `],"format":"x"}`)), ""},
+		shape{"detected: a JSON whose unknown member comes first, just past a doubling", alone(pastDoubling(sized(`{"zz":[`, `[{}]`, `],"format":"x"}`))), ""},
 		shape{"Excalidraw: elements of nothing", alone(sized(excalidraw+`"elements":[`, `{}`, `]}`)), ""},
 		shape{"Excalidraw: Elements", alone(sized(excalidraw+`"Elements":[`, `{"type":"rectangle"}`, `]}`)), ""},
 		shape{"Excalidraw: rectangles", alone(sized(excalidraw+`"elements":[`, `{"type":"rectangle"}`, `]}`)), tooMany},
@@ -533,6 +534,12 @@ func jsonShapes(t *testing.T, large int) []shape {
 		})), ""},
 	)
 	return cases
+}
+
+// pastDoubling reads a shape at sizes just past a doubling in place of small and large (just past
+// 2 and 8 MiB), where a buffer grown by doubling is twice what it holds.
+func pastDoubling(content func(int) []byte) func(int) []byte {
+	return func(size int) []byte { return content(size/7*8 + 64<<10) }
 }
 
 // numberedJSON repeats a member with a number of its own, separated by commas, until the document

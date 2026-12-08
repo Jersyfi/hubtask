@@ -307,8 +307,39 @@ func PlainWords(words string) string {
 // line is escaped whole, so what follows a run decides as the line's end does: a list's mark is
 // looked for at the line's start and at its first plain byte.
 func PlainWordsAmong(words string, plain []bool) string {
-	var out strings.Builder
-	out.Grow(len(words) + 8)
+	out := plainOut{counting: true}
+	out.lines(words, plain)
+	out.text.Grow(out.size)
+	out.counting = false
+	out.lines(words, plain)
+	return out.text.String()
+}
+
+// plainOut writes escaped words, or only counts them: the words are measured before their room is
+// allocated, since a buffer grown by doubling holds a long text twice while it is copied.
+type plainOut struct {
+	text     strings.Builder
+	size     int
+	counting bool
+}
+
+func (o *plainOut) writeByte(c byte) {
+	if o.counting {
+		o.size++
+		return
+	}
+	o.text.WriteByte(c)
+}
+
+func (o *plainOut) writeString(words string) {
+	if o.counting {
+		o.size += len(words)
+		return
+	}
+	o.text.WriteString(words)
+}
+
+func (o *plainOut) lines(words string, plain []bool) {
 	for at := 0; ; {
 		end := strings.IndexByte(words[at:], '\n')
 		if end < 0 {
@@ -320,16 +351,16 @@ func PlainWordsAmong(words string, plain []bool) string {
 		if plain != nil {
 			mask = plain[at:end]
 		}
-		plainLine(&out, words[at:end], mask)
+		plainLine(o, words[at:end], mask)
 		if end == len(words) {
-			return out.String()
+			return
 		}
-		out.WriteByte('\n')
+		o.writeByte('\n')
 		at = end + 1
 	}
 }
 
-func plainLine(out *strings.Builder, line string, plain []bool) {
+func plainLine(out *plainOut, line string, plain []bool) {
 	isPlain := func(j int) bool { return plain == nil || plain[j] }
 	list := listMark(line)
 	if list < 0 || !isPlain(list) {
@@ -344,14 +375,14 @@ func plainLine(out *strings.Builder, line string, plain []bool) {
 		c := line[j]
 		switch {
 		case !isPlain(j):
-			out.WriteByte(c)
+			out.writeByte(c)
 		case j == list, strings.IndexByte(plainMarks, c) >= 0:
-			out.WriteByte('\\')
-			out.WriteByte(c)
+			out.writeByte('\\')
+			out.writeByte(c)
 		case c == '\\' && (j+1 == len(line) || strings.IndexByte(escapable, line[j+1]) >= 0):
-			out.WriteString(`\\`)
+			out.writeString(`\\`)
 		default:
-			out.WriteByte(c)
+			out.writeByte(c)
 		}
 	}
 }

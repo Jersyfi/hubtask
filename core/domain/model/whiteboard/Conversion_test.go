@@ -168,6 +168,16 @@ func TestPlainWordsReadBackAsWritten(t *testing.T) {
 	}
 }
 
+// Escaped words are written into room of their exact length, allocated once, so that a long text
+// is not held twice while a buffer grown by doubling is copied.
+func TestPlainWordsAllocateTheirTextOnce(t *testing.T) {
+	for _, words := range []string{strings.Repeat("[{}],", 1<<16), strings.Repeat("- a\\\n", 1<<14), "*"} {
+		if allocs := testing.AllocsPerRun(5, func() { _ = whiteboard.PlainWords(words) }); allocs != 1 {
+			t.Errorf("%d bytes allocated %v times", len(words), allocs)
+		}
+	}
+}
+
 // A cut that would leave an escape's backslash alone at the end drops it, so the shortened words
 // escape nothing that follows them.
 func TestAShortenedTextKeepsNoHalfEscape(t *testing.T) {
