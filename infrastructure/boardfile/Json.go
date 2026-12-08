@@ -67,9 +67,9 @@ func (j *jsonStream) tick() error {
 }
 
 // scalar decodes a string, a number or a boolean into its place; null leaves it as it is. A value
-// is read as a token, not by Decode: Decode takes a pooled decoder for each value, which the race
-// detector drops at random, so that each value would allocate one anew (security.md §7). An int,
-// read once a document, keeps Decode, which refuses a fraction.
+// is read as a token, not by Decode, which takes a pooled decoder at each call (known-traps.md, "A
+// memory test green without -race"). An int, read once a document, keeps Decode, which refuses a
+// fraction.
 func (j *jsonStream) scalar(into any) error {
 	if err := j.tick(); err != nil {
 		return err
@@ -184,9 +184,9 @@ func (j *jsonStream) list(each func() error) (bool, error) {
 }
 
 // scan reads a value without decoding it, refusing nesting past MaxNesting. A number, a boolean,
-// null or an empty list or object is read as tokens, which take no decoder; anything else by
-// Decode, which reads it without materialising a member but takes a pooled decoder for each value,
-// which the race detector drops at random (security.md §7).
+// null or an empty list or object is read as tokens; anything else by Decode, which materialises
+// no member but takes a pooled decoder at each call (known-traps.md, "A memory test green without
+// -race"). No call reads a number without a value: a token boxes one other than 0.
 func (j *jsonStream) scan() (scanned, error) {
 	if err := j.tick(); err != nil {
 		return scanned{}, err
