@@ -25,6 +25,7 @@ import { join, dirname } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 
 import { sharedChromium } from './browser.mjs';
+import { choose, chosenValue, offeredOptions } from './choose.mjs';
 import { serve } from './serve.mjs';
 import { ACCOUNT, HUB, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
 
@@ -180,7 +181,7 @@ async function openPane(page) {
 
 /** Chooses the options as a person does and presses the pane's primary act; answers the saved file's name and bytes. */
 async function save(page, pane, { what, format, scale, background } = {}) {
-  if (what) await pane.getByLabel('What').selectOption({ label: what });
+  if (what) await choose(pane.getByLabel('What'), { label: what });
   if (format) await pane.getByRole('radio', { name: format }).check();
   if (scale) await pane.getByRole('radio', { name: scale, exact: true }).click();
   if (background) await pane.getByRole('radio', { name: background, exact: true }).click();
@@ -390,7 +391,7 @@ test('chromium: a picture made before the names of the people on its cards are r
   });
   await page.getByRole('application').locator('g.card[data-id="ce"]').getByText('TAMA-9').waitFor({ timeout: 10_000 });
   const pane = await openPane(page);
-  await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+  await choose(pane.getByLabel('What'), { label: 'The whole whiteboard' });
   await pane.getByRole('radio', { name: 'SVG' }).check();
   const downloading = page.waitForEvent('download', { timeout: 20_000 });
   await exportButton(pane).click();
@@ -425,7 +426,7 @@ for (const when of ['before the export', 'while the export waits for the names']
     });
     await page.getByRole('application').locator('g.card[data-id="ce"]').getByText('TAMA-10').waitFor({ timeout: 10_000 });
     const pane = await openPane(page);
-    await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+    await choose(pane.getByLabel('What'), { label: 'The whole whiteboard' });
     await pane.getByRole('radio', { name: 'SVG' }).check();
     const offline = async () => {
       await context.setOffline(true);
@@ -459,7 +460,7 @@ test('chromium: a picture whose bytes cannot be read is named in the open pane, 
   assert.ok(await pane.getByText('verloren.png. Its place and name stand where it was. The storage did not release them, or the connection failed.').isVisible(), 'the pane keeps it in view');
   assert.equal(await page.getByText('1 picture could not be included:').count(), 1, 'no toast over the pane that says it already');
   // The scene's fullest state: the note, every frame as a PDF and its hint, at 1440 × 900.
-  await pane.getByLabel('What').selectOption({ label: 'Every frame · 2' });
+  await choose(pane.getByLabel('What'), { label: 'Every frame · 2' });
   await pane.getByRole('radio', { name: 'PDF' }).check();
   await pane.getByText('Each frame becomes a page of the PDF, in the order of the Frames pane.').waitFor();
   const scrolled = await pane.evaluate((aside) => [...aside.querySelectorAll('*')].filter((e) => /auto|scroll/u.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1).map((e) => [e.scrollHeight, e.clientHeight]));
@@ -472,7 +473,7 @@ test('chromium: a PDF of every frame has one page per frame, in the frames\' ord
   const browser = await sharedChromium(t);
   const { page, failures } = await open(browser);
   const pane = await openPane(page);
-  await pane.getByLabel('What').selectOption({ label: 'Every frame · 2' });
+  await choose(pane.getByLabel('What'), { label: 'Every frame · 2' });
   await pane.getByRole('radio', { name: 'PDF' }).check();
   await pane.getByText('Each frame becomes a page of the PDF, in the order of the Frames pane.').waitFor();
   const pdf = await save(page, pane, { scale: '1×' });
@@ -495,7 +496,7 @@ test('chromium: the part, the scale and the background change what is saved, and
   const { page, failures, canvas } = await open(browser);
   let pane = await openPane(page);
   const what = pane.getByLabel('What');
-  assert.deepEqual(await what.locator('option').evaluateAll((options) => options.map((o) => [o.textContent.trim(), o.disabled])), [
+  assert.deepEqual((await offeredOptions(what)).map((option) => [option.label, option.isDisabled]), [
     ['The whole whiteboard', false], ['The chosen frame — No frame is chosen.', true], ['The chosen objects — Nothing is chosen.', true], ['Every frame · 2', false],
   ], 'what can be exported now, and why not');
   // The format's mark is a round dot, as wide as it is high.
@@ -523,7 +524,7 @@ test('chromium: the part, the scale and the background change what is saved, and
   });
   await page.mouse.click(at.x, at.y);
   pane = await openPane(page);
-  assert.equal(await pane.getByLabel('What').inputValue(), 'frame', 'a chosen frame is what the pane offers first');
+  assert.equal(await chosenValue(pane.getByLabel('What')), 'frame', 'a chosen frame is what the pane offers first');
   const frame = await save(page, pane, { format: 'SVG' });
   const board = carried(frame.bytes.toString('utf8'));
   assert.deepEqual(board.elements.map((e) => e.id).sort(), ['fb', 'nb'], 'the frame and what it holds');
@@ -620,7 +621,7 @@ test('chromium: a note just put is in the notes as values: the drawing is saved 
   const browser = await sharedChromium(t);
   const { page, failures, asked, canvas } = await open(browser);
   const pane = await openPane(page);
-  await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+  await choose(pane.getByLabel('What'), { label: 'The whole whiteboard' });
   await pane.getByRole('radio', { name: 'Notes as CSV' }).check();
   await canvas.focus();
   const inside = await screenOf(page, 60, 200);
@@ -640,7 +641,7 @@ test('chromium: copy as picture puts the board as a PNG on the clipboard and cha
   const { page, context, failures } = await open(browser);
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: served.origin });
   const pane = await openPane(page);
-  await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+  await choose(pane.getByLabel('What'), { label: 'The whole whiteboard' });
   await pane.getByRole('radio', { name: '1×', exact: true }).click();
   await save(page, pane, { format: 'SVG' });
   await pane.getByRole('button', { name: 'Copy as picture' }).click();
@@ -687,7 +688,7 @@ test('chromium: copy as picture says that another person\'s covered note shows w
     const opened = await open(browser, { elements: [...ELEMENTS, covered(by)] });
     await opened.context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: served.origin });
     const pane = await openPane(opened.page);
-    await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+    await choose(pane.getByLabel('What'), { label: 'The whole whiteboard' });
     await pane.getByRole('button', { name: 'Copy as picture' }).click();
     return opened;
   };
@@ -752,7 +753,7 @@ test('chromium: the pane keeps its choices while the board\'s choice changes, an
 
   const downloads = [];
   page.on('download', (download) => downloads.push(download));
-  await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+  await choose(pane.getByLabel('What'), { label: 'The whole whiteboard' });
   const button = exportButton(pane);
   const before = asked.length;
   await button.click();
@@ -777,7 +778,7 @@ test('chromium: an export goes on while its pane is closed; opened again, the pa
   const gone = { ...PICTURE, id: 'p2', x: 300, media_id: LOST };
   const { page, failures, release } = await open(browser, { elements: [...ELEMENTS, gone], held: [RED], lost: [LOST] });
   let pane = await openPane(page);
-  await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+  await choose(pane.getByLabel('What'), { label: 'The whole whiteboard' });
   await pane.getByRole('radio', { name: 'SVG' }).check();
   await exportButton(pane).click();
   await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') !== null);
@@ -800,7 +801,7 @@ test('chromium: where the clipboard refuses, the toast saves a PNG as the pane\'
   const browser = await sharedChromium(t);
   const { page, failures, release } = await open(browser, { held: [RED] });
   const pane = await openPane(page);
-  await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+  await choose(pane.getByLabel('What'), { label: 'The whole whiteboard' });
   await page.evaluate(() => Object.defineProperty(navigator.clipboard, 'write', { value: () => Promise.reject(new DOMException('refused', 'NotAllowedError')) }));
   await pane.getByRole('button', { name: 'Copy as picture' }).click();
   const toast = page.locator('.toast').filter({ hasText: 'The picture could not be copied to the clipboard.' });
@@ -822,7 +823,7 @@ test('chromium: where the save before the notes as values is refused, nothing is
   const { page, failures, asked, canvas, refuseSaves } = await open(browser);
   refuseSaves();
   const pane = await openPane(page);
-  await pane.getByLabel('What').selectOption({ label: 'The whole whiteboard' });
+  await choose(pane.getByLabel('What'), { label: 'The whole whiteboard' });
   await pane.getByRole('radio', { name: 'Notes as CSV' }).check();
   const downloads = [];
   page.on('download', (download) => downloads.push(download));

@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
+import { choose } from './choose.mjs';
 import { serve } from './serve.mjs';
 import { ACCOUNT, COLLECTION, HUB, MANIFEST, WORKSPACE, signedIn, stub } from './fixture.mjs';
 
@@ -313,7 +314,7 @@ test('chromium: Create outside a hub asks which hub where several let the reader
   const hub = sheet.getByRole('combobox', { name: 'Hub' });
   await hub.waitFor({ timeout: 20_000 });
   assert.equal(await sheet.getByText(/^In the hub /u).count(), 0, 'one hub is named where the reader chooses among several');
-  await hub.selectOption({ label: 'Garden' });
+  await choose(hub, { label: 'Garden' });
   await sheet.getByRole('button', { name: 'Leave empty' }).last().click();
   await page.waitForURL((url) => url.pathname === `/whiteboards/${MADE}`, { timeout: 5_000 });
   assert.equal(made.length, 1);

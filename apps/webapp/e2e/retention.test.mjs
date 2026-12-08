@@ -181,7 +181,7 @@ test('chromium: the rules and the form name each class of data in words', async 
     assert.ok(options.includes('AI suggestions'), options.join(' | '));
     // A class the installation names but has no act for: the form says why a rule would be refused.
     const form = page.getByRole('dialog', { name: 'Write a rule' });
-    await form.getByLabel('What it applies to').selectOption({ label: 'The audit trail' });
+    await choose(form.getByLabel('What it applies to'), { label: 'The audit trail' });
     await form.getByText('This installation names that class of data but cannot act on it, so a rule for it would be refused.', { exact: true }).waitFor();
     for (const key of ['AI_SUGGESTION', 'COMPLETED_ITEM']) assert.ok(!text.includes(key), `${key} is on the screen`);
     assert.deepEqual(failures, []);

@@ -21,6 +21,7 @@ import { readFile } from 'node:fs/promises';
 import { Board, Doc, Facilitation } from '@hubtask/whiteboard';
 
 import { sharedChromium } from './browser.mjs';
+import { choose } from './choose.mjs';
 
 import { serve } from './serve.mjs';
 import { ACCOUNT, HUB, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
@@ -1018,7 +1019,7 @@ test('chromium: the timer plays three tones when its time is up, unless this dev
   const pane = page.locator('[data-board-part=session]');
   const sound = pane.getByRole('switch', { name: 'Sound when the time is up' });
   assert.equal(await sound.isChecked(), true, 'the sound is off by default');
-  await pane.getByRole('combobox', { name: 'Minutes' }).selectOption('1');
+  await choose(pane.getByRole('combobox', { name: 'Minutes' }), '1');
   await pane.getByRole('button', { name: 'Start the timer' }).click();
   await sessionBar(page).getByRole('timer').waitFor();
   // Put ahead at the start, so a hidden tab rings on time (D-23).
@@ -1047,7 +1048,7 @@ test('chromium: a reader, who has no pane, mutes the timer\'s tones in the sessi
   await reader.getByRole('application').click({ position: { x: 700, y: 600 } });
   await moderator.locator('[data-board-sheet=session]').click();
   const pane = moderator.locator('[data-board-part=session]');
-  await pane.getByRole('combobox', { name: 'Minutes' }).selectOption('1');
+  await choose(pane.getByRole('combobox', { name: 'Minutes' }), '1');
   const ring = async () => {
     await pane.getByRole('button', { name: 'Start the timer' }).click();
     await sessionBar(reader).getByRole('timer').waitFor({ timeout: 10_000 });
