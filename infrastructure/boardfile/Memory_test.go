@@ -500,6 +500,8 @@ func jsonShapes(t *testing.T, large int) []shape {
 		// whole text of prefixes.
 		shape{"tldraw: notes of ordered lists of the most empty items kept", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":`+
 			`{"type":"orderedList","attrs":{"start":999999999},"content":[`+strings.Repeat(`{},`, richMost/childCost-1)+`{}]}}}`, `]}`)), ""},
+		shape{"tldraw: notes of ordered lists of the most empty items kept, just past a doubling", alone(pastDoubling(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":`+
+			`{"type":"orderedList","attrs":{"start":999999999},"content":[`+strings.Repeat(`{},`, richMost/childCost-1)+`{}]}}}`, `]}`))), ""},
 		shape{"tldraw: notes of bullet lists of empty items", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":`+
 			`{"type":"bulletList","content":[`+strings.Repeat(`{},`, 16_100)+`{}]}}}`, `]}`)), ""},
 		shape{"tldraw: notes of empty rich text", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":{}}}`, `]}`)), tooMany},

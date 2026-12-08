@@ -4,6 +4,7 @@
 package boardfile
 
 import (
+	"bytes"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -71,7 +72,14 @@ func readRichText(j *jsonStream) (richText, error) {
 	}
 	// A shape is held until the file is read, so it holds no more words than a board keeps. A text
 	// cut at richMost holds more characters than that, so a character cut there is left out too.
-	words, shortened := domain.ShortenText(strings.TrimSpace(string(r.text)))
+	// Only the characters ShortenText reads are copied: one past what a board keeps.
+	text := bytes.TrimSpace(r.text)
+	head, count := 0, 0
+	for ; head < len(text) && count <= domain.MaxTextLength; count++ {
+		_, size := utf8.DecodeRune(text[head:])
+		head += size
+	}
+	words, shortened := domain.ShortenText(string(text[:head]))
 	if shortened {
 		words = strings.Clone(words)
 	}
