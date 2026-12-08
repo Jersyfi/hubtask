@@ -146,6 +146,11 @@ async function write(page, words) {
   await page.waitForFunction(() => !!document.activeElement?.closest('.editor'), null, { timeout: 5_000 });
   await page.keyboard.type(words);
 }
+/** How far the page itself scrolls, down and sideways. */
+const overflow = (page) => page.evaluate(() => {
+  const { scrollHeight, clientHeight, scrollWidth, clientWidth } = document.scrollingElement;
+  return { high: scrollHeight - clientHeight, wide: scrollWidth - clientWidth };
+});
 const toolOf = (page, tool) => page.locator(`[data-tool=${tool}]`);
 const pressed = async (page, tool) => (await toolOf(page, tool).getAttribute('aria-pressed')) === 'true';
 
@@ -1041,6 +1046,7 @@ test('chromium 820 px: on a tablet the board reaches the window\'s foot, the cor
   // No bottom bar on a tablet, so the board reaches the window's foot.
   const stage = await box(page.locator('.stage'));
   assert.ok(Math.abs(stage.y + stage.height - 1180) <= 1, `the board ends ${1180 - (stage.y + stage.height)} px above the window's foot`);
+  assert.deepEqual(await overflow(page), { high: 0, wide: 0 }, 'the board\'s page scrolls');
   await insert.click();
   await page.getByRole('menuitem', { name: 'Picture or file' }).waitFor({ timeout: 5_000 });
   assert.deepEqual(failures, []);
@@ -1053,6 +1059,8 @@ test('chromium 390 px: on a phone the board reaches the window\'s foot, no botto
   await page.getByRole('application').locator('g.object').first().waitFor({ timeout: 20_000 });
   const stage = await box(page.locator('.stage'));
   assert.ok(Math.abs(stage.y + stage.height - 844) <= 1, `the board ends ${844 - (stage.y + stage.height)} px above the window's foot`);
+  // The page itself does not scroll: the app bar, its hairline included, and the board fill the window.
+  assert.deepEqual(await overflow(page), { high: 0, wide: 0 }, 'the board\'s page scrolls');
   assert.deepEqual(failures, []);
 });
 
