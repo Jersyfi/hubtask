@@ -52,11 +52,20 @@ presented."
 
 - F1. Workbench, `?story=wave-1-overlays-tooltip--drawn`: "when I click on the icon I get borders
   around it that do not match the design system. Have a look at how this should be handled."
+  **Done**: the Tooltip listened for a drawn mark's focus, which makes an SVG element focusable in
+  Chromium, so a press focused the mark and drew the browser's outline; it now listens for focus
+  only on a control that takes it (HTML, or a mark with a `tabindex`), so a press leaves the focus
+  on the board and no outline shows.
 - F2. "The scrollbars were adjusted in this session. In light mode it looks ok, in dark mode it
   does not. Look at what was changed, why, whether the changes are correct or something needs
-  to be adjusted."
+  to be adjusted." **Done**: the scrollbar came from main (#1918) and is right in both themes; this
+  branch added `scrollbar-width: thin` to the Dock, which dropped the product's bar there, and no
+  theme set `color-scheme`, so the browser's own bars and controls were drawn for a light page in
+  dark. Each theme block now sets `color-scheme`, and the Dock takes the product's bar.
 - F3. Whiteboard, *Moderate*: "you can scroll down and at the top the shadow appears, but since
-  the title 'Moderate' stays, the shadow should be under the static title element."
+  the title 'Moderate' stays, the shadow should be under the static title element." **Done**:
+  `CanvasPane` had no frame of its own round its body, so the shades covered the whole pane; the
+  body now sits in a frame, and every board pane shades between its head and its foot.
 - F4. Pen (the owner says "line") and marker: "sometimes the line is not drawn when using the
   mouse. Touch not tested."
 - F5. Pen: "when changing the line type to, for example, dotted, there is no space between."
