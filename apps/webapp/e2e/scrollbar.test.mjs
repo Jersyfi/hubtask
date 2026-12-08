@@ -7,11 +7,13 @@
 // `layout.nav.scrollbar`, round, inset from both edges, on a track that shows the surface behind
 // it; faint at rest, `border.default` while its surface is hovered, holds focus or scrolls - the
 // page's only while it scrolls - and wider under the pointer. The page and a menu keep their bar's
-// room before they scroll. The page tells the browser its colour scheme. A system that overlays its scrollbars keeps its own (the probe, asked
+// room before they scroll. A dock narrower than its tools, in the workbench, scrolls them on the
+// same bar. The page tells the browser its colour scheme. A system that overlays its scrollbars keeps its own (the probe, asked
 // again on a resize or focus), and so do forced colours. Chromium only.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 
@@ -21,6 +23,7 @@ import { serve } from './serve.mjs';
 import { PAGE, distance, measureBar, tokenColour } from './scrollbarmeasure.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const WORKBENCH = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'packages', 'design-system', 'dist', 'workbench');
 const served = await serve(DIST);
 test.after(() => served.close());
 
@@ -74,6 +77,34 @@ async function whileScrolling(page, target, measure) {
     return await measure();
   } finally {
     await page.evaluate(() => { window.hbtScrolling = false; });
+  }
+}
+
+/**
+ * The colour of a horizontal bar's thumb in the middle of its length: along the gutter's middle
+ * row, the run of pixels that differ from the gutter's bottom row, which is air.
+ */
+async function thumbAcross(browser, page, gutter) {
+  const png = await page.screenshot({ clip: { x: gutter.x, y: gutter.y, width: gutter.w, height: gutter.gutter } });
+  const reader = await browser.newPage();
+  try {
+    return await reader.evaluate(async (data) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [image.width, image.height];
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0);
+      const px = (x, y) => [...context.getImageData(x, y, 1, 1).data.slice(0, 3)];
+      const far = (a, b) => Math.max(...a.map((value, i) => Math.abs(value - b[i])));
+      const middle = Math.floor(image.height / 2);
+      const run = [];
+      for (let x = 0; x < image.width; x += 1) if (far(px(x, middle), px(x, image.height - 1)) > 6) run.push(x);
+      return run.length === 0 ? null : px(run[Math.floor(run.length / 2)], middle);
+    }, png.toString('base64'));
+  } finally {
+    await reader.close();
   }
 }
 
@@ -169,6 +200,33 @@ for (const scheme of ['light', 'dark']) {
     assert.deepEqual(failures, []);
   });
 }
+
+test('chromium: 1280 × 800, scrollbars, dark — a dock narrower than its tools scrolls them on the product\'s bar, border.default while hovered', async (t) => {
+  assert.ok(existsSync(join(WORKBENCH, 'index.html')), 'no built workbench: run `make workbench-build` first');
+  const workbench = await serve(WORKBENCH, { headers: { 'content-security-policy': "style-src 'self'" } });
+  t.after(() => workbench.close());
+  const browser = await sharedChromium(t, { hasScrollbars: true });
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  await page.goto(`${workbench.origin}/?story=wave-7-work-surface-dock--groups&theme=dark`);
+  const tools = page.getByRole('toolbar', { name: 'Tools', exact: true });
+  await tools.waitFor();
+  // The board places the dock in what room the window leaves; here the bar is given less than its tools.
+  await tools.evaluate((node) => { node.closest('[data-dock]').style.maxInlineSize = '240px'; });
+  await page.mouse.move(0, 0);
+  const box = await tools.evaluate((node) => {
+    const style = getComputedStyle(node);
+    const rect = node.getBoundingClientRect();
+    const gutter = node.offsetHeight - node.clientHeight - Number.parseFloat(style.borderTopWidth) - Number.parseFloat(style.borderBottomWidth);
+    return { overflows: node.scrollWidth > node.clientWidth, width: style.scrollbarWidth, gutter, x: rect.left, y: rect.bottom - Number.parseFloat(style.borderBottomWidth) - gutter, w: node.clientWidth };
+  });
+  assert.equal(box.overflows, true, 'the dock does not scroll: this walk does not reach its case');
+  assert.equal(box.width, 'auto', `the dock sets scrollbar-width: ${box.width}, so Chromium drops the product's bar there`);
+  assert.equal(box.gutter, await hitZone(page), `the dock's bar takes ${box.gutter} px, not the hit zone`);
+  await tools.hover();
+  const strong = await tokenColour(page, tools, '--border-default');
+  const thumb = await thumbAcross(browser, page, box);
+  assert.ok(thumb && distance(thumb, strong) <= 2, `hovered, the dock's thumb is ${thumb}, not border.default ${strong}`);
+});
 
 test('chromium: scrollbars — the page and a menu keep their bar\'s room before they scroll, so nothing shifts once they do', async (t) => {
   const widths = {};

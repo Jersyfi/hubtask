@@ -115,7 +115,6 @@
     gap: var(--sp-025);
     min-inline-size: 0;
     overflow-x: auto;
-    scrollbar-width: thin;
     padding: var(--sp-050);
     margin: calc(-1 * var(--sp-050));
   }
