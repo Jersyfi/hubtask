@@ -131,7 +131,10 @@ test('a grip sizes a stroke as a box and scales its points with it (scene select
 test('a placing tool puts its object, or asks a web link\'s address, at the press and keeps the focus; a reader\'s press is select\'s', () => {
   const step = pointerDown(IDLE, pointer({ x: 500, y: 500 }), world('STICKY'));
   assert.deepEqual(step.effects.slice(1), [{ kind: 'keep-focus' }, { kind: 'command', id: 'object.put', args: { kind: 'STICKY', at: { x: 500, y: 500 } } }, { kind: 'command', id: 'tool.used', args: {} }]);
-  assert.deepEqual(pointerDown(IDLE, pointer({ x: 500, y: 500 }), world('LINK')).effects.slice(1, 3), [{ kind: 'keep-focus' }, { kind: 'command', id: 'link.ask', args: { at: { x: 500, y: 500 } } }]);
+  assert.deepEqual(pointerDown(IDLE, pointer({ x: 500, y: 500 }), world('LINK')).effects, [
+    { kind: 'capture', pointer: 1, isTried: true }, { kind: 'keep-focus' },
+    { kind: 'command', id: 'link.ask', args: { at: { x: 500, y: 500 } } }, { kind: 'command', id: 'tool.used', args: {} },
+  ]);
   assert.deepEqual(ids(pointerDown(IDLE, pointer({ x: 500, y: 500 }), world('STICKY', { isWritable: false })).effects), ['capture']);
   assert.equal(pointerDown(IDLE, pointer({ x: 500, y: 500 }), world('STICKY', { isWritable: false })).state.gesture?.kind, 'box');
 });
