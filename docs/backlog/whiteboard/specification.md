@@ -1966,7 +1966,8 @@ them, the directory's headers counted at both places that reader may read them (
 end implies, and from the archive's start) and the larger taken; an end claiming more entries than
 the bound is refused, since the reader reserves room for its claim. Every reader is held to a
 peak heap of at most four times the bytes it reads and 128 MiB, and an allocation in all of at most
-eight times and 256 MiB (`TestEveryReaderStaysWithinItsMemory`, `TestValuesStayWithinTheirMemory`):
+eight times and 256 MiB, ten for a JSON reader in the race build (below)
+(`TestEveryReaderStaysWithinItsMemory`, `TestValuesStayWithinTheirMemory`):
 at the largest upload, 64 MiB, at most 384 MiB at once, §6.5's figure. The scene left after an
 infected or unreadable picture is taken out (§6.6 step 8) needs no second judgement: only IMAGE
 and FILE objects go, a connector's end at one is freed, and `CheckScene` relates objects only by a
@@ -2020,8 +2021,8 @@ measurement varies by. `TestEveryReaderStaysWithinItsMemory` and `TestValuesStay
 read their shapes at 1.75 and 7 MiB in the same way, so that a reader two bytes a byte past a multiple
 fails. Each shape is measured in a test process of its own, with the collector running each time
 the heap grows by a tenth, so that what is held is what the reader keeps. In the race build, which
-`gate-unit` runs, a reader that uses `encoding/json` or `encoding/xml` is allowed 4 bytes a byte
-more at once and in all: what those decoders alone take more there, measured. At
+`gate-unit` runs, a JSON reader is allowed 2 bytes a byte more in all and nothing more at once:
+what its tokens take more there, measured. At
 64 MiB the largest peaks measured are an OPML outline's `text` of HTML (270 MiB at once, 334 MiB in
 all), an SVG element's name (256 and 320 MiB) and an SVG carrying a board's text of 64 MiB of
 base64 (288 and 320 MiB), refused `convert_too_large` only after the decoder has built the text

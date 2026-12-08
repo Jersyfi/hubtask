@@ -184,12 +184,11 @@ const sceneHeap = 128 << 20
 // perByte is what a reader may hold at once and allocate in all per byte it reads.
 type perByte struct{ held, total uint64 }
 
-// byRule is the rule's multiple. decoding is the bound of a reader that uses encoding/json or
-// encoding/xml: the rule's multiple and, in the race build, what those decoders alone take more
-// there (MemoryRace_test.go), so that the race build judges the readers by the same rule.
+// byRule is the rule's multiple. tokens is the bound of a JSON reader: the rule's multiple and, in
+// the race build, what its tokens allocate more there (MemoryRace_test.go).
 var (
-	byRule   = perByte{held: 4, total: 8}
-	decoding = perByte{held: byRule.held + raceHeld, total: byRule.total + raceAllocated}
+	byRule = perByte{held: 4, total: 8}
+	tokens = perByte{held: byRule.held, total: byRule.total + raceTokens}
 )
 
 // measure converts and answers what the conversion allocated in all, the most heap it held at
@@ -322,14 +321,14 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 				return
 			}
 			first, yields := tc.content(small)
-			total, peak, read := holdsItsMemory(t, source(first), yields, tc.code, decoding)
+			total, peak, read := holdsItsMemory(t, source(first), yields, tc.code, tokens)
 			second, yields := tc.content(max(large, len(first)+large-small))
 			if bytes.Equal(first, second) {
 				return
 			}
-			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(second), yields, tc.code, decoding)
-			heldGrownBy(t, source(first), source(second), peak, peakAfter, readAfter-read, decoding.held)
-			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, decoding.total)
+			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(second), yields, tc.code, tokens)
+			heldGrownBy(t, source(first), source(second), peak, peakAfter, readAfter-read, tokens.held)
+			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, tokens.total)
 		})
 	}
 }
@@ -580,17 +579,17 @@ func TestEveryXMLReaderStaysWithinItsMemory(t *testing.T) {
 				return
 			}
 			if most, past, grows := mostLetThrough(x.content); grows {
-				holdsItsMemory(t, source(x.content(most)), 0, x.code, decoding)
+				holdsItsMemory(t, source(x.content(most)), 0, x.code, byRule)
 				total, got := allocated(source(x.content(past)))
 				if got == nil || got.DetailCode != "whiteboards.convert_too_many_parts" || total > 1<<20 {
 					t.Errorf("at %d KiB answered %v after allocating %d KiB; want a refusal before it is read", past>>10, got, total>>10)
 				}
 				return
 			}
-			total, peak, read := holdsItsMemory(t, source(x.content(small)), 0, x.code, decoding)
-			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(x.content(large)), 0, x.code, decoding)
-			heldGrownBy(t, source(x.content(small)), source(x.content(large)), peak, peakAfter, readAfter-read, decoding.held)
-			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, decoding.total)
+			total, peak, read := holdsItsMemory(t, source(x.content(small)), 0, x.code, byRule)
+			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(x.content(large)), 0, x.code, byRule)
+			heldGrownBy(t, source(x.content(small)), source(x.content(large)), peak, peakAfter, readAfter-read, byRule.held)
+			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, byRule.total)
 		})
 	}
 }
@@ -620,10 +619,10 @@ func TestAFullBoardsSvgStaysWithinItsMemory(t *testing.T) {
 	if withinParts(drawing(middle), false) == nil {
 		t.Fatal("the drawing passes the XML bounds; the case needs one past them")
 	}
-	total, peak, read := holdsItsMemory(t, source(drawing(middle)), len(board), "", decoding)
-	totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(drawing(most)), len(board), "", decoding)
-	heldGrownBy(t, source(drawing(middle)), source(drawing(most)), peak, peakAfter, readAfter-read, decoding.held)
-	grownBy(t, "allocated in all", total, totalAfter, readAfter-read, decoding.total)
+	total, peak, read := holdsItsMemory(t, source(drawing(middle)), len(board), "", byRule)
+	totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(drawing(most)), len(board), "", byRule)
+	heldGrownBy(t, source(drawing(middle)), source(drawing(most)), peak, peakAfter, readAfter-read, byRule.held)
+	grownBy(t, "allocated in all", total, totalAfter, readAfter-read, byRule.total)
 }
 
 // largestLetThrough is past the size at which every shape whose parts grow passes the bounds
@@ -833,7 +832,7 @@ func holdsItsMemory(t *testing.T, s repository.ConvertSource, yields int, code s
 		t.Errorf("converted, want %s", code)
 	}
 	read = uint64(len(s.Content) + yields)
-	t.Logf("%d KiB read: peak %d MiB, %d MiB in all", read>>10, peak>>20, total>>20)
+	t.Logf("%d KiB read: peak %d KiB, %d KiB in all", read>>10, peak>>10, total>>10)
 	if limit := bound.held*read + sceneHeap; peak > limit {
 		t.Errorf("held %d MiB at once for %d KiB read; the bound is %d MiB", peak>>20, read>>10, limit>>20)
 	}

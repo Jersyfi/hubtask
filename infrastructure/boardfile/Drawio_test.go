@@ -156,7 +156,7 @@ func TestACompressedDrawioIsBoundedByWhatItInflatesTo(t *testing.T) {
 			if got == nil || got.DetailCode != "whiteboards.convert_too_large" || got.Params["maximum"] != fmt.Sprint(tc.maximum) {
 				t.Fatalf("answered %v", got)
 			}
-			if limit := decoding.total*uint64(len(tc.content)+tc.maximum) + 2*sceneHeap; total > limit {
+			if limit := byRule.total*uint64(len(tc.content)+tc.maximum) + 2*sceneHeap; total > limit {
 				t.Fatalf("allocated %d MiB; the bound is %d MiB", total>>20, limit>>20)
 			}
 			t.Logf("refused after allocating %d MiB", total>>20)
@@ -187,7 +187,7 @@ func TestDrawiosDiagramsShareTheXMLBounds(t *testing.T) {
 			if got == nil || got.DetailCode != "whiteboards.convert_too_many_parts" || got.Params["maximum"] != fmt.Sprint(tc.maximum) {
 				t.Fatalf("%d diagrams answered %v", diagrams, got)
 			}
-			if limit := decoding.total*uint64(len(content)+2*len(model)) + 2*sceneHeap; total > limit {
+			if limit := byRule.total*uint64(len(content)+2*len(model)) + 2*sceneHeap; total > limit {
 				t.Fatalf("allocated %d MiB; the bound is %d MiB", total>>20, limit>>20)
 			}
 			t.Logf("%d diagrams of %d KiB refused after allocating %d MiB", diagrams, len(model)>>10, total>>20)
@@ -264,7 +264,7 @@ func TestACompressedDrawioStaysWithinItsMemory(t *testing.T) {
 			}
 			model.WriteString(tail)
 			content := []byte(`<mxfile><diagram>` + compressed(t, model.String()) + `</diagram></mxfile>`)
-			holdsItsMemory(t, source(content), model.Len(), tc.code, decoding)
+			holdsItsMemory(t, source(content), model.Len(), tc.code, byRule)
 		})
 	}
 }

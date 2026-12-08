@@ -5,8 +5,5 @@
 
 package boardfile
 
-// Outside the race build the decoders take what the rule grants (MemoryRace_test.go).
-const (
-	raceAllocated = 0
-	raceHeld      = 0
-)
+// Outside the race build a JSON reader is held to the rule alone (MemoryRace_test.go).
+const raceTokens = 0
