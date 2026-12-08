@@ -73,7 +73,13 @@ presented."
   worktree fixes). This branch's migrations are 0468 to 0473 now; its checks of UC-CNV-05 are 6 to
   10 and of UC-CNV-09 8, after main's; the live document's product check is main's. Adapted after
   the merge: a board's copy leaves covered words behind and copies its office files, a link's
-  label escapes its backslashes, and the trash's new sentence says "deleted permanently".
+  label escapes its backslashes, and the trash's new sentence says "deleted permanently". The walks
+  that main's changes made red were brought green: they answer the combobox, main's dialogs, tiles
+  and navigation; Escape in a pane's list closes the list alone; a card's tick is main's check box;
+  the administration's page points to *Products*; a board's address offers its export while
+  Whiteboards is off; a board has its height below a window height of 600; and the board offers no
+  vote and no timer where its hub does not use *Sessions* (UC-CNV-05 check 5). Open: the option
+  *Comments* (UC-CNV-09 check 7) is not yet honoured by the client.
 
 Note on F4 to F7: "line" may mean the pen (freehand) or the connector tool *Line* (L). The triage
 checks both for F4 and F5.
