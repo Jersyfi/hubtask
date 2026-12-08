@@ -65,7 +65,8 @@
       {#if actions}{@render actions()}{/if}
       <IconButton size="sm" icon="x" label={closeLabel} onclick={onClose} />
     </div>
-    <div class="body" {@attach scrollEdges}>{@render children()}</div>
+    <!-- The frame holds the body's box alone, so its shades lie between the head and the foot. -->
+    <div class="frame"><div class="body" {@attach scrollEdges}>{@render children()}</div></div>
     {#if foot}<div class="foot">{@render foot()}</div>{/if}
   </aside>
 {/if}
@@ -95,6 +96,12 @@
   /* Focused only by the pane's opening, for a screen reader, never by Tab: no ring, as a page's main has none. */
   .title:focus { outline: none; }
   .foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-100); padding: var(--sp-150) var(--sp-200) var(--sp-200); border-block-start: var(--bw-hairline) solid var(--border-subtle); }
+  .frame { position: relative; display: flex; flex-direction: column; flex: 0 1 auto; min-block-size: 0; }
+  /* Where the body is the last of the column, its frame takes the pane's lower corners. */
+  .frame:last-child {
+    border-end-start-radius: calc(var(--r-lg) - var(--bw-hairline));
+    border-end-end-radius: calc(var(--r-lg) - var(--bw-hairline));
+  }
   .body { display: grid; align-content: start; gap: var(--sp-150); min-block-size: 0; padding: 0 var(--sp-200) var(--sp-200); overflow-y: auto; overscroll-behavior: contain; }
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
@@ -106,6 +113,7 @@
       max-block-size: 60%;
       border-radius: var(--r-xl) var(--r-xl) 0 0;
     }
+    .frame:last-child { border-end-start-radius: 0; border-end-end-radius: 0; }
     .grabber {
       display: block;
       align-self: center;

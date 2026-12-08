@@ -24,6 +24,7 @@ import { Board, Doc, Facilitation } from '@hubtask/whiteboard';
 import { sharedChromium } from './browser.mjs';
 import { choose } from './choose.mjs';
 
+import { readEdges, scrollToShare } from './scrolledges.mjs';
 import { serve } from './serve.mjs';
 import { ACCOUNT, HUB, MANIFEST, OTHER, modulesAt, signedIn, stub } from './fixture.mjs';
 
@@ -342,6 +343,39 @@ test('chromium: at 820 beside the open pane the session bar cuts none of a timer
   const paneStart = (await pane.boundingBox()).x;
   assert.ok(shows.length > 0 && shows.every((right) => right <= paneStart), `a row's Show lies under the pane (${shows.join(', ')} past ${paneStart})`);
   for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
+test('chromium: at 1280 × 600 a pane that scrolls shades its body only: the top shade under the head with *Moderate*, the bottom shade over the foot of *Frames*', async (t) => {
+  const browser = await sharedChromium(t);
+  const frames = Array.from({ length: 14 }, (_, i) => ({ id: `fr${i}`, kind: 'FRAME', x: (i % 4) * 600, y: Math.floor(i / 4) * 400, width: 420, height: 300, text: `Frame ${i + 1}`, slide: i + 1 })).concat(ELEMENTS.filter((each) => each.kind === 'STICKY'));
+  const people = await session(browser, [{ account: ACCOUNT, writable: true, width: 1280, height: 600 }], { saved: frames, drawing: drawingOf(frames) });
+  t.after(() => close(people));
+  const [{ page, failures }] = people;
+  /** The pane's scroller, scrolled half way, and where its shades and the pane's parts stand. */
+  const shadesOf = async (pane, footName) => {
+    const scroller = await pane.evaluateHandle((aside) => [...aside.querySelectorAll('*')].find((node) => /auto|scroll/.test(getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight + 1) ?? null);
+    assert.ok(await scroller.evaluate((node) => node !== null), 'the pane does not scroll at this height: this walk does not reach its case');
+    await scrollToShare(scroller, 0.5);
+    const edges = await readEdges(scroller);
+    const head = await pane.getByRole('heading').first().boundingBox();
+    const foot = footName ? await pane.getByRole('button', { name: footName }).boundingBox() : undefined;
+    return { edges, head, foot, box: await pane.boundingBox() };
+  };
+  await page.locator('[data-board-sheet=session]').click();
+  const moderate = page.getByRole('complementary', { name: 'Moderate' });
+  await moderate.waitFor();
+  const moderated = await shadesOf(moderate);
+  assert.ok(moderated.edges.start && moderated.edges.shades.start.isPainted, 'scrolled half way, the pane shows no top shade');
+  assert.ok(moderated.edges.shades.start.box.y0 >= moderated.head.y + moderated.head.height, `the top shade starts at ${moderated.edges.shades.start.box.y0}, over the title, which ends at ${moderated.head.y + moderated.head.height}`);
+  await page.keyboard.press('Escape');
+  await page.locator('[data-board-sheet=frames]').click();
+  const list = page.getByRole('complementary', { name: 'Frames · 14' });
+  await list.waitFor();
+  const framed = await shadesOf(list, 'Present from here');
+  assert.ok(framed.edges.end && framed.edges.shades.end.isPainted, 'scrolled half way, the pane shows no bottom shade');
+  assert.ok(framed.edges.shades.end.box.y1 <= framed.foot.y, `the bottom shade ends at ${framed.edges.shades.end.box.y1}, under the foot's act, which starts at ${framed.foot.y}`);
+  assert.ok(framed.edges.shades.start.box.y0 >= framed.head.y + framed.head.height, 'the frames pane\'s top shade stands over its title');
+  assert.deepEqual(failures, []);
 });
 
 test('chromium: at 1440 with the pane open, a chosen note\'s bar stands clear of the session bar under the islands (UC-CNV-05 check 6)', async (t) => {
