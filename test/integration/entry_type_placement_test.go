@@ -65,7 +65,7 @@ func TestAParentTypesAllowedChildrenHoldForACreateAndAMove(t *testing.T) {
 			Items: itemRepo(), Buckets: bucketRepo(), Containers: containers, Profiles: profiles, Gate: gate,
 			EntryTypes: types, Authorizer: authoriser, Ownership: authoriser, Events: outbox, Changes: changes,
 			Audit: sink, Activity: journal, UnitOfWork: unitOfWork, Clock: fixed, IDs: ids, HLC: hybrid,
-			Structure: resolver, Text: textadapter.Forms{},
+			Structure: resolver, Text: textadapter.Forms{}, Options: ownLevelsOn{},
 		}.Descriptor(),
 		work.MoveWorkItem{Placement: work.PlacementWriter{
 			Items: itemRepo(), Buckets: bucketRepo(), Containers: containers, Profiles: profiles, Gate: gate,

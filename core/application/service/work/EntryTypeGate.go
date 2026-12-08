@@ -5,9 +5,12 @@ package work
 
 import (
 	"context"
+	"errors"
 	"slices"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
 )
@@ -39,6 +42,26 @@ func chooseEntryType(
 		return "", profile, err
 	}
 	return chosen, registry.Of(level, chosen).Narrow(profile), nil
+}
+
+// requireTypesForms refuses a type other than the level's own where Workflows' Types and forms is out
+// of use at the entry's place (contract C-2), at the field that names it; a system type's key is
+// never gated. Without options to ask it refuses, as every option lookup that cannot resolve does.
+func requireTypesForms(
+	ctx context.Context, options LadderOptions, actor appshared.ActorContext, key string, hub, collection shared.ID,
+) error {
+	if key == "" || slices.ContainsFunc(domain.SystemEntryTypes(), func(t domain.EntryType) bool { return t.Key == key }) {
+		return nil
+	}
+	err := module.OptionRefusal(module.TypesForms, module.OptionOffCode)
+	if options != nil {
+		err = options.RequireOption(ctx, actor, hub, collection, module.TypesForms)
+	}
+	var refusal *shared.Error
+	if errors.As(err, &refusal) {
+		return refusal.WithFields(shared.FieldError{Path: "/entry_type", Code: refusal.DetailCode})
+	}
+	return err
 }
 
 // narrowByEntryType takes from an entry's profile what its type switches off. Only a type of the

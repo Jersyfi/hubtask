@@ -2,9 +2,8 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 // An address opened directly keeps its screen for an account that has not taken the tour yet -
-// the owner of a fresh installation, whose `onboarding_completed_at` is null. The tour's first
-// step is on the overview and navigates there, so it starts on the overview only and never
-// replaces an address somebody opened by link, bookmark or mail (design-system.md §8).
+// the owner of a fresh installation, whose `onboarding_completed_at` is null. The tour never starts
+// by itself (concept §7.8), on an address or on the overview; *Help* starts it.
 // Chromium: a set of addresses, with no engine-specific part.
 
 import { test } from 'node:test';
@@ -14,7 +13,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 
-import { ACCOUNT, signedIn } from './fixture.mjs';
+import { ACCOUNT, signedIn, takeTheTour } from './fixture.mjs';
 import { serve } from './serve.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -23,7 +22,7 @@ test.after(() => served.close());
 
 const UNTOURED = { ...ACCOUNT, id: '01a0e2f7-0000-7000-8000-000000000001', onboarding_completed_at: null };
 
-test('chromium: a profile screen opened by its address stays, and the tour waits for the overview', async (t) => {
+test('chromium: a profile screen opened by its address stays, and the tour starts only from Help', async (t) => {
   const browser = await sharedChromium(t);
   const tab = await signedIn(browser, 1280, 900);
   t.after(() => tab.context.close());
@@ -36,15 +35,19 @@ test('chromium: a profile screen opened by its address stays, and the tour waits
     await page.goto(`${served.origin}${path}`);
     await read;
     await page.locator('main h1').first().waitFor({ timeout: 15_000 });
-    // The tour would have navigated by now: its start follows the account's arrival.
+    // A tour that started by itself would have navigated by now.
     await page.waitForTimeout(1_000);
     assert.equal(await page.evaluate(() => location.pathname), path, `${path} was replaced`);
     assert.equal(await page.locator('.spotlight').count(), 0, `the tour started over ${path}`);
   }
 
-  // On the overview it starts as before.
+  // Nor on the overview; Help starts it.
   await page.goto(`${served.origin}/`);
+  await page.locator('aside.sidenav').waitFor({ timeout: 15_000 });
+  await page.locator('.spotlight').waitFor({ state: 'attached', timeout: 1_500 })
+    .then(() => assert.fail('the tour started by itself on the overview'), () => undefined);
+  await takeTheTour(page);
   await page.locator('.spotlight').waitFor({ state: 'attached', timeout: 15_000 })
-    .catch(() => assert.fail('the tour did not start on the overview'));
+    .catch(() => assert.fail('the tour did not start from Help'));
   assert.deepEqual(tab.failures, [], 'the bundle threw');
 });

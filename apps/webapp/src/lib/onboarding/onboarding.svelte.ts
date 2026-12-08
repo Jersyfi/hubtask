@@ -2,13 +2,10 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 /**
- * The onboarding coordinator (user-experience.md §3.1): what the starter tells the tour, so the
- * two never open together. The first start's offer is the workspace's; whether its dialog is open
- * is this tab's.
+ * The onboarding coordinator (user-experience.md §3.1): whether the starter's dialog is open in
+ * this tab, so that a tour never opens beside it.
  */
 
-import { mayReadWorkspace } from '../data/capability.svelte.ts';
-import { workspace } from '../data/workspace.svelte.ts';
 import { tourMayStart } from './order.ts';
 
 class Coordinator {
@@ -24,13 +21,9 @@ class Coordinator {
     return this.#starterOpen;
   }
 
-  /** Whether the base tour may start now; a workspace that cannot be read offers no starter. */
+  /** Whether a tour may open now. */
   get tourMayStart(): boolean {
-    const read = workspace.state;
-    // A reader who may not read the workspace is offered no starter and does not ask for it.
-    const starterOffered =
-      read.status === 'ready' ? read.data.starter_offered === true : read.status === 'failed' || mayReadWorkspace() === false ? false : undefined;
-    return tourMayStart({ starterOffered, starterOpen: this.#starterOpen });
+    return tourMayStart({ starterOpen: this.#starterOpen });
   }
 }
 

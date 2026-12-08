@@ -11,6 +11,90 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countApprovalsReach = `-- name: CountApprovalsReach :one
+SELECT count(*)::int AS approvals,
+       count(*) FILTER (WHERE a.state = 'PENDING')::int AS pending
+FROM approval a
+JOIN work_item wi ON wi.tenant_id = a.tenant_id AND wi.id = a.item_id AND wi.deleted_at IS NULL
+WHERE a.tenant_id = current_tenant_id()
+  AND ($1::uuid IS NULL OR wi.collection_id IN (
+    SELECT c.id FROM container c
+    WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid))
+`
+
+type CountApprovalsReachRow struct {
+	Approvals int32
+	Pending   int32
+}
+
+// What leaving Workflows' Approvals out hides at the workspace, or at one hub: the approvals of
+// entries outside the trash, and those among them still waiting, at a hub those in its
+// collections.
+func (q *Queries) CountApprovalsReach(ctx context.Context, hubID pgtype.UUID) (CountApprovalsReachRow, error) {
+	row := q.db.QueryRow(ctx, countApprovalsReach, hubID)
+	var i CountApprovalsReachRow
+	err := row.Scan(&i.Approvals, &i.Pending)
+	return i, err
+}
+
+const countPromisesReach = `-- name: CountPromisesReach :one
+SELECT
+  (SELECT count(*) FROM sla_policy p
+    WHERE p.tenant_id = current_tenant_id()
+      AND ($1::uuid IS NULL OR p.hub_id = $1::uuid))::int AS policies,
+  (SELECT count(DISTINCT s.item_id) FROM entry_sla s
+    JOIN work_item wi ON wi.tenant_id = s.tenant_id AND wi.id = s.item_id
+    WHERE s.tenant_id = current_tenant_id() AND wi.deleted_at IS NULL
+      AND ($1::uuid IS NULL OR wi.collection_id IN (
+        SELECT c.id FROM container c
+        WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid)))::int AS entries
+`
+
+type CountPromisesReachRow struct {
+	Policies int32
+	Entries  int32
+}
+
+// What leaving the desk's Promises out hides at the workspace, or at one hub: its SLA policies - at
+// a hub the hub's own - and the entries outside the trash with a goal armed, each counted once, at
+// a hub those in its collections.
+func (q *Queries) CountPromisesReach(ctx context.Context, hubID pgtype.UUID) (CountPromisesReachRow, error) {
+	row := q.db.QueryRow(ctx, countPromisesReach, hubID)
+	var i CountPromisesReachRow
+	err := row.Scan(&i.Policies, &i.Entries)
+	return i, err
+}
+
+const countPublicFormsReach = `-- name: CountPublicFormsReach :one
+SELECT count(*)::int AS forms FROM public_form f
+WHERE f.tenant_id = current_tenant_id()
+  AND ($1::uuid IS NULL OR f.collection_id IN (
+    SELECT c.id FROM container c
+    WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid))
+`
+
+// What leaving the desk's Public forms out hides at the workspace, or at one hub: the collections'
+// public forms, at a hub those of its collections.
+func (q *Queries) CountPublicFormsReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countPublicFormsReach, hubID)
+	var forms int32
+	err := row.Scan(&forms)
+	return forms, err
+}
+
+const countReplyTemplatesReach = `-- name: CountReplyTemplatesReach :one
+SELECT count(*)::int AS templates FROM reply_template WHERE tenant_id = current_tenant_id()
+`
+
+// What leaving the desk's Reply templates out hides at the workspace or at a hub: the workspace's
+// canned replies, as no hub has templates of its own.
+func (q *Queries) CountReplyTemplatesReach(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, countReplyTemplatesReach)
+	var templates int32
+	err := row.Scan(&templates)
+	return templates, err
+}
+
 const countRequesterOrganisations = `-- name: CountRequesterOrganisations :one
 SELECT count(*)::int AS held FROM requester_organisation
 `
@@ -20,6 +104,37 @@ func (q *Queries) CountRequesterOrganisations(ctx context.Context) (int32, error
 	var held int32
 	err := row.Scan(&held)
 	return held, err
+}
+
+const countRequesterOrganisationsReach = `-- name: CountRequesterOrganisationsReach :one
+SELECT count(*)::int AS organisations FROM requester_organisation WHERE tenant_id = current_tenant_id()
+`
+
+// What leaving the desk's Requester organisations out hides at the workspace or at a hub: the
+// workspace's organisations, as no hub has organisations of its own.
+func (q *Queries) CountRequesterOrganisationsReach(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, countRequesterOrganisationsReach)
+	var organisations int32
+	err := row.Scan(&organisations)
+	return organisations, err
+}
+
+const countSatisfactionReach = `-- name: CountSatisfactionReach :one
+SELECT count(*)::int AS ratings FROM satisfaction_rating r
+JOIN work_item wi ON wi.tenant_id = r.tenant_id AND wi.id = r.item_id
+WHERE r.tenant_id = current_tenant_id() AND wi.deleted_at IS NULL
+  AND ($1::uuid IS NULL OR wi.collection_id IN (
+    SELECT c.id FROM container c
+    WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid))
+`
+
+// What leaving the desk's Satisfaction out hides at the workspace, or at one hub: the requesters'
+// ratings of entries outside the trash, at a hub those in its collections.
+func (q *Queries) CountSatisfactionReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countSatisfactionReach, hubID)
+	var ratings int32
+	err := row.Scan(&ratings)
+	return ratings, err
 }
 
 const delegationsTo = `-- name: DelegationsTo :many

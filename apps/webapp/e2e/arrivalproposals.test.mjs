@@ -16,6 +16,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { AI_SOURCE, DESTINATIONS, MANIFEST, signedIn, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { chosenValue } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -181,7 +182,7 @@ for (const width of process.env.EVIDENCE ? [1280, 768, 375] : [1280, 375]) {
       await evidence(page, `arrival-2-proposed-${width}.png`);
 
       await page.getByRole('button', { name: 'Make this entry' }).first().click();
-      assert.equal(await page.getByLabel('Where it goes').first().inputValue(), DESTINATIONS[0].id, 'the proposed collection is not preselected');
+      assert.equal(await chosenValue(page.getByLabel('Where it goes').first()), DESTINATIONS[0].id, 'the proposed collection is not preselected');
       await page.getByRole('button', { name: 'Make the entry' }).first().click();
       await waitFor(() => accepted.length === 1);
       assert.equal(accepted[0]?.overrides?.collection_id, DESTINATIONS[0].id);

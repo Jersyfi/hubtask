@@ -135,6 +135,9 @@ export function pathsFor(record: ChangeRecord): readonly string[] {
     case 'entry_type':
       return ['/entry-types'];
 
+    case 'level':
+      return ['/levels'];
+
     case 'link_type':
       return ['/link-types'];
 

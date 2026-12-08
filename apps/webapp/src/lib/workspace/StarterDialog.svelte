@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // The workspace's first start (UC-WRK-30 check 5, user-experience.md §3.2): asked once, of
-  // whoever may shape a new workspace (`starter_offered` on `GET /tenant`), what is run here. The
+  // The workspace's first start (UC-WRK-30 check 5, user-experience.md §3.2): offered on Today's
+  // first steps to whoever may shape a new workspace, what is run here - never opened by itself
+  // (concept §7.8, nothing before the first entry). The
   // catalogue's families come as large cards - *Simple* first, the four purposes on presets -; a
   // family opens its templates as a gallery, and a template its questions, its sample entries
   // (on by default) and its plan in words before *Set up*.
@@ -11,10 +12,15 @@
   // its workspace and hub parts too, as one plan and apply on the server - and closes the question
   // in one transaction: a failure leaves nothing and the question open, and a retry under the same
   // key replays rather than making a second set. A skip - or dismissing the dialog - closes it
-  // with `POST /tenant/starter:close`. Nobody is asked twice.
+  // with `POST /tenant/starter:close` while the workspace still offers it (`starter_offered`).
   //
   // **Everything made is ordinary**: each hub and collection can be renamed, changed or removed,
   // and sample entries go in one press; the dialog says so.
+  //
+  // **A purpose is a bundle** (concept §7.9): its card lists what it adds before *Set up* - the hub
+  // and its lists, its note, and the product *My clients* and *Our team* add, or that it adds none.
+  // The note and the product follow the set, written once it is made; a failure there leaves the
+  // set made and says so.
 
   import { untrack } from 'svelte';
 
@@ -35,14 +41,18 @@
   import TemplatePreview from '../settings/TemplatePreview.svelte';
   import { familyMark, markOf, switchedOn, type Family } from './hubGallery.ts';
   import TemplateTakeFields from './TemplateTakeFields.svelte';
-  import { afterStarter, PURPOSES, purposeStarterBody, starterFamilies, templateStarterBody, type Purpose } from './starterSet.ts';
+  import { makeNewGroups } from './newGroups.ts';
+  import { groups as workspaceGroups } from '../data/groups.svelte.ts';
+  import { modules } from '../data/modules.svelte.ts';
+  import { pages } from '../data/pages.svelte.ts';
+  import { afterStarter, PURPOSES, purposeNote, purposeStarterBody, STARTER_SETS, starterFamilies, templateStarterBody, type Purpose } from './starterSet.ts';
 
   interface Props {
     /** Ran after the set was made, with where to open: the template's main product, else the hub. */
     onstarted?: (path: string) => void;
     /**
-     * Set to open the dialog once more after a skip (Today's *Choose what you use Hubtask for*,
-     * user-experience.md §3.3); the dialog sets it back when it closes.
+     * Set to open the dialog (Today's *Choose what you use Hubtask for*, user-experience.md §3.3);
+     * the dialog sets it back when it closes.
      */
     isChoosing?: boolean;
   }
@@ -56,25 +66,19 @@
   });
 
   let isOpen = $state(false);
-  let isAnswered = $state(false);
   // Plain, not state: the dialog's onClose runs in an effect's teardown, where a state read answers
   // the value from before the change - a skip already sent would look unsent.
   let isClosing = false;
   let isBusy = $state(false);
   let failure = $state<string | undefined>(undefined);
 
-  // Opened once, when the workspace says the question is offered; the tour waits while it is.
-  $effect(() => {
-    if (workspace.workspace?.starter_offered === true && !isAnswered) isOpen = true;
-  });
-  // Opened again from Today after a skip: the question is closed already, so a dismiss sends nothing.
+  // Opened from Today. After a skip the question is closed already, so a dismiss sends nothing.
   let isReopened = false;
   $effect(() => {
     if (!isChoosing) return;
     untrack(() => {
-      isReopened = true;
+      isReopened = workspace.workspace?.starter_offered !== true;
       isClosing = false;
-      isAnswered = false;
       failure = undefined;
       isOpen = true;
     });
@@ -108,17 +112,22 @@
     template.origin === 'HUBTASK' ? t(`app.structure.preset.${template.key.toUpperCase()}`) : template.name;
   const summaryOf = (template: ConfigTemplate) =>
     template.origin === 'HUBTASK' ? t(`app.templates.summary.${template.key.toUpperCase()}`) : undefined;
+  const listOf = (names: readonly string[]) => new Intl.ListFormat(messages.locale, { type: 'conjunction' }).format(names);
   const productsOf = (template: ConfigTemplate): string[] =>
-    switchedOn(template).map((module) => t(`app.modules.name_${module.toLowerCase()}`));
+    switchedOn(template).map((module) => t(`app.products.${module.toLowerCase()}.name`));
   const familyAbout = (each: Family | 'simple') =>
     messages.has(`app.starter.family_about.${each}`) ? t(`app.starter.family_about.${each}`) : undefined;
 
   let isPlanning = $state(false);
+  let isPlanShown = $state(false);
   let mustAcknowledge = $state(false);
+  let takeFields = $state<ReturnType<typeof TemplateTakeFields>>();
+  let newGroups = $state<Record<string, string>>({});
 
   function pickTemplate(template: ConfigTemplate) {
     chosen = template;
     answers = {};
+    newGroups = {};
     withSamples = true;
     acknowledged = false;
     hubName = nameOf(template);
@@ -136,31 +145,29 @@
   async function skip() {
     if (isClosing) return;
     isClosing = true;
-    isAnswered = true;
     isOpen = false;
     if (isReopened) return;
     try {
       await workspace.closeStarter();
     } catch {
-      // Asked again on the next visit: nothing was made.
+      // The question stays offered: nothing was made.
       isClosing = false;
-      isAnswered = false;
     }
   }
 
   // One key per answer, kept across retries: a repeat after a lost answer replays the set.
   const keys: Record<string, string> = {};
 
-  async function run(answerKey: string, body: Parameters<typeof workspace.applyStarter>[0], template?: ConfigTemplate) {
+  async function run(answerKey: string, body: Parameters<typeof workspace.applyStarter>[0], template?: ConfigTemplate, after?: (hubId: string) => Promise<unknown>) {
     if (isBusy) return;
     isBusy = true;
     failure = undefined;
     keys[answerKey] ??= crypto.randomUUID();
     try {
       const hub = await workspace.applyStarter(body, keys[answerKey]);
+      await after?.(hub.id);
       tour.starterMade(hub.id);
       isClosing = true;
-      isAnswered = true;
       announcer.say(t('app.starter.done'));
       isOpen = false;
       onstarted?.(afterStarter(template, hub.id));
@@ -172,11 +179,36 @@
   }
 
   function startPurpose(purpose: Purpose) {
-    void run(`purpose:${purpose}`, purposeStarterBody(purpose, (code) => t(code)));
+    // The person running the starter shapes the workspace: a product goes on there and in the hub.
+    void run(`purpose:${purpose}`, purposeStarterBody(purpose, (code) => t(code)), undefined, async (hubId) => {
+      await pages.create(hubId, purposeNote(purpose, (code) => t(code)));
+      for (const product of STARTER_SETS[purpose].products) await modules.switch(product, 'ON', undefined, [hubId]);
+    });
   }
 
-  function startTemplate() {
-    if (!chosen) return;
+  async function startTemplate() {
+    if (!chosen || isBusy) return;
+    // A press that left a field changed an answer: the plan read again for it is the one started.
+    await takeFields?.settled();
+    if (mustAcknowledge && !acknowledged) return;
+    // A group a question named new is made now, with the press, so a skipped start made none.
+    const makesGroups = Object.keys(newGroups).length > 0;
+    try {
+      await makeNewGroups(newGroups, (groupName) => workspaceGroups.create(groupName), (key, id) => {
+        answers = { ...answers, [key]: id };
+        const { [key]: _made, ...rest } = newGroups;
+        newGroups = rest;
+      });
+    } catch (error) {
+      failure = renderProblem(error as TransportError, messages).message;
+      return;
+    }
+    // The plan asked again with the groups is the one started: refused, or asking an
+    // acknowledgement the one shown did not, it is shown first.
+    if (makesGroups) {
+      await takeFields?.settled();
+      if (failure || (mustAcknowledge && !acknowledged)) return;
+    }
     const name = hubName.trim() || nameOf(chosen);
     // The key covers the answers: another answer is another set, a retry of the same one replays.
     const given = answersOf(chosen.questions, answers);
@@ -194,8 +226,8 @@
     label: t('app.starter.start'),
     isBusy,
     busyLabel: t('app.starter.starting'),
-    disabledReason: isPlanning ? t('app.starter.plan_reading') : mustAcknowledge && !acknowledged ? t('app.changes.acknowledge_first') : undefined,
-    onclick: startTemplate,
+    disabledReason: isPlanning && !isPlanShown ? t('app.starter.plan_reading') : mustAcknowledge && !acknowledged ? t('app.changes.acknowledge_first') : undefined,
+    onclick: () => void startTemplate(),
   } : undefined}>
   <div data-starter data-starter-step={chosen ? 'template' : family ? 'gallery' : 'families'}>
     <Stack gap="150">
@@ -220,7 +252,19 @@
         <TemplateGallery label={t('app.workspace.hub_family.simple')}>
           {#each PURPOSES as purpose (purpose)}
             {@const label = t(`app.starter.purpose.${purpose}`)}
+            {@const set = STARTER_SETS[purpose]}
             <TemplateCard name={label} summary={t(`app.starter.purpose_about.${purpose}`)} isCompact data-starter-purpose={purpose}>
+              {#snippet details()}
+                <ul class="parts" data-starter-parts>
+                  <li>{t('app.starter.adds_lists', { hub: t(set.hub.name), count: set.collections.length, names: listOf(set.collections.map((each) => t(each.name))) })}</li>
+                  <li>{t('app.starter.adds_note', { title: purposeNote(purpose, (code) => t(code)).title })}</li>
+                  {#each set.products as product (product)}
+                    <li>{t('app.starter.adds_product', { product: t(`app.nav.${product.toLowerCase()}`), why: t(`app.starter.product_why.${product}`) })}</li>
+                  {:else}
+                    <li>{t('app.starter.adds_no_product')}</li>
+                  {/each}
+                </ul>
+              {/snippet}
               {#snippet action()}
                 <Button size="sm" tone="primary" isBusy={isBusy} busyLabel={t('app.starter.starting')} onclick={() => startPurpose(purpose)}>
                   {t('app.starter.start')}<VisuallyHidden>{` ${label}`}</VisuallyHidden>
@@ -247,8 +291,8 @@
         {#if summaryOf(chosen)}<p class="hint">{summaryOf(chosen)}</p>{/if}
         <Input label={t('app.starter.hub_name')} value={hubName} data-starter-hub-name
           oninput={(event: Event) => (hubName = (event.currentTarget as HTMLInputElement).value)} />
-        <TemplateTakeFields template={chosen} plansWorkspace {samplesOffered} bind:answers bind:withSamples bind:acknowledged
-          bind:isPlanning bind:mustAcknowledge bind:failure />
+        <TemplateTakeFields template={chosen} plansWorkspace {samplesOffered} bind:answers bind:newGroups bind:withSamples bind:acknowledged
+          bind:isPlanning bind:isPlanShown bind:mustAcknowledge bind:failure bind:this={takeFields} />
       {/if}
       <p class="hint">{t('app.starter.changeable')}</p>
       {#if failure}<FailureNote problem={failure} />{/if}
@@ -258,5 +302,6 @@
 </Dialog>
 
 <style>
+  .parts { margin: 0; padding: 0; list-style: none; color: var(--text-subtle); font-size: var(--fs-075); }
   .hint { margin: 0; color: var(--text-subtle); font-size: var(--fs-075); max-width: 64ch; }
 </style>

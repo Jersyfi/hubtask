@@ -3,7 +3,7 @@
 <script lang="ts">
   import ChoiceCards, { type ChoiceCard, type ChoiceCardGroup } from './ChoiceCards.svelte';
 
-  type Mode = 'question' | 'marked' | 'gated' | 'small' | 'tiles' | 'blank' | 'refused' | 'german' | 'headed' | 'pictures';
+  type Mode = 'question' | 'marked' | 'gated' | 'small' | 'tiles' | 'blank' | 'refused' | 'german' | 'headed' | 'pictures' | 'ladders';
   const { mode = 'question' }: { mode?: Mode } = $props();
 
   let choice = $state('');
@@ -75,6 +75,46 @@
     },
   ]);
 
+  // Scene #s13: the method templates with their ladders and views, and one waiting for the update.
+  const ladders: ChoiceCardGroup[] = [
+    {
+      label: 'Teams',
+      options: [
+        {
+          value: 'scrum', label: 'Scrum team', icon: 'repeat',
+          ladder: [
+            { name: 'Epic', shape: 'TASK', colorToken: 'violet' },
+            { name: 'Story', shape: 'TASK', colorToken: 'blue', types: ['Story', 'Bug'] },
+            { name: 'Sub-task', shape: 'WORK_PACKAGE' },
+          ],
+          views: ['Board by epic', 'Backlog by epic', 'Epics as a roadmap', 'Sprint board'],
+        },
+        {
+          value: 'portfolio', label: 'Portfolio', icon: 'layers',
+          ladder: [{ name: 'Initiative', shape: 'TASK', colorToken: 'magenta' }],
+          ladderNote: 'with the teams’ epics as parts',
+          views: ['Initiatives with progress', 'Roadmap by initiative'],
+        },
+        {
+          value: 'itil', label: 'ITIL service desk', icon: 'inbox',
+          description: 'Incidents, service requests, problems and changes with priorities, targets and approvals.',
+          ladder: [
+            { name: 'Ticket', shape: 'TASK', colorToken: 'red', types: ['Incident', 'Service request', 'Problem', 'Change'], nests: true, note: 'nested' },
+            { name: 'Sub-task', shape: 'WORK_PACKAGE' },
+          ],
+          ladderNote: 'an incident under an incident',
+          views: ['Mine', 'Unassigned', 'About to breach', 'Waiting for the customer', 'Major incidents'],
+          chips: ['Service desk', 'Workflows', 'Knowledge'],
+        },
+        {
+          value: 'scaled', label: 'Scaled agile', icon: 'layers',
+          description: 'The version this installation had before.',
+          message: 'The new version arrives with the next update.',
+        },
+      ],
+    },
+  ];
+
   const german: ChoiceCardGroup[] = [
     {
       label: 'Geschäftsprozesse',
@@ -116,6 +156,8 @@
       </svg>
     {/snippet}
   </ChoiceCards>
+{:else if mode === 'ladders'}
+  <ChoiceCards label="How should the hub start?" groups={ladders} mark="tick" layout="grid" bind:value={tile} />
 {:else if mode === 'headed'}
   <!-- The heading stands above a search and a filter, apart from the tiles; it names the group. -->
   <h2 class="heading">How the hub starts</h2>

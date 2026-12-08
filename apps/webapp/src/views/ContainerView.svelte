@@ -55,14 +55,18 @@
   import { changedParts, groupingOf, lineOf, personNamed, readQuery, type Names, type ViewSetup } from '../lib/data/viewquery.ts';
   import { labels as labelStore } from '../lib/data/labels.svelte.ts';
   import { engine } from '../lib/data/engine.ts';
-  import { READER_KEYS, segments, valuesRequest, type CountedValue, type QueryKey } from '@hubtask/query';
+  import { READER_KEYS, formatQuery, segments, valuesRequest, type CountedValue, type QueryKey } from '@hubtask/query';
   import { VIEW_SCOPES, queryDocumentOf, scopeIdOf, type ViewScope } from '../lib/data/views.ts';
   import PlacePeople from '../lib/workspace/PlacePeople.svelte';
   import EmergencyNotice from '../lib/workspace/EmergencyNotice.svelte';
   import { actor } from '../lib/data/account.svelte.ts';
   import { deviceStore, openingLayout, rememberLayout } from '../lib/entries/layoutmemory.ts';
   import {
+    isParentGrouping,
+    isServerGrouping,
     offeredFields,
+    rollupsAsked,
+    offeredGrouping,
     offeredGroupings,
     openingArrangement,
     rememberArrangement,
@@ -88,7 +92,8 @@
   import { feeds, views as savedViews } from '../lib/data/views.svelte.ts';
   import { queryOf } from '../lib/data/views.ts';
   import { captureRulesOf } from '../lib/entries/capture.ts';
-  import { queryFieldsFor } from '../lib/data/customfields.ts';
+  import { addsUp, queryFieldsFor } from '../lib/data/customfields.ts';
+  import { rolledColumn } from '../lib/entries/rollup.ts';
   import { people } from '../lib/data/people.svelte.ts';
   import { takeOver } from '../lib/data/listhandoff.ts';
   import { selection } from '../lib/data/selection.svelte.ts';
@@ -99,18 +104,20 @@
   import CreateCollectionDialog from '../lib/workspace/CreateCollectionDialog.svelte';
   import PositionDialog from '../lib/workspace/PositionDialog.svelte';
   import BoardLevelDialog from '../lib/entries/BoardLevelDialog.svelte';
+  import ColumnsDialog from '../lib/entries/ColumnsDialog.svelte';
   import type { LevelSwitch } from '../lib/entries/boardlevel.ts';
   import { offerUndo } from '../lib/entries/undo.svelte.ts';
   import { placeMenu } from '../lib/workspace/placeMenu.ts';
   import { collectionViews } from '../lib/workspace/placeViews.ts';
   import CollectionHead from '../lib/workspace/CollectionHead.svelte';
-  import { isOwnPage, layoutOfView, viewOfLayout } from '../lib/workspace/placeViews.ts';
+  import AddViewMenu from '../lib/workspace/AddViewMenu.svelte';
+  import { freeName, isInBar, isOwnPage, layoutOfView, newViewOf, viewOfLayout, viewsOfPlace } from '../lib/workspace/placeViews.ts';
   import CollectionCards from '../lib/workspace/CollectionCards.svelte';
   import HubProductLines from '../lib/workspace/HubProductLines.svelte';
   import HubActivity from '../lib/workspace/HubActivity.svelte';
   import { ownsHub, privacyAction, shutOut } from '../lib/workspace/privacy.ts';
   import { workspace } from '../lib/data/workspace.svelte.ts';
-  import { boardShapeIn, workflowFor, workflows, workflowsIn } from '../lib/data/workflows.svelte.ts';
+  import { boardShapeIn, ladderTypes, standsOnBoardLevel, typeLevelIn, workflows, workflowsIn } from '../lib/data/workflows.svelte.ts';
   import ItemView from './ItemView.svelte';
 
   import { announcer } from '../lib/announce.svelte.ts';
@@ -142,6 +149,11 @@
 
   import { messages, t } from '../lib/i18n/i18n.svelte.ts';
   import { renderProblem } from '../lib/problem.ts';
+  import BoardPlacing from '../lib/levels/BoardPlacing.svelte';
+  import InitiativeList from '../lib/entries/InitiativeList.svelte';
+  import { levelRows } from '../lib/data/levelrows.svelte.ts';
+  import { boardColumnsBy, boardReadLevel, columnsOf, groupingLevel, levelColourIn, levelLooks, levelsAbove, outlineLevelsOf, portfolioLevelOf, showChoices, shownLevel } from '../lib/entries/viewshow.ts';
+  import { labelTokens } from '@hubtask/design-system';
 
   interface Props {
     id: string;
@@ -169,10 +181,16 @@
   /** The open entry, for the pane's head: read by the view inside; this only needs its words. */
   const openItem = $derived(openItemId ? items.find(openItemId) : undefined);
 
-  /** The address the pane opens over: the collection's, or its *Timeline*'s. */
-  const screenPath = $derived(`/collections/${id}`);
+  /** The collection's address with the saved view it shows kept, so the pane never leaves the view. */
+  function screenWith(itemId?: string): string {
+    const params = new URLSearchParams();
+    if (viewAsked) params.set('view', viewAsked);
+    if (itemId) params.set('item', itemId);
+    const search = params.toString();
+    return `/collections/${id}${search ? `?${search}` : ''}`;
+  }
   function openBeside(itemId: string) {
-    onnavigate(`${screenPath}?item=${encodeURIComponent(itemId)}`);
+    onnavigate(screenWith(itemId));
   }
 
   /**
@@ -204,7 +222,7 @@
    */
   function closePane() {
     const rowId = openItemId;
-    onnavigate(screenPath);
+    onnavigate(screenWith());
     queueMicrotask(() => {
       if (document.activeElement && document.activeElement !== document.body) return;
       document.querySelector<HTMLElement>(`[data-row="${rowId}"] a`)?.focus();
@@ -229,7 +247,17 @@
    * design-system.md §11.10) and sent nowhere; saving a view is its own act, and a switch here
    * writes no `SavedView`.
    */
-  let layout = $state('LIST_COLLAPSED');
+  let chosenLayout = $state('LIST_COLLAPSED');
+  /** The layout drawn: a saved view's while the address opens one, else the one chosen. */
+  let layout = $derived.by(() => {
+    void viewKey;
+    return untrack(() => (currentView && currentView.layout !== 'TIMELINE' ? currentView.layout : chosenLayout));
+  });
+  /** A layout chosen here, or opened from the device: drawn, and the one a view's end returns to. */
+  function drawLayout(next: string) {
+    chosenLayout = next;
+    layout = next;
+  }
   let query = $state<ItemsQuery>({});
 
   const container = $derived(containers.find(id));
@@ -237,12 +265,17 @@
   // The modules on where this place is (UC-INS-21 check 3): a hub narrows the workspace's, so its
   // screens are drawn for its own set, read beside the place; the workspace's until it answers.
   let placeModules = $state<readonly string[] | undefined>(undefined);
+  // The options in use here: a read of an option that is off is refused, so it is not asked.
+  let placeOptions = $state<readonly string[]>([]);
   $effect(() => {
     const at = id;
     placeModules = undefined;
+    placeOptions = [];
     if (!at) return;
     return untrack(() => modules.here(at, (next) => {
-      if (next.status === 'ready') placeModules = next.data.modules_on;
+      if (next.status !== 'ready') return;
+      placeModules = next.data.modules_on;
+      placeOptions = next.data.options_on ?? [];
     }));
   });
   const modulesOn = $derived(modulesHere(manifest.value?.modules_on, placeModules));
@@ -272,20 +305,23 @@
     if (!workflowsOn) return;
     return untrack(() => workflows.open());
   });
-  /** Every workflow a type runs here, named in the head: a template maps its own types, not `task`. */
+  /** The types of its ladder: the head and the board read the workflows of these alone, never the hub's phases'. */
+  const typesHere = $derived(ladderTypes(container?.structure?.settings.ladder ?? []));
+  /** Every workflow a type of its ladder runs here, named in the head: a template maps its own types, not `task`. */
   const workflowsHere = $derived(
-    container?.type === 'COLLECTION' ? workflowsIn(workflows.list, container.id, container.parent_id ?? undefined) : [],
+    container?.type === 'COLLECTION' ? workflowsIn(workflows.list, container.id, container.parent_id ?? undefined, typesHere) : [],
   );
-  /** The board's status columns: every workflow a type runs here, not only the task's. */
+  /** The board's status columns: every workflow a type of its ladder runs here, not only the task's. */
   const boardShape = $derived(
-    container?.type === 'COLLECTION' ? boardShapeIn(workflows.list, container.id, container.parent_id ?? undefined) : undefined,
+    container?.type === 'COLLECTION' ? boardShapeIn(workflows.list, container.id, container.parent_id ?? undefined, typesHere) : undefined,
   );
+  /** The ladder's board level, whose entries stand in the collection's columns. */
+  const boardRung = $derived((container?.structure?.settings.ladder ?? []).find((rung) => rung.board)?.key);
   /** An entry type's own level and workflow (build-plan §5): the server answers it per type. */
-  function levelOfType(entryType: string) {
-    const mode = stateModes?.[entryType];
-    if (!container || !mode || mode === stateMode) return undefined;
-    const runs = mode === 'WORKFLOW' ? workflowFor(workflows.list, container.id, container.parent_id ?? undefined, entryType)?.published ?? undefined : undefined;
-    return { mode, workflow: runs };
+  function levelOfType(entryType: string, entryLevel: string | null | undefined, shape: string) {
+    if (!container) return undefined;
+    const isOnBoardLevel = standsOnBoardLevel(boardRung, entryLevel, shape);
+    return typeLevelIn(workflows.list, container.id, container.parent_id ?? undefined, stateModes, stateMode, entryType, isOnBoardLevel);
   }
 
   /** What this collection offers: the installation's answers, narrowed to its structure in force. */
@@ -322,7 +358,7 @@
       choosable: string[];
     };
     untrack(() => {
-      layout = openingLayout({
+      const opening = openingLayout({
         store: deviceStore(),
         accountId: account,
         collectionId: wanted,
@@ -330,6 +366,9 @@
         preferred: read.views?.default,
         drawable: read.choosable,
       });
+      // An open saved view keeps its own layout drawn: the opening one is what its end returns to.
+      if (currentView && currentView.layout !== 'TIMELINE') chosenLayout = opening;
+      else drawLayout(opening);
     });
   });
 
@@ -369,7 +408,7 @@
   /** Which list layout was drawn last, so the bar's *List* returns to it. */
   let lastList = $state<string | undefined>(undefined);
 
-  /** A layout the person chose: drawn, and kept for them on this device. */
+  /** A layout the person chose: drawn, and kept for them on this device; a view opening keeps none. */
   function chooseLayout(chosen: string, isOpening = false) {
     // The timeline is its own address, and the list and the board are the collection's (§6.3).
     // A saved view opening in the other one replaces the address, so *Back* does not bounce.
@@ -378,9 +417,12 @@
       go(timelinePath(viewAsked));
       return;
     }
-    layout = chosen;
+    // A view opened draws its layout on the screen only: neither the device nor a view's end,
+    // which returns to the layout chosen here, keeps it - as with its arrangement.
+    if (isOpening) layout = chosen;
+    else drawLayout(chosen);
     if (isListLayout(chosen)) lastList = chosen;
-    rememberLayout(deviceStore(), actor.account?.id, id, chosen);
+    if (!isOpening) rememberLayout(deviceStore(), actor.account?.id, id, chosen);
   }
 
   /**
@@ -426,6 +468,8 @@
   const customFieldFilters = $derived(
     container?.type === 'COLLECTION' ? queryFieldsFor(customFields.of(container.id)) : [],
   );
+  /** The custom fields that hold a figure a view can add up below an entry (UC-WRK-49 check 7). */
+  const rollupKeys = $derived(container?.type === 'COLLECTION' ? customFields.of(container.id).filter((each) => addsUp(each.kind)).map((each) => each.key) : []);
 
   /**
    * What the last bulk did, per entry, until the reader dismisses it.
@@ -443,6 +487,8 @@
   $effect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !selection.isOn) return;
+      // An overlay that took the key - a select's open list - marks it; one press closes one layer.
+      if (event.defaultPrevented) return;
       if (document.querySelector('dialog[open], [role="dialog"], [role="menu"]')) return;
       selection.stop();
     };
@@ -542,23 +588,54 @@
       isDesk: isDesk && modulesOn.includes('SERVICE_DESK'),
       runsWorkflow: stateMode === 'WORKFLOW' || workflowsHere.length > 0,
       customKeys: customFieldFilters.map((field) => field.field.slice('custom_fields.'.length)),
+      offersGoals: modulesOn.includes('GOALS'),
+      offersEstimate: modulesOn.includes('PLANNING') && placeOptions.includes('planning.estimates'),
+      levelsAbove: aboveShown,
+      rollupKeys,
     };
   });
-  /** The arrangement in force: what the device kept for this collection, else the template's. */
-  let arrangement = $state<ListArrangement | undefined>(undefined);
-  $effect(() => {
+  /**
+   * What the device kept for this collection, else the template's. Derived, never written by an
+   * effect: the list's keyed columns follow it, and an effect's write breaks their update when a
+   * collection is opened again (known-traps.md, "Clients").
+   */
+  let deviceArrangement = $derived.by((): ListArrangement | undefined => {
     const wanted = id;
     const account = actor.account?.id;
     const offered = listOffer;
-    untrack(() => {
-      arrangement = offered ? openingArrangement({ store: deviceStore(), accountId: account, collectionId: wanted, offer: offered }) : undefined;
-    });
+    return untrack(() => (offered ? openingArrangement({ store: deviceStore(), accountId: account, collectionId: wanted, offer: offered }) : undefined));
+  });
+  /**
+   * What the person arranged in the open view, or a view applied from the menu where the address
+   * names none: no new offer replaces it, and opening a view starts without it.
+   */
+  let viewArranged = $derived.by((): ListArrangement | undefined => {
+    void viewKey;
+    return undefined;
+  });
+  /**
+   * The arrangement in force: a saved view's while the address opens one, else the device's. A
+   * view's is its own, never written to the device, so its end gives the device's back.
+   */
+  const arrangement = $derived.by(() => {
+    // What the person changed in the open view stands; else the view's own over the device's,
+    // taken again while the offer completes (a desk's types arrive after its first answer), and
+    // never on a fresh read of the same view.
+    if (viewArranged) return viewArranged;
+    if (viewKey === '') return deviceArrangement;
+    const held = deviceArrangement;
+    return untrack(() => (currentView ? arrangementOfView(held, currentView.layout, currentView.visible_fields ?? undefined, currentView.grouping as Record<string, unknown>) : held));
   });
   $effect(() => {
     if (container?.type === 'COLLECTION') return untrack(() => buckets.open(container.id));
   });
   function arrange(next: ListArrangement) {
-    arrangement = next;
+    if (currentView) {
+      viewArranged = next;
+      return;
+    }
+    viewArranged = undefined;
+    deviceArrangement = next;
     rememberArrangement(deviceStore(), actor.account?.id, id, next);
   }
   /** A column head pressed: that order, and the other direction when it already is. */
@@ -754,6 +831,20 @@
             ]
           : [],
   );
+  /**
+   * Columns as the list's own structure (#s10d), from the board's panel: given to a list without
+   * any, taken off where they are not a workflow's, for whoever may shape the collection.
+   */
+  let columnsAsked = $state<'give' | 'take' | undefined>(undefined);
+  const columnsOffer = $derived<'give' | 'take' | undefined>(
+    container?.type !== 'COLLECTION' || !mayShape || isReadOnly ? undefined : stateMode === 'NONE' ? 'give' : stateMode === 'COLUMNS' ? 'take' : undefined,
+  );
+  /** Given columns, the board shows them: the view groups by its columns from then on. */
+  function columnsChanged(asked: 'give' | 'take') {
+    if (asked === 'give') columnsBy = 'bucket_id';
+    else if (columnsBy === 'bucket_id') columnsBy = 'is_completed';
+  }
+
   function levelSwitched(asked: LevelSwitch) {
     if (asked === 'board' && offeredLayouts.includes('KANBAN')) chooseLayout('KANBAN');
     if (asked === 'list') chooseLayout(listLayout);
@@ -838,12 +929,12 @@
   /**
    * *New* in a hub's head opens *Create* preset to the hub (§6.12, C-1, C-2): one way to create,
    * whose kinds follow the reader's role and the modules on here. Drawn where *Create* offers this
-   * reader something to make here - a collection for whoever shapes the hub, a page or a whiteboard
-   * where their product is on and the reader writes; nothing offered, no button (P-05).
+   * reader something to make here - a collection for whoever shapes the hub, a note wherever the
+   * reader writes, as the base has it (UC-DOC-19 check 1); nothing offered, no button (P-05).
    */
   const mayWriteHere = $derived(holds(structureRole, 'WRITE_ITEMS').status === 'permitted');
   const offersNew = $derived(
-    container?.type === 'HUB' && !readOnlyReason && (mayShape || (mayWriteHere && (modulesOn.includes('KNOWLEDGE') || modulesOn.includes('WHITEBOARD')))),
+    container?.type === 'HUB' && !readOnlyReason && (mayShape || mayWriteHere),
   );
   const newMenu = $derived(
     offersNew ? { label: t('app.nav.new'), icon: 'plus' as const, opener: 'new-in-hub', onclick: () => create.summon() } : undefined,
@@ -933,7 +1024,7 @@
     container?.type === 'COLLECTION'
       && actsAsDesk(entryTypes.all, entryTypesOffered(container.structure?.settings, 'TASK'), container.parent_id),
   );
-  const sprintsAt = $derived(container?.type === 'COLLECTION' && modulesOn.includes('PLANNING') ? container.id : undefined);
+  const sprintsAt = $derived(container?.type === 'COLLECTION' && modulesOn.includes('PLANNING') && placeOptions.includes('planning.sprints') ? container.id : undefined);
   let sprintsRun = $state(false);
   let sprintName = $state<string | undefined>(undefined);
   $effect(() => {
@@ -952,7 +1043,7 @@
       ? []
       : container.type === 'HUB'
         ? []
-        : collectionViews({ id: container.id, modulesOn, isDesk, runsSprints: sprintsRun, sprintName })
+        : collectionViews({ id: container.id, modulesOn, optionsOn: placeOptions, isDesk, runsSprints: sprintsRun, sprintName })
           .filter(isOwnPage)
           .map((tab) => ({
             id: `page:tab-${tab.id}`,
@@ -971,29 +1062,37 @@
   );
 
   /**
-   * The *Views* menu (ux-inventory.md §E4): the saved views that apply here, each opened by its
+   * The *Views* menu (ux-inventory.md §E4): the saved views of the bar, each opened by its
    * row, then saving what is on screen, changing a view, exporting the list as it is filtered and
    * the calendar subscriptions.
    */
-  const heldViews = $derived(container?.type === 'COLLECTION' ? savedViews.of(container.id) : []);
+  const heldViews = $derived(container?.type === 'COLLECTION' ? viewsOfPlace(savedViews.of(container.id), container.id, container.parent_id) : []);
+  /** The saved views the bar shows, which the menu opens; Manage and `?view=` reach the others. */
+  const barViews = $derived(heldViews.filter((view) => isInBar(view, placeOptions, (container?.structure?.settings.ladder ?? []).map((rung) => rung.key))));
   const viewsMenu = $derived<MenuItem[]>(container?.type !== 'COLLECTION' ? [] : [
-    ...heldViews.map((view) => ({ id: `open:${view.id}`, label: t('app.views.open_named', { name: view.name }), icon: 'saved-view' as const })),
-    { id: 'save', label: t('app.views.menu_save'), icon: 'star' as const, hasSeparatorBefore: heldViews.length > 0 },
+    ...barViews.map((view) => ({ id: `open:${view.id}`, label: t('app.views.open_named', { name: view.name }), icon: 'saved-view' as const })),
+    { id: 'save', label: t('app.views.menu_save'), icon: 'star' as const, hasSeparatorBefore: barViews.length > 0 },
     ...(heldViews.length > 0 ? [{ id: 'manage', label: t('app.views.menu_manage'), icon: 'pencil' as const }] : []),
     { id: 'export', label: t('app.views.menu_export'), icon: 'file-text' as const, hasSeparatorBefore: true },
     { id: 'feeds', label: t('app.views.menu_feeds'), icon: 'calendar' as const },
   ]);
 
-  // A saved view the address names is opened once it is read (the bar's view, §3).
-  let viewOpened = $state<string | undefined>(undefined);
+  /**
+   * The saved view the address opens (the bar's view, §3), once it is read, and what of it decides
+   * the screen: by its id alone, so a fresh read of the same view - a teammate saved it - keeps what
+   * the person changed in it until they open it again. Everything the
+   * view sets is derived from it - leaving it for a layout's own tab gives back that layout's own
+   * state - so no effect writes the view's state while a board is torn down.
+   */
+  const currentView = $derived(viewAsked ? heldViews.find((each) => each.id === viewAsked) : undefined);
+  const viewKey = $derived(currentView?.id ?? '');
+  const viewState = $derived.by(() => {
+    void viewKey;
+    return untrack(() => (currentView ? stateOfView(queryOf(currentView.query as Record<string, unknown>, currentView.grouping as Record<string, unknown>), currentView.grouping as Record<string, unknown>) : stateOfView({}, undefined)));
+  });
+  // A view of the timeline is the timeline's own address (§6.3).
   $effect(() => {
-    const wanted = viewAsked;
-    const view = wanted ? heldViews.find((each) => each.id === wanted) : undefined;
-    if (!view || viewOpened === view.id) return;
-    untrack(() => {
-      viewOpened = view.id;
-      applyView(queryOf(view.query as Record<string, unknown>, view.grouping as Record<string, unknown>), view.layout, view.name, view.visible_fields ?? undefined, view.grouping as Record<string, unknown>);
-    });
+    if (currentView?.layout === 'TIMELINE') untrack(() => onreplace(timelinePath(viewAsked)));
   });
   const barCurrent = $derived(viewAsked ? `view:${viewAsked}` : viewOfLayout(layout));
 
@@ -1011,34 +1110,61 @@
     }
   }
 
-  /** Opens a view: its query and its layout together - the half only a client knows what to do with is the layout. */
-  function applyView(asked: ItemsQuery, appliedLayout: string, name: string, visible?: readonly string[], grouping?: Record<string, unknown>) {
+  /**
+   * The whole of a view's state: what it does not name is the layout's own, never the last view's.
+   * The line is spelled with the names read by then; a filter no text spells is kept whole.
+   */
+  function stateOfView(asked: ItemsQuery, grouping: Record<string, unknown> | undefined) {
     const spelled = lineOf(asked, names);
-    kept = spelled === undefined ? asked.filter : undefined;
-    line = spelled ?? '';
-    sortField = asked.sort?.[0]?.field ?? '';
-    sortDir = asked.sort?.[0]?.dir ?? 'ASC';
-    if (asked.group?.field) columnsBy = asked.group.field;
-    lanesBy = typeof grouping?.['lanes_by'] === 'string' ? grouping['lanes_by'] : '';
-    if (typeof grouping?.['date_field'] === 'string') dateField = grouping['date_field'];
-    showsLimits = grouping?.['limits'] !== false;
+    return {
+      kept: spelled === undefined ? asked.filter : undefined,
+      line: spelled ?? '',
+      sortField: asked.sort?.[0]?.field ?? '',
+      sortDir: asked.sort?.[0]?.dir ?? ('ASC' as 'ASC' | 'DESC'),
+      columnsBy: asked.group?.field ?? 'bucket_id',
+      lanesBy: typeof grouping?.['lanes_by'] === 'string' ? grouping['lanes_by'] : '',
+      dateField: typeof grouping?.['date_field'] === 'string' ? grouping['date_field'] : 'due_at',
+      showsLimits: grouping?.['limits'] !== false,
+    };
+  }
+
+  /**
+   * A view's list arrangement over the one in force. A view that names no list grouping groups its
+   * list by its field where the list offers it: a template's *By parent* or *By goal* names only
+   * `field`. The fields it shows, as far as this collection offers them (concept round 2, §2).
+   */
+  function arrangementOfView(held: ListArrangement | undefined, viewLayout: string, visible?: readonly string[], grouping?: Record<string, unknown>): ListArrangement | undefined {
+    if (!held || !listOffer) return held;
+    const list = grouping?.['list'] ?? (isListLayout(viewLayout) ? grouping?.['field'] : undefined);
+    const done = grouping?.['done'];
+    const offered = offeredFields(listOffer);
+    return {
+      ...held,
+      ...(offeredGrouping(listOffer, list) ? { grouping: offeredGrouping(listOffer, list) as ListGrouping } : {}),
+      ...(done === 'inline' || done === 'bottom' || done === 'hidden' ? { done } : {}),
+      ...(visible && visible.length > 0 ? { fields: offered.filter((field) => visible.includes(field)) } : {}),
+    };
+  }
+
+  /**
+   * Opens a view from the menu or the views dialog, where the address names none: its query and
+   * its layout together - the half only a client knows what to do with is the layout. Its layout
+   * and its arrangement stay on the screen, never on the device.
+   */
+  function applyView(asked: ItemsQuery, appliedLayout: string, name: string, visible?: readonly string[], grouping?: Record<string, unknown>) {
+    const state = stateOfView(asked, grouping);
+    kept = state.kept;
+    line = state.line;
+    sortField = state.sortField;
+    sortDir = state.sortDir;
+    columnsBy = state.columnsBy;
+    lanesBy = state.lanesBy;
+    dateField = state.dateField;
+    showsLimits = state.showsLimits;
     chooseLayout(appliedLayout, true);
-    if (arrangement && listOffer) {
-      const list = grouping?.['list'];
-      const done = grouping?.['done'];
-      arrange({
-        ...arrangement,
-        ...(typeof list === 'string' && offeredGroupings(listOffer).includes(list as ListGrouping) ? { grouping: list as ListGrouping } : {}),
-        ...(done === 'inline' || done === 'bottom' || done === 'hidden' ? { done } : {}),
-      });
-    }
-    // The fields the view shows, as far as this collection offers them (concept round 2, §2).
-    if (visible && visible.length > 0 && arrangement && listOffer) {
-      const offered = offeredFields(listOffer);
-      arrange({ ...arrangement, fields: offered.filter((field) => visible.includes(field)) });
-    }
+    viewArranged = arrangementOfView(arrangement, appliedLayout, visible, grouping);
     announcer.say(t('app.views.layout_applied', { name, layout: t(`app.view.${appliedLayout}`) }));
-    baseSetup = setup;
+    baseSetup = viewTaken = setup;
   }
 
   function choseFromMenu(id: string) {
@@ -1101,22 +1227,21 @@
    * The order, the toolbar's own menu (design-system.md §11.1): the fields the installation lets
    * the entries be ordered by, narrowed to what this collection carries, and the direction.
    */
-  let sortField = $state('');
-  let sortDir = $state<'ASC' | 'DESC'>('ASC');
+  let sortField = $derived(viewState.sortField);
+  let sortDir = $derived(viewState.sortDir);
   const sortFields = $derived(
     offeredByProfile(sortableFields(manifest.value, customFieldFilters), carriedHere).map((field) => field.field),
   );
 
   // --- The one panel *Ansicht* (E-21, scene viewcfg) ------------------------------------------
   /** What is seen, as the Hubtask query typed (§6.11); the tree is read from it. */
-  let line = $state('');
+  let line = $derived(viewState.line);
   /** A saved view's filter no text spells, kept whole beside the line (ADR-0102: a view keeps its tree). */
-  let kept = $state<ItemsQuery['filter']>(undefined);
-  let columnsBy = $state('bucket_id');
-  let lanesBy = $state('');
-  let dateField = $state('due_at');
-  let showsLimits = $state(true);
-  let baseSetup = $state<ViewSetup | undefined>(undefined);
+  let kept = $derived<ItemsQuery['filter']>(viewState.kept);
+  let columnsBy = $derived(viewState.columnsBy);
+  let lanesBy = $derived(viewState.lanesBy);
+  let dateField = $derived(viewState.dateField);
+  let showsLimits = $derived(viewState.showsLimits);
 
   /** A release or a sprint the line names, read only then (§6.11, Q-2). */
   const planned = planNames(() => ({
@@ -1124,6 +1249,54 @@
     collectionIds: container?.type === 'COLLECTION' ? [container.id] : [],
     wanted: namesPlan(line),
   }));
+  // The levels by the reader's words: *Show* offers the ladder's, and a chip names a level (UC-WRK-47 check 7).
+  $effect(() => {
+    const at = container?.type === 'COLLECTION' ? (container.parent_id ?? undefined) : undefined;
+    if (container?.type !== 'COLLECTION') return;
+    return untrack(() => levelRows.open(at));
+  });
+  const levelChoices = $derived(showChoices(container?.structure?.settings.ladder ?? [], levelRows.inUse, messages.locale, t));
+  /** Each level's names, symbol and colour, for the group heads and the groupings that name them. */
+  const looks = $derived(levelLooks(
+    container?.structure?.settings.ladder ?? [], levelRows.inUse, messages.locale, t,
+    levelColourIn(entryTypes.all, labelTokens),
+  ));
+  /** A level's look by key, for the cards of a place with levels (UC-WRK-49 check 4). */
+  const lookOfLevel = (key: string) => looks.get(key);
+  /** The level the view shows and those above it, nearest first: what a list may be grouped by. */
+  const shownKey = $derived(shownLevel(line));
+  const aboveShown = $derived(levelsAbove(container?.structure?.settings.ladder ?? [], shownKey));
+  /** A board of a level other than the board's has no columns of its own (scene #s6e). */
+  const boardColumns = $derived(boardColumnsBy(
+    container?.structure?.settings.ladder ?? [], shownKey, columnsOf(columnsBy, stateMode),
+    (types) => container?.type === 'COLLECTION' && boardShapeIn(workflows.list, container.id, container.parent_id ?? undefined, types) !== undefined,
+  ));
+  /** The board's status columns: the workflows of the level it shows, else of every type here. */
+  const boardTypes = $derived.by(() => {
+    const ladder = container?.structure?.settings.ladder ?? [];
+    const key = shownKey ?? boardReadLevel(ladder, undefined, 'KANBAN');
+    return ladder.find((rung) => rung.key === key)?.entry_types;
+  });
+  const levelShape = $derived(
+    container?.type === 'COLLECTION' && boardTypes && boardTypes.length > 0 ? (boardShapeIn(workflows.list, container.id, container.parent_id ?? undefined, boardTypes) ?? boardShape) : boardShape,
+  );
+  /** The level the collection's columns carry, named for the board that has none of its own. */
+  const columnsCarry = $derived(boardColumns.ownsColumns ? undefined : looks.get(boardRung ?? '')?.plural);
+  /** A grouping's words: the client's own, the parent by its level, a level further up by its name. */
+  /** Lanes by the parent or a level further up (UC-WRK-49 check 2), and that level where the shown one has it above. */
+  const isLaneByLevel = $derived(lanesBy === 'parent' || lanesBy.startsWith('ancestor.'));
+  /**
+   * A board in lanes takes the rest of the page and scrolls on its own, from `medium` and where the
+   * window is tall enough to keep the head above it; a short window scrolls the page.
+   */
+  const boardFills = $derived(container?.type === 'COLLECTION' && layout === 'KANBAN' && lanesBy !== '' && !viewport.isCompact && !viewport.isShort);
+  $effect(() => (boardFills ? page.fill('medium') : undefined));
+  const laneLevel = $derived(isLaneByLevel ? aboveShown.find((key) => key === groupingLevel(lanesBy, aboveShown)) : undefined);
+  function groupingLabel(grouping: ListGrouping): string {
+    if (!isParentGrouping(grouping)) return t(`app.list.group_${grouping}`);
+    const named = looks.get(groupingLevel(grouping, aboveShown) ?? '')?.name ?? '';
+    return grouping === 'parent' ? t('app.view.group_parent', { level: named }) : named;
+  }
   /** Names typed into the line, looked up among what this reader already holds (ADR-0102). */
   const names: Names = {
     release: planned.release,
@@ -1132,7 +1305,8 @@
     label: (name) => labelStore.of(id).find((each) => each.name.toLowerCase() === name.toLowerCase())?.id,
     collection: (name) => (container?.parent_id ? containers.collectionsOf(container.parent_id) : []).find((each) => each.name.toLowerCase() === name.toLowerCase())?.id,
     nameOf: (field, value) =>
-      field === 'labels' ? labelStore.of(id).find((each) => each.id === value)?.name
+      field === 'level' ? levelChoices.find((each) => each.key === value)?.label
+      : field === 'labels' ? labelStore.of(id).find((each) => each.id === value)?.name
         : field === 'collection_id' ? containers.find(value)?.name
           : field === 'release_id' ? planned.releaseName(value)
             : field === 'sprint_id' ? planned.sprintName(value)
@@ -1144,16 +1318,38 @@
     return untrack(() => labelStore.open(at));
   });
 
+  /** #s8's list: the place's one level whose entries keep their work in other places. */
+  const portfolioLevel = $derived(portfolioLevelOf(container?.structure?.settings.ladder ?? [], levelRows.inUse, line));
+  /** A view of the place already shows #s8's level by its own name (a template's): the list keeps its own, one tab per name. */
+  const portfolioViewHeld = $derived(portfolioLevel !== undefined && heldViews.some((view) => view.query?.filter !== undefined && shownLevel(formatQuery({ filter: view.query.filter as never }) ?? '') === portfolioLevel));
+  /** #s8's list is drawn: it selects nothing and takes neither density nor the *View* panel, so neither is offered. */
+  const isPortfolioList = $derived(portfolioLevel !== undefined && layout !== 'CALENDAR' && layout !== 'KANBAN');
+  /** A list of a place with levels that shows none: everything, as a tree. */
+  const readsTree = $derived(levelChoices.length > 0 && shownKey === undefined && isListLayout(layout));
+  // A string, so a fresh arrangement with the same grouping does not read the list again.
+  const listGroupedBy = $derived(arrangement !== undefined && isServerGrouping(arrangement.grouping) ? arrangement.grouping : undefined);
   const lineRead = $derived(readQuery(line, names, sortField ? { field: sortField, dir: sortDir } : undefined));
+  // The figures of what lies below, as a string so that the same figures do not read the list again.
+  const listRollup = $derived(isListLayout(layout) && arrangement ? JSON.stringify(rollupsAsked(arrangement.fields, arrangement.grouping, rollupKeys)) : '[]');
+  const listEstimate = $derived(isListLayout(layout) && (arrangement?.fields.includes('estimate') ?? false));
   // The read follows the line once it can be read; a line still being fixed leaves the list as it was.
   $effect(() => {
     const read = lineRead;
-    const grouped = layout === 'KANBAN' ? groupOf(manifest.value, columnsBy, customFieldFilters) : undefined;
+    const withEstimate = listEstimate;
+    const byParent = listGroupedBy;
+    // A parent's group draws 50 rows and offers the rest; the entries serving no goal are named by
+    // no filter, so a group by goals keeps its 200.
+    const grouped = layout === 'KANBAN' ? groupOf(manifest.value, boardColumns.field, customFieldFilters) : byParent ? { field: byParent, limit_per_group: byParent === 'goals' ? 200 : 50 } : undefined;
+    const boardLevel = boardReadLevel(container?.structure?.settings.ladder ?? [], shownKey, layout);
     const held = kept;
+    const asTree = readsTree;
+    const rollup = JSON.parse(listRollup) as NonNullable<ItemsQuery['rollup']>;
     if (!read.ok) return;
     untrack(() => {
-      const filter = bothOf(held, read.query.filter);
-      query = { ...(filter ? { filter } : {}), ...(read.query.sort ? { sort: read.query.sort } : {}), ...(grouped ? { group: grouped } : {}) };
+      const filter = bothOf(bothOf(held, read.query.filter), boardLevel ? ({ field: 'level', op: 'EQ', value: boardLevel } as NonNullable<ItemsQuery['filter']>) : undefined);
+      // Everything as a tree with a filter keeps what the matches hang under (UC-WRK-49 check 3).
+      const withAncestors = asTree && read.query.filter !== undefined;
+      query = { ...(filter ? { filter } : {}), ...(read.query.sort ? { sort: read.query.sort } : {}), ...(grouped ? { group: grouped } : {}), ...(withAncestors ? { withAncestors } : {}), ...(rollup.length > 0 ? { rollup } : {}), ...(withEstimate ? { withEstimate } : {}) };
     });
   });
   /** The line's top-level pieces, drawn as chips over the list. */
@@ -1166,7 +1362,7 @@
     grouping: arrangement?.grouping ?? 'none',
     done: arrangement?.done ?? 'inline',
     fields: arrangement?.fields ?? [],
-    columnsBy,
+    columnsBy: columnsOf(columnsBy, stateMode),
     lanesBy,
     dateField,
     limits: showsLimits,
@@ -1187,14 +1383,24 @@
     dateField = next.dateField;
     showsLimits = next.limits;
   }
-  // The tab's view is what the changes are counted against, taken when the tab changes. A layout's
-  // own tab asks nothing and orders by hand, so a line, an order or lanes carried into it from the
-  // panel stay counted as changes rather than becoming the tab's (scene viewcfg 1).
-  $effect(() => {
+  // The tab's view is what the changes are counted against, taken when the tab or its saved view
+  // changes. A layout's own tab asks nothing and orders by hand, so a line, an order or lanes
+  // carried into it from the panel stay counted as changes rather than becoming the tab's (scene
+  // viewcfg 1); a saved view's is the view as it opened.
+  // A saved view's is taken again while its arrangement still follows the offer (a desk's types
+  // arrive after the view is known), so the offer completing is never counted as a change; once
+  // the person arranges, the view taken last stands.
+  const isArranged = $derived(arrangement !== undefined);
+  let viewTaken: ViewSetup | undefined;
+  let baseSetup = $derived.by<ViewSetup | undefined>(() => {
     void barCurrent;
-    if (!arrangement) return;
-    untrack(() => {
-      if (!barCurrent.startsWith('view:')) baseSetup = { ...setup, line: '', order: undefined, lanesBy: '' };
+    void viewKey;
+    if (!isArranged) return undefined;
+    if (currentView) void arrangement;
+    return untrack(() => {
+      if (currentView && viewArranged !== undefined && viewTaken !== undefined) return viewTaken;
+      viewTaken = currentView ? setup : undefined;
+      return currentView ? setup : { ...setup, line: '', order: undefined, lanesBy: '' };
     });
   });
   // A line handed over in memory (a dashboard widget's *Als Liste öffnen*) is applied once the
@@ -1209,8 +1415,9 @@
       line = handed;
     });
   });
-  const viewChanged = $derived(baseSetup ? changedParts(setup, baseSetup) : 0);
-  const currentView = $derived(viewAsked ? heldViews.find((each) => each.id === viewAsked) : undefined);
+  // The level arrives after the tab's view is taken: a list's board is by done either way.
+  const baseShown = $derived(baseSetup ? { ...baseSetup, columnsBy: columnsOf(baseSetup.columnsBy, stateMode) } : undefined);
+  const viewChanged = $derived(baseShown ? changedParts(setup, baseShown) : 0);
   const baseName = $derived(currentView?.name ?? t(`app.view.${baseSetup?.layout ?? layout}`));
   const mayOverwrite = $derived(currentView !== undefined && (currentView.owner_id === actor.account?.id || holds(structureRole ?? undefined, 'STRUCTURE').status === 'permitted'));
 
@@ -1227,10 +1434,18 @@
   );
   const fieldLabel = (field: string) => {
     if (field.startsWith('custom_fields.')) return customNames[field.slice('custom_fields.'.length)] ?? field;
+    // The parent as the board groups by it; the reader's key `parent` names the tree's parent_id.
+    if (field === 'parent') return t('app.qkey.parent');
+    // Done has no reader key; the scene's *Group by* names it as the list names its group.
+    if (field === 'is_completed') return t('app.view.done');
     const key = Object.entries(READER_KEYS).find(([, name]) => name === field)?.[0];
     return key && messages.has(`app.qkey.${key.replaceAll('.', '_')}`) ? t(`app.qkey.${key.replaceAll('.', '_')}`) : field;
   };
-  const columnLabel = (field: string) => (field.startsWith('cf.') ? (customNames[field.slice(3)] ?? field.slice(3)) : t(`app.list.col_${field}`));
+  const columnLabel = (field: ListField) => {
+    const rolled = rolledColumn(field);
+    if (rolled) return t(rolled.code, rolled.key ? { field: customNames[rolled.key] ?? rolled.key } : {});
+    return field.startsWith('cf.') ? (customNames[field.slice(3)] ?? field.slice(3)) : t(`app.list.col_${field}`);
+  };
   const customNames = $derived<Record<string, string>>(
     container?.type === 'COLLECTION' ? Object.fromEntries(customFields.of(container.id).map((each) => [each.key, each.name ?? each.key])) : {},
   );
@@ -1244,9 +1459,13 @@
     ((manifest.value as { query_keys?: readonly QueryKey[] } | undefined)?.query_keys ?? []).filter((key) => !['asset', 'page', 'goal'].includes(key.product ?? '')),
   );
   /** A lane's value as it reads: a person, a label or a column by name. */
+  /** The due groups the server answers, by the list's words for them. */
+  const DUE_WORDS = { OVERDUE: 'app.list.due_overdue', TODAY: 'app.list.due_today', THIS_WEEK: 'app.list.due_week', LATER: 'app.list.due_later', NONE: 'app.list.due_none' } as const;
   function laneName(field: string, value: string): string | undefined {
     if (field === 'assignee_id' || field === 'created_by') return accounts.nameOf(value);
     if (field === 'bucket_id') return buckets.of(id).find((each) => each.id === value)?.name;
+    if (field === 'labels') return labelStore.of(id).find((each) => each.id === value)?.name;
+    if (field === 'due_bucket' && value in DUE_WORDS) return t(DUE_WORDS[value as keyof typeof DUE_WORDS]);
     return undefined;
   }
 
@@ -1265,6 +1484,9 @@
       },
     ));
   });
+  // The count asks the collection's top entries (`include_descendants: false`); where the list draws
+  // an outline of entries in entries (#s9), the words say so rather than read as the whole tree.
+  const countsTop = $derived(outlineLevelsOf(container?.structure?.settings.ladder ?? []).size > 0);
   let typingKey = $state<string | undefined>(undefined);
   let valueCounts = $state<Record<string, readonly CountedValue[]>>({});
   $effect(() => {
@@ -1302,7 +1524,7 @@
     try {
       await work();
       announcer.say(t('app.views.saved_announced'));
-      baseSetup = setup;
+      baseSetup = viewTaken = setup;
     } catch (error) {
       saveFailure = renderProblem(error as never, messages).message;
     } finally {
@@ -1332,10 +1554,31 @@
     void savingView(() => savedViews.update(view.id, { layout, query: queryDocumentOf(query, container.id), grouping: groupingOf(setup), visible_fields: [...setup.fields] } as never, view.version));
   }
 
+  /**
+   * The view bar's ＋ (scene #s10c 1, UC-WRK-50 check 2): a layout chosen is written as a saved view
+   * of the collection, named by the layout's word where no view of the bar carries it yet, and
+   * opened. A board of a collection without columns is grouped by open and done.
+   */
+  async function addView(layout: string, sharing: 'PRIVATE' | 'SCOPE') {
+    if (container?.type !== 'COLLECTION') return;
+    const at = container.id;
+    const word = t(layout === 'LIST_EXPANDED' ? 'app.views.add_tree' : `app.view.${layout}`);
+    const taken = [...heldViews.map((view) => view.name), ...offeredLayouts.map((each) => t(isListLayout(each) ? 'app.view.LIST_COLLAPSED' : `app.view.${each}`))];
+    const name = freeName(word, taken, (number) => t('app.views.add_numbered', { name: word, number: String(number) }));
+    failure = undefined;
+    try {
+      const created = await savedViews.create(newViewOf({ collectionId: at, layout, name, sharing, hasColumns: buckets.of(at).length > 0 }) as never, crypto.randomUUID());
+      announcer.say(t('app.views.added_announced', { name }));
+      onnavigate(`/collections/${at}?view=${encodeURIComponent(created.id)}`);
+    } catch (error) {
+      failure = renderProblem(error as TransportError, messages);
+    }
+  }
+
   /** The filter's words: how many conditions hold, or the plain verb. */
   const filterLabel = $derived(viewChanged > 0 ? t('app.viewcfg.button_changed', { count: String(viewChanged) }) : t('app.viewcfg.button'));
   /** Whether the toolbar offers the selection mode, where a screen's verbs are (ADR-0063 decision 8). */
-  const maySelect = $derived(container?.type === 'COLLECTION' && mayChangeSome);
+  const maySelect = $derived(container?.type === 'COLLECTION' && mayChangeSome && !isPortfolioList);
   /** Whether the head offers the ⚙ to the place's settings: to whom the shape belongs (UC-WRK-23 checks 1, 9). */
   const showsSettings = $derived(mayShape && Boolean(container?.structure));
   /**
@@ -1343,7 +1586,7 @@
    * screen offers (UC-WRK-27 check 2), wherever on the screen it stands.
    */
   const toolActs = $derived<readonly Act[]>([
-    ...(container?.type === 'COLLECTION' ? [{ id: 'page:filter', label: filterLabel, icon: 'sliders-horizontal' as const, run: () => (isFilterOpen = !isFilterOpen) }] : []),
+    ...(container?.type === 'COLLECTION' && !isPortfolioList ? [{ id: 'page:filter', label: filterLabel, icon: 'sliders-horizontal' as const, run: () => (isFilterOpen = !isFilterOpen) }] : []),
     ...(maySelect ? [{ id: 'page:menu-select', label: t('app.bulk.select_mode'), icon: 'square-check' as const, run: () => selection.start() }] : []),
     ...(showsSettings && !readOnlyReason ? [{ id: 'page:menu-structure', label: t('app.settings.open', { name: container?.name ?? '' }), icon: 'settings' as const, run: () => openStructure() }] : []),
   ]);
@@ -1394,7 +1637,7 @@
         if (item && !item.disabledReason) choseFromMenu(item.id);
       }
       if (wish.add && mayCreateIn(container, myRole, manifest.value)) {
-        if (layout === 'KANBAN' || layout === 'TIMELINE') layout = listLayout;
+        if (layout === 'KANBAN' || layout === 'TIMELINE') drawLayout(listLayout);
         isAddWished = true;
       }
     });
@@ -1432,7 +1675,7 @@
       <p class="workflow-line" data-collection-workflows={workflowsHere.map((each) => each.key).join(' ')}>
         {t('app.workflows.runs_here')}
         {#each workflowsHere as each, index (each.key)}
-          {#if index > 0}<span aria-hidden="true">·</span>{/if}
+          {#if index > 0}{' '}<span aria-hidden="true">·</span>{' '}{/if}
           <a href="/administration/workflows" data-collection-workflow={each.key} onclick={(event) => { event.preventDefault(); onnavigate('/administration/workflows'); }}>
             {each.name ?? t('workflows.default_name')}
           </a>
@@ -1455,12 +1698,15 @@
     {#if hasMilestone && container.milestone}<ContainerMilestone milestone={container.milestone} />{/if}
   {/snippet}
   {#snippet entryTools()}
-    {#if isListLayout(layout) && !viewport.isBelowExpanded}
+    {#if isListLayout(layout) && !viewport.isBelowExpanded && !isPortfolioList}
       <DensitySwitch label={t('app.list.density')} comfortableLabel={t('app.list.density_comfortable')} compactLabel={t('app.list.density_compact')} list="collection" bind:density={listDensity} />
     {/if}
     {#if maySelect && !viewport.isCompact}
       <Button size="sm" tone="secondary" icon="square-check" data-opener="select" onclick={() => { isFilterOpen = false; selection.start(); }}>{t('app.bulk.select_mode')}</Button>
     {/if}
+  {/snippet}
+  {#snippet addViewMenu({ close }: { close: () => void })}
+    <AddViewMenu mayShare={mayShape} isCompact={viewport.isCompact} onchoose={(layout, sharing) => { close(); void addView(layout, sharing); }} />
   {/snippet}
   {#snippet headNotices()}
     <!-- The two archive states say different things and offer different controls, which is the
@@ -1501,16 +1747,21 @@
     {/snippet}
     {#snippet barTools()}
       {@render insideToggle()}
+      {#if layout === 'KANBAN' && columnsCarry}
+        <!-- A board of another level groups by state, not by the collection's columns; it names its
+             grouping, which the view panel changes (#s6e). -->
+        <Button size="sm" tone="subtle" icon="layout-grid" aria-expanded={isFilterOpen} onclick={() => (isFilterOpen = true)}>{t('app.board.group_named', { name: fieldLabel(boardColumns.field) })}</Button>
+      {/if}
       {#if isDesk && modulesOn.includes('SERVICE_DESK')}<Button size="sm" tone="subtle" icon="external-link" onclick={() => onnavigate(`/portal/${container.id}`)}>{t('app.nav.open_portal')}</Button>{/if}
     {/snippet}
     {#snippet filterTool()}
-      <Button size="sm" tone="secondary" icon="sliders-horizontal" data-opener="view" aria-expanded={isFilterOpen} onclick={() => (isFilterOpen = !isFilterOpen)}>{filterLabel}</Button>
+      {#if !isPortfolioList}<Button size="sm" tone="secondary" icon="sliders-horizontal" data-opener="view" aria-expanded={isFilterOpen} onclick={() => (isFilterOpen = !isFilterOpen)}>{filterLabel}</Button>{/if}
     {/snippet}
     {#snippet compactTools()}
       {@render insideToggle()}
       <!-- A phone (scene board 4): *Filter* on the chip's line opens the strip's sheet, and *View*
            is reached from there; selecting is in ⋯. -->
-      {#if container.type === 'COLLECTION'}
+      {#if container.type === 'COLLECTION' && !isPortfolioList}
         <Button size="sm" tone="secondary" icon="funnel" data-opener="filter" aria-expanded={isPhoneFilterOpen} onclick={() => (isPhoneFilterOpen = true)}>{t('app.viewcfg.phone_filter', { count: String(queryPieces.length) })}</Button>
       {/if}
     {/snippet}
@@ -1523,19 +1774,20 @@
       </button>
     {/snippet}
   <!-- From `expanded` the panel *Ansicht* stands beside the page, which narrows (scene viewcfg). -->
-  <div class="beside-pane">
+  <div class="beside-pane" data-fills={boardFills ? '' : undefined}>
   <WorkPage>
     {#snippet top()}
     {#if container.type === 'COLLECTION'}
     <CollectionHead
       collectionId={container.id}
       current={barCurrent}
+      listName={portfolioLevel && !portfolioViewHeld ? t('app.level.portfolio_view', { levels: looks.get(portfolioLevel)?.plural ?? '' }) : undefined}
       changed={viewChanged > 0 ? t('app.viewcfg.tab_changed', { count: String(viewChanged) }) : undefined}
       onnavigate={(path) => onnavigate(keepingOpen(path))}
       figure={container.figure || hasAi || hasMilestone ? collectionFigure : undefined}
       primary={newMenu}
       place={{ items: placeItems, onselect: choseFromMenu }}
-      add={{ label: t('app.views.menu_save'), onselect: () => choseView('save') }}
+      add={{ label: t('app.views.add'), menu: addViewMenu }}
       tools={barTools}
       {compactTools}
       notices={headNotices}
@@ -1592,7 +1844,7 @@
 
     {#if container.type === 'HUB'}
       <!-- One line per product on here (user-experience.md §7.9), above the collections it is about. -->
-      <HubProductLines hubId={container.id} {modulesOn} collectionIds={collections.map((each) => each.id)} />
+      <HubProductLines hubId={container.id} {modulesOn} optionsOn={placeOptions} collectionIds={collections.map((each) => each.id)} />
       {#if collections.length === 0}
         <!-- §4.1: say what this place is for, and offer the one action. An archived hub keeps it in
              its place with the page's reason as a bubble, as the head's own actions do
@@ -1622,7 +1874,7 @@
         <!-- The collections as cards with what counts in each (ux-inventory.md §E4), the way to a
              new one the last card, where they are. -->
         <!-- No card to create one: *New ▾* in the head and ＋ on *Collections* make it (the mockup). -->
-        <CollectionCards {collections} planning={modulesOn.includes('PLANNING')} />
+        <CollectionCards {collections} planning={modulesOn.includes('PLANNING') && placeOptions.includes('planning.sprints')} />
       {/if}
       <!-- What changed last in the hub's collections (user-experience.md §7.9). -->
       <HubActivity hubId={container.id} {modulesOn} />
@@ -1636,7 +1888,7 @@
       <div class="list-tools" role="group" aria-label={t('app.list.tools')} data-bare={viewport.isCompact && queryPieces.length === 0 ? '' : undefined}>
         {#if viewport.isCompact}
           <!-- A phone: the strip with "+n" and the filter sheet (scene qline 5). -->
-          <QueryStrip {line} keys={queryKeys} total={lineCount} values={(key) => valueCounts[key] ?? []} ontyping={(key) => (typingKey = key)} onchange={(next) => { line = next; if (next.trim() === '') kept = undefined; }} bind:isSheetOpen={isPhoneFilterOpen} sheetEnd={phoneViewRow} />
+          <QueryStrip {line} keys={queryKeys} total={lineCount} isTopCount={countsTop} values={(key) => valueCounts[key] ?? []} ontyping={(key) => (typingKey = key)} onchange={(next) => { line = next; if (next.trim() === '') kept = undefined; }} bind:isSheetOpen={isPhoneFilterOpen} sheetEnd={phoneViewRow} nameOf={(key, value) => (key === 'level' ? names.nameOf?.(key, value) : undefined)} />
         {:else}
           <QueryChips {line} {names} onchange={(next) => (line = next)} />
         {/if}
@@ -1661,6 +1913,11 @@
           {#if layout === 'CALENDAR'}
             <CalendarView collectionId={container.id} {query} dateField={dateField} onopen={(itemId) => (opensBeside ? openBeside(itemId) : onnavigate(`/items/${itemId}`))} />
           {:else if layout === 'KANBAN'}
+            <!-- While a new board level's entries are placed, the board says so; the ones not yet
+                 placed stand in the column-less column (UC-WRK-47 check 13). -->
+            {#if container.structure?.settings.board_placing}
+              <BoardPlacing ladder={container.structure.settings.ladder ?? []} hubId={container.parent_id ?? undefined} />
+            {/if}
             <Board
               collectionId={container.id}
               isReadOnly={isReadOnly}
@@ -1676,13 +1933,21 @@
               {mayShape}
               level={stateMode}
               isWorkflowPaused={isWorkflowPaused}
-              workflow={boardShape}
+              workflow={levelShape}
+              placeWorkflow={boardShape}
               {levelOfType}
               showsKey={arrangement?.fields.includes('key') ?? false}
-              lanesBy={lanesBy || undefined}
+              lanesBy={isLaneByLevel && !laneLevel ? undefined : lanesBy || undefined}
+              fills={boardFills}
               laneName={(value) => laneName(lanesBy, value)}
+              parentLanes={laneLevel ? { parentLook: looks.get(laneLevel), shownLook: shownKey ? looks.get(shownKey) : undefined, ...(lanesBy === 'parent' ? {} : { betweenLook: looks.get(aboveShown[0] ?? '') }), lookOf: (key) => looks.get(key) } : undefined}
               {showsLimits}
+              {columnsCarry}
+              columnName={(value) => laneName(boardColumns.field, value)}
+              cardLook={(container.structure?.settings.ladder ?? []).length > 0 ? lookOfLevel : undefined}
             />
+          {:else if portfolioLevel}
+            <InitiativeList collectionId={container.id} look={looks.get(portfolioLevel)} lookOf={(key) => looks.get(key ?? '')} {onnavigate} isExpanded={layout === 'LIST_EXPANDED'} />
           {:else}
             <!-- Read-only follows the container: an archived collection's entries are read-only with
                  it (I-C3), and the notice above says so once; the rows say nothing of their own.
@@ -1722,6 +1987,13 @@
               {levelOfType}
               withSla={isDesk && modulesOn.includes('SERVICE_DESK')}
               {customNames}
+              groupLook={arrangement && isParentGrouping(arrangement.grouping) ? looks.get(groupingLevel(arrangement.grouping, aboveShown) ?? '') : undefined}
+              shownLook={shownKey ? looks.get(shownKey) : undefined}
+              shownLevel={shownKey}
+              lookOf={(key) => looks.get(key)}
+              parentLook={arrangement?.grouping.startsWith('ancestor.') ? looks.get(aboveShown[0] ?? '') : undefined}
+              parentLevel={arrangement?.grouping.startsWith('ancestor.') ? aboveShown[0] : undefined}
+              isNumbered={!shownKey && (container.structure?.settings.ladder ?? []).some((rung) => (rung.nests ?? 0) > 0)}
             />
             </div>
           {/if}
@@ -1755,17 +2027,21 @@
     <ViewPanel
       bind:isOpen={isFilterOpen}
       bind:setup={() => setup, applySetup}
-      base={baseSetup ?? setup}
+      base={baseShown ?? setup}
       baseName={baseName}
       changed={viewChanged}
       layouts={panelLayouts}
-      groupings={listOffer ? offeredGroupings(listOffer).map((each) => ({ value: each, label: t(`app.list.group_${each}`) })) : []}
+      {levelChoices}
+      groupings={listOffer ? offeredGroupings(listOffer).map((each) => ({ value: each, label: groupingLabel(each), ...(isParentGrouping(each) ? { icon: looks.get(groupingLevel(each, aboveShown) ?? '')?.icon } : {}), ...(each.startsWith('ancestor.') ? { hint: t('app.view.level_above') } : {}) })) : []}
       sortFields={sortFields.map((field) => ({ value: field, label: fieldLabel(field) }))}
       fields={listOffer ? offeredFields(listOffer).map((each) => ({ value: each, label: columnLabel(each), isNew: each === 'requester' || each === 'priority' || each === 'sla' || each.startsWith('cf.') })) : []}
       boardFields={boardFields}
+      columnsCarried={columnsCarry ? boardColumns.field : undefined}
+      laneParents={aboveShown.map((key, at) => (at === 0 ? { value: 'parent', label: groupingLabel('parent') } : { value: `ancestor.${key}`, label: groupingLabel(`ancestor.${key}`) }))}
       dateFields={dateFields}
       keys={queryKeys}
       total={lineCount}
+      isTopCount={countsTop}
       values={(key) => valueCounts[key] ?? []}
       ontyping={(key) => (typingKey = key)}
       words={lineRead.ok ? lineRead.words : []}
@@ -1780,6 +2056,8 @@
       onexport={() => { isFilterOpen = false; isExportingFiltered = true; }}
       onfeeds={() => { isFilterOpen = false; subscribing = undefined; isManagingFeeds = true; }}
       onmanage={heldViews.length > 0 ? () => { isFilterOpen = false; viewsIntent = 'manage'; isManagingViews = true; } : undefined}
+      columns={columnsOffer}
+      oncolumns={() => { isFilterOpen = false; columnsAsked = columnsOffer; }}
     />
   {/if}
   </div>
@@ -1833,7 +2111,7 @@
   />
   <ExportDialog view={exporting} onclose={() => (exporting = undefined)} />
   <ExportDialog
-    filtered={isExportingFiltered ? { collectionId: container.id, name: container.name, query } : undefined}
+    filtered={isExportingFiltered ? { collectionId: container.id, name: container.name, query, isTree: readsTree } : undefined}
     onclose={() => (isExportingFiltered = false)}
   />
   <FeedsDialog bind:isOpen={isManagingFeeds} view={subscribing} collectionId={container.id} />
@@ -1854,6 +2132,9 @@
        and a hub composes the workspace and itself. -->
 {/if}
 
+{#if columnsAsked && container}
+  <ColumnsDialog collectionId={container.id} asked={columnsAsked} onclose={() => (columnsAsked = undefined)} ondone={columnsChanged} />
+{/if}
 {#if levelAsked && container}
   <BoardLevelDialog collectionId={container.id} asked={levelAsked} onclose={() => (levelAsked = undefined)} ondone={levelSwitched} />
 {/if}
@@ -1927,6 +2208,21 @@
   .split { display: flex; align-items: flex-start; gap: var(--sp-300); min-width: 0; }
 
   .entries { flex: 1; min-width: 0; }
+
+  /* A filled page (`page.fill`) draws its own edges: the frame's padding and measure, here, and
+     a column down to the board, which takes what is left and scrolls on its own. The measure is
+     the content's, the padding outside it, so the page stands as wide as in every other view. */
+  .beside-pane[data-fills] {
+    box-sizing: border-box;
+    block-size: 100%;
+    max-inline-size: calc(var(--layout-content-max) + var(--sp-300) + var(--sp-300));
+    margin-inline: auto;
+    padding: var(--sp-300);
+    align-items: stretch;
+  }
+  .beside-pane[data-fills] > :global(.page) { min-block-size: 0; }
+  .beside-pane[data-fills] .split { flex: 1; min-block-size: 0; align-items: stretch; }
+  .beside-pane[data-fills] .entries { display: flex; flex-direction: column; min-block-size: 0; }
 
 
 

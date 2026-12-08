@@ -171,6 +171,7 @@
 
   .said { color: var(--text-subtle); font-size: var(--fs-075); }
 
-  /* The column the frame gives the fold, so the story is measured against the real width. */
+  /* The room the frame gives the fold's marks, its hairline outside it, so the story is measured
+     against the real width. */
   .pane[data-rail] { max-width: var(--layout-sidenav-rail); }
 </style>

@@ -61,6 +61,9 @@ func (h CopyWorkflowHere) Execute(ctx context.Context, actor appshared.ActorCont
 		if err != nil {
 			return err
 		}
+		if err := h.Desk.approvalsAllowed(ctx, actor, cmd.HubID, copied.Published); err != nil {
+			return err
+		}
 		if err := h.Desk.Workflows.Insert(ctx, copied); err != nil {
 			return err
 		}

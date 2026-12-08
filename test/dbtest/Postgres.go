@@ -153,14 +153,13 @@ func requirePgvector(ctx context.Context, adminDSN string) error {
 	return nil
 }
 
-// Migrate applies db/migrations the way production does - through goose, not by loading
-// schema.sql - and then runs cmd/migrate, which finishes what a file cannot: the ON ONLY indexes of
-// a partitioned table built on each partition and attached (partitionindex.go). A migration that
-// only works when applied by a test is not a migration.
+// Migrate applies db/migrations the way production does: cmd/migrate alone, not schema.sql, and not
+// goose first. On a fresh database the harness then starts as an installation's first run does -
+// the release gate open (cmd/migrate raises a new installation's floor) - and the migrator finishes
+// what a file cannot: the ON ONLY indexes of a partitioned table built on each partition and
+// attached (partitionindex.go). After MigrateTo it is an upgrade, as in production. A migration
+// that only works when applied by a test is not a migration.
 func Migrate(ctx context.Context, dsn string) error {
-	if err := goose(ctx, dsn, "up"); err != nil {
-		return err
-	}
 	return migrator(ctx, dsn)
 }
 

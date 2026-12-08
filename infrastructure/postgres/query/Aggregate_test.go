@@ -4,6 +4,8 @@
 package query
 
 import (
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +13,7 @@ import (
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
+	"github.com/Jersyfi/hubtask/core/domain/model/work"
 )
 
 func aggregationOf(t *testing.T, raw map[string]any, shapes map[string]view.CustomShape) view.Aggregation {
@@ -322,5 +325,202 @@ func TestAPagesSummaryCountsTheBoundSpaces(t *testing.T) {
 	}
 	if strings.Count(statement.SQL, "$") != len(statement.Args) {
 		t.Errorf("placeholders and arguments disagree:\n%s", statement.SQL)
+	}
+}
+
+// Contract §5: a summary groups by the due bucket, the parent across places and the ancestor on a
+// level, one key per entry; a part whose parent is out of the reader's reach is keyed UNAVAILABLE,
+// never by its parent's id, unless the reader may read that parent itself. An
+// unanswered summary is refused rather than compiled as nothing.
+func TestASummaryGroupsByTheNewGroupableFields(t *testing.T) {
+	readable := []shared.ID{shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")}
+	shared122 := []shared.ID{shared.MustParseID("0192f000-0000-7000-8000-0000000000c2")}
+	tests := []struct {
+		name   string
+		field  string
+		answer func(view.Aggregation) view.Aggregation
+		want   []string
+	}{
+		{"the due bucket", "due_bucket", func(a view.Aggregation) view.Aggregation {
+			a.Due = dueMoments
+			return a
+		}, []string{`SELECT CASE WHEN wi.due_at IS NULL THEN 'NONE' WHEN wi.due_at < $`}},
+		{"the parent across places", "parent", func(a view.Aggregation) view.Aggregation {
+			a.Readable, a.Shared = readable, shared122
+			return a
+		}, []string{
+			`SELECT CASE WHEN wi.parent_id IS NOT NULL THEN wi.parent_id::text WHEN wi.part_of_id = ANY($`,
+			`::uuid[]) THEN wi.part_of_id::text WHEN (wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL AND NOT EXISTS (`,
+			`THEN 'UNAVAILABLE' ELSE wi.part_of_id::text END, NULL::text,`,
+		}},
+		{"the ancestor", "ancestor.story", func(a view.Aggregation) view.Aggregation {
+			a.Readable, a.Levels = readable, levelRefs[1:2]
+			return a
+		}, []string{
+			`SELECT CASE WHEN (wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL AND NOT EXISTS (`,
+			`THEN 'UNAVAILABLE' ELSE (CASE WHEN wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL THEN (SELECT a.id`,
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			aggregation := aggregationOf(t, map[string]any{"function": "COUNT", "group_by": test.field}, nil)
+			search := searchOf(t, nil, view.Spec{})
+			if _, err := Aggregate(search, aggregation, "UTC", 5001); !errors.Is(err, shared.ErrValidation) {
+				t.Fatalf("an unanswered summary: got %v", err)
+			}
+			statement, err := Aggregate(search, test.answer(aggregation), "UTC", 5001)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range test.want {
+				if !strings.Contains(statement.SQL, want) {
+					t.Errorf("want %s in\n%s", want, statement.SQL)
+				}
+			}
+			if !strings.Contains(statement.SQL, ` GROUP BY 1, 2`) {
+				t.Errorf("not grouped:\n%s", statement.SQL)
+			}
+		})
+	}
+}
+
+// The parents a summary by parent asks the reader about: those of the kept parts
+// whose parent stands in no readable collection, each once, at most the bound.
+func TestASummaryReadsTheUnavailableParentsBounded(t *testing.T) {
+	readable := []shared.ID{shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")}
+	statement, err := UnavailableParents(searchOf(t, nil, view.Spec{}), readable, view.MaxGroups)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`SELECT DISTINCT wi.part_of_id FROM work_item wi WHERE `,
+		` AND (wi.parent_id IS NULL AND wi.part_of_id IS NOT NULL AND NOT EXISTS (`,
+		` ORDER BY 1 LIMIT $`,
+	} {
+		if !strings.Contains(statement.SQL, want) {
+			t.Errorf("want %s in\n%s", want, statement.SQL)
+		}
+	}
+	if last := statement.Args[len(statement.Args)-1]; last != int64(view.MaxGroups) {
+		t.Errorf("the bound is %v, want %d", last, view.MaxGroups)
+	}
+}
+
+// Contract §5: a summary by labels counts an entry in the row of each of its live labels, and the
+// entries without one under the null key; a deleted label is none.
+func TestASummaryByLabelsCountsAnEntryInEachOfItsLabels(t *testing.T) {
+	aggregation := aggregationOf(t, map[string]any{"function": "COUNT", "group_by": "labels"}, nil)
+	statement, err := Aggregate(searchOf(t, nil, view.Spec{}), aggregation, "UTC", 5001)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`SELECT il.label_id::text, NULL::text, count(*)::bigint, NULL::numeric FROM work_item wi`,
+		` LEFT JOIN (item_label il JOIN label l ON l.tenant_id = il.tenant_id AND l.id = il.label_id `,
+		`AND l.deleted_at IS NULL) ON il.tenant_id = wi.tenant_id AND il.item_id = wi.id WHERE `,
+		` GROUP BY 1, 2`,
+	} {
+		if !strings.Contains(statement.SQL, want) {
+			t.Errorf("want %s in\n%s", want, statement.SQL)
+		}
+	}
+}
+
+// Contract §5: a summary by a MULTI_SELECT field counts an entry in the row of each option it
+// holds, the options bound as one array; the entries holding none count under the null key.
+// Unanswered, it is refused.
+func TestASummaryBySeveralChoicesCountsAnEntryInEachOption(t *testing.T) {
+	shape := view.ShapeOf([]work.CustomFieldKind{work.CustomFieldMultiSelect})
+	aggregation := aggregationOf(t, map[string]any{"function": "COUNT", "group_by": "custom_fields.tags"},
+		map[string]view.CustomShape{"tags": shape})
+	search := searchOf(t, nil, view.Spec{})
+	if _, err := Aggregate(search, aggregation, "UTC", 5001); !errors.Is(err, shared.ErrValidation) {
+		t.Fatalf("an unanswered summary: got %v", err)
+	}
+	aggregation.Options = []string{"red", "green"}
+	statement, err := Aggregate(search, aggregation, "UTC", 5001)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`SELECT o.g, NULL::text, count(*)::bigint, NULL::numeric FROM work_item wi`,
+		` LEFT JOIN LATERAL (SELECT k.g FROM unnest($`,
+		`::text[]) AS k(g) WHERE EXISTS (SELECT 1 FROM entry_field_value efv JOIN custom_field_definition cfd `,
+		`::text AND efv.text = k.g)) o ON true WHERE `,
+		` GROUP BY 1, 2`,
+	} {
+		if !strings.Contains(statement.SQL, want) {
+			t.Errorf("want %s in\n%s", want, statement.SQL)
+		}
+	}
+}
+
+// A summary's rows come in the order its grouping shows: the due
+// buckets in the enum's order, bound as one array; the statement sorts its own columns, so the
+// grouped key is not written twice.
+func TestASummaryByDueBucketOrdersItsRowsByTheBuckets(t *testing.T) {
+	aggregation := aggregationOf(t, map[string]any{"function": "COUNT", "group_by": "due_bucket"}, nil)
+	aggregation.Due = dueMoments
+	statement, err := Aggregate(searchOf(t, nil, view.Spec{}), aggregation, "UTC", 5001)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`SELECT s.g, s.p, s.n, s.v FROM (SELECT CASE WHEN wi.due_at IS NULL THEN 'NONE'`,
+		` GROUP BY 1, 2) s(g, p, n, v) ORDER BY array_position($`,
+		`::text[], s.g), s.p ASC NULLS LAST LIMIT $`,
+	} {
+		if !strings.Contains(statement.SQL, want) {
+			t.Errorf("want %s in\n%s", want, statement.SQL)
+		}
+	}
+	found := false
+	for _, arg := range statement.Args {
+		if buckets, ok := arg.([]string); ok && slices.Equal(buckets, view.DueBuckets()) {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("the buckets are not bound in their order: %v", statement.Args)
+	}
+}
+
+// A summary by level answers its rows in the ladder's rank, the levels' keys bound in the order
+// the use case answered them.
+func TestASummaryByLevelOrdersItsRowsByTheLadder(t *testing.T) {
+	aggregation := aggregationOf(t, map[string]any{"function": "COUNT", "group_by": "level"}, nil)
+	aggregation.Levels = levelRefs
+	statement, err := Aggregate(searchOf(t, nil, view.Spec{}), aggregation, "UTC", 5001)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `) s(g, p, n, v) ORDER BY array_position($`; !strings.Contains(statement.SQL, want) {
+		t.Errorf("want %s in\n%s", want, statement.SQL)
+	}
+	found := false
+	for _, arg := range statement.Args {
+		if keys, ok := arg.([]string); ok && slices.Equal(keys, []string{"task", "story", "work_package"}) {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("the levels are not bound in their rank: %v", statement.Args)
+	}
+}
+
+// A summary by the parent across places or by an ancestor answers UNAVAILABLE after every keyed
+// row and the rows without one last, as the query's groups stand (contract §5).
+func TestASummaryAnswersUnavailableAndNoneLast(t *testing.T) {
+	readable := []shared.ID{shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")}
+	for _, field := range []string{"parent", "ancestor.story"} {
+		aggregation := aggregationOf(t, map[string]any{"function": "COUNT", "group_by": field}, nil)
+		aggregation.Readable, aggregation.Levels = readable, levelRefs[1:2]
+		statement, err := Aggregate(searchOf(t, nil, view.Spec{}), aggregation, "UTC", 5001)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := `) s(g, p, n, v) ORDER BY s.g = 'UNAVAILABLE' ASC NULLS LAST, s.g ASC NULLS LAST, s.p ASC NULLS LAST LIMIT $`; !strings.Contains(statement.SQL, want) {
+			t.Errorf("%s: want %s in\n%s", field, want, statement.SQL)
+		}
 	}
 }

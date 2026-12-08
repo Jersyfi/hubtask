@@ -120,7 +120,7 @@ const searchDashboardNames = `-- name: SearchDashboardNames :many
 SELECT d.id, d.hub_id, d.owner_id, d.name, d.sharing, d.group_ids, d.updated_at,
        coalesce(strpos(lower(d.name), ($1::text[])[1]) = 1, false) AS leads
 FROM dashboard d
-WHERE d.tenant_id = current_tenant_id()
+WHERE d.tenant_id = current_tenant_id() AND d.deleted_at IS NULL
   AND ($2::uuid IS NULL OR d.hub_id = $2::uuid)
   AND NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t WHERE strpos(lower(d.name), t) = 0)
 ORDER BY leads DESC, d.updated_at DESC, d.id
@@ -366,7 +366,7 @@ const searchGoalNames = `-- name: SearchGoalNames :many
 SELECT g.id, g.hub_id, g.title, g.status, g.updated_at,
        coalesce(strpos(lower(g.title), ($1::text[])[1]) = 1, false) AS leads
 FROM goal g
-WHERE g.tenant_id = current_tenant_id()
+WHERE g.tenant_id = current_tenant_id() AND g.deleted_at IS NULL
   AND ($2::uuid IS NULL OR g.hub_id = $2::uuid)
   AND ($3::boolean IS NULL
        OR coalesce(g.status = ANY($4::text[]), false) <> $3::boolean)
@@ -649,7 +649,7 @@ SELECT r.id, r.hub_id, r.name, r.state, r.updated_at,
        coalesce(strpos(lower(r.name), ($1::text[])[1]) = 1, false) AS leads
 FROM release r
 JOIN container h ON h.tenant_id = r.tenant_id AND h.id = r.hub_id AND h.deleted_at IS NULL
-WHERE r.tenant_id = current_tenant_id()
+WHERE r.tenant_id = current_tenant_id() AND r.deleted_at IS NULL
   AND ($2::uuid IS NULL OR r.hub_id = $2::uuid)
   AND NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t WHERE strpos(lower(r.name), t) = 0)
 ORDER BY leads DESC, r.updated_at DESC, r.id
@@ -703,7 +703,7 @@ SELECT s.id, c.parent_id AS hub_id, s.collection_id, s.name, s.state, s.updated_
        coalesce(strpos(lower(s.name), ($1::text[])[1]) = 1, false) AS leads
 FROM sprint s
 JOIN container c ON c.tenant_id = s.tenant_id AND c.id = s.collection_id AND c.deleted_at IS NULL
-WHERE s.tenant_id = current_tenant_id()
+WHERE s.tenant_id = current_tenant_id() AND s.deleted_at IS NULL
   AND ($2::uuid IS NULL OR c.parent_id = $2::uuid)
   AND NOT EXISTS (SELECT 1 FROM unnest($1::text[]) t WHERE strpos(lower(s.name), t) = 0)
 ORDER BY leads DESC, s.updated_at DESC, s.id

@@ -352,6 +352,38 @@ func (r CustomFieldRepository) KindsByKey(
 	return kinds, nil
 }
 
+// OptionsByKey answers the option lists of the live MULTI_SELECT definitions under the key in a
+// scope, the widest first.
+func (r CustomFieldRepository) OptionsByKey(
+	ctx context.Context, key string, scope shared.ID,
+) ([][]string, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	container, err := optionalUUID(scope)
+	if err != nil {
+		return nil, err
+	}
+	documents, err := queries.ListCustomFieldOptionsByKey(ctx, sqlc.ListCustomFieldOptionsByKeyParams{
+		Key: key, Scope: container,
+	})
+	if err != nil {
+		return nil, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("reading the custom field options: %w", err))
+	}
+	lists := make([][]string, 0, len(documents))
+	for _, document := range documents {
+		options, err := optionsFrom(document)
+		if err != nil {
+			return nil, err
+		}
+		lists = append(lists, options)
+	}
+	return lists, nil
+}
+
 // optionsFrom reads the option list back. An absent or empty document is nil rather than an empty
 // slice: the domain treats the two as the same thing.
 func optionsFrom(document []byte) ([]string, error) {

@@ -53,6 +53,14 @@ const (
 	ModeReplace Mode = "REPLACE"
 )
 
+// ModulesSection is the section of the modules' blocks, and OptionsAttribute a module block's
+// options by their key: in MERGE they merge by key, so a template that names some options keeps
+// those the place set itself (configuration.md, a module's block).
+const (
+	ModulesSection   = "modules"
+	OptionsAttribute = "options"
+)
+
 // BlockChange is one block's difference: its attributes before and after, and the names that differ.
 type BlockChange struct {
 	Section string
@@ -98,11 +106,36 @@ func Resolve(current, desired Document, mode Mode) Document {
 					delete(merged, attribute)
 					continue
 				}
+				if name == ModulesSection && attribute == OptionsAttribute && mode == ModeMerge {
+					value = mergedOptions(merged[attribute], value)
+				}
 				merged[attribute] = value
 			}
 			target[key] = merged
 		}
 		out[name] = target
+	}
+	return out
+}
+
+// mergedOptions is the options in force with those a MERGE names set; a nil option is left to the
+// level above.
+func mergedOptions(held, named any) any {
+	asked, ok := named.(map[string]any)
+	if !ok {
+		return named
+	}
+	had, _ := held.(map[string]any)
+	out := make(map[string]any, len(had))
+	for key, value := range had {
+		out[key] = value
+	}
+	for key, value := range asked {
+		if value == nil {
+			delete(out, key)
+			continue
+		}
+		out[key] = value
 	}
 	return out
 }

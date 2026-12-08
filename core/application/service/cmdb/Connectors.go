@@ -13,6 +13,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/cmdb"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -91,6 +92,14 @@ type Connectors struct {
 	// SwitchedOff tells the hub's and the workspace's administrators once a scheduled connector
 	// switched itself off after its failures. Optional: nil tells nobody, and the run alert stays.
 	SwitchedOff SwitchedOffNotice
+	// Options answers whether the connector's hub uses Discovery, for the work nobody's call
+	// passes through the gate with; nil runs none of it.
+	Options OptionsInUse
+}
+
+// OptionsInUse refuses an option out of use at a hub or a collection of it (setting.Modules).
+type OptionsInUse interface {
+	RequireOption(ctx context.Context, actor appshared.ActorContext, hubID, collectionID shared.ID, ref module.OptionRef) error
 }
 
 // SwitchedOffNotice is the message a connector that switched itself off leaves.
@@ -179,6 +188,7 @@ type ListCiConnectors struct{ Connectors Connectors }
 func (h ListCiConnectors) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ListCiConnectorsName, Permission: service.PermissionRead,
+		Option: module.Discovery,
 		Summary: "Lists a hub's connectors: the programs its objects are pulled from (GLPI, NetBox, " +
 			"Intune, Entra ID, Hetzner Cloud, OpenStack) and the monitoring programs that post alerts to it " +
 			"(Alertmanager, Zabbix, Checkmk), each with the source it writes as, the hosts it may reach, its " +
@@ -219,6 +229,7 @@ func (h DefineCiConnector) Descriptor() usecase.Descriptor {
 	}
 	return descriptor(usecase.Descriptor{
 		Name: DefineCiConnectorName, Permission: service.PermissionStructure,
+		Option: module.Discovery,
 		Summary: "Adds or changes a connector in a hub: its kind, the workspace's connector source it writes as " +
 			"(whose rank and object types decide what it may change), the address it pulls from over https, the " +
 			"kind's settings (a client's identifier, a directory, an application credential), further hosts it " +
@@ -338,7 +349,9 @@ type SetCiConnectorCredential struct{ Connectors Connectors }
 // Descriptor is the catalogue entry.
 func (h SetCiConnectorCredential) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: SetCiConnectorCredentialName, Permission: service.PermissionStructure,
+		Name:       SetCiConnectorCredentialName,
+		Option:     module.Discovery,
+		Permission: service.PermissionStructure,
 		Summary: "Sets a connector's credential, sealed at rest and never answered again: for a pull, the secret " +
 			"the program gave (a GLPI or Graph client secret, a NetBox or Hetzner token, an OpenStack application " +
 			"credential's secret). For an alert intake Hubtask draws the secret itself and answers it once: the " +
@@ -417,7 +430,9 @@ type RunCiConnector struct{ Connectors Connectors }
 // Descriptor is the catalogue entry.
 func (h RunCiConnector) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: RunCiConnectorName, Permission: service.PermissionWriteItems,
+		Name:       RunCiConnectorName,
+		Option:     module.Discovery,
+		Permission: service.PermissionWriteItems,
 		Summary: "Pulls a connector's source now: page by page from where its last run ended - or from the " +
 			"beginning when a full walk is asked - each page through the one reconciliation as the connector's " +
 			"source, up to 50 pages, the rest at its next run. A dry run fetches the first page and answers what " +
@@ -705,6 +720,14 @@ func (s Connectors) RunScheduled(ctx context.Context, tenantID, id shared.ID) (t
 		return *c.NextRunAt, nil
 	}
 	actor := s.runAs(tenantID, c)
+	if err := s.discoveryAt(ctx, actor, c); err != nil {
+		if !errors.Is(err, shared.ErrForbidden) {
+			return time.Time{}, err
+		}
+		// Out of use at the hub: nothing is pulled or recorded, and the duty stays, owed again a
+		// period later, so the pulls go on once the hub uses Discovery again.
+		return now.Add(time.Duration(c.Every) * time.Minute), nil
+	}
 	if err := s.Inventory.authorizeHub(ctx, actor, c.HubID, true, ConnectorRanAction, connectorTarget, c.ID); err != nil {
 		// The person it runs as lost the right to write the hub: the connector fails, as a source
 		// that refuses does, and stops after its failures.
@@ -730,6 +753,24 @@ func (s Connectors) RunScheduled(ctx context.Context, tenantID, id shared.ID) (t
 	return time.Time{}, nil
 }
 
+// discoveryAt refuses where the connector's hub leaves Discovery out: a scheduled
+// pull and a pushed inventory are the option's, though no gated call carries them.
+func (s Connectors) discoveryAt(ctx context.Context, actor appshared.ActorContext, c domain.Connector) error {
+	if s.Options == nil {
+		return module.OptionRefusal(module.Discovery, module.OptionOffCode)
+	}
+	return s.Options.RequireOption(ctx, actor, c.HubID, "", module.Discovery)
+}
+
+// pushedDiscoveryAt is discoveryAt for a pushed delivery: refused as any other intake reason.
+func (s Connectors) pushedDiscoveryAt(ctx context.Context, actor appshared.ActorContext, c domain.Connector) error {
+	err := s.discoveryAt(ctx, actor, c)
+	if errors.Is(err, shared.ErrForbidden) {
+		return intakeNotFound()
+	}
+	return err
+}
+
 func nextOf(c domain.Connector) time.Time {
 	if c.NextRunAt == nil {
 		return time.Time{}
@@ -753,6 +794,7 @@ type ListCiAlerts struct{ Connectors Connectors }
 func (h ListCiAlerts) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ListCiAlertsName, Permission: service.PermissionRead,
+		Option: module.Discovery,
 		Summary: "Lists the alerts monitoring programs posted to a hub's intakes, the latest first: each problem " +
 			"once by its key, firing or resolved, with its severity and title, how often it fired, the object its " +
 			"host names and the entry opened for it.",

@@ -17,6 +17,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { ACCOUNT, MANIFEST, REDIRECT_URI as REDIRECT, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { choose, chosenValue, labelsOffered, offeredOptions } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -95,7 +96,7 @@ async function open(browser, locale) {
 
 /** The labels of a select's options, in order. */
 async function optionsOf(select) {
-  return select.locator('option').allTextContents().then((all) => all.map((one) => one.trim()));
+  return labelsOffered(select);
 }
 
 for (const locale of ['en', 'de']) {
@@ -115,25 +116,25 @@ for (const locale of ['en', 'de']) {
     const admission = form.getByRole('combobox').nth(1);
 
     // Another provider: all three answers, in the use case's words (check 1, check 3).
-    await kind.selectOption('GENERIC');
+    await choose(kind, 'GENERIC');
     assert.deepEqual(await optionsOf(admission), words.modes);
 
     // Google: never *Anyone this provider knows*; by organisation it asks for Workspace domains,
     // which a personal account belongs to none of (checks 2 and 4).
-    await kind.selectOption('GOOGLE');
+    await choose(kind, 'GOOGLE');
     assert.deepEqual(await optionsOf(admission), [words.modes[0], words.modes[1]]);
-    await admission.selectOption('DOMAINS');
+    await choose(admission, 'DOMAINS');
     assert.equal(await form.getByLabel(words.workspaceDomains).count(), 1);
     assert.match(await form.innerText(), words.emptyAdmitsNobody);
     // Microsoft by organisation asks for Entra directories; any other provider for mail domains -
     // and each says that an empty list admits nobody (check 4).
-    await kind.selectOption('MICROSOFT');
-    await admission.selectOption('DOMAINS');
+    await choose(kind, 'MICROSOFT');
+    await choose(admission, 'DOMAINS');
     assert.equal(await form.getByLabel(words.entraDirectories).count(), 1);
     assert.equal(await form.getByLabel(words.mailDomains).count(), 0);
     assert.match(await form.innerText(), words.emptyAdmitsNobody);
-    await kind.selectOption('GENERIC');
-    await admission.selectOption('DOMAINS');
+    await choose(kind, 'GENERIC');
+    await choose(admission, 'DOMAINS');
     assert.equal(await form.getByLabel(words.mailDomains).count(), 1);
     assert.equal(await form.getByLabel(words.entraDirectories).count(), 0);
     assert.equal(await form.getByLabel(words.workspaceDomains).count(), 0);
@@ -142,10 +143,10 @@ for (const locale of ['en', 'de']) {
     // The contract's values are never on screen, in any preset's form; and every kind offers *Only
     // people invited here* (UC-ID-11 check 3).
     for (const each of ['GENERIC', 'MICROSOFT', 'GOOGLE']) {
-      await kind.selectOption(each);
+      await choose(kind, each);
       const text = await form.innerText();
       assert.doesNotMatch(text, /\bINVITED_ONLY\b|\bDOMAINS\b|\bANY\b/, `${each}: ${text}`);
-      const offered = (await admission.locator('option').allTextContents()).map((label) => label.trim());
+      const offered = (await labelsOffered(admission)).map((label) => label.trim());
       assert.ok(offered.includes(words.modes[0]), `${each} does not offer ${words.modes[0]}: ${offered}`);
     }
 
@@ -161,18 +162,18 @@ for (const locale of ['en', 'de']) {
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), REDIRECT);
 
     // New people get: absent where nobody new arrives, nothing by default where they do (check 5).
-    await kind.selectOption('GENERIC');
-    await admission.selectOption('INVITED_ONLY');
+    await choose(kind, 'GENERIC');
+    await choose(admission, 'INVITED_ONLY');
     assert.equal(await form.getByLabel(words.newcomers).count(), 0);
-    await admission.selectOption('ANY');
+    await choose(admission, 'ANY');
     const newcomers = form.getByLabel(words.newcomers);
     const offered = await optionsOf(newcomers);
     assert.equal(offered[0], words.nothing);
-    assert.equal(await newcomers.inputValue(), '');
+    assert.equal(await chosenValue(newcomers), '');
     assert.ok(offered.includes(words.group), offered.join(' | '));
     assert.ok(!offered.some((one) => /OWNER|Owner|Eigentümer/.test(one)), `OWNER offered: ${offered.join(' | ')}`);
 
-    await newcomers.selectOption({ label: words.group });
+    await choose(newcomers, { label: words.group });
     await form.getByLabel(new RegExp(`^${words.issuer}`)).fill('https://login.example.org');
     await form.getByLabel(new RegExp(`^${words.client}`)).fill('hubtask');
     await form.getByLabel(new RegExp(`^${words.secret}`)).fill('s3cr3t');
@@ -197,10 +198,10 @@ test('chromium: choosing Google fills its issuer in a workspace too', async (t) 
   const form = page.getByRole('dialog', { name: 'Add a provider' });
   const kind = form.getByLabel('Which provider');
   const issuer = form.getByLabel(/^Issuer/);
-  await kind.selectOption('GOOGLE');
-  assert.equal(await issuer.inputValue(), 'https://accounts.google.com');
-  await kind.selectOption('GENERIC');
-  assert.equal(await issuer.inputValue(), '');
+  await choose(kind, 'GOOGLE');
+  assert.equal(await chosenValue(issuer), 'https://accounts.google.com');
+  await choose(kind, 'GENERIC');
+  assert.equal(await chosenValue(issuer), '');
 });
 
 // #1432: a shared Microsoft endpoint is saved only with its directories (identity.md §10.3), so
@@ -214,16 +215,16 @@ test('chromium: a shared endpoint under Anyone asks for the directories and send
   await page.goto(`${served.origin}/administration/identity-provider`);
   await page.getByRole('button', { name: 'Add a provider' }).click();
   const form = page.getByRole('dialog', { name: 'Add a provider' });
-  await form.getByLabel('Which provider').selectOption('MICROSOFT');
+  await choose(form.getByLabel('Which provider'), 'MICROSOFT');
   const admission = form.getByRole('combobox').nth(1);
   const directories = form.getByLabel(/^Microsoft directories that may sign in/);
   const issuer = form.getByLabel(/^Issuer/);
 
   // A list typed by organisation, then a directory's own issuer under Anyone: no field, nothing sent.
-  await admission.selectOption('DOMAINS');
+  await choose(admission, 'DOMAINS');
   await directories.fill('0f1e2d3c-4b5a-4968-8776-655443322110');
   await issuer.fill('https://login.microsoftonline.com/72f988bf-86f1-41af-91ab-2d7cd011db47/v2.0');
-  await admission.selectOption('ANY');
+  await choose(admission, 'ANY');
   assert.equal(await directories.count(), 0, 'a directory list is drawn where the server does not read it');
 
   // The shared endpoint: the field is back, required, and its list is sent.
@@ -252,22 +253,22 @@ test('chromium: Anyone is not offered on an issuer that serves personal accounts
   await page.goto(`${served.origin}/administration/identity-provider`);
   await page.getByRole('button', { name: 'Add a provider' }).click();
   const form = page.getByRole('dialog', { name: 'Add a provider' });
-  await form.getByLabel('Which provider').selectOption('MICROSOFT');
+  await choose(form.getByLabel('Which provider'), 'MICROSOFT');
   const admission = form.getByRole('combobox').nth(1);
   const issuer = form.getByLabel(/^Issuer/);
-  const anyone = admission.locator('option[value="ANY"]');
+  const anyone = { count: async () => (await offeredOptions(admission)).filter((each) => each.value === 'ANY').length };
 
   await issuer.fill('https://login.microsoftonline.com/organizations/v2.0');
   assert.equal(await anyone.count(), 1, 'Anyone is not offered on a shared organisations endpoint');
 
-  await admission.selectOption('INVITED_ONLY');
+  await choose(admission, 'INVITED_ONLY');
   await issuer.fill('https://login.microsoftonline.com/consumers/v2.0');
   assert.equal(await anyone.count(), 0, 'Anyone is offered where the server refuses it');
 
   await issuer.fill('https://login.microsoftonline.com/organizations/v2.0');
-  await admission.selectOption('ANY');
+  await choose(admission, 'ANY');
   await issuer.fill('https://login.microsoftonline.com/common/v2.0');
-  assert.equal(await admission.inputValue(), 'ANY', 'the chosen mode was moved for the person');
+  assert.equal(await chosenValue(admission), 'ANY', 'the chosen mode was moved for the person');
   assert.match(await form.innerText(), /also serves personal accounts/);
 });
 
@@ -283,13 +284,13 @@ test('chromium: the personal directory is refused in the list before the save, e
   await page.goto(`${served.origin}/administration/identity-provider`);
   await page.getByRole('button', { name: 'Add a provider' }).click();
   const form = page.getByRole('dialog', { name: 'Add a provider' });
-  await form.getByLabel('Which provider').selectOption('MICROSOFT');
+  await choose(form.getByLabel('Which provider'), 'MICROSOFT');
   const admission = form.getByRole('combobox').nth(1);
   const directories = form.getByLabel(/^Microsoft directories that may sign in/);
   const save = form.getByRole('button', { name: 'Save the provider' });
   const refusal = /is where this provider's personal accounts live/;
 
-  await admission.selectOption('DOMAINS');
+  await choose(admission, 'DOMAINS');
   await form.getByLabel(/^Issuer/).fill('https://login.microsoftonline.com/72f988bf-86f1-41af-91ab-2d7cd011db47/v2.0');
   await form.getByLabel(/^Client id/).fill('hubtask');
   await form.getByLabel(/^Client secret/).fill('s3cr3t');
@@ -304,12 +305,12 @@ test('chromium: the personal directory is refused in the list before the save, e
   assert.equal(sent.length, 0, 'the refused list was sent');
 
   // Only invited people: the list narrows, and naming it is permitted.
-  await admission.selectOption('INVITED_ONLY');
+  await choose(admission, 'INVITED_ONLY');
   assert.equal(await form.getByText(refusal).count(), 0, 'the sentence stands where the server accepts the list');
   assert.equal(await save.isDisabled(), false);
 
   // Back to by organisation: said again.
-  await admission.selectOption('DOMAINS');
+  await choose(admission, 'DOMAINS');
   await form.getByText(refusal).first().waitFor({ timeout: 5_000 });
 
   // Taken out, the save goes.

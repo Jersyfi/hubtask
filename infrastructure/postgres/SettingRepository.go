@@ -21,7 +21,12 @@ import (
 // above it in the same shape: instance_setting and plan_setting.
 type SettingRepository struct{}
 
-var _ settingrepo.Settings = SettingRepository{}
+var (
+	_ settingrepo.Settings  = SettingRepository{}
+	_ settingrepo.HubCounts = SettingRepository{}
+
+	_ settingrepo.StoringCollections = SettingRepository{}
+)
 
 // Above answers the installation's and the workspace's plan's entries under a key prefix.
 func (SettingRepository) Above(ctx context.Context, prefix string) (domain.Layer, domain.Layer, error) {
@@ -185,14 +190,56 @@ func (SettingRepository) HubsWithout(ctx context.Context, key domain.Key) ([]sha
 	return hubIDs(rows)
 }
 
-// PinHubs writes the flag at each hub named that stores none under the key, in one statement.
+// CollectionsStoring answers the live collections that store the value under the key.
+func (SettingRepository) CollectionsStoring(ctx context.Context, key domain.Key, value string) ([]shared.ID, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.ListCollectionsStoringSetting(ctx, sqlc.ListCollectionsStoringSettingParams{
+		Key: string(key), Value: value,
+	})
+	if err != nil {
+		return nil, queryFailed("reading the collections storing a setting", err)
+	}
+	return hubIDs(rows)
+}
+
+// CountHubs counts the workspace's live hubs by what they store under each key, in one statement.
+func (SettingRepository) CountHubs(ctx context.Context, keys []domain.Key) (map[domain.Key]settingrepo.HubCount, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(keys))
+	for _, key := range keys {
+		names = append(names, string(key))
+	}
+	rows, err := queries.CountHubsUsingModules(ctx, names)
+	if err != nil {
+		return nil, queryFailed("counting the hubs by a setting", err)
+	}
+	counts := make(map[domain.Key]settingrepo.HubCount, len(rows))
+	for _, row := range rows {
+		counts[domain.Key(row.Key)] = settingrepo.HubCount{
+			StoredOn: int(row.StoredOn), StoredOff: int(row.StoredOff), Hubs: int(row.Hubs),
+		}
+	}
+	return counts, nil
+}
+
+// PinHubs writes the value at each hub named that stores none under the key, in one statement.
 func (SettingRepository) PinHubs(ctx context.Context, pin settingrepo.HubPin, at time.Time) ([]shared.ID, error) {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
 		return nil, err
 	}
-	params := sqlc.PinHubSettingFlagsParams{
-		Key: string(pin.Key), Value: pin.On, OnWhere: make([]string, 0, len(pin.OnWhere)), UpdatedAt: timestampOf(at),
+	value, err := json.Marshal(pin.Value)
+	if err != nil {
+		return nil, err
+	}
+	params := sqlc.PinHubSettingValuesParams{
+		Key: string(pin.Key), Value: value, OnWhere: make([]string, 0, len(pin.OnWhere)), UpdatedAt: timestampOf(at),
 	}
 	for _, key := range pin.OnWhere {
 		params.OnWhere = append(params.OnWhere, string(key))
@@ -209,7 +256,7 @@ func (SettingRepository) PinHubs(ctx context.Context, pin settingrepo.HubPin, at
 		params.Ids = append(params.Ids, row)
 		params.Hubs = append(params.Hubs, scope)
 	}
-	rows, err := queries.PinHubSettingFlags(ctx, params)
+	rows, err := queries.PinHubSettingValues(ctx, params)
 	if err != nil {
 		return nil, queryFailed("pinning a setting at the hubs", err)
 	}

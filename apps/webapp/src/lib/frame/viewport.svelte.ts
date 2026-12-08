@@ -20,6 +20,7 @@ export class Viewport {
   #isBelowExpanded = $state(false);
   #isCoarse = $state(false);
   #isLarge = $state(false);
+  #isShort = $state(false);
   #isMeasured = $state(false);
 
   /** Below `medium`: one column, the bottom bar, `density.spacious`. */
@@ -35,6 +36,14 @@ export class Viewport {
   /** From `large`: the list and the detail pane beside it. */
   get isLarge(): boolean {
     return this.#isLarge;
+  }
+
+  /**
+   * Lower than `medium` is wide - a laptop zoomed in, a phone on its side: too low for a page that
+   * fills the window, whose head would be cut off with no way to scroll to it (WCAG 1.4.10).
+   */
+  get isShort(): boolean {
+    return this.#isShort;
   }
 
   /**
@@ -77,6 +86,7 @@ export class Viewport {
     // a minus one that would be a second number to keep in step with the token.
     if (Number.isFinite(medium)) watch(`(width < ${medium}px)`, (matches) => (this.#isCompact = matches));
     if (Number.isFinite(expanded)) watch(`(width < ${expanded}px)`, (matches) => (this.#isBelowExpanded = matches));
+    if (Number.isFinite(medium)) watch(`(height < ${medium}px)`, (matches) => (this.#isShort = matches));
     if (Number.isFinite(large)) watch(`(width >= ${large}px)`, (matches) => (this.#isLarge = matches));
     watch('(pointer: coarse)', (matches) => (this.#isCoarse = matches));
     this.#isMeasured = true;

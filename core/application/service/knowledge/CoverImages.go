@@ -77,7 +77,8 @@ type ReadCoverImagesPolicy struct{ Space Space }
 // Descriptor is the catalogue entry.
 func (h ReadCoverImagesPolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReadCoverImagesPolicyName, Permission: service.PermissionManageMembers,
+		Name:              ReadCoverImagesPolicyName,
+		JudgedAtWorkspace: "the workspace's policy.", Permission: service.PermissionManageMembers,
 		Summary: "Answers which image library the workspace offers as a page cover's fourth " +
 			"source, the level that decided it and the level that locked it.",
 		SideEffects: "None. Reads only.",
@@ -98,7 +99,7 @@ func (h ReadCoverImagesPolicy) Descriptor() usecase.Descriptor {
 			}
 			return coverImagesOutput(r), nil
 		}),
-	})
+	}, wiki)
 }
 
 // SetCoverImagesPolicy chooses the image library offered for covers, or none, inside what the
@@ -145,7 +146,8 @@ func (h SetCoverImagesPolicy) Execute(ctx context.Context, actor appshared.Actor
 // Descriptor is the catalogue entry.
 func (h SetCoverImagesPolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: SetCoverImagesPolicyName, Permission: service.PermissionManageMembers,
+		Name:              SetCoverImagesPolicyName,
+		JudgedAtWorkspace: "the workspace's policy.", Permission: service.PermissionManageMembers,
 		Summary: "Chooses the image library a page's cover may take a picture from, or none. Off " +
 			"by default, since every search leaves the installation; the installation or the plan " +
 			"may lock it.",
@@ -162,7 +164,7 @@ func (h SetCoverImagesPolicy) Descriptor() usecase.Descriptor {
 			}
 			return coverImagesOutput(r), nil
 		}),
-	})
+	}, wiki)
 }
 
 // libraryFor answers whether a writer of the page may ask the image library: WRITE_ITEMS at the
@@ -237,7 +239,7 @@ func (h SearchCoverImages) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"offered": offered, "pictures": pictures}, nil
 		}),
-	})
+	}, wiki)
 }
 
 // FetchCoverImage fetches a library's picture for a page's cover, with who made it; the client
@@ -282,5 +284,5 @@ func (h FetchCoverImage) Descriptor() usecase.Descriptor {
 				"content_type":   image.ContentType, "credit": credit,
 			}, nil
 		}),
-	})
+	}, wiki)
 }

@@ -12,9 +12,9 @@ import (
 )
 
 // templateWordFields are the attributes of a shipped template whose text a person reads: the names
-// of types, fields, options, statuses, steps, roles, views and rules, a sample's or a page's title
-// and a page's or a reply's body.
-var templateWordFields = map[string]bool{"name": true, "title": true, "body": true}
+// of types, fields, options, statuses, steps, roles, views and rules, a level's plural, a sample's
+// or a page's title and a page's or a reply's body.
+var templateWordFields = map[string]bool{"name": true, "plural_name": true, "title": true, "body": true}
 
 // TemplateWordCode is the message code of one word of a shipped template: its English text's
 // hash, so the same word in two templates is one translation and a reworded text is a new code

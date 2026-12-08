@@ -14,7 +14,7 @@ import { join, dirname } from 'node:path';
 
 import { sharedChromium } from './browser.mjs';
 
-import { ACCOUNT, forgetUnstubbed, stub } from './fixture.mjs';
+import { ACCOUNT, forgetUnstubbed, stub, takeTheTour } from './fixture.mjs';
 import { serve } from './serve.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -55,6 +55,7 @@ for (const [width, height] of [[1280, 860]]) {
     });
     const page = await context.newPage();
     await page.goto(`${served.origin}/`);
+    await takeTheTour(page);
     const spotlight = page.locator('.spotlight');
     await spotlight.waitFor({ state: 'attached', timeout: 15_000 });
 

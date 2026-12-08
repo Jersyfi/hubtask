@@ -5,7 +5,8 @@ here a worker. A directory's own `AGENTS.md` adds rules for that directory.
 
 ## What Hubtask is
 
-A task manager with five levels (Hub → Collection → Task → Work Package → Activity): multi-tenant,
+A work suite that starts as a list and a note: hubs and collections hold the things, work breaks
+down into the levels a workspace names, products with options add the rest. Multi-tenant,
 offline-capable, Go and PostgreSQL behind a hexagonal core, two Svelte clients, Apache-2.0. The
 architecture is decided and documented. It gets implemented, not redesigned.
 
@@ -54,6 +55,7 @@ The skills, each read when its task comes up. Every one is a plain document at i
 
 - `.agents/skills/design-brief/SKILL.md` — before a structural change
 - `.agents/skills/build-concept/SKILL.md` — a concept built whole
+- `.agents/skills/run-concept/SKILL.md` — steering a concept from the owner's topic to `main`
 - `.agents/skills/review-change/SKILL.md` — the independent review
 - `.agents/skills/finish-pull-request/SKILL.md` — before *Ready*
 - `.agents/skills/ask-the-owner/SKILL.md` — a question on the owner's list

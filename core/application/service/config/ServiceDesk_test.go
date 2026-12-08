@@ -12,18 +12,19 @@ import (
 
 	domain "github.com/Jersyfi/hubtask/core/domain/model/config"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
-// The service desk's calendars, SLA policies and canned replies are blocks of the document, after
-// the types a policy measures and with calendars before the policies naming them; a change defines
-// the block whole under its key, a removal deletes it by key.
+// The service desk's SLA policies and canned replies are blocks of the document, after the types a
+// policy measures and after the business calendars the policies name; a change defines the block
+// whole under its key, a removal deletes it by key.
 func TestTheServiceDesksBlocksAreInTheDocument(t *testing.T) {
 	at := map[string]int{}
 	byName := map[string]section{}
 	for i, s := range sections() {
 		at[s.name], byName[s.name] = i, s
 	}
-	for _, name := range []string{sectionCalendars, sectionPolicies, sectionReplies} {
+	for _, name := range []string{sectionPolicies, sectionReplies} {
 		if _, held := at[name]; !held || byName[name].module != module.ServiceDesk {
 			t.Fatalf("%s is not a service desk section", name)
 		}
@@ -231,5 +232,16 @@ func TestAPlanRefusesRemovingACalendarAPolicyStillNames(t *testing.T) {
 	}
 	if got := refused(t, setUp("office"), removal(nil)); len(got) != 0 {
 		t.Errorf("a calendar the installation also offers was refused: %v", got)
+	}
+}
+
+// Business calendars need no product: the workspace's and a hub's calendar sections belong to none,
+// as their use cases ask for none.
+func TestBusinessCalendarSectionsBelongToNoProduct(t *testing.T) {
+	hub := shared.ID("0190a8f0-0000-7000-8000-00000000cccc")
+	for _, s := range append(sections(), hubSections(hub)...) {
+		if s.name == sectionCalendars && s.module != "" {
+			t.Errorf("a business calendar section belongs to %s", s.module)
+		}
 	}
 }

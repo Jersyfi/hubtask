@@ -5,6 +5,7 @@ package planning
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"time"
@@ -14,8 +15,10 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/view"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -27,6 +30,7 @@ const (
 	ListSprintsName          = "ListSprints"
 	ReadSprintName           = "ReadSprint"
 	DeleteSprintName         = "DeleteSprint"
+	RestoreSprintName        = "RestoreSprint"
 	AddSprintEntriesName     = "AddSprintEntries"
 	RemoveSprintEntriesName  = "RemoveSprintEntries"
 	StartSprintName          = "StartSprint"
@@ -44,6 +48,7 @@ const (
 	SprintCreatedAction        audit.Action = "sprint.created"
 	SprintUpdatedAction        audit.Action = "sprint.updated"
 	SprintDeletedAction        audit.Action = "sprint.deleted"
+	SprintRestoredAction       audit.Action = "sprint.restored"
 	SprintStartedAction        audit.Action = "sprint.started"
 	SprintClosedAction         audit.Action = "sprint.closed"
 	SprintEntriesAddedAction   audit.Action = "sprint.entries_added"
@@ -213,6 +218,7 @@ func sprintFieldInputs(required bool) []usecase.Field {
 func (h CreateSprint) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: CreateSprintName, Permission: service.PermissionWriteItems,
+		Option: module.Sprints,
 		Summary: "Plans a sprint of a collection: a name, a goal, its first and last day and whether it counts " +
 			"points or hours. It starts PLANNED; entries join it before or while it runs.",
 		SideEffects: "Writes the sprint and an audit entry.",
@@ -317,6 +323,7 @@ func (h UpdateSprint) Execute(ctx context.Context, actor appshared.ActorContext,
 func (h UpdateSprint) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: UpdateSprintName, Permission: service.PermissionWriteItems,
+		Option: module.Sprints,
 		Summary: "Changes a sprint's name, goal, days or unit; a field left out keeps what stands. A running " +
 			"sprint keeps its first day and unit (sprints.running_start_fixed); a closed one is history (sprints.closed).",
 		SideEffects: "Writes the sprint and an audit entry.",
@@ -421,6 +428,7 @@ func (h ListSprints) execute(ctx context.Context, actor appshared.ActorContext, 
 func (h ListSprints) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ListSprintsName, Permission: service.PermissionRead,
+		Option:      module.Sprints,
 		Summary:     "Lists a collection's sprints, the latest first, at most 200: their days, state, goal, commitment and result.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  itemsRead, ReadOnly: true,
@@ -584,6 +592,7 @@ func (v SprintView) Output() usecase.Output {
 func (h ReadSprint) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ReadSprintName, Permission: service.PermissionRead,
+		Option: module.Sprints,
 		Summary: "Reads a sprint with every entry in it or once in it the caller may see - when it joined and " +
 			"left, whether it was committed, its estimate, whether it is done and what became of it at the " +
 			"close - and the burndown: each day's work left, the scope and the ideal line over working days.",
@@ -633,18 +642,45 @@ func (h ListMyRunningSprints) Execute(ctx context.Context, actor appshared.Actor
 		return nil, err
 	}
 	out := make([]planrepo.MySprint, 0, len(mine))
+	inUse := map[shared.ID]bool{}
 	for i, m := range mine {
-		if visible[i] {
+		if !visible[i] {
+			continue
+		}
+		on, asked := inUse[m.Sprint.CollectionID]
+		if !asked {
+			if on, err = h.Planner.sprintsAt(ctx, actor, m.HubID, m.Sprint.CollectionID); err != nil {
+				return nil, err
+			}
+			inUse[m.Sprint.CollectionID] = on
+		}
+		if on {
 			out = append(out, m)
 		}
 	}
 	return out, nil
 }
 
+// sprintsAt answers whether Sprints is in use at a sprint's collection: an operation judged at
+// the workspace still leaves out what a hub that leaves Sprints out holds. A refusal is no
+// failure; without the port nothing is in use.
+func (p Planner) sprintsAt(ctx context.Context, actor appshared.ActorContext, hub, collection shared.ID) (bool, error) {
+	if p.Options == nil {
+		return false, nil
+	}
+	err := p.Options.RequireOption(ctx, actor, hub, collection, module.Sprints)
+	if errors.Is(err, shared.ErrForbidden) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // Descriptor is the catalogue entry.
 func (h ListMyRunningSprints) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListMyRunningSprintsName,
+		Name:              ListMyRunningSprintsName,
+		Option:            module.Sprints,
+		JudgedAtWorkspace: "a person's own running sprints, across hubs.",
 		Summary: "Lists the running sprints anywhere in the workspace that hold an entry assigned to the caller, the " +
 			"soonest to end first, at most 20, each with its hub and how many of the caller's entries it holds.",
 		SideEffects: "None. Reads only.",
@@ -664,11 +700,11 @@ func (h ListMyRunningSprints) Descriptor() usecase.Descriptor {
 	}, sprintTarget)
 }
 
-// DeleteSprint removes a planned sprint; its entries return to the backlog untouched (PLN-06). A
-// running or closed sprint is the team's record and stays.
+// DeleteSprint puts a planned sprint in the trash; its entries return to the backlog untouched
+// (PLN-06). A running or closed sprint is the team's record and stays.
 type DeleteSprint struct{ Planner Planner }
 
-// Execute deletes it.
+// Execute trashes it.
 func (h DeleteSprint) Execute(ctx context.Context, actor appshared.ActorContext, id shared.ID) error {
 	sprint, err := h.Planner.sprint(ctx, actor, id, service.PermissionWriteItems, SprintDeletedAction, itemsWrite)
 	if err != nil {
@@ -690,7 +726,7 @@ func (h DeleteSprint) Execute(ctx context.Context, actor appshared.ActorContext,
 		if err != nil {
 			return err
 		}
-		if err := h.Planner.Sprints.Delete(ctx, sprint.ID); err != nil {
+		if err := h.Planner.Sprints.Trash(ctx, sprint.ID, actor.AccountID, actor.Kind, now); err != nil {
 			return err
 		}
 		if err := h.Planner.membershipsChanged(ctx, actor, sprint.CollectionID, "", false, entryIDs(open)); err != nil {
@@ -708,9 +744,10 @@ func (h DeleteSprint) Execute(ctx context.Context, actor appshared.ActorContext,
 func (h DeleteSprint) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: DeleteSprintName, Permission: service.PermissionWriteItems,
-		Summary: "Deletes a planned sprint; its entries go back to the backlog unchanged. A running or closed " +
-			"sprint is the team's record and is not deleted (sprints.not_planned).",
-		SideEffects: "Deletes the sprint with its memberships and writes an audit entry.",
+		Option: module.Sprints,
+		Summary: "Puts a planned sprint in the trash; its entries go back to the backlog unchanged. A running " +
+			"or closed sprint is the team's record and is not deleted (sprints.not_planned).",
+		SideEffects: "Trashes the sprint, ends its memberships and writes an audit entry.",
 		TokenScope:  itemsWrite,
 		Input: []usecase.Field{
 			{Name: "sprint_id", Kind: usecase.KindID, Required: true, Description: "The sprint."},
@@ -723,6 +760,72 @@ func (h DeleteSprint) Descriptor() usecase.Descriptor {
 				return nil, err
 			}
 			return usecase.Output{}, h.Execute(ctx, actor, id)
+		}),
+	}, sprintTarget)
+}
+
+// RestoreSprint brings a trashed sprint back, planned and without the entries it held: they went
+// back to the backlog when it went.
+type RestoreSprint struct{ Planner Planner }
+
+// Execute restores it.
+func (h RestoreSprint) Execute(ctx context.Context, actor appshared.ActorContext, id shared.ID) (domain.Sprint, error) {
+	if id.IsZero() {
+		return domain.Sprint{}, invalid("/sprint_id", "sprints.id_required")
+	}
+	var sprint domain.Sprint
+	if err := h.Planner.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		found, err := h.Planner.Sprints.Trashed(ctx, id)
+		sprint = found
+		return err
+	}); err != nil {
+		return domain.Sprint{}, err
+	}
+	if _, err := h.Planner.plan(ctx, actor, sprint.CollectionID, service.PermissionWriteItems, SprintRestoredAction, itemsWrite); err != nil {
+		return domain.Sprint{}, err
+	}
+	now := h.Planner.Clock.Now()
+	sprint.Version++
+	err := h.Planner.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		if err := h.Planner.Sprints.Restore(ctx, sprint.ID, now); err != nil {
+			return err
+		}
+		if err := h.Planner.changed(ctx, actor, SprintEntity, sprint.ID, sprint.CollectionID, SprintOutput(sprint)); err != nil {
+			return err
+		}
+		return h.Planner.record(ctx, actor, SprintRestoredAction, sprintTarget, sprint.ID, now,
+			audit.Change{Field: "collection_id", Classification: audit.Open, To: sprint.CollectionID.String()})
+	})
+	if err != nil {
+		return domain.Sprint{}, err
+	}
+	return sprint, nil
+}
+
+// Descriptor is the catalogue entry.
+func (h RestoreSprint) Descriptor() usecase.Descriptor {
+	return descriptor(usecase.Descriptor{
+		Name: RestoreSprintName, Permission: service.PermissionWriteItems,
+		Option: module.Sprints, InTrash: true,
+		Summary: "Brings a sprint back from the trash, planned and without entries: the entries it held " +
+			"went back to the backlog when it went.",
+		SideEffects: "Restores the sprint and writes an audit entry.",
+		TokenScope:  itemsWrite,
+		Input: []usecase.Field{
+			{Name: "sprint_id", Kind: usecase.KindID, Required: true, Description: "The sprint."},
+		},
+		Audit:    usecase.AuditDeclaration{Action: SprintRestoredAction},
+		Activity: usecase.ActivityDeclaration{Exempt: "restoring a sprint changes no entry."},
+		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
+			id, err := in.ID("sprint_id")
+			if err != nil {
+				return nil, err
+			}
+			sprint, err := h.Execute(ctx, actor, id)
+			if err != nil {
+				return nil, err
+			}
+			return SprintOutput(sprint), nil
 		}),
 	}, sprintTarget)
 }
@@ -862,6 +965,7 @@ func (p Planner) entriesOf(ctx context.Context, actor appshared.ActorContext, co
 func (h AddSprintEntries) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: AddSprintEntriesName, Permission: service.PermissionWriteItems,
+		Option: module.Sprints,
 		Summary: "Puts entries of the sprint's collection into a planned or running sprint, all or none, at most " +
 			"500; a sprint holds at most 1000 (sprints.full). An entry is in one open sprint at a time (sprints.entry_in_another_sprint); one joining a " +
 			"running sprint widens its scope, not its commitment.",
@@ -935,6 +1039,7 @@ func (h RemoveSprintEntries) Execute(ctx context.Context, actor appshared.ActorC
 func (h RemoveSprintEntries) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: RemoveSprintEntriesName, Permission: service.PermissionWriteItems,
+		Option: module.Sprints,
 		Summary: "Takes entries out of a planned or running sprint and back to the backlog, at most 500; an entry " +
 			"not in it is passed over. The sprint keeps when each left.",
 		SideEffects: "Writes the memberships and an audit entry.",
@@ -1033,6 +1138,7 @@ func (h StartSprint) Execute(ctx context.Context, actor appshared.ActorContext, 
 func (h StartSprint) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: StartSprintName, Permission: service.PermissionWriteItems,
+		Option: module.Sprints,
 		Summary: "Starts a planned sprint and records the commitment - how many entries it holds and their " +
 			"estimate sum in its unit. One sprint runs per collection at a time (sprints.another_running).",
 		SideEffects: "Writes the sprint, marks its entries committed and writes an audit entry.",
@@ -1215,6 +1321,7 @@ func idStrings(ids []shared.ID) []string {
 func (h CloseSprint) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: CloseSprintName, Permission: service.PermissionWriteItems,
+		Option: module.Sprints,
 		Summary: "Closes a running sprint and records its result - the entries done and their estimate sum. " +
 			"Every unfinished entry moves into the planned sprint of the same collection named, or back to " +
 			"the backlog without one. A closed sprint is history.",
@@ -1259,6 +1366,9 @@ type BacklogEntry struct {
 	Title    string
 	Estimate domain.Estimate
 	Has      bool
+	// Group is the parent the entry is grouped under on the board's level, UNAVAILABLE for one the
+	// reader cannot read, empty for none or a backlog without a board level.
+	Group string
 }
 
 // ReadSprintBacklog reads a collection's backlog for planning a sprint: its open entries the
@@ -1287,18 +1397,42 @@ func (h ReadSprintBacklog) Execute(ctx context.Context, actor appshared.ActorCon
 	if err != nil {
 		return nil, err
 	}
-	// A work package travels with its parent: the backlog offers the top level of the collection.
+	level, onLevel := "", false
+	if h.Planner.Boards != nil {
+		if err := h.Planner.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+			var err error
+			level, err = h.Planner.Boards.Level(ctx, collectionID)
+			return err
+		}); err != nil {
+			return nil, err
+		}
+		onLevel = true
+	}
+	// Without a board level a work package travels with its parent: the backlog offers the top
+	// level of the collection.
 	inCollection := make(map[shared.ID]bool, len(entries))
-	for _, e := range entries {
+	readable := make(map[shared.ID]bool, len(entries))
+	for i, e := range entries {
 		inCollection[e.ID] = true
+		readable[e.ID] = visible[i]
 	}
 	open := make([]planrepo.PlanEntry, 0, len(entries))
-	ids := make([]shared.ID, 0, len(entries))
 	for i, e := range entries {
-		if visible[i] && !e.Done && !inCollection[e.ParentID] {
-			open = append(open, e)
-			ids = append(ids, e.ID)
+		if !visible[i] || e.Done {
+			continue
 		}
+		if onLevel && (e.Type != work.ItemTask || e.Level != level) || !onLevel && inCollection[e.ParentID] {
+			continue
+		}
+		open = append(open, e)
+	}
+	groups := map[shared.ID]string{}
+	if onLevel {
+		open, groups = byParent(open, entries, readable)
+	}
+	ids := make([]shared.ID, 0, len(open))
+	for _, e := range open {
+		ids = append(ids, e.ID)
 	}
 	var (
 		held      []planrepo.OpenMembership
@@ -1327,17 +1461,86 @@ func (h ReadSprintBacklog) Execute(ctx context.Context, actor appshared.ActorCon
 			break
 		}
 		estimate, ok := estimates[e.ID]
-		out = append(out, BacklogEntry{ID: e.ID, Title: e.Title, Estimate: estimate, Has: ok})
+		out = append(out, BacklogEntry{ID: e.ID, Title: e.Title, Estimate: estimate, Has: ok, Group: groups[e.ID]})
 	}
 	return out, nil
+}
+
+// groups answers the backlog's groups in its order, each parent's with its head and progress read
+// in one batch; UNAVAILABLE has no head (application.md §2.5, §2.6).
+func (h ReadSprintBacklog) groups(ctx context.Context, actor appshared.ActorContext, backlog []BacklogEntry) ([]usecase.Output, error) {
+	var keys []string
+	var parents []shared.ID
+	for _, b := range backlog {
+		if b.Group == "" || slices.Contains(keys, b.Group) {
+			continue
+		}
+		keys = append(keys, b.Group)
+		if b.Group != view.GroupUnavailable {
+			parents = append(parents, shared.MustParseID(b.Group))
+		}
+	}
+	heads := map[shared.ID]usecase.Output{}
+	if h.Planner.Heads != nil && len(parents) > 0 {
+		var err error
+		if heads, err = h.Planner.Heads.Heads(ctx, actor, parents); err != nil {
+			return nil, err
+		}
+	}
+	groups := make([]usecase.Output, 0, len(keys))
+	for _, key := range keys {
+		group := usecase.Output{"key": key}
+		if key != view.GroupUnavailable {
+			if head, ok := heads[shared.MustParseID(key)]; ok {
+				group["head"] = head
+			}
+		}
+		groups = append(groups, group)
+	}
+	return groups, nil
+}
+
+// byParent orders the board level's entries by their parent, the parents in the collection's order
+// and the entries in theirs; a parent the reader cannot read, or one outside the read, is the one
+// UNAVAILABLE group, and the entries without a parent come last (application.md §2.6).
+func byParent(open, entries []planrepo.PlanEntry, readable map[shared.ID]bool) ([]planrepo.PlanEntry, map[shared.ID]string) {
+	rank := make(map[shared.ID]int, len(entries))
+	for i, e := range entries {
+		rank[e.ID] = i
+	}
+	groups := make(map[shared.ID]string, len(open))
+	position := func(e planrepo.PlanEntry) int {
+		switch {
+		case e.ParentID.IsZero():
+			return len(entries) + 1
+		case !readable[e.ParentID]:
+			return len(entries)
+		}
+		return rank[e.ParentID]
+	}
+	for _, e := range open {
+		switch {
+		case e.ParentID.IsZero():
+		case readable[e.ParentID]:
+			groups[e.ID] = e.ParentID.String()
+		default:
+			groups[e.ID] = view.GroupUnavailable
+		}
+	}
+	sorted := slices.Clone(open)
+	slices.SortStableFunc(sorted, func(a, b planrepo.PlanEntry) int { return position(a) - position(b) })
+	return sorted, groups
 }
 
 // Descriptor is the catalogue entry.
 func (h ReadSprintBacklog) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ReadSprintBacklogName, Permission: service.PermissionRead,
-		Summary: "Reads a collection's backlog for planning a sprint: its open top-level entries the caller may see that no " +
-			"planned or running sprint holds, in the collection's order, at most 500, each with its estimate.",
+		Option: module.Sprints,
+		Summary: "Reads a collection's backlog for planning a sprint: its open entries the caller may see that no " +
+			"planned or running sprint holds, at most 500, each with its estimate - the board's level grouped by parent " +
+			"(group: the parent, UNAVAILABLE, or null last; groups: each parent's head with its progress), else the top level " +
+			"in the collection's order.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  itemsRead, ReadOnly: true,
 		Input: []usecase.Field{
@@ -1355,9 +1558,17 @@ func (h ReadSprintBacklog) Descriptor() usecase.Descriptor {
 			}
 			data := make([]usecase.Output, 0, len(backlog))
 			for _, b := range backlog {
-				data = append(data, usecase.Output{"item_id": b.ID.String(), "title": b.Title, "estimate": EstimateOutput(b.Estimate, b.Has)})
+				var group any
+				if b.Group != "" {
+					group = b.Group
+				}
+				data = append(data, usecase.Output{"item_id": b.ID.String(), "title": b.Title, "estimate": EstimateOutput(b.Estimate, b.Has), "group": group})
 			}
-			return usecase.Output{"data": data}, nil
+			groups, err := h.groups(ctx, actor, backlog)
+			if err != nil {
+				return nil, err
+			}
+			return usecase.Output{"data": data, "groups": groups}, nil
 		}),
 	}, sprintTarget)
 }
@@ -1386,6 +1597,7 @@ func (h ReadVelocity) Execute(ctx context.Context, actor appshared.ActorContext,
 func (h ReadVelocity) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ReadVelocityName, Permission: service.PermissionRead,
+		Option: module.Sprints,
 		Summary: "Reads a collection's velocity: its latest closed sprints, at most 20, newest first, each with " +
 			"what it committed and completed, and the average completed of the latest three in the unit the " +
 			"newest counted.",

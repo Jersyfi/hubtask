@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// Package knowledge is the storage port of the knowledge module's pages (M3). Every method runs
+// Package knowledge is the storage port of the Knowledge context's pages (M3). Every method runs
 // inside the caller's transaction, under the tenant it names (rule 3); another workspace's page is
 // not found.
 package knowledge
@@ -117,8 +117,9 @@ type Pages interface {
 	FindForUpdate(ctx context.Context, id shared.ID) (knowledge.Page, error)
 	// Update writes the page if it still stands at the version expected; ErrVersionConflict if not.
 	Update(ctx context.Context, page knowledge.Page, expected int) error
-	// List answers a space's tree without bodies, at most limit.
-	List(ctx context.Context, hubID shared.ID, includeArchived, templatesOnly bool, limit int) ([]knowledge.Page, error)
+	// List answers a space's tree without bodies, at most limit; flat leaves out its templates and
+	// language variants, the Wiki's (specification "levels", application §3.3).
+	List(ctx context.Context, hubID shared.ID, includeArchived, templatesOnly, flat bool, limit int) ([]knowledge.Page, error)
 	// Trashed answers a space's trashed pages, newest first.
 	Trashed(ctx context.Context, hubID shared.ID, limit int) ([]knowledge.Page, error)
 	// Count answers how many pages a space holds, trashed ones included.
@@ -133,6 +134,10 @@ type Pages interface {
 	// trashed at that moment. Each answers how many pages it touched.
 	Trash(ctx context.Context, id, by shared.ID, kind shared.ActorKind, at time.Time) (int, error)
 	Restore(ctx context.Context, id, by shared.ID, trashedAt, at time.Time) (int, error)
+	// MoveToHub writes another hub on a page and every page under it, trashed ones included, and
+	// on the template marks among them, and makes a daily note among them an ordinary note; it
+	// answers how many pages it touched.
+	MoveToHub(ctx context.Context, id, hubID, by shared.ID, at time.Time) (int, error)
 	PageSearcher
 	// Labels answers the labels of each page among the identifiers, alphabetical.
 	Labels(ctx context.Context, ids []shared.ID) (map[shared.ID][]string, error)
@@ -272,12 +277,23 @@ type Articles interface {
 	Rate(ctx context.Context, pageID, collectionID, accountID shared.ID, helpful bool, at time.Time) error
 }
 
+// TemplateMarks reads the keys under which a template's pages are marked in their hub
+// (configuration.md §6).
+type TemplateMarks interface {
+	// KeysTakenAt answers the keys of the marked pages among the identifiers that the hub marks
+	// already, in key order: what a move of those pages to the hub would mark twice.
+	KeysTakenAt(ctx context.Context, ids []shared.ID, hubID shared.ID) ([]string, error)
+}
+
 // LanguageVariants keeps which page is written in another language for which (UC-DOC-13 check 4).
 type LanguageVariants interface {
 	// SourceOf answers the page a page is a variant of and its tag; a zero ID for none.
 	SourceOf(ctx context.Context, pageID shared.ID) (shared.ID, string, error)
 	// VariantsOf answers a page's variants that are not trashed, by tag.
 	VariantsOf(ctx context.Context, sourceID shared.ID) ([]knowledge.LanguageVariant, error)
+	// LinksAcross counts the language links, trashed pages included, between a page among the
+	// identifiers and one outside them: what a move of those pages alone would split.
+	LinksAcross(ctx context.Context, ids []shared.ID) (int, error)
 	// Link links the page to its source under the tag, replacing a link it had; a tag another
 	// variant took meanwhile is refused as pages.variant_language_taken.
 	Link(ctx context.Context, link knowledge.LanguageLink) error

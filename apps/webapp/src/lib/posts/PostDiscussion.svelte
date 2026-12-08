@@ -4,7 +4,7 @@
   // The discussion under a post (B-4, UC-DOC-18): write, reply once, four fixed reactions. A page
   // has only comments at the text; a post has both, under two names.
 
-  import { Avatar, Button, Composer, Menu, VisuallyHidden } from '@hubtask/design-system/components';
+  import { Avatar, Button, Composer, Menu, SegmentedControl, VisuallyHidden } from '@hubtask/design-system/components';
   import type { Post, PostReply, PostReplyList } from '@hubtask/sync-engine';
   import { untrack } from 'svelte';
 
@@ -113,10 +113,13 @@
 <section class="discussion" aria-labelledby="post-discussion" data-post-discussion>
   <div class="head">
     <h2 id="post-discussion">{t('app.posts.discussion', { count: String(live) })}</h2>
-    <span class="order" role="radiogroup" aria-label={t('app.posts.order')}>
-      <button type="button" role="radio" aria-checked={isNewestFirst} onclick={() => (isNewestFirst = true)}>{t('app.posts.newest_first')}</button>
-      <button type="button" role="radio" aria-checked={!isNewestFirst} onclick={() => (isNewestFirst = false)}>{t('app.posts.oldest_first')}</button>
-    </span>
+    <SegmentedControl
+      label={t('app.posts.order')}
+      size="sm"
+      segments={[{ id: 'newest', label: t('app.posts.newest_first') }, { id: 'oldest', label: t('app.posts.oldest_first') }]}
+      selected={isNewestFirst ? 'newest' : 'oldest'}
+      onselect={(id) => (isNewestFirst = id === 'newest')}
+    />
   </div>
   <Composer label={t('app.posts.say_something')} placeholder={t('app.posts.say_something_hint')} bind:value={draft} sendLabel={t('app.posts.send')}
     {isBusy} onsend={(value) => void send(value)} />
@@ -129,11 +132,9 @@
   .discussion { margin-block-start: var(--sp-500); padding-block-start: var(--sp-300); border-block-start: var(--bw-hairline) solid var(--border-subtle); display: flex; flex-direction: column; gap: var(--sp-200); }
   .head { display: flex; align-items: baseline; gap: var(--sp-200); }
   h2 { flex: 1; margin: 0; font: var(--fw-semibold) var(--fs-300) / 1.3 var(--font-display); }
-  .order { display: inline-flex; gap: var(--sp-050); font-size: var(--fs-075); }
-  .order button, .link { border: none; background: none; padding: 0; color: var(--text-subtle); font: inherit; font-size: var(--fs-075); cursor: pointer; }
-  .order button[aria-checked='true'] { color: var(--text-primary); font-weight: var(--fw-semibold); }
+  .link { border: none; background: none; padding: 0; color: var(--text-subtle); font: inherit; font-size: var(--fs-075); cursor: pointer; }
   .link { color: var(--text-brand); }
-  .order button:focus-visible, .link:focus-visible, .react:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+  .link:focus-visible, .react:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
   .replies { display: flex; flex-direction: column; gap: var(--sp-300); }
   .reply { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-150); }
   .reply.answer { margin-block-start: var(--sp-150); }

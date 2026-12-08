@@ -75,7 +75,7 @@ func TestAPostIsReadAsItWasWritten(t *testing.T) {
 		if found, err := posts.PostPages(ctx, []shared.ID{page, hub}); err != nil || !found[page] || found[hub] {
 			t.Errorf("post pages %v, %v", found, err)
 		}
-		if tree, _ := pages.List(ctx, hub, true, false, 100); slices.ContainsFunc(tree, func(p knowledge.Page) bool { return p.ID == page }) {
+		if tree, _ := pages.List(ctx, hub, true, false, false, 100); slices.ContainsFunc(tree, func(p knowledge.Page) bool { return p.ID == page }) {
 			t.Error("a post stood in the page tree")
 		}
 		if hits, _ := pages.Search(ctx, repository.PageQuery{Text: "changed", HubIDs: []shared.ID{hub}, Limit: 10}); len(hits) != 0 {

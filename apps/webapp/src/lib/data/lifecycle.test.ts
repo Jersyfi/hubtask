@@ -13,6 +13,7 @@ import {
   isContainer,
   isPurgeableAlone,
   isRestorable,
+  objectRestorePath,
   remainingDays,
 } from './lifecycle.ts';
 
@@ -89,9 +90,18 @@ test('the days until the server\'s date round up and never go below zero', () =>
 });
 
 test('the one trash restores every kind it lists and purges only an entry on its own', () => {
-  for (const kind of ['CONTAINER', 'ITEM', 'PAGE', 'WHITEBOARD']) assert.equal(isRestorable(kind), true, kind);
+  for (const kind of ['CONTAINER', 'ITEM', 'PAGE', 'WHITEBOARD', 'GOAL', 'DASHBOARD', 'SPRINT', 'RELEASE', 'TIME_RECORD']) assert.equal(isRestorable(kind), true, kind);
   // A kind a newer server lists is shown, but not sent to a restore this client does not know.
   assert.equal(isRestorable('LABEL'), false);
   assert.equal(isPurgeableAlone('ITEM'), true);
   for (const kind of ['CONTAINER', 'PAGE', 'WHITEBOARD']) assert.equal(isPurgeableAlone(kind), false, kind);
+});
+
+test('a goal, a dashboard, a sprint, a release and a time record each come back through their own restore', () => {
+  assert.equal(objectRestorePath('GOAL', 'g-1'), '/goals/g-1:restore');
+  assert.equal(objectRestorePath('DASHBOARD', 'd-1'), '/dashboards/d-1:restore');
+  assert.equal(objectRestorePath('SPRINT', 's-1'), '/sprints/s-1:restore');
+  assert.equal(objectRestorePath('RELEASE', 'r-1'), '/releases/r-1:restore');
+  assert.equal(objectRestorePath('TIME_RECORD', 't-1'), '/time-records/t-1:restore');
+  assert.equal(objectRestorePath('ITEM', 'i-1'), undefined, 'an entry has its own store');
 });

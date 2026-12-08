@@ -26,6 +26,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { fallback, unstubbedSoFar } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { chosenValue, labelsOffered } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -184,7 +185,7 @@ test('chromium: the bar leads to the search, and the words are not in the addres
   await page.locator('main').getByRole('link', { name: HIT.title }).waitFor({ timeout: 10_000 });
   assert.equal(await lineOf(page), 'milk', 'the screen did not take the words');
   // And the bar's own field emptied itself, so one question is not shown in two places.
-  assert.equal(await field.inputValue(), '', 'the bar kept the words as well');
+  assert.equal(await chosenValue(field), '', 'the bar kept the words as well');
   // The line travels whole in the body of the search over every kind (Q-5).
   assert.equal(everything.at(-1)?.q, 'milk', `the server was asked ${JSON.stringify(everything.at(-1))}`);
 
@@ -372,7 +373,7 @@ test('chromium: a hit found by meaning is marked, and hits are picked and acted 
   await page.getByText('1 selected').first().waitFor({ timeout: 5_000 });
 
   // A selection across collections is offered only what needs no collection's own lists.
-  const offered = (await page.getByRole('combobox', { name: 'Do this' }).locator('option').allTextContents())
+  const offered = (await labelsOffered(page.getByRole('combobox', { name: 'Do this' })))
     .map((each) => each.trim())
     .filter((each) => each !== '');
   assert.deepEqual(offered, ['Tick off', 'Reopen', 'Move to the trash']);

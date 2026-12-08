@@ -41,7 +41,14 @@ test('the foot of a filled create page rides above the on-screen keyboard', () =
 test('a dialog that is a step goes back with ‹ and its own name; every other keeps ✕ and the one name', () => {
   const { markup } = parts(read('Dialog.svelte'));
   assert.match(markup, /\{#if isStep\}[\s\S]*?<IconButton icon="chevron-left" label=\{dismissLabel\}/, 'a step’s way out is ‹, named in words');
-  assert.match(markup, /\{:else\}\s*<span class="dismiss"><IconButton icon="x" label=\{closeName\(\) \?\? dismissLabel\}/, 'every other dialog keeps ✕');
+  assert.match(markup, /\{:else\}\s*<span class="dismiss"[^>]*><IconButton icon="x" label=\{closeName\(\) \?\? dismissLabel\}/, 'every other dialog keeps ✕');
+});
+
+test('✕ or Cancel, not both: a foot that draws a way out hides the head\'s ✕, but a full screen keeps it', () => {
+  const { markup, style } = parts(read('Dialog.svelte'));
+  assert.match(markup, /<span class="dismiss" data-foot-exit=\{actions && !hasCloseControl \? '' : undefined\}>/, 'the ✕ is not marked where the foot may hold the way out');
+  assert.match(style, /\.panel:has\(\.actions :global\(\.button:not\(\[data-tone='primary'\], \[data-tone='danger'\]\)\)\) \.dismiss\[data-foot-exit\] \{ display: none; \}/, 'the ✕ stays beside a foot that draws a way out');
+  assert.match(style, /\.dialog\[data-size='m'\] \.panel:has\(\.actions\) \.dismiss\[data-foot-exit\],\s*\.dialog\[data-size='l'\] \.panel:has\(\.actions\) \.dismiss\[data-foot-exit\] \{ display: inline-flex; \}/, 'a full-screen dialog loses its only way out');
 });
 
 test('a disclosure that is a row of a form stands the column’s width at a thumb’s height, its chevron at the end', () => {

@@ -4,9 +4,11 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -14,21 +16,29 @@ import (
 // another person of seed-demo.sh says goes through say, so that it is theirs there; the people
 // and groups are used only where the workspace has them by name.
 
-var demoModules = []string{"WORKFLOWS", "PLANNING", "KNOWLEDGE", "POSTS", "WHITEBOARD", "SERVICE_DESK", "ASSETS", "TIME", "GOALS", "AGENTS"}
+var demoModules = []string{"WORKFLOWS", "PLANNING", "KNOWLEDGE", "POSTS", "WHITEBOARD", "SERVICE_DESK", "ASSETS", "TIME", "GOALS", "INSIGHT", "AGENTS"}
+
+// demoOptions are the products' options outside Hubtask's standard set that the showcase uses: in
+// the workspace's standard set, so that every hub it makes afterwards has them.
+var demoOptions = [][2]string{{"WORKFLOWS", "approvals"}, {"PLANNING", "estimates"}, {"PLANNING", "sprints"}, {"PLANNING", "releases"},
+	{"PLANNING", "baselines"}, {"KNOWLEDGE", "help_articles"}, {"ASSETS", "register"}, {"TIME", "timesheets"}, {"TIME", "rates_budgets"}}
 
 // entryOptions are the optional fields of an entry.
 type entryOptions struct {
 	entryType, notes string
 	assignee         any
 	start, due       string
-	fields           map[string]any
-	labels           []any
+	// dueTimed keeps the due's time; any other due is a day (due_date_only), as the plans and
+	// lists the mockups draw say a date.
+	dueTimed bool
+	fields   map[string]any
+	labels   []any
+	// level and partOf place an entry on a ladder: its level, and its parent in another place.
+	level, partOf string
 }
 
 func (d *demo) run(ctx context.Context) {
-	for _, module := range demoModules {
-		d.write(ctx, "module "+module, "PUT", "/tenant/modules/"+module, map[string]any{"switch": "ON"})
-	}
+	d.modulesOn(ctx)
 	if _, held := d.held["hub.scrum"]; !held {
 		// The workspace takes each template first, as the gallery does; a second run finds the
 		// hubs marked and leaves the configuration as the first left it.
@@ -94,6 +104,21 @@ func (d *demo) constellations(ctx context.Context) {
 	}
 }
 
+// modulesOn switches every product on at the workspace: a hub made afterwards starts with them all.
+func (d *demo) modulesOn(ctx context.Context) {
+	for _, module := range demoModules {
+		d.write(ctx, "module "+module, "PUT", "/tenant/modules/"+module, map[string]any{"switch": "ON"})
+	}
+	for _, option := range demoOptions {
+		d.write(ctx, "option "+option[1], "PUT", "/tenant/modules/"+option[0]+"/options/"+option[1], map[string]any{"value": "ON"})
+	}
+}
+
+// option writes one option of a product at the hub: ON adds it, OFF leaves it out.
+func (d *demo) option(ctx context.Context, hub, module, option, value string) {
+	d.write(ctx, "option "+option, "PUT", "/tenant/modules/"+module+"/options/"+option, map[string]any{"value": value, "hub_id": hub})
+}
+
 // take plans a template and applies exactly that plan, as the gallery takes it.
 func (d *demo) take(ctx context.Context, key, hub string, samples bool) {
 	body := map[string]any{}
@@ -156,6 +181,67 @@ func (d *demo) collection(ctx context.Context, key, parent, name, description st
 	return id
 }
 
+// raidLog is a collection of a project's log entries alone (§3.5a): made as a list, then given a
+// ladder of the log level only and a list as its default view, so it has no add form for a phase.
+// List carries no person, date or note on a task, so the rung offers what the template's log
+// level carries: everything a task carries.
+// raidLogFields are a task's capabilities but the opt-in amount (domain-model.md §2).
+var raidLogFields = []string{"COMPLETION", "DUE_DATE", "REMINDER", "ASSIGNMENT", "MEMBERS", "BUCKET", "NOTES",
+	"LABELS", "COMMENTS", "COVER", "ATTACHMENTS", "HISTORY", "RECURRENCE", "CUSTOM_FIELDS"}
+
+func (d *demo) raidLog(ctx context.Context, key, hub, name string) string {
+	if hub == "" {
+		return ""
+	}
+	id, made := d.object(ctx, "collection."+key, "CONTAINER", "collections", "/containers", map[string]any{
+		"type": "COLLECTION", "parent_id": hub, "name": name, "description": "", "preset": "LIST",
+	})
+	if made {
+		log := demoRung{key: "log_entry", shape: "TASK", name: "RAID-Eintrag", standalone: true, board: true,
+			types: []string{"raid_item", "risk", "issue", "change_request"}, fields: raidLogFields}
+		d.write(ctx, "raid log", "PATCH", "/containers/"+id+"/structure", map[string]any{"settings": map[string]any{
+			"ladder": []any{log.body()},
+			"views":  map[string]any{"offered": []string{"LIST_EXPANDED", "LIST_COLLAPSED"}, "default": "LIST_EXPANDED"},
+		}})
+	}
+	// On every run, not only the one that made it: a run that stopped before the columns left
+	// leaves them to the next.
+	if id != "" {
+		d.dropColumns(ctx, id)
+	}
+	return id
+}
+
+// dropColumns takes a collection's columns off, the done column last. Made under the hub's ladder,
+// whose phases run a workflow, the RAID log started with the phases' columns (UC-WRK-31 check 5),
+// and its own ladder keeps them (§3.5a): they would offer a log entry without a workflow a phase's
+// columns.
+func (d *demo) dropColumns(ctx context.Context, collection string) {
+	var columns []map[string]any
+	if err := d.call(ctx, func(ctx context.Context) error {
+		return d.c.Get(ctx, "/containers/"+collection+"/buckets", nil, &columns)
+	}); err != nil {
+		d.fail("raid log columns", err)
+		return
+	}
+	slices.SortStableFunc(columns, func(a, b map[string]any) int {
+		return cmp.Compare(boolRank(a["is_done_bucket"]), boolRank(b["is_done_bucket"]))
+	})
+	for _, column := range columns {
+		path := "/containers/" + collection + "/buckets/" + str(column["id"])
+		if err := d.call(ctx, func(ctx context.Context) error { return d.c.Delete(ctx, path, "") }); err != nil {
+			d.fail("raid log column", err)
+		}
+	}
+}
+
+func boolRank(v any) int {
+	if done, _ := v.(bool); done {
+		return 1
+	}
+	return 0
+}
+
 func (d *demo) entry(ctx context.Context, key, collection, title string, o entryOptions) (string, bool) {
 	if collection == "" {
 		return "", false
@@ -186,8 +272,11 @@ func (d *demo) item(ctx context.Context, key string, body map[string]any, o entr
 		}
 	}
 	for field, value := range map[string]any{"entry_type": o.entryType, "notes": o.notes, "assignee_id": o.assignee,
-		"start_at": o.start, "due_at": o.due} {
+		"start_at": o.start, "due_at": o.due, "level": o.level, "part_of_id": o.partOf} {
 		body[field] = value
+	}
+	if o.due != "" && !o.dueTimed {
+		body["due_at"], body["due_date_only"] = o.due[:10]+"T00:00:00Z", true
 	}
 	if len(o.fields) > 0 {
 		body["custom_fields"] = o.fields
@@ -250,6 +339,12 @@ func (d *demo) scrum(ctx context.Context) demoHub {
 	}
 	if fresh {
 		d.take(ctx, "scrum_team", h, false)
+		// The team breaks its sub-tasks into activities: a rung the template's ladder leaves out.
+		d.ladder(ctx, h, false,
+			demoRung{key: "epics", shape: "TASK", name: "Epic", children: []string{"task"}, standalone: true, types: []string{"epic"}},
+			demoRung{key: "task", shape: "TASK", name: "Story", children: []string{"work_package"}, standalone: true, board: true, types: []string{"story", "bug"}},
+			demoRung{key: "work_package", shape: "WORK_PACKAGE", name: "Sub-task", children: []string{"activity"}},
+			demoRung{key: "activity", shape: "ACTIVITY", name: "Aktivität"})
 		if jonas := d.who("Jonas Weber"); jonas != nil {
 			d.write(ctx, "membership Jonas", "POST", "/memberships", map[string]any{"account_id": jonas, "scope_type": "HUB", "scope_id": h, "role": "MEMBER"})
 		}
@@ -400,7 +495,7 @@ func (d *demo) yours(ctx context.Context, scrum, kanban, classic, desk demoHub) 
 		return nil
 	}
 	story, fresh := d.entry(ctx, "mine.story", scrum.coll["app"], "Passkey-Anmeldung: Wiederherstellung über ein zweites Gerät",
-		entryOptions{entryType: "story", assignee: d.self, due: d.day(0, 17)})
+		entryOptions{entryType: "story", assignee: d.self, due: d.day(0, 17), dueTimed: true})
 	if fresh {
 		d.write(ctx, "estimate", "PUT", "/items/"+story+"/estimate", map[string]any{"unit": "POINTS", "value": 3})
 		if sprint := d.runningSprint(ctx, scrum.coll["app"]); sprint != "" {
@@ -408,9 +503,9 @@ func (d *demo) yours(ctx context.Context, scrum, kanban, classic, desk demoHub) 
 		}
 	}
 	card, _ := d.entry(ctx, "mine.card", kanban.coll["board"], "Pressemitteilung zur Herbstmesse freigeben",
-		entryOptions{entryType: "card", assignee: d.self, due: d.day(-2, 12)})
+		entryOptions{entryType: "card", assignee: d.self, due: d.day(-2, 12), dueTimed: true})
 	phase, _ := d.entry(ctx, "mine.phase", classic.coll["plan"], "Lenkungskreis: Freigabe der Ausführungsplanung",
-		entryOptions{entryType: "deliverable", assignee: d.self, start: d.day(-3, 8), due: d.day(3, 12)})
+		entryOptions{entryType: "deliverable", assignee: d.self, start: d.day(-3, 8), due: d.day(3, 12), dueTimed: true})
 	incident, _ := d.entry(ctx, "mine.incident", desk.coll["desk"], "Geschäftsführung erreicht das Board-Portal nicht",
 		entryOptions{entryType: "incident", assignee: d.self, fields: map[string]any{"impact": "High", "urgency": "High", "priority": "P1"}})
 	return []string{story, card, phase, incident}
@@ -501,7 +596,7 @@ func (d *demo) classic(ctx context.Context) demoHub {
 		d.take(ctx, "classic_project", h, false)
 	}
 	plan := d.collection(ctx, "classic.plan", h, "Projektplan", "Phasen nach HOAI, Abhängigkeiten und Meilensteine.")
-	risks := d.collection(ctx, "classic.risks", h, "Risiken & Offene Punkte", "")
+	risks := d.raidLog(ctx, "classic.risks", h, "Risiken & Offene Punkte")
 	out.coll["plan"], out.coll["risks"] = plan, risks
 	lukas, priya, mehmet := d.who("Lukas Brandt"), d.who("Priya Natarajan"), d.who("Mehmet Yılmaz")
 	phases := []struct {
@@ -579,15 +674,15 @@ func (d *demo) classic(ctx context.Context) demoHub {
 		{"Fachkräftemangel Elektro – Nachunternehmer springt ab", "Medium", "Medium", []string{"mitigate"}, 10},
 		{"Genehmigung verzögert sich durch Einwendungen der Nachbarschaft", "Low", "High", []string{"close"}, -10},
 	} {
-		if id, made := d.entry(ctx, fmt.Sprintf("classic.risk%d", i), risks, r.title, entryOptions{entryType: "risk",
+		if id, made := d.entry(ctx, fmt.Sprintf("classic.risk%d", i), risks, r.title, entryOptions{entryType: "risk", level: "log_entry",
 			fields: map[string]any{"probability": r.probability, "impact": r.impact}, assignee: priya, due: d.day(r.review, 12)}); made {
 			d.steps(ctx, id, r.walk...)
 		}
 	}
-	if issue, made := d.entry(ctx, "classic.access", risks, "Zufahrt für Schwerlastverkehr während der Bauphase ungeklärt", entryOptions{entryType: "issue", assignee: lukas, due: d.day(3, 10)}); made {
+	if issue, made := d.entry(ctx, "classic.access", risks, "Zufahrt für Schwerlastverkehr während der Bauphase ungeklärt", entryOptions{entryType: "issue", level: "log_entry", assignee: lukas, due: d.day(3, 10)}); made {
 		d.comment(ctx, "Lukas Brandt", issue, "Termin mit dem Bezirksamt Hamburg-Mitte am Donnerstag, 10 Uhr. Unterlagen liegen im Wiki.", false)
 	}
-	if cr, made := d.entry(ctx, "classic.pv", risks, "Änderungsantrag: zusätzliche Photovoltaik auf Halle B (420 kWp)", entryOptions{entryType: "change_request",
+	if cr, made := d.entry(ctx, "classic.pv", risks, "Änderungsantrag: zusätzliche Photovoltaik auf Halle B (420 kWp)", entryOptions{entryType: "change_request", level: "log_entry",
 		notes: "Mehrkosten ca. 380.000 €, Amortisation laut Gutachten nach 7,5 Jahren.", due: d.day(14, 12)}); made {
 		d.steps(ctx, cr, "assess")
 	}
@@ -609,6 +704,8 @@ func (d *demo) serviceDesk(ctx context.Context) (demoHub, bool) {
 	if fresh {
 		// After the collections: the template's sample incidents land in the hub's first one.
 		d.take(ctx, "itil_service_desk", h, true)
+		// The template's hub part leaves Approvals out; the CAB's changes wait for one.
+		d.option(ctx, h, "WORKFLOWS", "approvals", "ON")
 		if cab := d.groups["Change Advisory Board"]; cab != "" {
 			d.write(ctx, "cab role", "POST", "/role-grants", map[string]any{"role": "cab_member", "scope_type": "HUB", "scope_id": h, "group_id": cab})
 		}

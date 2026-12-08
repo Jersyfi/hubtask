@@ -21,6 +21,8 @@
   const reach = $derived(cardState(target));
   const tile = tokenLength('--sp-300');
   const glyph = tokenLength('--fs-100');
+  /** A tile's, a state's and a tick's corner (rule 15): a rect's `rx` takes no var(). */
+  const round = tokenLength('--r-xs');
   /** The title's lines, measured again once when the fonts arrive, as the board's other words are. */
   const titleRows = $derived.by(() => {
     void ctx.fontEpoch?.();
@@ -45,7 +47,7 @@
   {#if target?.available && kind !== 'ENTRY'}
     <!-- A page's or a board's card: its tile, its title, and for a board how many objects it holds. -->
     <rect class={`card-top ${kind === 'PAGE' ? 'pages' : 'boards'}`} x={e.x} y={e.y} width={e.width} height="3" />
-    <rect class={`card-tile ${kind === 'PAGE' ? 'pages' : 'boards'}`} x={e.x + 12} y={e.y + 14} width={tile} height={tile} rx="4" />
+    <rect class={`card-tile ${kind === 'PAGE' ? 'pages' : 'boards'}`} x={e.x + 12} y={e.y + 14} width={tile} height={tile} rx={round} />
     {#if pageIcon}
       <text x={e.x + 12 + tile / 2} y={e.y + 14 + tile / 2 + 5} text-anchor="middle" class="card-emoji">{pageIcon}</text>
     {:else}
@@ -91,7 +93,7 @@
       </g>
     {/if}
     <g class={`state ${status.category}`} data-tone={lozengeLook('category', status.state).tone}>
-      <rect class="state-fill" x={e.x + 42} y={e.y + e.height - 33} width={Math.min(e.width - 54, 16 + state.length * 7.5)} height="20" rx="4" />
+      <rect class="state-fill" x={e.x + 42} y={e.y + e.height - 33} width={Math.min(e.width - 54, 16 + state.length * 7.5)} height="20" rx={round} />
       <text class="state-word" x={e.x + 50} y={e.y + e.height - 19}>{state}</text>
     </g>
     {#if ctx.isWritable}
@@ -105,7 +107,7 @@
         onpointerdown={(event) => { event.stopPropagation(); ctx.tick(e); }}
         onkeydown={(event) => { if (event.key === ' ') ctx.tick(e); }}
       >
-        <rect x={e.x + 12} y={e.y + e.height - 34} width="22" height="22" rx="4" />
+        <rect x={e.x + 12} y={e.y + e.height - 34} width="22" height="22" rx={round} />
         {#if target.completed}<text x={e.x + 23} y={e.y + e.height - 17} text-anchor="middle">✓</text>{/if}
       </g>
     {/if}
@@ -115,7 +117,7 @@
          note's words are drawn. -->
     <rect class={`card-top ${kind === 'PAGE' ? 'pages' : kind === 'WHITEBOARD' ? 'boards' : ''}`} x={e.x} y={e.y} width={e.width} height="3" />
     {#if kind !== 'ENTRY'}
-      <rect class={`card-tile ${kind === 'PAGE' ? 'pages' : 'boards'}`} x={e.x + 12} y={e.y + 14} width={tile} height={tile} rx="4" />
+      <rect class={`card-tile ${kind === 'PAGE' ? 'pages' : 'boards'}`} x={e.x + 12} y={e.y + 14} width={tile} height={tile} rx={round} />
       <g transform={`translate(${e.x + 12 + tile / 2} ${e.y + 14 + tile / 2})`} class={`card-glyph ${kind === 'PAGE' ? 'pages' : 'boards'}`}><DrawnIcon name={kind === 'PAGE' ? 'book-open' : 'frame'} side="--fs-100" /></g>
       <rect class="card-placeholder" x={e.x + 20 + tile} y={e.y + 31 - 10.5} width={Math.max(0, (e.width - 24 - tile - 12 - glyph - 8) * 0.7)} height="7" />
     {:else}

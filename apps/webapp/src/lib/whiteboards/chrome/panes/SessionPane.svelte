@@ -69,7 +69,8 @@
       <p class="quiet small" data-session-fixed>{t('app.whiteboards.vote_fixed')}</p>
       <ProgressBar size="sm" label={t('app.whiteboards.voting')} value={eligible > 0 ? Math.round((results.voters / eligible) * 100) : 0} valueLabel={t('app.whiteboards.voted_of', { voters: String(results.voters), count: String(eligible) })} />
       <p class="quiet small">{t('app.whiteboards.votes_where')}</p>
-      <Button tone="primary" onclick={() => session.endVoting()}>{t('app.whiteboards.vote_show')}</Button>
+      <!-- Its own row, as wide as the pane: the vote's settings are another branch. -->
+      <div class="wide"><Button tone="primary" onclick={() => session.endVoting()}>{t('app.whiteboards.vote_show')}</Button></div>
     {:else if voting}
       <p class="quiet small">{t('app.whiteboards.voters', { count: String(results.voters) })}</p>
       <ol class="choices" aria-label={t('app.whiteboards.results')}>
@@ -103,6 +104,7 @@
 
 <style>
   .section { display: grid; gap: var(--sp-100); }
+  .wide { display: grid; }
   .section + .section { padding-block-start: var(--sp-200); border-block-start: var(--bw-hairline) solid var(--border-subtle); }
   .head { display: flex; align-items: center; gap: var(--sp-100); }
   .heading { flex: 1 1 auto; margin: 0; font-size: var(--fs-100); font-weight: var(--fw-semibold); }

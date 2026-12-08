@@ -110,6 +110,9 @@ type Entry struct {
 	// TargetItemID is the item a conversion produced, and zero before one did. The other half of
 	// the provenance: the item carries origin_jumble_id, and the two point at each other.
 	TargetItemID shared.ID
+	// TargetPageID is the note a filing produced, and zero before one did; an entry settles as
+	// an item or as a note, never as both.
+	TargetPageID shared.ID
 	ReceivedAt   time.Time
 	// SettledAt is when the entry stopped being NEW - a conversion or a dismissal. Stored in the
 	// `processed_at` column, which predates the dismissal being a state of its own.
@@ -231,6 +234,20 @@ func (e Entry) Convert(target shared.ID, at time.Time) (Entry, error) {
 
 	settled := at.UTC()
 	e.Status, e.TargetItemID, e.SettledAt = StatusProcessed, target, &settled
+	return e, nil
+}
+
+// FileAsNote marks the entry as become a note. It settles the entry as Convert does.
+func (e Entry) FileAsNote(page shared.ID, at time.Time) (Entry, error) {
+	if page.IsZero() {
+		return Entry{}, shared.ErrInternal.WithDetail("jumble.entry_incomplete")
+	}
+	if err := e.mustBeNew(); err != nil {
+		return Entry{}, err
+	}
+
+	settled := at.UTC()
+	e.Status, e.TargetPageID, e.SettledAt = StatusProcessed, page, &settled
 	return e, nil
 }
 

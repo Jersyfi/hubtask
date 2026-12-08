@@ -123,7 +123,7 @@ test('a person is named by their address and drawn by their name (UC-CNV-09 chec
   assert.deepEqual(commentParts(unshaped), [{ text: unshaped }]);
 });
 
-test('a comment rewritten in its plain field shows each person as @Name and keeps their address (UC-CNV-09 check 7)', () => {
+test('a comment rewritten in its plain field shows each person as @Name and keeps their address (UC-CNV-09 check 8)', () => {
   const ann = '0190a000-0000-7000-8000-0000000000d1';
   const annLee = '0190a000-0000-7000-8000-0000000000d2';
   const body = `${mentionOf(ann, 'Ann')} and ${mentionOf(annLee, 'Ann Lee')}, see ${mentionOf(ann, 'Ann')}`;

@@ -9,8 +9,10 @@ import (
 	"testing"
 	"time"
 
+	workrepo "github.com/Jersyfi/hubtask/core/application/repository/work"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/calendar"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/servicedesk"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	workdomain "github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -76,7 +78,7 @@ func TestALevelsPeopleAreToldRemindedAndTheAskerToldWhenOverdue(t *testing.T) {
 	for key := range store.rows {
 		id = key
 	}
-	elapsed := ApprovalElapsed{Store: store, Notify: told}
+	elapsed := ApprovalElapsed{Store: store, Notify: told, Items: items, Containers: containerStore{}, Options: &approvalsIn{}}
 	for _, name := range []string{"level_0_remind", "level_0_due", "level_1_due", "elsewhere"} {
 		if err := elapsed.Elapsed(context.Background(), appshared.ActorContext{},
 			calendar.Timer{TenantID: tenantID, SubjectID: id, Name: name}); err != nil {
@@ -107,5 +109,71 @@ func TestALevelsPeopleAreToldRemindedAndTheAskerToldWhenOverdue(t *testing.T) {
 	if err := elapsed.Elapsed(context.Background(), appshared.ActorContext{},
 		calendar.Timer{TenantID: tenantID, SubjectID: id, Name: "level_1_due"}); err != nil || len(told.reminded) != 2 {
 		t.Errorf("a decided approval reminded somebody: %v %v", told.reminded, err)
+	}
+}
+
+// approvalsIn answers Workflows' Approvals at a place, recording where and by whom it was asked.
+type approvalsIn struct {
+	off    bool
+	asked  []askedAt
+	actors []appshared.ActorContext
+}
+
+// askedAt is a hub and a collection an option was asked at.
+type askedAt struct{ Hub, Collection shared.ID }
+
+func (a *approvalsIn) RequireOption(_ context.Context, actor appshared.ActorContext, hub, collection shared.ID, ref module.OptionRef) error {
+	a.asked, a.actors = append(a.asked, askedAt{hub, collection}), append(a.actors, actor)
+	if a.off || ref != module.Approvals {
+		return module.OptionRefusal(ref, module.OptionOffCode)
+	}
+	return nil
+}
+
+// inHub answers every container as a collection of deskHub.
+type inHub struct{ workrepo.Containers }
+
+func (inHub) Find(_ context.Context, id shared.ID) (workdomain.Container, error) {
+	return workdomain.Container{ID: id, TenantID: tenantID, Type: workdomain.ContainerCollection, ParentID: deskHub}, nil
+}
+
+// An approval still waiting where Approvals went out of use reminds nobody: its people could no
+// longer decide it. A reminder falling due asks the option at the entry's collection as the system,
+// as a page's review does (application.md §3.4); without the port nobody is reminded.
+func TestAnApprovalWaitingWhereApprovalsWentOutOfUseRemindsNobody(t *testing.T) {
+	approvals, store, _, items := approvalFixture(t)
+	approvals.Timers, approvals.Notify = &levelClocks{armed: map[string]time.Duration{}}, &toldPeople{}
+	step := workdomain.WorkflowStep{Key: "approve", To: "approved", Approval: &workdomain.StepApproval{DueHours: 8,
+		Levels: []workdomain.ApprovalLevel{{People: []string{handlerID.String()}, Rule: workdomain.ApprovalAny}}}}
+	if err := approvals.Open(context.Background(), person(requesterID), items.item, workdomain.Container{}, "purchase", step); err != nil {
+		t.Fatal(err)
+	}
+	var id shared.ID
+	for key := range store.rows {
+		id = key
+	}
+	remind := func(elapsed ApprovalElapsed) int {
+		t.Helper()
+		told := &toldPeople{}
+		elapsed.Store, elapsed.Notify = store, told
+		if err := elapsed.Elapsed(context.Background(), appshared.ActorContext{},
+			calendar.Timer{TenantID: tenantID, SubjectID: id, Name: "level_0_remind"}); err != nil {
+			t.Fatal(err)
+		}
+		return len(told.reminded)
+	}
+	off := &approvalsIn{off: true}
+	if n := remind(ApprovalElapsed{Items: items, Containers: inHub{}, Options: off}); n != 0 {
+		t.Errorf("with Approvals out of use %d reminders went out, want none", n)
+	}
+	want := askedAt{Hub: deskHub, Collection: items.item.CollectionID}
+	if len(off.asked) != 1 || off.asked[0] != want || off.actors[0].Kind != appshared.ActorSystem || off.actors[0].TenantID != tenantID {
+		t.Errorf("asked at %v as %v, want %v as the system", off.asked, off.actors, want)
+	}
+	if n := remind(ApprovalElapsed{Items: items, Containers: inHub{}, Options: &approvalsIn{}}); n != 1 {
+		t.Errorf("with Approvals in use %d reminders went out, want one", n)
+	}
+	if n := remind(ApprovalElapsed{Items: items, Containers: inHub{}}); n != 0 {
+		t.Errorf("without the port %d reminders went out, want none", n)
 	}
 }

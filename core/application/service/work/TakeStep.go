@@ -38,6 +38,9 @@ type TakeStep struct {
 	Rules StepRules
 	// Approvals opens the approval a step waits for (UC-SVC-08). Nil refuses such a step.
 	Approvals StepApprovals
+	// Options answers whether Approvals is in use at the entry's collection. Nil refuses a step
+	// that waits for an approval: it is never taken without one (application §3.4).
+	Options LadderOptions
 }
 
 // StepRules runs the rules a step starts, in the step's own change: what their actions change on
@@ -122,6 +125,12 @@ func (h TakeStep) Execute(ctx context.Context, actor appshared.ActorContext, cmd
 		// A step that waits for people's yes opens its approval and leaves the entry where it
 		// stands; the decision takes the step (UC-SVC-08 check 3).
 		if step.Approval != nil && !TakenByApproval(ctx) {
+			if h.Options == nil {
+				return module.OptionRefusal(module.Approvals, module.OptionOffCode)
+			}
+			if err := h.Options.RequireOption(ctx, actor, collection.ParentID, collection.ID, module.Approvals); err != nil {
+				return err
+			}
 			if h.Approvals == nil {
 				return shared.ErrConflict.WithDetail("approvals.not_available")
 			}
@@ -425,7 +434,8 @@ func (h ListEntrySteps) Execute(ctx context.Context, actor appshared.ActorContex
 	return out, err
 }
 
-// columns answers the level of an entry without a workflow, and at L1 the columns as its states.
+// columns answers the level of an entry without a workflow, and at L1 the columns as its states -
+// none for an entry off the board level (§3.5a).
 func (h ListEntrySteps) columns(ctx context.Context, collection domain.Container, subject domain.WorkItem, out *EntrySteps) error {
 	out.StateMode = domain.StateModeNone
 	if !h.Completion.Boards.Wired() {
@@ -435,7 +445,7 @@ func (h ListEntrySteps) columns(ctx context.Context, collection domain.Container
 	if err != nil {
 		return err
 	}
-	if out.StateMode = domain.StateModeOf(subject.Type, false, len(board.Columns)); out.StateMode == domain.StateModeColumns {
+	if out.StateMode = board.ModeOf(subject, false); out.StateMode == domain.StateModeColumns {
 		out.Columns, out.Column = board.Columns, board.ColumnOfEntry(subject)
 	}
 	return nil

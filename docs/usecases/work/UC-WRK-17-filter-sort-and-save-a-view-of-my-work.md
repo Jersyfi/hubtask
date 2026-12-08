@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-08, P-09, P-11, P-12, P-13]
 state: partial
 tasks: [B-12, D-07, D-08, F2-13, F3-15, F10-14]
-checked_by: [core/domain/model/view/Line_test.go, core/application/service/work/QueryItems_test.go, test/integration/query_language_test.go, test/integration/typed_field_test.go, core/domain/model/view/CustomShape_test.go, infrastructure/postgres/query/CustomValue_test.go, test/integration/query_test.go, test/integration/saved_view_test.go, test/integration/saved_view_acceptance_test.go, test/integration/export_test.go, core/domain/model/view/Filter_test.go, core/domain/model/view/SavedView_test.go, apps/webapp/e2e/container.test.mjs, apps/webapp/e2e/timeline.test.mjs, apps/webapp/e2e/subtreeviews.test.mjs, apps/webapp/src/lib/data/query.test.ts, apps/webapp/src/lib/data/queryline.test.ts, apps/webapp/src/lib/data/customfields.test.ts, test/integration/query_aggregate_test.go, infrastructure/postgres/query/Aggregate_test.go, core/application/service/work/AggregateItems_test.go, core/application/service/work/AggregateView_test.go, apps/webapp/e2e/viewpanel.test.mjs]
+checked_by: [core/domain/model/view/Line_test.go, core/application/service/work/QueryItems_test.go, test/integration/query_language_test.go, test/integration/typed_field_test.go, core/domain/model/view/CustomShape_test.go, infrastructure/postgres/query/CustomValue_test.go, test/integration/query_test.go, test/integration/saved_view_test.go, test/integration/saved_view_acceptance_test.go, test/integration/export_test.go, core/domain/model/view/Filter_test.go, core/domain/model/view/SavedView_test.go, apps/webapp/e2e/container.test.mjs, apps/webapp/e2e/timeline.test.mjs, apps/webapp/e2e/subtreeviews.test.mjs, apps/webapp/src/lib/data/query.test.ts, apps/webapp/src/lib/data/queryline.test.ts, apps/webapp/src/lib/data/customfields.test.ts, test/integration/query_aggregate_test.go, infrastructure/postgres/query/Aggregate_test.go, core/application/service/work/AggregateItems_test.go, core/application/service/work/AggregateView_test.go, apps/webapp/e2e/viewpanel.test.mjs, apps/webapp/e2e/boarddrops.test.mjs]
 ---
 
 # Filter, sort and save a view of my work
@@ -32,8 +32,13 @@ before saving a new one. At the end of the month the lead exports the view as CS
    custom fields — with the operators each field allows; conditions combine, and the count of
    active conditions shows on the button that opens it.
 2. The list is sorted by one chosen field and direction, or by the collection's own order when none
-   is chosen; the board is grouped by column or by another field that allows grouping.
-3. The layout switch offers the list (collapsed or expanded), the board and the timeline.
+   is chosen; the board is grouped by column or by another field that allows grouping, and a card
+   dropped in another group writes that field through the entry's own operation
+   ([UC-WRK-50](./UC-WRK-50-start-with-lists-and-notes-and-add-the-products-we-need.md) check 3).
+3. The layout switch offers the list (collapsed or expanded), the board, the timeline, the calendar
+   and the tree on every collection, unless the workspace or the hub has taken that layout out; a
+   layout added from the view bar's ＋ is a saved view, for the person or, with the right to
+   shape, for everyone.
 4. A view is saved with a name, its conditions, its order, its layout and its grouping — for the
    person alone, or for the collection, the hub or the workspace; anything wider than the person
    needs the right to change that scope's shape.
@@ -89,4 +94,5 @@ before saving a new one. At the end of the month the lead exports the view as CS
 
 ## Today
 
+* Check 3: not met — the view bar's ＋ offers every layout, also one the workspace or the hub has taken out.
 * Check 6: partly met — a saved filter of conditions joined by AND is spelled on the *View* panel's query line, where it is changed; a filter the line cannot spell (an OR, a NOT) is kept whole and counted as one condition, honoured but not shown condition by condition.

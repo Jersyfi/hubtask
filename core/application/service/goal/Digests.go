@@ -17,6 +17,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/goal"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/notification"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -89,7 +90,7 @@ type ReadDashboardDigest struct{ Steward Steward }
 
 // Descriptor is the catalogue entry.
 func (h ReadDashboardDigest) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: ReadDashboardDigestName, Permission: service.PermissionRead, ReadOnly: true,
 		Summary: "The caller's own digest of a dashboard by mail: cadence, weekday, hour, zone and the next " +
 			"moment it is sent. Not found where the caller has none.",
@@ -125,7 +126,7 @@ type SetDashboardDigest struct{ Steward Steward }
 
 // Descriptor is the catalogue entry.
 func (h SetDashboardDigest) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: SetDashboardDigestName, Permission: service.PermissionRead,
 		Summary: "Sends the caller a dashboard they see by mail, daily or on one weekday at an hour of their " +
 			"zone: a link and the totals of its NUMBER widgets, computed as the caller when it is sent. " +
@@ -192,7 +193,7 @@ type DeleteDashboardDigest struct{ Steward Steward }
 
 // Descriptor is the catalogue entry.
 func (h DeleteDashboardDigest) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return descriptorInsight(usecase.Descriptor{
 		Name: DeleteDashboardDigestName, Permission: service.PermissionRead, Destructive: true,
 		Summary:     "Ends the caller's digest of a dashboard; its scheduled mail finds nothing and stops.",
 		SideEffects: "Deletes the digest and writes an audit entry.", TokenScope: containersWrite,
@@ -343,6 +344,9 @@ func (r DashboardDigests) compose(ctx context.Context, actor appshared.ActorCont
 	if err != nil {
 		return mail.Message{}, false, err
 	}
+	if inUse, err := r.insightAt(ctx, actor.TenantID, dashboard.HubID); err != nil || !inUse {
+		return mail.Message{}, false, err
+	}
 	figures, err := r.Steward.figures(ctx, actor, dashboard)
 	if err != nil {
 		return mail.Message{}, false, err
@@ -379,6 +383,21 @@ func (r DashboardDigests) compose(ctx context.Context, actor appshared.ActorCont
 		message.Attachments = digestTables(dashboard, figures)
 	}
 	return message, true, nil
+}
+
+// insightAt asks Insight at the dashboard's place as the system, as a page's review asks Drafts
+// and verification: off there, the dashboard is not read, so nothing is mailed and the schedule
+// runs on. A refusal is no failure; without the port Insight is off.
+func (r DashboardDigests) insightAt(ctx context.Context, tenant, hub shared.ID) (bool, error) {
+	if r.Steward.Products == nil {
+		return false, nil
+	}
+	system := appshared.ActorContext{Kind: appshared.ActorSystem, TenantID: tenant}
+	err := r.Steward.Products.RequireOption(ctx, system, hub, "", module.OptionRef{Module: module.Insight})
+	if errors.Is(err, shared.ErrForbidden) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // digestTables is one CSV file per TABLE widget in reading order, of the rows the subscriber was

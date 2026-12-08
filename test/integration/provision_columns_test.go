@@ -43,6 +43,7 @@ func TestAProvisionedExampleCollectionStartsWithoutColumnsUnderTheDefaultStructu
 		Accounts: postgres.NewAccountRepository(), Redemption: signIn,
 		Grants:     postgres.NewMembershipGrantRepository(pageCursors()),
 		Containers: containers, Buckets: postgres.NewBucketRepository(), Labels: postgres.NewLabelRepository(),
+		Notes: postgres.NewPageRepository(),
 		Structure: work.StructureResolver{
 			Containers: containers, Structures: postgres.NewStructureRepository(),
 			Profiles: postgres.NewCapabilityProfileRepository(), Presets: postgres.NewPresetRepository(),
@@ -73,5 +74,13 @@ func TestAProvisionedExampleCollectionStartsWithoutColumnsUnderTheDefaultStructu
 	}
 	if labels := countIn(ctx, t, `SELECT count(*) FROM label WHERE collection_id = $1`, collection); labels != 4 {
 		t.Errorf("the example collection has %d labels, want 4", labels)
+	}
+	// UC-WRK-50 check 1: the hub holds one note, with its first version.
+	hub := provisioned.DefaultHubID.String()
+	if notes := countIn(ctx, t, `SELECT count(*) FROM page WHERE hub_id = $1 AND title = 'A first note'`, hub); notes != 1 {
+		t.Errorf("the hub has %d seeded notes, want one", notes)
+	}
+	if versions := countIn(ctx, t, `SELECT count(*) FROM page_version v JOIN page p ON p.id = v.page_id WHERE p.hub_id = $1`, hub); versions != 1 {
+		t.Errorf("the seeded note has %d versions, want one", versions)
 	}
 }

@@ -7,6 +7,8 @@
   import type { Snippet } from 'svelte';
 
   import Icon from './Icon.svelte';
+  import ProgressBar from './ProgressBar.svelte';
+  import { progressOf } from './levels.ts';
   import { foldWindow, type FoldFrom, type FoldLines, type FoldWindow } from './fold.ts';
 
   type Fold =
@@ -19,6 +21,11 @@
     title: string;
     /** *2 of 8 done*, *9 · 14.1 MB*. */
     count?: string;
+    /**
+     * How much of the list is done (scene #s7): a short bar between the title and `count`, which
+     * says the same in words and names the bar. Drawn only beside a count and over at least one.
+     */
+    progress?: { readonly done: number; readonly total: number };
     /** The tools and the one act at the end of the heading. */
     actions?: Snippet;
     fold?: Fold;
@@ -34,7 +41,7 @@
     emptyLabel?: string;
   }
 
-  const { id, title, count, actions, fold, showAllLabel, showLessLabel, children, emptyLabel }: Props = $props();
+  const { id, title, count, progress, actions, fold, showAllLabel, showLessLabel, children, emptyLabel }: Props = $props();
 
   let isOpen = $state(false);
   let body = $state<HTMLElement | null>(null);
@@ -56,12 +63,16 @@
   });
 
   const bodyId = $derived(`${id}-body`);
+  const meter = $derived(count && progress && progress.total > 0 ? progressOf(progress.done, progress.total) : undefined);
 </script>
 
 <section class="section" {id} tabindex="-1" aria-labelledby={`${id}-title`} data-empty={emptyLabel !== undefined ? '' : undefined}>
   <header class="head">
     <h2 class="title" id={`${id}-title`}>{title}</h2>
-    {#if count}<span class="count">{count}</span>{/if}
+    {#if meter && count}
+      <span class="meter" data-done={meter.isDone ? '' : undefined}><ProgressBar label={count} value={meter.percent} size="sm" /></span>
+    {/if}
+    {#if count}<span class="count" data-figures={meter ? '' : undefined} aria-hidden={meter ? 'true' : undefined}>{count}</span>{/if}
     {#if emptyLabel !== undefined}<span class="none">{emptyLabel}</span>{/if}
     {#if actions}<span class="actions">{@render actions()}</span>{/if}
   </header>
@@ -113,6 +124,22 @@
   }
 
   .count { color: var(--text-subtle); font-size: var(--fs-090); }
+  /* Beside a bar the count is figures, as a group's head sets them. */
+  .count[data-figures] {
+    font-family: var(--font-mono);
+    font-size: var(--fs-050);
+    font-weight: var(--fw-medium);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* The scene's short bar on a set-in track, the success accent once all are done (as GroupHead). */
+  .meter { display: inline-flex; flex: none; inline-size: var(--layout-level-bar); }
+  .meter :global(.progress) { flex: 1 1 auto; }
+  .meter :global(.bar) { block-size: calc(var(--sp-050) + var(--sp-025)); background: var(--bg-recess); }
+  .meter :global(progress.bar::-webkit-progress-bar) { background: var(--bg-recess); }
+  .meter[data-done] :global(.bar::-webkit-progress-value) { background: var(--status-success-accent); }
+  .meter[data-done] :global(.bar::-moz-progress-bar) { background: var(--status-success-accent); }
   .none { min-inline-size: 0; color: var(--text-secondary); font-size: var(--fs-090); }
   .section[data-empty] { padding-block: var(--sp-150); }
   .head { flex-wrap: wrap; }

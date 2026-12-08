@@ -3,7 +3,12 @@
 
 package queue
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+)
 
 // The one decision the port makes on its own: whether a failure now is the last one. It sits here
 // rather than in the runner because the dead letter and the retry read the same answer, and two
@@ -34,5 +39,35 @@ func TestTheLastAttemptIsTheOneThatUsesUpTheBudget(t *testing.T) {
 					got, c.attempts, c.maxAttempts, c.want)
 			}
 		})
+	}
+}
+
+// A ladder change at the workspace may leave out a level used in hundreds of collections; the
+// dedupe key goes into a unique btree whose tuples PostgreSQL bounds at 2 704 bytes, so it stays
+// short however many steps the job carries, and still tells two different jobs apart.
+func TestALevelMoveKeyStaysBoundedAndDistinct(t *testing.T) {
+	tenant, layer := shared.ID("00000000-0000-0000-0000-00000000000a"), shared.ID("")
+	steps := func(n int, to string) []LevelMoveStep {
+		out := make([]LevelMoveStep, 0, n)
+		for i := range n {
+			out = append(out, LevelMoveStep{
+				Collection: shared.ID(fmt.Sprintf("00000000-0000-0000-0000-%012d", i)),
+				Shape:      "TASK", From: "phase", To: to,
+			})
+		}
+		return out
+	}
+	many := LevelMove(tenant, layer, steps(400, "task"), nil)
+	if len(many.DedupeKey) > 200 {
+		t.Fatalf("a move of 400 collections keys %d bytes, want at most 200", len(many.DedupeKey))
+	}
+	if again := LevelMove(tenant, layer, steps(400, "task"), nil); again.DedupeKey != many.DedupeKey {
+		t.Fatal("the same move keys differently twice")
+	}
+	if other := LevelMove(tenant, layer, steps(400, "story"), nil); other.DedupeKey == many.DedupeKey {
+		t.Fatal("two different moves share a key")
+	}
+	if fewer := LevelMove(tenant, layer, steps(399, "task"), nil); fewer.DedupeKey == many.DedupeKey {
+		t.Fatal("a move of fewer collections shares the key")
 	}
 }

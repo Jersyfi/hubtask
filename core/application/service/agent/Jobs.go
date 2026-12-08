@@ -187,7 +187,8 @@ type ListAgentJobs struct{ Desk Desk }
 
 func (h ListAgentJobs) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name: ListAgentJobsName, Permission: service.PermissionManageMembers, Module: moduleOf(),
+		Name:              ListAgentJobsName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.", Permission: service.PermissionManageMembers, Module: moduleOf(),
 		Summary:     "Lists a shipped agent's jobs, newest first: what each was about, how it ended, what it proposed and the tokens it spent.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  scopeRead,

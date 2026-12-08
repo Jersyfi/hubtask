@@ -388,3 +388,34 @@ func TestABulkTakesEachEntrysStep(t *testing.T) {
 		t.Errorf("the step was run with %v", h.catalogue.invoked[0].in)
 	}
 }
+
+// UC-WRK-47 check 7 and UC-WRK-48 check 1 in bulk (contract §3): CHANGE_LEVEL and SET_PART_OF run
+// the single-entry use cases with their bodies, so a bulk changes a level or sets a parent in
+// another place exactly as the routes do, refusals per entry included.
+func TestABulkChangesALevelAndSetsAParentInAnotherPlace(t *testing.T) {
+	for _, tc := range []struct {
+		op, want string
+		payload  map[string]any
+	}{
+		{"CHANGE_LEVEL", ChangeEntryLevelName, map[string]any{"level": "epic"}},
+		{"SET_PART_OF", SetEntryPartOfName, map[string]any{"parent_id": bulkItemID.String()}},
+	} {
+		t.Run(tc.op, func(t *testing.T) {
+			h := newBulkHarness()
+			result, err := h.handler.Execute(t.Context(), actor(), BulkUpdateWorkItemsCommand{
+				Operations: []BulkOperation{{Op: tc.op, ItemID: bulkItemID, Payload: tc.payload}},
+			})
+			if err != nil || result.Applied != 1 || len(h.catalogue.invoked) != 1 || h.catalogue.invoked[0].name != tc.want {
+				t.Fatalf("%s ran as %+v (%v)", tc.op, h.catalogue.invoked, err)
+			}
+			for key, value := range tc.payload {
+				if h.catalogue.invoked[0].in[key] != value {
+					t.Errorf("%s was run with %v", tc.op, h.catalogue.invoked[0].in)
+				}
+			}
+			if h.catalogue.invoked[0].in["item_id"] != bulkItemID.String() {
+				t.Errorf("%s was run on %v", tc.op, h.catalogue.invoked[0].in["item_id"])
+			}
+		})
+	}
+}

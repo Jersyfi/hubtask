@@ -11,10 +11,9 @@
 
   import type { HTMLInputAttributes } from 'svelte/elements';
 
+  import CheckMark from './CheckMark.svelte';
   import HelpTip from './HelpTip.svelte';
-  import Icon from './Icon.svelte';
   import Reason from './_Reason.svelte';
-  import Spinner from './Spinner.svelte';
   import VisuallyHidden from './VisuallyHidden.svelte';
   import type { Busyable, Disableable } from './control.ts';
   import { guard, sharedReason } from './reason.ts';
@@ -46,6 +45,8 @@
     /** `sm` for a quiet option at a form's foot - *Keep capturing* - the box centred on the smaller line. */
     density?: 'sm' | 'md';
     checked?: boolean;
+    /** The box after the label and its hint, as a settings panel draws it - the same as `Switch`'s. */
+    isControlAtEnd?: boolean;
   }
 
   let {
@@ -60,7 +61,8 @@
     isBusy = false,
     busyLabel,
     checked = $bindable(false),
-    ...rest
+    isControlAtEnd = false,
+    class: extra, ...rest
   }: Props = $props();
 
   // Svelte's own id, not a random one: unique per instance and the same on every render, so a
@@ -99,31 +101,24 @@
   });
 </script>
 
-<div class="checkbox">
+<div class="checkbox" class:at-end={isControlAtEnd}>
   <div class="row" data-size={density}>
     <span class="control">
       <input
         id={uid}
         type="checkbox"
-        class="native"
+        class={['native', extra]}
         bind:checked
         indeterminate={isIndeterminate}
         aria-disabled={unavailable ? 'true' : undefined}
         aria-busy={isBusy ? 'true' : undefined}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={describedBy}
+        data-check-host=""
         bind:this={native}
         {...rest}
       />
-      <span class="box" aria-hidden="true">
-        {#if isBusy}
-          <Spinner size="sm" />
-        {:else if isIndeterminate}
-          <Icon name="minus" size="sm" />
-        {:else if checked}
-          <Icon name="check" size="sm" />
-        {/if}
-      </span>
+      <CheckMark {checked} {isIndeterminate} {density} {isBusy} isInvalid={Boolean(error)} isUnavailable={unavailable} />
       {#if busyId}
         <!-- Inside the box's own span, which is positioned: a hidden sentence there is no flex
              item of the column and adds no gap. -->
@@ -165,13 +160,18 @@
     white-space: nowrap;
   }
 
+  /* The box's side per size, as CheckMark draws it: md the Switch's track height, sm a quiet
+     option at a form's foot. */
+  .checkbox { --box: var(--layout-switch-height); }
+  .checkbox:has(> .row[data-size='sm']) { --box: var(--sp-200); }
+
   .control {
     position: relative;
     display: inline-flex;
     flex: none;
     /* Centred on the first line of the label rather than on the block, so a label that wraps
        does not drag the box down with it - and a label of one line stands centred beside it. */
-    margin-block-start: calc((1lh - var(--sp-250)) / 2);
+    margin-block-start: calc((1lh - var(--box)) / 2);
   }
 
   /* On top and transparent, never `display: none`: the input is what the keyboard and the
@@ -188,44 +188,9 @@
 
   .native[aria-disabled='true'] { cursor: not-allowed; }
 
-  /* The input above is the control; this is a picture of it, and a picture never takes the click
-     (the failure is worked through in Switch.svelte, where a moved knob did). */
-  .box {
-    pointer-events: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--sp-250);
-    height: var(--sp-250);
-    border: var(--bw-thick) solid var(--border-strong);
-    border-radius: var(--r-xs);
-    background: var(--bg-surface);
-    color: var(--text-inverse);
-    transition: background-color var(--motion-state-duration) var(--motion-state-easing);
-  }
-
-  .native:checked + .box,
-  .native:indeterminate + .box {
-    background: var(--accent-primary);
-    border-color: var(--accent-primary);
-  }
-
-  /* Rule 5. The ring is on the painted box, because the input it belongs to is invisible. */
-  .native:focus-visible + .box {
-    outline: var(--bw-ring) solid var(--focus-ring);
-    outline-offset: var(--sp-025);
-  }
-
-  .native:hover:not([aria-disabled='true']) + .box { border-color: var(--accent-primary); }
-
-  .native[aria-disabled='true'] + .box {
-    background: var(--bg-surface-sunken);
-    border-color: var(--border-subtle);
-    color: var(--text-subtle);
-  }
-
-  .native[aria-disabled='true']:checked + .box,
-  .native[aria-disabled='true']:indeterminate + .box { background: var(--border-default); border-color: var(--border-default); }
+  /* The input above is the control; the box is a picture of it, and a picture never takes the
+     click (the failure is worked through in Switch.svelte, where a moved knob did). */
+  .native + :global(.check-mark) { pointer-events: none; }
 
   .label {
     color: var(--text-primary);
@@ -243,7 +208,7 @@
     max-width: 60ch;
     margin: 0;
     /* Under the label, not under the box: the text is what it explains. */
-    margin-inline-start: calc(var(--sp-250) + var(--sp-100));
+    margin-inline-start: calc(var(--box) + var(--sp-100));
     color: var(--text-subtle);
     font-size: var(--fs-075);
     text-align: start;
@@ -251,11 +216,20 @@
 
   .message.error { color: var(--text-danger); }
 
-  .native[aria-invalid='true'] + .box { border-color: var(--status-danger-border); background: var(--status-danger-surface); }
+  /* The box at the end of its row, as a settings panel draws it and as `Switch` does: the label
+     and its ⓘ at the start, the hint under them, the box pushed to the end of the first line. */
+  .at-end .control { order: 1; margin-inline-start: auto; }
+  .at-end .message { margin-inline: 0 calc(var(--box) + var(--sp-150)); }
 
-  @media (prefers-reduced-motion: reduce) {
-    .box { transition-duration: var(--dur-instant); }
+  /* A thumb's target (§7): the row is a target tall and the transparent input spans it, reaching
+     past the painted box sideways only. It never reaches over a row above or below - a tap there
+     would tick the neighbour (SC 2.5.8); a caller with no room beside the box gives it some. */
+  @media (pointer: coarse) {
+    .row { min-block-size: var(--layout-target); align-items: center; }
+    .control { align-self: stretch; align-items: center; margin-block-start: 0; }
+    .native { inset: 0 calc((var(--box) - var(--layout-target)) / 2); width: auto; height: auto; }
+    /* At the row's end it reaches inwards only, never past the row into a scroll's overflow. */
+    .at-end .native { inset-inline: calc(var(--box) - var(--layout-target)) 0; }
   }
 
-  :global([data-motion='reduced']) .box { transition-duration: var(--dur-instant); }
 </style>

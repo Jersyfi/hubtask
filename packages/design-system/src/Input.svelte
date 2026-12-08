@@ -69,7 +69,7 @@
     hideLabel,
     face = 'text',
     suffix,
-    ...rest
+    class: extra, ...rest
   }: Props = $props();
 
   let isRevealed = $state(false);
@@ -97,7 +97,7 @@
       <input
         {id}
         type={shownType}
-        class="input"
+        class={['input', extra]}
         data-face={face}
         bind:value
         {...rest}
@@ -144,8 +144,12 @@
   .reveal { display: flex; }
 
   /* Focused, the field's own border takes the focus colour and doubles inward (design-system.md
-     §10): the edge the person sees is the field's, not a second ring a gap outside it. */
+     §10): the edge the person sees is the field's, not a second ring a gap outside it. The
+     transparent outline draws nothing - until forced colours paint it, where border and shadow
+     no longer tell focus apart. */
   .shell:has(.input:focus-visible) {
+    outline: var(--bw-ring) solid transparent;
+    outline-offset: calc(-1 * var(--bw-ring));
     border-color: var(--focus-ring);
     box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring);
   }

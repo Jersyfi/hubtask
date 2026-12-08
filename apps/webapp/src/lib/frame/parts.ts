@@ -13,6 +13,7 @@ import { once, onceEach } from './once.ts';
 /** A place's settings: the work of a place draws none of them. */
 export const settingsParts = onceEach({
   ModuleSwitches: () => import('../workspace/ModuleSwitches.svelte'),
+  CollectionOptions: () => import('../workspace/CollectionOptions.svelte'),
   CustomFieldsDialog: () => import('../entries/CustomFieldsDialog.svelte'),
   LabelsDialog: () => import('../entries/LabelsDialog.svelte'),
   PlacePolicies: () => import('../workspace/PlacePolicies.svelte'),

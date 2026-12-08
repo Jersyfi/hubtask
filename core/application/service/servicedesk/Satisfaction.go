@@ -10,6 +10,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/servicedesk"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -83,6 +84,7 @@ func (h RateMyRequest) Execute(ctx context.Context, actor appshared.ActorContext
 func (h RateMyRequest) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: RateMyRequestName, Permission: service.PermissionRequest,
+		Option: module.Satisfaction,
 		Summary: "Says how satisfied the caller was with a request they raised, once it is resolved: a score " +
 			"from 1 (very dissatisfied) to 5 (very satisfied) and, if they like, a comment the team reads. " +
 			"Rating again replaces the score; an open request is refused with satisfaction.request_open.",

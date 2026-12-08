@@ -81,6 +81,14 @@ test('the views it offers, in the installation order', () => {
   assert.deepEqual(narrowedTo(manifest, settings(['TASK']))?.view_layouts, manifest.view_layouts);
 });
 
+test('a structure of a ladder and no levels still narrows the views it offers', () => {
+  // A collection whose levels are a ladder's rungs stores no `levels`: its views still hold.
+  const ladder = { levels: [], ladder: [{ key: 'log_entry', shape: 'TASK' }], views: { offered: ['LIST_EXPANDED', 'LIST_COLLAPSED'], default: 'LIST_EXPANDED' } } as unknown as StructureSettings;
+  const narrowed = narrowedTo(manifest, ladder);
+  assert.deepEqual(narrowed?.view_layouts, ['LIST_COLLAPSED', 'LIST_EXPANDED']);
+  assert.deepEqual(narrowed?.item_types, manifest.item_types);
+});
+
 test('a hidden field is refused in the words of the server, not as unsupported', () => {
   assert.deepEqual(offerVerdict(manifest, LIST, 'TASK', 'DUE_DATE'), {
     status: 'refused',

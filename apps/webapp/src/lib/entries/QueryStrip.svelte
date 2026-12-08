@@ -11,22 +11,27 @@
   import { createCatalogue, relabelled, type CountedValue, type QueryKey } from '@hubtask/query';
 
   import { t } from '../i18n/i18n.svelte.ts';
-  import { language, wording } from './viewLanguage.ts';
+  import { language as plain, languageNaming, wording } from './viewLanguage.ts';
 
   interface Props {
     line: string;
     keys: readonly QueryKey[];
     /** How many entries the line keeps, counted by the server for the reader. */
     total?: number;
+    /** Whether `total` counts the place's top entries alone. */
+    isTopCount?: boolean;
     values?: (key: string, prefix: string) => readonly CountedValue[];
     ontyping?: (key: string | undefined) => void;
     onchange: (line: string) => void;
     isSheetOpen?: boolean;
     /** Under the sheet's conditions: the way on to the panel. */
     sheetEnd?: Snippet;
+    /** A value's name where the place has one: a level is spoken by the Show's word (UC-WRK-47 check 7). */
+    nameOf?: (key: string, value: string) => string | undefined;
   }
 
-  let { line, keys, total, values, ontyping, onchange, isSheetOpen = $bindable(false), sheetEnd }: Props = $props();
+  let { line, keys, total, isTopCount = false, values, ontyping, onchange, isSheetOpen = $bindable(false), sheetEnd, nameOf }: Props = $props();
+  const language = $derived(nameOf ? languageNaming(nameOf) : plain);
 
   const catalogue = $derived(createCatalogue(keys, wording, values));
   let tokens = $state<readonly QueryToken[]>([]);
@@ -78,6 +83,7 @@
     addConditionLabel={t('app.viewcfg.add_condition')}
     addGroupLabel={t('app.viewcfg.add_group')}
     hint={t('app.viewcfg.chip_hint')}
+    notLabel={t('app.viewcfg.not')}
     {phone}
     bind:isSheetOpen
     hasPhoneButton={false}
@@ -86,7 +92,7 @@
   />
 </div>
 
-{#snippet count()}<span data-view-count>{t('app.viewcfg.count', { count: String(total) })}</span>{/snippet}
+{#snippet count()}<span data-view-count>{t(isTopCount ? 'app.viewcfg.count_top' : 'app.viewcfg.count', { count: total ?? 0 })}</span>{/snippet}
 
 <style>
   .query-strip { min-width: 0; flex: 1 1 100%; }

@@ -27,7 +27,7 @@
   import { untrack } from 'svelte';
 
   import type { AgentList, AgentRequest, AgentRequestList, ApprovalList, ConfigTemplate, ConfigTemplateList, EntrySlaList, ItemQueryResult, MySprintList, SprintDetail, TimesheetWeek, TimeTimer, UnreadPostList, WorkItem } from '@hubtask/sync-engine';
-  import { Button, Checkbox, Dialog, Disclosure, EmptyState, Icon, IconButton, Kbd, PageHeader, Skeleton, Stack, Tabs, TaskRow, UnreadDot, Widget, WidgetStrip, WorkPage } from '@hubtask/design-system/components';
+  import { Button, Checkbox, Dialog, Disclosure, DoneMark, EmptyState, Icon, IconButton, Kbd, PageHeader, ProductTile, Skeleton, Stack, Tabs, TaskRow, UnreadDot, Widget, WidgetStrip, WorkPage } from '@hubtask/design-system/components';
   import FailureState from '../lib/frame/FailureState.svelte';
 
   import { announcer } from '../lib/announce.svelte.ts';
@@ -41,6 +41,7 @@
   import { entryMenu } from '../lib/entries/entryMenu.ts';
 
   import { actor } from '../lib/data/account.svelte.ts';
+  import { tour } from '../lib/tour.svelte.ts';
   import { holds, holdsHere, hubCreationHere, mayDo, reachesAdministrationArea, roleOrder, supports } from '../lib/data/capability.svelte.ts';
   import { containers } from '../lib/data/containers.svelte.ts';
   import { accounts } from '../lib/data/accounts.svelte.ts';
@@ -74,6 +75,7 @@
   import { TIMER, elapsedMinutes, minutesText, time, weekPath, weekStartOf } from '../lib/data/time.svelte.ts';
   import { todayIn } from '../lib/i18n/zone.ts';
   import { toast } from '../lib/frame/toasts.svelte.ts';
+  import { productCodes } from '../lib/product/catalogue.ts';
   import { moreInHubtask } from '../lib/product/home.ts';
   import { products } from '../lib/navigation.ts';
   import { tryTemplateOf } from '../lib/product/templates.ts';
@@ -310,7 +312,7 @@
   const inUse = $derived(looksNew && isWorkspaceUsed);
   const inUseProducts = $derived(products({ modulesOn: manifest.value?.modules_on }));
   const mayInvite = $derived(holdsHere('MANAGE_MEMBERS') === true);
-  /** Today's *Choose what you use Hubtask for* opens the starter's dialog again (§3.3). */
+  /** Today's *Choose what you use Hubtask for* opens the starter's dialog (§3.3). */
   let isChoosing = $state(false);
 
   /**
@@ -737,26 +739,33 @@
       {:else if isNewWorkspace}
         <!-- The first steps, each ticked where it is already done, each with its act. -->
         <ul class="steps">
-          {#if workspace.workspace?.starter_skipped === true}
+          <!-- The starter and the tour are offered here, never opened by themselves (concept §7.8). -->
+          {#if workspace.workspace?.starter_offered === true || workspace.workspace?.starter_skipped === true}
             <li data-step-choose>
-              <span class="step-mark" aria-hidden="true"></span><span class="step-word">{t('app.today.step_choose')}</span>
+              <DoneMark /><span class="step-word">{t('app.today.step_choose')}</span>
               <Button size="sm" tone="secondary" onclick={() => (isChoosing = true)}>{t('app.today.step_choose_act')}</Button>
             </li>
           {/if}
-          <li data-done=""><span class="step-mark" aria-hidden="true"><Icon name="check" size="sm" /></span><span class="step-word">{t('app.today.step_hub')}</span></li>
+          <li data-done=""><DoneMark isDone /><span class="step-word">{t('app.today.step_hub')}</span></li>
+          {#if actor.account && !actor.account.onboarding_completed_at}
+            <li data-step-tour>
+              <DoneMark /><span class="step-word">{t('app.today.step_tour')}</span>
+              <Button size="sm" tone="secondary" onclick={() => void tour.restart()}>{t('app.today.step_tour_act')}</Button>
+            </li>
+          {/if}
           <li>
-            <span class="step-mark" aria-hidden="true"></span><span class="step-word">{t('app.today.step_capture')}</span>
+            <DoneMark /><span class="step-word">{t('app.today.step_capture')}</span>
             {#if mayCaptureHere()}<Button size="sm" tone="secondary" icon="plus" onclick={() => capture.summon()}>{t('app.capture.open_field')}</Button>{/if}
           </li>
           {#if mayInvite}
             <li data-done={hasCompany ? '' : undefined}>
-              <span class="step-mark" aria-hidden="true">{#if hasCompany}<Icon name="check" size="sm" />{/if}</span><span class="step-word">{t('app.today.step_invite')}</span>
+              <DoneMark isDone={hasCompany} /><span class="step-word">{t('app.today.step_invite')}</span>
               {#if !hasCompany}<Button size="sm" tone="secondary" onclick={() => onnavigate?.('/administration/people')}>{t('app.today.step_invite_act')}</Button>{/if}
             </li>
           {/if}
           {#if jumbleAddress}
             <li data-step-mail>
-              <span class="step-mark" aria-hidden="true"></span><span class="step-word">{t('app.today.step_mail')}</span>
+              <DoneMark /><span class="step-word">{t('app.today.step_mail')}</span>
               <IntakeAddress address={jumbleAddress} />
             </li>
           {/if}
@@ -980,10 +989,10 @@
               {/each}
               {#each inUseProducts as product (product.id)}
                 <li>
-                  <span class="offer-mark" aria-hidden="true"><Icon name={product.icon} size="sm" /></span>
+                  <ProductTile icon={product.icon} color={product.color} size="lg" />
                   <span class="offer-words">
                     <a class="offer-name" href={product.path}>{t(product.code)}</a>
-                    <span class="offer-what">{t(`app.modules.hint_${product.module.toLowerCase()}`)}</span>
+                    <span class="offer-what">{t(productCodes(product.module).about)}</span>
                   </span>
                 </li>
               {/each}
@@ -1000,10 +1009,10 @@
               {#each moreProducts as product (product.id)}
                 <li>
                   <button type="button" class="offer" onclick={() => tryProduct(product)}>
-                    <span class="offer-mark" aria-hidden="true"><Icon name={product.icon} size="sm" /></span>
+                    <ProductTile icon={product.icon} color={product.color} size="lg" />
                     <span class="offer-words">
                       <span class="offer-name">{t(product.code)}</span>
-                      <span class="offer-what">{t(`app.modules.hint_${product.module.toLowerCase()}`)}</span>
+                      <span class="offer-what">{t(productCodes(product.module).about)}</span>
                     </span>
                     <span class="offer-try">{t('app.today.more_try')}</span>
                   </button>
@@ -1302,16 +1311,6 @@
   /* The first steps of a new workspace: a checklist, each step's act at its end. */
   .steps { display: grid; gap: var(--sp-050); margin: 0; padding: 0; list-style: none; }
   .steps li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); min-block-size: var(--density-control-sm-min); }
-  .step-mark {
-    display: inline-grid;
-    place-items: center;
-    flex: none;
-    inline-size: var(--sp-250);
-    block-size: var(--sp-250);
-    border: var(--bw-thick) solid var(--border-strong);
-    border-radius: var(--r-sm);
-  }
-  .steps li[data-done] .step-mark { border-color: var(--accent-primary); background: var(--accent-primary); color: var(--text-inverse); }
   .steps li[data-done] .step-word { color: var(--text-subtle); text-decoration: line-through; }
   .steps .step-word { flex: 1; min-width: 0; color: inherit; font-size: inherit; }
 

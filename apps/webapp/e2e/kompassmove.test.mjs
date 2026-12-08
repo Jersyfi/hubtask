@@ -196,9 +196,9 @@ test('UC-WRK-38 check 7, UC-WRK-37 check 6: hubs ordered in the shared order wit
   await page.getByRole('button', { name: 'Undo' }).last().waitFor();
   assert.deepEqual(written.stars.at(-1).stars.map((each) => each.kind), ['COLLECTION', 'HUB']);
 
-  // Products: Alt+↓ on Plans writes the person's order.
+  // Products: Alt+↓ on Planning writes the person's order.
   const products = side(page).getByRole('tree', { name: 'Products' });
-  await products.getByRole('treeitem', { name: /^Plans/ }).focus();
+  await products.getByRole('treeitem', { name: /^Planning/ }).focus();
   await page.keyboard.press('Alt+ArrowDown');
   await page.waitForFunction(() => document.body.innerText.includes('Position 2 of'));
   assert.deepEqual(written.preferences.at(-1).nav_products.slice(0, 2), ['KNOWLEDGE', 'PLANNING']);
@@ -236,7 +236,10 @@ async function walkMoveDialog(page, record, isPhone) {
   // Check 6: a hub without STRUCTURE is greyed with the reason.
   const finance = dialog.getByRole('radio', { name: /^Finance/ });
   assert.equal(await finance.getAttribute('aria-disabled'), 'true');
-  assert.ok((await finance.innerText()).includes('No permission to order there'));
+  // The row says why beside the hub's name, and the radio is described by it.
+  assert.ok((await finance.locator('xpath=ancestor::li[1]').innerText()).includes('No permission to order there'));
+  const why = await finance.evaluate((radio) => (radio.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' '));
+  assert.ok(why.includes('No permission to order there'), why);
   // Check 7: obstacles with their ways out, warnings in words, never a code.
   await dialog.getByRole('radio', { name: /^IT operations/ }).click();
   const checks = dialog.getByRole('list', { name: 'Before moving' });
@@ -258,6 +261,17 @@ async function walkMoveDialog(page, record, isPhone) {
     const field = dialog.getByRole('button', { name: /^To:\s*IT operations/ });
     assert.equal(await field.getAttribute('aria-expanded'), 'false');
     await field.click();
+    // A press on the hub already chosen folds the list as well.
+    await dialog.getByRole('radio', { name: /^IT operations/ }).click();
+    assert.equal(await field.getAttribute('aria-expanded'), 'false', 'a press on the chosen hub left the list open');
+    await field.click();
+    // A refused press leaves the list open, and the keyboard after it only chooses.
+    await finance.click({ force: true });
+    assert.equal(await field.getAttribute('aria-expanded'), 'true', 'a refused press folded the list');
+    await dialog.getByRole('radio', { name: /^People/ }).focus();
+    await page.keyboard.press('Space');
+    assert.equal(await dialog.getByRole('radio', { name: /^People/ }).isChecked(), true);
+    assert.equal(await dialog.getByRole('button', { name: /^To:\s*People/ }).getAttribute('aria-expanded'), 'true', 'a keyboard choice folded the list');
   }
   await dialog.getByRole('radio', { name: /^People/ }).click();
   await checks.getByText('1 person will no longer see it: Tim Berg.').waitFor();

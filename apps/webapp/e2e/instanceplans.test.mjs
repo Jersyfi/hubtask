@@ -18,6 +18,7 @@ import { sharedChromium } from './browser.mjs';
 import { MANIFEST, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
 import { chooseInRow, keyToItem, pageOffers, rowMenu, rowOffers } from './rowmenu.mjs';
+import { choose, chosenValue, labelsOffered, offeredOptions } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -304,9 +305,9 @@ test('chromium: moving a workspace names what rests, what is over the new limit 
 
   await chooseInRow(row, 'Change plan');
   const choosing = page.getByRole('dialog', { name: 'Change Familie Berger\'s plan' });
-  const offered = await choosing.getByRole('combobox', { name: 'Plan' }).locator('option:not([disabled])').allInnerTexts();
+  const offered = (await offeredOptions(choosing.getByRole('combobox', { name: 'Plan' }))).filter((each) => !each.isDisabled).map((each) => each.label);
   assert.deepEqual(offered, ['Private', 'Business', 'Without a plan'], 'the plan it is on is offered');
-  await choosing.getByRole('combobox', { name: 'Plan' }).selectOption('private');
+  await choose(choosing.getByRole('combobox', { name: 'Plan' }), 'private');
 
   const confirming = page.getByRole('dialog', { name: 'Put Familie Berger on Private?' });
   const changes = confirming.getByTestId('move-changes');
@@ -344,7 +345,7 @@ test('chromium: a move somebody overtook is refused and says so', async (t) => {
   await row.waitFor({ timeout: 10_000 });
   await chooseInRow(row, 'Change plan');
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('combobox', { name: 'Plan' }).selectOption('-');
+  await choose(dialog.getByRole('combobox', { name: 'Plan' }), '-');
   await dialog.getByText('The workspace changed while you were editing; read it again.').waitFor({ timeout: 5_000 });
   assert.equal(await dialog.getByRole('button', { name: 'Take it off its plan' }).count(), 0, 'a refused dry run offers the move');
 });
@@ -375,12 +376,12 @@ test('chromium: a new workspace starts without a plan among several, and on the 
   await page.getByRole('main').getByRole('button', { name: 'New workspace' }).click();
   const dialog = page.getByRole('main').filter({ has: page.locator('[data-page-kind="create"]') });
   const plan = dialog.getByRole('combobox', { name: 'Plan' });
-  assert.equal(await plan.inputValue(), '', 'among three plans, one was chosen for the operator');
-  assert.deepEqual(await plan.locator('option').allInnerTexts(), ['Without a plan', 'Private', 'Family', 'Business']);
+  assert.equal(await chosenValue(plan), '', 'among three plans, one was chosen for the operator');
+  assert.deepEqual(await labelsOffered(plan), ['Without a plan', 'Private', 'Family', 'Business']);
   await dialog.getByRole('textbox', { name: 'Address', exact: true }).fill('familie-weber');
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Familie Weber');
   await dialog.getByRole('textbox', { name: 'The owner\'s email address' }).fill('weber@example.org');
-  await plan.selectOption('family');
+  await choose(plan, 'family');
   await dialog.getByRole('button', { name: 'Create it' }).click();
   await dialog.getByRole('button', { name: 'Open the workspace' }).first().waitFor({ timeout: 5_000 });
   assert.equal(sent.length, 1);
@@ -398,7 +399,7 @@ test('chromium: where the installation has one plan, a new workspace starts on i
   await page.goto(`${served.origin}/instance/workspaces`);
   await page.getByRole('columnheader', { name: 'Plan' }).waitFor({ timeout: 10_000 });
   await page.getByRole('main').getByRole('button', { name: 'New workspace' }).click();
-  assert.equal(await page.getByRole('main').filter({ has: page.locator('[data-page-kind="create"]') }).getByRole('combobox', { name: 'Plan' }).inputValue(), 'family');
+  assert.equal(await chosenValue(page.getByRole('main').filter({ has: page.locator('[data-page-kind="create"]') }).getByRole('combobox', { name: 'Plan' })), 'family');
 });
 
 test('chromium: under a plan, an empty exception shows the plan\'s value where the installation does not lock it', async (t) => {
@@ -499,7 +500,7 @@ test('chromium: the plans list, the editor and the move dialog work from the key
   // The choice itself is the native select's, whose keyboard is the platform's picker (a popup
   // headless Chromium does not draw): what is walked here is reaching it and leaving it.
   await tabTo(page, plan, 10);
-  await plan.selectOption('private');
+  await choose(plan, 'private');
   const confirm = page.getByRole('button', { name: 'Put it on Private' });
   await confirm.waitFor({ timeout: 5_000 });
   assert.match(await page.getByTestId('move-changes').innerText(), /Nothing rests/);
@@ -636,7 +637,7 @@ test('chromium: an unknown plan is said at the plan field when provisioning, and
   await dialog.getByRole('textbox', { name: 'Address', exact: true }).fill('familie-weber');
   await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('Familie Weber');
   await dialog.getByRole('textbox', { name: 'The owner\'s email address' }).fill('weber@example.org');
-  await dialog.getByRole('combobox', { name: 'Plan' }).selectOption('family');
+  await choose(dialog.getByRole('combobox', { name: 'Plan' }), 'family');
   await dialog.getByRole('button', { name: 'Create it' }).click();
   const plan = dialog.getByRole('combobox', { name: 'Plan' });
   await page.waitForFunction(() => document.querySelector('[aria-invalid="true"]') !== null, undefined, { timeout: 5_000 });
@@ -645,7 +646,7 @@ test('chromium: an unknown plan is said at the plan field when provisioning, and
 
   await chooseInRow(page.getByRole('row').filter({ hasText: 'Familie Berger' }), 'Change plan');
   const moving = page.getByRole('dialog');
-  await moving.getByRole('combobox', { name: 'Plan' }).selectOption('business');
+  await choose(moving.getByRole('combobox', { name: 'Plan' }), 'business');
   await moving.getByText('There is no plan with that name to put the workspace on.').waitFor({ timeout: 5_000 });
 });
 
@@ -669,8 +670,8 @@ test('chromium: an earlier choice\'s late dry run is not shown under a later cho
   await page.goto(`${served.origin}/instance/workspaces`);
   await chooseInRow(page.getByRole('row').filter({ hasText: 'Familie Berger' }), 'Change plan');
   const plan = page.getByRole('dialog').getByRole('combobox', { name: 'Plan' });
-  await plan.selectOption('private');
-  await plan.selectOption('business');
+  await choose(plan, 'private');
+  await choose(plan, 'business');
   await page.getByRole('dialog', { name: 'Put Familie Berger on Business?' }).getByTestId('move-changes').waitFor({ timeout: 5_000 });
   await page.waitForTimeout(1_200);
   assert.match(await page.getByTestId('move-changes').innerText(), /Nothing rests/, 'Private\'s answer replaced Business\'s');
@@ -694,7 +695,7 @@ test('chromium: a workspace read without a version moves without guessing one', 
 
   await page.goto(`${served.origin}/instance/workspaces`);
   await chooseInRow(page.getByRole('row').filter({ hasText: 'Kanzlei Roth' }), 'Change plan');
-  await page.getByRole('dialog').getByRole('combobox', { name: 'Plan' }).selectOption('business');
+  await choose(page.getByRole('dialog').getByRole('combobox', { name: 'Plan' }), 'business');
   await page.getByRole('button', { name: 'Put it on Business' }).click();
   await page.getByRole('dialog').waitFor({ state: 'hidden', timeout: 5_000 });
   assert.deepEqual(sent, [{ plan: 'business', dry_run: true }, { plan: 'business' }]);
@@ -736,7 +737,7 @@ test('chromium: a plan offers the switch for a workspace\'s own name and logo, w
   await page.goto(`${served.origin}/instance/plans/family`);
   const field = page.locator('[data-value="sign_in.own_branding"]');
   await field.waitFor({ timeout: 10_000 });
-  assert.equal(await field.locator('select').first().inputValue(), 'false');
+  assert.equal(await chosenValue(field.getByRole('combobox').first()), 'false');
   const said = await field.innerText();
   assert.match(said, /Workspaces may show their own name and logo/, said);
   assert.match(said, /not change it/, said);

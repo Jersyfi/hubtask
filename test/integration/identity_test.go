@@ -224,6 +224,36 @@ func TestPreferencesAreWrittenAndReadBack(t *testing.T) {
 	}
 }
 
+// Every module has a home or a hub's row once Insight has its own place, so the products a person
+// has seen, orders and hides in the sidebar may name all eleven.
+func TestTheProductListsHoldEveryModule(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	account := invitedIn(t, tenantA)
+	every := []string{"WORKFLOWS", "PLANNING", "KNOWLEDGE", "POSTS", "WHITEBOARD", "SERVICE_DESK", "ASSETS", "TIME", "GOALS", "INSIGHT", "AGENTS"}
+	updated, err := account.WithPreferences(identity.Preferences{
+		ProductsSeen: every,
+		Nav:          identity.NavPreferences{Products: every, ProductsHidden: every},
+	})
+	if err != nil {
+		t.Fatalf("applying: %v", err)
+	}
+	var read identity.Account
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		accounts := postgres.NewAccountRepository()
+		if err := accounts.UpdatePreferences(ctx, updated, created); err != nil {
+			return err
+		}
+		read, err = accounts.Find(ctx, account.ID)
+		return err
+	}); err != nil {
+		t.Fatalf("writing every module: %v", err)
+	}
+	if len(read.ProductsSeen) != 11 || len(read.Nav.Products) != 11 || len(read.Nav.ProductsHidden) != 11 {
+		t.Errorf("read back %d seen, %d ordered, %d hidden; want eleven each", len(read.ProductsSeen), len(read.Nav.Products), len(read.Nav.ProductsHidden))
+	}
+}
+
 // The cross-tenant negative test for the write: another tenant's account cannot be changed, and
 // the caller is told nothing was there rather than that it succeeded.
 func TestPreferencesOfAnotherTenantCannotBeWritten(t *testing.T) {

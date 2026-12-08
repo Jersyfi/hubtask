@@ -21,3 +21,9 @@ export const short: Story = {
   about: 'A description that fits shows no *Show more*.',
   args: { mode: 'short' },
 };
+
+export const progress: Story = {
+  name: 'A list with its progress',
+  about: 'Scene #s7: the heading names the list, then a short bar and the count in figures - *2 of 3*; the bar takes the success accent once all are done and shows its set-in track at none. The count names the bar for a screen reader.',
+  args: { mode: 'progress' },
+};

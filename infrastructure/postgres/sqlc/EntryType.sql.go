@@ -11,6 +11,40 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countTypesFormsReach = `-- name: CountTypesFormsReach :one
+WITH own AS MATERIALIZED (
+  SELECT t.key, t.hub_id, t.archived_at FROM entry_type t
+  WHERE t.tenant_id = current_tenant_id() AND NOT t.system
+    AND ($1::uuid IS NULL OR t.hub_id IS NULL OR t.hub_id = $1::uuid)
+)
+SELECT
+  (SELECT count(*) FROM own o
+    WHERE o.archived_at IS NULL
+      AND ($1::uuid IS NULL OR o.hub_id = $1::uuid))::int AS types,
+  (SELECT count(*) FROM work_item wi
+    WHERE wi.tenant_id = current_tenant_id() AND wi.entry_type IN (SELECT o.key FROM own o)
+      AND wi.deleted_at IS NULL
+      AND ($1::uuid IS NULL OR wi.collection_id IN (
+        SELECT c.id FROM container c
+        WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid)))::int AS entries
+`
+
+type CountTypesFormsReachRow struct {
+	Types   int32
+	Entries int32
+}
+
+// What leaving Types and forms out hides at the workspace, or at one hub: the types of the place's
+// own that are not archived - at a hub, the hub's own - and the entries outside the trash of a type
+// of the workspace's own or, at a hub, the hub's, in the hub's collections. The entries are read by
+// wi_entry_type_idx over the plain column.
+func (q *Queries) CountTypesFormsReach(ctx context.Context, hubID pgtype.UUID) (CountTypesFormsReachRow, error) {
+	row := q.db.QueryRow(ctx, countTypesFormsReach, hubID)
+	var i CountTypesFormsReachRow
+	err := row.Scan(&i.Types, &i.Entries)
+	return i, err
+}
+
 const deleteEntryType = `-- name: DeleteEntryType :execrows
 DELETE FROM entry_type
 WHERE tenant_id = current_tenant_id() AND key = $1::text AND NOT system
@@ -93,7 +127,7 @@ func (q *Queries) EntryTypeOfHubUnder(ctx context.Context, arg EntryTypeOfHubUnd
 const findEntryType = `-- name: FindEntryType :one
 SELECT id, tenant_id, key, level, system, name, icon, color_token, completable, workflow, record,
   schedulable, estimable, allowed_children, position, archived_at, created_at, updated_at, version, form,
-  description, translations, hub_id, copied_from
+  description, translations, hub_id, copied_from, level_key
 FROM entry_type
 WHERE tenant_id = current_tenant_id() AND key = $1::text
 `
@@ -126,6 +160,7 @@ func (q *Queries) FindEntryType(ctx context.Context, key string) (EntryType, err
 		&i.Translations,
 		&i.HubID,
 		&i.CopiedFrom,
+		&i.LevelKey,
 	)
 	return i, err
 }
@@ -134,7 +169,7 @@ const insertEntryType = `-- name: InsertEntryType :exec
 INSERT INTO entry_type (
   id, tenant_id, key, level, system, name, icon, color_token, completable, workflow, record,
   schedulable, estimable, allowed_children, form, position, archived_at, created_at, updated_at, version,
-  description, translations, hub_id, copied_from
+  description, translations, hub_id, copied_from, level_key
 ) VALUES (
   $1, current_tenant_id(), $2, $3, $4,
   normalize($5::text, NFC), $6, $7,
@@ -142,7 +177,7 @@ INSERT INTO entry_type (
   $12, $13::text[], $14::jsonb, $15,
   $16, $17, $17, 1,
   normalize($18::text, NFC), $19::jsonb,
-  $20::uuid, $21::text
+  $20::uuid, $21::text, $22::text
 )
 `
 
@@ -168,6 +203,7 @@ type InsertEntryTypeParams struct {
 	Translations    []byte
 	HubID           pgtype.UUID
 	CopiedFrom      *string
+	LevelKey        *string
 }
 
 func (q *Queries) InsertEntryType(ctx context.Context, arg InsertEntryTypeParams) error {
@@ -193,6 +229,7 @@ func (q *Queries) InsertEntryType(ctx context.Context, arg InsertEntryTypeParams
 		arg.Translations,
 		arg.HubID,
 		arg.CopiedFrom,
+		arg.LevelKey,
 	)
 	return err
 }
@@ -201,7 +238,7 @@ const listEntryTypes = `-- name: ListEntryTypes :many
 
 SELECT id, tenant_id, key, level, system, name, icon, color_token, completable, workflow, record,
   schedulable, estimable, allowed_children, position, archived_at, created_at, updated_at, version, form,
-  description, translations, hub_id, copied_from
+  description, translations, hub_id, copied_from, level_key
 FROM entry_type
 WHERE tenant_id = current_tenant_id()
 ORDER BY level, position, key
@@ -243,6 +280,7 @@ func (q *Queries) ListEntryTypes(ctx context.Context) ([]EntryType, error) {
 			&i.Translations,
 			&i.HubID,
 			&i.CopiedFrom,
+			&i.LevelKey,
 		); err != nil {
 			return nil, err
 		}

@@ -6,6 +6,7 @@ package sync
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 
@@ -17,6 +18,7 @@ import (
 	goalservice "github.com/Jersyfi/hubtask/core/application/service/goal"
 	identityservice "github.com/Jersyfi/hubtask/core/application/service/identity"
 	knowledgeservice "github.com/Jersyfi/hubtask/core/application/service/knowledge"
+	levelservice "github.com/Jersyfi/hubtask/core/application/service/level"
 	planningservice "github.com/Jersyfi/hubtask/core/application/service/planning"
 	servicedeskservice "github.com/Jersyfi/hubtask/core/application/service/servicedesk"
 	settingservice "github.com/Jersyfi/hubtask/core/application/service/setting"
@@ -44,7 +46,7 @@ import (
 // they belong to, exactly as a delta's set change does.
 var walkKinds = []string{
 	entityContainer, entityBucket, entityLabel, entityItem, kindSet,
-	entityComment, entityReminder, entityRecurrence, entityTemplate, entityEntryType,
+	entityComment, entityReminder, entityRecurrence, entityTemplate, entityEntryType, entityLevel,
 	entityLinkType, entityWorkflow, entityCustomRole, entityEntryLink, entityRoleGrant, entityPage, entityWhiteboard,
 	entityWhiteboardComment,
 	entityCI, entityCIRelation, entityCIAffected, entityCIGroup, entityCIAsset, entityCICatalogue, entityEntrySchedule,
@@ -75,6 +77,9 @@ const (
 	entityTemplate   = "template"
 	// entityEntryType is workspace-wide: its records name no container (UC-FLW-01).
 	entityEntryType = "entry_type"
+	// entityLevel is vocabulary as entry_type is: a workspace's level reaches every member, a
+	// hub's own is filed under its hub (UC-WRK-47, contract §16).
+	entityLevel = "level"
 	// entityLinkType, entityWorkflow and entityCustomRole are workspace-wide too: the vocabulary a
 	// device draws links, boards and a form's `actor.roles` with.
 	entityLinkType = "link_type"
@@ -251,7 +256,8 @@ func (p PullChanges) walk(
 				}
 				continue
 			}
-			if row.payload, err = p.Stream.narrowed(ctx, actor, &lens, row.entity, seen, row.payload, resolved); err != nil {
+			// The walk read each parent's collection as it stands, so no second read (nil).
+			if row.payload, err = p.Stream.narrowed(ctx, actor, &lens, row.entity, seen, row.payload, resolved, nil); err != nil {
 				return Batch{}, err
 			}
 			records = append(records, Record{
@@ -421,70 +427,97 @@ func (p PullChanges) scheme(ctx context.Context, actor appshared.ActorContext, a
 	}}, nil
 }
 
-// switchesFirstKey is the key the workspace's record is resumed after; the hubs' records, paged
+// switchesFirstKey is the key the workspace's record is resumed after; the places' records, paged
 // by identifier, follow it. No identifier reads so.
 const switchesFirstKey = "workspace"
 
-// switches pages the module switches: the workspace's record first, then one for each living hub.
-// Who holds which is decided where every row is judged - the workspace's by membership, a hub's
-// by reading the hub.
+// switches pages the module switches: the workspace's record first, then one for each living hub
+// and each collection storing an option of its own, in the containers' order. Who holds which is
+// decided where every row is judged - the workspace's by membership, a hub's or a collection's by
+// reading it.
 func (p PullChanges) switches(ctx context.Context, actor appshared.ActorContext, after string, batch int) ([]walkRow, error) {
 	if p.Switches == nil {
 		return nil, nil
 	}
 	first := after == ""
-	afterHub := shared.ID(after)
+	afterPlace := shared.ID(after)
 	if first {
 		batch--
 	}
 	if first || after == switchesFirstKey {
-		afterHub = ""
+		afterPlace = ""
 	}
-	hubs, err := p.hubsAfter(ctx, afterHub, batch)
+	places, collections, err := p.placesAfter(ctx, actor, afterPlace, batch)
 	if err != nil {
 		return nil, err
+	}
+	hubs := make([]shared.ID, 0, len(places))
+	for _, place := range places {
+		if place.Type == work.ContainerHub {
+			hubs = append(hubs, place.ID)
+		}
 	}
 	records, err := p.Switches.Records(ctx, actor, hubs)
 	if err != nil {
 		return nil, err
 	}
-	rows := make([]walkRow, 0, len(hubs)+1)
+	maps.Copy(records, collections)
+	rows := make([]walkRow, 0, len(places)+1)
 	if first {
 		rows = append(rows, walkRow{
 			entity: entitySetting, entityID: actor.TenantID, payload: records[actor.TenantID], key: switchesFirstKey,
 		})
 	}
-	for _, hub := range hubs {
+	for _, place := range places {
 		rows = append(rows, walkRow{
-			entity: entitySetting, entityID: hub, containerID: hub, payload: records[hub], key: hub.String(),
+			entity: entitySetting, entityID: place.ID, containerID: place.ID, payload: records[place.ID], key: place.ID.String(),
 		})
 	}
 	return rows, nil
 }
 
-// hubsAfter answers up to batch living hubs after an identifier, in the containers' order: the
-// snapshot pages hubs and collections together, and a short answer has to mean no hub is left.
-func (p PullChanges) hubsAfter(ctx context.Context, after shared.ID, batch int) ([]shared.ID, error) {
-	hubs := make([]shared.ID, 0, batch)
-	for len(hubs) < batch {
+// placesAfter answers up to batch living hubs and collections storing an option of their own after
+// an identifier, in the containers' order, with the collections' records: the snapshot pages hubs
+// and collections together, and a short answer has to mean no place is left. Each page of
+// containers costs one read of its collections' options.
+func (p PullChanges) placesAfter(
+	ctx context.Context, actor appshared.ActorContext, after shared.ID, batch int,
+) ([]work.Container, map[shared.ID]map[string]any, error) {
+	places := make([]work.Container, 0, batch)
+	records := map[shared.ID]map[string]any{}
+	for len(places) < batch {
 		containers, err := p.Snapshot.Containers(ctx, after, snapshotBatch)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
+		}
+		var collections []work.Container
+		for _, container := range containers {
+			if container.Type == work.ContainerCollection {
+				collections = append(collections, container)
+			}
+		}
+		own, err := p.Switches.CollectionRecords(ctx, actor, collections)
+		if err != nil {
+			return nil, nil, err
 		}
 		for _, container := range containers {
 			after = container.ID
-			if container.Type != work.ContainerHub {
+			record, stores := own[container.ID]
+			if container.Type != work.ContainerHub && !stores {
 				continue
 			}
-			if hubs = append(hubs, container.ID); len(hubs) == batch {
-				return hubs, nil
+			if stores {
+				records[container.ID] = record
+			}
+			if places = append(places, container); len(places) == batch {
+				return places, records, nil
 			}
 		}
 		if len(containers) < snapshotBatch {
 			break
 		}
 	}
-	return hubs, nil
+	return places, records, nil
 }
 
 // timeKind reports whether the time module's walk reads the kind.
@@ -670,6 +703,21 @@ func (p PullChanges) registry(ctx context.Context, kind string, after shared.ID,
 	}
 }
 
+// partOfCollections reads the collection of every parent in another place a page names, so the
+// walk judges `part_of_id` as the stream does: only a reader of that collection gets it.
+func (p PullChanges) partOfCollections(ctx context.Context, items []work.WorkItem) (map[shared.ID]shared.ID, error) {
+	var parents []shared.ID
+	for _, item := range items {
+		if !item.PartOf.IsZero() {
+			parents = append(parents, item.PartOf)
+		}
+	}
+	if len(parents) == 0 {
+		return nil, nil
+	}
+	return p.Snapshot.PartOfCollections(ctx, parents)
+}
+
 // pageOf is the table of kinds: what each one reads, and how its rows become records.
 func (p PullChanges) pageOf(ctx context.Context, kind, after string, batch int) ([]walkRow, error) {
 	afterID := shared.ID(after)
@@ -722,11 +770,22 @@ func (p PullChanges) pageOf(ctx context.Context, kind, after string, batch int) 
 		if err != nil {
 			return nil, err
 		}
+		parents, err := p.partOfCollections(ctx, items)
+		if err != nil {
+			return nil, err
+		}
 		rows := make([]walkRow, 0, len(items))
 		for _, item := range items {
+			payload := workservice.ItemSnapshot(item)
+			if !item.PartOf.IsZero() {
+				payload[work.FieldPartOfID] = item.PartOf.String()
+				if collection, found := parents[item.PartOf]; found {
+					payload[workservice.PartOfCollectionKey] = collection.String()
+				}
+			}
 			rows = append(rows, walkRow{
 				entity: entityItem, entityID: item.ID, containerID: item.CollectionID,
-				payload: workservice.ItemSnapshot(item), key: item.ID.String(),
+				payload: payload, key: item.ID.String(),
 			})
 		}
 		return rows, nil
@@ -807,6 +866,19 @@ func (p PullChanges) pageOf(ctx context.Context, kind, after string, batch int) 
 				// A hub's own type is filed under its hub, so its words reach only who reads it.
 				entity: entityEntryType, entityID: entryType.ID, containerID: entryType.HubID,
 				payload: workflowservice.EntryTypeOutput(entryType), key: entryType.ID.String(),
+			})
+		}
+		return rows, nil
+	case entityLevel:
+		levels, err := p.Snapshot.Levels(ctx, afterID, batch)
+		if err != nil {
+			return nil, err
+		}
+		rows := make([]walkRow, 0, len(levels))
+		for _, level := range levels {
+			rows = append(rows, walkRow{
+				entity: entityLevel, entityID: level.ID, containerID: level.HubID,
+				payload: levelservice.SyncRecord(level), key: level.ID.String(),
 			})
 		}
 		return rows, nil

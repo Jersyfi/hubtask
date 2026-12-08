@@ -26,10 +26,12 @@ test.after(async () => {
  * `hasScrollbars` draws the classic scrollbars a mouse's system draws (Windows; macOS set to show
  * them always), which Playwright hides by default: a classic bar takes room from the page, and a
  * walk that never has it never sees what that room does to an overlay at the window's edge.
+ * Without `OverlayScrollbar` off, Chromium on a macOS set to show them automatically overlays its
+ * bars even so, and the walks of the classic bar fail there (measured: 0 px kept, 15 px with it).
  */
 export async function sharedChromium(t, { hasScrollbars = false } = {}) {
   const key = hasScrollbars ? 'scrollbars' : 'default';
-  if (!launched.has(key)) launched.set(key, chromium.launch(hasScrollbars ? { ignoreDefaultArgs: ['--hide-scrollbars'] } : {}));
+  if (!launched.has(key)) launched.set(key, chromium.launch(hasScrollbars ? { ignoreDefaultArgs: ['--hide-scrollbars'], args: ['--disable-features=OverlayScrollbar'] } : {}));
   const browser = await launched.get(key);
   const opened = new Set();
   t.after(() => Promise.all([...opened].map((context) => context.close().catch(() => undefined))));

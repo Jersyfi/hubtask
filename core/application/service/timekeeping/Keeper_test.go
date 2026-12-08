@@ -182,20 +182,23 @@ func (estimates) Estimates(context.Context, []shared.ID) (map[shared.ID]planning
 
 // store keeps the module's rows in memory.
 type store struct {
-	records map[shared.ID]domain.Record
-	sheets  map[string]domain.Timesheet
-	timers  map[shared.ID]domain.Timer
-	policy  domain.Policy
-	kinds   []domain.WorkType
+	trashedBy shared.ID
+	records   map[shared.ID]domain.Record
+	sheets    map[string]domain.Timesheet
+	timers    map[shared.ID]domain.Timer
+	policy    domain.Policy
+	kinds     []domain.WorkType
 	// steps logs the week locks and the week reads, in their order.
 	steps []string
+	// bin holds the trashed records, which no other read answers.
+	bin map[shared.ID]domain.Record
 }
 
 func newStore() *store {
 	return &store{
 		records: map[shared.ID]domain.Record{}, sheets: map[string]domain.Timesheet{}, timers: map[shared.ID]domain.Timer{},
-		policy: domain.DefaultPolicy(),
-		kinds:  []domain.WorkType{{Key: "development", Name: "Development", Billable: true}, {Key: "meeting", Name: "Meeting"}},
+		policy: domain.DefaultPolicy(), bin: map[shared.ID]domain.Record{},
+		kinds: []domain.WorkType{{Key: "development", Name: "Development", Billable: true}, {Key: "meeting", Name: "Meeting"}},
 	}
 }
 
@@ -223,11 +226,32 @@ func (s *store) UpdateRecord(_ context.Context, r domain.Record, expected int) e
 	s.records[r.ID] = r
 	return nil
 }
-func (s *store) DeleteRecord(_ context.Context, id shared.ID, expected int) error {
-	if s.records[id].Version != expected {
+func (s *store) TrashRecord(_ context.Context, id shared.ID, expected int, by shared.ID, _ shared.ActorKind, _ time.Time) error {
+	r, ok := s.records[id]
+	if !ok || r.Version != expected {
 		return shared.ErrVersionConflict
 	}
+	s.trashedBy = by
+	r.Version++
+	s.bin[id] = r
 	delete(s.records, id)
+	return nil
+}
+func (s *store) TrashedRecord(_ context.Context, id shared.ID) (domain.Record, error) {
+	r, ok := s.bin[id]
+	if !ok {
+		return r, shared.ErrNotFound
+	}
+	return r, nil
+}
+func (s *store) RestoreRecord(_ context.Context, id shared.ID, _ time.Time) error {
+	r, ok := s.bin[id]
+	if !ok {
+		return shared.ErrNotFound
+	}
+	r.Version++
+	s.records[id] = r
+	delete(s.bin, id)
 	return nil
 }
 func (s *store) FindRecord(_ context.Context, id shared.ID) (domain.Record, error) {
@@ -467,6 +491,46 @@ func TestOnlyTheOwnerChangesARecordAndTheTrailKeepsItsFacts(t *testing.T) {
 	}
 	if err := (DeleteTimeRecord{Keeper: f.keeper}).Execute(ctx, as(ana), r.ID, 1); err != nil {
 		t.Errorf("the owner did not remove her record: %v", err)
+	}
+}
+
+// UC-TIM-01: a record in the trash counts in no week, comes back to its person alone, and only while
+// its week is open.
+func TestATrashedRecordComesBackToItsPersonWhileItsWeekIsOpen(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	r := f.log(t, ana, checkout, "2026-11-02", 90)
+	if err := (DeleteTimeRecord{Keeper: f.keeper}).Execute(ctx, as(ana), r.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+	if f.store.trashedBy != ana {
+		t.Errorf("the record is trashed by %s, want its person", f.store.trashedBy)
+	}
+	if w, err := (ReadTimesheet{Keeper: f.keeper}).Execute(ctx, as(ana), "", r.Day); err != nil || w.Minutes != 0 {
+		t.Errorf("the week counts %+v %v, want nothing of the trashed record", w, err)
+	}
+	if _, err := (RestoreTimeRecord{Keeper: f.keeper}).Execute(ctx, as(ben), r.ID); !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("somebody else restored the record: %v", err)
+	}
+	back, err := (RestoreTimeRecord{Keeper: f.keeper}).Execute(ctx, as(ana), r.ID)
+	if err != nil || back.Minutes != 90 || back.Version != 3 {
+		t.Fatalf("restored = %+v %v", back, err)
+	}
+	if last := f.audit.entries[len(f.audit.entries)-1]; last.Action != RecordRestoredAction {
+		t.Errorf("the last audit entry is %s, want %s", last.Action, RecordRestoredAction)
+	}
+	if _, err := (RestoreTimeRecord{Keeper: f.keeper}).Execute(ctx, as(ana), r.ID); !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("a second restore answered %v, want not found", err)
+	}
+	if err := (DeleteTimeRecord{Keeper: f.keeper}).Execute(ctx, as(ana), r.ID, 3); err != nil {
+		t.Fatal(err)
+	}
+	f.log(t, ana, checkout, "2026-11-03", 30)
+	if _, err := (SubmitTimesheet{Keeper: f.keeper}).Execute(ctx, as(ana), r.Day); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (RestoreTimeRecord{Keeper: f.keeper}).Execute(ctx, as(ana), r.ID); detail(err) != "time.week_not_open" {
+		t.Errorf("a record came back into a handed-in week: %v", err)
 	}
 }
 
@@ -733,6 +797,7 @@ func TestTimeIsHandedToAccounting(t *testing.T) {
 	}
 }
 
+// The export of time records is the base's (TestTheExportsNeedNoProduct).
 func TestEveryTimeUseCaseIsInTheTimeModule(t *testing.T) {
 	k := Keeper{}
 	for _, d := range []usecase.Descriptor{
@@ -743,7 +808,7 @@ func TestEveryTimeUseCaseIsInTheTimeModule(t *testing.T) {
 		WithdrawTimesheet{k}.Descriptor(), ApproveTimesheet{k}.Descriptor(), RejectTimesheet{k}.Descriptor(),
 		ListTimesheets{k}.Descriptor(), ListWorkTypes{k}.Descriptor(), DefineWorkType{k}.Descriptor(),
 		ReadTimePolicy{k}.Descriptor(), SetTimePolicy{k}.Descriptor(), ReadTimeReport{k}.Descriptor(),
-		ReadEstimatesVsActuals{k}.Descriptor(), ExportTimeRecords{k}.Descriptor(),
+		ReadEstimatesVsActuals{k}.Descriptor(),
 	} {
 		if d.Module != "TIME" || d.Activity.Exempt == "" || d.TokenScope == "" {
 			t.Errorf("%s: %+v", d.Name, d)

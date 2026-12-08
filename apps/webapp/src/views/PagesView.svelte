@@ -9,6 +9,11 @@
   // templates in one press. A page is verified until a date, moved, exported and put in the trash
   // with the pages under it, from the page's menu.
   //
+  // **Without the Wiki it is a note** (UC-DOC-19 checks 3-5, #s12 *Before*): its history, its move
+  // to another hub, its export and its copy stand as one row of acts; nothing names a page tree, a
+  // template, a page comment or the Wiki - but *Add a page below*, which adds the Wiki, for whoever
+  // may shape the hub. What the Wiki holds is neither read nor offered there.
+  //
   // **What the reader may never do is not drawn** (P-05): a reader without WRITE_ITEMS on the hub
   // reads the tree and the page and is offered no write; the page's own `writable` says the same
   // for the page.
@@ -18,7 +23,7 @@
   import { page as frame } from '../lib/frame/page.svelte.ts';
   import { untrack, type Snippet } from 'svelte';
   import {
-    AvatarGroup, Badge, Banner, Breadcrumb, Button, Dialog, EmptyState, IconButton, Inline, Input, Menu, PageHeader, PageOutline, Select, Sheet, Spinner, Stack, Switch,
+    AvatarGroup, Badge, Banner, Breadcrumb, Button, Dialog, EmptyState, Icon, IconButton, Inline, Input, Menu, PageHeader, PageOutline, SegmentedControl, Select, Sheet, Spinner, Stack, Switch,
     TemplateCard, TemplateGallery, Textarea, TrustLine, VisuallyHidden, WorkPage,
   } from '@hubtask/design-system/components';
   import { type Passage, type SelectedBlock } from '@hubtask/editor';
@@ -34,6 +39,11 @@
   import { holds, roleOrder } from '../lib/data/capability.svelte.ts';
   import { containers } from '../lib/data/containers.svelte.ts';
   import { engine } from '../lib/data/engine.ts';
+  import { manifest } from '../lib/data/capabilities.svelte.ts';
+  import { live } from '../lib/data/live.svelte.ts';
+  import { modules } from '../lib/data/modules.svelte.ts';
+  import { modulesHere } from '../lib/data/modules.ts';
+  import HubMoveDialog from '../lib/workspace/HubMoveDialog.svelte';
   import {
     EXPORT_TYPES, SHIPPED_SPACES, SHIPPED_TEMPLATES, draftStateOf, hasSubpages, homePageOf, writtenBody, shippedSpace, VERIFY_DAYS, exportBytes, backlinksPath, exportFileName, pageCommentsPath, pagePath, pages,
     pagesPath, shippedTemplate, subtreeOf, templatesPath, verifiedUntil, versionPath, versionsPath,
@@ -93,6 +103,8 @@
     acts?: Snippet;
     /** Words that replace the post's body through the live document: a template's start. */
     replaceWith?: { body: string };
+    /** Opens the post's own settings history; the page's *History* keeps its words' versions. */
+    onSettingsHistory?: () => void;
   }
 
   const { hubId: hubFromRoute, pageId, onnavigate, onreplace, isCreateAsked = false, isCreateUnder = false, startWith, post }: Props = $props();
@@ -113,6 +125,12 @@
 
 
   let treeState = $state<PageList | undefined>(undefined);
+  /** The modules on at the hub; until they are read the page draws a note, never the Wiki's tools. */
+  let hubModules = $state<readonly string[] | undefined>(undefined);
+  const isWiki = $derived(hubModules !== undefined && (modulesHere(manifest.value?.modules_on, hubModules) as readonly string[]).includes('KNOWLEDGE'));
+  const spaceTitle = $derived(isWiki ? 'app.pages.title' : 'app.notes.notes');
+  /** A post keeps its own words; a page without the Wiki says note (UC-DOC-19 check 4). */
+  const says = (page: string, note: string) => (isWiki || post ? page : note);
   let templateRows = $state<readonly Page[]>([]);
   let treeRefusal = $state<string | undefined>(undefined);
   $effect(() => {
@@ -124,8 +142,8 @@
           if (next.status === 'ready') treeState = next.data;
           if (next.status === 'failed') treeRefusal = renderProblem(next.error, messages).message;
         }),
-        engine.subscribe<PageList>({ path: templatesPath(at) }, (next) => {
-          if (next.status === 'ready') templateRows = next.data.data;
+        modules.here(at, (next) => {
+          if (next.status === 'ready') hubModules = next.data.modules_on;
         }),
         views.open(at),
       ];
@@ -134,12 +152,30 @@
     });
   });
 
+  // The hub's templates are the Wiki's: read only where it is on.
+  $effect(() => {
+    const at = isWiki ? hubId : '';
+    templateRows = [];
+    if (!at) return;
+    return untrack(() => engine.subscribe<PageList>({ path: templatesPath(at) }, (next) => {
+      if (next.status === 'ready') templateRows = next.data.data;
+    }));
+  });
+
   const rows = $derived(treeState?.data ?? []);
   // A space opens on its home page, never on "open a page" (user-experience.md §7.1).
   $effect(() => {
     if (pageId || !hubFromRoute || !treeState) return;
     const home = homePageOf(treeState.data);
-    if (home) untrack(() => (onreplace ?? onnavigate)(`/pages/${home}${isCreateAsked ? '?new=1' : ''}`));
+    if (!home) return;
+    // After the flush, never inside it: a route change in the flush that also redrew the space's
+    // head (its words follow the hub's modules) left Svelte committing the head's keyed trail
+    // after the head was gone, and the screen failed.
+    let isLeft = false;
+    queueMicrotask(() => {
+      if (!isLeft) untrack(() => (onreplace ?? onnavigate)(`/pages/${home}${isCreateAsked ? '?new=1' : ''}`));
+    });
+    return () => { isLeft = true; };
   });
 
   const mayWrite = $derived(
@@ -197,7 +233,7 @@
     const shipped = template ? shippedTemplate(template, named) : undefined;
     const made = await act(() =>
       pages.create(hubId, {
-        title: shipped?.title ?? named('app.pages.untitled'),
+        title: shipped?.title ?? named(isWiki || parent ? 'app.pages.untitled' : 'app.notes.untitled'),
         ...(parent ? { parent_id: parent } : {}),
         ...(shipped && template ? { body: shipped.body, icon: START_ICONS[template] } : {}),
       }),
@@ -232,7 +268,7 @@
   let chosenStart = $state<PageStart | undefined>(undefined);
   let ownStart = $state<{ id: string; body: string } | undefined>(undefined);
   let isUsingStart = $state(false);
-  const offersStarts = $derived(!post && !!current && current.writable && isBlankBody(writtenBody(current)));
+  const offersStarts = $derived(isWiki && !post && !!current && current.writable && isBlankBody(writtenBody(current)));
   const ownTemplates = $derived(templateRows.filter((row) => row.id !== current?.id).map((row) => ({ id: row.id, title: row.title, icon: row.icon })));
   $effect(() => {
     if (!offersStarts) chosenStart = undefined;
@@ -326,6 +362,40 @@
 
   // Moving: under another page of the space, or to its top; never under itself or its own.
   let isMoving = $state(false);
+  /** To another hub, after the server's pre-check (UC-WRK-50 check 18). */
+  let isMovingHub = $state(false);
+
+  /** An entry made from the note in one of the hub's collections; the note stays (UC-DOC-19 check 6). */
+  let isMakingEntry = $state(false);
+  let entryCollection = $state('');
+  const hubCollections = $derived(hubId ? containers.collectionsOf(hubId).map((each) => ({ value: each.id, label: each.name })) : []);
+  async function makeEntry() {
+    if (!current || !entryCollection) return;
+    const made = await act(() => pages.makeEntry(current, entryCollection), t('app.notes.entry_made'));
+    isMakingEntry = false;
+    if (made) onnavigate(`/items/${made.id}`);
+  }
+  const makeEntryItem = $derived({
+    id: 'make-entry', label: t('app.notes.make_entry'), icon: 'square-check' as const,
+    disabledReason: hubCollections.length === 0 ? t('app.notes.make_entry_none') : undefined,
+  });
+
+  /**
+   * *Add a page below* where the Wiki is not in use: it adds the Wiki, then the page (UC-DOC-19 check
+   * 4). Only where the workspace allows the Wiki: a hub switches on nothing the workspace has off.
+   */
+  const wikiAllowed = $derived((manifest.value?.modules_on ?? []).includes('KNOWLEDGE'));
+  /** Offline what writes waits for a connection, said as the banner says it (UC-DOC-19 check 7). */
+  const offlineReason = $derived(live.state === 'offline' ? t('app.notes.offline_read_only') : undefined);
+  let isAddingWiki = $state(false);
+  async function addPageBelow() {
+    if (!current || !hubId) return;
+    const under = current.id;
+    isAddingWiki = true;
+    const added = await act(() => modules.switch('KNOWLEDGE', 'ON', hubId));
+    isAddingWiki = false;
+    if (added) startCreate(under);
+  }
   let moveParent = $state('');
   const moveOptions = $derived.by(() => {
     if (!current) return [];
@@ -384,6 +454,18 @@
   let reveal = $state<string | undefined>(undefined);
 
   let commentState = $state<PageComment[]>([]);
+  // Page comments are the Wiki's option: read only where the Wiki is on.
+  $effect(() => {
+    const id = isWiki ? current?.id : undefined;
+    commentState = [];
+    if (!id) return;
+    return untrack(() => engine.subscribe<PageCommentList>({ path: pageCommentsPath(id) }, (next) => {
+      if (next.status === 'ready') {
+        commentState = next.data.data;
+        accounts.resolve(next.data.data.map((each) => each.author_id));
+      }
+    }));
+  });
   let versionState = $state<PageVersionList['data']>([]);
   let backlinkState = $state<PageBacklinkList['data']>([]);
   $effect(() => {
@@ -391,12 +473,6 @@
     if (!id) return;
     return untrack(() => {
       const stops = [
-        engine.subscribe<PageCommentList>({ path: pageCommentsPath(id) }, (next) => {
-          if (next.status === 'ready') {
-            commentState = next.data.data;
-            accounts.resolve(next.data.data.map((each) => each.author_id));
-          }
-        }),
         engine.subscribe<PageVersionList>({ path: versionsPath(id) }, (next) => {
           if (next.status === 'ready') {
             versionState = next.data.data;
@@ -535,11 +611,19 @@
   // The page's menu: what is not the head's one row, the destructive item last (§5.9).
   const pageMenu = $derived(current && post ? [
     { id: 'history', label: t('app.pages.side_history'), icon: 'clock' as const },
+    ...(post.onSettingsHistory ? [{ id: 'post-history', label: t('app.history.post_settings'), icon: 'clock' as const }] : []),
+    ...(current.writable ? [{ id: 'trash', label: t('app.pages.to_trash'), icon: 'trash' as const, isDestructive: true, hasSeparatorBefore: true }] : []),
+  ] : current && !isWiki ? [
+    // A note's acts stand in its row (#s12 *Before*); the menu keeps what the row does not.
+    ...(mayWrite ? [makeEntryItem] : []),
+    { id: 'backlinks', label: t('app.pages.side_backlinks', { count: String(backlinkState.length) }), icon: 'link' as const },
     ...(current.writable ? [{ id: 'trash', label: t('app.pages.to_trash'), icon: 'trash' as const, isDestructive: true, hasSeparatorBefore: true }] : []),
   ] : current ? [
     ...(current.writable ? [{ id: 'child', label: t('app.pages.new_child'), icon: 'plus' as const }] : []),
     ...(current.writable ? [{ id: 'copy', label: t('app.pages.copy'), icon: 'copy' as const }] : []),
     ...(current.writable ? [{ id: 'move', label: t('app.pages.move'), icon: 'arrow-right' as const }] : []),
+    ...(current.writable ? [{ id: 'move-hub', label: t('app.notes.move_to_hub'), icon: 'arrow-right-left' as const }] : []),
+    ...(mayWrite ? [makeEntryItem] : []),
     { id: 'history', label: t('app.pages.side_history'), icon: 'clock' as const, hasSeparatorBefore: current.writable },
     { id: 'backlinks', label: t('app.pages.side_backlinks', { count: String(backlinkState.length) }), icon: 'link' as const },
     { id: 'details', label: t('app.pages.side_details'), icon: 'info' as const },
@@ -550,7 +634,10 @@
     if (id === 'child') startCreate(current.id);
     else if (id === 'copy') void copy();
     else if (id === 'move') { moveParent = current.parent_id ?? ''; isMoving = true; }
+    else if (id === 'move-hub') isMovingHub = true;
+    else if (id === 'make-entry') { entryCollection = hubCollections[0]?.value ?? ''; isMakingEntry = true; }
     else if (id === 'trash') void trash();
+    else if (id === 'post-history') post?.onSettingsHistory?.();
     else if (id === 'history' || id === 'backlinks' || id === 'details') side = id;
   }
 
@@ -583,23 +670,23 @@
 {#snippet top()}
 {#if pageId && !current}
   <!-- The screen's one h1 while the page is read; once it is, the page's own title is it. -->
-  <VisuallyHidden as="h1">{t('app.pages.title')}</VisuallyHidden>
+  <VisuallyHidden as="h1">{t(spaceTitle)}</VisuallyHidden>
 {/if}
 {#if hubId && !pageId}
   <!-- An empty space's head; an open page's head is its own (the navigation concept §2.4: the
        sidebar's *Contents* is the tree, the page draws none). -->
   <PageHeader
-    title={t('app.pages.title')}
+    title={t(spaceTitle)}
     isTitleInBar={viewport.isCompact}
-    primary={mayWrite ? { label: t('app.pages.new'), icon: 'plus', onclick: () => startCreate() } : undefined}
+    primary={mayWrite ? { label: t(isWiki ? 'app.pages.new' : 'app.notes.new_note'), icon: 'plus', onclick: () => startCreate() } : undefined}
     breadcrumb={hub
       ? {
           trail: [
             { id: hubId, label: hub.name, href: `/hubs/${hubId}` },
-            current ? { id: 'pages', label: t('app.pages.title'), href: `/hubs/${hubId}/pages` } : { id: 'pages', label: t('app.pages.title') },
+            current ? { id: 'pages', label: t(spaceTitle), href: `/hubs/${hubId}/pages` } : { id: 'pages', label: t(spaceTitle) },
           ],
           mark: placeMark,
-          label: t('app.pages.trail'),
+          label: t(says('app.pages.trail', 'app.notes.trail')),
           expandLabel: t('app.admin.expand_trail'),
           onnavigate: (id) => onnavigate(id === hubId ? `/hubs/${hubId}` : `/hubs/${hubId}/pages`),
         }
@@ -608,14 +695,24 @@
 {/if}
 {/snippet}
 <div class="space">
-  <section class="page" aria-label={current?.title ?? t('app.pages.title')}>
+  <section class="page" aria-label={current?.title ?? t(spaceTitle)}>
+    {#if current && !post && live.state === 'offline'}
+      <!-- Offline a note is read from the device's copy and not written (UC-DOC-19 check 7). -->
+      <div data-note-offline><Banner tone="info">{t('app.notes.offline_read_only')}</Banner></div>
+    {/if}
     {#if refusal}
       <Banner tone="danger" dismissLabel={t('app.pages.dismiss')} onDismiss={() => (refusal = undefined)}>{refusal}</Banner>
     {/if}
 
     {#if !pageId}
       {#if !treeState && !treeRefusal}
-        <Spinner label={t('app.pages.loading')} />
+        <Spinner label={t(says('app.pages.loading', 'app.notes.loading'))} />
+      {:else if treeState && rows.length === 0 && !isWiki}
+        <EmptyState kind="unused" title={t('app.notes.none')} description={t(mayWrite ? 'app.notes.none_hint' : 'app.notes.none_reader')} icon="file-text">
+          {#snippet action()}
+            {#if mayWrite}<Button tone="primary" icon="plus" onclick={() => startCreate()}>{t('app.notes.new_note')}</Button>{/if}
+          {/snippet}
+        </EmptyState>
       {:else if treeState && rows.length === 0 && mayWrite}
         <!-- An empty space starts from a template in one press (user-experience.md §7.1, §5.5). -->
         <div class="start" data-space-start>
@@ -653,25 +750,26 @@
       {:else if treeRefusal}
         <p class="refusal">{treeRefusal}</p>
       {:else}
-        <Spinner label={t('app.pages.loading')} />
+        <Spinner label={t(says('app.pages.loading', 'app.notes.loading'))} />
       {/if}
     {:else if opened?.state.status === 'failed'}
       <p class="refusal">{renderProblem(opened.state.error, messages).message}</p>
     {:else if !current}
-      <Spinner label={t('app.pages.loading')} />
+      <Spinner label={t(says('app.pages.loading', 'app.notes.loading'))} />
     {:else}
       {#key current.id}
         {#if side === 'history'}
           <PageHistory title={current.title} body={current.body ?? ''} changedBy={nameOf(current.updated_by)} changedAt={current.updated_at}
             versions={versionState} chosen={comparing} writable={current.writable} wide={viewport.isLarge} {nameOf} {when}
-            onchoose={openVersion} onrestore={restoreVersion} onname={nameAt} onclose={() => (side = undefined)} />
+            onchoose={openVersion} onrestore={restoreVersion} onname={nameAt} onclose={() => (side = undefined)}
+            backLabel={t(says('app.pages.history_back', 'app.notes.history_back'))} />
         {/if}
         <!-- Kept while the history stands in its place: its live document is where a version comes back. -->
         <div class="reading-page" data-page-reading hidden={side === 'history'}>
           <!-- One row on top: only the path and the people (pread 1); the title follows once, under it. -->
           <div class="top-row" data-page-head>
             <Breadcrumb
-              label={t('app.pages.breadcrumb')}
+              label={t(says('app.pages.breadcrumb', 'app.notes.breadcrumb'))}
               expandLabel={t('app.pages.breadcrumb_more')}
               mark={placeMark}
               trail={[
@@ -696,22 +794,14 @@
               {#if !viewport.isLarge && !viewport.isCompact && outline.length > 0}
                 <IconButton size="sm" tone="secondary" icon="list" label={t('app.pages.outline')} aria-pressed={side === 'outline'} data-page-outline-open onclick={() => toggleSide('outline')} />
               {/if}
-              <Button
-                size="sm"
-                tone="subtle"
-                icon="message-square"
-                aria-pressed={!viewport.isLarge && side === 'comments'}
-                data-page-comments
-                onclick={() => (viewport.isLarge ? document.querySelector<HTMLElement>('[data-page-comment-new] textarea')?.focus() : toggleSide('comments'))}
-              >{String(openThreads)}<VisuallyHidden>{` ${t('app.pages.comments_open', { count: String(openThreads) })}`}</VisuallyHidden></Button>
               {#if post?.acts}{@render post.acts()}{/if}
-              {#if !post && !current.shared && hubId}
+              {#if isWiki && !post && !current.shared && hubId}
                 <Button size="sm" tone="secondary" icon="users" aria-pressed={side === 'access'} data-page-share onclick={() => toggleSide('access')}>{t('app.pages.share')}</Button>
               {/if}
               {#if !post}<StarToggle kind="PAGE" id={current.id} name={current.title} />{/if}
-              <Menu label={t('app.pages.page_menu')} items={pageMenu} onselect={choose}>
+              <Menu label={t(says('app.pages.page_menu', 'app.notes.note_menu'))} items={pageMenu} onselect={choose}>
                 {#snippet trigger(props)}
-                  <IconButton icon="ellipsis" label={t('app.pages.page_menu')} size="sm" tone="secondary" data-page-menu {...props} />
+                  <IconButton icon="ellipsis" label={t(says('app.pages.page_menu', 'app.notes.note_menu'))} size="sm" tone="secondary" data-page-menu {...props} />
                 {/snippet}
               </Menu>
             </Inline>
@@ -734,8 +824,32 @@
                   {/snippet}
                 </Banner>
               {/if}
-              {#if current.writable && !current.cover}
+              {#if isWiki && current.writable && !current.cover}
                 <div class="page-adds"><Button size="sm" tone="subtle" icon="image" data-page-cover-add onclick={addCover}>{t('app.pages.cover_add')}</Button></div>
+              {/if}
+              {#if !isWiki && !post}
+                <!-- A note's acts in one row (#s12 *Before*): base, whatever is switched on. Offline
+                     what writes waits, its reason the banner's words. -->
+                <div class="note-acts" data-note-acts>
+                  <Button size="sm" tone="secondary" icon="clock" aria-pressed={side === 'history'} onclick={() => toggleSide('history')}>{t('app.notes.history', { count: versionState.length })}</Button>
+                  {#if current.writable}<Button size="sm" tone="secondary" icon="arrow-right" disabledReason={offlineReason} onclick={() => (isMovingHub = true)}>{t('app.notes.move_to_hub')}</Button>{/if}
+                  <Button size="sm" tone="secondary" aria-pressed={side === 'details'} onclick={() => toggleSide('details')}>{t('app.notes.export')}</Button>
+                  {#if current.writable}<Button size="sm" tone="secondary" disabledReason={offlineReason} onclick={copy}>{t('app.notes.copy')}</Button>{/if}
+                </div>
+              {:else if isWiki && !post}
+                <!-- The page's acts in one row (#s12 *After*); its other tools stay in its menu. -->
+                <div class="note-acts" data-page-acts>
+                  <Button size="sm" tone="secondary" icon="clock" aria-pressed={side === 'history'} onclick={() => toggleSide('history')}>{t('app.notes.history', { count: versionState.length })}</Button>
+                  <Button
+                    size="sm"
+                    tone="secondary"
+                    icon="message-square"
+                    aria-pressed={!viewport.isLarge && side === 'comments'}
+                    data-page-comments
+                    onclick={() => (viewport.isLarge ? document.querySelector<HTMLElement>('[data-page-comment-new] textarea')?.focus() : toggleSide('comments'))}
+                  >{t('app.pages.comments_count', { count: String(openThreads) })}</Button>
+                  {#if current.writable}<Button size="sm" tone="secondary" icon="plus" disabledReason={offlineReason} onclick={() => startCreate(current.id)}>{t('app.pages.page_below')}</Button>{/if}
+                </div>
               {/if}
               {#if current.icon}<span class="icon" aria-hidden="true">{current.icon}</span>{/if}
               {#if post?.kicker}{@render post.kicker()}{/if}
@@ -759,7 +873,7 @@
                 {@render post.head()}
                 <div class="post-labels">{#key current.id}<PageLabels page={current} onchoose={(label) => { contentsAsk.label = label; onnavigate(`/hubs/${hubId}/contents`); }} />{/key}</div>
                 {#if post.band}{@render post.band()}{/if}
-              {:else}
+              {:else if isWiki}
               <TrustLine
                 owner={current.owner_id ? nameOf(current.owner_id) : undefined}
                 ownerRole={t('app.pages.owner_role')}
@@ -800,11 +914,11 @@
                   onpassages={passagesMoved}
                   onpresent={(names) => (present = names)}
                   onheadings={(seen) => (outline = seen)}
-                  oncomment={() => {
+                  oncomment={isWiki ? () => {
                     isAtBlock = true;
                     if (viewport.isLarge) document.querySelector<HTMLElement>('[data-page-comment-new] textarea')?.focus();
                     else side = 'comments';
-                  }}
+                  } : undefined}
                   onblock={(seen) => {
                     block = seen;
                     // Words selected are a comment's passage, unless the person chooses the page.
@@ -813,6 +927,14 @@
                 />
               </div>
 
+              {#if !isWiki && !post && current.writable && mayImport && wikiAllowed}
+                <!-- The one Wiki word a note says, to whoever may shape the hub (UC-DOC-19 check 4). -->
+                <div class="grow" data-add-page-below>
+                  <Icon name="plus" />
+                  <span class="grow-words"><strong>{t('app.notes.add_page_below')}</strong><small>{t('app.notes.add_page_below_adds')}</small></span>
+                  <Button size="sm" tone="secondary" isBusy={isAddingWiki} disabledReason={offlineReason} onclick={() => void addPageBelow()}>{t('app.notes.add')}</Button>
+                </div>
+              {/if}
               <!-- What links here, at the page's end (§3 knowledge): a quiet list, not a panel. -->
               {#if post}
                 {#if post.aside && !viewport.isLarge}<div class="post-aside">{@render post.aside()}</div>{/if}
@@ -881,13 +1003,13 @@
               {#if outline.length > 0 && viewport.isLarge}
                 <PageOutline label={t('app.pages.outline')} headings={outline} locate={locateHeading} />
               {/if}
+              {#if isWiki}
               <section class="comments" aria-labelledby="page-comments-head" data-page-margin>
                 <div class="comments-head">
                   <h2 class="caps" id="page-comments-head">{t('app.pages.comments_count', { count: String(openThreads) })}</h2>
-                  <span class="which" role="group" aria-label={t('app.pages.comments_which')}>
-                    <button type="button" aria-pressed={!showResolved} onclick={() => (showResolved = false)}>{t('app.pages.comments_open_tab')}</button>
-                    <button type="button" aria-pressed={showResolved} data-page-resolved onclick={() => (showResolved = true)}>{t('app.pages.comments_resolved_tab')}</button>
-                  </span>
+                  <SegmentedControl label={t('app.pages.comments_which')} size="sm" idAttribute="page-comments"
+                    segments={[{ id: 'open', label: t('app.pages.comments_open_tab') }, { id: 'resolved', label: t('app.pages.comments_resolved_tab') }]}
+                    selected={showResolved ? 'resolved' : 'open'} onselect={(id) => (showResolved = id === 'resolved')} />
                 </div>
                 <!-- Whole-page comments on top of the same column (S-5), the passages' beside them. -->
                 {#each pageThreads as thread (thread.first.id)}
@@ -918,6 +1040,7 @@
                   {/if}
                 </div>
               </section>
+              {/if}
             {/snippet}
 
             {#if viewport.isLarge}
@@ -942,7 +1065,7 @@
             <!-- The phone: reading first, the rest at the foot (§7). -->
             <nav class="foot" aria-label={t('app.pages.foot')} data-page-foot>
               <Button size="sm" tone="subtle" icon="list" disabledReason={outline.length === 0 ? t('app.pages.outline_empty') : undefined} onclick={() => toggleSide('outline')}>{t('app.pages.foot_contents')}</Button>
-              <Button size="sm" tone="subtle" icon="message-square" onclick={() => toggleSide('comments')}>{t('app.pages.foot_comments', { count: String(openThreads) })}</Button>
+              {#if isWiki}<Button size="sm" tone="subtle" icon="message-square" onclick={() => toggleSide('comments')}>{t('app.pages.foot_comments', { count: String(openThreads) })}</Button>{/if}
               {#if current.writable}
                 <Button size="sm" tone="subtle" icon="pencil" onclick={() => bodyElement?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus()}>{t('app.pages.foot_edit')}</Button>
               {/if}
@@ -970,6 +1093,7 @@
                 {#if !current.shared && hubId}<PageAccess page={current} {hubId} />{/if}
               {:else}
                 <Stack gap="150">
+                  {#if isWiki}
                   <section>
                     <h3 class="heading">{t('app.pages.verification')}</h3>
                     {#if current.verified_until}
@@ -991,9 +1115,10 @@
                   {#if current.writable}
                     <Switch label={t('app.pages.offer_as_template')} checked={current.template} onchange={(event: Event) => markTemplate((event.currentTarget as HTMLInputElement).checked)} />
                   {/if}
+                  {/if}
                   <section>
                     <h3 class="heading">{t('app.pages.export')}</h3>
-                    <Switch label={t('app.pages.export_subtree')} checked={exportsSubtree} onchange={(event: Event) => (exportsSubtree = (event.currentTarget as HTMLInputElement).checked)} />
+                    {#if isWiki}<Switch label={t('app.pages.export_subtree')} checked={exportsSubtree} onchange={(event: Event) => (exportsSubtree = (event.currentTarget as HTMLInputElement).checked)} />{/if}
                     <Select label={t('app.pages.export_format')} size="sm" bind:value={exportFormat}
                       options={(['MARKDOWN', 'HTML', 'DOCX'] as const).map((format) => ({ value: format, label: t(`app.pages.format.${format}`) }))} />
                     <Button size="sm" tone="secondary" onclick={exportPage}>{t('app.pages.export_download')}</Button>
@@ -1011,6 +1136,18 @@
 </WorkPage>
 
 
+{#if isMovingHub && current}
+  <HubMoveDialog name={current.title} fromHubId={current.hub_id} previewPath={`${pagePath(current.id)}:move-to-hub-preview`} onmove={(target) => pages.moveToHub(current, target)} bind:isOpen={isMovingHub} />
+{/if}
+{#if isMakingEntry && current}
+  <Dialog size="s" bind:isOpen={isMakingEntry} title={t('app.notes.make_entry_title', { title: current.title })} dismissLabel={t('app.pages.cancel')}
+    primary={{ label: t('app.notes.make_entry_do'), onclick: makeEntry, isBusy: busy }}>
+    <Select label={t('app.notes.make_entry_in')} hint={t('app.notes.make_entry_hint')} options={hubCollections} bind:value={entryCollection} />
+    {#snippet actions()}
+      <Button tone="secondary" onclick={() => (isMakingEntry = false)}>{t('app.pages.cancel')}</Button>
+    {/snippet}
+  </Dialog>
+{/if}
 {#if isMoving && current}
   <Dialog size="s" bind:isOpen={isMoving} title={t('app.pages.move_title', { title: current.title })} dismissLabel={t('app.pages.cancel')}
     primary={{ label: t('app.pages.move'), onclick: move }}>
@@ -1112,20 +1249,9 @@
     font-size: var(--fs-065);
     font-weight: var(--fw-semibold);
     /* design-system-lint-ignore: tracking in em follows the type step it spaces */
-    letter-spacing: 0.08em;
+    letter-spacing: var(--ls-caps);
     text-transform: uppercase;
   }
-  .which { display: inline-flex; gap: var(--sp-050); font-size: var(--fs-075); }
-  .which button {
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--text-secondary);
-    font: inherit;
-    cursor: pointer;
-  }
-  .which button[aria-pressed='true'] { color: var(--text-primary); font-weight: var(--fw-semibold); }
-  .which button:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
   .write {
     display: grid;
     gap: var(--sp-050);
@@ -1196,18 +1322,24 @@
   /* Icon and title stand under the cover's picture, never on it (E-18); the icon reaches into its edge. */
   .covered .icon { position: relative; margin-block-start: calc(-1 * var(--sp-600)); }
   .page-adds { display: flex; gap: var(--sp-050); margin-block-end: var(--sp-050); }
+  .note-acts { display: flex; flex-wrap: wrap; gap: var(--sp-050); margin-block-end: var(--sp-150); }
+  /* *Add a page below* (#s12 *Before*): a quiet row at the note's foot, its button at the end. */
+  .grow {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-100);
+    margin-block-start: var(--sp-250);
+    padding: var(--sp-100) var(--sp-150);
+    border: var(--bw-hairline) solid var(--border-subtle);
+    border-radius: var(--r-md);
+    color: var(--text-secondary);
+  }
+  .grow-words { display: flex; flex: 1; flex-direction: column; min-inline-size: 0; }
+  .grow-words strong { color: var(--text-primary); font-weight: var(--fw-semibold); }
+  .grow-words small { font-size: var(--fs-075); }
   /* While reading (scene pread) nothing to make stands above the first words: with a pointer the add
      shows where the head is pointed at or reached by the keyboard; a touch screen always shows it. */
   @media (hover: hover) {
     .column:not(:hover) .page-adds:not(:focus-within) { opacity: 0; }
-  }
-
-  /* A thumb's target (§7): where the pointer is coarse or the window a phone's, the control's press
-     reaches layout.target, by its own height or beyond its drawn box. */
-  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
-  @media (pointer: coarse), (width < 600px) {
-    .which button { display: inline-flex; align-items: center; min-block-size: var(--layout-target); min-inline-size: var(--layout-target); justify-content: center; }
-    .which button { position: relative; }
-    .which button::after { content: ''; position: absolute; inset-block: min(0%, calc((100% - var(--layout-target)) / 2)); inset-inline: min(0%, calc((100% - var(--layout-target)) / 2)); }
   }
 </style>

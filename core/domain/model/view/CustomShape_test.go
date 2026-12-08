@@ -27,6 +27,8 @@ func TestTheKindsDecideTheColumn(t *testing.T) {
 		{"a date", []work.CustomFieldKind{work.CustomFieldDate},
 			view.CustomShape{Resolved: true, Defined: true, Column: view.CustomInstant}},
 		{"several choices", []work.CustomFieldKind{work.CustomFieldMultiSelect},
+			view.CustomShape{Resolved: true, Defined: true, Column: view.CustomText, Set: true, Listed: true}},
+		{"several choices beside labels are no option list", []work.CustomFieldKind{work.CustomFieldMultiSelect, work.CustomFieldLabel},
 			view.CustomShape{Resolved: true, Defined: true, Column: view.CustomText, Set: true}},
 		{"people", []work.CustomFieldKind{work.CustomFieldUserSet},
 			view.CustomShape{Resolved: true, Defined: true, Column: view.CustomRef, Set: true}},
@@ -73,6 +75,11 @@ func TestTheShapeHoldsARangeASortAndAGrouping(t *testing.T) {
 			prose, "query.field_not_groupable"},
 		{"a grouping by people", nil, nil, map[string]any{"field": "custom_fields.f"},
 			people, "query.field_not_groupable"},
+		{"a grouping by several choices beside labels", nil, nil, map[string]any{"field": "custom_fields.f"},
+			view.ShapeOf([]work.CustomFieldKind{work.CustomFieldMultiSelect, work.CustomFieldLabel}),
+			"query.field_not_groupable"},
+		{"a grouping by several choices", nil, nil, map[string]any{"field": "custom_fields.f"},
+			view.ShapeOf([]work.CustomFieldKind{work.CustomFieldMultiSelect}), ""},
 		{"equality over people stays", map[string]any{"field": "custom_fields.f", "op": "IS_NULL"}, nil, nil,
 			people, ""},
 		{"a range over a day", map[string]any{"field": "custom_fields.f", "op": "BETWEEN",
@@ -201,4 +208,24 @@ func TestTheRegisterKindsHaveTheirShape(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+// A rollup names its custom field as a filter does, so the reader's lens asks about it too.
+func TestTheKeysNameARollupsField(t *testing.T) {
+	filter, err := view.ParseFilter(map[string]any{"field": "custom_fields.a", "op": "EQ", "value": 1}, "/filter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rollup, err := view.ParseRollups([]any{
+		map[string]any{"function": "SUM", "field": "custom_fields.b"},
+		map[string]any{"function": "MAX", "field": "custom_fields.a"},
+		map[string]any{"function": "MIN", "field": "due_at"},
+	}, "/rollup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := view.Spec{Filter: filter, Rollup: rollup}.CustomKeys()
+	if len(keys) != 2 || keys[0] != "a" || keys[1] != "b" {
+		t.Fatalf("the keys are %v", keys)
+	}
 }

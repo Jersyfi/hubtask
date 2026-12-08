@@ -597,6 +597,9 @@ func (g GetCapabilities) Execute(ctx context.Context, actor appshared.ActorConte
 			"max_convert_content": int64(whiteboard.MaxConvertContent),
 			"max_package_entries": int64(whiteboard.MaxPackageEntries),
 			"max_package_bytes":   int64(whiteboard.MaxArchiveYield),
+			// How many entries a change of a board's level places in the structure write itself;
+			// above it the write answers 202 with the job (contract.md §4).
+			"max_relevel_sync": int64(work.MaxRelevelSync),
 		},
 		Features: map[string]bool{
 			// What is configured, not what is implemented. A client uses this to decide whether

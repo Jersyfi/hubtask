@@ -13,6 +13,7 @@ import (
 	domain "github.com/Jersyfi/hubtask/core/domain/model/integration"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
+	workmodel "github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/port/persistence"
 )
 
@@ -39,6 +40,8 @@ type ReadCalendarFeed struct {
 	// Kind is the kind of feed this route opens; zero is a calendar. A token of the other kind
 	// answers what an unknown one answers.
 	Kind domain.FeedKind
+	// Parts judges each row's parent in another place for the owner; unwired, no row names one.
+	Parts PartsReading
 }
 
 // Execute answers the feed's rows, or that there is no such feed.
@@ -174,6 +177,9 @@ func (h ReadCalendarFeed) read(
 	if err == nil {
 		exported, err = h.Export.shown(ctx, owner, exported)
 	}
+	if err == nil {
+		exported.PartOf, err = h.readableParents(ctx, owner, exported.Items)
+	}
 	if err != nil {
 		if errors.Is(err, shared.ErrNotFound) || errors.Is(err, shared.ErrForbidden) {
 			// The owner may no longer see their own view - shared into a scope they have since
@@ -183,6 +189,27 @@ func (h ReadCalendarFeed) read(
 		return ExportedView{}, err
 	}
 	return exported, nil
+}
+
+// readableParents is each row's parent in another place the owner may read, judged as an entry's
+// read judges it, so the feed never names a parent its owner could not open.
+func (h ReadCalendarFeed) readableParents(
+	ctx context.Context, owner appshared.ActorContext, items []workmodel.WorkItem,
+) (map[shared.ID]shared.ID, error) {
+	if !h.Parts.Wired() {
+		return nil, nil
+	}
+	refs, err := h.Parts.parentsOf(ctx, owner, items)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[shared.ID]shared.ID, len(refs))
+	for _, item := range items {
+		if ref, ok := refs[item.ID]; ok && ref["available"] == true {
+			out[item.ID] = item.PartOf
+		}
+	}
+	return out, nil
 }
 
 // view reads the saved view the feed serves.

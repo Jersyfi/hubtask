@@ -115,9 +115,9 @@ func TestTimeStaysInItsWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
-		return store.DeleteRecord(ctx, record.ID, 1)
+		return store.TrashRecord(ctx, record.ID, 1, "", "", now)
 	}); !errors.Is(err, shared.ErrVersionConflict) {
-		t.Errorf("the other workspace removed the record: %v", err)
+		t.Errorf("the other workspace trashed the record: %v", err)
 	}
 	correction := timekeeping.Record{
 		ID: freshID(t), AccountID: authorA, EntryID: tasks[0], WorkType: "development", Day: day + 7,

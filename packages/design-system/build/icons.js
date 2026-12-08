@@ -102,6 +102,7 @@ export const DECLARED = {
     'image': 'image', // a cover
     'file-text': 'file-text', // a note
     'repeat': 'repeat', // a recurrence rule
+    'hub': 'gallery-vertical-end', // a hub: a card with the shelves of what it holds behind it
   },
   'Offline operation': {
     // What SyncStatus says in a shape beside its word (rule 3): the copy is in step with the
@@ -158,6 +159,8 @@ export const DECLARED = {
     // turning anything: `shield` was taken by the operator register, and two sections' rows must
     // not share a glyph where they sit in one column.
     'lock': 'lock',
+    // A ladder the workspace has not locked (scene #s4) and the locked bar's Unlock (W-10): the lock's own glyph, open.
+    'lock-open': 'lock-open',
   },
   'A hub or collection of its own': {
     // The symbols a person chooses for a hub or a collection (UC-WRK-33): areas of a life and of
@@ -225,6 +228,19 @@ export const DECLARED = {
     'at-sign': 'at-sign',
     // *All deadlines as a table* (ET-6).
     'table': 'table',
+    // *Everything as a tree*, a view's Show (scene #s5).
+    'tree': 'list-tree',
+    // A timeline among the layouts a view is added in (scene #s10c).
+    'gantt': 'chart-no-axes-gantt',
+  },
+  'The products': {
+    // A product's one mark (scene #s10g), the same on its catalogue card, its sidebar row and its
+    // home: Posts, the Service desk, Assets, the Wiki and Agents. The others take a mark declared above.
+    'megaphone': 'megaphone',
+    'headset': 'headset',
+    'box': 'box',
+    'book': 'book',
+    'bot': 'bot',
   },
   'The whiteboard': {
     // The dock's tools and the selection bar (work surface W-2, W-4): a tool bar of icon buttons
@@ -247,7 +263,6 @@ export const DECLARED = {
     'align-start-vertical': 'align-start-vertical', // align the chosen notes
     'group': 'group', // group the chosen
     'layers': 'layers', // bring to the front
-    'lock-open': 'lock-open', // the locked bar's Unlock (W-10): the lock, open
     'a-large-small': 'a-large-small', // the bar's text size (scene select)
     'rotate-cw': 'rotate-cw', // HandleSet's turn (scene select)
     'align-center-vertical': 'align-center-vertical', // align the chosen to their centres (scene arrange)

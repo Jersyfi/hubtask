@@ -286,6 +286,11 @@ func (w Writer) record(
 			Field: "target_item_id", Classification: audit.Open, To: entry.TargetItemID.String(),
 		})
 	}
+	if !entry.TargetPageID.IsZero() {
+		changes = append(changes, audit.Change{
+			Field: "target_page_id", Classification: audit.Open, To: entry.TargetPageID.String(),
+		})
+	}
 	_ = w.Audit.Append(ctx, audit.Entry{
 		TenantID:   entry.TenantID,
 		OccurredAt: at,
@@ -328,6 +333,9 @@ func entryOutput(entry domain.Entry) usecase.Output {
 	}
 	if !entry.TargetItemID.IsZero() {
 		out["target_item_id"] = entry.TargetItemID.String()
+	}
+	if !entry.TargetPageID.IsZero() {
+		out["target_page_id"] = entry.TargetPageID.String()
 	}
 	if entry.SettledAt != nil {
 		out["settled_at"] = *entry.SettledAt

@@ -68,6 +68,8 @@ func (l *formLinks) Delete(_ context.Context, id shared.ID) (bool, error) {
 type switchStore struct {
 	settingrepo.Settings
 	on bool
+	// hub is what the collection's hub stores, nil for nothing.
+	hub *bool
 }
 
 func (s *switchStore) Above(context.Context, string) (setting.Layer, setting.Layer, error) {
@@ -75,7 +77,13 @@ func (s *switchStore) Above(context.Context, string) (setting.Layer, setting.Lay
 }
 
 func (s *switchStore) At(_ context.Context, places []settingrepo.Place, _ string) ([]settingrepo.Stored, error) {
-	return []settingrepo.Stored{{Place: places[0], Key: domain.PublicFormsKey, Entry: setting.Entry{Value: s.on, Hold: setting.HoldSet}}}, nil
+	stored := []settingrepo.Stored{{Place: places[0], Key: domain.PublicFormsKey, Entry: setting.Entry{Value: s.on, Hold: setting.HoldSet}}}
+	for _, place := range places[1:] {
+		if place.Level == setting.LevelHub && s.hub != nil {
+			stored = append(stored, settingrepo.Stored{Place: place, Key: domain.PublicFormsKey, Entry: setting.Entry{Value: *s.hub, Hold: setting.HoldSet}})
+		}
+	}
+	return stored, nil
 }
 
 func (s *switchStore) Put(_ context.Context, _ shared.ID, _ settingrepo.Place, _ setting.Key, entry setting.Entry, _ time.Time) error {
@@ -242,8 +250,9 @@ func detailOf(err error) string {
 }
 
 // UC-SVC-13 checks 1 and 3: a public form shows the types whose form opens PUBLIC, and answers
-// nothing once the workspace switches public forms off, its maker leaves, the service desk is off
-// at the hub, the maker may no longer create there, or the link is replaced or taken away.
+// nothing once the workspace switches public forms off, its hub leaves them out, its maker leaves,
+// the service desk is off at the hub, the maker may no longer create there, or the link is
+// replaced or taken away. A hub's true never opens what the workspace keeps closed.
 func TestAPublicFormAnswersOnlyWhileEverythingBehindItHolds(t *testing.T) {
 	ctx := context.Background()
 	s := newPublicScene()
@@ -256,6 +265,16 @@ func TestAPublicFormAnswersOnlyWhileEverythingBehindItHolds(t *testing.T) {
 		"switched off": func(f *PublicForms) func() {
 			s.settings.on = false
 			return func() { s.settings.on = true }
+		},
+		"the hub leaves them out": func(f *PublicForms) func() {
+			off := false
+			s.settings.hub = &off
+			return func() { s.settings.hub = nil }
+		},
+		"switched off at the workspace, on at the hub": func(f *PublicForms) func() {
+			on := true
+			s.settings.on, s.settings.hub = false, &on
+			return func() { s.settings.on, s.settings.hub = true, nil }
 		},
 		"maker gone": func(f *PublicForms) func() {
 			f.Accounts = makerAccounts{status: identity.AccountDisabled}

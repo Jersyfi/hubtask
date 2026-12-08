@@ -11,6 +11,10 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
+// MaxRelevelSync bounds the entries a change of a board's level places inside the structure write
+// (contract.md §4, limits.max_relevel_sync); above it a job places them.
+const MaxRelevelSync = 2500
+
 // StateMode is how an entry type in a collection says where an entry stands (domain-model.md
 // §3.5a). Derived from what the collection has - a workflow in force, board columns - and never
 // stored, so no door can set one that disagrees with the other.
@@ -49,6 +53,61 @@ type ColumnStatus struct {
 type Board struct {
 	Columns []Bucket
 	Mapping []ColumnStatus
+	// Level is the ladder's board level (L-6), empty for the system task: only its entries stand
+	// in the columns, same-level children among them.
+	Level string
+}
+
+// ModeOf answers an entry's level here: a workflow wins, then the columns - which only an entry on
+// the board level stands in (§3.5a) -, else a list.
+func (b Board) ModeOf(item WorkItem, workflowRuns bool) StateMode {
+	columns := 0
+	if b.Carries(item) {
+		columns = len(b.Columns)
+	}
+	return StateModeOf(item.Type, workflowRuns, columns)
+}
+
+// TypeModeOf answers the level of a type of shape standing on levels (Offered.LevelsOfType): the
+// columns are its states only where one of them is the board level.
+func (b Board) TypeModeOf(shape ItemType, levels []string, workflowRuns bool) StateMode {
+	columns := 0
+	if slices.Contains(levels, b.levelKey()) {
+		columns = len(b.Columns)
+	}
+	return StateModeOf(shape, workflowRuns, columns)
+}
+
+// levelKey is the board level's key, the system task's where it stores none.
+func (b Board) levelKey() string {
+	if b.Level == "" {
+		return SystemLevelKey(ItemTask)
+	}
+	return b.Level
+}
+
+// Carries reports whether an entry stands in the columns: an entry on the board level, which is
+// of shape TASK, so the column stored on it keeps the stored CHECK (D-9).
+func (b Board) Carries(item WorkItem) bool {
+	return item.Type == ItemTask && item.EffectiveLevel() == b.levelKey()
+}
+
+// Relevelled answers after, whose level changed from before's, standing where §3.5a puts it: off
+// the board level in no column, onto it in the column of its status under a workflow, else of its
+// completion; an entry staying on the board level keeps its column.
+func (b Board) Relevelled(before, after WorkItem) WorkItem {
+	switch {
+	case !b.Carries(after) || len(b.Columns) == 0:
+		after.BucketID = ""
+	case b.Carries(before):
+	case after.Status != "":
+		after.BucketID, _ = b.ColumnOfStatus(after.Status)
+	default:
+		// A column left on the entry while it stood off the board level is not read.
+		after.BucketID = ""
+		after.BucketID = b.ColumnOfEntry(after)
+	}
+	return after
 }
 
 // Column answers a live column by identifier.
@@ -119,7 +178,7 @@ func (b Board) EnsureOneDone() error {
 // completes, leaving it reopens. Otherwise a change of completion moves the column: a completed
 // entry into the done column, a reopened one out of it into the first column.
 func (b Board) Coupled(before, after WorkItem, by shared.ID, at time.Time) WorkItem {
-	if after.Type != ItemTask || len(b.Columns) == 0 {
+	if !b.Carries(after) || len(b.Columns) == 0 {
 		return after
 	}
 	done, hasDone := b.DoneColumn()
@@ -156,7 +215,7 @@ func (b Board) Coupled(before, after WorkItem, by shared.ID, at time.Time) WorkI
 // L1 a column it was put in decides its completion, and a completed one without a column goes
 // into the done column.
 func (b Board) Arrived(item WorkItem, by shared.ID, at time.Time) WorkItem {
-	if item.Type != ItemTask || len(b.Columns) == 0 {
+	if !b.Carries(item) || len(b.Columns) == 0 {
 		return item
 	}
 	if item.Status != "" {
@@ -181,7 +240,7 @@ func (b Board) Arrived(item WorkItem, by shared.ID, at time.Time) WorkItem {
 // that agrees: under a workflow the one showing its status, else out of the done column into the
 // first.
 func (b Board) Copied(item WorkItem) WorkItem {
-	if item.Type != ItemTask || len(b.Columns) == 0 {
+	if !b.Carries(item) || len(b.Columns) == 0 {
 		return item
 	}
 	if item.Status != "" {

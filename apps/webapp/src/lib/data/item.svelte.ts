@@ -20,9 +20,9 @@ export function activityPath(itemId: string): string {
   return `/items/${itemId}/activity?page_size=25`;
 }
 
-export function itemPath(itemId: string): string {
+export function itemPath(itemId: string, { withEstimate = false }: { withEstimate?: boolean } = {}): string {
   // With the labels, as the list's query asks for them: without `expand=labels` the entry
   // answers no `label_ids`, and the entry page drew none. The engine's invalidation
   // matches `/items` by prefix, so the query string changes nothing there.
-  return `/items/${itemId}?expand=labels`;
+  return `/items/${itemId}?expand=${withEstimate ? 'labels,estimate' : 'labels'}`;
 }

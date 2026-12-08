@@ -82,7 +82,7 @@ func (s Space) liftBoards(ctx context.Context, actor appshared.ActorContext, pag
 	if s.Boards == nil {
 		return nil
 	}
-	all, err := s.Pages.List(ctx, page.HubID, true, false, domain.MaxPagesPerHub)
+	all, err := s.Pages.List(ctx, page.HubID, true, false, false, domain.MaxPagesPerHub)
 	if err != nil {
 		return err
 	}

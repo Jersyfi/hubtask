@@ -50,6 +50,8 @@
     addGroupLabel?: string;
     /** A quiet line beside them: *A press on a chip edits it · typing goes on*. */
     hint?: string;
+    /** The word a negated chip says before its values: *Level* · *not* · *Log entry*. Without it, a minus before the field. */
+    notLabel?: string;
     /**
      * The phone's form (scene qline): the first chips in one strip with "+n", and the filters in a
      * sheet with a row per condition. `more` names the hidden ones: *+3*.
@@ -82,6 +84,7 @@
     addConditionLabel,
     addGroupLabel,
     hint,
+    notLabel,
     phone,
     isSheetOpen = $bindable(false),
     hasPhoneButton = true,
@@ -226,7 +229,7 @@
           <li>
             <button type="button" class="row" aria-label={editLabel(spelling(token))} onclick={() => edit(token)}>
               <span class="row-field">{token.kind === 'chip' ? token.fieldLabel : spelling(token)}</span>
-              {#if token.kind === 'chip'}<span class="row-values">{token.values.map((value) => value.label).join(', ')}</span>{/if}
+              {#if token.kind === 'chip'}<span class="row-values">{token.isNegated && notLabel ? `${notLabel} ` : ''}{token.values.map((value) => value.label).join(', ')}</span>{/if}
               <Icon name="chevron-right" size="sm" />
             </button>
           </li>
@@ -247,7 +250,8 @@
 
 {#snippet tokenWords(token: QueryToken)}
   {#if token.kind === 'chip'}
-    <span class="field">{token.isNegated ? '−' : ''}{token.fieldLabel}</span>
+    <span class="field">{token.isNegated && !notLabel ? '−' : ''}{token.fieldLabel}</span>
+    {#if token.isNegated && notLabel}<span class="operator" data-not="">{notLabel}</span>{/if}
     {#if token.operatorLabel}<span class="operator">{token.operatorLabel}</span>{/if}
     <span class="value">{token.values.map((value) => value.label).join(', ')}</span>
   {:else}

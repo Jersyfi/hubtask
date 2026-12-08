@@ -99,6 +99,12 @@ type Studio struct {
 	// Copier gives a template, and a board made from one, office files of their own
 	// (specification §7.1); nil copies none and shares every file.
 	Copier FileCopier
+	// Products answers whether Whiteboard is in use at a hub the input does not locate: a copy's
+	// target. Nil refuses every such hub.
+	Products ProductsInUse
+	// Reaching answers the people who may reach a hub, whom a move's preview asks whether they
+	// read the board at the target; nil names nobody.
+	Reaching Reaching
 }
 
 // FileCopier copies the ready office files among some uploads as the actor's own and answers each
@@ -180,6 +186,11 @@ func savedOutput(out usecase.Output, saved Saved) usecase.Output {
 func withFullness(out usecase.Output, full Fullness) usecase.Output {
 	out["scene_bytes"], out["file_count"] = full.SceneBytes, full.Files
 	return out
+}
+
+// ProductsInUse is the module gate's question for a place the gate cannot read from the input.
+type ProductsInUse interface {
+	RequireOption(ctx context.Context, actor appshared.ActorContext, hubID, collectionID shared.ID, ref module.OptionRef) error
 }
 
 // announce records the board as it now stands, its scene included, filed under its hub; a trashed
@@ -279,7 +290,15 @@ func (s Studio) readable(ctx context.Context, actor appshared.ActorContext, id s
 
 // record writes the evidence: what changed by name, a board's words as fingerprints (rule 10).
 func (s Studio) record(ctx context.Context, actor appshared.ActorContext, action audit.Action, board domain.Board, fields []string) error {
-	changes := make([]audit.Change, 0, len(fields))
+	return s.recordWith(ctx, actor, action, board, fields)
+}
+
+// recordWith is record with changes of the act's own beside the board's fields.
+func (s Studio) recordWith(
+	ctx context.Context, actor appshared.ActorContext, action audit.Action, board domain.Board, fields []string,
+	extra ...audit.Change,
+) error {
+	changes := make([]audit.Change, 0, len(fields)+len(extra))
 	for _, field := range fields {
 		switch field {
 		case domain.FieldTitle:
@@ -290,6 +309,7 @@ func (s Studio) record(ctx context.Context, actor appshared.ActorContext, action
 			changes = append(changes, audit.Change{Field: field, Classification: audit.Open})
 		}
 	}
+	changes = append(changes, extra...)
 	return s.Audit.Append(ctx, audit.Entry{
 		TenantID: actor.TenantID, OccurredAt: s.Clock.Now(), Action: action,
 		Outcome: audit.OutcomeSuccess, Severity: audit.SeverityInfo,
@@ -646,6 +666,14 @@ func sceneVersionOf(in usecase.Input) (int, error) {
 	return 0, shared.ErrValidation.WithDetail("usecase.field_not_in_enum").WithFields(shared.FieldError{
 		Path: "/scene_version", Code: "usecase.field_not_in_enum", Params: map[string]string{"allowed": "1, 2"},
 	})
+}
+
+// exportDescriptor is descriptor for the export: exporting is the base's, so no product refuses
+// it (P-03); it keeps its permissions.
+func exportDescriptor(d usecase.Descriptor) usecase.Descriptor {
+	d = descriptor(d)
+	d.Module = ""
+	return d
 }
 
 // descriptor fills what every board use case declares the same way.

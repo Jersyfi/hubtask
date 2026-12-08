@@ -84,10 +84,16 @@ type WorkItem struct {
 	// and what row level security compares, and a join per row would be paid on every read
 	// (domain-model.md §3.4).
 	CollectionID shared.ID
-	Type         ItemType
-	// ParentID is the item above, and empty for a task - whose parent is the collection rather
-	// than another item (I-W1).
+	// Type is the entry's shape: what it carries (concept "levels" §4.1).
+	Type ItemType
+	// Level is the key of a level of the workspace's own the entry stands on; empty is the system
+	// level of its shape (UC-WRK-47). A change of Type empties it.
+	Level string
+	// ParentID is the item above in its collection's tree, and empty for an entry standing alone
+	// (I-W1).
 	ParentID shared.ID
+	// PartOf is its parent in another place (UC-WRK-48); never set beside ParentID.
+	PartOf shared.ID
 	// Path is the materialised path, `/<taskId>/<wpId>/…/`, including the item itself and closed
 	// by a separator. Subtree queries are then a prefix comparison against an index rather than a
 	// recursive walk, and the trailing separator is what stops one identifier's prefix from
@@ -626,6 +632,11 @@ const (
 	// FieldCalendarUID is the address a calendar client knows the entry by. Not something an
 	// update may set - it is written once by the create - but a field the projections spell.
 	FieldCalendarUID = "calendar_uid"
+	// FieldLevel is the level the entry stands on: set by a create, changed online by a change of
+	// level (contract.md §16), never merged from a device's value.
+	FieldLevel = "level"
+	// FieldPartOfID is the entry's parent in another place: written online only, never by a push.
+	FieldPartOfID = "part_of_id"
 	// FieldCollectionID is not something an update may set - an item changes collection by being
 	// moved - but it is a field that moves, and the records of a move name it.
 	FieldCollectionID = "collection_id"
@@ -1095,4 +1106,22 @@ func PathIDs(path string) []shared.ID {
 		ids = append(ids, id)
 	}
 	return ids
+}
+
+// EffectiveLevel answers the key of the level the entry stands on: its own level's, or the system
+// level of its shape where it has none.
+func (i WorkItem) EffectiveLevel() string {
+	if i.Level != "" {
+		return i.Level
+	}
+	return SystemLevelKey(i.Type)
+}
+
+// StoredLevel answers how a level key is stored on an entry: a system level as empty, one
+// spelling per level.
+func StoredLevel(key string) string {
+	if IsSystemLevelKey(key) {
+		return ""
+	}
+	return key
 }

@@ -78,7 +78,9 @@
     background: var(--bg-surface);
     border-inline-start: var(--bw-hairline) solid var(--border-subtle);
   }
-  .side-head { position: sticky; inset-block-start: 0; display: flex; align-items: center; gap: var(--sp-100); padding: var(--sp-200) var(--sp-300); background: var(--bg-surface); border-block-end: var(--bw-hairline) solid var(--border-subtle); }
+  /* Raised over the body it heads: a positioned box below it - a field's tick, a query line -
+     otherwise paints later and takes the presses meant for the title and the close. */
+  .side-head { position: sticky; inset-block-start: 0; z-index: var(--z-sticky); display: flex; align-items: center; gap: var(--sp-100); padding: var(--sp-200) var(--sp-300); background: var(--bg-surface); border-block-end: var(--bw-hairline) solid var(--border-subtle); }
   .side-head h2 { flex: 1; display: flex; align-items: center; gap: var(--sp-100); margin: 0; font-size: var(--fs-100); font-weight: var(--fw-semibold); color: var(--text-primary); }
   .side-head h2:focus { outline: none; }
   .side-body { padding: var(--sp-200) var(--sp-300) var(--sp-300); }

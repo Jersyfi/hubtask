@@ -20,6 +20,8 @@
   // where arrow keys alone stop being usable.
 
   import Avatar from './Avatar.svelte';
+  import CheckMark from './CheckMark.svelte';
+  import Icon from './Icon.svelte';
   import SearchField from './SearchField.svelte';
   import type { Disableable } from './control.ts';
   import ReasonMark from './_ReasonMark.svelte';
@@ -195,6 +197,7 @@
             role="option"
             data-index={index}
             aria-selected={selected.includes(person.id)}
+            data-check-host={selection === 'multiple' ? '' : undefined}
             aria-describedby={unavailable ? groupId : undefined}
             aria-disabled={unavailable ? 'true' : undefined}
             tabindex={index === active ? 0 : -1}
@@ -203,11 +206,12 @@
               choose(person.id);
             }}
           >
-            <!-- Rule 3: the tick says who is chosen. An avatar is a picture of a person and says
-                 nothing about whether they are on this entry. -->
-            <span class="tick" aria-hidden="true">{selected.includes(person.id) ? '✓' : ''}</span>
+            <!-- Rule 3: a box (several) or a tick (one) says who is chosen, as MultiSelect and
+                 Select say it. An avatar says nothing about whether they are on this entry. -->
+            {#if selection === 'multiple'}<CheckMark density="sm" checked={selected.includes(person.id)} isUnavailable={unavailable} />{/if}
             <Avatar name={person.name} src={person.src} size="sm" />
             <span class="name">{person.name}</span>
+            {#if selection !== 'multiple'}<span class="tick" aria-hidden="true">{#if selected.includes(person.id)}<Icon name="check" size="sm" />{/if}</span>{/if}
           </button>
         </li>
       {/each}
@@ -281,7 +285,7 @@
     outline-offset: var(--sp-025);
   }
 
-  .tick { display: inline-flex; flex: none; inline-size: var(--sp-200); justify-content: center; }
+  .tick { display: inline-flex; flex: none; margin-inline-start: auto; color: var(--accent-primary); }
 
   .name {
     min-width: 0;

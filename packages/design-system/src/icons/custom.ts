@@ -21,15 +21,8 @@
 import type { IconNode } from './node.ts';
 
 export const CUSTOM_ICONS = {
-  // The hierarchy, outermost first. Three nested planes: a hub is the thing everything else sits
-  // inside.
-  hub: [
-    ['rect', { x: '3', y: '3', width: '18', height: '18', rx: '3' }],
-    ['rect', { x: '7', y: '7', width: '10', height: '10', rx: '2' }],
-    ['rect', { x: '10.5', y: '10.5', width: '3', height: '3', rx: '1' }],
-  ],
-
-  // Two planes offset: a collection is a stack of things, not a thing.
+  // The hierarchy under the hub, whose mark is Lucide's (build/icons.js). Two planes offset: a
+  // collection is a stack of things, not a thing.
   collection: [
     ['path', { d: 'M8 3h11a2 2 0 0 1 2 2v11' }],
     ['rect', { x: '3', y: '8', width: '13', height: '13', rx: '2' }],

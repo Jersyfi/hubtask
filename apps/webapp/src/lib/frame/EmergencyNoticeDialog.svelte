@@ -109,6 +109,7 @@
 
 <Dialog
   bind:isOpen
+  hasCloseControl
   isAlert
   size={isMany && !viewport.isCompact ? 'm' : 's'}
   title={isMany ? t('app.emergency_notice.title_many', { count: notices.length }) : t('app.emergency_notice.title_one')}

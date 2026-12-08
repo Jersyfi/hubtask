@@ -108,7 +108,7 @@ test('chromium 1280: grouped by column, each group counts, folds and adds in pla
   t.after(() => context.close());
 
   await tools(page).getByRole('button', { name: 'View' }).click();
-  await page.locator('[data-view-panel] [data-grouping="column"]').click();
+  await page.locator('[data-view-panel]').getByRole('group', { name: 'Group by', exact: true }).getByRole('radio', { name: 'Column', exact: true }).check();
   await page.keyboard.press('Escape');
   const first = BUCKETS[0].name;
   const head = page.locator('.level h2.group-head', { hasText: first });

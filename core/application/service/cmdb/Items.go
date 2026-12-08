@@ -228,43 +228,49 @@ func (h CreateCi) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			if err := h.Inventory.authorizeHub(ctx, actor, hub, true, CICreatedAction, ciTarget, hub); err != nil {
-				return nil, err
-			}
-			item := itemOf(in, in.String("class"))
-			var ci domain.CI
-			err = h.Inventory.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-				p, err := h.Inventory.newPass(ctx, actor, hub, domain.ManualSource, false)
-				if err != nil {
-					return err
-				}
-				p.run.ID = ""
-				if class, ok := p.reg.classes.Find(item.Class); !ok || class.Abstract || class.ArchivedAt != nil {
-					return invalid("/class", "cmdb.class_not_instantiable", "key", item.Class)
-				}
-				_, ident, err := p.identify(ctx, item)
-				if err != nil {
-					return err
-				}
-				if len(ident.Matches) > 0 {
-					return shared.ErrConflict.WithDetail("cmdb.ci_exists").WithParams(map[string]string{"ci_id": ident.Matches[0].String()})
-				}
-				d, err := p.create(ctx, item, p.reg.classes.Resolve(item.Class), domain.Decision{Ref: item.Ref})
-				if err != nil {
-					return err
-				}
-				if d.Outcome != domain.OutcomeCreate {
-					return invalid("/", d.Reason)
-				}
-				ci, err = h.Inventory.Store.FindCI(ctx, d.CI, false)
-				return err
-			})
+			ci, err := h.Inventory.makeByHand(ctx, actor, hub, itemOf(in, in.String("class")))
 			if err != nil {
 				return nil, err
 			}
 			return CIOutput(ci, nil), nil
 		}),
 	})
+}
+
+// makeByHand makes one object in a hub as source `manual`, with WRITE_ITEMS there, through the
+// reconciliation: an object its identifiers already name is refused as `cmdb.ci_exists`.
+func (s Inventory) makeByHand(ctx context.Context, actor appshared.ActorContext, hub shared.ID, item domain.Item) (domain.CI, error) {
+	if err := s.authorizeHub(ctx, actor, hub, true, CICreatedAction, ciTarget, hub); err != nil {
+		return domain.CI{}, err
+	}
+	var ci domain.CI
+	err := s.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		p, err := s.newPass(ctx, actor, hub, domain.ManualSource, false)
+		if err != nil {
+			return err
+		}
+		p.run.ID = ""
+		if class, ok := p.reg.classes.Find(item.Class); !ok || class.Abstract || class.ArchivedAt != nil {
+			return invalid("/class", "cmdb.class_not_instantiable", "key", item.Class)
+		}
+		_, ident, err := p.identify(ctx, item)
+		if err != nil {
+			return err
+		}
+		if len(ident.Matches) > 0 {
+			return shared.ErrConflict.WithDetail("cmdb.ci_exists").WithParams(map[string]string{"ci_id": ident.Matches[0].String()})
+		}
+		d, err := p.create(ctx, item, p.reg.classes.Resolve(item.Class), domain.Decision{Ref: item.Ref})
+		if err != nil {
+			return err
+		}
+		if d.Outcome != domain.OutcomeCreate {
+			return invalid("/", d.Reason)
+		}
+		ci, err = s.Store.FindCI(ctx, d.CI, false)
+		return err
+	})
+	return ci, err
 }
 
 // UpdateCi changes a configuration item's name, attributes or class by hand.
@@ -500,7 +506,8 @@ type RelateCis struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h RelateCis) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: RelateCisName, Permission: service.PermissionWriteItems,
+		Name:              RelateCisName,
+		JudgedAtWorkspace: "names two objects, which may lie in different hubs: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary: "Joins two objects of one hub by a relation type, read from the source (\"the " +
 			"shop runs on web1\"); the type's object type pairs decide whether it may join them. A relation that " +
 			"exists is seen again.",
@@ -587,7 +594,8 @@ type UnrelateCis struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h UnrelateCis) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: UnrelateCisName, Permission: service.PermissionWriteItems,
+		Name:              UnrelateCisName,
+		JudgedAtWorkspace: "names a relation, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary:     "Removes a relation between two objects. A source that reports it again makes it again.",
 		SideEffects: "Removes the relation and writes an audit entry.", TokenScope: cisWrite, Destructive: true,
 		Input: []usecase.Field{{Name: "relation_id", Kind: usecase.KindID, Required: true, Description: "The relation."}},

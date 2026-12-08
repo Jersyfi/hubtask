@@ -81,12 +81,11 @@ test('UC-WRK-36 check 9: each hub tool draws one view bar of its own tabs, never
   await main(page).locator('[data-running-sprint]').first().waitFor({ timeout: 10_000 });
   assert.equal(await main(page).locator('[data-running-sprint]').count(), 2, 'the hub\'s two running sprints');
   assert.equal(await side(page).getByRole('link', { name: 'Plan' }).getAttribute('aria-current'), 'page');
-  // Goals: the hub's goals and its dashboards.
+  // Goals: the hub's goals, one tab and so no bar; the dashboards are Insight's tool.
   await side(page).getByRole('link', { name: 'Goals' }).click();
   await at(page, `/hubs/${PD.id}/goals`);
-  const goals = main(page).getByRole('navigation', { name: PD.name });
-  await goals.getByRole('link', { name: 'Dashboards' }).waitFor({ timeout: 10_000 });
-  assert.deepEqual(await texts(goals.getByRole('link')), ['Goals', 'Dashboards']);
+  await main(page).getByRole('heading', { level: 1, name: 'Goals' }).waitFor({ timeout: 10_000 });
+  assert.equal(await main(page).getByRole('navigation', { name: PD.name }).count(), 0, 'Goals draws a bar for its one tab');
   // Inventory: its five tabs in one bar, the operator's former sections under *Upkeep* (work-surface §6.10).
   await page.goto(`${served.origin}/hubs/${IT.id}/inventory`);
   const sections = main(page).getByRole('navigation', { name: 'Parts of the inventory' });
@@ -203,7 +202,7 @@ test('＋ on the sidebar\'s Contents offers a page and a whiteboard, and no temp
   assert.deepEqual(failures, []);
 });
 
-test('All contents offers a new page where pages are on and a new whiteboard where whiteboards are on', async (t) => {
+test('All contents offers a new page, a new note without the Wiki, and a new whiteboard where whiteboards are on', async (t) => {
   const browser = await sharedChromium(t);
   const offered = async (hubModules, shown) => {
     const { page, failures, written, close } = await walk(browser, `/hubs/${PD.id}/contents`, { width: 1280, hubModules });
@@ -228,8 +227,9 @@ test('All contents offers a new page where pages are on and a new whiteboard whe
   // Each product alone: only its own create.
   const pagesOnly = await offered({ [PD.id]: ON[PD.id].filter((each) => each !== 'WHITEBOARD') }, 'New page');
   assert.deepEqual(pagesOnly.names, ['New page']);
+  // Notes are the base's (UC-DOC-19 check 1): without the Wiki the hub still offers a new note.
   const boardsOnly = await offered({ [PD.id]: ON[PD.id].filter((each) => each !== 'KNOWLEDGE') }, 'New whiteboard');
-  assert.deepEqual(boardsOnly.names, ['New whiteboard']);
+  assert.deepEqual(boardsOnly.names, ['New note', 'New whiteboard']);
 });
 
 test('UC-SVC-03 check 11: the queue\'s Filter narrows it, and Save as queue keeps the narrowing as a queue of the hub', async (t) => {

@@ -34,18 +34,56 @@ WHERE c.tenant_id = current_tenant_id() AND c.type = 'HUB'
   )
 ORDER BY c.id;
 
--- name: PinHubSettingFlags :many
--- A flag written at each hub named that stores none under the key, `ids[i]` being the new row's
--- id for `hubs[i]`, answering the hubs written. A hub that stores on under one of `on_where` gets
--- on whatever `value` says. The join keeps the write to the workspace's own hubs whatever is
--- named; the conflict target is the workspace's own row, and DO NOTHING leaves it as it is.
+-- name: CountHubsUsingModules :many
+-- Per key, how many of the workspace's live hubs store true, how many false, and how many hubs
+-- there are; the caller resolves a hub storing nothing through the levels above. Archived and
+-- trashed hubs use nothing. The stored rows are narrowed to the keys before they meet the hubs:
+-- a hub's options outnumber its switches, and hubs times keys is never built.
+SELECT k.key::text AS key,
+  coalesce(s.stored_on, 0)::bigint AS stored_on,
+  coalesce(s.stored_off, 0)::bigint AS stored_off,
+  (SELECT count(*) FROM container h
+    WHERE h.tenant_id = current_tenant_id() AND h.type = 'HUB'
+      AND h.deleted_at IS NULL AND h.archived_at IS NULL)::bigint AS hubs
+FROM unnest(sqlc.arg('keys')::text[]) AS k(key)
+LEFT JOIN (
+  SELECT sv.key,
+    count(*) FILTER (WHERE sv.value = 'true'::jsonb) AS stored_on,
+    count(*) FILTER (WHERE sv.value = 'false'::jsonb) AS stored_off
+  FROM setting_value sv
+  JOIN container c ON c.id = sv.scope_id
+  WHERE sv.tenant_id = current_tenant_id() AND sv.level = 'HUB' AND sv.key = ANY(sqlc.arg('keys')::text[])
+    AND c.tenant_id = current_tenant_id() AND c.type = 'HUB'
+    AND c.deleted_at IS NULL AND c.archived_at IS NULL
+  GROUP BY sv.key
+) s ON s.key = k.key
+ORDER BY k.key;
+
+-- name: ListCollectionsStoringSetting :many
+-- The workspace's live collections that store the value as their own under the key; a trashed or
+-- archived collection is left out.
+SELECT c.id
+FROM setting_value sv
+JOIN container c ON c.id = sv.scope_id
+WHERE sv.tenant_id = current_tenant_id() AND sv.level = 'COLLECTION' AND sv.key = sqlc.arg('key')::text
+  AND sv.value = to_jsonb(sqlc.arg('value')::text)
+  AND c.tenant_id = current_tenant_id() AND c.type = 'COLLECTION'
+  AND c.deleted_at IS NULL AND c.archived_at IS NULL
+ORDER BY c.id;
+
+-- name: PinHubSettingValues :many
+-- A value written at each hub named that stores none under the key, `ids[i]` being the new row's
+-- id for `hubs[i]`, answering the hubs written: a module's flag, or an option's ON or OFF. A hub
+-- that stores on under one of `on_where` gets true whatever `value` says. The join keeps the write
+-- to the workspace's own hubs whatever is named; the conflict target is the workspace's own row,
+-- and DO NOTHING leaves it as it is.
 INSERT INTO setting_value (id, tenant_id, level, scope_id, key, value, hold, updated_at)
 SELECT pin.id, current_tenant_id(), 'HUB', c.id, sqlc.arg('key')::text,
-  to_jsonb(sqlc.arg('value')::boolean OR EXISTS (
+  CASE WHEN EXISTS (
     SELECT 1 FROM setting_value held
     WHERE held.tenant_id = current_tenant_id() AND held.level = 'HUB' AND held.scope_id = c.id
       AND held.key = ANY(sqlc.arg('on_where')::text[]) AND held.value = 'true'::jsonb
-  )),
+  ) THEN 'true'::jsonb ELSE sqlc.arg('value')::jsonb END,
   'SET', sqlc.arg('updated_at')
 FROM (
   SELECT unnest(sqlc.arg('ids')::uuid[]) AS id, unnest(sqlc.arg('hubs')::uuid[]) AS hub_id

@@ -24,6 +24,7 @@
     Checkbox,
     Dialog,
     EmptyState,
+    GroupHead,
     Icon,
     IconButton,
     Inline,
@@ -31,6 +32,7 @@
     LabelChip,
     LabelPicker,
     LoadMore,
+    ParentChip,
     Popover,
     ProgressBar,
     Sheet,
@@ -46,10 +48,13 @@
   } from '@hubtask/design-system/components';
   import { groupTone, priorityLevel, priorityOf } from '../servicedesk/queues.ts';
   import FailureState from '../frame/FailureState.svelte';
-  import type { BulkResult, EffectiveStructure, StateMode, WorkflowShape, WorkItem } from '@hubtask/sync-engine';
+  import type { BulkResult, EffectiveStructure, GoalList, StateMode, WorkflowShape, WorkItem } from '@hubtask/sync-engine';
 
   import { partition, type Sections } from './simplelist.ts';
-  import { DUE_BANDS, dueBandOf, groupRows, type ListArrangement, type ListField } from './listview.ts';
+  import { DUE_BANDS, dueBandOf, groupRows, isParentGrouping, isServerGrouping, type ListArrangement, type ListField } from './listview.ts';
+  import { childRungsOf, entryMark, type MarkLook, estimateSum, outlineLevelsOf, shapeIcon, type LevelLook } from './viewshow.ts';
+  import { nounInPhrase } from '../i18n/text.ts';
+  import { cardParentOf, parentOnLevel } from './cardparent.ts';
   import { buckets } from '../data/buckets.svelte.ts';
   import { statusLabel } from '../data/workflows.ts';
   import StateChip from './StateChip.svelte';
@@ -63,6 +68,7 @@
 
   import type { Archival } from '../data/containers.ts';
   import { containers } from '../data/containers.svelte.ts';
+  import { workspace } from '../data/workspace.svelte.ts';
 
   import type { ItemsQuery } from '../data/items.svelte.ts';
 
@@ -80,6 +86,8 @@
   import CelebrationSlot from './CelebrationSlot.svelte';
   import { offerIn } from '../data/capability.svelte.ts';
   import { items } from '../data/items.svelte.ts';
+  import { engine } from '../data/engine.ts';
+  import { goalsPath } from '../data/goals.svelte.ts';
   import { queue } from '../data/queue.svelte.ts';
   import { labels } from '../data/labels.svelte.ts';
   import { selection } from '../data/selection.svelte.ts';
@@ -90,6 +98,8 @@
   import { archivalOfItem, isBelowArchived } from '../data/lifecycle.ts';
   import { anchorFor } from '../data/rank.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
+  import { formatShortMoment } from '../i18n/datetime.ts';
+  import { figureOf, groupFigures, headFigures, rolledColumn, type Figures, type HeadFigures } from './rollup.ts';
   import PeopleMarks from '../people/PeopleMarks.svelte';
   import { renderProblem } from '../problem.ts';
   import { viewport } from '../frame/viewport.svelte.ts';
@@ -216,11 +226,33 @@
      * level is per entry type): a story running a workflow in a collection whose tasks stand in
      * columns shows its status, never *Keine Spalte*.
      */
-    levelOfType?: (entryType: string) => { readonly mode: StateMode | undefined; readonly workflow: WorkflowShape | undefined } | undefined;
+    levelOfType?: (entryType: string, entryLevel: string | null | undefined, shape: string) => { readonly mode: StateMode | undefined; readonly workflow: WorkflowShape | undefined } | undefined;
     /** A desk's collection with its module on: a phone's row carries the SLA bar (§7). */
     withSla?: boolean;
     /** The custom fields' names by key, for their columns' heads. */
     customNames?: Readonly<Record<string, string>>;
+    /**
+     * Grouped by a parent or a level above: that level, which *Without <level>* names, and the
+     * level the list shows, which a group's count names (UC-WRK-47 check 7).
+     */
+    groupLook?: LevelLook;
+    shownLook?: LevelLook;
+    /** The key of the level the list shows, where the view shows one: what the foot's add adds. */
+    shownLevel?: string;
+    /** A level's look by its key: a group head's symbol and colour. */
+    lookOf?: (key: string) => LevelLook | undefined;
+    /**
+     * Grouped by a level further up (#s6c): the level of each row's parent, whose chip stands in a
+     * column of its own, named by the level.
+     */
+    parentLook?: LevelLook;
+    /** The key of `parentLook`'s level: a parent of another level is not that column's. */
+    parentLevel?: string;
+    /**
+     * The tree is numbered (scene #s9): each row its outline number by its place among its
+     * siblings, where the caller's ladder has a level that nests and the list shows no one level.
+     */
+    isNumbered?: boolean;
   }
 
   const {
@@ -259,7 +291,24 @@
     levelOfType,
     withSla = false,
     customNames,
+    groupLook,
+    shownLook,
+    shownLevel,
+    lookOf,
+    parentLook,
+    parentLevel,
+    isNumbered = false,
   }: Props = $props();
+
+  // Grouped by goals, each group is named by its goal's title, as the goal list answers it to this
+  // reader (UC-WRK-49 check 8).
+  let goalTitles = $state<ReadonlyMap<string, string>>(new Map());
+  $effect(() => {
+    if (arrangement?.grouping !== 'goals') return;
+    return untrack(() => engine.subscribe<GoalList>({ path: goalsPath() }, (next) => {
+      if (next.status === 'ready') goalTitles = new Map(next.data.data.map((goal) => [goal.id, goal.title]));
+    }));
+  });
 
   // A column chip reads the board's columns (an engine subscription, shared with the board's own).
   $effect(() => {
@@ -267,11 +316,10 @@
     const wanted = collectionId;
     return untrack(() => buckets.open(wanted));
   });
-  /** A task's level and the workflow it runs: its type's own where that differs. */
+  /** A task's level and the workflow it runs: its type's own where it has one, never another type's. */
   function levelFor(entry: WorkItem) {
-    const own = entry.entry_type ? levelOfType?.(entry.entry_type) : undefined;
-    const mode = own?.mode ?? stateMode;
-    return { mode, shape: own?.workflow ?? workflow };
+    const own = entry.entry_type ? levelOfType?.(entry.entry_type, entry.level, entry.type) : undefined;
+    return own ? { mode: own.mode, shape: own.workflow } : { mode: stateMode, shape: workflow };
   }
   function stepNameIn(shape: WorkflowShape | undefined) {
     return (_key: string, name: string | null | undefined, to: string) => {
@@ -284,7 +332,8 @@
     if (entry.type !== 'TASK') return undefined;
     const { mode, shape } = levelFor(entry);
     return chipOf(mode, entry, buckets.of(collectionId), shape, {
-      noColumn: mode === 'WORKFLOW' ? t('app.board.unmapped') : t('app.board.unbucketed'),
+      // A list draws a state, not a board's place: an entry in no column reads open or done.
+      noColumn: t(entry.completion?.is_completed ? 'app.view.done' : 'app.view.open'),
       statusName: (key) => {
         const status = shape?.statuses.find((each) => each.key === key);
         return status ? statusLabel(status, t) : key;
@@ -353,13 +402,32 @@
    * menu by a swipe or a long press.
    */
   const isPhoneRow = $derived(viewport.isCompact && !root);
+  /** An entry's parts on a phone (#s7): one line each - the check, the tile, the title, due and person. */
+  const isChecklistRow = $derived(viewport.isCompact && root !== undefined);
+  /** The language titles are written in where an entry states none: the workspace's, which templates arrive in. */
+  const contentLanguage = $derived(workspace.workspace?.default_locale);
   const statusNameOf = (key: string) => {
     const status = workflow?.statuses.find((each) => each.key === key);
     return status ? statusLabel(status, t) : key;
   };
   /** One column set per collection kind (§6.2): a desk's list names its columns as its queue does. */
   const DESK_WORDS: Partial<Record<ListField, string>> = { key: 'app.desk_queues.col_key', requester: 'app.desk_queues.col_requester', people: 'app.desk_queues.col_assignee', type: 'app.desk_queues.col_type', priority: 'app.desk_queues.col_priority', sla: 'app.desk_queues.col_sla' };
-  const columnName = (field: ListField) => (field.startsWith('cf.') ? (customNames?.[field.slice(3)] ?? field.slice(3)) : t((isKeyFirst ? DESK_WORDS[field] : undefined) ?? `app.list.col_${field}`));
+  const columnName = (field: ListField) => {
+    const rolled = rolledColumn(field);
+    if (rolled) return t(rolled.code, rolled.key ? { field: customNames?.[rolled.key] ?? rolled.key } : {});
+    return field === 'parent' ? (parentLook?.name ?? '') : field.startsWith('cf.') ? (customNames?.[field.slice(3)] ?? field.slice(3)) : t((isKeyFirst ? DESK_WORDS[field] : undefined) ?? `app.list.col_${field}`);
+  };
+  /**
+   * A row's tile in a place with levels: its type's own icon and colour where the type has them
+   * (#s5, #s6: a story's bookmark, a bug's bug), else its level's.
+   */
+  function tileOf(item: WorkItem): MarkLook | undefined {
+    return entryMark(entryTypes.all, item, lookOf?.(item.level ?? ''));
+  }
+
+  /** A figure of what lies below as the reader reads it: a sum the locale's way, a due its day. */
+  const figureText = (value: string, field: ListField) =>
+    field === 'earliest' || field === 'latest' ? formatShortMoment(value, messages.locale) : new Intl.NumberFormat(messages.locale).format(value as unknown as number);
   /** The sort key a field's column head orders by, where the installation can order by it. */
   const SORT_OF: Partial<Record<ListField | 'title', string>> = { title: 'title', due: 'due_at', amount: 'amount', people: 'assignee_id', column: 'bucket_id', sla: 'sla_due' };
   const sortOf = (field: ListField | 'title') => {
@@ -425,8 +493,20 @@
   const acceptsChild = (parentType: string, childType: string, parentDepth = 0) => offer.acceptsChild(parentType, childType, parentDepth);
   const placementOf: typeof offer.placementOf = (type, destination) => offer.placementOf(type, destination);
 
+  /**
+   * The rungs an entry may hold here, by the place's ladder; `undefined` where the ladder does not
+   * say, and the shapes answer (#s6: an epic adds a story, only a story a sub-task).
+   */
+  const ladder = $derived(containers.find(collectionId)?.structure?.settings?.ladder ?? []);
+  const childRungs = (entry: { readonly level?: string | null }) => childRungsOf(ladder, entry.level);
+  /** The types an entry may hold here: its rungs' shapes, else what its shape may hold. */
+  function childTypesOf(entry: { readonly type: string; readonly level?: string | null }): readonly string[] {
+    const rungs = childRungs(entry);
+    return rungs ? [...new Set(rungs.map((rung) => rung.shape as string))] : childTypes(entry.type);
+  }
+
   /** The types the top level of this list may hold: the collection's roots, or the root's children. */
-  const topTypes = () => (root ? childTypes(root.type) : rootTypes());
+  const topTypes = () => (root ? childTypesOf(root) : rootTypes());
 
   /** Where this device keeps which levels of a subtree are open (design-system.md §11.10). */
   const expansionKey = $derived(root ? `hubtask.subtree.${root.id}` : undefined);
@@ -473,6 +553,7 @@
    * them - a mark beside the title outside every column pushed the columns out of line (WB-4).
    */
   const cellFields = $derived<readonly ListField[]>([
+    ...(parentLook && !root ? ['parent' as const] : []),
     ...(showsTypes && !root && !fields.includes('type') ? ['type' as const] : []),
     ...(isKeyFirst ? fields.filter((field) => field !== 'key') : fields),
   ]);
@@ -480,6 +561,15 @@
     if (!showsTypes) return;
     return untrack(() => entryTypes.open());
   });
+  // The parents' column (#s6c): a row carries its parent's id, not its title, so the list's filter
+  // is read once more grouped by `parent`, one row a group, for the heads alone.
+  $effect(() => {
+    const wanted = collectionId;
+    const asked = query;
+    if (!parentLook || root) return;
+    return untrack(() => items.openParents(wanted, asked?.filter ? { filter: asked.filter } : {}));
+  });
+  const parentHeads = $derived(parentLook && !root ? items.boardParents(collectionId) : undefined);
 
   $effect(() => {
     const wanted = collectionId;
@@ -516,19 +606,6 @@
     hasDefaultExpansion = true;
     expanded = isOpen ? rows.filter((row) => row.takesChildren).map((row) => row.item.id) : [];
   }
-
-  // What `LIST_EXPANDED` means, one row at a time: a row that takes children is opened, and
-  // opening it is what reads its level — so the rows that arrive are opened in turn rather than a
-  // whole subtree being fetched at once.
-  $effect(() => {
-    if (!isExpanded) return;
-    const opened = rows
-      .filter((row) => row.takesChildren && !expanded.includes(row.item.id))
-      .map((row) => row.item.id);
-    if (opened.length > 0) expanded = [...expanded, ...opened];
-  });
-
-
 
   // The collection's labels, read once for the whole list: every row picks from the same set,
   // because a label belongs to a collection (I-W3).
@@ -586,6 +663,8 @@
     readonly archival: Archival;
     /** In the simple arrangement, the section the row is drawn in; ranking stays within it. */
     readonly section?: 'open' | 'done' | 'recently';
+    /** Its outline number, "1.2.1", where the tree is numbered. */
+    readonly outlineNumber?: string;
   }
 
   /**
@@ -616,35 +695,75 @@
     return readOnlyReason ?? t('app.entries.read_only');
   }
 
+  /** A tree a filter narrows arrived whole, with the matches' ancestors: it is nested from that one answer. */
+  const isTree = $derived(!root && query?.withAncestors === true);
+  // What `LIST_EXPANDED` means, one row at a time: a row that takes children is open, and
+  // opening it is what reads its level — so the rows that arrive are opened in turn rather than a
+  // whole subtree being fetched at once. A tree a filter narrows opens its ancestors, so the matches
+  // they were answered for are seen. Derived, not written by an effect: the rows' keyed blocks
+  // follow it (known-traps.md, "Clients").
+  const opensAll = $derived(isExpanded || isTree);
+  /** The rows the layout opened and the person closed; the layout opening all again forgets them. */
+  let closedByPerson = $derived.by((): readonly string[] => {
+    void opensAll;
+    return [];
+  });
+  const isRowOpen = (row: { readonly item: WorkItem; readonly takesChildren: boolean }): boolean =>
+    expanded.includes(row.item.id) || (opensAll && row.takesChildren && !closedByPerson.includes(row.item.id));
+  function toggleRow(row: { readonly item: WorkItem; readonly takesChildren: boolean }) {
+    const id = row.item.id;
+    if (isRowOpen(row)) {
+      expanded = expanded.filter((each) => each !== id);
+      if (opensAll) closedByPerson = [...closedByPerson, id];
+    } else {
+      closedByPerson = closedByPerson.filter((each) => each !== id);
+      if (!opensAll || !row.takesChildren) expanded = [...expanded, id];
+    }
+  }
+
+  const childrenHeld = (itemId: string): readonly WorkItem[] => (isTree ? items.treeChildrenOf(collectionId, itemId) : items.childrenOf(itemId));
+  /** How many entries of the tree the filter keeps; the rest are their ancestors (UC-WRK-49 check 3). */
+  const treeMatches = $derived(isTree ? items.inCollection(collectionId).filter((item) => item.matched !== false).length : 0);
+
+  /** Numbered only as the collection's own tree: a subtree and the simple list are not the outline. */
+  const numbersRows = $derived(isNumbered && !root && !isSimple);
+  const outlineLevels = $derived(outlineLevelsOf(ladder));
   /** The visible rows, in the order the eye walks them. */
   function flatten(
     parents: readonly WorkItem[],
     depth: number,
     parentId: string | null,
     isUnderArchive: boolean,
+    prefix = '',
   ): Row[] {
     const rows: Row[] = [];
+    // A top row of a level beside the outline (the RAID log, #s9) takes no number and counts none.
+    let numbered = 0;
     parents.forEach((item, index) => {
+      const outlined = numbersRows && (prefix !== '' || !item.level || !ladder.some((rung) => rung.key === item.level) || outlineLevels.has(item.level));
+      const outlineNumber = outlined ? `${prefix === '' ? '' : `${prefix}.`}${++numbered}` : undefined;
       const archival = archivalOfItem(item, isUnderArchive);
       // Whether it *may* hold children is the collection's answer; whether it *does* is what the
       // row's counts say, or its children once read - a twist that opens onto nothing is a promise
       // the row cannot keep (concept round 3). Where neither is known yet, the type decides.
       const known = item.counts ? item.counts.parts > 0 : undefined;
-      const held = items.hasChildrenOf(item.id) ? items.childrenOf(item.id).length > 0 : undefined;
-      rows.push({
+      const held = isTree ? childrenHeld(item.id).length > 0 : items.hasChildrenOf(item.id) ? items.childrenOf(item.id).length > 0 : undefined;
+      const row = {
         item,
         depth,
-        takesChildren: childTypes(item.type).length > 0 && (held ?? known ?? true),
+        takesChildren: childTypesOf(item).length > 0 && (held ?? known ?? true),
         siblings: parents,
         index,
         parentId,
         archival,
-      });
-      if (expanded.includes(item.id)) {
+        outlineNumber,
+      };
+      rows.push(row);
+      if (isRowOpen(row)) {
         // Only an archived collection reaches the rows under an entry - `isReadOnly` here. An
         // archived entry freezes itself, not its children (lifecycle.ts, `isBelowArchived`).
         rows.push(
-          ...flatten(items.childrenOf(item.id), depth + 1, item.id, isBelowArchived(archival, isReadOnly)),
+          ...flatten(childrenHeld(item.id), depth + 1, item.id, isBelowArchived(archival, isReadOnly), outlineNumber ?? ''),
         );
       }
     });
@@ -691,7 +810,7 @@
           ...sectionRows(sections.done, 'done'),
           ...sectionRows(recentlyShown, 'recently'),
         ]
-      : flatten(root ? items.childrenOf(root.id) : items.inCollection(collectionId), 0, root?.id ?? null, isReadOnly),
+      : flatten(root ? items.childrenOf(root.id) : isTree ? items.treeChildrenOf(collectionId, null) : items.inCollection(collectionId), 0, root?.id ?? null, isReadOnly),
   );
   const rowById = $derived(new Map(rows.map((row) => [row.item.id, row])));
 
@@ -713,7 +832,14 @@
     const weekEnd = dayIn(now + 6 * 86_400_000, zone);
     const columnOrder = buckets.of(collectionId).map((bucket) => bucket.id);
     const labelOrder = available.map((label) => label.id);
+    // Grouped by a parent or by goals, the server made the groups: a row stands in the group it was
+    // answered in, the first where it was answered in several (an entry serving two goals).
+    const byParent = isServerGrouping(arrangement.grouping);
+    const served = byParent ? items.collectionGroups(collectionId) : [];
+    const servedKey = new Map<string, string | null>();
+    for (const group of served) for (const item of group.data) if (!servedKey.has(item.id)) servedKey.set(item.id, group.key ?? null);
     const keyOf = (row: Row): string | null => {
+      if (byParent) return servedKey.get(row.item.id) ?? null;
       switch (arrangement.grouping) {
         case 'type':
           return typeOf(entryTypes.all, row.item.type, row.item.entry_type)?.key ?? row.item.entry_type ?? null;
@@ -731,8 +857,9 @@
           return null;
       }
     };
-    const order =
-      arrangement.grouping === 'column'
+    const order = byParent
+      ? served.flatMap((group) => (group.key === null || group.key === undefined ? [] : [group.key]))
+      : arrangement.grouping === 'column'
         ? columnOrder
         : arrangement.grouping === 'status'
           ? (workflow?.statuses ?? []).map((status) => status.key)
@@ -788,6 +915,8 @@
         return categoryName(key);
       case 'due':
         return key === null ? t('app.list.due_none') : t(`app.list.due_${key}`);
+      case 'goals':
+        return key === null ? t('app.list.no_goal') : (goalTitles.get(key) ?? t('app.list.goal_unread'));
       default:
         return '';
     }
@@ -797,6 +926,10 @@
   function typeName(key: string): string {
     return typeNameOf(entryTypes.all, key, (level) => t('app.entry_types.level', { level }));
   }
+
+  /** The TYPE column's word: a level's own type is called by its level as the place names it (#s7: *Sub-task*). */
+  const typeWord = (type: { readonly key: string; readonly system?: boolean }, level: string | null | undefined): string =>
+    (type.system && level ? lookOf?.(level)?.name : undefined) ?? typeName(type.key);
 
   /** A category's heading: its label's name, or the words for the entries that carry none. */
   function categoryName(category: string | null): string {
@@ -814,7 +947,9 @@
 
   // In the collection's list only an open row's level is read; a subtree arrived whole, so a
   // closed row there already knows what it hides and nothing more is read.
-  const readIds = $derived(root ? [] : expanded);
+  const readIds = $derived(
+    root || isTree ? [] : opensAll ? [...expanded, ...rows.filter((row) => row.takesChildren && !expanded.includes(row.item.id)).map((row) => row.item.id)] : expanded,
+  );
   // Keyed by the ids as one string: reading a level writes the store, the store rebuilds the rows,
   // and a fresh array of the same ids would re-run this effect and re-read the level - forever.
   const readKey = $derived(readIds.join(' '));
@@ -878,6 +1013,43 @@
       isLoadingMore = false;
     }
   }
+  let isLoadingGroups = $state(false);
+  let groupsFailed = $state<string | undefined>(undefined);
+  async function loadMoreGroups() {
+    if (isLoadingGroups) return;
+    isLoadingGroups = true;
+    groupsFailed = undefined;
+    try {
+      await items.loadMoreGroups(collectionId);
+    } catch {
+      groupsFailed = t('app.entries.load_more_failed');
+    } finally {
+      isLoadingGroups = false;
+    }
+  }
+  /** The groups reading their next rows, and those whose next rows did not arrive, by key. */
+  let groupsLoading = $state<Record<string, boolean>>({});
+  let groupFailed = $state<Record<string, boolean>>({});
+  async function loadMoreInGroup(key: string | null) {
+    const at = key ?? '';
+    if (groupsLoading[at]) return;
+    groupsLoading = { ...groupsLoading, [at]: true };
+    groupFailed = { ...groupFailed, [at]: false };
+    try {
+      await items.loadMoreInGroup(collectionId, key);
+    } catch {
+      groupFailed = { ...groupFailed, [at]: true };
+    } finally {
+      groupsLoading = { ...groupsLoading, [at]: false };
+    }
+  }
+  /** A group the server made, by its head's title or the words for the group without one. */
+  function servedGroupName(key: string | null): string {
+    if (arrangement?.grouping === 'goals') return groupName(key);
+    const head = items.collectionGroups(collectionId).find((each) => (each.key ?? null) === key)?.head;
+    if (head?.available && head.title) return head.title;
+    return key === 'UNAVAILABLE' ? t('app.view.not_available') : t('app.view.without_level', { level: groupLook?.name ?? '' });
+  }
   const failure = $derived(
     levelState?.status === 'failed' ? renderProblem(levelState.error, messages) : undefined,
   );
@@ -916,11 +1088,11 @@
    * collection, the entry it goes under, the levels that may go there - so the list, a row's ＋ and
    * the entry page's subtree add the way the bar's *Capture* does, through one field.
    */
-  function startAdding(under: string, type?: string) {
+  function startAdding(under: string, type?: string, kind?: string) {
     const row = under === 'root' ? undefined : rows.find((each) => each.item.id === under)?.item;
     const parentId = under === 'root' ? root?.id : row?.id;
-    const types = type ? [type] : under === 'root' ? topTypes() : childTypes(row?.type ?? '');
-    captureField.open({ collectionId, parentId, parentTitle: row?.title, types, keepsOpen: isSimple && under === 'root' });
+    const types = type ? [type] : under === 'root' ? topTypes() : row ? childTypesOf(row) : [];
+    captureField.open({ collectionId, parentId, parentTitle: row?.title, types, ...(kind ? { kind } : {}), keepsOpen: isSimple && under === 'root' });
   }
 
   /**
@@ -928,9 +1100,26 @@
    * one per type the entry may hold - "Add a work package" and "Add an activity" under a task - so
    * that the reader names the level by the control rather than by a chooser in the form.
    */
+  /**
+   * A view of one level (#s6: features by epic) adds that level at its foot, by its first type, and
+   * says so; where no type names it, the foot says *Entry*, never a level the view does not show.
+   */
+  const shownRung = $derived(shownLevel && !root ? ladder.find((rung) => rung.key === shownLevel) : undefined);
+  const footKind = $derived.by(() => {
+    const key = showsTypes ? shownRung?.entry_types?.[0] : undefined;
+    return key && entryTypes.all.some((type) => type.key === key && !type.archived) ? key : undefined;
+  });
+
+  /** The foot's add: in a view of one level, that level by its type; else what the top holds. */
+  function startFootAdding(type?: string) {
+    if (root || !footKind) startAdding('root', type);
+    else startAdding('root', shownRung?.shape, footKind);
+  }
+
   /** The foot's add in a collection: the level's own name where a person gave it one (UC-WRK-23 check 6). */
   const footAddLabel = $derived.by(() => {
     const group = keyedCollection?.name ?? '';
+    if (shownRung) return footKind && shownLook ? t('app.entries.add_named_in', { name: shownLook.name, group }) : t('app.entries.add_in', { group });
     const name = topTypes().length === 1 ? offer.level(topTypes()[0] ?? '').name : undefined;
     return name !== undefined ? t('app.entries.add_named_in', { name, group }) : t('app.entries.add_in', { group });
   });
@@ -1038,10 +1227,11 @@
       fitCount = count;
       hasColumns = style.display !== 'none';
     };
+    // No first measure here: the observer's first answer arrives before the frame is painted, and
+    // a write from this effect would break the keyed columns' update (known-traps.md, "Clients").
     const observer = new ResizeObserver(measure);
     observer.observe(head);
     if (level) observer.observe(level);
-    measure();
     return () => observer.disconnect();
   });
 
@@ -1173,10 +1363,13 @@
    * (ADR-0088).
    */
   /** What the ＋ under a row says: the one level it adds, or "something" where it may add several. */
-  const addInsideLabel = (row: Row) =>
-    childTypes(row.item.type).length === 1
-      ? offer.level(childTypes(row.item.type)[0] ?? '').addInside(row.item.title)
-      : t('app.entries.add_child', { title: row.item.title });
+  function addInsideLabel(row: Row): string {
+    const rungs = childRungs(row.item);
+    const rung = rungs?.length === 1 ? rungs[0] : undefined;
+    if (rung) return t('app.level.add_inside', { level: lookOf?.(rung.key)?.name ?? rung.name ?? offer.level(rung.shape).label, title: row.item.title });
+    const types = childTypesOf(row.item);
+    return types.length === 1 ? offer.level(types[0] ?? '').addInside(row.item.title) : t('app.entries.add_child', { title: row.item.title });
+  }
 
   function menuItems(row: Row) {
     const next = isFrozen(row) ? undefined : advanceFor(row.item);
@@ -1564,7 +1757,7 @@
             <div class="empty-ways">
               {#if isTemplateFirst}<Button tone="primary" icon="copy" onclick={ontemplate}>{t('app.templates.from')}</Button>{/if}
               {#each addControls as control (control.label)}
-                <Button tone={isTemplateFirst ? 'secondary' : 'primary'} icon="plus" data-opener="add-entry" onclick={() => startAdding('root', control.type)}>{root ? control.label : footAddLabel}</Button>
+                <Button tone={isTemplateFirst ? 'secondary' : 'primary'} icon="plus" data-opener="add-entry" onclick={() => startFootAdding(control.type)}>{root ? control.label : footAddLabel}</Button>
               {/each}
               {#if !isTemplateFirst && onimport}<Button tone="secondary" icon="cloud-upload" onclick={onimport}>{t('app.import.open')}</Button>{/if}
             </div>
@@ -1589,7 +1782,7 @@
       <!-- One region with hairlines (WB-4): the heads, the groups with their counts and adds, the
            rows ruled apart, and the foot that continues the list. -->
       <div class="columns" data-subtree={root ? '' : undefined} data-desk={isKeyFirst && !root ? '' : undefined} role={root ? undefined : 'region'} aria-label={root ? undefined : t('app.entries.region', { name: keyedCollection?.name ?? '' })} data-table={root ? undefined : ''}>
-      {#if (arrangement || root) && fields.length > 0}
+      {#if (arrangement || root) && (fields.length > 0 || cellFields.includes('parent'))}
         <div class="fields-head" bind:this={fieldsHead} data-simple={isSimple ? '' : undefined} data-columns={hasColumns ? '' : undefined} data-state={hasStateColumn ? '' : undefined} aria-hidden={onsort && hasColumns ? undefined : 'true'}>
           {#if isKeyFirst}<span class="col-head key-head">{columnName('key')}</span>{/if}
           {#if hasStateColumn}<span class="col-head state-head">{t('app.list.col_status')}</span>{/if}
@@ -1646,8 +1839,8 @@
             {#if renamingDone}
               <Inline gap="100">
                 <Input label={t('app.entries.done_name_label')} bind:value={draftDoneName} maxlength={60} />
-                <Button size="sm" onclick={saveDoneName}>{t('app.entries.save')}</Button>
-                <Button size="sm" tone="secondary" onclick={() => (renamingDone = false)}>{t('app.entries.cancel')}</Button>
+                <Button onclick={saveDoneName}>{t('app.entries.save')}</Button>
+                <Button tone="secondary" onclick={() => (renamingDone = false)}>{t('app.entries.cancel')}</Button>
               </Inline>
             {:else}
               <div class="section-row">
@@ -1675,13 +1868,30 @@
           {#each arranged.groups as group (group.key ?? '')}
             {@const fold = `group:${group.key ?? ''}`}
             {@const isHeaded = arrangement !== undefined && arrangement.grouping !== 'none'}
-            {#if isHeaded}
+            {#if isHeaded && arrangement && isParentGrouping(arrangement.grouping)}
+              {@render parentHead(group.key, group.rows.filter((row) => row.depth === 0), fold)}
+            {:else if isHeaded}
               {@render groupHead(groupName(group.key), group.rows.filter((row) => row.depth === 0).length, fold, groupBadge(group.key))}
             {/if}
             {#if !isHeaded || !isFolded(fold)}
               {#each group.rows as row (row.item.id)}
                 {@render entryRow(row)}
               {/each}
+              <!-- A group the server made draws its first rows; the rest come a page at a time, as a
+                   board's column's cards do. -->
+              {#if isHeaded && arrangement && isServerGrouping(arrangement.grouping) && items.collectionGroupHasMore(collectionId, group.key)}
+                {@const at = group.key ?? ''}
+                <div class="foot" data-group-more>
+                  <LoadMore
+                    label={t('app.list.group_more', { group: servedGroupName(group.key), shown: String(items.collectionGroups(collectionId).find((each) => (each.key ?? null) === group.key)?.data.length ?? 0) })}
+                    busyLabel={t('app.entries.loading_more')}
+                    hasMore
+                    isBusy={groupsLoading[at] ?? false}
+                    {...(groupFailed[at] ? { failedLabel: t('app.entries.load_more_failed') } : {})}
+                    onLoadMore={() => void loadMoreInGroup(group.key)}
+                  />
+                </div>
+              {/if}
               <!-- "+ Entry in <column>": capture, pointed at the group's column (C-4). Only where
                    capture can place an entry in the group; the other groupings keep the one add at
                    the foot rather than an add that would land elsewhere. -->
@@ -1714,6 +1924,19 @@
           {/each}
         {/if}
       </div>
+        <!-- A list grouped by a parent is read 200 groups at a time; the next ones are offered. -->
+        {#if !root && arranged && items.collectionHasMoreGroups(collectionId)}
+          <div class="foot">
+          <LoadMore
+            label={t('app.view.groups_more', { shown: String(items.collectionGroups(collectionId).length) })}
+            busyLabel={t('app.entries.loading_more')}
+            hasMore
+            isBusy={isLoadingGroups}
+            {...(groupsFailed ? { failedLabel: groupsFailed } : {})}
+            onLoadMore={() => void loadMoreGroups()}
+          />
+          </div>
+        {/if}
         <!-- The collection's list is read a page at a time: what is not on the first page is said
              and offered, never silently left out. -->
         {#if !root && listPage.hasMore}
@@ -1732,6 +1955,9 @@
         {/if}
 
       </div>
+      {#if isTree && rows.length > 0}
+        <p class="tree-note" role="status"><Icon name="tree" size="sm" /><span>{t('app.view.tree_matches', { count: String(treeMatches) })}</span></p>
+      {/if}
       {#if !root && !isReadOnly && viewport.isCompact}
         <p class="swipe-hint">{t('app.list.swipe_hint')}</p>
       {/if}
@@ -1749,7 +1975,7 @@
           <Inline gap="100">
             {#each addControls as control (control.label)}
               <!-- "+ <kind> in „<group>“" as every group's add says it (§8): the collection is the group. -->
-              <AddRow label={root ? control.label : footAddLabel} onclick={() => startAdding('root', control.type)} />
+              <AddRow label={root ? control.label : footAddLabel} onclick={() => startFootAdding(control.type)} />
             {/each}
           </Inline>
         {/if}
@@ -1758,6 +1984,91 @@
   {/if}
 </Stack>
 
+{#snippet parentHead(key: string | null, held: readonly Row[], fold: string)}
+  <!-- The parent is the group's head (UC-WRK-49 check 2): its type, title, state and progress, and
+       its title opens it; the entries without one and those whose parent is out of sight are
+       groups too, named by the level (UC-WRK-47 check 7). -->
+  {@const served = items.collectionGroups(collectionId).find((each) => (each.key ?? null) === key)}
+  {@const parent = served?.head?.available ? served.head : undefined}
+  {@const count = held.length}
+  <!-- The sums and dates of what is below (#s6 a, UC-WRK-49 check 7): the server's for a parent,
+       added up from the rows for the entries without one while they are all here, none for a
+       parent out of sight. -->
+  {@const asked = query?.rollup ?? []}
+  {@const figures = parent ? headFigures(parent.rollup as Figures, asked) : key === null && !served?.page?.has_more ? headFigures(groupFigures(held.map((row) => row.item as never), asked), asked) : undefined}
+  {@const truncated = parent?.rollup_truncated === true || (key === null && held.some((row) => (row.item as { rollup_truncated?: boolean }).rollup_truncated === true))}
+  {@const look = parent?.level ? lookOf?.(parent.level) : undefined}
+  {@const title = parent?.title ?? (key === 'UNAVAILABLE' ? t('app.view.not_available') : t('app.view.without_level', { level: groupLook?.name ?? '' }))}
+  <div class="parent-head" role="heading" aria-level="2" data-fold={fold}>
+    <GroupHead
+      {title}
+      variant={parent ? 'parent' : key === 'UNAVAILABLE' ? 'not-available' : 'none'}
+      icon={look?.icon}
+      colorToken={look?.colorToken}
+      href={parent?.id ? `/items/${parent.id}` : undefined}
+      onOpen={parent?.id && onnavigate ? () => onnavigate(`/items/${parent.id}`) : undefined}
+      done={parent?.progress?.done}
+      total={parent?.progress?.total}
+      progressLabel={parent?.progress ? t('app.view.progress', { done: String(parent.progress.done), total: String(parent.progress.total) }) : undefined}
+      isExpanded={!isFolded(fold)}
+      toggleLabel={t(isFolded(fold) ? 'app.list.unfold_group' : 'app.list.fold_group', { group: title })}
+      onToggle={() => toggleFold(fold)}
+    >
+      {#snippet status()}
+        {@const category = parent?.status ? workflow?.statuses.find((each) => each.key === parent.status)?.category : undefined}
+        <StateLozenge
+          shape="round"
+          label={parent?.status ? statusNameOf(parent.status) : t(parent?.is_completed ? 'app.view.done' : 'app.view.open')}
+          tone={parent?.status ? (groupTone(category) ?? 'neutral') : parent?.is_completed ? 'success' : 'info'}
+        />
+      {/snippet}
+      {#snippet summary()}
+        <!-- Where the list stands in columns each figure stands in its own (#s6 a): a sum under
+             its field's column, else under its rolled-up one; the span of the dates under Due.
+             A figure without a column stays at the head's end. -->
+        {@const columned = hasColumns && fieldsHead ? columnFields : []}
+        {@const sumColumn = (key: string) => columned.find((field) => field === `cf.${key}`) ?? columned.find((field) => field === `sum.${key}`)}
+        {@const spanColumn = columned.includes('due') ? 'due' : undefined}
+        <!-- A parent's own head counts nothing more, its progress says how far (#s6 a); a head
+             further up (#s6c) and a head without a parent say what they hold. -->
+        {#if !parent || arrangement?.grouping !== 'parent'}<span>{t(served?.page?.has_more ? 'app.view.group_count_shown' : 'app.view.group_count', { count: String(count), name: nounInPhrase((count === 1 ? shownLook?.name : shownLook?.plural) ?? '', messages.locale) })}</span>{/if}
+        {#if figures}
+          {#each figures.sums.filter((sum) => !sumColumn(sum.key)) as sum (sum.key)}{@render headSum(sum)}{/each}
+          {#if !spanColumn}{@render headSpan(figures)}{/if}
+          {#if truncated}<span class="rolled-cut">{t('app.view.rollup_truncated')}</span>{/if}
+        {/if}
+        {#if columned.length > 0}
+          <!-- The points add up from the rows shown (#s6 *34 points*); a group with more to load says so. -->
+          {@const points = columned.includes('estimate') ? estimateSum(held.map((row) => row.item)) : undefined}
+          <span class="cells">{#each columned as field (field)}{@const sum = figures?.sums.find((each) => sumColumn(each.key) === field)}<span class="cell" data-field={field}>{#if sum}{@render headSum(sum)}{:else if figures && field === spanColumn}{@render headSpan(figures)}{:else if field === 'estimate' && points}{@render estimateSumOf(points, served?.page?.has_more ?? false)}{/if}</span>{/each}</span>
+        {:else if fields.includes('estimate')}
+          <!-- Without columns (a phone) the sum stays at the head's end, as UC-WRK-49 check 7 asks. -->
+          {@const points = estimateSum(held.map((row) => row.item))}
+          {#if points}{@render estimateSumOf(points, served?.page?.has_more ?? false)}{/if}
+        {/if}
+      {/snippet}
+    </GroupHead>
+  </div>
+{/snippet}
+
+{#snippet estimateSumOf(points: { readonly unit: string; readonly value: number }, hasMore: boolean)}
+  <span class="estimate-sum">{t(hasMore ? 'app.list.estimate_sum_shown' : 'app.list.estimate_sum', { value: new Intl.NumberFormat(messages.locale).format(points.value), unit: t(points.unit === 'HOURS' ? 'app.sprints.unit_short_HOURS' : 'app.sprints.unit_POINTS') })}</span>
+{/snippet}
+
+{#snippet headSum(sum: HeadFigures['sums'][number])}
+  {@const marker = '\u0001'}
+  {@const [before = '', after = ''] = t('app.view.rollup_head_sum', { sum: marker, field: customNames?.[sum.key] ?? sum.key }).split(marker)}
+  <span>{before}<b class="figure">{figureText(sum.value, `sum.${sum.key}`)}</b>{after}</span>
+{/snippet}
+
+{#snippet headSpan(figures: HeadFigures)}
+  {#if figures.earliest && figures.latest}
+    <span>{t('app.view.rollup_span', { from: figureText(figures.earliest, 'earliest'), to: figureText(figures.latest, 'latest') })}</span>
+  {:else if figures.earliest ?? figures.latest}
+    <span>{figureText((figures.earliest ?? figures.latest) as string, 'earliest')}</span>
+  {/if}
+{/snippet}
+
 {#snippet groupHead(name: string, count: number, fold: string, badge?: 'success' | 'info' | 'neutral')}
   <!-- One group head for every grouping (L4): its name and how many, the same in every list; its
        twist folds the group (WB-4). -->
@@ -1765,7 +2076,16 @@
 {/snippet}
 
 {#snippet fieldValue(row: Row, field: ListField)}
-  {#if field === 'key'}
+  {#if field === 'parent'}
+    <!-- The row's parent as a card names it (#s6c, UC-WRK-49 check 4): Not available has no link. -->
+    {@const named = parentHeads ? parentOnLevel(cardParentOf(row.item, parentHeads.groups, parentHeads.isComplete), parentLevel) : undefined}
+    {#if named?.variant === 'parent'}
+      {@const look = named.level ? lookOf?.(named.level) : undefined}
+      <ParentChip title={named.title} icon={look?.icon ?? shapeIcon(named.type)} colorToken={look?.colorToken} href={`/items/${named.id}`} onOpen={onnavigate ? () => onnavigate(`/items/${named.id}`) : undefined} />
+    {:else if named}
+      <ParentChip variant={named.variant} title={t(named.variant === 'none' ? 'app.view.no_parent' : 'app.view.not_available')} />
+    {/if}
+  {:else if field === 'key'}
     <EntryKey collection={keyedCollection} number={row.item.number} />
   {:else if field === 'type'}
     <!-- The type as a column (S-03): every row's, the level's own included, so the
@@ -1773,7 +2093,7 @@
     {@const type = typeOf(entryTypes.all, row.item.type, row.item.entry_type)}
     {#if type}
       <!-- A mark and a word, as the queue names its kinds (§6.2): one look in every list. -->
-      <span class="type-word" data-entry-type={type.key}><Icon name={iconOf(type)} size="sm" />{typeName(type.key)}</span>
+      <span class="type-word" data-entry-type={type.key}><Icon name={iconOf(type)} size="sm" />{typeWord(type, row.item.level)}</span>
     {/if}
   {:else if field === 'requester'}
     <span class="who">{accounts.nameOf(row.item.created_by) ?? ''}</span>
@@ -1782,11 +2102,18 @@
     {#if priority}<PriorityMark level={priorityLevel(priority)} label={priority} />{/if}
   {:else if field === 'sla'}
     {#if withSla}{#key row.item.id}<SlaRemaining itemId={row.item.id} now={new Date(now)} />{/key}{/if}
+  {:else if rolledColumn(field)}
+    <!-- A figure of what lies below the row; where more than 10 000 lie below, it says so. -->
+    {@const figure = figureOf((row.item as { rollup?: Figures }).rollup, field)}
+    {#if figure !== null}<span class="rolled"><span class="custom">{figureText(figure, field)}</span>{#if (row.item as { rollup_truncated?: boolean }).rollup_truncated}<span class="rolled-cut">{t('app.view.rollup_truncated')}</span>{/if}</span>{/if}
   {:else if field.startsWith('cf.')}
     {@const value = row.item.custom_fields?.[field.slice(3)]}
     {#if value !== undefined && value !== null && value !== ''}<span class="custom">{String(value)}</span>{/if}
   {:else if field === 'amount' && row.item.amount}
     <span class="amount">{row.item.amount}</span>
+  {:else if field === 'estimate' && row.item.estimate}
+    {@const estimate = row.item.estimate}
+    <span class="estimate">{estimate.unit === 'SIZE' ? (estimate.size ?? '') : estimate.unit === 'HOURS' ? t('app.sprints.column_value', { value: new Intl.NumberFormat(messages.locale).format(estimate.value), unit: t('app.sprints.unit_short_HOURS') }) : new Intl.NumberFormat(messages.locale).format(estimate.value)}</span>
   {:else if field === 'column' && row.item.bucket_id}
     {@const column = buckets.of(collectionId).find((bucket) => bucket.id === row.item.bucket_id)}
     {#if column}<span class="column-chip">{column.name}</span>{/if}
@@ -1826,7 +2153,10 @@
     <div
       class="row"
       data-row={row.item.id}
+      data-depth={row.depth}
+      data-ancestor={row.item.matched === false ? '' : undefined}
       data-phone={isPhoneRow ? '' : undefined}
+      data-checklist={isChecklistRow ? '' : undefined}
       data-celebrating={moment && moment.tier !== 3 && slotRowId === row.item.id ? '' : undefined}
       data-archived={row.archival !== 'active' ? '' : undefined}
       data-dragging={drag.id === row.item.id ? '' : undefined}
@@ -1955,9 +2285,11 @@
         {@const type = typeOf(entryTypes.all, row.item.type, row.item.entry_type)}
         {@const priority = priorityOf(row.item, [])}
         {@const rest = cellFields.filter((field) => !['key', 'type', 'priority', 'sla', 'people', 'requester'].includes(field))}
+        {@const phoneChip = rowChipOf(row)}
         <span class="phone-person">{#if fields.includes('people')}<PeopleMarks assigneeId={row.item.assignee_id} memberIds={[]} />{/if}</span>
         <span class="phone-meta">
           <span class="phone-key">{#if type && (isKeyFirst || showsTypes || fields.includes('type'))}<span class="type-mark" data-entry-type={type.key} title={typeName(type.key)}><Icon name={iconOf(type)} size="sm" /></span>{/if}<EntryKey collection={keyedCollection} number={row.item.number} /></span>
+          {#if phoneChip}<StateChip bind:this={chips[row.item.id]} item={row.item} chip={phoneChip} disabledReason={frozenReason(row)} onfailure={(message) => (writeFailure = { message } as never)} />{/if}
           {#if priority}<PriorityMark level={priorityLevel(priority)} label={priority} />{/if}
           {#each rest as field (field)}<span class="meta-field" data-field={field}>{@render fieldValue(row, field)}</span>{/each}
         </span>
@@ -1968,14 +2300,24 @@
           <EntryMenu bind:this={menus[row.item.id]} title={row.item.title} items={menuItems(row)} onselect={(id) => chose(row, id)} />
         </span>
       {/snippet}
+      {#snippet checklistEnd()}
+        <!-- The tile says the level, so no type word; the menu by a long press, as a phone row's. -->
+        <span class="check-end">
+          {#if fields.includes('due')}<span class="cell" data-field="due">{@render fieldValue(row, 'due')}</span>{/if}
+          {#if fields.includes('people')}<span class="cell" data-field="people">{@render fieldValue(row, 'people')}</span>{/if}
+          {#if row.takesChildren && fields.includes('progress')}<span class="cell" data-field="progress">{@render fieldValue(row, 'progress')}</span>{/if}
+        </span>
+        <span class="phone-menu">
+          <EntryMenu bind:this={menus[row.item.id]} title={row.item.title} items={menuItems(row)} onselect={(id) => chose(row, id)} />
+        </span>
+      {/snippet}
       {#snippet markCell()}
         <EntryMark item={row.item} mark={markFor(row.item)} stateLabel={rowChipOf(row)?.label ?? ''} isPaused={rowChipOf(row)?.pausedReason !== undefined} onopenstate={() => chips[row.item.id]?.open() ?? false} disabledReason={frozenReason(row)} onfailure={(message) => (writeFailure = { message } as never)} />
       {/snippet}
-      <!-- A phone row's state as the approved design draws it: the mark and its chip on the title's
-           line, before the title - never the chip apart on the meta line. -->
+      <!-- A phone row's mark stands before the title and its chip on the meta line under it, beside
+           the key (UC-WRK-45 check 9): the title takes the row's width (#s6, #s9 at 390). -->
       {#snippet phoneState()}
-        {@const rowChip = rowChipOf(row)}
-        {#if rowChip}<span class="phone-state">{@render markCell()}<StateChip bind:this={chips[row.item.id]} item={row.item} chip={rowChip} disabledReason={frozenReason(row)} onfailure={(message) => (writeFailure = { message } as never)} /></span>{/if}
+        {#if rowChipOf(row)}<span class="phone-state">{@render markCell()}</span>{/if}
       {/snippet}
       {#snippet chipCell()}
         {@const rowChip = rowChipOf(row)}
@@ -1989,7 +2331,11 @@
         type={row.item.type}
         title={row.item.amount && !fields.includes('amount') ? t('app.entries.amount_title', { amount: row.item.amount, title: row.item.title }) : row.item.title}
         depth={row.depth}
+        outlineNumber={row.outlineNumber}
+        colorToken={tileOf(row.item)?.colorToken}
+        icon={tileOf(row.item)?.icon}
         hasTwist={!isSimple}
+        titleLang={row.item.content_language ?? contentLanguage}
         href={`/items/${row.item.id}`}
         onOpen={onopen ? () => onopen(row.item.id) : undefined}
         isCurrent={currentId === row.item.id}
@@ -1997,7 +2343,7 @@
         isCompleted={row.item.completion?.is_completed ?? false}
         expansion={!row.takesChildren
           ? 'leaf'
-          : expanded.includes(row.item.id)
+          : isRowOpen(row)
             ? 'expanded'
             : 'collapsed'}
         completeLabel={t(
@@ -2006,15 +2352,12 @@
         )}
         completeDisabledReason={frozenReason(row)}
         expandLabel={t(
-          expanded.includes(row.item.id) ? 'app.entries.collapse' : 'app.entries.expand',
+          isRowOpen(row) ? 'app.entries.collapse' : 'app.entries.expand',
           { title: row.item.title },
         )}
         onToggleComplete={() => toggleComplete(row.item)}
-        onToggleExpand={() =>
-          (expanded = expanded.includes(row.item.id)
-            ? expanded.filter((id) => id !== row.item.id)
-            : [...expanded, row.item.id])}
-        trailing={isPhoneRow ? phoneEnd : rowEnd}
+        onToggleExpand={() => toggleRow(row)}
+        trailing={isPhoneRow ? phoneEnd : isChecklistRow ? checklistEnd : rowEnd}
         state={isPhoneRow ? (rowChipOf(row) ? phoneState : undefined) : rowChipOf(row) || isKeyFirst ? chipCell : undefined}
         isOneLine={root !== undefined}
         isRuled={root === undefined}
@@ -2129,6 +2472,9 @@
   .level { container-type: inline-size; }
 
   .row { display: flex; align-items: center; gap: var(--sp-050); }
+  /* An ancestor answered only to complete the tree reads subtle beside the matches (#s6 b). */
+  .row[data-ancestor] :global(a) { color: var(--text-subtle); }
+  .tree-note { display: flex; box-sizing: border-box; inline-size: 100%; align-items: flex-start; gap: var(--sp-100); margin: var(--sp-100) 0 0; padding: var(--sp-100) var(--sp-150); border-radius: var(--r-md); font-size: var(--fs-075); color: var(--status-neutral-text); background: var(--status-neutral-surface); }
 
   /* A simple list's row ticks under a sideways swipe; scrolling stays the browser's. */
   .level[data-simple] .row { touch-action: pan-y; }
@@ -2177,6 +2523,12 @@
      browser claims the gesture for scrolling and the pointer events stop arriving after the first
      few. It is on the grip alone, so the page still scrolls everywhere else. */
   .pick { display: flex; align-items: center; }
+
+  /* A thumb's checkbox reaches a target's width past its box (Checkbox): the pick keeps that room
+     itself, so the reach never lies over the title beside it (SC 2.5.8). */
+  @media (pointer: coarse) {
+    .pick { min-inline-size: var(--layout-target); justify-content: center; }
+  }
 
   .bulk-note { margin: 0 0 0 var(--sp-300); color: var(--text-danger); font-size: var(--fs-075); }
 
@@ -2237,6 +2589,9 @@
      width each, so a field stands under its head in every row. */
   .cells { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-050) var(--sp-100); }
   .cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-050); min-width: 0; }
+  .rolled { display: inline-flex; flex-direction: column; min-inline-size: 0; }
+  .rolled-cut { color: var(--text-secondary); font-size: var(--fs-075); white-space: normal; }
+  .parent-head .figure { color: var(--text-primary); font-weight: var(--fw-semibold); }
   .cell:empty { display: none; }
   .type-mark { display: inline-flex; align-items: center; gap: var(--sp-050); color: var(--text-secondary); }
   .type-word { display: inline-flex; align-items: center; gap: var(--sp-050); color: var(--text-secondary); font-size: var(--fs-075); white-space: nowrap; }
@@ -2270,17 +2625,26 @@
     :is(.fields-head, .level[data-columns]) .cell[data-field='type'] { inline-size: calc(var(--sp-1000) * 2); }
     :is(.fields-head, .level[data-columns]) .cell[data-field='amount'] { inline-size: var(--sp-1000); }
     :is(.fields-head, .level[data-columns]) .cell[data-field='column'] { inline-size: calc(var(--sp-1000) * 1.5); }
+    :is(.fields-head, .level[data-columns]) .cell[data-field='estimate'] { inline-size: var(--sp-1000); }
     :is(.fields-head, .level[data-columns]) .cell[data-field='due'] { inline-size: calc(var(--sp-1000) * 2.5); }
     :is(.fields-head, .level[data-columns]) .cell[data-field='people'] { inline-size: var(--sp-1000); }
     :is(.fields-head, .level[data-columns]) .cell[data-field='labels'] { inline-size: calc(var(--sp-1000) * 2.25); }
     :is(.fields-head, .level[data-columns]) .cell[data-field='progress'] { inline-size: var(--sp-600); }
+    /* #s6c's parent column: room for a story's title in its chip, which loses its end beyond it. */
+    :is(.fields-head, .level[data-columns]) .cell[data-field='parent'] { inline-size: calc(var(--sp-1000) * 3); }
+    /* A custom field's column is one width in every row and in a group's head, whose sum stands
+       under it (#s6 a); a content-wide cell moved the columns before it. */
+    :is(.fields-head, .level[data-columns]) .cell[data-field^='cf.'] { inline-size: calc(var(--sp-1000) * 1.5); }
+    /* The figures of what lies below, with room for the line that a figure counts the first 10 000. */
+    :is(.fields-head, .level[data-columns]) .cell:is([data-field^='sum.'], [data-field='earliest'], [data-field='latest']) { inline-size: calc(var(--sp-1000) * 2); flex-wrap: wrap; }
     /* A subtree's narrower columns, so its head and columns fit the main column beside the rail
        (the `task` scene's parts: title, kind, due, who, progress with its bar). */
     .columns[data-subtree] { gap: 0; }
     .columns[data-subtree] .title-head { flex-basis: calc(var(--layout-list-title) * 0.625); }
     .columns[data-subtree] :is(.fields-head, .level[data-columns]) .cell[data-field='type'] { inline-size: calc(var(--sp-1000) + var(--sp-400)); }
     .columns[data-subtree] :is(.fields-head, .level[data-columns]) .cell[data-field='due'] { inline-size: calc(var(--sp-1000) + var(--sp-400)); }
-    .columns[data-subtree] :is(.fields-head, .level[data-columns]) .cell[data-field='people'] { inline-size: var(--sp-400); }
+    /* Room for its head's word and the sort mark beside it, not only for the avatars below. */
+    .columns[data-subtree] :is(.fields-head, .level[data-columns]) .cell[data-field='people'] { inline-size: var(--sp-800); }
     .columns[data-subtree] :is(.fields-head, .level[data-columns]) .cell[data-field='progress'] { inline-size: calc(var(--sp-1000) + var(--sp-100)); }
 
     /* The title's at the start, the fields' over their cells; the rows' own start and end padding,
@@ -2457,6 +2821,8 @@
   }
   .twist:hover { background: var(--bg-surface-hover); }
   .twist:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+  /* A parent's head stands where a group's name stands, edge to edge with the rows. */
+  .parent-head { display: block; }
   .group-add { padding-inline: var(--sp-100); border-block-end: var(--bw-hairline) solid var(--border-subtle); }
   .foot { padding: var(--sp-100); }
   .swipe-hint { margin: 0; color: var(--text-secondary); font-size: var(--fs-075); }
@@ -2501,6 +2867,13 @@
   .phone-key:empty { display: none; }
   .phone-sla { grid-column: 2 / 4; grid-row: 3; display: flex; min-inline-size: 0; }
   .phone-sla :global(.sla), .phone-sla :global(.deadline) { flex: 1; }
+  /* An entry's parts on a phone (#s7): every part on one line, its title losing its end. */
+  .row[data-checklist] { position: relative; }
+  .row[data-checklist] :global(.task-row > .row) { flex-wrap: nowrap; }
+  .row[data-checklist] :global(.task-row .twist:empty) { display: none; }
+  /* The press is a target tall on a phone; the title stands in its middle, beside the check. */
+  .row[data-checklist] :global(.task-row > .row > .content) { display: flex; align-items: center; }
+  .check-end { display: inline-flex; align-items: center; gap: var(--sp-100); color: var(--text-secondary); font-size: var(--fs-075); white-space: nowrap; }
   .phone-menu { position: absolute; inset-block-start: 0; inset-inline-end: 0; inline-size: var(--bw-hairline); block-size: var(--bw-hairline); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .meta-field { display: inline-flex; align-items: center; gap: var(--sp-050); }
   .meta-field:empty { display: none; }

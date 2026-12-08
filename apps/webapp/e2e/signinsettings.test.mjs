@@ -17,6 +17,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { ACCOUNT, MANIFEST, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { chosenValue, labelsOffered } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -140,7 +141,7 @@ test('chromium: every rule says where it comes from, and looser choices are not 
   // The installation requires a factor of administrators: "Nobody" is not a choice here. The
   // second factor is its own section.
   await toTab(page, 'Second factor');
-  const options = await page.getByLabel('Required of', { exact: true }).locator('option').allTextContents();
+  const options = await labelsOffered(page.getByLabel('Required of', { exact: true }));
   assert.ok(!options.includes('Nobody'), `a looser choice is offered: ${options.join(', ')}`);
   // UC-ID-12 check 1: the strictest choice says it covers sign-ins with a password - a provider is
   // trusted as a whole.
@@ -305,7 +306,7 @@ test('chromium: the rules save through the save bar, and Enter saves', async (t)
   await field.fill('20');
   await bar.getByText('1 change').waitFor();
   await bar.getByRole('button', { name: 'Discard' }).click();
-  assert.equal(await field.inputValue(), '30');
+  assert.equal(await chosenValue(field), '30');
   assert.equal(await bar.count(), 0);
 
   await field.fill('20');
@@ -349,7 +350,7 @@ test('chromium: each tab saves its own rows, and the legal links are their own p
   assert.deepEqual(patches, [{ sign_in_policy: { min_length: 14 } }], 'a tab sent another tab\'s row');
 
   await toTab(page, 'Sessions');
-  assert.equal(await page.getByLabel('End a session after, in days', { exact: true }).inputValue(), '20', 'the waiting row was lost');
+  assert.equal(await chosenValue(page.getByLabel('End a session after, in days', { exact: true })), '20', 'the waiting row was lost');
   await bar.getByText('1 change').waitFor();
 
   await page.goto(`${served.origin}/administration/legal`);
@@ -771,7 +772,7 @@ test('chromium: the sign-in rules read in German', async (t) => {
   }
   // UC-ID-12 check 1: the rule covers sign-ins with a password, in German too - in its own section.
   await sectionList(page).getByRole('link', { name: /^Zweiter Faktor/ }).click();
-  const options = await page.getByLabel('Verlangt von', { exact: true }).locator('option').allTextContents();
+  const options = await labelsOffered(page.getByLabel('Verlangt von', { exact: true }));
   assert.ok(options.includes('Allen, die sich mit einem Passwort anmelden'), options.join(', '));
 });
 
@@ -842,16 +843,16 @@ test('chromium: a link field holds the workspace\'s own, with the installation\'
   await page.getByLabel('Imprint', { exact: true }).waitFor();
 
   // Inherited: the workspace's own field is empty, and the installation's link is said under it.
-  assert.equal(await page.getByLabel('Imprint', { exact: true }).inputValue(), '');
+  assert.equal(await chosenValue(page.getByLabel('Imprint', { exact: true })), '');
   assert.match(await originOf(page, 'Imprint'), /installation.s applies: https:\/\/provider\.example\/imprint/);
   // Both set: the workspace's own in the field, the installation's beside it.
-  assert.equal(await page.getByLabel('Privacy', { exact: true }).inputValue(), 'https://acme.example/privacy');
+  assert.equal(await chosenValue(page.getByLabel('Privacy', { exact: true })), 'https://acme.example/privacy');
   assert.match(await originOf(page, 'Privacy'), /Set here\s+Installation: https:\/\/provider\.example\/privacy/);
   // Nobody set one: said, not left blank.
   assert.match(await originOf(page, 'Terms'), /shows none/);
   // Locked: the installation's link, the lock, and no way to change it.
   const statement = page.getByLabel('Accessibility', { exact: true });
-  assert.equal(await statement.inputValue(), 'https://provider.example/a11y');
+  assert.equal(await chosenValue(statement), 'https://provider.example/a11y');
   assert.equal(await statement.isDisabled(), true);
   assert.equal(await sourcesOf(page, 'Accessibility'), 'INSTANCE-locked');
 });
@@ -1031,7 +1032,7 @@ test('chromium: the help links are set on the legal page, apart from the footer\
   await section.getByRole('heading', { name: 'Where people get help' }).waitFor({ timeout: 15_000 });
   const support = section.getByLabel('Support contact', { exact: true });
   // The installation's is said beside the field, not filled into it.
-  assert.equal(await support.inputValue(), '');
+  assert.equal(await chosenValue(support), '');
   await support.fill('mailto:help@acme.example');
   const saved = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith('/tenant'));
   await page.getByRole('button', { name: 'Save', exact: true }).click();

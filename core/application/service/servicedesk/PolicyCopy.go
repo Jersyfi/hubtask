@@ -10,6 +10,7 @@ import (
 	workrepo "github.com/Jersyfi/hubtask/core/application/repository/work"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/servicedesk"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -78,7 +79,8 @@ func (h CopySlaPolicyHere) Execute(ctx context.Context, actor appshared.ActorCon
 // Descriptor is the catalogue entry.
 func (h CopySlaPolicyHere) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: CopySLAPolicyHereName,
+		Name:   CopySLAPolicyHereName,
+		Option: module.Promises,
 		Summary: "Makes a hub's own copy of an SLA policy shared with it - the workspace's or the hub's " +
 			"own - under a new key, with everything of the source, naming the key it came from. The " +
 			"copy measures only the hub's entries and is tried there before the workspace's; the " +

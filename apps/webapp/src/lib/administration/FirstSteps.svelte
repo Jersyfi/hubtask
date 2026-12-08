@@ -3,7 +3,7 @@
 <script lang="ts">
   // The overview's first steps (user-experience.md §8.5): each step a sentence, a tick or the one
   // press to its screen, and *n of m done*. What is shown is `firstSteps`' decision.
-  import { Button, Icon, ProgressBar } from '@hubtask/design-system/components';
+  import { Button, DoneMark, ProgressBar } from '@hubtask/design-system/components';
 
   import { t } from '../i18n/i18n.svelte.ts';
   import type { FirstSteps } from './firststeps.ts';
@@ -26,7 +26,7 @@
   <ul class="steps">
     {#each steps.steps as step (step.id)}
       <li data-step={step.id} data-done={step.isDone ? '' : undefined}>
-        <span class="tick" aria-hidden="true">{#if step.isDone}<Icon name="check" size="sm" />{/if}</span>
+        <DoneMark isDone={step.isDone} />
         <span class="text">{t(`app.first_steps.${step.label}`)}</span>
         {#if step.isDone}
           <span class="quiet">{t('app.first_steps.done')}</span>
@@ -59,21 +59,6 @@
     align-items: center;
     padding: var(--sp-100) 0;
     border-bottom: var(--bw-hairline) solid var(--border-subtle);
-  }
-
-  .tick {
-    display: inline-grid;
-    place-items: center;
-    inline-size: var(--sp-300);
-    block-size: var(--sp-300);
-    border-radius: var(--r-full);
-    border: var(--bw-thick) solid var(--border-default);
-  }
-
-  li[data-done] .tick {
-    background: var(--status-success-surface);
-    border-color: var(--status-success-border);
-    color: var(--status-success-text);
   }
 
   li[data-done] .text { color: var(--text-secondary); }

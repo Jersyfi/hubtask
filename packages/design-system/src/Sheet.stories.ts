@@ -32,6 +32,13 @@ export const menu: Story = {
   args: { mode: 'menu' },
 };
 
+export const choices: Story = {
+  name: 'A menu’s choices on a phone',
+  about:
+    'The order menu as a sheet: the orders are radio items heard as checked, their tick at the end, and stand in a group of their own beside the act below them - as in the anchored menu.',
+  args: { mode: 'choices' },
+};
+
 export const filters: Story = {
   name: 'The filters of a list',
   about: 'What *Filters (n)* opens on a phone: the pickers over the results, *Clear* and the act that shows the count at its foot.',

@@ -10,7 +10,7 @@
   // is shown as an expression, with the offer to replace it by a sentence - never silently
   // rewritten, because it may say something the sentences cannot.
 
-  import { Button, Checkbox, Stack, Textarea } from '@hubtask/design-system/components';
+  import { Button, Checkbox, Select, Stack, Textarea } from '@hubtask/design-system/components';
 
   import SentenceRow from './SentenceRow.svelte';
   import { compileNode, defaultSentence, isGroup, newGroup, readNode, type GroupMode, type Node } from './model.ts';
@@ -74,9 +74,9 @@
         <!-- The mode is what holds several things together, so it appears when there are several:
              *all of* over one sentence says nothing and reads as a setting nobody made. -->
         {#if at.length > 0 || current.items.length > 1}
-          <select class="mode" aria-label={t('app.flow.composer_mode')} value={current.mode} onchange={(event: Event) => emit(patch(root, at, { ...current, mode: (event.currentTarget as HTMLSelectElement).value as GroupMode }) ?? current)}>
-            {#each MODES as mode (mode)}<option value={mode}>{t(`app.flow.composer_mode_${mode}`)}</option>{/each}
-          </select>
+          <div class="mode">
+            <Select label={t('app.flow.composer_mode')} isLabelHidden size="sm" options={MODES.map((mode) => ({ value: mode, label: t(`app.flow.composer_mode_${mode}`) }))} value={current.mode} onchange={(event) => emit(patch(root, at, { ...current, mode: event.currentTarget.value as GroupMode }) ?? current)} />
+          </div>
         {/if}
         {#if at.length > 0}
           <button class="tool" type="button" aria-label={t('app.flow.composer_remove_group')} onclick={() => emit(patch(root, at, undefined) ?? defaultSentence())}>{t('app.flow.composer_remove')}</button>
@@ -141,9 +141,9 @@
 
   .ghead { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-100); }
 
-  /* The mode reads as the group's heading - "all of these hold" - so it is a plain select in the
-     heading's own type rather than a labelled field. */
-  .mode { padding: var(--sp-025) var(--sp-050); border: var(--bw-hairline) solid var(--border-default); border-radius: var(--r-sm); background: var(--bg-surface); color: var(--text-primary); font-size: var(--fs-075); font-weight: var(--fw-medium); }
+  /* The mode reads as the group's heading - "all of these hold" - so its select stands with a hidden
+     label, as wide as its longest mode. */
+  .mode { flex: none; }
 
   .rows { display: flex; flex-direction: column; gap: var(--sp-100); }
 

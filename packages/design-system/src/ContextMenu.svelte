@@ -15,7 +15,7 @@
   import { holdBlockSize, pointWithin, rectAnchor } from './anchor.ts';
   import { focusReturn, rovingIndex, typeAheadIndex } from './focus.ts';
   import { closeName, isCompactWidth } from './media.ts';
-  import { menuRuns, openOverlay, type MenuItem } from './overlay.ts';
+  import { MENU_ROWS, menuItemRole, menuRuns, openOverlay, type MenuItem } from './overlay.ts';
 
   interface Props {
     /** What the menu is called: whose acts these are. */
@@ -86,7 +86,7 @@
 
   $effect(() => {
     if (!isOpen || isSheet || !list) return;
-    list.querySelectorAll<HTMLElement>('[role^="menuitem"]')[active]?.focus(isPointed ? { focusVisible: false } : undefined);
+    list.querySelectorAll<HTMLElement>(MENU_ROWS)[active]?.focus(isPointed ? { focusVisible: false } : undefined);
   });
 
   $effect(() => {
@@ -129,8 +129,8 @@
         <button
           type="button"
           class="item"
-          role={item.isChecked === undefined ? 'menuitem' : 'menuitemradio'}
-          aria-checked={item.isChecked}
+          role={menuItemRole(item)}
+          aria-checked={item.kind ? item.checked === true : undefined}
           data-destructive={item.isDestructive ? 'true' : undefined}
           tabindex={index === active ? 0 : -1}
           aria-disabled={item.disabledReason !== undefined ? 'true' : undefined}
@@ -142,7 +142,7 @@
           <span class="label">{item.label}</span>
           {#if item.shortcut}
             <span class="shortcut" aria-hidden="true">{#each item.shortcut.drawn as key (key)}<Kbd size="sm">{key}</Kbd>{/each}</span>
-          {:else if item.isChecked}
+          {:else if item.kind === 'radio' && item.checked}
             <span class="tick" aria-hidden="true"><Icon name="check" size="sm" /></span>
           {/if}
           {#if item.description}<span id={`${id}-${item.id}-description`} class="description">{item.description}</span>{/if}
@@ -158,6 +158,10 @@
             <p class="head" id={headId} aria-hidden="true">{run.heading}</p>
             {#each run.items as each (each.item.id)}{@render row(each.item, each.index)}{/each}
           </div>
+        {:else if run.isGroup}
+          <div class="run" role="group">
+            {#each run.items as each (each.item.id)}{@render row(each.item, each.index)}{/each}
+          </div>
         {:else}
           {#each run.items as each (each.item.id)}{@render row(each.item, each.index)}{/each}
         {/if}
@@ -168,7 +172,7 @@
 
 <style>
   /* A named run stands in the list as its items do: the group is for a screen reader alone. */
-  .group { display: contents; }
+  .group, .run { display: contents; }
   /* The viewport as the point's frame: fixed, so a point in viewport pixels is a point in it. */
   .host { position: fixed; inset: 0; pointer-events: none; }
 
@@ -226,7 +230,7 @@
     font-size: var(--fs-065);
     font-weight: var(--fw-semibold);
     /* design-system-lint-ignore: tracking in em follows the type step it spaces */
-    letter-spacing: 0.08em;
+    letter-spacing: var(--ls-caps);
     text-transform: uppercase;
   }
   .separator { margin: var(--sp-050) 0; border: none; border-block-start: var(--bw-hairline) solid var(--border-subtle); }

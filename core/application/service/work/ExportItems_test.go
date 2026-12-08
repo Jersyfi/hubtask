@@ -5,6 +5,7 @@ package work
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
@@ -12,6 +13,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/port/clock"
 )
 
@@ -129,5 +131,73 @@ func TestAQueryExportTheCallerMayNotReadIsRefused(t *testing.T) {
 	if _, err := newItemsExport(h).Descriptor().Handler.Invoke(t.Context(), itemsReader(),
 		usecase.Input{}); shared.AsError(err) == nil {
 		t.Errorf("an export without a scope answered %v", err)
+	}
+}
+
+// UC-WRK-47 check 7: each exported row carries the name of the level it stands on, from the
+// workspace's levels in the reader's language - an own level's name, a system level's word where
+// nobody named it - read once for the export.
+func TestAnExportsRowsNameTheirLevel(t *testing.T) {
+	h := newExportHarness(t)
+	rows := exportedItems(3)
+	rows[0].Level = "epic"
+	rows[2].Type = domain.ItemWorkPackage
+	h.items.result = repository.ItemQueryResult{Items: rows}
+	levels := &listedLevels{rows: append(domain.SystemLevels(),
+		domain.LevelDefinition{Key: "epic", Shape: domain.ItemTask, Rank: "Z0", Name: "Epic",
+			Translations: map[string]domain.LevelText{"de": {Name: "Vorhaben"}}})}
+	export := newItemsExport(h)
+	export.Query.Levels, export.Renderer = levels, echoRenderer{}
+	reader := itemsReader()
+	reader.Locale = "de"
+
+	out, err := export.Descriptor().Handler.Invoke(t.Context(), reader, collectionQuery())
+	if err != nil {
+		t.Fatalf("exporting failed: %v", err)
+	}
+	var names []any
+	for _, row := range out["rows"].([]usecase.Output) {
+		names = append(names, row["level_name"])
+	}
+	want := []any{"Vorhaben", "de:level.system.task", "de:level.system.work_package"}
+	if !slices.Equal(names, want) {
+		t.Errorf("level names %v, want %v", names, want)
+	}
+	if levels.lists != 1 {
+		t.Errorf("the levels were read %d times, want once", levels.lists)
+	}
+}
+
+// Concept §5 and UC-WRK-47 check 5: a row's level is named as its place names the rung - Scrum's
+// *Story* for the system level task - and by the workspace's name only where the place gives none.
+func TestAnExportsRowsNameTheLevelAsTheirPlaceDoes(t *testing.T) {
+	h := newExportHarness(t)
+	rows := exportedItems(2)
+	rows[1].Type = domain.ItemWorkPackage
+	h.items.result = repository.ItemQueryResult{Items: rows}
+	h.containers.stored[hubID] = domain.Container{ID: hubID, TenantID: tenantID, Type: domain.ContainerHub, Name: "Team", OrderKey: "a0", Version: 1}
+	h.containers.stored[collectionID] = domain.Container{
+		ID: collectionID, TenantID: tenantID, Type: domain.ContainerCollection, ParentID: hubID, Name: "Backlog", OrderKey: "a0", Version: 1,
+		Structure: domain.StructureLayer{Values: domain.StructureValues{Levels: []domain.Level{
+			{Type: domain.ItemTask, Key: "task", Name: "Story", PluralName: "Stories", Children: []string{"work_package"}, Standalone: true},
+			{Type: domain.ItemWorkPackage, Key: "work_package"},
+		}}},
+	}
+	export := newItemsExport(h)
+	export.Query.Levels, export.Renderer = &listedLevels{rows: domain.SystemLevels()}, echoRenderer{}
+	export.Structure = StructureResolver{Containers: h.containers, Structures: newStructureStore(h.containers), Profiles: &profiles{rows: seededProfiles()}}
+
+	reader := itemsReader()
+	reader.Locale = "en"
+	out, err := export.Descriptor().Handler.Invoke(t.Context(), reader, collectionQuery())
+	if err != nil {
+		t.Fatalf("exporting failed: %v", err)
+	}
+	var names []any
+	for _, row := range out["rows"].([]usecase.Output) {
+		names = append(names, row["level_name"])
+	}
+	if want := []any{"Story", "en:level.system.work_package"}; !slices.Equal(names, want) {
+		t.Errorf("level names %v, want %v", names, want)
 	}
 }

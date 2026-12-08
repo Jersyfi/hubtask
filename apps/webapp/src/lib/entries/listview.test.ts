@@ -8,10 +8,14 @@ import {
   defaultArrangement,
   dueBandOf,
   groupRows,
+  isParentGrouping,
+  isServerGrouping,
   offeredFields,
+  offeredGrouping,
   offeredGroupings,
   openingArrangement,
   rememberArrangement,
+  rollupsAsked,
   toggleField,
   type ListOffer,
 } from './listview.ts';
@@ -32,8 +36,31 @@ test('a template brings its arrangement: a list its amount by category, done at 
 test('only what the collection carries is offered, as a field and as a grouping', () => {
   assert.deepEqual(offeredFields(shopping), ['amount', 'labels']);
   assert.deepEqual(offeredGroupings(shopping), ['none', 'category']);
-  assert.deepEqual(offeredFields(project), ['key', 'column', 'due', 'people', 'labels', 'progress']);
+  assert.deepEqual(offeredFields(project), ['key', 'column', 'due', 'people', 'labels', 'progress', 'earliest', 'latest']);
   assert.deepEqual(offeredGroupings(project), ['none', 'category', 'column', 'assignee', 'due']);
+});
+
+// #s6: Story · Status · Points · Due - the estimate where the place uses Estimates, and only there.
+test('the estimate is a column before the due date where the place uses estimates, and nowhere else', () => {
+  assert.deepEqual(offeredFields({ ...project, offersEstimate: true }).slice(0, 4), ['key', 'column', 'estimate', 'due']);
+  assert.equal(offeredFields(project).includes('estimate'), false);
+});
+
+test('a view of one level groups by its parent and by each level further up; the tree and the top level by neither', () => {
+  assert.deepEqual(offeredGroupings({ ...project, levelsAbove: ['story', 'epic'] }).slice(-2), ['parent', 'ancestor.epic'], 'a sub-task: its story, then the epic above');
+  assert.deepEqual(offeredGroupings({ ...project, levelsAbove: ['epic'] }).slice(-1), ['parent']);
+  assert.deepEqual(offeredGroupings({ ...project, levelsAbove: [] }), offeredGroupings(project), 'the top level has no parent to group by');
+  const store = memory();
+  rememberArrangement(store, 'anna', 'app', { fields: [], grouping: 'ancestor.epic', done: 'inline' });
+  assert.equal(openingArrangement({ store, accountId: 'anna', collectionId: 'app', offer: { ...project, levelsAbove: ['story', 'epic'] } }).grouping, 'ancestor.epic');
+  assert.equal(openingArrangement({ store, accountId: 'anna', collectionId: 'app', offer: { ...project, levelsAbove: ['epic'] } }).grouping, 'parent', 'the epic is the stories\' parent, so by parent');
+  assert.equal(openingArrangement({ store, accountId: 'anna', collectionId: 'app', offer: { ...project, levelsAbove: ['feature', 'capability'] } }).grouping, 'none', 'a level not above the shown one is not a grouping');
+  assert.equal(offeredGrouping({ ...project, levelsAbove: ['epic'] }, 'ancestor.epic'), 'parent', 'a view by the parent level groups by parent (#s6)');
+  assert.equal(offeredGrouping({ ...project, levelsAbove: ['story', 'epic'] }, 'ancestor.epic'), 'ancestor.epic');
+  assert.equal(offeredGrouping({ ...project, levelsAbove: [] }, 'ancestor.epic'), undefined);
+  assert.equal(offeredGrouping(project, 42), undefined);
+  assert.equal(isParentGrouping('ancestor.epic'), true);
+  assert.equal(isParentGrouping('assignee'), false);
 });
 
 test('the device keeps an arrangement, and a kept value the collection no longer offers falls back', () => {
@@ -83,7 +110,7 @@ test('a date falls in its band on the reader\'s day', () => {
 
 test('the entry type is a column and a grouping only where the workspace shows types (UC-FLW-01 check 6)', () => {
   const typed: ListOffer = { ...project, showsTypes: true };
-  assert.deepEqual(offeredFields(typed), ['key', 'type', 'column', 'due', 'people', 'labels', 'progress']);
+  assert.deepEqual(offeredFields(typed), ['key', 'type', 'column', 'due', 'people', 'labels', 'progress', 'earliest', 'latest']);
   assert.deepEqual(offeredGroupings(typed), ['none', 'type', 'category', 'column', 'assignee', 'due']);
   assert.equal(offeredFields(project).includes('type'), false);
   assert.equal(offeredGroupings(project).includes('type'), false);
@@ -125,4 +152,37 @@ test('a desk collection under a workflow opens grouped by status; status is offe
   assert.equal(defaultArrangement({ ...desk, runsWorkflow: false }).grouping, 'none');
   assert.ok(offeredGroupings({ ...desk, isDesk: false }).includes('status'));
   assert.ok(!offeredGroupings({ ...desk, runsWorkflow: false }).includes('status'));
+});
+
+test('a levelled list offers the sum of each number field and the earliest and latest due of what is below (UC-WRK-49 check 7)', () => {
+  const scrum: ListOffer = { ...project, customKeys: ['points', 'note'], rollupKeys: ['points'] };
+  const offered = offeredFields(scrum);
+  assert.deepEqual(offered.slice(-3), ['sum.points', 'earliest', 'latest'], 'after the fields, the rolled-up columns');
+  assert.ok(!offered.includes('sum.note'), 'a field that holds no number is not added up');
+  assert.ok(!offeredFields({ ...shopping, rollupKeys: ['points'] }).some((field) => field.startsWith('sum.') || field === 'earliest'), 'a list of one level has nothing below');
+  assert.deepEqual(toggleField(['due', 'latest'], 'sum.points'), ['due', 'sum.points', 'latest'], 'the rolled-up columns keep their order too');
+});
+
+test('the read asks the rolled-up columns, and grouped by the parent the heads\' sums and dates too, at most four', () => {
+  const keys = ['points', 'cost'];
+  assert.deepEqual(rollupsAsked(['sum.points', 'latest'], 'none', keys), [
+    { function: 'SUM', field: 'custom_fields.points' },
+    { function: 'MAX', field: 'due_at' },
+  ]);
+  assert.deepEqual(rollupsAsked(['due', 'cf.points', 'cf.note'], 'none', keys), [], 'a list\'s own fields ask nothing');
+  assert.deepEqual(rollupsAsked(['due', 'cf.points', 'cf.note'], 'parent', keys), [
+    { function: 'MIN', field: 'due_at' },
+    { function: 'MAX', field: 'due_at' },
+    { function: 'SUM', field: 'custom_fields.points' },
+  ], 'grouped by the parent, the head sums the number shown and spans the dates (#s6 a)');
+  assert.equal(rollupsAsked(['cf.points', 'cf.cost', 'sum.points', 'earliest', 'latest'], 'ancestor.epic', keys).length, 4, 'the server takes four');
+});
+
+test('a list groups by goals where Goals is on, and the server makes those groups (UC-WRK-49 check 8)', () => {
+  assert.ok(!offeredGroupings(project).includes('goals'));
+  assert.deepEqual(offeredGroupings({ ...project, offersGoals: true }).slice(-1), ['goals']);
+  assert.equal(isServerGrouping('goals'), true);
+  assert.equal(isServerGrouping('parent'), true);
+  assert.equal(isServerGrouping('category'), false);
+  assert.equal(isParentGrouping('goals'), false, 'a goal heads no group as a parent does');
 });

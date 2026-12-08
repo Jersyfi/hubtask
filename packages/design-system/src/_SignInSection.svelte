@@ -9,7 +9,7 @@
   import SourceChip from './SourceChip.svelte';
   import Switch from './Switch.svelte';
 
-  const { isLocked = false }: { isLocked?: boolean } = $props();
+  const { isLocked = false, isTitleHidden = false }: { isLocked?: boolean; isTitleHidden?: boolean } = $props();
 
   let length = $state('14');
   let breaches = $state(true);
@@ -18,6 +18,7 @@
 
 <SettingsSection
   title="Passwords"
+  {isTitleHidden}
   status="2 set here"
   description="What a new password must be. Existing passwords stay valid until they are changed."
   viewAsFile={{ label: 'View as file', onclick: () => {} }}

@@ -273,12 +273,12 @@
   function foldedItems(folded: readonly string[]): MenuItem[] {
     void version;
     const rows: Record<string, () => MenuItem[]> = {
-      bold: () => [{ id: 'bold', label: t('app.whiteboards.text_bold'), icon: 'bold', isChecked: active('bold') }],
-      italic: () => [{ id: 'italic', label: t('app.whiteboards.text_italic'), icon: 'italic', isChecked: active('italic') }],
-      strike: () => [{ id: 'strike', label: t('app.whiteboards.text_strike'), icon: 'strikethrough', isChecked: active('strike') }],
-      list: () => [{ id: 'list', label: t('app.whiteboards.text_list'), icon: 'list', isChecked: active('bulletList') }],
-      numbers: () => [{ id: 'numbers', label: t('app.whiteboards.text_numbers'), icon: 'list-ordered', isChecked: active('orderedList') }],
-      align: () => TEXT_ALIGNS.map((each) => ({ id: each, label: t(`app.whiteboards.text_align_${each.toLowerCase()}`), icon: ALIGN_GLYPHS[each], isChecked: each === align })),
+      bold: () => [{ id: 'bold', label: t('app.whiteboards.text_bold'), icon: 'bold', kind: 'radio' as const, checked: active('bold') }],
+      italic: () => [{ id: 'italic', label: t('app.whiteboards.text_italic'), icon: 'italic', kind: 'radio' as const, checked: active('italic') }],
+      strike: () => [{ id: 'strike', label: t('app.whiteboards.text_strike'), icon: 'strikethrough', kind: 'radio' as const, checked: active('strike') }],
+      list: () => [{ id: 'list', label: t('app.whiteboards.text_list'), icon: 'list', kind: 'radio' as const, checked: active('bulletList') }],
+      numbers: () => [{ id: 'numbers', label: t('app.whiteboards.text_numbers'), icon: 'list-ordered', kind: 'radio' as const, checked: active('orderedList') }],
+      align: () => TEXT_ALIGNS.map((each) => ({ id: each, label: t(`app.whiteboards.text_align_${each.toLowerCase()}`), icon: ALIGN_GLYPHS[each], kind: 'radio' as const, checked: each === align })),
       link: () => [{ id: 'link', label: t('app.whiteboards.text_link'), icon: 'link' }],
       emoji: () => [{ id: 'emoji', label: t('app.whiteboards.text_emoji'), icon: 'smile' }],
     };
@@ -323,7 +323,7 @@
     <span data-toolbar-item="numbers"><Tooltip text={t('app.whiteboards.text_numbers')} keys={keys('field.numbers')?.drawn}><IconButton size="sm" icon="list-ordered" tone="subtle" aria-pressed={active('orderedList')} aria-keyshortcuts={keys('field.numbers')?.aria} label={t('app.whiteboards.text_numbers')} onclick={() => run((e) => e.chain().focus().toggleOrderedList().run())} /></Tooltip></span>
     <!-- A label's words stand centred on its pill, as every label's (§6.4): it has no alignment. -->
     <span data-toolbar-item="align">
-      <Menu label={t('app.whiteboards.text_align')} items={TEXT_ALIGNS.map((each) => ({ id: each, label: t(`app.whiteboards.text_align_${each.toLowerCase()}`), icon: ALIGN_GLYPHS[each], isChecked: each === align }))} onselect={(next: string) => { if (editing) store.alignWords([editing.id], next as TextAlign); editor?.commands.focus(); }} placement={{ side: 'block-start', align: 'center' }}>
+      <Menu label={t('app.whiteboards.text_align')} items={TEXT_ALIGNS.map((each) => ({ id: each, label: t(`app.whiteboards.text_align_${each.toLowerCase()}`), icon: ALIGN_GLYPHS[each], kind: 'radio' as const, checked: each === align }))} onselect={(next: string) => { if (editing) store.alignWords([editing.id], next as TextAlign); editor?.commands.focus(); }} placement={{ side: 'block-start', align: 'center' }}>
         {#snippet trigger(props)}<IconButton size="sm" icon={ALIGN_GLYPHS[align]} label={`${t('app.whiteboards.text_align')}: ${t(`app.whiteboards.text_align_${align.toLowerCase()}`)}`} {...props} />{/snippet}
       </Menu>
     </span>

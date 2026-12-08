@@ -68,6 +68,10 @@ type SearchItems struct {
 	Groups   GroupPeople
 	Time     TimeReach
 	Critical CriticalPath
+	// Levels answers `level`; unwired, it is refused.
+	Levels repository.Levels
+	// Weeks answers the calendar `due_bucket`'s week ends by; unwired, Monday to Friday.
+	Weeks WeekCalendars
 }
 
 // QueryMeaning turns what somebody typed into a vector, or says it cannot.
@@ -169,6 +173,20 @@ func (h SearchItems) Execute(
 		if request.Filter, err = asker.askedKeys(ctx, actor, request.Filter, reach.anchor, reach.container); err != nil {
 			return repository.ItemHitPage{}, err
 		}
+	}
+	if view.NeedsOf(request.Filter).Levels {
+		answered, err := answerLevels(ctx, actor, h.UnitOfWork, h.Levels, view.Spec{Filter: request.Filter}, "")
+		if err != nil {
+			return repository.ItemHitPage{}, err
+		}
+		request.Filter = answered.Filter
+	}
+	if view.NeedsOf(request.Filter).Due {
+		answered, err := answerDue(ctx, actor, h.UnitOfWork, h.Clock, h.Weeks, view.Spec{Filter: request.Filter}, "")
+		if err != nil {
+			return repository.ItemHitPage{}, err
+		}
+		request.Filter = answered.Filter
 	}
 
 	// The query is embedded before the transaction opens, for the reason every provider call in
@@ -414,7 +432,7 @@ func (h SearchItems) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
 		Name:       SearchItemsName,
 		Permission: service.PermissionRead,
-		Summary: "Searches the text of tasks, work packages and activities - their titles and " +
+		Summary: "Searches the text of entries on any level - their titles and " +
 			"their notes, their comments, their text fields and the names of the files attached " +
 			"to them - and answers them in the order they match, best first. The words are " +
 			"read in a language: an entry is indexed under the language it was written in, and " +

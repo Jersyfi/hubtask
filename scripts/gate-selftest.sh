@@ -76,6 +76,41 @@ expect_gate_failure() {
 	cleanup
 }
 
+# architecture_red <name> <check> [<evidence>...]
+# Runs only <check> of gate-architecture - a test name, or `actionlint` - and requires each
+# <evidence> in its output, and for a test its own `--- FAIL` line: a probe is red through the
+# rule it names, not through another rule it also breaks, such as a Go probe's missing licence
+# header.
+architecture_red() {
+	local name="$1" check="$2" out rc=0 evidence missing=""
+	shift 2
+	if [ "$check" != actionlint ]; then set -- "--- FAIL: $check (" "$@"; fi
+	out="$(make --no-print-directory gate-architecture ARCH_RUN="$check" 2>&1)" || rc=$?
+	for evidence in "$@"; do
+		if ! grep -qF -- "$evidence" <<<"$out"; then missing="$evidence"; fi
+	done
+	if [ "$rc" -eq 0 ]; then
+		printf '  FAILED  %-44s %s stayed green\n' "$name" "$check"
+		FAILURES=$((FAILURES + 1))
+	elif [ -n "$missing" ]; then
+		printf '  FAILED  %-44s red, but without %s\n' "$name" "$missing"
+		printf '%s\n' "$out" | sed 's/^/            /'
+		FAILURES=$((FAILURES + 1))
+	else
+		printf '  ok      %-44s caught by %s\n' "$name" "$check"
+	fi
+}
+
+# expect_architecture_failure <name> <check> <package-dir> <content>
+expect_architecture_failure() {
+	local name="$1" check="$2" dir="$3" content="$4"
+	CHECKS=$((CHECKS + 1))
+
+	write "$dir" "selftest.go" "$content"
+	architecture_red "$name" "$check" "$dir/$SCRATCH"
+	cleanup
+}
+
 # expect_coverage_failure <name> <package-dir> <content>
 # The coverage threshold, asked of the target that decides it. The message is read rather than
 # only the exit status: `coverage-check` can also fail because the package does not compile, and
@@ -304,29 +339,34 @@ func inner() error {
 
 header "Architecture rules (make gate-architecture)"
 
-expect_gate_failure "bare goroutine" gate-architecture core/domain \
+expect_architecture_failure "bare goroutine" TestNoBareGoroutines \
+	core/domain \
 'package selftest
 
 func Selftest() { go func() {}() }'
 
-expect_gate_failure "time.Now in the domain" gate-architecture core/domain \
+expect_architecture_failure "time.Now in the domain" TestNoDirectTimeSource \
+	core/domain \
 'package selftest
 
 import "time"
 
 func Selftest() time.Time { return time.Now() }'
 
-expect_gate_failure "third-party library in the core" gate-architecture core/port \
+expect_architecture_failure "third-party library in the core" TestCoreStaysClean \
+	core/port \
 'package selftest
 
 import _ "github.com/pressly/goose/v3"'
 
-expect_gate_failure "technology import in the core" gate-architecture core/domain \
+expect_architecture_failure "technology import in the core" TestCoreStaysTechnologyFree \
+	core/domain \
 'package selftest
 
 import _ "database/sql"'
 
-expect_gate_failure "repository method taking a tenant" gate-architecture core/application/repository \
+expect_architecture_failure "repository method taking a tenant" TestNoRepositoryMethodTakesATenant \
+	core/application/repository \
 'package selftest
 
 import "context"
@@ -335,43 +375,50 @@ type Selftest interface {
 	Read(ctx context.Context, tenantID string) error
 }'
 
-expect_gate_failure "adapter calls a use case" gate-architecture infrastructure \
+expect_architecture_failure "adapter calls a use case" TestAdaptersDoNotCallUseCases \
+	infrastructure \
 'package selftest
 
 import _ "github.com/Jersyfi/hubtask/core/application/service"'
 
-expect_gate_failure "database driver outside the adapter" gate-architecture core/application \
+expect_architecture_failure "database driver outside the adapter" TestDriverStaysInThePostgresAdapter \
+	core/application \
 'package selftest
 
 import _ "github.com/jackc/pgx/v5"'
 
-expect_gate_failure "domain imports the application layer" gate-architecture core/domain \
+expect_architecture_failure "domain imports the application layer" TestCoreStaysClean \
+	core/domain \
 'package selftest
 
 import _ "github.com/Jersyfi/hubtask/core/application/usecase"'
 
-expect_gate_failure "outbound call without the guard" gate-architecture infrastructure \
+expect_architecture_failure "outbound call without the guard" TestOutboundHTTPGoesThroughTheGuardedClient \
+	infrastructure \
 'package selftest
 
 import "net/http"
 
 func Selftest() *http.Client { return http.DefaultClient }'
 
-expect_gate_failure "a second HTTP client" gate-architecture infrastructure \
+expect_architecture_failure "a second HTTP client" TestOutboundHTTPGoesThroughTheGuardedClient \
+	infrastructure \
 'package selftest
 
 import "net/http"
 
 func Selftest() *http.Client { return &http.Client{} }'
 
-expect_gate_failure "the plural rules imported outside the i18n adapter" gate-architecture infrastructure \
+expect_architecture_failure "the plural rules imported outside the i18n adapter" TestTheTextLibrariesAreBehindTheirAdapters \
+	infrastructure \
 'package selftest
 
 import "golang.org/x/text/feature/plural"
 
 func Selftest() *plural.Rules { return plural.Cardinal }'
 
-expect_gate_failure "a permission question that does not name its entry" gate-architecture core/application \
+expect_architecture_failure "a permission question that does not name its entry" TestEveryItemWriteNamesItsSubject \
+	core/application \
 'package selftest
 
 import "github.com/Jersyfi/hubtask/core/application/service/access"
@@ -380,7 +427,8 @@ const itemTarget = "item"
 
 func Selftest() access.Request { return access.Request{TargetType: itemTarget} }'
 
-expect_gate_failure "a text constructor built without its normaliser" gate-architecture core/application/service/work \
+expect_architecture_failure "a text constructor built without its normaliser" TestEveryTextNormalizerIsHandedIn \
+	core/application/service/work \
 'package work
 
 import domain "github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -389,7 +437,8 @@ func selftest() (domain.Label, error) {
 	return domain.NewLabel(domain.NewLabelInput{Name: "Selftest", ColorToken: "accent.red"})
 }'
 
-expect_gate_failure "the per-entry matrix read in an adapter" gate-architecture infrastructure \
+expect_architecture_failure "the per-entry matrix read in an adapter" TestTheNarrowingIsNotDecidedOutsideTheApplicationLayer \
+	infrastructure \
 'package selftest
 
 import "github.com/Jersyfi/hubtask/core/domain/service"
@@ -457,12 +506,7 @@ expect_query_failure() {
 	local name="$1" content="$2" file="db/queries/zz_gate_selftest.sql"
 	CHECKS=$((CHECKS + 1))
 	printf '%s\n' "$content" > "$file"
-	if make --no-print-directory gate-architecture >/dev/null 2>&1; then
-		printf '  FAILED  %-44s make gate-architecture stayed green\n' "$name"
-		FAILURES=$((FAILURES + 1))
-	else
-		printf '  ok      %-44s caught by make gate-architecture\n' "$name"
-	fi
+	architecture_red "$name" TestEveryNameOrderingNamesItsCollation
 	rm -f "$file"
 }
 
@@ -473,16 +517,13 @@ SELECT id, name FROM label ORDER BY name, id;'
 # A translation the gate must refuse: a key the source does not have, a placeholder that
 # does not match the source's, a message outside the ICU subset, a key written twice. Each is a
 # catalogue file under locales/, which is what the gate reads - a Go package would prove nothing.
+# A catalogue that does not load also fails TestTheCataloguesKeptWholeLackNoKey; the probes ask the
+# test that holds a translation to its source.
 expect_catalogue_failure() {
 	local name="$1" content="$2" file="locales/zz.json"
 	CHECKS=$((CHECKS + 1))
 	printf '%s\n' "$content" > "$file"
-	if make --no-print-directory gate-architecture >/dev/null 2>&1; then
-		printf '  FAILED  %-44s make gate-architecture stayed green\n' "$name"
-		FAILURES=$((FAILURES + 1))
-	else
-		printf '  ok      %-44s caught by make gate-architecture\n' "$name"
-	fi
+	architecture_red "$name" TestEveryTranslationIsHeldToTheSource
 	rm -f "$file"
 }
 
@@ -500,7 +541,8 @@ expect_catalogue_failure "a translation with a key written twice" \
 
 header "Licence headers (make gate-architecture)"
 
-expect_gate_failure "a source file without its licence header" gate-architecture core/domain \
+expect_architecture_failure "a source file without its licence header" TestEverySourceFileCarriesItsLicence \
+	core/domain \
 'package selftest
 
 // Selftest is a file nobody gave a licence.
@@ -589,12 +631,7 @@ expect_prompt_failure() {
 
 	local probe="infrastructure/ai/prompts/gate-selftest-probe.v1.md"
 	printf '%s\n' "$content" > "$probe"
-	if make --no-print-directory gate-architecture >/dev/null 2>&1; then
-		printf '  FAILED  %-44s make gate-architecture stayed green\n' "$name"
-		FAILURES=$((FAILURES + 1))
-	else
-		printf '  ok      %-44s caught by make gate-architecture\n' "$name"
-	fi
+	architecture_red "$name" TestEveryPromptAsksForExactlyWhatTheCodeKeeps
 	rm -f "$probe"
 }
 
@@ -626,12 +663,7 @@ expect_descriptor_failure() {
 		printf '%s\n' "$original" > "$file"
 		return
 	fi
-	if make --no-print-directory gate-architecture >/dev/null 2>&1; then
-		printf '  FAILED  %-44s make gate-architecture stayed green\n' "$name"
-		FAILURES=$((FAILURES + 1))
-	else
-		printf '  ok      %-44s caught by make gate-architecture\n' "$name"
-	fi
+	architecture_red "$name" TestEveryKeyASuggestionKeepsIsOneTheAcceptanceCanApply
 	# With the newline `$(cat)` stripped put back, or the probe leaves a diff of its own behind -
 	# which is a gate that edits the tree and does not put it back, and the next commit carries it.
 	printf '%s\n' "$original" > "$file"
@@ -919,13 +951,22 @@ jobs:
     steps:
       - run: echo "${{ join(github.event.commits.*.id, ", ") }}"
 PROBE
-if make --no-print-directory gate-architecture >/dev/null 2>&1; then
-	printf '  FAILED  %-44s make gate-architecture stayed green\n' "an invalid workflow expression"
-	FAILURES=$((FAILURES + 1))
-else
-	printf '  ok      %-44s caught by make gate-architecture\n' "an invalid workflow expression"
-fi
+architecture_red "an invalid workflow expression" actionlint "$PROBE_WORKFLOW:7:" "[expression]"
 rm -f "$PROBE_WORKFLOW"
+
+# Every probe above asks for one check through ARCH_RUN, so none of them shows that the gate as
+# `make verify` and CI run it still holds every test and actionlint. The recipe is read instead.
+CHECKS=$((CHECKS + 1))
+# ARCH_RUN in the environment is set on purpose: only the command line may narrow the gate.
+architecture_recipe="$(ARCH_RUN=TestNoBareGoroutines make --no-print-directory -n gate-architecture 2>/dev/null || true)"
+if grep -q 'go test ' <<<"$architecture_recipe" && ! grep -q -- '-run' <<<"$architecture_recipe" \
+	&& grep -q '^\.tools/actionlint$' <<<"$architecture_recipe"; then
+	printf '  ok      %-44s make gate-architecture runs both\n' "the whole gate runs every test and actionlint"
+else
+	printf '  FAILED  %-44s make gate-architecture narrowed without ARCH_RUN\n' "the whole gate runs every test and actionlint"
+	printf '%s\n' "$architecture_recipe" | sed 's/^/            /'
+	FAILURES=$((FAILURES + 1))
+fi
 
 header "Drafts run nothing (make gate-architecture)"
 
@@ -934,7 +975,7 @@ header "Drafts run nothing (make gate-architecture)"
 # `CI required` on a draft's commit that no gate earned. Each probe takes one of them away;
 # the workflow is put back whatever happens.
 expect_architecture_failure_after() {
-	local name="$1" file="$2" programme="$3"
+	local name="$1" check="$2" file="$3" programme="$4"
 	CHECKS=$((CHECKS + 1))
 
 	cp "$file" "$file.selftest-backup"
@@ -942,31 +983,28 @@ expect_architecture_failure_after() {
 	if cmp -s "$file" "$file.selftest-backup"; then
 		printf '  FAILED  %-44s the probe changed nothing - its sed programme is stale\n' "$name"
 		FAILURES=$((FAILURES + 1))
-	elif make --no-print-directory gate-architecture >/dev/null 2>&1; then
-		printf '  FAILED  %-44s make gate-architecture stayed green\n' "$name"
-		FAILURES=$((FAILURES + 1))
 	else
-		printf '  ok      %-44s caught by make gate-architecture\n' "$name"
+		architecture_red "$name" "$check"
 	fi
 	mv "$file.selftest-backup" "$file"
 }
 
 expect_architecture_failure_after "a root job that runs on a draft" \
-	.github/workflows/ci.yml "/^    name: What changed$/{n;/draft/d;}"
+	TestADraftRunsNothing .github/workflows/ci.yml "/^    name: What changed$/{n;/draft/d;}"
 expect_architecture_failure_after "CI required on a draft's commit" \
-	.github/workflows/ci.yml "s/^    name: .*'CI not run (draft)'.*$/    name: CI required/"
+	TestADraftNeverCarriesCIRequired .github/workflows/ci.yml "s/^    name: .*'CI not run (draft)'.*$/    name: CI required/"
 # A manual run checks a branch while its pull request stays a draft (ci-cd.md §3.4): without the
 # trigger a checkpoint has no run, under the plain name its green is the draft's `CI required`, and
 # a job that reads the ref runs something else on a branch than on main.
 expect_architecture_failure_after "CI without the manual trigger" \
-	.github/workflows/ci.yml "/^  workflow_dispatch:$/d"
+	TestAManualRunChecksABranchAndADraftsPushStillStartsNothing .github/workflows/ci.yml "/^  workflow_dispatch:$/d"
 expect_architecture_failure_after "CI required on a manual run's commit" \
-	.github/workflows/ci.yml "s/ || github.event_name == 'workflow_dispatch' && 'CI by hand'//"
+	TestADraftNeverCarriesCIRequired .github/workflows/ci.yml "s/ || github.event_name == 'workflow_dispatch' && 'CI by hand'//"
 expect_architecture_failure_after "a job that asks for the branch" \
-	.github/workflows/ci.yml "s/^    name: Migration and ADR numbers$/    name: \${{ startsWith(github.ref, 'refs\/heads\/main') \&\& 'Numbers' || 'Numbers of a branch' }}/"
+	TestAManualRunChecksABranchAndADraftsPushStillStartsNothing .github/workflows/ci.yml "s/^    name: Migration and ADR numbers$/    name: \${{ startsWith(github.ref, 'refs\/heads\/main') \&\& 'Numbers' || 'Numbers of a branch' }}/"
 # And the hook that keeps a session from skipping the local check: a guard that never refuses.
 expect_architecture_failure_after "a pull request hook that refuses nothing" \
-	scripts/hooks/pr-transition-guard.sh 's/^	exit 2$/	exit 0/'
+	TestTheGuardRefusesWhatADraftMayNotSkip scripts/hooks/pr-transition-guard.sh 's/^	exit 2$/	exit 0/'
 
 header "Action pins (make gate-architecture)"
 
@@ -985,12 +1023,7 @@ jobs:
     steps:
       - uses: actions/checkout@1111111111111111111111111111111111111111 # v4.2.2
 PROBE
-if make --no-print-directory gate-architecture >/dev/null 2>&1; then
-	printf '  FAILED  %-44s make gate-architecture stayed green\n' "one repository pinned to two commits"
-	FAILURES=$((FAILURES + 1))
-else
-	printf '  ok      %-44s caught by make gate-architecture\n' "one repository pinned to two commits"
-fi
+architecture_red "one repository pinned to two commits" TestActionsOfOneRepositoryAgreeOnTheirVersion
 rm -f "$PIN_PROBE"
 
 header "Data protection (make gate-privacy)"

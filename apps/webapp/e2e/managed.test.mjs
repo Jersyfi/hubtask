@@ -16,6 +16,7 @@ import { chromium } from 'playwright';
 import { HUB, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
 import { GRANT, INVITE, WITHOUT_ADDRESS, addPeople, wayDialog, waysOffered } from './addpeople.mjs';
+import { choose, offeredOptions } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -89,9 +90,9 @@ test('People offers an account without an address where the rule allows it, and 
     await form.getByLabel('Sign-in name').fill('Lena');
     await form.getByRole('textbox', { name: /^Name/ }).fill('Lena');
     // The place first: the roles offered are the ones the reader may give there.
-    await form.getByLabel('Where').selectOption(HUB.id);
-    await form.getByLabel('Role').locator('option[value="OWNER"]').waitFor({ state: 'attached' });
-    await form.getByLabel('Role').selectOption('OWNER');
+    await choose(form.getByLabel('Where'), HUB.id);
+    await offeredOptions(form.getByLabel('Role'), { waitFor: { value: 'OWNER' } });
+    await choose(form.getByLabel('Role'), 'OWNER');
     await form.getByRole('button', { name: 'Add', exact: true }).click();
 
     await page.getByText('Start password for lena').waitFor();

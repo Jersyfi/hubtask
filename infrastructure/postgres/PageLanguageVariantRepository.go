@@ -65,6 +65,23 @@ func (PageLanguageVariantRepository) VariantsOf(ctx context.Context, sourceID sh
 	})
 }
 
+// LinksAcross counts the language links between a page among the identifiers and one outside them.
+func (PageLanguageVariantRepository) LinksAcross(ctx context.Context, ids []shared.ID) (int, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return 0, err
+	}
+	keys, err := pageUUIDs(ids...)
+	if err != nil {
+		return 0, err
+	}
+	count, err := queries.CountPageLanguageLinksAcross(ctx, keys)
+	if err != nil {
+		return 0, pageFailed("counting the page's language links", err)
+	}
+	return int(count), nil
+}
+
 // Link links the page to its source under the tag.
 func (PageLanguageVariantRepository) Link(ctx context.Context, link knowledge.LanguageLink) error {
 	queries, err := queriesFrom(ctx)

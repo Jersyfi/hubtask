@@ -64,6 +64,7 @@ test('every inline exception still exists, so the list cannot hide a new one by 
 const PRODUCT_VIEWS = [
   'ProductHomeView.svelte',
   'GoalsView.svelte',
+  'InsightView.svelte',
   'ActualsView.svelte',
   'WorkloadView.svelte',
   'SprintView.svelte',

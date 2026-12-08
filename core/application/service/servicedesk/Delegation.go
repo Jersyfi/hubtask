@@ -38,8 +38,9 @@ type SetApprovalDelegation struct{ Approvals Approvals }
 
 // Descriptor is the catalogue entry.
 func (h SetApprovalDelegation) Descriptor() usecase.Descriptor {
-	d := descriptor(usecase.Descriptor{
-		Name: SetApprovalDelegationName,
+	d := approvalDescriptor(usecase.Descriptor{
+		Name:              SetApprovalDelegationName,
+		JudgedAtWorkspace: "a person's own delegation, in no hub.",
 		Summary: "Hands the reader's approvals to somebody while they are away, from one moment to another of at most a " +
 			"year; never to themselves. A new delegation replaces the earlier one. The delegate decides for them, and " +
 			"the trail names both.",
@@ -90,8 +91,9 @@ type ReadApprovalDelegation struct{ Approvals Approvals }
 
 // Descriptor is the catalogue entry.
 func (h ReadApprovalDelegation) Descriptor() usecase.Descriptor {
-	d := descriptor(usecase.Descriptor{
-		Name: ReadApprovalDelegationName, Summary: "The reader's delegation of their approvals, or null.",
+	d := approvalDescriptor(usecase.Descriptor{
+		Name:              ReadApprovalDelegationName,
+		JudgedAtWorkspace: "a person's own delegation, in no hub.", Summary: "The reader's delegation of their approvals, or null.",
 		SideEffects: "None. Reads only.", TokenScope: deskRead, ReadOnly: true,
 		Audit: usecase.AuditDeclaration{Action: DelegationReadAction},
 		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, _ usecase.Input) (usecase.Output, error) {
@@ -121,8 +123,9 @@ type EndApprovalDelegation struct{ Approvals Approvals }
 
 // Descriptor is the catalogue entry.
 func (h EndApprovalDelegation) Descriptor() usecase.Descriptor {
-	d := descriptor(usecase.Descriptor{
-		Name: EndApprovalDelegationName, Summary: "Ends the reader's delegation; they decide their approvals again.",
+	d := approvalDescriptor(usecase.Descriptor{
+		Name:              EndApprovalDelegationName,
+		JudgedAtWorkspace: "a person's own delegation, in no hub.", Summary: "Ends the reader's delegation; they decide their approvals again.",
 		SideEffects: "Removes the delegation and writes an audit entry.", TokenScope: itemsWriteScope,
 		Audit: usecase.AuditDeclaration{Action: DelegationEndedAction},
 		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, _ usecase.Input) (usecase.Output, error) {

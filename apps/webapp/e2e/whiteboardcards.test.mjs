@@ -8,7 +8,7 @@
 // made and undone, offered to nobody who may not change the start entry, a refusal said in words;
 // the entry card's key opening it, by a press or by Enter on its focused link; a board of more cards
 // than one resolve takes; an address naming a frame. A comment rewritten in
-// place by its author, a person it names kept (UC-CNV-09 check 7); a thread asked for by the address
+// place by its author, a person it names kept (UC-CNV-09 check 8); a thread asked for by the address
 // shown above a phone's sheet, or said not to be found. The comments pane as scene comments draws
 // it: open or resolved, only to me, each thread headed by its object's words unless covered. A
 // version looked at before it is brought back (UC-CNV-06 check 6).
@@ -963,7 +963,7 @@ const comment = (id, extra = {}) => ({
 const THREAD = '01a0e2e0-0000-7000-8000-00000000c0c1';
 const REPLY = '01a0e2e0-0000-7000-8000-00000000c0c2';
 
-test('chromium: the author rewrites a comment in place; it then says it was edited, and another\'s comment offers no rewrite (UC-CNV-09 check 7)', async (t) => {
+test('chromium: the author rewrites a comment in place; it then says it was edited, and another\'s comment offers no rewrite (UC-CNV-09 check 8)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
   const comments = [comment(THREAD), comment(REPLY, { parent_id: THREAD, author_id: OTHER.id, body: 'Which ones?', x: 0, y: 0, element_id: null })];
@@ -1190,7 +1190,7 @@ test('chromium: a person named in a comment stands as one chip on one line where
   assert.deepEqual(failures, []);
 });
 
-test('chromium: a comment rewritten in place shows a person it names as @Name and sends their address back (UC-CNV-09 check 7)', async (t) => {
+test('chromium: a comment rewritten in place shows a person it names as @Name and sends their address back (UC-CNV-09 check 8)', async (t) => {
   const browser = await sharedChromium(t);
   const note = { id: 'n1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Flaky tests', color_token: 'red' };
   const comments = [comment(THREAD, { body: `${mention(OTHER.id, 'Mara Lind')} can you list them?` })];

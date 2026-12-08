@@ -27,6 +27,7 @@ import { sharedChromium } from './browser.mjs';
 import { ACCOUNT, DEFAULT_STRUCTURE, MANIFEST, PAGE, PERMISSIONS, PRESETS, PRESET_SETTINGS, SHAPE_HUB, SHAPES, WORKSPACE, forgetUnstubbed, showStructures, stub, openSettings, openNewCollection, kindChoice } from './fixture.mjs';
 import { serve } from './serve.mjs';
 import { chipsOf, focused, openBeside } from './several.mjs';
+import { choose, chosenValue, labelsOffered } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -102,7 +103,7 @@ test('chromium: Save as preset - for the workspace, sent with the collection (ch
 
   const panel = await openPanel(page, SHAPES.list);
   // The picker marks each preset with where it comes from (check 2).
-  const options = await panel.getByLabel('Preset', { exact: true }).locator('option').allTextContents();
+  const options = await labelsOffered(panel.getByLabel('Preset', { exact: true }));
   for (const expected of ["List (Hubtask's)", "Weekly shop (The workspace's)", 'Client project (Yours)']) {
     assert.ok(options.includes(expected), `the picker offers ${JSON.stringify(options)}, not ${expected}`);
   }
@@ -130,9 +131,9 @@ test('chromium: the picker shows the preset in force until another is chosen', a
 
   const panel = await openPanel(page, SHAPES.list);
   const picker = panel.getByLabel('Preset', { exact: true });
-  assert.equal(await picker.inputValue(), 'LIST', 'the picker does not show the preset the collection started from');
-  await picker.selectOption(SHOP.id);
-  assert.equal(await picker.inputValue(), SHOP.id, 'the preset chosen is not shown');
+  assert.equal(await chosenValue(picker), 'LIST', 'the picker does not show the preset the collection started from');
+  await choose(picker, SHOP.id);
+  assert.equal(await chosenValue(picker), SHOP.id, 'the preset chosen is not shown');
   assert.deepEqual(failures, []);
 });
 
@@ -245,10 +246,10 @@ test("chromium: Templates' Presets - rename, withdraw, the default kept; New hub
   await defaultSelect.waitFor({ timeout: 15_000 });
   assert.equal(await defaultSelect.locator(`option[value="${CRAFT.id}"]`).count(), 0, "the installation's preset is offered as the workspace's default");
   const save = page.getByRole('button', { name: 'Save', exact: true });
-  await defaultSelect.selectOption(SHOP.id);
+  await choose(defaultSelect, SHOP.id);
   await save.click();
   await page.waitForTimeout(300);
-  await defaultSelect.selectOption('FLOW');
+  await choose(defaultSelect, 'FLOW');
   await save.click();
   await page.waitForTimeout(300);
   const defaults = written.filter((write) => write.path === '/tenant/structure').map((write) => write.body);
@@ -283,7 +284,7 @@ test('chromium: Save from a hub - a Dialog M saving the hub for the workspace (c
   const dialog = page.locator('dialog[open]');
   await dialog.locator('[data-save-hub]').waitFor({ timeout: 10_000 });
   assert.equal(await dialog.getAttribute('data-size'), 'm');
-  await dialog.getByRole('combobox', { name: 'Hub' }).selectOption(SHAPE_HUB.id);
+  await choose(dialog.getByRole('combobox', { name: 'Hub' }), SHAPE_HUB.id);
   await dialog.getByRole('textbox', { name: 'Name' }).fill('Our product team');
   await dialog.getByRole('button', { name: 'Save preset' }).last().click();
   await page.waitForFunction(() => document.querySelector('dialog[open]') === null, null, { timeout: 5_000 });

@@ -24,10 +24,10 @@
     children?: Snippet;
   }
 
-  const { as = 'div', gap, align, justify, children, ...rest }: Props = $props();
+  const { as = 'div', gap, align, justify, children, class: extra, ...rest }: Props = $props();
 </script>
 
-<svelte:element this={as} class="stack" data-gap={gap} data-align={align} data-justify={justify} {...rest}>
+<svelte:element this={as} class={['stack', extra]} data-gap={gap} data-align={align} data-justify={justify} {...rest}>
   {@render children?.()}
 </svelte:element>
 

@@ -19,6 +19,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { stub, forgetUnstubbed, MANIFEST } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -51,7 +52,7 @@ test('chromium: an SFTP target is sent with its host key and its user in the con
   forgetUnstubbed();
   const form = await addTarget(page);
   await form.getByLabel('Name').fill('The NAS');
-  await form.getByLabel('Kind').selectOption('SFTP');
+  await choose(form.getByLabel('Kind'), 'SFTP');
   await form.getByLabel('Host', { exact: true }).fill('nas.local');
   await form.getByLabel('Path').fill('/backups');
   await form.getByLabel('User').fill('hubtask');
@@ -121,7 +122,7 @@ test('chromium: a WebDAV target is sent with its address and user, the password 
   t.after(close);
 
   await form.getByLabel('Name').fill('The cloud folder');
-  await form.getByLabel('Kind').selectOption('WEBDAV');
+  await choose(form.getByLabel('Kind'), 'WEBDAV');
   await form.getByLabel('Address').fill('https://dav.example.invalid/backups/');
   await form.getByLabel('User').fill('hubtask');
   await form.getByLabel('Password').fill('e2e-only');
@@ -144,7 +145,7 @@ test('chromium: an SFTP target can log in with a private key and its passphrase'
 
   const key = 'key-line-one-e2e-only\nkey-line-two-e2e-only';
   await form.getByLabel('Name').fill('The NAS by key');
-  await form.getByLabel('Kind').selectOption('SFTP');
+  await choose(form.getByLabel('Kind'), 'SFTP');
   await form.getByLabel('Host', { exact: true }).fill('nas.local');
   await form.getByLabel('Path').fill('/backups');
   await form.getByLabel('User').fill('hubtask');
@@ -166,10 +167,10 @@ test('chromium: an unprotected target is added only once its owner has accepted 
   t.after(close);
 
   await form.getByLabel('Name').fill('A plain folder');
-  await form.getByLabel('Kind').selectOption('WEBDAV');
+  await choose(form.getByLabel('Kind'), 'WEBDAV');
   await form.getByLabel('Address').fill('http://dav.example.invalid/backups/');
   await advanced(form);
-  await form.getByLabel('Encryption').selectOption('NONE');
+  await choose(form.getByLabel('Encryption'), 'NONE');
 
   // Both reasons, in the server's own words, before anything is sent.
   await form.getByText('Archives at this target are stored unencrypted.').waitFor({ timeout: 5_000 });

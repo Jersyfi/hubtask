@@ -13,18 +13,20 @@ import (
 )
 
 // LockKey names what a lock fixes: a whole setting (`views`), or inside the fields one capability
-// of one type (`fields.TASK.DUE_DATE` - "dates always on").
+// of one level (`fields.TASK.DUE_DATE` - "dates always on"; `fields.epic.DUE_DATE` for a level of
+// the workspace's own, D-4).
 type LockKey string
 
-// ParseLockKey reads a lock's key against the bound: a setting, or `fields.<TYPE>.<CAPABILITY>`
-// naming a capability the bound carries for that type.
+// ParseLockKey reads a lock's key against the bound: a setting, or `fields.<LEVEL>.<CAPABILITY>`
+// naming a capability the bound carries for that level's shape. A system level is named by its
+// shape, as every lock set before levels existed is.
 func ParseLockKey(raw string, bound StructureBound) (LockKey, error) {
 	if setting, err := ParseStructureSetting(raw); err == nil {
 		return LockKey(setting), nil
 	}
 	parts := strings.Split(raw, ".")
 	if len(parts) == 3 && parts[0] == string(SettingFields) {
-		if profile, held := bound.Profile(ItemType(parts[1])); held && profile.Allows(Capability(parts[2])) {
+		if _, profile, held := bound.levelShape(ItemType(parts[1])); held && profile.Allows(Capability(parts[2])) {
 			return LockKey(raw), nil
 		}
 	}

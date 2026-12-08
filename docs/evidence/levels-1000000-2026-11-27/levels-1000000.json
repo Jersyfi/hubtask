@@ -1,0 +1,160 @@
+{
+  "test": "levels",
+  "ran_at": "2026-11-27T04:37:49.299227Z",
+  "hardware": "workstation (Apple silicon, 14 cores, 36 GB)",
+  "vcpus": 14,
+  "dataset": {
+    "tenants": 200,
+    "items": 1000000
+  },
+  "ladder": {
+    "board_collection_entries": 4726,
+    "board_collection_in_a_column": 2489,
+    "epics": 614,
+    "in_a_column": 32375,
+    "largest_collection_entries": 56745,
+    "parts_in_another_place": 204,
+    "stories": 48563,
+    "subtasks": 12294
+  },
+  "migrations": [
+    {
+      "version": 451,
+      "seconds": 0.094508208
+    },
+    {
+      "version": 452,
+      "seconds": 0.021077166
+    },
+    {
+      "version": 453,
+      "seconds": 2.239494708
+    },
+    {
+      "version": 454,
+      "seconds": 0.031631708
+    },
+    {
+      "version": 455,
+      "seconds": 0.023749875
+    },
+    {
+      "version": 456,
+      "seconds": 0.269495875
+    },
+    {
+      "version": 457,
+      "seconds": 0.1526215
+    },
+    {
+      "version": 458,
+      "seconds": 1.249630959
+    }
+  ],
+  "statements": [
+    {
+      "name": "transaction_floor",
+      "callers": 8,
+      "count": 80101,
+      "p50_ms": 1.318,
+      "p95_ms": 2.364,
+      "p99_ms": 2.897
+    },
+    {
+      "name": "level_in_use",
+      "callers": 8,
+      "count": 77307,
+      "p50_ms": 1.426,
+      "p95_ms": 2.345,
+      "p99_ms": 2.822
+    },
+    {
+      "name": "level_in_use_unused",
+      "callers": 8,
+      "count": 77133,
+      "p50_ms": 1.428,
+      "p95_ms": 2.352,
+      "p99_ms": 2.831
+    },
+    {
+      "name": "level_in_ladder",
+      "callers": 8,
+      "count": 78829,
+      "p50_ms": 1.37,
+      "p95_ms": 2.359,
+      "p99_ms": 2.871
+    },
+    {
+      "name": "list_ladders",
+      "callers": 8,
+      "count": 78393,
+      "p50_ms": 1.377,
+      "p95_ms": 2.364,
+      "p99_ms": 2.876
+    },
+    {
+      "name": "parts_broken_by_rank",
+      "callers": 8,
+      "count": 78331,
+      "p50_ms": 1.425,
+      "p95_ms": 2.254,
+      "p99_ms": 2.685
+    },
+    {
+      "name": "gated_call",
+      "callers": 8,
+      "count": 49398,
+      "p50_ms": 2.288,
+      "p95_ms": 3.505,
+      "p99_ms": 4.137
+    },
+    {
+      "name": "board_level_change",
+      "callers": 1,
+      "count": 75,
+      "p50_ms": 191.861,
+      "p95_ms": 278.979,
+      "p99_ms": 295.166
+    },
+    {
+      "name": "move_level_batch",
+      "callers": 1,
+      "count": 347,
+      "p50_ms": 42.247,
+      "p95_ms": 59.956,
+      "p99_ms": 67.462
+    }
+  ],
+  "paths": [
+    {
+      "name": "board_on_level",
+      "per_second": 266.1666666666667,
+      "per_second_per_vcpu": 19.011904761904763,
+      "latency": {
+        "count": 7985,
+        "p50": 25,
+        "p95": 44,
+        "p95_low": 44,
+        "p95_high": 45,
+        "p99": 52,
+        "max": 62
+      },
+      "server_errors": 0,
+      "refused": 0
+    }
+  ],
+  "not_run": {
+    "complete_twelve_deep": "the roll-up of a completion runs through an automation rule after the write commits; neither pgbench nor a read path of this harness holds a twelve-deep chain with an armed rule"
+  },
+  "budgets_ms": {
+    "board_level_change": 300,
+    "board_on_level": 60,
+    "complete_twelve_deep": 150,
+    "gated_call": 2,
+    "level_in_ladder": 50,
+    "level_in_use": 50,
+    "list_ladders": 80,
+    "move_level_batch": 250,
+    "parts_broken_by_rank": 100
+  }
+}

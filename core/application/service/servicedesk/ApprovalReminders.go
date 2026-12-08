@@ -13,8 +13,10 @@ import (
 	"time"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/servicedesk"
+	workrepo "github.com/Jersyfi/hubtask/core/application/repository/work"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/calendar"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/servicedesk"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
@@ -142,6 +144,12 @@ func (a Approvals) moved(ctx context.Context, tenant shared.ID, before, after do
 type ApprovalElapsed struct {
 	Store  repository.Approvals
 	Notify ApprovalNotifier
+	// Items and Containers find the entry's collection and hub, where Options asks Workflows'
+	// Approvals as the system: out of use, nobody could decide, so nobody is reminded; without
+	// them nobody is.
+	Items      workrepo.Items
+	Containers workrepo.Containers
+	Options    OptionsInUse
 }
 
 // Elapsed handles one fired approval timer.
@@ -173,7 +181,39 @@ func (h ApprovalElapsed) Elapsed(ctx context.Context, _ appshared.ActorContext, 
 	if len(waiting) == 0 {
 		return nil
 	}
+	if inUse, err := h.approvalsInUse(ctx, timer.TenantID, approval.ItemID); err != nil || !inUse {
+		return err
+	}
 	return h.Notify.ApprovalReminded(ctx, approval, waiting)
+}
+
+// approvalsInUse asks Workflows' Approvals at the entry's collection as the system: the people
+// reminded need not read the place to be told. A refusal, or an entry or a collection gone, is no
+// failure; without the ports nothing is in use.
+func (h ApprovalElapsed) approvalsInUse(ctx context.Context, tenant, itemID shared.ID) (bool, error) {
+	if h.Items == nil || h.Containers == nil || h.Options == nil {
+		return false, nil
+	}
+	item, err := h.Items.Find(ctx, itemID)
+	if errors.Is(err, shared.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	collection, err := h.Containers.Find(ctx, item.CollectionID)
+	if errors.Is(err, shared.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	system := appshared.ActorContext{Kind: appshared.ActorSystem, TenantID: tenant}
+	err = h.Options.RequireOption(ctx, system, collection.ParentID, collection.ID, module.Approvals)
+	if errors.Is(err, shared.ErrForbidden) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // undecided answers the people the current level counts who have not answered there, by

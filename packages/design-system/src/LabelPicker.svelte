@@ -15,6 +15,7 @@
   // Filterable by typing, because a collection with thirty labels is a collection where arrows
   // alone stop being usable — the same threshold `Menu`'s type-ahead exists for.
 
+  import CheckMark from './CheckMark.svelte';
   import LabelChip from './LabelChip.svelte';
   import SearchField from './SearchField.svelte';
   import { rovingIndex } from './focus.ts';
@@ -108,6 +109,7 @@
             class="option"
             role="option"
             data-index={index}
+            data-check-host=""
             aria-selected={selected.includes(entry.id)}
             tabindex={index === active ? 0 : -1}
             onclick={() => {
@@ -115,9 +117,9 @@
               onToggle?.(entry.id);
             }}
           >
-            <!-- Rule 3: the tick carries the selection, not the colour — every option is coloured,
+            <!-- Rule 3: the box carries the selection, not the colour — every option is coloured,
                  so colour cannot be what says which are on the entry. -->
-            <span class="tick" aria-hidden="true">{selected.includes(entry.id) ? '✓' : ''}</span>
+            <CheckMark density="sm" checked={selected.includes(entry.id)} />
             <LabelChip name={entry.name} colorToken={entry.colorToken} />
             {#if entry.description}<span class="description">{entry.description}</span>{/if}
           </button>
@@ -168,7 +170,6 @@
     outline-offset: var(--sp-025);
   }
 
-  .tick { display: inline-flex; flex: none; inline-size: var(--sp-200); justify-content: center; }
 
   /* Whole and wrapped, never cut: the description is what makes a colour mean something. */
   .description {

@@ -23,6 +23,7 @@ import { chromium } from 'playwright';
 
 import { COLLECTION, signedIn, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -64,7 +65,7 @@ for (const [width, size] of [[1280, 'large'], [375, 'compact']]) {
       await on.waitFor({ timeout: 15_000 });
 
       await on.getByRole('switch', { name: 'Take spoken entries' }).check();
-      await on.getByLabel('Default list').selectOption({ value: COLLECTION.id });
+      await choose(on.getByLabel('Default list'), { value: COLLECTION.id });
       await on.getByRole('button', { name: 'Save', exact: true }).click();
       await page.getByText('The voice settings are saved.').waitFor({ state: 'attached', timeout: 5_000 }).catch(() => undefined);
       await page.goto(`${served.origin}/administration/voice`);

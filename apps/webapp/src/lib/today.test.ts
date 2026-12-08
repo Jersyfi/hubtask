@@ -105,8 +105,11 @@ test('a product band stands only where its module is on, and none before the mod
   assert.deepEqual(productBandsOf(['TIME']), ['time']);
   assert.deepEqual(productBandsOf(['KNOWLEDGE']), ['reviews']);
   assert.deepEqual(productBandsOf(['PLANNING']), ['sprint']);
-  assert.deepEqual(productBandsOf(['TIME', 'SERVICE_DESK', 'PLANNING']), ['desk', 'approvals', 'time', 'sprint']);
-  assert.deepEqual(productBandsOf(['AGENTS', 'TIME', 'SERVICE_DESK', 'KNOWLEDGE']), ['desk', 'approvals', 'agent_acts', 'reviews', 'time']);
+  // Approvals are Workflows', with or without the desk, which never stands without Workflows
+  // (UC-WRK-50 check 15).
+  assert.deepEqual(productBandsOf(['WORKFLOWS']), ['approvals']);
+  assert.deepEqual(productBandsOf(['TIME', 'SERVICE_DESK', 'WORKFLOWS', 'PLANNING']), ['desk', 'approvals', 'time', 'sprint']);
+  assert.deepEqual(productBandsOf(['AGENTS', 'TIME', 'SERVICE_DESK', 'WORKFLOWS', 'KNOWLEDGE']), ['desk', 'approvals', 'agent_acts', 'reviews', 'time']);
   assert.deepEqual(productBandsOf(['AGENTS']), ['agent_acts']);
 });
 
@@ -195,9 +198,10 @@ test('a card stands only where the person\'s modules give it; the day\'s two alw
   assert.deepEqual(cardsOf(undefined), ['OVERDUE', 'DUE_TODAY']);
   assert.deepEqual(cardsOf([]), ['OVERDUE', 'DUE_TODAY']);
   assert.deepEqual(cardsOf(['TIME']), ['OVERDUE', 'DUE_TODAY', 'TIME']);
-  assert.deepEqual(cardsOf(['SERVICE_DESK']), ['OVERDUE', 'DUE_TODAY', 'REPLY', 'APPROVALS']);
+  assert.deepEqual(cardsOf(['SERVICE_DESK', 'WORKFLOWS']), ['OVERDUE', 'DUE_TODAY', 'REPLY', 'APPROVALS']);
+  assert.deepEqual(cardsOf(['WORKFLOWS']), ['OVERDUE', 'DUE_TODAY', 'APPROVALS']);
   assert.deepEqual(cardsOf(['KNOWLEDGE']), ['OVERDUE', 'DUE_TODAY', 'APPROVALS']);
-  assert.deepEqual(cardsOf(['AGENTS', 'TIME', 'SERVICE_DESK']), ['OVERDUE', 'DUE_TODAY', 'REPLY', 'TIME', 'APPROVALS']);
+  assert.deepEqual(cardsOf(['AGENTS', 'TIME', 'SERVICE_DESK', 'WORKFLOWS']), ['OVERDUE', 'DUE_TODAY', 'REPLY', 'TIME', 'APPROVALS']);
 });
 
 test('Abschnitte orders the sections as the person gave them, the rest in the product\'s order after, the hidden left out', () => {

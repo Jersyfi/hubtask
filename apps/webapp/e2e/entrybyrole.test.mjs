@@ -180,12 +180,12 @@ for (const [role, shapes] of [['OWNER', true], ['MEMBER', false]]) {
     assert.equal(await page.locator('[data-opener="members"]').count(), 1, 'no way to the people in the head');
     // The add line names its kind and where (L-6): *Entry in “…”*.
     await page.getByRole('main').locator('[data-opener="add-entry"]').first().click();
-    const modes = page.getByRole('dialog', { name: 'Capture' }).getByRole('tablist', { name: 'How to add' });
+    const modes = page.getByRole('dialog', { name: 'Capture' }).getByRole('radiogroup', { name: 'How to add' });
     await modes.waitFor({ timeout: 5_000 });
-    assert.equal(await modes.getByRole('tab', { name: 'From a template' }).count(), 1, 'no way to the templates');
+    assert.equal(await modes.getByRole('radio', { name: 'From a template' }).count(), 1, 'no way to the templates');
     // An import may add the file's columns and labels: open where the collection may be shaped,
     // drawn with its reason everywhere else, so the way is known to exist.
-    const importTab = modes.getByRole('tab', { name: /^Import a file/ });
+    const importTab = modes.getByRole('radio', { name: /^Import a file/ });
     assert.equal(await importTab.count(), 1, 'Import among the modes');
     assert.equal(await importTab.getAttribute('aria-disabled'), shapes ? null : 'true', 'Import open against the role');
     await page.keyboard.press('Escape');

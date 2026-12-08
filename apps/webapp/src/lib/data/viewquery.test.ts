@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { asWords, changedParts, groupingOf, lanesOf, lineOf, monthGrid, personNamed, readQuery, spokenPiece, type Names, type ViewSetup } from './viewquery.ts';
+import { createLanguage } from '@hubtask/query';
+import { asWords, changedParts, groupingOf, lanesOf, lineOf, monthGrid, naming, personNamed, readQuery, spokenPiece, type Names, type ViewSetup } from './viewquery.ts';
 
 const AMELIA = '0192f000-0000-7000-8000-0000000000a1';
 const LABEL = '0192f000-0000-7000-8000-0000000000b1';
@@ -123,6 +124,16 @@ test('a chip shows the name where its piece holds an id, and the piece itself ot
   assert.equal(spokenPiece('passkey', planned), 'passkey');
 });
 
+// UC-WRK-47 check 7: the filter chip names the level; the line keeps its key.
+test('a chip names a level by its name, and keeps a key nobody names', () => {
+  const levelled: Names = { ...names, nameOf: (field, key) => (field === 'level' ? ({ story: 'Story', work_package: 'Work package' })[key] : undefined) };
+  assert.equal(spokenPiece('level: story', levelled), 'level: Story');
+  assert.equal(spokenPiece('level: story, work_package', levelled), 'level: Story, "Work package"');
+  assert.equal(spokenPiece('-level: story', levelled), '-level: Story');
+  assert.equal(spokenPiece('level: chore', levelled), 'level: chore');
+  assert.equal(readQuery('level: story', levelled).ok && JSON.stringify(readQuery('level: story', levelled)), JSON.stringify(readQuery('level: story', names)));
+});
+
 // UC-GOL-04 check 18: a dashboard's filter names people as a collection's line does - "who: Amelia"
 // is the person of that name among those who may be named there, whatever the case typed.
 test('a person is named in a dashboard filter as in a collection', () => {
@@ -135,4 +146,14 @@ test('a person is named in a dashboard filter as in a collection', () => {
   const carla = readQuery('who: Carla', dashboard);
   assert.ok(carla.ok);
   assert.deepEqual(carla.unknown, ['Carla']);
+});
+
+test('the phone\'s strip names a level by the Show\'s word and keeps its key in the line (UC-WRK-47 check 7)', () => {
+  const words = { key: (key: string) => key, problem: (error: { code: string }) => error.code };
+  const language = createLanguage(naming(words, (key, value) => (key === 'level' && value === 'sub_task' ? 'Sub-tasks' : undefined)));
+  const [chip] = language.parse('level:sub_task ').tokens;
+  assert.deepEqual(chip?.kind === 'chip' ? chip.values.map((each) => each.label) : [], ['Sub-tasks']);
+  assert.equal(chip ? language.format(chip) : '', 'level: sub_task', 'the line keeps the key the server compares');
+  const [other] = language.parse('title:tiles ').tokens;
+  assert.deepEqual(other?.kind === 'chip' ? other.values.map((each) => each.label) : [], ['tiles'], 'a value nobody names stays as typed');
 });

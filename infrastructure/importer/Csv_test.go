@@ -85,8 +85,12 @@ func TestACsvBecomesOneCollectionWithItsTree(t *testing.T) {
 	if second["due_date_only"] != false || second["due_at"] != "2026-09-21T12:30:00Z" || second["is_completed"] != true {
 		t.Errorf("second = %v", second)
 	}
-	// The parent by title, and by row number; the path materialised from the parent's.
-	if second["parent_id"] != first["id"] || second["depth"] != 1 || !strings.HasPrefix(second["path"].(string), first["path"].(string)) {
+	// The parent by title, and by row number; the path materialised from the parent's, and the
+	// depth counted from 1 at the top, as every other door counts it.
+	if first["depth"] != 1 {
+		t.Errorf("first depth = %v, want 1", first["depth"])
+	}
+	if second["parent_id"] != first["id"] || second["depth"] != 2 || !strings.HasPrefix(second["path"].(string), first["path"].(string)) {
 		t.Errorf("second parent = %v %v %v", second["parent_id"], second["depth"], second["path"])
 	}
 	if third["parent_id"] != first["id"] {

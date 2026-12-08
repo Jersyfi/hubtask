@@ -15,6 +15,7 @@ import (
 	identityrepo "github.com/Jersyfi/hubtask/core/application/repository/identity"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/sync"
+	workservice "github.com/Jersyfi/hubtask/core/application/service/work"
 	"github.com/Jersyfi/hubtask/core/domain/model/agent"
 	"github.com/Jersyfi/hubtask/core/domain/model/cmdb"
 	"github.com/Jersyfi/hubtask/core/domain/model/goal"
@@ -43,6 +44,7 @@ type snapshotStore struct {
 	templates   []work.Template
 	workflows   []work.Workflow
 	entryTypes  []work.EntryType
+	levels      []work.LevelDefinition
 	schemes     []work.WorkflowScheme
 	linkTypes   []work.LinkType
 	links       []repository.LinkBetween
@@ -128,6 +130,18 @@ func (s *snapshotStore) Items(_ context.Context, after shared.ID, batch int) ([]
 	return pageAfter(s.items, func(i work.WorkItem) string { return i.ID.String() }, after.String(), batch), nil
 }
 
+func (s *snapshotStore) PartOfCollections(_ context.Context, parents []shared.ID) (map[shared.ID]shared.ID, error) {
+	out := map[shared.ID]shared.ID{}
+	for _, parent := range parents {
+		for _, item := range s.items {
+			if item.ID == parent {
+				out[parent] = item.CollectionID
+			}
+		}
+	}
+	return out, nil
+}
+
 func (s *snapshotStore) SetElements(
 	_ context.Context, after repository.SetElementKey, batch int,
 ) ([]repository.ItemSetElement, error) {
@@ -167,6 +181,10 @@ func (s *snapshotStore) Recurrences(
 	return pageAfter(s.recurrences,
 		func(r repository.InCollection[work.RecurrenceRule]) string { return r.Value.ID.String() },
 		after.String(), batch), nil
+}
+
+func (s *snapshotStore) Levels(_ context.Context, after shared.ID, batch int) ([]work.LevelDefinition, error) {
+	return pageAfter(s.levels, func(l work.LevelDefinition) string { return l.ID.String() }, after.String(), batch), nil
 }
 
 func (s *snapshotStore) EntryTypes(_ context.Context, after shared.ID, batch int) ([]work.EntryType, error) {
@@ -353,6 +371,49 @@ func TestAMemberWithPartialAccessGetsExactlyWhatTheyMayRead(t *testing.T) {
 	}
 	if items != 1 {
 		t.Errorf("%d entries delivered, want the one in the readable collection", items)
+	}
+}
+
+// UC-WRK-48 check 4 on the walk: the initial sync sends a parent in another place's id to a reader
+// of the parent's collection only; any other reader gets `part_of: {available: false}`.
+func TestTheWalkSendsAParentInAnotherPlaceOnlyToItsReaders(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		readable bool
+	}{{"a reader of the parent", true}, {"a reader without the parent's collection", false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			pull, f, store := walking(t)
+			parent := store.items[1].ID
+			store.items[0].PartOf = parent
+			f.auth.allowed[collectionB] = tc.readable
+
+			records, _ := wholeWalk(t, pull, 100)
+
+			var entry *Record
+			for i := range records {
+				if records[i].Entity == "item" && records[i].EntityID == store.items[0].ID && records[i].Payload["title"] != nil {
+					entry = &records[i]
+				}
+			}
+			if entry == nil {
+				t.Fatalf("the entry naming the parent was not delivered")
+			}
+			if _, leaked := entry.Payload[workservice.PartOfCollectionKey]; leaked {
+				t.Errorf("the parent's collection key travelled: %v", entry.Payload)
+			}
+			got, named := entry.Payload[work.FieldPartOfID]
+			if tc.readable && got != parent.String() {
+				t.Errorf("part_of_id = %v, want %s", got, parent)
+			}
+			if !tc.readable {
+				if named {
+					t.Errorf("part_of_id reached a reader without the parent's collection: %v", got)
+				}
+				if ref, _ := entry.Payload["part_of"].(map[string]any); ref["available"] != false {
+					t.Errorf("part_of = %v, want available false", entry.Payload["part_of"])
+				}
+			}
+		})
 	}
 }
 

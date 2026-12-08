@@ -118,7 +118,7 @@ func (h DropItemOnColumn) plan(
 	if err != nil {
 		return domain.DropPlan{}, err
 	}
-	mode := domain.StateModeOf(item.Type, inForce, len(board.Columns))
+	mode := board.ModeOf(item, inForce)
 	var offered []domain.WorkflowStep
 	if inForce {
 		item.Status = StatusOf(workflow.Published, item)

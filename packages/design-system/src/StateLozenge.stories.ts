@@ -27,3 +27,15 @@ export const long: Story = {
   about: 'A lozenge never wraps; in a narrow column it ends in an ellipsis and keeps its glyph.',
   args: { mode: 'long' },
 };
+
+export const round: Story = {
+  name: 'Round, at a group’s head',
+  about: 'A parent’s status at the head of its group (GroupHead; scenes #s5, #s6): a pill without an edge and a dot of the tone where the glyph stands. The word says the state, so the dot is never alone (rule 3).',
+  args: { mode: 'round' },
+};
+
+export const tag: Story = {
+  name: 'Tag, a setting’s mark',
+  about: 'What a setting or a product stands under (scenes #s4, #s10e, #s10f, #s10h): mono capitals on the tone’s surface without an edge, the lock only where the caller gives it. The word carries the mark, so the tone is never alone (rule 3); a reader hears the word in its own case.',
+  args: { mode: 'tag' },
+};

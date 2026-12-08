@@ -15,6 +15,7 @@ import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
 import { PAGE } from './fixture.mjs';
 import { productWalk } from './productwalk.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -63,9 +64,9 @@ test('chromium: a form field\'s conditions are folded, picked in words, the expr
 
   await severity.getByRole('button', { name: /^Conditions/ }).click();
   const required = severity.getByRole('group', { name: 'Required when' });
-  await required.getByLabel('When the field').selectOption({ label: 'Severity' });
-  await required.getByLabel('Compares').selectOption({ label: 'is' });
-  await required.getByLabel('Value').selectOption('high');
+  await choose(required.getByLabel('When the field'), { label: 'Severity' });
+  await choose(required.getByLabel('Compares'), { label: 'is' });
+  await choose(required.getByLabel('Value'), 'high');
   assert.equal(await required.getByLabel('Required when (expression)').count(), 0, 'Advanced opened by itself for a pick');
   await required.getByRole('button', { name: /^Advanced/ }).click();
   assert.equal(await required.getByLabel('Required when (expression)').inputValue(), 'entry.custom_fields.severity == "high"');

@@ -94,7 +94,7 @@ test('chromium: a proposal is previewed with its reach and applied only once ack
   await row.getByRole('button').first().click();
   const dialog = page.locator('dialog[open]');
   await dialog.getByText('field “cost”: 7 entries show fewer values - nothing is deleted').waitFor({ timeout: 10_000 });
-  assert.match((await dialog.textContent()) ?? '', /Time: 12 people are left without the module/);
+  assert.match((await dialog.textContent()) ?? '', /Time: 12 people are left without the product/);
   // The plan in words: the block by its name, never the document's path (user-experience.md §5.4).
   await dialog.getByText('Removes the field “cost”').waitFor({ timeout: 10_000 });
   assert.doesNotMatch((await dialog.textContent()) ?? '', /fields\.cost|modules\.time/);

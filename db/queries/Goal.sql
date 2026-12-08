@@ -49,7 +49,7 @@ WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND grade IS
 SELECT id, period_id, hub_id, parent_id, title, description, owner_id, status, confidence,
        key_results, grade, version
 FROM goal
-WHERE tenant_id = current_tenant_id()
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
   AND (sqlc.narg('period_id')::uuid IS NULL OR period_id = sqlc.narg('period_id')::uuid)
   AND (sqlc.narg('parent_id')::uuid IS NULL OR parent_id = sqlc.narg('parent_id')::uuid)
   AND (sqlc.narg('owner_id')::uuid IS NULL OR owner_id = sqlc.narg('owner_id')::uuid)
@@ -61,7 +61,14 @@ LIMIT sqlc.arg('max')::int;
 SELECT id, period_id, hub_id, parent_id, title, description, owner_id, status, confidence,
        key_results, grade, version
 FROM goal
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid;
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL;
+
+-- name: FindTrashedGoal :one
+-- A goal in the trash, read for its restore.
+SELECT id, period_id, hub_id, parent_id, title, description, owner_id, status, confidence,
+       key_results, grade, version
+FROM goal
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NOT NULL;
 
 -- name: LockGoals :exec
 -- Taken before the workspace's goals are counted against their ceiling, for the rest of the
@@ -69,7 +76,7 @@ WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid;
 SELECT pg_advisory_xact_lock(hashtextextended('goals/' || current_tenant_id()::text, 0));
 
 -- name: CountGoals :one
-SELECT count(*)::int FROM goal WHERE tenant_id = current_tenant_id();
+SELECT count(*)::int FROM goal WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL;
 
 -- name: InsertGoal :exec
 INSERT INTO goal (id, tenant_id, period_id, hub_id, parent_id, title, description, owner_id, status,
@@ -91,16 +98,36 @@ WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid
 UPDATE goal SET parent_id = sqlc.narg('new_parent_id')::uuid, version = version + 1
 WHERE tenant_id = current_tenant_id() AND parent_id = sqlc.arg('parent_id')::uuid;
 
--- name: DeleteGoal :execrows
-DELETE FROM goal
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid
+-- name: TrashGoal :execrows
+-- Puts a goal in the trash with its links and check-ins, which the purge removes with it.
+UPDATE goal SET deleted_at = sqlc.arg('at'), updated_at = sqlc.arg('at'), version = version + 1,
+  deleted_by_type = NULLIF(sqlc.arg('by_type')::text, ''), deleted_by_id = sqlc.narg('by')::uuid
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
   AND version = sqlc.arg('expected_version')::int;
+
+-- name: RestoreGoal :execrows
+-- Brings a trashed goal back under its parent, or at the top where the parent is no longer
+-- outside the trash: the goals under it moved up when it went, so no loop can arise.
+UPDATE goal g SET deleted_at = NULL, updated_at = sqlc.arg('at'), version = g.version + 1,
+  deleted_by_type = NULL, deleted_by_id = NULL,
+  parent_id = CASE WHEN EXISTS (
+    SELECT 1 FROM goal p WHERE p.tenant_id = g.tenant_id AND p.id = g.parent_id AND p.deleted_at IS NULL
+  ) THEN g.parent_id END
+WHERE g.tenant_id = current_tenant_id() AND g.id = sqlc.arg('id')::uuid AND g.deleted_at IS NOT NULL;
 
 -- name: ListGoalEntries :many
 SELECT goal_id, entry_id
 FROM goal_entry
 WHERE tenant_id = current_tenant_id() AND goal_id = ANY (sqlc.arg('goal_ids')::uuid[])
 ORDER BY goal_id, created_at, entry_id;
+
+-- name: ListGoalPlaces :many
+-- The places that hold a live goal, the workspace as null: what a grouping by goals asks the
+-- reader's reading of.
+SELECT DISTINCT hub_id
+FROM goal
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
+ORDER BY hub_id NULLS FIRST;
 
 -- name: ListGoalsOfEntry :many
 SELECT goal_id
@@ -196,14 +223,20 @@ LIMIT sqlc.arg('max')::int;
 -- name: ListDashboards :many
 SELECT id, hub_id, owner_id, name, sharing, group_ids, widgets, version, filter
 FROM dashboard
-WHERE tenant_id = current_tenant_id()
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL
 ORDER BY name COLLATE hubtask_name, id
 LIMIT sqlc.arg('max')::int;
 
 -- name: FindDashboard :one
 SELECT id, hub_id, owner_id, name, sharing, group_ids, widgets, version, filter
 FROM dashboard
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid;
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL;
+
+-- name: FindTrashedDashboard :one
+-- A dashboard in the trash, read for its restore.
+SELECT id, hub_id, owner_id, name, sharing, group_ids, widgets, version, filter
+FROM dashboard
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NOT NULL;
 
 -- name: InsertDashboard :exec
 INSERT INTO dashboard (id, tenant_id, hub_id, owner_id, name, sharing, group_ids, widgets, filter, created_at, updated_at, updated_by, version)
@@ -215,13 +248,20 @@ UPDATE dashboard SET
   name = sqlc.arg('name'), sharing = sqlc.arg('sharing'), group_ids = coalesce(sqlc.arg('group_ids')::uuid[], '{}'),
   widgets = sqlc.arg('widgets')::jsonb, filter = sqlc.arg('filter'),
   updated_at = sqlc.arg('at'), updated_by = sqlc.narg('by'), version = version + 1
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
   AND version = sqlc.arg('expected_version')::int;
 
--- name: DeleteDashboard :execrows
-DELETE FROM dashboard
-WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid
+-- name: TrashDashboard :execrows
+-- Puts a dashboard in the trash with its digests, which skip it while it is there.
+UPDATE dashboard SET deleted_at = sqlc.arg('at'), updated_at = sqlc.arg('at'), version = version + 1,
+  deleted_by_type = NULLIF(sqlc.arg('by_type')::text, ''), deleted_by_id = sqlc.narg('by')::uuid
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NULL
   AND version = sqlc.arg('expected_version')::int;
+
+-- name: RestoreDashboard :execrows
+UPDATE dashboard SET deleted_at = NULL, updated_at = sqlc.arg('at'), version = version + 1,
+  deleted_by_type = NULL, deleted_by_id = NULL
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')::uuid AND deleted_at IS NOT NULL;
 
 -- name: FindDashboardDigest :one
 SELECT id, dashboard_id, account_id, cadence, weekday, hour, time_zone, next_at, last_sent_at
@@ -271,3 +311,13 @@ WHERE token_hash = sqlc.arg('token_hash');
 
 -- name: DeletePortfolioPublicLink :execrows
 DELETE FROM portfolio_public_link WHERE tenant_id = current_tenant_id() AND portfolio_id = sqlc.arg('portfolio_id');
+
+-- name: CountPortfoliosReach :one
+-- What leaving Goals' Portfolios and roadmap out hides: the workspace's portfolios, at the
+-- workspace and at a hub alike, as a portfolio is the workspace's.
+SELECT count(*)::int AS portfolios FROM portfolio p WHERE p.tenant_id = current_tenant_id();
+
+-- name: CountPublicRoadmapsReach :one
+-- What leaving Goals' Public roadmaps out hides: the workspace's roadmap links, at the workspace
+-- and at a hub alike, as a portfolio is the workspace's.
+SELECT count(*)::int AS links FROM portfolio_public_link l WHERE l.tenant_id = current_tenant_id();

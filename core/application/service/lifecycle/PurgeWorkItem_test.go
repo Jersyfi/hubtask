@@ -426,3 +426,29 @@ func TestEmptyingTheTrashTakesItsPagesAndBoards(t *testing.T) {
 		t.Errorf("devices were told of %d removals, want 3", len(changes.recorded))
 	}
 }
+
+// A time record is its person's own (T-04): emptying the trash takes the emptier's own records and
+// leaves another person's to the trash period.
+func TestEmptyingTheTrashLeavesAnotherPersonsTimeRecords(t *testing.T) {
+	other := shared.MustParseID("0192f000-0000-7000-8000-0000000000fc")
+	h := newPurgeHarness()
+	record := func(n int, person shared.ID) documentRow {
+		return documentRow{
+			doc:       TrashedDocument{Entity: "time_record", ID: docID(n), Contributors: []shared.ID{person}, PersonID: person, Told: true},
+			deletedAt: now.Add(-time.Minute),
+		}
+	}
+	store := &documentStore{rows: []documentRow{record(1, accountID), record(2, other)}}
+	emptying := h.empty()
+	emptying.Documents = DocumentSweep{Trash: store, Changes: &changeSink{}, HLC: &hlcSource{}}
+	outcome, err := emptying.Execute(t.Context(), actor())
+	if err != nil {
+		t.Fatalf("emptying the trash was refused: %v", err)
+	}
+	if len(store.rows) != 1 || store.rows[0].doc.ID != docID(2) {
+		t.Fatalf("left %+v, want only the other person's record", store.rows)
+	}
+	if outcome.Held != 0 {
+		t.Errorf("the outcome is %+v, want nothing counted as held", outcome)
+	}
+}

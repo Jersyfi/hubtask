@@ -16,6 +16,7 @@ import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
 import { COLLECTION, HUB, MANIFEST, signedIn, stub } from './fixture.mjs';
 import { chipsOf, describedBy, focused } from './several.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -89,7 +90,7 @@ test('chromium: a subscription takes a condition and a scope, and says both back
   await dialog.getByLabel('Where to deliver').fill('https://example.org/hooks/narrow');
   await dialog.getByRole('button', { name: /^Advanced/ }).click();
   await dialog.getByLabel('An entry is created', { exact: true }).check();
-  await dialog.getByLabel('Where it listens').selectOption({ label: `The collection ${HUB.name} · ${COLLECTION.name}` });
+  await choose(dialog.getByLabel('Where it listens'), { label: `The collection ${HUB.name} · ${COLLECTION.name}` });
   await dialog.getByLabel('Only when (optional)').fill('data.title.startsWith("Ship")');
   const posted = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/integrations/webhooks'), { timeout: 5_000 });
   await dialog.getByRole('button', { name: 'Subscribe', exact: true }).last().click();

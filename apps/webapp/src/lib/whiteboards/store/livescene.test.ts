@@ -140,7 +140,7 @@ test('a writer\'s board reads the server\'s hand-out once, at its arrival, not o
   scene.destroy();
 });
 
-test('UC-CNV-05 check 6: a covered note of another person in the hand-out shows none of its words before the arrival, though the saved scene names no cover', () => {
+test('UC-CNV-05 check 7: a covered note of another person in the hand-out shows none of its words before the arrival, though the saved scene names no cover', () => {
   const saved: Element[] = [{ id: 's', kind: 'STICKY', x: 0, y: 0, width: 160, height: 160, text: 'Saved' }];
   const scene = new LiveScene(saved, false);
   scene.model.observe((ids) => scene.refresh(ids));

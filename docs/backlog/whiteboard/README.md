@@ -603,7 +603,7 @@ for it. The texts are in [`specification.md`](./specification.md) §9. Each chan
 | UC-CNV-03 | *Where it ends*, first bullet replaced: a PDF's pages are pictures; "no import of other tools' boards … and no CSV of notes" is gone | decision |
 | UC-CNV-04 | New checks 8–14: align and distribute with equal gaps; the object's menu; *Tidy as tree* and the tree keys; frames carry their content; locked means locked; the eight new templates; the workspace's templates first | decision |
 | UC-CNV-04 | *Where it ends*: "tables, mind-map nodes with automatic layout" and "no template a workspace makes and governs itself" are gone; the first bullet is replaced by "no shape libraries, icon sets or diagram types beyond the twenty outlines" | decision |
-| UC-CNV-05 | New checks 5–9: votes shown at the end; private mode; presenting; *Bring everyone to me*; the timer's sound | decision |
+| UC-CNV-05 | New checks 6–10: votes shown at the end; private mode; presenting; *Bring everyone to me*; the timer's sound | decision |
 | UC-CNV-05 | *Where it ends*, first bullet replaced: no visitors by link, reactions or polls; private mode is a courtesy of the screen | decision |
 | UC-CNV-06 | New check 6: a version is looked at before it is brought back | decision |
 | UC-CNV-08 | New checks 5–8: drop, paste and several files; proportions; a PDF as its pages; a save places the saver's own files | decision |

@@ -41,8 +41,10 @@
   );
 </script>
 
+<!-- ✕ is a third answer, not *Keep*: closing leaves the text unsaved and the next save asks again. -->
 <Dialog
   bind:isOpen
+  hasCloseControl
   size="s"
   isAlert
   title={field === 'title' ? t('app.sync.meanwhile.dialog_title') : t('app.sync.meanwhile.dialog_notes')}

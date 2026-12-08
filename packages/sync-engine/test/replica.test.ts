@@ -723,3 +723,9 @@ test('a label deleted and then restored is held whole again', async () => {
 test('an entry\'s scheduling is held under its own collection', () => {
   assert.equal(collectionOf('entry_schedule'), 'entry_schedules');
 });
+
+// UC-WRK-47 offline (clients.md §5): a level's change record is held under the levels, whose
+// rows the replica answers `GET /levels` from.
+test('a level is held under the levels', () => {
+  assert.equal(collectionOf('level'), 'levels');
+});

@@ -141,6 +141,7 @@ func (h ListWhiteboardTemplates) Execute(ctx context.Context, actor appshared.Ac
 func (h ListWhiteboardTemplates) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ListWhiteboardTemplatesName, Permission: service.PermissionRead,
+		JudgedAtWorkspace: "a workspace's templates are its own; a template belongs to no hub.",
 		Summary: "Reads the templates the workspace keeps for its boards, by name, without their objects. " +
 			"Any member of the workspace reads them; at most 200 exist.",
 		SideEffects: "None. Reads only.",
@@ -198,12 +199,13 @@ func (t Templates) read(ctx context.Context, actor appshared.ActorContext, id sh
 func (h ReadWhiteboardTemplate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ReadWhiteboardTemplateName, Permission: service.PermissionRead,
-		Summary:     "Reads one of the workspace's whiteboard templates with its objects. Any member of the workspace reads it.",
-		SideEffects: "None. Reads only.",
-		TokenScope:  boardsRead,
-		ReadOnly:    true,
-		Input:       []usecase.Field{templateIDField},
-		Audit:       usecase.AuditDeclaration{Action: TemplateReadAction, TargetType: templateTarget, Severity: audit.SeverityInfo},
+		JudgedAtWorkspace: "a workspace's templates are its own; a template belongs to no hub.",
+		Summary:           "Reads one of the workspace's whiteboard templates with its objects. Any member of the workspace reads it.",
+		SideEffects:       "None. Reads only.",
+		TokenScope:        boardsRead,
+		ReadOnly:          true,
+		Input:             []usecase.Field{templateIDField},
+		Audit:             usecase.AuditDeclaration{Action: TemplateReadAction, TargetType: templateTarget, Severity: audit.SeverityInfo},
 		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
 			id, err := in.ID("whiteboard_template_id")
 			if err != nil {
@@ -517,6 +519,7 @@ func templateVersionHeld(template domain.Template, expected int) error {
 func (h ChangeWhiteboardTemplate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ChangeWhiteboardTemplateName, Permission: service.PermissionStructure,
+		JudgedAtWorkspace: "a workspace's templates are its own; a template belongs to no hub.",
 		Summary: "Renames one of the workspace's whiteboard templates or changes its description; its objects are " +
 			"changed by keeping a new template. Needs the right to change the workspace's shape.",
 		SideEffects: "Writes the changed fields and an audit entry.",
@@ -603,6 +606,7 @@ func (t Templates) underHold(ctx context.Context) (bool, error) {
 func (h RemoveWhiteboardTemplate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: RemoveWhiteboardTemplateName, Permission: service.PermissionStructure,
+		JudgedAtWorkspace: "a workspace's templates are its own; a template belongs to no hub.",
 		Summary: "Removes one of the workspace's whiteboard templates at once; there is no trash. The board it was " +
 			"made from and the boards made from it keep their objects and files. Under a legal hold on the workspace " +
 			"it is kept, unreadable, until the hold ends. Needs the right to change the workspace's shape.",

@@ -1755,7 +1755,7 @@ func (q *Queries) SnapshotCustomRoles(ctx context.Context, arg SnapshotCustomRol
 const snapshotDashboards = `-- name: SnapshotDashboards :many
 SELECT id, hub_id, owner_id, name, sharing, group_ids, widgets, version, filter
 FROM dashboard
-WHERE tenant_id = current_tenant_id() AND id > $1
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL AND id > $1
 ORDER BY id
 LIMIT $2
 `
@@ -2048,7 +2048,7 @@ func (q *Queries) SnapshotEntrySlas(ctx context.Context, arg SnapshotEntrySlasPa
 const snapshotEntryTypes = `-- name: SnapshotEntryTypes :many
 SELECT id, tenant_id, key, level, system, name, icon, color_token, completable, workflow, record,
   schedulable, estimable, allowed_children, position, archived_at, created_at, updated_at, version, form,
-  description, translations, hub_id, copied_from
+  description, translations, hub_id, copied_from, level_key
 FROM entry_type
 WHERE tenant_id = current_tenant_id() AND id > $1
 ORDER BY id
@@ -2095,6 +2095,7 @@ func (q *Queries) SnapshotEntryTypes(ctx context.Context, arg SnapshotEntryTypes
 			&i.Translations,
 			&i.HubID,
 			&i.CopiedFrom,
+			&i.LevelKey,
 		); err != nil {
 			return nil, err
 		}
@@ -2164,7 +2165,7 @@ func (q *Queries) SnapshotFileLinks(ctx context.Context, arg SnapshotFileLinksPa
 const snapshotGoalCheckIns = `-- name: SnapshotGoalCheckIns :many
 SELECT c.id, c.goal_id, c.author_id, c.status, c.confidence, c.note, c."values", c.created_at, g.hub_id
 FROM goal_check_in c
-JOIN goal g ON g.tenant_id = c.tenant_id AND g.id = c.goal_id
+JOIN goal g ON g.tenant_id = c.tenant_id AND g.id = c.goal_id AND g.deleted_at IS NULL
 WHERE c.tenant_id = current_tenant_id() AND c.id > $1
 ORDER BY c.id
 LIMIT $2
@@ -2272,7 +2273,7 @@ const snapshotGoals = `-- name: SnapshotGoals :many
 SELECT id, period_id, hub_id, parent_id, title, description, owner_id, status, confidence,
        key_results, grade, version
 FROM goal
-WHERE tenant_id = current_tenant_id() AND id > $1
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL AND id > $1
 ORDER BY id
 LIMIT $2
 `
@@ -2362,6 +2363,62 @@ func (q *Queries) SnapshotLabels(ctx context.Context, arg SnapshotLabelsParams) 
 			&i.ColorToken,
 			&i.Description,
 			&i.DeletedAt,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const snapshotLevels = `-- name: SnapshotLevels :many
+SELECT id, tenant_id, hub_id, key, system, shape, name, plural_name, translations, icon, rank_key,
+  children, standalone, nests, board, archived_at, created_at, updated_at, version
+FROM level
+WHERE tenant_id = current_tenant_id() AND id > $1
+ORDER BY id
+LIMIT $2
+`
+
+type SnapshotLevelsParams struct {
+	After pgtype.UUID
+	Batch int32
+}
+
+// The workspace's level rows (migration 0451); a workspace without a level of its own has none,
+// and its system levels are the domain's.
+func (q *Queries) SnapshotLevels(ctx context.Context, arg SnapshotLevelsParams) ([]Level, error) {
+	rows, err := q.db.Query(ctx, snapshotLevels, arg.After, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Level{}
+	for rows.Next() {
+		var i Level
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.HubID,
+			&i.Key,
+			&i.System,
+			&i.Shape,
+			&i.Name,
+			&i.PluralName,
+			&i.Translations,
+			&i.Icon,
+			&i.RankKey,
+			&i.Children,
+			&i.Standalone,
+			&i.Nests,
+			&i.Board,
+			&i.ArchivedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 			&i.Version,
 		); err != nil {
 			return nil, err
@@ -2490,7 +2547,7 @@ SELECT id, account_id, entry_id, work_type, day, started_at, minutes, note, bill
   corrects, created_at, updated_at, version
 FROM time_record
 WHERE tenant_id = current_tenant_id() AND account_id = $1::uuid
-  AND id > $2
+  AND deleted_at IS NULL AND id > $2
 ORDER BY id
 LIMIT $3
 `
@@ -2705,6 +2762,40 @@ func (q *Queries) SnapshotPages(ctx context.Context, arg SnapshotPagesParams) ([
 	return items, nil
 }
 
+const snapshotPartOfCollections = `-- name: SnapshotPartOfCollections :many
+SELECT wi.id, wi.collection_id
+FROM work_item wi
+WHERE wi.tenant_id = current_tenant_id() AND wi.id = ANY($1::uuid[])
+`
+
+type SnapshotPartOfCollectionsRow struct {
+	ID           pgtype.UUID
+	CollectionID pgtype.UUID
+}
+
+// The collection of each parent in another place a page of entries or of changes names, trashed
+// ones included: the walk and the stream send `part_of_id` only to a reader of the collection the
+// parent stands in now (contract §16).
+func (q *Queries) SnapshotPartOfCollections(ctx context.Context, ids []pgtype.UUID) ([]SnapshotPartOfCollectionsRow, error) {
+	rows, err := q.db.Query(ctx, snapshotPartOfCollections, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SnapshotPartOfCollectionsRow{}
+	for rows.Next() {
+		var i SnapshotPartOfCollectionsRow
+		if err := rows.Scan(&i.ID, &i.CollectionID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const snapshotPortfolios = `-- name: SnapshotPortfolios :many
 SELECT id, parent_id, name, description, owner_id, status, version
 FROM portfolio
@@ -2872,7 +2963,7 @@ const snapshotReleases = `-- name: SnapshotReleases :many
 SELECT id, hub_id, name, description, release_on, state, released_at, notes_page_id, created_at,
   created_by, updated_at, version
 FROM release
-WHERE tenant_id = current_tenant_id() AND id > $1
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL AND id > $1
 ORDER BY id
 LIMIT $2
 `
@@ -3164,7 +3255,7 @@ SELECT id, collection_id, name, goal, start_on, end_on, state, unit, committed_v
   committed_count, completed_value, completed_count, started_at, closed_at, created_at,
   created_by, updated_at, version
 FROM sprint
-WHERE tenant_id = current_tenant_id() AND id > $1
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL AND id > $1
 ORDER BY id
 LIMIT $2
 `
@@ -3554,7 +3645,7 @@ SELECT
   rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
   rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
   wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
-  wi.version, wi.number, wi.entry_type, wi.status
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
 FROM work_item wi
 LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
 WHERE wi.tenant_id = current_tenant_id() AND wi.deleted_at IS NULL AND wi.id > $1
@@ -3612,6 +3703,8 @@ type SnapshotWorkItemsRow struct {
 	Number                *int64
 	EntryType             *string
 	Status                *string
+	Level                 *string
+	PartOfID              pgtype.UUID
 }
 
 func (q *Queries) SnapshotWorkItems(ctx context.Context, arg SnapshotWorkItemsParams) ([]SnapshotWorkItemsRow, error) {
@@ -3668,6 +3761,8 @@ func (q *Queries) SnapshotWorkItems(ctx context.Context, arg SnapshotWorkItemsPa
 			&i.Number,
 			&i.EntryType,
 			&i.Status,
+			&i.Level,
+			&i.PartOfID,
 		); err != nil {
 			return nil, err
 		}

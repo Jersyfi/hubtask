@@ -6,7 +6,7 @@
   /** A swatch's colour: one of the ten labels, paper (the raised surface), ink (a line's own colour), or none. */
   export type SwatchColour = LabelToken | 'paper' | 'ink' | 'none';
 
-  export interface Swatch {
+  export interface SwatchOption {
     readonly value: string;
     /** The colour's word, resolved: a swatch is never named by its colour alone. */
     readonly label: string;
@@ -26,7 +26,7 @@
     /** What is chosen: the group's accessible name. */
     label: string;
     value: string | undefined;
-    options: readonly Swatch[];
+    options: readonly SwatchOption[];
     onchange: (value: string) => void;
   }
 

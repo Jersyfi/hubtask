@@ -81,3 +81,37 @@ func (q *Queries) ListTemplatePages(ctx context.Context, hubID pgtype.UUID) ([]L
 	}
 	return items, nil
 }
+
+const templateKeysTakenAt = `-- name: TemplateKeysTakenAt :many
+SELECT DISTINCT m.key
+FROM template_page m
+JOIN template_page t ON t.tenant_id = m.tenant_id AND t.key = m.key AND t.hub_id = $1
+WHERE m.tenant_id = current_tenant_id() AND m.page_id = ANY($2::uuid[]) AND t.page_id <> m.page_id
+ORDER BY m.key
+`
+
+type TemplateKeysTakenAtParams struct {
+	HubID pgtype.UUID
+	Ids   []pgtype.UUID
+}
+
+// The keys of the marked pages among the ids that the hub marks already for another page.
+func (q *Queries) TemplateKeysTakenAt(ctx context.Context, arg TemplateKeysTakenAtParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, templateKeysTakenAt, arg.HubID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		items = append(items, key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

@@ -7,6 +7,8 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"strings"
 	"sync"
 	"time"
@@ -68,62 +70,84 @@ func (d Desk) presetTemplates(ctx context.Context, actor appshared.ActorContext)
 // shipped holds Hubtask's document templates, one file each: a template of the HUBTASK origin is
 // the release's, read once (configuration.md §7). Its words are written in English and planned in
 // the applying person's language (TemplateWords.go); the workspace stores them as its own text and
-// renames them at will.
+// renames them at will. A reworked one names the migration it needs (requires_floor) and keeps
+// its version from before under shipped/previous/, offered until the release gate opens.
 //
-//go:embed shipped/*.json
+//go:embed shipped
 var shipped embed.FS
 
-var bundled = sync.OnceValues(func() ([]domain.Template, error) {
-	entries, err := shipped.ReadDir("shipped")
-	if err != nil {
-		return nil, err
-	}
-	out := make([]domain.Template, 0, len(entries))
-	for _, entry := range entries {
-		raw, err := shipped.ReadFile("shipped/" + entry.Name())
+var bundled = sync.OnceValues(func() ([]domain.Template, error) { return loadShipped(shipped) })
+
+// loadShipped reads every template file of shipped/ and of shipped/previous/, which may be absent.
+func loadShipped(files fs.FS) ([]domain.Template, error) {
+	var out []domain.Template
+	for _, dir := range []string{"shipped", "shipped/previous"} {
+		entries, err := fs.ReadDir(files, dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
-		var file struct {
-			Key      string         `json:"key"`
-			Version  int            `json:"version"`
-			Document map[string]any `json:"document"`
-			Hub      map[string]any `json:"hub"`
-			// Collection is the part a collection takes, its blocks keyed without a handle.
-			Collection map[string]any `json:"collection"`
-			Questions  []struct {
-				Key      string   `json:"key"`
-				Kind     string   `json:"kind"`
-				Required bool     `json:"required"`
-				Default  string   `json:"default"`
-				Options  []string `json:"options"`
-			} `json:"questions"`
+		for _, entry := range entries {
+			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+				continue
+			}
+			raw, err := fs.ReadFile(files, dir+"/"+entry.Name())
+			if err != nil {
+				return nil, err
+			}
+			template, err := shippedTemplate(raw)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, template)
 		}
-		if err := json.Unmarshal(raw, &file); err != nil {
-			return nil, err
-		}
-		template := domain.Template{
-			Key: file.Key, Version: file.Version, Name: file.Key, Origin: domain.OriginHubtask,
-			Document: shippedDocument(file.Document), CreatedAt: shippedAt,
-		}
-		if file.Hub != nil {
-			template.Hub = shippedDocument(file.Hub)
-		}
-		if file.Collection != nil {
-			template.Collection = shippedDocument(file.Collection)
-		}
-		for _, q := range file.Questions {
-			template.Questions = append(template.Questions, domain.Question{
-				Key: q.Key, Kind: domain.QuestionKind(q.Kind), Required: q.Required, Default: q.Default, Options: q.Options,
-			})
-		}
-		if err := domain.ValidQuestions(template.Questions); err != nil {
-			return nil, err
-		}
-		out = append(out, template)
 	}
 	return out, nil
-})
+}
+
+// shippedTemplate reads one template file.
+func shippedTemplate(raw []byte) (domain.Template, error) {
+	var file struct {
+		Key           string         `json:"key"`
+		Version       int            `json:"version"`
+		RequiresFloor int            `json:"requires_floor"`
+		Document      map[string]any `json:"document"`
+		Hub           map[string]any `json:"hub"`
+		// Collection is the part a collection takes, its blocks keyed without a handle.
+		Collection map[string]any `json:"collection"`
+		Questions  []struct {
+			Key      string   `json:"key"`
+			Kind     string   `json:"kind"`
+			Required bool     `json:"required"`
+			Default  string   `json:"default"`
+			Options  []string `json:"options"`
+		} `json:"questions"`
+	}
+	if err := json.Unmarshal(raw, &file); err != nil {
+		return domain.Template{}, err
+	}
+	template := domain.Template{
+		Key: file.Key, Version: file.Version, Name: file.Key, Origin: domain.OriginHubtask,
+		Document: shippedDocument(file.Document), CreatedAt: shippedAt, RequiresFloor: file.RequiresFloor,
+	}
+	if file.Hub != nil {
+		template.Hub = shippedDocument(file.Hub)
+	}
+	if file.Collection != nil {
+		template.Collection = shippedDocument(file.Collection)
+	}
+	for _, q := range file.Questions {
+		template.Questions = append(template.Questions, domain.Question{
+			Key: q.Key, Kind: domain.QuestionKind(q.Kind), Required: q.Required, Default: q.Default, Options: q.Options,
+		})
+	}
+	if err := domain.ValidQuestions(template.Questions); err != nil {
+		return domain.Template{}, err
+	}
+	return template, nil
+}
 
 func shippedDocument(raw map[string]any) domain.Document {
 	document := domain.Document{}
@@ -146,6 +170,11 @@ func presetTemplate(row map[string]any) (domain.Template, bool) {
 	structure := domain.Section{}
 	settings, _ := row["settings"].(map[string]any)
 	for setting, value := range settings {
+		// The ladder answered beside the levels and the board's mark are no settings: a block of
+		// either is refused when the template is taken (config.key_unknown).
+		if _, err := workmodel.ParseStructureSetting(setting); err != nil {
+			continue
+		}
 		structure[setting] = domain.Block{settingValueField: value}
 	}
 	template := domain.Template{Version: 1, Document: domain.Document{sectionStructure: structure}, CreatedAt: shippedAt}

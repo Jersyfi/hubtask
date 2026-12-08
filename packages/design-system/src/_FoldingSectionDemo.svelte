@@ -12,7 +12,7 @@
   interface Props {
     /** A prefix for the section ids, so two demos on one page keep theirs apart. */
     prefix?: string;
-    mode?: 'all' | 'short';
+    mode?: 'all' | 'short' | 'progress';
   }
 
   const { prefix = 'fold', mode = 'all' }: Props = $props();
@@ -50,6 +50,13 @@
 </script>
 
 <div class="column">
+  {#if mode === 'progress'}
+    {#each [['Sub-tasks', 2, 3], ['Stories', 8, 8], ['Epics', 0, 3]] as const as [name, done, total] (name)}
+      <FoldingSection id={`${prefix}-${name}`} title={name} count={`${done} of ${total}`} progress={{ done, total }}>
+        {#snippet children()}<ul class="rows">{#each Array.from({ length: total }, (_, at) => at) as at (at)}<li>{name} {at + 1}</li>{/each}</ul>{/snippet}
+      </FoldingSection>
+    {/each}
+  {:else}
   <FoldingSection id={`${prefix}-files`} title="Files" count="0" emptyLabel="Nothing attached yet.">
     {#snippet actions()}<Button tone="secondary" size="sm" icon="plus">Attach</Button>{/snippet}
   </FoldingSection>
@@ -115,6 +122,7 @@
       {/if}
     {/snippet}
   </FoldingSection>
+  {/if}
 </div>
 
 <style>

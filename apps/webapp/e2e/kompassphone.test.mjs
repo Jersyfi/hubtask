@@ -167,7 +167,9 @@ test('UC-INS-21 check 11: on a phone a module off at a hub takes its tool and it
   const tools = step(page).getByRole('list', { name: `Tools of ${IT.name}` });
   await tools.getByRole('link', { name: /^Queues/ }).waitFor({ timeout: 10_000 });
   assert.deepEqual(await texts(tools.getByRole('link')), ['Overview', 'Queues']);
-  assert.deepEqual(await heads(step(page).locator('h3')), ['Collections'], 'Contents stays with knowledge and whiteboards off');
+  // Notes are the base's (UC-DOC-19 check 1): without the Wiki and boards the hub's part is its notes.
+  await step(page).locator('h3', { hasText: 'Notes' }).waitFor({ timeout: 10_000 });
+  assert.deepEqual(await heads(step(page).locator('h3')), ['Collections', 'Notes'], 'the notes stay with knowledge and whiteboards off');
   assert.deepEqual(failures, []);
 });
 

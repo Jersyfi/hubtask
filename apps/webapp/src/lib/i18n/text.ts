@@ -36,3 +36,18 @@ export function truncateGraphemes(text: string, max: number, locale = 'en'): str
   return parts.length <= max ? text : parts.slice(0, max).join('');
 }
 
+
+/** Languages that write a noun with its capital inside a sentence, as German does. */
+const CAPITALISED_NOUNS = new Set(['de']);
+
+/**
+ * A name as it stands inside a phrase - a level's, *1 story · 8 points*: lower case where the
+ * language writes nouns so, as it is where it capitalises them (*1 Story · 8 Punkte*). A name
+ * that is an abbreviation, its second letter a capital too, stays as it is.
+ */
+export function nounInPhrase(name: string, locale: string): string {
+  const language = locale.split('-')[0]?.toLowerCase() ?? '';
+  const [first = '', second = ''] = Array.from(name);
+  if (CAPITALISED_NOUNS.has(language) || second !== second.toLocaleLowerCase(locale)) return name;
+  return first.toLocaleLowerCase(locale) + name.slice(first.length);
+}

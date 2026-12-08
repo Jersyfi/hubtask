@@ -127,7 +127,6 @@ const LISTED = new Set([
   'app.mfa.recovery_hint',
   'app.mfa.replace_intro',
   'app.mfa.secret_hint',
-  'app.modules.intro',
   'app.modules.off_wf_convert_hint',
   'app.modules.off_wf_pause_hint',
   'app.modules.on_hubs_hint',

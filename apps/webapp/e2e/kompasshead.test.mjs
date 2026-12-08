@@ -97,7 +97,8 @@ test('A collection\'s people and its â‹¯ stand in its head on every view, the â‹
 
 test('A hub tool\'s tabs draw one head - the trail, the tool\'s name, one figure slot - and the bar at one place', async (t) => {
   const browser = await sharedChromium(t);
-  const TOOLS = [['plan', ['', '/table', '/dependencies', '/releases', '/sprints']], ['time', ['', '/workload', '/budget']], ['goals', ['', '/dashboards']]];
+  // Goals has one tab since the dashboards went to Insight, so it draws no bar.
+  const TOOLS = [['plan', ['', '/table', '/dependencies', '/releases', '/sprints']], ['time', ['', '/workload', '/budget']]];
   for (const [name, size] of [['desktop', desktop], ['tablet', tablet], ['phone', phone]]) {
     const { page, failures, close } = await go(browser, { path: `/hubs/${PD.id}/plan`, ...size });
     t.after(close);
@@ -118,7 +119,7 @@ test('A hub tool\'s tabs draw one head - the trail, the tool\'s name, one figure
       assert.equal(each.bar.y, first.bar.y, `${name}: the bar of ${each.at} stands at ${each.bar.y}, Plan's at ${first.bar.y}`);
       assert.equal(each.heads, 1, `${name}: ${each.at} draws one title`);
     }
-    for (const [tool, title] of [['plan', 'Plan'], ['time', 'Time'], ['goals', 'Goals']]) {
+    for (const [tool, title] of [['plan', 'Plan'], ['time', 'Time']]) {
       assert.ok(seen.filter((each) => each.at.startsWith(tool)).every((each) => each.title === title), `${name}: every tab of ${tool} is titled ${title}`);
     }
     assert.deepEqual(failures, []);

@@ -85,8 +85,15 @@ const (
 	FieldType = "type"
 	// FieldEntryType is the key of the entry's type (UC-FLW-01): a workspace's own, or its level's
 	// system type when it has none, so the field is never absent.
-	FieldEntryType  = "entry_type"
-	FieldParentID   = "parent_id"
+	FieldEntryType = "entry_type"
+	// FieldLevel is the key of the level the entry stands on (UC-WRK-47): a workspace's or a
+	// hub's own, or its shape's system level where it stands on none. The use case resolves each
+	// key into the shape and the stored key (Asked.Levels), so the statement binds both.
+	FieldLevel    = "level"
+	FieldParentID = "parent_id"
+	// FieldParent is the entry's parent: the tree parent, else the parent in another place
+	// (UC-WRK-48) - `parent.any:`.
+	FieldParent     = "parent"
 	FieldCollection = "collection_id"
 	FieldBucketID   = "bucket_id"
 	// FieldStatus is the key of the entry's status in its workflow (UC-FLW-03); absent where no
@@ -103,10 +110,15 @@ const (
 	FieldCompletedAt = "completed_at"
 	FieldStartAt     = "start_at"
 	FieldDueAt       = "due_at"
-	FieldArchivedAt  = "archived_at"
-	FieldLabels      = "labels"
-	FieldAssigneeID  = "assignee_id"
-	FieldMembers     = "members"
+	// FieldDueBucket is where the entry's due date falls from the reader's today (DueMoments).
+	FieldDueBucket  = "due_bucket"
+	FieldArchivedAt = "archived_at"
+	FieldLabels     = "labels"
+	// FieldGoals are the goals an entry serves (GoalPlaces): a grouping, and CONTAINS for a
+	// group's next page.
+	FieldGoals      = "goals"
+	FieldAssigneeID = "assignee_id"
+	FieldMembers    = "members"
 	// FieldText is the one field with no column of its own: the full-text index over an entry's
 	// title and notes, which is what MATCHES reads. A virtual name rather than `title` or `notes`,
 	// because the vector covers both and a client that searched `title` and matched a word in the
@@ -209,6 +221,37 @@ func CustomField(name string) (string, bool) {
 	return key, true
 }
 
+// AncestorPrefix names the family of fields that compare an entry's nearest ancestor on one level
+// (data.md §8.1): `ancestor.<key>`, the key a level's.
+const AncestorPrefix = "ancestor."
+
+// AncestorField reports whether the name belongs to the family, and answers with the level key:
+// `[a-z][a-z0-9_]{0,49}`, recognised by shape and bound, never spliced.
+func AncestorField(name string) (string, bool) {
+	key, found := strings.CutPrefix(name, AncestorPrefix)
+	if !found || key == "" || len(key) > MaxCustomFieldKeyLength {
+		return "", false
+	}
+	for i, r := range key {
+		switch {
+		case r >= 'a' && r <= 'z':
+		case i > 0 && (r >= '0' && r <= '9' || r == '_'):
+		default:
+			return "", false
+		}
+	}
+	return key, true
+}
+
+// ancestorFieldEntry is the synthetic field one `ancestor.<key>` name resolves to: the nearest
+// ancestor's id, absent where the entry has no ancestor on that level.
+func ancestorFieldEntry(name string) Field {
+	return Field{
+		Name: name, Kind: KindID, Operators: []Operator{OpEq, OpIn, OpIsNull}, Nullable: true,
+		Groupable: true,
+	}
+}
+
 // customFieldEntry is the synthetic field one `custom_fields.<key>` name resolves to.
 func customFieldEntry(name string) Field {
 	return Field{
@@ -237,9 +280,22 @@ var catalogue = []Field{
 		Groupable: true,
 	},
 	{
+		// A string for the reason entry_type is one; a key no level has matches nothing. Not
+		// sortable: a level's order is its rank, which is data, and a group comes in it.
+		Name: FieldLevel, Kind: KindString,
+		Operators: []Operator{OpEq, OpNeq, OpIn, OpNotIn},
+		Groupable: true,
+	},
+	{
+		// Groupable: one group per parent, at most MaxGroups a response.
 		Name: FieldParentID, Kind: KindID,
 		Operators: []Operator{OpEq, OpNeq, OpIn, OpNotIn, OpIsNull},
-		Nullable:  true,
+		Nullable:  true, Groupable: true,
+	},
+	{
+		Name: FieldParent, Kind: KindID,
+		Operators: []Operator{OpEq, OpIn, OpIsNull},
+		Nullable:  true, Groupable: true,
 	},
 	{
 		Name: FieldCollection, Kind: KindID,
@@ -319,6 +375,14 @@ var catalogue = []Field{
 		Nullable:  true, Sortable: true,
 	},
 	{
+		// Never absent: an entry without a due date stands in NONE. Not sortable: the buckets are
+		// due_at ranges, and a sort by due_at already orders them.
+		Name: FieldDueBucket, Kind: KindEnum,
+		Operators: []Operator{OpEq, OpIn},
+		Values:    DueBuckets(),
+		Groupable: true,
+	},
+	{
 		Name: FieldArchivedAt, Kind: KindTimestamp,
 		Operators: []Operator{OpLt, OpLte, OpGt, OpGte, OpBetween, OpIsNull},
 		Nullable:  true, Sortable: true,
@@ -329,6 +393,14 @@ var catalogue = []Field{
 		// different questions behind one spelling.
 		Name: FieldLabels, Kind: KindIDSet,
 		Operators: []Operator{OpContains, OpContainsAny, OpContainsAll},
+		// An entry stands in the group of each of its labels (GroupBy.Paged).
+		Groupable: true,
+	},
+	{
+		// CONTAINS alone: the key of a group, sent back to continue it.
+		Name: FieldGoals, Kind: KindIDSet,
+		Operators: []Operator{OpContains},
+		Groupable: true,
 	},
 	{
 		// A scalar, so equality rather than the set operators: an entry has one assignee, and
@@ -466,6 +538,9 @@ func field(name, path string) (Field, error) {
 		// that matches nothing, which is the honest result rather than a refusal.
 		_ = key
 		return customFieldEntry(name), nil
+	}
+	if _, isAncestor := AncestorField(name); isAncestor {
+		return ancestorFieldEntry(name), nil
 	}
 	found, known := FieldByName(name)
 	if !known {

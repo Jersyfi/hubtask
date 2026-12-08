@@ -65,7 +65,7 @@ test('UC-CNV-05 check 3: the view told is its middle on the board, which a follo
   assert.deepEqual(follower, { zoom: 2, x: 100, y: 40 }, 'the follower does not see what the followed person sees');
 });
 
-test('UC-CNV-05 check 8: a writer\'s rising call brings this device to them; a first sight, a reader and an unchanged count bring nobody', () => {
+test('UC-CNV-05 check 9: a writer\'s rising call brings this device to them; a first sight, a reader and an unchanged count bring nobody', () => {
   const seen = new Map<number, number>();
   const at = (seq: number | undefined, writes = true) => peersOf(new Map<number, unknown>([[1, {}], [2, { name: 'Ada', writes: writes ? 2 : undefined, summon: seq === undefined ? undefined : { seq } }]]), 1, 'Someone');
   assert.equal(summoner(at(undefined), seen), undefined);
@@ -81,7 +81,7 @@ test('UC-CNV-05 check 8: a writer\'s rising call brings this device to them; a f
   assert.equal(summoner(at(6), later)?.name, 'Ada');
 });
 
-test('UC-CNV-05 check 8: a call does not pull a presenting device away, and brings it no more once it stops presenting', () => {
+test('UC-CNV-05 check 9: a call does not pull a presenting device away, and brings it no more once it stops presenting', () => {
   const seen = new Map<number, number>();
   const at = (seq: number) => peersOf(new Map<number, unknown>([[1, {}], [2, { name: 'Ada', writes: 2, summon: { seq } }]]), 1, 'Someone');
   assert.equal(broughtTo(at(1), seen, false), undefined);
@@ -90,7 +90,7 @@ test('UC-CNV-05 check 8: a call does not pull a presenting device away, and brin
   assert.equal(broughtTo(at(3), seen, false)?.name, 'Ada');
 });
 
-test('UC-CNV-05 check 6: a Reveal seen made is said once; one made before this device saw its person, or seen again after a gap, is said by nobody', () => {
+test('UC-CNV-05 check 7: a Reveal seen made is said once; one made before this device saw its person, or seen again after a gap, is said by nobody', () => {
   const at = (seq: number | undefined, writes = true) => peersOf(new Map<number, unknown>([[1, {}], [2, { name: 'Ada', writes: writes ? 2 : undefined, reveal: seq === undefined ? undefined : { seq } }]]), 1, 'Someone');
   const here = new Map<number, number>();
   assert.equal(revealer(at(undefined), here), undefined);
@@ -109,7 +109,7 @@ test('UC-CNV-05 check 6: a Reveal seen made is said once; one made before this d
   assert.equal(summoner(at(5), new Map([[2, 0]])), undefined, 'a Reveal brought this device');
 });
 
-test('UC-CNV-05 check 7: the trail is the last 600 ms of the pointer, at most 24 positions, oldest first', () => {
+test('UC-CNV-05 check 8: the trail is the last 600 ms of the pointer, at most 24 positions, oldest first', () => {
   const points = Array.from({ length: 40 }, (_, i) => ({ x: i + 0.4, y: 2 * i, at: 1000 + i * 10 }));
   const now = 1000 + 39 * 10;
   const trail = trailOf(points, now);
@@ -118,7 +118,7 @@ test('UC-CNV-05 check 7: the trail is the last 600 ms of the pointer, at most 24
   assert.deepEqual(trailOf(points, now + TRAIL_MS + 400), [], 'a pointer at rest leaves no trail');
 });
 
-test('UC-CNV-05 check 7: the trail starts again on another frame and when presenting ends, so no line joins two frames', () => {
+test('UC-CNV-05 check 8: the trail starts again on another frame and when presenting ends, so no line joins two frames', () => {
   const points = [{ x: 1, y: 2, at: 10 }, { x: 3, y: 4, at: 20 }];
   assert.deepEqual(pointsOnTurn(points, 'f1', 'f1'), points);
   assert.deepEqual(pointsOnTurn(points, 'f1', 'f2'), [], 'the trail ran on into the next frame');
@@ -126,7 +126,7 @@ test('UC-CNV-05 check 7: the trail starts again on another frame and when presen
   assert.deepEqual(pointsOnTurn(points, undefined, 'f1'), []);
 });
 
-test('UC-CNV-05 check 7: another client\'s trail and frame are read within their bounds, anything else is dropped', () => {
+test('UC-CNV-05 check 8: another client\'s trail and frame are read within their bounds, anything else is dropped', () => {
   const read = (state: unknown) => peersOf(new Map<number, unknown>([[1, {}], [2, state]]), 1, 'Someone')[0];
   assert.deepEqual(read({ presenting: { frame: 'f1' }, trail: [1, 2, 3, 4] })?.trail, [1, 2, 3, 4]);
   assert.equal(read({ presenting: { frame: 'f1' } })?.presenting, 'f1');
@@ -147,7 +147,7 @@ test('one telling is one state: the view, the cursor and the trail together, the
   assert.deepEqual(toldState(null, view), { view });
 });
 
-test('UC-CNV-05 checks 6 and 8: a writer whose saves failed says it saves no more and is still a writer: its Reveal and its call are said', () => {
+test('UC-CNV-05 checks 7 and 9: a writer whose saves failed says it saves no more and is still a writer: its Reveal and its call are said', () => {
   const at = (field: 'reveal' | 'summon', seq: number) => peersOf(new Map<number, unknown>([[1, {}], [2, { name: 'Ada', writes: 2, saves: false, [field]: { seq } }]]), 1, 'Someone');
   assert.equal(at('reveal', 1)[0]?.writes, true, 'a writer that saves no more is not counted a writer');
   const here = new Map<number, number>();

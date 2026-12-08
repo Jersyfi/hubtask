@@ -354,7 +354,7 @@ is stored switched off like every new one. Not offered on a stored rule: a draft
 | Triggering | Outbox dispatcher → automation engine (in-process or its own deployment) |
 | Delivery guarantee | At least once; per-action idempotency (§2.0) |
 | Permissions | The rule runs as `run_as` and can never do more than that account: every action goes through the registry a person's request uses and the same authoriser (ADR-0005). A run is *granted* the token scope its action declares, since a rule presents no credential and the role decides. Writing a rule: §2.1 |
-| Loop protection | `causation_depth` in the event; abort at depth 5 by default (`ABORTED_LOOP`) |
+| Loop protection | `causation_depth` in the event; abort at depth 5 by default (`ABORTED_LOOP`). A completion's roll-up is one consequence of one act, not a chain: every ancestor it completes is caused by the first event at its depth + 1 (`Envelope.RolledUp`), however deep the entry stands, and a rule reacting to a rolled-up completion counts its own depth from there |
 | Replays | An event marked `replay: true` was produced by a restore ([backup-restore.md](./backup-restore.md) §8.4); the dispatcher hands it only to a subscriber that asked (`eventbus.TakesReplays`), and the engine does not |
 | Throttling | Per rule and per tenant; the dedupe key prevents a storm during mass changes |
 | Error handling | `on_error ∈ {STOP, CONTINUE, RETRY}`; five consecutive failed runs disable the rule (§2.0) |

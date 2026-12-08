@@ -100,7 +100,7 @@ func FigureRequestFor(collectionID shared.ID, effective EffectiveStructure) (Fig
 	}
 	request := FigureRequest{CollectionID: collectionID, Kind: counts.Figure}
 	for _, level := range effective.Values.Levels {
-		if slices.Contains(effective.Values.Fields[level.Type].Capabilities, CapabilityDueDate) {
+		if fields, _ := effective.Values.FieldsOf(level); slices.Contains(fields.Capabilities, CapabilityDueDate) {
 			request.Dated = append(request.Dated, level.Type)
 		}
 	}

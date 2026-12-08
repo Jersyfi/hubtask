@@ -29,7 +29,7 @@
     children?: Snippet;
   }
 
-  const { as = 'div', padding, paddingBlock, paddingInline, children, ...rest }: Props = $props();
+  const { as = 'div', padding, paddingBlock, paddingInline, children, class: extra, ...rest }: Props = $props();
 </script>
 
 <!-- The steps travel as data attributes rather than as an inline `style`. ADR-0028's content
@@ -39,7 +39,7 @@
      can select on. -->
 <svelte:element
   this={as}
-  class="box"
+  class={['box', extra]}
   data-p={padding}
   data-pb={paddingBlock}
   data-pi={paddingInline}

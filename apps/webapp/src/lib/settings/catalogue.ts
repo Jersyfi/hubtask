@@ -42,7 +42,7 @@ export function labelCode(key: string): string {
   if (own) return own;
   const area = areaOf(key);
   if (area === 'structure') return `app.structure.setting.${nameOf(key)}`;
-  if (area === 'module') return `app.modules.name_${nameOf(key)}`;
+  if (area === 'module') return nameOf(key).includes('.') ? `app.products.${nameOf(key)}` : `app.products.${nameOf(key)}.name`;
   if (area === 'notifications') return `app.profile.category_${nameOf(key).toUpperCase()}`;
   return `app.instance.setting.${key}`;
 }
@@ -70,7 +70,7 @@ const WORKSPACE: Readonly<Record<string, Screen>> = {
   ai: { path: '/administration/ai', code: 'app.admin.ai' },
   // The default preset and the locks are the workspace screen's *New hubs* (page-system §9.1).
   structure: { path: '/administration/workspace', code: 'app.admin.workspace' },
-  module: { path: '/administration/modules', code: 'app.modules.title' },
+  module: { path: '/administration/modules', code: 'app.products.title' },
   knowledge: { path: '/administration/workspace', code: 'app.admin.workspace' },
   // A collection's public form is switched beside a page's public link (PublicFormsSwitch).
   servicedesk: { path: '/administration/workspace', code: 'app.admin.workspace' },
@@ -78,8 +78,8 @@ const WORKSPACE: Readonly<Record<string, Screen>> = {
   goals: { path: '/administration/workspace', code: 'app.admin.workspace' },
   config: { path: '/administration/changes', code: 'app.changes.title' },
   agents: { path: '/agents/settings', code: 'app.agents.title' },
-  // The workspace's tolerance is drawn beside the modules it belongs to (WorkspaceTolerance).
-  planning: { path: '/administration/modules', code: 'app.modules.title' },
+  // The workspace's tolerance is drawn in Planning's options on *Products* (WorkspaceTolerance).
+  planning: { path: '/administration/modules', code: 'app.products.title' },
   time: { path: '/time/settings', code: 'app.time_settings.title' },
 };
 
@@ -87,8 +87,13 @@ const WORKSPACE: Readonly<Record<string, Screen>> = {
 export const workspaceScreens = (): Readonly<Record<string, Screen>> => WORKSPACE;
 
 /** Where an area is drawn on a hub's or a collection's own pages, below the place's address. */
+// A hub's products are named as the hub's, so a setting found at both levels reads as two places.
 const PLACE: Readonly<Record<string, Screen>> = {
-  module: { path: 'settings/modules', code: 'app.modules.title' },
+  module: { path: 'settings/modules', code: 'app.products.title_hub' },
+  // The desk's public forms, a flag option, are chosen at a hub with its products' options.
+  servicedesk: { path: 'settings/modules', code: 'app.products.title_hub' },
+  // So are Goals' public roadmaps, a flag option a hub only narrows.
+  goals: { path: 'settings/modules', code: 'app.products.title_hub' },
   planning: { path: 'plan', code: 'app.planning.title' },
   // A space's drafts are switched beside its tree (UC-DOC-15).
   knowledge: { path: 'pages', code: 'app.pages.title' },

@@ -12,6 +12,9 @@
 // * whoever may shape the workspace gets *Private* only where the workspace allows private hubs;
 //   anybody else gets a private hub of their own and no template, and nobody else the page at all.
 //
+// * a template whose new version waits for the release gate says so on its tile (UC-WRK-49
+//   check 8, before the gate opens);
+//
 // * below 600 px the page is the hub's details and *Create hub* at the thumb; the starts are a
 //   second step that opens only when asked for and that back closes (UC-WRK-01 check 11).
 //
@@ -20,6 +23,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 
@@ -34,6 +38,7 @@ const served = await serve(DIST);
 test.after(() => served.close());
 
 const NEW_HUB = '01a0e2e0-0000-7000-8000-0000000018c1';
+const NEW_GROUP = '01a0e2e0-0000-7000-8000-0000000018c2';
 const template = (key, modules, hub = {}) => ({
   key, version: 1, name: key, origin: 'HUBTASK', provenance: `${key}@1`, created_at: '2026-09-01T00:00:00Z',
   update_available: false, taken_version: null, hub_document: hub,
@@ -62,9 +67,9 @@ const planned = (key) => ({
  * it. Records what is made and every plan asked; `taken` refuses a name as the server does.
  * `catalogue` and `planOf` replace the catalogue and the plan answered; `planHeld` is awaited
  * before a plan is answered, so a walk decides when the plan arrives. `refused` is a problem every
- * create is answered with.
+ * create is answered with; `groups` are the workspace's groups.
  */
-async function as(browser, { permissions = PERMISSIONS.OWNER, offered = true, allowed = true, width = 1280, height = 800, locale = 'en', taken, hasTouch, catalogue = CATALOGUE, planOf = planned, planHeld, refused } = {}) {
+async function as(browser, { permissions = PERMISSIONS.OWNER, offered = true, allowed = true, width = 1280, height = 800, locale = 'en', taken, hasTouch, catalogue = CATALOGUE, planOf = planned, planHeld, refused, groups = [] } = {}) {
   const { page, failures, context } = await signedIn(browser, width, height, { hasTouch });
   const made = [];
   const plans = [];
@@ -89,7 +94,12 @@ async function as(browser, { permissions = PERMISSIONS.OWNER, offered = true, al
       // A plan the walk answers when it says so: what a slow server does, without a timer.
       if (planHeld) await planHeld(plan[1]);
       events.push(`plan:${plan[1]}`);
-      return route.fulfill({ json: planOf(plan[1]) });
+      return route.fulfill({ json: planOf(plan[1], request.postDataJSON()) });
+    }
+    if (path === '/groups' && method === 'GET' && groups.length > 0) return route.fulfill({ json: { ...PAGE, data: groups } });
+    if (path === '/groups' && method === 'POST') {
+      events.push('made:/groups');
+      return route.fulfill({ status: 201, json: { id: NEW_GROUP, name: request.postDataJSON().name, description: null, member_count: 0, created_at: '2026-01-01T00:00:00Z' } });
     }
     if ((path === '/containers' || path === '/containers:from-template') && method === 'POST') {
       const body = request.postDataJSON();
@@ -240,8 +250,10 @@ test('chromium: a template with Private on is made private in one request, and t
   await main(page).getByRole('switch', { name: 'Private' }).check();
   assert.equal(await main(page).getByRole('heading', { level: 1, name: 'Create private hub' }).count(), 1, 'the title does not say private');
   await nameField(page).fill('Diary');
+  const answered = page.waitForResponse((response) => response.url().endsWith('/containers:from-template'), { timeout: 20_000 });
   await primary(page).click();
-  await page.waitForURL(`**/hubs/${NEW_HUB}`, { timeout: 10_000 });
+  assert.equal((await answered).ok(), true, 'the hub was not made');
+  await page.waitForURL(`**/hubs/${NEW_HUB}`, { timeout: 20_000 });
   assert.deepEqual(made.map((each) => each.path), ['/containers:from-template']);
   assert.equal(made[0].body.private, true, `the body was ${JSON.stringify(made[0].body)}`);
   assert.equal(made[0].body.template, 'kanban_team');
@@ -263,7 +275,7 @@ test('chromium: the whole path by keyboard - arrows choose, five presses ask one
   await page.waitForFunction(() => document.activeElement?.tagName === 'INPUT', null, { timeout: 5_000 });
   const focused = () => page.evaluate(() => {
     const element = document.activeElement;
-    return `${element?.getAttribute('role') ?? element?.getAttribute('type') ?? element?.tagName}:${element?.getAttribute('aria-label') ?? element?.closest('label')?.innerText?.split('\n')[0] ?? ''}`;
+    return `${element?.getAttribute('role') ?? element?.getAttribute('type') ?? element?.tagName}:${element?.getAttribute('aria-label') ?? element?.closest('label')?.innerText?.split('\n')[0] ?? (element?.tagName === 'BUTTON' ? element.innerText.split('\n')[0] : '')}`;
   });
   const order = [];
   for (let step = 0; step < 6; step++) {
@@ -324,6 +336,54 @@ test('chromium: a template the workspace already took, pressed at once after it 
   }
 });
 
+// UC-WRK-49 check 8 on the gallery (scene #s13): a method template's tile shows its ladder, the
+// types on a level and the views it ships, read from the shipped file; scaled agile's capability
+// says it may be skipped; a tile without a ladder draws none.
+test('chromium: a method template\'s tile shows its ladder and its views', async (t) => {
+  const browser = await sharedChromium(t);
+  const shipped = (key) => {
+    const file = JSON.parse(readFileSync(new URL(`../../../core/application/service/config/shipped/${key}.json`, import.meta.url), 'utf8'));
+    return { ...template(key, []), version: file.version, document: file.document, hub_document: file.hub };
+  };
+  const catalogue = [...CATALOGUE.filter((each) => each.key !== 'scrum_team'), shipped('scrum_team'), shipped('scaled_agile')];
+  const { page, failures, context } = await as(browser, { catalogue });
+  t.after(() => context.close());
+  await page.goto(`${served.origin}/hubs/new`);
+  const described = (name) => main(page).getByRole('radio', { name }).evaluate((radio) =>
+    (radio.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' | '));
+  await main(page).getByRole('radio', { name: /^Scrum team/u }).waitFor({ timeout: 10_000 });
+  const scrum = await described(/^Scrum team/u);
+  for (const word of ['Epic', 'Story', 'Story · Bug', 'Sub-task', 'Board by epic', 'Backlog by epic', 'Epics as a roadmap', 'Sprint board']) {
+    assert.ok(scrum.includes(word), `Scrum's tile says ${word}: ${scrum}`);
+  }
+  const scaled = await described(/^Scaled agile/u);
+  assert.match(scaled, /Capability\s*may be skipped/u, scaled);
+  assert.match(scaled, /Programme board by feature/u, scaled);
+  assert.equal(await main(page).locator('label', { has: page.getByRole('radio', { name: /^Kanban team/u }) }).locator('.ladder').count(), 0, 'a tile without a ladder draws none');
+  assert.deepEqual(failures, []);
+});
+
+// UC-WRK-49 check 8 before the release gate opens (data §7, scene #s13): a template whose reworked
+// version waits is offered in the version before it, and its tile says that the new version
+// arrives with the next update; a tile without a waiting version says nothing of it.
+test('chromium: a template whose new version waits for the next update says so on its tile', async (t) => {
+  const browser = await sharedChromium(t);
+  const catalogue = CATALOGUE.map((each) => (each.key === 'scrum_team' ? { ...each, update_waiting: true } : each));
+  const { page, failures, context } = await as(browser, { catalogue });
+  t.after(() => context.close());
+  await page.goto(`${served.origin}/hubs/new`);
+  const described = (name) => main(page).getByRole('radio', { name }).evaluate((radio) =>
+    (radio.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' '));
+  await main(page).getByRole('radio', { name: /^Scrum team/u }).waitFor({ timeout: 10_000 });
+  const scrum = await described(/^Scrum team/u);
+  assert.match(scrum, /The new version arrives with the next update\./u, scrum);
+  assert.match(scrum, /The version this installation had before\./u, scrum);
+  assert.equal(await main(page).locator('label', { has: page.getByRole('radio', { name: /^Scrum team/u }) }).locator('.message').count(), 1, 'said in an info message');
+  const kanban = await described(/^Kanban team/u);
+  assert.doesNotMatch(kanban, /next update/u, kanban);
+  assert.deepEqual(failures, []);
+});
+
 // Enter in the name is the primary's path: it waits for the plan being read, and where the plan
 // asks for the acknowledgement it asks for it - focus on the box - and sends nothing until it is
 // given. The plan answers when the walk releases it, after Enter was pressed.
@@ -363,6 +423,81 @@ test('chromium: Enter in the name while the plan is read waits for it, then asks
   await page.waitForURL((url) => !url.pathname.endsWith('/hubs/new'), { timeout: 10_000 });
   assert.deepEqual(events, ['plan:kanban_team', 'made:/containers:from-template'], 'the hub was asked for before its plan was read');
   assert.equal(made[0].body.acknowledge, true, `the body was ${JSON.stringify(made[0].body)}`);
+  assert.deepEqual(failures, []);
+});
+
+// The acknowledgement is given for the plan shown: when the plan asked again with the group a
+// question named new changes permissions where the one shown did not, the hub waits for it.
+test('chromium: a plan that asks a new acknowledgement after the group is made asks it before the hub', async (t) => {
+  const browser = await sharedChromium(t);
+  const catalogue = CATALOGUE.map((each) => (each.key === 'kanban_team' ? { ...each, questions: [{ key: 'first_group', kind: 'GROUP', options: [], required: false }] } : each));
+  const { page, failures, context, made, events } = await as(browser, {
+    catalogue,
+    planOf: (key, body) => ({ ...planned(key), ...(body?.answers?.first_group ? { plan_hash: 'p2', flags: { hides_data: false, changes_permissions: true } } : {}) }),
+  });
+  t.after(() => context.close());
+
+  await page.goto(`${served.origin}/hubs/new`);
+  const kanban = main(page).getByRole('radio', { name: /^Kanban team/u });
+  await kanban.waitFor({ timeout: 10_000 });
+  await kanban.check();
+  const group = main(page).getByRole('combobox', { name: 'Which group answers a P1 incident first?' });
+  await group.fill('First line');
+  await page.getByRole('option', { name: 'Create “First line”' }).waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Enter');
+  await main(page).locator('[data-plan-changes]').waitFor({ timeout: 5_000 });
+  await primary(page).click();
+  const box = main(page).getByRole('checkbox', { name: /^I have seen that this hides data/u });
+  await box.waitFor({ timeout: 5_000 });
+  assert.deepEqual(made, [], 'the hub was made without the acknowledgement');
+  assert.equal(events.filter((each) => each === 'made:/groups').length, 1);
+  await box.check();
+  await primary(page).click();
+  await page.waitForURL((url) => !url.pathname.endsWith('/hubs/new'), { timeout: 10_000 });
+  assert.equal(made[0].body.acknowledge, true, `the body was ${JSON.stringify(made[0].body)}`);
+  assert.equal(made[0].body.answers?.first_group, NEW_GROUP);
+  assert.equal(events.filter((each) => each === 'made:/groups').length, 1, 'the group was made twice');
+  assert.deepEqual(failures, []);
+});
+
+// A new name typed over a chosen group and left by the press on *Create hub* changes the answer,
+// so the plan is read again between the press's start and its end: the press still makes the hub,
+// with the new group, rather than being refused by a wait that began under it.
+test('chromium: a new group typed over a chosen one and left by the press on Create hub makes the hub', async (t) => {
+  const browser = await sharedChromium(t);
+  const catalogue = CATALOGUE.map((each) => (each.key === 'kanban_team' ? { ...each, questions: [{ key: 'first_group', kind: 'GROUP', options: [], required: false }] } : each));
+  const OPERATIONS = { id: '01a0e2e0-0000-7000-8000-0000000018c3', name: 'Operations', description: null, version: 1, member_count: 0 };
+  /** Once the walk holds them, the plans asked wait until it lets them go. */
+  let held;
+  let release = () => {};
+  const { page, failures, context, made, events } = await as(browser, {
+    catalogue,
+    groups: [OPERATIONS],
+    planHeld: () => held,
+  });
+  t.after(() => context.close());
+
+  await page.goto(`${served.origin}/hubs/new`);
+  const kanban = main(page).getByRole('radio', { name: /^Kanban team/u });
+  await kanban.waitFor({ timeout: 10_000 });
+  await kanban.check();
+  await nameField(page).fill('Support');
+  const group = main(page).getByRole('combobox', { name: 'Which group answers a P1 incident first?' });
+  await group.fill('Operations');
+  await page.getByRole('option', { name: 'Operations' }).waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Enter');
+  await main(page).locator('[data-plan-changes]').waitFor({ timeout: 5_000 });
+  await page.waitForFunction((element) => element.getAttribute('aria-disabled') !== 'true', await primary(page).elementHandle(), { timeout: 5_000 });
+  held = new Promise((resume) => { release = resume; });
+  await group.fill('First line');
+  await page.getByRole('option', { name: 'Create “First line”' }).waitFor({ timeout: 5_000 });
+  // The press's start leaves the field, and the plan it asks is still out when the press ends.
+  await primary(page).click();
+  held = undefined;
+  release();
+  await page.waitForURL((url) => !url.pathname.endsWith('/hubs/new'), { timeout: 10_000 });
+  assert.equal(events.filter((each) => each === 'made:/groups').length, 1, 'the group was not made with the press');
+  assert.equal(made[0].body.answers?.first_group, NEW_GROUP, `the body was ${JSON.stringify(made[0].body)}`);
   assert.deepEqual(failures, []);
 });
 
@@ -689,7 +824,7 @@ test('chromium: 390 × 844 - the details are the page, Create hub stands at the 
   assert.equal(await step.getByRole('radio', { name: /^Empty hub/u, checked: true }).count(), 1, 'Empty hub is not chosen');
   // Its families are one row that scrolls sideways; its tiles one per row.
   const families = step.getByRole('radiogroup', { name: 'Families' });
-  assert.equal(await families.evaluate((row) => row.scrollWidth > row.clientWidth && getComputedStyle(row).flexWrap === 'nowrap'), true, 'the families are not one row');
+  assert.equal(await families.evaluate((row) => row.parentElement.scrollWidth > row.parentElement.clientWidth && getComputedStyle(row).flexWrap === 'nowrap'), true, 'the families are not one row');
   const columns = await step.locator('label.card').evaluateAll((cards) => cards.slice(0, 3).map((card) => Math.round(card.getBoundingClientRect().x)));
   assert.equal(new Set(columns).size, 1, `the tiles are not one per row: ${columns}`);
 

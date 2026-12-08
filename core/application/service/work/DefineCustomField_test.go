@@ -104,6 +104,29 @@ func (s *customFieldStore) KindsByKey(
 	return kinds, nil
 }
 
+// OptionsByKey answers the MULTI_SELECT definitions under the key in KindsByKey's scope, in the
+// order they were stored.
+func (s *customFieldStore) OptionsByKey(_ context.Context, key string, scope shared.ID) ([][]string, error) {
+	definitions := make([]domain.CustomFieldDefinition, 0, len(s.stored))
+	for _, definition := range s.stored {
+		if definition.IsDeleted() || definition.Key != key || definition.Kind != domain.CustomFieldMultiSelect {
+			continue
+		}
+		if !definition.IsTenantWide() && !scope.IsZero() && definition.CollectionID != scope {
+			continue
+		}
+		definitions = append(definitions, definition)
+	}
+	slices.SortFunc(definitions, func(a, b domain.CustomFieldDefinition) int {
+		return strings.Compare(a.ID.String(), b.ID.String())
+	})
+	lists := make([][]string, 0, len(definitions))
+	for _, definition := range definitions {
+		lists = append(lists, definition.Options)
+	}
+	return lists, nil
+}
+
 func (s *customFieldStore) ListInScope(
 	_ context.Context, collectionID shared.ID,
 ) ([]domain.CustomFieldDefinition, error) {

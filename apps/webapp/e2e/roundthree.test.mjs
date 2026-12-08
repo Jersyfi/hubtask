@@ -20,7 +20,7 @@ import { join, dirname } from 'node:path';
 
 import { chromium } from 'playwright';
 
-import { BUCKETS, COLLECTION, GROCERIES, HUB, ITEMS, MANIFEST, PAGE, signedIn, stub, chooseView } from './fixture.mjs';
+import { BUCKETS, COLLECTION, GROCERIES, HUB, ITEMS, MANIFEST, PAGE, chooseView, modulesAt, signedIn, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -123,7 +123,7 @@ test('chromium: the twist only on an entry with parts, and a list grouped by col
 
     // Grouped by column in the one panel *View* (E-21), which replaced the Group menu.
     await page.locator('[data-opener="view"]').click();
-    await page.locator('[data-view-panel] [data-grouping="column"]').click();
+    await page.locator('[data-view-panel]').getByRole('group', { name: 'Group by', exact: true }).getByRole('radio', { name: 'Column', exact: true }).check();
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
     // Each column's group ends in its own add, said with the column (L-2, L-6); no second add at
@@ -169,7 +169,7 @@ test('chromium: the entry\'s column is changed from the entry', { timeout: 60_00
   const modulesOn = [...(MANIFEST.modules_on ?? []), 'WORKFLOWS'];
   const answer = (route, request, read) => {
     if (read === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: modulesOn } });
-    if (/^\/containers\/[^/]+\/modules$/.test(read)) return route.fulfill({ json: { modules_on: modulesOn } });
+    if (/^\/containers\/[^/]+\/modules$/.test(read)) return route.fulfill({ json: modulesAt(modulesOn) });
     if (read === `/items/${ITEMS[2].id}/steps`) {
       return route.fulfill({ json: { state_mode: 'COLUMNS', columns, column_id: BUCKETS[0].id, workflow: null, status: null, steps: [], blocked: [], done_route: [], by_default: true, may_design: false } });
     }

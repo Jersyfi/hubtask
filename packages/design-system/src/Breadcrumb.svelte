@@ -1,13 +1,11 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // Where you are in the five levels, and how to get back out of them.
+  // Where you are, and how to get back out.
   //
-  // design-system.md §4 asks for one thing this component could not have invented: from `medium`
-  // down it collapses to `Hub / … / Parent / Current`. That is the hierarchy of domain-model.md
-  // §3.4 rather than an arbitrary truncation - the first and the last two are the ones that answer
-  // "which workspace" and "what am I looking at", and the levels between them are the ones a
-  // reader can reconstruct.
+  // design-system.md §4: a trail of up to five crumbs is drawn whole; beyond five it collapses to
+  // `Hub / … / Parent / Current` - the first and the last two answer "which workspace" and "what
+  // am I looking at", and the levels between are the ones a reader can reconstruct.
   //
   // The collapsed middle stays **reachable**. A breadcrumb that hid a level with no way to get to
   // it has removed navigation rather than saved space, so the ellipsis is a real control that
@@ -93,7 +91,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--sp-050);
+    gap: calc(var(--sp-050) + var(--sp-025));
     margin: 0;
     padding: 0;
     list-style: none;
@@ -103,7 +101,7 @@
   .crumb {
     display: inline-flex;
     align-items: center;
-    gap: var(--sp-050);
+    gap: calc(var(--sp-050) + var(--sp-025));
     min-width: 0;
   }
 
@@ -145,8 +143,8 @@
 
   .link:hover { color: var(--text-primary); text-decoration: underline; }
 
-  /* The place itself reads as quietly as the levels above it; the title under the trail names it. */
-  .current { color: var(--text-secondary); }
+  /* The place itself is the trail's end, strong and dark, as the scenes draw it (#s7). */
+  .current { color: var(--text-primary); font-weight: var(--fw-semibold); }
 
   .ellipsis {
     display: inline-flex;

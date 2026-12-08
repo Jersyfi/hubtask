@@ -422,94 +422,105 @@ func TestAnUpdateTheEditorsCouldNotReadIsNotStored(t *testing.T) {
 	}
 }
 
-// boardLocator places a document in a hub under the whiteboard module.
-type boardLocator struct{}
+// boardLocator places a whiteboard's live document at its hub, as the Whiteboards product's.
+type boardLocator struct{ hub shared.ID }
 
-func (boardLocator) Locate(context.Context, appshared.ActorContext, shared.ID) (Place, error) {
+func (l boardLocator) Locate(context.Context, appshared.ActorContext, shared.ID) (Place, error) {
 	return Place{
-		Path: []identity.Scope{identity.TenantScope()}, Read: service.PermissionRead, Write: service.PermissionWriteItems,
-		Module: module.Whiteboard, HubID: hubOfBoard,
+		Path: []identity.Scope{identity.TenantScope()}, Product: module.Whiteboard, HubID: l.hub,
+		Read: service.PermissionRead, Write: service.PermissionWriteItems,
 	}, nil
 }
 
-var hubOfBoard = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000a004")
+// switchedOff answers every product off and records the hub it was asked at.
+type switchedOff struct{ asked []shared.ID }
 
-// switches answers the modules on at a hub, and which hubs were asked.
-type switches struct {
-	on    module.Set
-	asked []shared.ID
-}
-
-func (s *switches) On(_ context.Context, _ appshared.ActorContext, hubID shared.ID) (module.Set, error) {
+func (s *switchedOff) RequireOption(_ context.Context, _ appshared.ActorContext, hubID, _ shared.ID, ref module.OptionRef) error {
 	s.asked = append(s.asked, hubID)
-	return s.on, nil
+	return module.Set{}.Require(ref.Module)
 }
 
-func boardDocuments(on ...module.Key) (Documents, *switches, *gate) {
-	docs, _, g := documents(service.PermissionRead, service.PermissionWriteItems)
-	s := &switches{on: on}
-	docs.Kinds = map[domain.Kind]Locator{"whiteboard": boardLocator{}, "page": pageLocator{}}
-	docs.Modules = s
-	return docs, s, g
-}
+// Application §6: a whiteboard's live document is opened and written only where Whiteboards is on
+// at the board's hub; a note's document is the base and asks no product.
+func TestAWhiteboardsLiveDocumentIsRefusedWhereWhiteboardsIsOff(t *testing.T) {
+	board := shared.MustParseID("01936f2a-7c1e-7000-8000-00000000a005")
+	docs, store, _ := documents(service.PermissionRead, service.PermissionWriteItems)
+	off := &switchedOff{}
+	docs.Modules = off
+	docs.Kinds["whiteboard"] = boardLocator{hub: board}
+	ref := domain.Ref{Kind: "whiteboard", ID: document}
 
-var board = domain.Ref{Kind: "whiteboard", ID: document}
-
-func codeOf(err error) string {
-	if coded := shared.AsError(err); coded != nil {
-		return coded.DetailCode
+	var refusal *shared.Error
+	if _, err := docs.Open(t.Context(), reader(), ref); !errors.As(err, &refusal) || refusal.DetailCode != module.OffCode {
+		t.Fatalf("opening a board with Whiteboards off answered %v, want module.off", err)
 	}
-	return ""
-}
-
-// UC-CNV-01 check 26: a board's live document is not opened while the whiteboard module is off at
-// its hub - refused module.off before the reader is asked, as every board operation is - and a
-// document of a kind without a module asks no switch.
-func TestADocumentWhoseModuleIsOffIsNotOpened(t *testing.T) {
-	docs, s, g := boardDocuments(module.Knowledge)
-
-	_, err := docs.Open(t.Context(), reader(), board)
-	if !errors.Is(err, shared.ErrForbidden) || codeOf(err) != module.OffCode ||
-		shared.AsError(err).Params["module"] != string(module.Whiteboard) {
-		t.Fatalf("opening answered %v, want module.off for WHITEBOARD", err)
+	if refusal.Params["module"] != string(module.Whiteboard) {
+		t.Errorf("the refusal names %v, want WHITEBOARD", refusal.Params)
 	}
-	if len(s.asked) != 1 || s.asked[0] != hubOfBoard {
-		t.Errorf("asked the switches at %v, want the board's hub once", s.asked)
+	if _, err := docs.Append(t.Context(), reader(), ref, edit(0)); !errors.As(err, &refusal) || refusal.DetailCode != module.OffCode {
+		t.Fatalf("an update to a board with Whiteboards off answered %v, want module.off", err)
 	}
-	if len(g.asked) != 0 {
-		t.Errorf("the reader was asked %v before the module", g.asked)
+	if len(store.updates) != 0 {
+		t.Fatalf("a refused update was stored: %d", len(store.updates))
 	}
-	if _, err := docs.Append(t.Context(), reader(), board, edit(0)); codeOf(err) != module.OffCode {
-		t.Errorf("an update answered %v, want module.off", err)
+	for _, at := range off.asked {
+		if at != board {
+			t.Fatalf("Whiteboards was asked at %v, want the board's hub", off.asked)
+		}
 	}
 
 	if _, err := docs.Open(t.Context(), reader(), page); err != nil {
-		t.Errorf("a page's document, whose place names no module, answered %v", err)
+		t.Fatalf("a note's document with every product off: %v", err)
 	}
-	if len(s.asked) != 2 {
-		t.Errorf("the switches were asked %d times, want only for the two board requests", len(s.asked))
+	if _, err := docs.Append(t.Context(), reader(), page, edit(0)); err != nil {
+		t.Fatalf("an update to a note's document with every product off: %v", err)
+	}
+	if len(off.asked) != 2 {
+		t.Errorf("a product was asked %d times, want once for each act on the board", len(off.asked))
 	}
 
-	on, _, _ := boardDocuments(module.Whiteboard)
-	if _, err := on.Open(t.Context(), reader(), board); err != nil {
-		t.Errorf("with the module on, opening answered %v", err)
+	docs.Modules = nil
+	if _, err := docs.Open(t.Context(), reader(), ref); !errors.Is(err, shared.ErrForbidden) {
+		t.Errorf("a board with nobody to ask answered %v, want refused", err)
 	}
 }
 
-// UC-CNV-01 check 26: a connected reader's next catch-up after the module is switched off is
-// refused module.off, which ends the connection.
-func TestAnOpenDocumentEndsWhenItsModuleIsSwitchedOff(t *testing.T) {
-	docs, s, _ := boardDocuments(module.Whiteboard)
-	if _, err := docs.Append(t.Context(), reader(), board, edit(0)); err != nil {
+// switchable answers a product on until off is set, as a hub whose Whiteboards goes off while a
+// board is open.
+type switchable struct{ off bool }
+
+func (s *switchable) RequireOption(_ context.Context, _ appshared.ActorContext, _, _ shared.ID, ref module.OptionRef) error {
+	if s.off {
+		return module.Set{}.Require(ref.Module)
+	}
+	return nil
+}
+
+// Application §6: an open board stops receiving updates once Whiteboards goes off at its hub; the
+// next catch-up is refused module.off, as an opening is.
+func TestAnOpenBoardStopsOnceWhiteboardsGoesOff(t *testing.T) {
+	docs, _, _ := documents(service.PermissionRead, service.PermissionWriteItems)
+	products := &switchable{}
+	docs.Modules = products
+	docs.Kinds["whiteboard"] = boardLocator{hub: shared.MustParseID("01936f2a-7c1e-7000-8000-00000000a005")}
+	ref := domain.Ref{Kind: "whiteboard", ID: document}
+	if _, err := docs.Open(t.Context(), reader(), ref); err != nil {
 		t.Fatal(err)
 	}
-	if updates, err := docs.Since(t.Context(), reader(), board, 0); err != nil || len(updates) != 1 {
-		t.Fatalf("catching up answered %v, %v", updates, err)
+	if _, err := docs.Append(t.Context(), reader(), ref, edit(0)); err != nil {
+		t.Fatal(err)
+	}
+	if updates, err := docs.Since(t.Context(), reader(), ref, 0); err != nil || len(updates) != 1 {
+		t.Fatalf("with Whiteboards on the catch-up answered %d updates (%v), want 1", len(updates), err)
 	}
 
-	s.on = nil
-	_, err := docs.Since(t.Context(), reader(), board, 0)
-	if !errors.Is(err, shared.ErrForbidden) || codeOf(err) != module.OffCode {
-		t.Errorf("catching up after the switch answered %v, want module.off", err)
+	products.off = true
+	var refusal *shared.Error
+	updates, err := docs.Since(t.Context(), reader(), ref, 0)
+	if !errors.As(err, &refusal) || refusal.DetailCode != module.OffCode || refusal.Params["module"] != string(module.Whiteboard) {
+		t.Fatalf("with Whiteboards off the catch-up answered %v, want module.off for WHITEBOARD", err)
+	}
+	if len(updates) != 0 {
+		t.Errorf("a refused catch-up handed out %d updates", len(updates))
 	}
 }

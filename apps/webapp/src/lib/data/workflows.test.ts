@@ -9,6 +9,7 @@ import type { WorkflowList, WorkflowShape } from '@hubtask/sync-engine';
 import {
   addApprovalLevel, addStatus, addStep, changeApproval, changeStatus, changesBetween, moveStatusTo, changeApprovalLevel, checkMessage, completes, layout, moveStatus, removeApprovalLevel,
   chooseWho, notOffered, removeStatus, shippedCopy, standing, startingDraft, stepsFrom, toggleApproval, workflowChoices, workflowCopyKey, workflowFor, workflowsAtHub, boardShapeIn, workflowsIn, whoWhenEmpty,
+  ladderTypes, shapesFor, standsOnBoardLevel, statusNamed, stepNamed, typeLevelIn,
 } from './workflows.ts';
 
 const shape: WorkflowShape = {
@@ -35,6 +36,49 @@ test('resolves the workflow a collection runs, its own row before its hub’s (U
   assert.equal(workflowFor(list, 'col', 'hub', 'bug')?.key, 'b');
   assert.equal(workflowFor(list, 'col', 'hub', 'task')?.key, 'a');
   assert.equal(workflowFor(list, 'other', undefined, 'task'), undefined);
+});
+
+// UC-WRK-05 check 11: a type takes its own level and workflow - the server's answer, else, for a
+// type it does not list, its own workflow where one runs, else a list -, never the collection's
+// tasks' columns nor another type's workflow.
+test('a type takes its own level and its own workflow, not the collection\'s', () => {
+  const risks = { ...shape, steps: [{ key: 'mitigate', from: [], to: 'in_progress' }] };
+  const list = {
+    data: [{ key: 'phases', published: shape }, { key: 'risks', published: risks }],
+    scheme: [
+      { container_id: 'hub', entry_type: 'deliverable', workflow: 'phases' },
+      { container_id: 'hub', entry_type: 'risk', workflow: 'risks' },
+      { container_id: 'hub', entry_type: 'issue', workflow: 'risks' },
+    ],
+  } as unknown as WorkflowList;
+  const modes = { task: 'COLUMNS', deliverable: 'WORKFLOW', risk: 'WORKFLOW', raid_item: 'NONE' } as const;
+  assert.deepEqual(typeLevelIn(list, 'col', 'hub', modes, 'COLUMNS', 'risk'), { mode: 'WORKFLOW', workflow: risks });
+  assert.deepEqual(typeLevelIn(list, 'col', 'hub', modes, 'COLUMNS', 'raid_item'), { mode: 'NONE', workflow: undefined });
+  assert.equal(typeLevelIn(list, 'col', 'hub', modes, 'COLUMNS', 'task'), undefined, 'the collection\'s own level');
+  assert.deepEqual(typeLevelIn(list, 'col', 'hub', modes, 'COLUMNS', 'issue'), { mode: 'WORKFLOW', workflow: risks }, 'a type the server does not list runs its own workflow');
+  assert.deepEqual(typeLevelIn(list, 'col', 'hub', modes, 'COLUMNS', 'change_request'), { mode: 'NONE', workflow: undefined }, 'and is a list without one');
+  assert.deepEqual(typeLevelIn(list, 'col', 'hub', modes, 'WORKFLOW', 'risk'), { mode: 'WORKFLOW', workflow: risks }, 'in a collection of workflows the type keeps its own');
+  assert.equal(typeLevelIn(list, 'col', 'hub', undefined, undefined, 'risk'), undefined, 'the levels unread');
+});
+
+// UC-WRK-05 check 11: the server leaves an archived type out of `state_modes`, and a type no level
+// offers any more; an entry of it on the board level still stands in a column, as its head says.
+test('a type the server does not list keeps the collection\'s level on the board level', () => {
+  const list = { data: [{ key: 'risks', published: shape }], scheme: [{ container_id: 'hub', entry_type: 'issue', workflow: 'risks' }] } as unknown as WorkflowList;
+  const modes = { task: 'COLUMNS' } as const;
+  assert.equal(typeLevelIn(list, 'col', 'hub', modes, 'COLUMNS', 'deliverable', true), undefined, 'the collection\'s columns');
+  assert.deepEqual(typeLevelIn(list, 'col', 'hub', modes, 'COLUMNS', 'deliverable', false), { mode: 'NONE', workflow: undefined }, 'off the board level a list');
+  assert.deepEqual(typeLevelIn(list, 'col', 'hub', modes, 'WORKFLOW', 'issue', true), { mode: 'WORKFLOW', workflow: shape }, 'under the collection\'s workflow its own');
+});
+
+test('an entry without a level stands on its shape\'s system level, as the server reads it', () => {
+  assert.equal(standsOnBoardLevel('story', 'story', 'TASK'), true);
+  assert.equal(standsOnBoardLevel('story', 'epic', 'TASK'), false);
+  assert.equal(standsOnBoardLevel('story', undefined, 'TASK'), false, 'a task without a level stands on the task level, not a custom board level');
+  assert.equal(standsOnBoardLevel('task', null, 'TASK'), true);
+  assert.equal(standsOnBoardLevel('work_package', undefined, 'WORK_PACKAGE'), true);
+  assert.equal(standsOnBoardLevel('task', '', 'TASK'), true, 'an empty level is the stored form of the system level, as no level');
+  assert.equal(standsOnBoardLevel(undefined, 'epic', 'TASK'), true, 'a ladder without a board level: every entry is on it');
 });
 
 test('places an entry and knows which status completes (D-02)', () => {
@@ -164,6 +208,22 @@ test('a board draws the statuses of every workflow its collection runs, each onc
   assert.deepEqual(boardShapeIn(own, 'col', 'hub')?.statuses.map((each) => each.key), ['backlog', 'x', 'in_progress', 'done']);
 });
 
+test('a board of one level draws the statuses of its own types only, not the epics\' (#s5)', () => {
+  const status = (key: string, category: string) => ({ key, name: key, category });
+  const list = {
+    data: [
+      { key: 'story', published: { initial: 'todo', steps: [], statuses: [status('todo', 'TODO'), status('done', 'DONE')] } },
+      { key: 'epic', published: { initial: 'open', steps: [], statuses: [status('open', 'TODO'), status('done', 'DONE')] } },
+    ],
+    scheme: [
+      { container_id: 'hub', entry_type: 'story', workflow: 'story' },
+      { container_id: 'hub', entry_type: 'epic', workflow: 'epic' },
+    ],
+  } as unknown as WorkflowList;
+  assert.deepEqual(boardShapeIn(list, 'col', 'hub', ['story', 'bug'])?.statuses.map((each) => each.key), ['todo', 'done']);
+  assert.deepEqual(boardShapeIn(list, 'col', 'hub')?.statuses.map((each) => each.key), ['todo', 'open', 'done']);
+});
+
 // The collection head said *Workflow:* with the task's workflow only, and nothing in a template's
 // collection, which maps its own types (story, bug) and not `task`.
 test('a collection names every workflow its types run there, each once, the collection first', () => {
@@ -179,6 +239,34 @@ test('a collection names every workflow its types run there, each once, the coll
   assert.deepEqual(workflowsIn(list, 'col', 'hub').map((each) => each.key), ['own', 'story']);
   assert.deepEqual(workflowsIn(list, 'other', undefined), []);
   assert.deepEqual(workflowsIn(undefined, 'col', 'hub'), []);
+});
+
+test('a collection of the log level alone names the workflows of its own types, not the phases\' of its hub', () => {
+  const list = {
+    data: [{ key: 'deliverable' }, { key: 'risk' }, { key: 'issue' }],
+    scheme: [
+      { container_id: 'hub', entry_type: 'deliverable', workflow: 'deliverable' },
+      { container_id: 'hub', entry_type: 'risk', workflow: 'risk' },
+      { container_id: 'hub', entry_type: 'issue', workflow: 'issue' },
+    ],
+  } as unknown as WorkflowList;
+  const raid = [{ key: 'log_entry', shape: 'TASK', entry_types: ['raid_item', 'risk', 'issue'] }] as never;
+  assert.deepEqual(ladderTypes(raid), ['raid_item', 'risk', 'issue']);
+  assert.deepEqual(workflowsIn(list, 'col', 'hub', ladderTypes(raid)).map((each) => each.key), ['risk', 'issue']);
+  // Its board's columns are the statuses of the same workflows the head names, none of the phases'.
+  const status = (key: string, category: string) => ({ key, name: key, category });
+  const shaped = {
+    ...list,
+    data: [
+      { key: 'deliverable', published: { initial: 'planned', steps: [], statuses: [status('planned', 'TODO'), status('accepted', 'DONE')] } },
+      { key: 'risk', published: { initial: 'identified', steps: [], statuses: [status('identified', 'TODO'), status('closed', 'DONE')] } },
+      { key: 'issue', published: { initial: 'open', steps: [], statuses: [status('open', 'TODO'), status('closed', 'DONE')] } },
+    ],
+  } as unknown as WorkflowList;
+  assert.deepEqual(boardShapeIn(shaped, 'col', 'hub', ladderTypes(raid))?.statuses.map((each) => each.key), ['identified', 'open', 'closed']);
+  // A rung that names no types takes its shape's: every type may then stand there.
+  assert.equal(ladderTypes([{ key: 'task', shape: 'TASK', entry_types: null }, ...raid] as never), undefined);
+  assert.equal(ladderTypes([]), undefined);
 });
 
 test('the draft bar counts each status and step added, removed or changed, a new order and a new start once', () => {
@@ -226,4 +314,29 @@ test('a gone group unticked and ticked again stays a group, and a role stays a r
   });
   // A step that named no groups still names none when only a role changes.
   assert.deepEqual(chooseWho({ roles: ['ADMIN'] as never }, ['ADMIN', 'MEMBER'], { groups: ['g2'], opened: undefined, roles: ROLES }), { roles: ['ADMIN', 'MEMBER'] });
+});
+
+test('the history names a status and a step by the entry\'s own workflow, never by its key', () => {
+  const words: Record<string, string> = { 'workflows.status.in_progress': 'In Arbeit', 'workflows.status.todo': 'Zu erledigen' };
+  const t = (code: string) => words[code] ?? code;
+  const own: WorkflowShape = {
+    ...shape,
+    statuses: [{ key: 'backlog', name: 'Backlog', category: 'BACKLOG', color_token: 'slate' }, ...shape.statuses],
+    steps: [{ key: 'plan', name: 'Einplanen', from: ['backlog'], to: 'todo' }, { key: 'start', from: ['todo'], to: 'in_progress' }],
+  };
+  const other: WorkflowShape = { ...shape, statuses: [{ key: 'review', name: 'Im Review', category: 'IN_PROGRESS', color_token: 'blue' }] };
+  const list = {
+    data: [{ key: 'other', published: other }, { key: 'story', published: own }],
+    scheme: [{ container_id: 'col', entry_type: 'story', workflow: 'story' }],
+  } as unknown as WorkflowList;
+  const shapes = shapesFor(list, 'col', 'hub', 'story');
+  assert.equal(shapes[0], own, 'the entry\'s own workflow comes first');
+  assert.equal(statusNamed('backlog', shapes, t), 'Backlog');
+  assert.equal(statusNamed('in_progress', shapes, t), 'In Arbeit');
+  assert.equal(statusNamed('review', shapes, t), 'Im Review', 'another workflow names a status the own one lost');
+  assert.equal(statusNamed('todo', [], t), 'Zu erledigen', 'a shipped status by the client\'s word without any workflow');
+  assert.equal(statusNamed('on_hold', [], t), 'On hold', 'never the key itself');
+  assert.equal(stepNamed('plan', shapes, t), 'Einplanen');
+  assert.equal(stepNamed('start', shapes, t), 'In Arbeit', 'a step without a name by the status it leads to');
+  assert.equal(stepNamed('ship_it', shapes, t), 'Ship it');
 });

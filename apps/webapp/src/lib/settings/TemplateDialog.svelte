@@ -6,21 +6,26 @@
   // update listing each change the template made, a change the workspace made itself unticked
   // until the person ticks it - applied exactly as shown, recording `template@version`
   // (configuration.md §6). A template already in use, or one the reader may not take,
-  // opens as its preview alone.
+  // opens as its preview alone. A hub's first take of a template is a bundle (#s10i): it adds only
+  // what the hub lacks (`add_only`) and lists that before *Add*.
 
   import { untrack } from 'svelte';
-  import { Banner, Button, Checkbox, Dialog, Input, Select, Spinner, Stack, type DialogAction } from '@hubtask/design-system/components';
+  import { Banner, Button, Checkbox, Dialog, Input, Select, Spinner, Stack, type CreatableChoice, type DialogAction } from '@hubtask/design-system/components';
   import type { ConfigTemplate, ConfigTemplatePlan, TransportError } from '@hubtask/sync-engine';
 
   import FailureNote from '../frame/FailureNote.svelte';
   import TemplateCreates from './TemplateCreates.svelte';
   import PlanReach from './PlanReach.svelte';
+  import BundlePlan from './BundlePlan.svelte';
+  import { levelRows } from '../data/levelrows.svelte.ts';
+  import { entryTypes } from '../data/entrytypes.svelte.ts';
+  import { viewport } from '../frame/viewport.svelte.ts';
   import { config, needsAcknowledge } from '../data/config.svelte.ts';
   import { actor } from '../data/account.svelte.ts';
   import { holds, holdsHere, roleOrder } from '../data/capability.svelte.ts';
   import { containers } from '../data/containers.svelte.ts';
   import { people } from '../data/people.svelte.ts';
-  import { answersOf, asksWorkspaceFirst, changeWords, modulesToSwitchOn, offerOf, offersSamples, refusalWords, startsWithWorkspace, takenFirst } from '../data/configtemplates.ts';
+  import { addsOnly, answersOf, asksMoreAcknowledgement, asksWorkspaceFirst, changeWords, modulesToSwitchOn, offerOf, offersSamples, openRequired, refusalWords, startsWithWorkspace, takenFirst } from '../data/configtemplates.ts';
   import { manifest } from '../data/capabilities.svelte.ts';
   import { modules, switchOnFor } from '../data/modules.svelte.ts';
   import { groups as workspaceGroups } from '../data/groups.svelte.ts';
@@ -29,6 +34,8 @@
   import { renderProblem } from '../problem.ts';
   import { afterTaking } from '../product/templates.ts';
   import { createsOf } from '../workspace/hubGallery.ts';
+  import GroupQuestion from '../workspace/GroupQuestion.svelte';
+  import { makeNewGroups } from '../workspace/newGroups.ts';
 
   interface Props {
     /** The template opened; none is closed. */
@@ -45,9 +52,11 @@
     onClose: () => void;
     /** The template whose plan is being asked, before the dialog opens. */
     pending?: string;
+    /** The templates a hub may take now, offered beside a bundle's plan to choose another. */
+    choices?: readonly ConfigTemplate[];
   }
 
-  let { template, hubId, collectionId, isPreviewOnly = false, onnavigate, onClose, pending = $bindable() }: Props = $props();
+  let { template, hubId, collectionId, isPreviewOnly = false, onnavigate, onClose, pending = $bindable(), choices = [] }: Props = $props();
 
   /**
    * The hub whose products the place needs: the hub, or the collection's hub - a collection's
@@ -73,6 +82,16 @@
   /** Whether the hub takes the template's sample entries too, offered on its first take only. */
   let withSamples = $state(false);
   let plan = $state<ConfigTemplatePlan>();
+  /**
+   * The plan asked last was refused: the one before it is not what would be applied, so it is
+   * neither shown nor taken - the refusal stands instead, the answers stay to change.
+   */
+  let isPlanStale = $state(false);
+  const current = $derived(isPlanStale ? undefined : plan);
+  /** The required questions without a default the last plan was refused for: asked before any plan. */
+  let unanswered = $state<string[]>([]);
+  /** Whether the bundle shown was chosen from the bundle list, so its preview opens on its head. */
+  let isChosenFromList = $state(false);
   /** The plan shown is the workspace's part, which this place's waits on; its own follows it. */
   let isWorkspaceFirst = $state(false);
   let take = $state<string[]>([]);
@@ -82,14 +101,27 @@
   // which keeps the answers given (user-experience.md §5.10).
   let dialogFailure = $state<string>();
 
-  const samplesOffered = $derived(offersSamples(chosen, hubId));
+  /** Whether the place's own plan adds only what it lacks: read when the plan is asked. */
+  const adding = (each: ConfigTemplate): boolean => !isWorkspaceFirst && addsOnly(each, hubId, collectionId);
+  const isBundle = $derived(chosen !== undefined && !isPreviewOnly && adding(chosen));
+  $effect(() => {
+    if (!isBundle) return;
+    return untrack(() => levelRows.open());
+  });
+  // The types colour the levels the bundle brings and name the types whose workflows it sets.
+  $effect(() => {
+    if (!isBundle) return;
+    return untrack(() => entryTypes.open());
+  });
+  // A bundle on a hub in use adds products, not sample entries among the hub's own (#s10i draws none).
+  const samplesOffered = $derived(!isBundle && offersSamples(chosen, hubId));
   const asksGroup = $derived(chosen?.questions?.some((question) => question.kind === 'GROUP') ?? false);
   $effect(() => {
     if (!asksGroup) return;
     return untrack(() => workspaceGroups.open());
   });
   const creates = $derived(chosen ? createsOf(chosen) : []);
-  const hasAnswers = $derived(plan !== undefined && (((chosen?.questions?.length ?? 0) > 0) || (samplesOffered && !isWorkspaceFirst)));
+  const hasAnswers = $derived((plan !== undefined || unanswered.length > 0) && (((chosen?.questions?.length ?? 0) > 0) || (samplesOffered && !isWorkspaceFirst)));
 
   $effect(() => {
     const next = template;
@@ -102,10 +134,13 @@
   async function start(next: ConfigTemplate) {
     chosen = next;
     answers = {};
+    newGroups = {};
     withSamples = false;
     acknowledged = false;
     dialogFailure = undefined;
     plan = undefined;
+    isPlanStale = false;
+    unanswered = [];
     take = [];
     isWorkspaceFirst = false;
     if (isPreviewOnly || offerOf(next) === 'IN_USE') {
@@ -121,7 +156,7 @@
     const mayChangeWorkspace = holdsHere('STRUCTURE') === true;
     isWorkspaceFirst = startsWithWorkspace(next, hubId ?? collectionId, mayChangeWorkspace);
     try {
-      plan = await config.planTemplate(next.key, undefined, isWorkspaceFirst ? undefined : hubId, answersOf(next.questions, answers), false, isWorkspaceFirst ? undefined : collectionId);
+      plan = await config.planTemplate(next.key, undefined, isWorkspaceFirst ? undefined : hubId, answersOf(next.questions, answers), false, isWorkspaceFirst ? undefined : collectionId, adding(next));
       take = takenFirst(plan.upgrade);
     } catch (error) {
       // The list was read before the workspace's part moved: the refusal says so instead.
@@ -131,9 +166,11 @@
           take = takenFirst(plan.upgrade);
           isWorkspaceFirst = true;
         } catch (inner) {
+          unanswered = openRequired(inner as TransportError);
           dialogFailure = renderProblem(inner as never, messages).message;
         }
       } else {
+        unanswered = openRequired(error as TransportError);
         dialogFailure = renderProblem(error as never, messages).message;
       }
     } finally {
@@ -141,14 +178,36 @@
     }
   }
 
-  /** The plan asked again with what the person chose so far. */
-  async function replan() {
-    if (!chosen) return;
+  /** The plan asked again with what the person chose so far; false where it was refused or overtaken. */
+  let asked = 0;
+  async function replan(): Promise<boolean> {
+    if (!chosen) return false;
+    const mine = ++asked;
     dialogFailure = undefined;
     try {
-      plan = await config.planTemplate(chosen.key, take, isWorkspaceFirst ? undefined : hubId, answersOf(chosen.questions, answers), !isWorkspaceFirst && withSamples, isWorkspaceFirst ? undefined : collectionId);
+      const next = await config.planTemplate(chosen.key, take, isWorkspaceFirst ? undefined : hubId, answersOf(chosen.questions, answers), !isWorkspaceFirst && withSamples, isWorkspaceFirst ? undefined : collectionId, adding(chosen));
+      if (mine !== asked) return false;
+      // The person acknowledged the plan they saw: one that asks more is acknowledged anew.
+      if (asksMoreAcknowledgement(plan?.flags, next.flags)) acknowledged = false;
+      plan = next;
+      isPlanStale = false;
+      unanswered = [];
+      return true;
     } catch (error) {
+      if (mine !== asked) return false;
+      isPlanStale = true;
+      unanswered = openRequired(error as TransportError);
       dialogFailure = renderProblem(error as never, messages).message;
+      return false;
+    }
+  }
+
+  async function retry() {
+    busy = 'replan';
+    try {
+      await replan();
+    } finally {
+      busy = undefined;
     }
   }
 
@@ -169,39 +228,46 @@
     void replan();
   }
 
-  // A GROUP question offers to make the group in place (§3.2): where it is created it is the answer.
-  const mayCreateGroup = $derived(holdsHere('MANAGE_MEMBERS') === true);
-  let groupDraft = $state<Record<string, string>>({});
-  async function createGroup(key: string) {
-    const name = (groupDraft[key] ?? '').trim();
-    if (name === '') return;
-    busy = `group:${key}`;
-    dialogFailure = undefined;
-    try {
-      const group = await workspaceGroups.create(name);
-      groupDraft = { ...groupDraft, [key]: '' };
-      await answer(key, group.id);
-    } catch (error) {
-      dialogFailure = renderProblem(error as never, messages).message;
-    } finally {
-      busy = undefined;
-    }
+  // A GROUP question names a new group in place (§3.2); it is made with the press of Add, and the
+  // plan is asked again with it, so a cancelled dialog made none.
+  let newGroups = $state<Record<string, string>>({});
+  async function chooseGroup(key: string, choice: CreatableChoice) {
+    const { [key]: _was, ...rest } = newGroups;
+    newGroups = choice.created === undefined ? rest : { ...rest, [key]: choice.created };
+    await answer(key, choice.value);
   }
 
+  /** Every required question left open holds a new group: the press makes them, then plans. */
+  const awaitsGroups = $derived(unanswered.length > 0 && unanswered.every((key) => newGroups[key] !== undefined));
+
   async function apply() {
-    if (!plan?.plan_hash || !chosen) return;
+    const wasShown = Boolean(current?.plan_hash);
+    if (!chosen || (!wasShown && !awaitsGroups)) return;
     busy = 'apply';
     dialogFailure = undefined;
     try {
+      if (Object.keys(newGroups).length > 0) {
+        await makeNewGroups(newGroups, (groupName) => workspaceGroups.create(groupName), (key, id) => {
+          answers = { ...answers, [key]: id };
+          const { [key]: _made, ...rest } = newGroups;
+          newGroups = rest;
+        });
+        // The plan applied is the one asked with the groups; refused, its refusal stands, and one
+        // that asks a new acknowledgement is shown for it first.
+        if (!(await replan()) || !current?.plan_hash) return;
+        // A plan nobody saw - a required question waited for its group - is shown before it applies.
+        if (!wasShown || (needsAcknowledge(current.flags) && !acknowledged)) return;
+      }
+      if (!current) return;
       // The workspace's part switches its products on for the workspace and in no existing hub
       // but those named (ADR-0109): the hub it is taken for - or the collection's hub - is named,
       // or the place's own part is refused.
-      await config.applyTemplate(plan, acknowledged, isWorkspaceFirst && placeHub ? [placeHub] : []);
+      await config.applyTemplate(current, acknowledged, isWorkspaceFirst && placeHub ? [placeHub] : []);
       if (isWorkspaceFirst) {
         // The workspace's part is in force: the place's own is planned now, the answers kept.
         isWorkspaceFirst = false;
         acknowledged = false;
-        plan = await config.planTemplate(chosen.key, undefined, hubId, answersOf(chosen.questions, answers), false, collectionId);
+        plan = await config.planTemplate(chosen.key, undefined, hubId, answersOf(chosen.questions, answers), false, collectionId, adding(chosen));
         take = takenFirst(plan.upgrade);
         return;
       }
@@ -225,9 +291,9 @@
    * the workspace has it on - which whoever opened the hub's templates may, since only they see
    * them - else at the workspace naming the hub.
    */
-  const needed = $derived(plan ? modulesToSwitchOn(plan.refusals) : []);
+  const needed = $derived(current ? modulesToSwitchOn(current.refusals) : []);
   const neededNames = $derived(new Intl.ListFormat(messages.locale, { type: 'conjunction' })
-    .format(needed.map((key) => t(`app.modules.name_${key.toLowerCase()}`))));
+    .format(needed.map((key) => t(`app.products.${key.toLowerCase()}.name`))));
   const switches = $derived(needed.map((key) => ({ key, ...switchOnFor(key, placeHub, manifest.value?.modules_on) })));
   const maySwitch = $derived(holdsHere('STRUCTURE') === true || (mayShapeHub && switches.length > 0 && switches.every((each) => each.hubId !== undefined)));
   // Where the workspace has a product off, the press switches it on at the workspace as well
@@ -268,13 +334,22 @@
 
   // The one primary, named with what it does: switching the modules a take needs, or the take.
   const primary = $derived.by<DialogAction | undefined>(() => {
+    const plan = current;
+    if (!plan?.plan_hash && awaitsGroups && chosen) {
+      return { label: t('app.templates.take_template'), isBusy: busy === 'apply', onclick: () => void apply() };
+    }
+    // Refused for a reason that is not the answers - a conflict, the network - the plan is asked
+    // again on the press; groups made already hold their ids, so none is made twice.
+    if (!plan && isPlanStale && unanswered.length === 0 && chosen) {
+      return { label: t('app.retry'), isBusy: busy === 'replan', onclick: () => void retry() };
+    }
     if (!plan || !chosen) return undefined;
     if (needed.length > 0 && maySwitch) {
       return { label: t('app.templates.switch_on_and_use', { modules: neededNames }), isBusy: busy === 'modules', onclick: () => void switchOnAndUse() };
     }
     if (!plan.plan_hash) return undefined;
     return {
-      label: t(plan.from_version ? 'app.templates.update_template' : 'app.templates.take_template'),
+      label: t(isBundle ? 'app.bundles.apply' : plan.from_version ? 'app.templates.update_template' : 'app.templates.take_template'),
       isBusy: busy === 'apply',
       disabledReason: needsAcknowledge(plan.flags) && !acknowledged ? t('app.changes.acknowledge_first') : undefined,
       onclick: () => void apply(),
@@ -282,8 +357,12 @@
   });
 </script>
 
+{#snippet bundleFrom()}
+  {#if chosen}<span data-bundle-from>{t('app.bundles.from', { template: nameOf(chosen) })}</span>{/if}
+{/snippet}
+
 {#if chosen}
-  <Dialog size="l" bind:isOpen title={nameOf(chosen)} dismissLabel={t(plan ? 'app.changes.cancel' : 'app.page.close')} {onClose} {primary}>
+  <Dialog size={isBundle && viewport.isBelowExpanded ? 'm' : 'l'} footnote={isBundle && plan ? bundleFrom : undefined} bind:isOpen title={isBundle ? t('app.bundles.title') : nameOf(chosen)} dismissLabel={t(plan ? 'app.changes.cancel' : 'app.page.close')} {onClose} {primary}>
     <div data-template-dialog={chosen.key}>
       <Stack gap="300">
         {#if isWorkspaceFirst}
@@ -291,16 +370,19 @@
             <p class="quiet" data-template-workspace-first>{t(collectionId ? 'app.templates.workspace_first_collection' : 'app.templates.workspace_first_hub')}</p>
           </Banner>
         {/if}
+        {#if !isBundle || hasAnswers}
         <div class="beside" data-columns={hasAnswers ? 'two' : 'one'}>
-          <section class="group" aria-label={t('app.templates.creates_title')}>
-            <h3>{t('app.templates.creates_title')}</h3>
-            {#if summaryOf(chosen)}<p class="quiet">{summaryOf(chosen)}</p>{/if}
-            {#if creates.length > 0}<TemplateCreates template={chosen} />{/if}
-            {#if offerOf(chosen) === 'IN_USE'}
-              <p class="quiet" data-template-note>{t('app.templates.in_use', { version: chosen.version })}</p>
-            {/if}
-          </section>
-          {#if plan && hasAnswers}
+          {#if !isBundle}
+            <section class="group" aria-label={t('app.templates.creates_title')}>
+              <h3>{t('app.templates.creates_title')}</h3>
+              {#if summaryOf(chosen)}<p class="quiet">{summaryOf(chosen)}</p>{/if}
+              {#if creates.length > 0}<TemplateCreates template={chosen} />{/if}
+              {#if offerOf(chosen) === 'IN_USE'}
+                <p class="quiet" data-template-note>{t('app.templates.in_use', { version: chosen.version })}</p>
+              {/if}
+            </section>
+          {/if}
+          {#if hasAnswers}
             <section class="group" aria-label={t('app.templates.answers_title')}>
               <h3>{t('app.templates.answers_title')}</h3>
               {#if chosen.questions && chosen.questions.length > 0}
@@ -311,25 +393,18 @@
                     {#if question.kind === 'TEXT'}
                       <Input {label} value={answers[question.key] ?? question.default ?? ''} data-question={question.key}
                         onchange={(event: Event) => answer(question.key, (event.currentTarget as HTMLInputElement).value)} />
+                    {:else if question.kind === 'GROUP'}
+                      <GroupQuestion {label} value={answers[question.key] ?? question.default ?? ''} created={newGroups[question.key]} data-question={question.key}
+                        hint={question.required ? undefined : t('app.templates.question_optional')}
+                        onchange={(choice) => void chooseGroup(question.key, choice)} />
                     {:else}
                       <Select {label} value={answers[question.key] ?? question.default ?? ''} data-question={question.key}
                         hint={question.required ? undefined : t('app.templates.question_optional')}
                         options={[
                           { value: '', label: t('app.templates.question_open') },
-                          ...(question.kind === 'GROUP'
-                            ? workspaceGroups.all.map((group) => ({ value: group.id, label: group.name }))
-                            : question.options.map((option) => ({ value: option, label: option }))),
+                          ...question.options.map((option) => ({ value: option, label: option })),
                         ]}
                         onchange={(event: Event) => answer(question.key, (event.currentTarget as HTMLSelectElement).value)} />
-                      {#if question.kind === 'GROUP' && mayCreateGroup}
-                        <div class="create-group" data-create-group={question.key}>
-                          <Input label={t('app.templates.create_group_name')} value={groupDraft[question.key] ?? ''}
-                            oninput={(event: Event) => (groupDraft = { ...groupDraft, [question.key]: (event.currentTarget as HTMLInputElement).value })} />
-                          <Button tone="secondary" size="sm" isBusy={busy === `group:${question.key}`}
-                            disabledReason={(groupDraft[question.key] ?? '').trim() === '' ? t('app.templates.create_group_name_first') : undefined}
-                            onclick={() => createGroup(question.key)}>{t('app.templates.create_group')}</Button>
-                        </div>
-                      {/if}
                     {/if}
                   {/each}
                 </div>
@@ -342,11 +417,20 @@
             </section>
           {/if}
         </div>
+        {/if}
 
         {#if !plan && pending === chosen.key}
           <p class="quiet busy"><Spinner label={t('app.templates.planning')} /> <span>{t('app.templates.planning')}</span></p>
         {/if}
-        {#if plan}
+        {#if current && isBundle && hubId && needed.length === 0 && current.refusals.length === 0}
+          <BundlePlan {hubId} plan={current} {chosen} {choices} levels={levelRows.inUse} types={entryTypes.all} {nameOf} opensOnHead={isChosenFromList} onchoose={(next) => { isChosenFromList = true; void start(next); }} />
+          <PlanReach reach={current.reach} />
+          {#if needsAcknowledge(current.flags)}
+            <Checkbox label={t('app.changes.acknowledge')} checked={acknowledged}
+              onchange={(event: Event) => (acknowledged = (event.currentTarget as HTMLInputElement).checked)} />
+          {/if}
+        {:else if current}
+          {@const plan = current}
           <section class="group" aria-label={t('app.templates.changes_title')} data-template-plan>
             <h3>{t('app.templates.changes_title')}</h3>
             {#if plan.from_version}
@@ -413,7 +497,6 @@
   .quiet { margin: 0; color: var(--text-secondary); max-width: 64ch; }
   .busy { display: flex; gap: var(--sp-100); align-items: center; }
   .questions { display: grid; gap: var(--sp-100); }
-  .create-group { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-100); }
   .changes { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-050); }
   /* A long plan reads in columns, so the dialog seldom scrolls (page-system §5.1). */
   .changes[data-plan-changes] { display: block; columns: 28ch auto; column-gap: var(--sp-300); }

@@ -174,7 +174,9 @@ type Move struct {
 	// rather than kept from the row: a move to another collection takes the item away from the
 	// board it was on, and a reference to a column of the collection it left would be one nothing
 	// renders (I-W6).
-	BucketID  shared.ID
+	BucketID shared.ID
+	// Level is the level the moved item stands on where it arrives; its descendants keep theirs.
+	Level     string
 	UpdatedAt time.Time
 	// ExpectedVersion locks the moved item's own row. Zero means the caller read no version.
 	ExpectedVersion int
@@ -445,9 +447,17 @@ type ItemGroup struct {
 // and one permission check - and because a client that switched between them would otherwise be
 // switching between two code paths that have to stay in step.
 type ItemQueryResult struct {
-	Items  []work.WorkItem
-	Info   PageInfo
-	Groups []ItemGroup
+	Items []work.WorkItem
+	// Ancestors are the kept rows' ancestors a query with WithAncestors answers beside them; the
+	// use case reads them, never the statement.
+	Ancestors []work.WorkItem
+	Info      PageInfo
+	Groups    []ItemGroup
+	// GroupsInfo is the walk over the groups themselves where they come in pages
+	// (view.GroupBy.Paged); zero for every other result.
+	GroupsInfo PageInfo
+	// Week is the week a grouping by due_bucket is cut by; nil for every other result.
+	Week *view.DueWeek
 	// Total is the size of the whole result, and is meaningful only when the query asked for an
 	// exact count.
 	Total int
@@ -516,6 +526,122 @@ type EntryWalk interface {
 	IDsAfter(ctx context.Context, collectionID, after shared.ID, limit int) ([]shared.ID, error)
 }
 
+// ItemLevels writes an entry's level and reads the levels below it, each an effective level key
+// (WorkItem.EffectiveLevel): what changeEntryLevel and a move to another place judge (D-7). Its
+// own interface for ItemBatch's reason: only those two need it. Like Items, it judges nothing,
+// and an entry of another tenant is not there (row level security).
+type ItemLevels interface {
+	// SetLevel writes item.Level and item.BucketID, the column it stands in with it, or reports a
+	// version conflict.
+	SetLevel(ctx context.Context, item work.WorkItem, expectedVersion int) error
+	// ChildLevels answers the levels of the entry's children, trashed ones included, each once.
+	ChildLevels(ctx context.Context, parentID shared.ID) ([]string, error)
+	// SubtreeShape answers the shape below item, trashed entries included, item standing on
+	// level: what a move judges the subtree by (service.Hierarchy.Carries).
+	SubtreeShape(ctx context.Context, item work.WorkItem, level string) (work.Subtree, error)
+	// PartLevels answers the level of the entry's parent in another place, empty for none, and
+	// the levels of the parts naming it, each once: what a change of its level is ranked against.
+	PartLevels(ctx context.Context, itemID shared.ID) (partOf string, parts []string, err error)
+}
+
+// LevelEntries counts, judges and moves the live entries of one level in one collection: what a
+// ladder change that leaves the level out does with them (L-8, Hide or Move to). Levels are
+// effective keys (WorkItem.EffectiveLevel). Its own interface for ItemBatch's reason: only the
+// structure write needs it. Like Items, it judges nothing, and an entry of another tenant is not
+// there (row level security).
+type LevelEntries interface {
+	// CountLevelInCollection answers, per level, the collection's live entries and how many of
+	// them have a live entry below.
+	CountLevelInCollection(ctx context.Context, collectionID shared.ID) ([]LevelCount, error)
+	// LevelLinksInCollection answers what the live entries of level, of shape, are linked to.
+	LevelLinksInCollection(ctx context.Context, collectionID shared.ID, shape work.ItemType, level string) (work.LevelLinks, error)
+	// LevelRunInCollection answers the longest chain of live entries of shape, parent to child,
+	// standing on one of the landing levels, among the chains holding an entry of a moving level.
+	LevelRunInCollection(ctx context.Context, collectionID shared.ID, shape work.ItemType, landing, moving []string) (int, error)
+	// MoveLevelEntries moves at most limit of those entries to level to and answers which moved;
+	// fewer than limit means none is left.
+	MoveLevelEntries(ctx context.Context, collectionID shared.ID, shape work.ItemType, from, to string, limit int, at time.Time) ([]shared.ID, error)
+}
+
+// LevelCount is one level's live entries in a collection.
+type LevelCount struct {
+	Shape        work.ItemType
+	Level        string
+	Entries      int
+	WithChildren int
+}
+
+// ItemParts writes and reads an entry's parent in another place (work_item.part_of_id, UC-WRK-48)
+// and counts an entry's progress. Its own interface for ItemBatch's reason. Like Items, it judges
+// nothing, and an entry of another tenant is not there (row level security).
+type ItemParts interface {
+	// Lock holds the entry's row until the transaction ends.
+	Lock(ctx context.Context, itemID shared.ID) error
+	// Chain walks upwards from an entry, itself first, each step to its tree parent or else its
+	// parent in another place, at most work.MaxPartOfChain entries; ended reports that the walk
+	// reached the top.
+	Chain(ctx context.Context, from shared.ID) (chain []shared.ID, ended bool, err error)
+	// SetPartOf writes item.PartOf alone (zero clears it), or reports a version conflict - also
+	// where the entry has a tree parent and PartOf is set.
+	SetPartOf(ctx context.Context, item work.WorkItem, expectedVersion int) error
+	// ChildProgress counts each entry's children, neither archived nor trashed; readable, where not
+	// nil, bounds the children counted. An entry without children is absent.
+	ChildProgress(ctx context.Context, ids, readable []shared.ID) (map[shared.ID]work.Progress, error)
+	// PartProgress counts the parts naming each entry, neither archived nor trashed, per
+	// collection they live in.
+	PartProgress(ctx context.Context, ids []shared.ID) ([]PartCount, error)
+	// ListParts answers a page of the parts naming parentID in the collections named, neither
+	// archived nor trashed, in their order.
+	ListParts(ctx context.Context, parentID shared.ID, collections []shared.ID, page Page) (ItemPage, error)
+}
+
+// DescendantFigure is what the entries below one entry hold together (data.md §8.2): over the first
+// view.MaxRollupDescendants of them in tree order. Keys holds the figures of each custom field
+// asked that something below holds; a date nothing below holds is nil.
+type DescendantFigure struct {
+	Truncated                          bool
+	Keys                               map[string]KeyFigure
+	StartMin, StartMax, DueMin, DueMax *time.Time
+}
+
+// KeyFigure is one custom field's sum and bounds below an entry, each a decimal as the database
+// spells it, so that an amount keeps its digits.
+type KeyFigure struct {
+	Sum, Min, Max *string
+}
+
+// ItemFigures adds up what lies below entries in the tree. Its own interface for ItemBatch's
+// reason; like Items, it judges nothing.
+type ItemFigures interface {
+	// DescendantFigures answers, for each of ids, the figures over the entries below it, neither
+	// archived nor trashed, that lie in one of the whole collections or are among readable, in one
+	// statement. keys are the custom fields the sums and their bounds read, none for the dates
+	// alone. An entry with nothing below it is absent.
+	DescendantFigures(ctx context.Context, ids, whole, readable []shared.ID, keys []string) (map[shared.ID]DescendantFigure, error)
+}
+
+// PartsOfPurged clears the parent in another place of every part naming an entry about to be
+// removed for good, before the removal and in its transaction (data.md §4.3). Its own interface:
+// only the purge needs it.
+type PartsOfPurged interface {
+	// ClearPartsOfPurged clears it on the parts naming any of ids, the ids themselves left out,
+	// and answers each part cleared with the parent it had.
+	ClearPartsOfPurged(ctx context.Context, ids []shared.ID, at time.Time) ([]ClearedPart, error)
+}
+
+// ClearedPart is a part whose parent in another place was cleared before that parent went.
+type ClearedPart struct {
+	ID  shared.ID
+	Was shared.ID
+}
+
+// PartCount is how many parts of one entry live in one collection, and how many are done.
+type PartCount struct {
+	PartOf       shared.ID
+	CollectionID shared.ID
+	Progress     work.Progress
+}
+
 // ItemTypes answers the type of each entry among ids: the levels above an entry, which decide
 // whether its collection hides it (domain-model.md §2). An identifier this tenant does not hold,
 // another tenant's included, is absent from the answer rather than an error.
@@ -538,11 +664,13 @@ type EntriesBelow struct {
 }
 
 // EntryShape is one live entry as a preview of a structure change counts it: where it sits, its
-// type, and the capabilities it holds a value for - never a value.
+// type and level (empty for the shape's system level), and the capabilities it holds a value
+// for - never a value.
 type EntryShape struct {
 	ID           shared.ID
 	CollectionID shared.ID
 	Type         work.ItemType
+	Level        string
 	Path         string
 	Holds        []work.Capability
 }
@@ -827,29 +955,42 @@ type BucketStatuses interface {
 	// clears it. A row naming a column of another board is refused as buckets.not_found.
 	Replace(ctx context.Context, collectionID shared.ID, mapping []work.ColumnStatus) error
 
-	// PlaceByStatus puts a collection's top-level tasks in one status into a column - zero for
-	// none - and answers those whose column changed, each with its new version.
-	PlaceByStatus(ctx context.Context, collectionID shared.ID, status string, column shared.ID, at time.Time) ([]MovedEntry, error)
+	// PlaceByStatus puts the entries of a collection's board level in one status into a column -
+	// zero for none - and answers those whose column changed, each with its new version. Every
+	// method here takes the board level as it is stored: empty for the system task (D-9).
+	PlaceByStatus(ctx context.Context, collectionID shared.ID, level, status string, column shared.ID, at time.Time) ([]MovedEntry, error)
 
-	// PlaceByCompletion puts a collection's top-level tasks without a status, of one completion
-	// and - where from is given - in that column, into a column, and answers those it moved.
-	PlaceByCompletion(ctx context.Context, collectionID shared.ID, completed bool, from, column shared.ID, at time.Time) ([]MovedEntry, error)
+	// PlaceByCompletion puts the board level's entries without a status, of one completion and -
+	// where from is given - in that column, into a column, and answers those it moved.
+	PlaceByCompletion(ctx context.Context, collectionID shared.ID, level string, completed bool, from, column shared.ID, at time.Time) ([]MovedEntry, error)
 
-	// CompleteInColumn completes the open top-level tasks without a status standing in a column,
-	// by the account and at the moment given, and answers those it completed.
-	CompleteInColumn(ctx context.Context, collectionID, column, by shared.ID, at time.Time) ([]MovedEntry, error)
+	// CompleteInColumn completes the board level's open entries without a status standing in a
+	// column, by the account and at the moment given, and answers those it completed.
+	CompleteInColumn(ctx context.Context, collectionID shared.ID, level string, column, by shared.ID, at time.Time) ([]MovedEntry, error)
 
-	// PlaceUnplaced puts a collection's top-level tasks without a status and without a column, of
-	// one completion, into a column, and answers those it moved.
-	PlaceUnplaced(ctx context.Context, collectionID shared.ID, completed bool, column shared.ID, at time.Time) ([]MovedEntry, error)
+	// PlaceUnplaced puts the board level's entries without a status and without a column, of one
+	// completion, into a column, and answers those it moved.
+	PlaceUnplaced(ctx context.Context, collectionID shared.ID, level string, completed bool, column shared.ID, at time.Time) ([]MovedEntry, error)
 
-	// Cells counts a collection's top-level tasks by status, column and completion, trashed ones
+	// Cells counts the board level's entries by status, column and completion, trashed ones
 	// included.
-	Cells(ctx context.Context, collectionID shared.ID) ([]work.BoardCell, error)
+	Cells(ctx context.Context, collectionID shared.ID, level string) ([]work.BoardCell, error)
 
-	// SetStatusInColumn gives a status to the top-level tasks without one standing in a column -
-	// or, with no column, to those of one completion standing in none - and answers them.
-	SetStatusInColumn(ctx context.Context, collectionID, column shared.ID, completed bool, status string, at time.Time) ([]MovedEntry, error)
+	// SetStatusInColumn gives a status to the board level's entries without one standing in a
+	// column - or, with no column, to those of one completion standing in none - and answers them.
+	SetStatusInColumn(ctx context.Context, collectionID shared.ID, level string, column shared.ID, completed bool, status string, at time.Time) ([]MovedEntry, error)
+
+	// The batches of a change of the board's level (contract.md §4): each writes at most limit
+	// entries and answers them with the column each left. What a batch moved no longer matches,
+	// so the next batch, or one retried after a failure, starts where the last committed one ended.
+
+	// ClearBoardColumns takes the column off the collection's tasks on a level other than the
+	// board level.
+	ClearBoardColumns(ctx context.Context, collectionID shared.ID, level string, limit int, at time.Time) ([]MovedEntry, error)
+	// PlaceByStatusBatch is PlaceByStatus in batches.
+	PlaceByStatusBatch(ctx context.Context, collectionID shared.ID, level, status string, column shared.ID, limit int, at time.Time) ([]MovedEntry, error)
+	// PlaceUnplacedBatch is PlaceUnplaced in batches.
+	PlaceUnplacedBatch(ctx context.Context, collectionID shared.ID, level string, completed bool, column shared.ID, limit int, at time.Time) ([]MovedEntry, error)
 }
 
 // Labels stores a collection's vocabulary.
@@ -907,6 +1048,10 @@ type ItemTallies interface {
 type ItemAggregates interface {
 	Aggregate(ctx context.Context, search ItemSearch, aggregation view.Aggregation, timeZone string) (
 		ItemAggregateResult, error)
+	// UnavailableParents answers the parents in another place of the kept parts whose parent
+	// stands in none of the readable collections, each once, in id order, at most limit: the
+	// parents a summary by parent asks the reader about.
+	UnavailableParents(ctx context.Context, search ItemSearch, readable []shared.ID, limit int) ([]shared.ID, error)
 }
 
 // ItemAggregateResult is the answer: its rows in the group's order, then the period's, and whether
@@ -1254,8 +1399,9 @@ type Trash interface {
 	// List returns one page of the trash: one entry per deletion, not one per deleted row. The
 	// entry is the batch's root - the thing somebody deleted - and what came along with it is
 	// reached through the batch.
-	// An empty kind lists every kind.
-	List(ctx context.Context, page Page, kind work.TrashKind) (TrashPage, error)
+	// An empty kind lists every kind. A dashboard not shared with its place is listed only when
+	// the reader owns it.
+	List(ctx context.Context, page Page, kind work.TrashKind, reader shared.ID) (TrashPage, error)
 
 	// SubtreeIDs returns every identifier in one item's subtree, the item included.
 	//
@@ -1367,6 +1513,11 @@ type CustomFields interface {
 	// defines is absent, a key with two kinds in the scope answers both.
 	KindsByKey(ctx context.Context, keys []string, scope shared.ID) (map[string][]work.CustomFieldKind, error)
 
+	// OptionsByKey answers the option lists of the live MULTI_SELECT definitions under one key in
+	// force in a scope, as KindsByKey reaches it: the widest definition first, then by container
+	// and id. What a grouping by the key shows as its groups.
+	OptionsByKey(ctx context.Context, key string, scope shared.ID) ([][]string, error)
+
 	// SetAttributes writes what an edit may change, or reports a version conflict.
 	SetAttributes(ctx context.Context, definition work.CustomFieldDefinition, expectedVersion int) error
 
@@ -1469,6 +1620,10 @@ type Structures interface {
 	// and collection when hubID is empty. At most ceiling rows; a caller asks for one more than it
 	// will write to learn that the fan-out is too large.
 	Heirs(ctx context.Context, hubID shared.ID, ceiling int) ([]work.Container, error)
+
+	// Boards answers the live collections with a board that inherit a layer: a hub's, or with no
+	// hub the workspace's. Unbounded: what a change of the board level reaches.
+	Boards(ctx context.Context, hubID shared.ID) ([]work.Container, error)
 
 	// Workspace answers the workspace's layer and the tenant row's version.
 	Workspace(ctx context.Context, hold LayerHold) (work.WorkspaceStructure, int, error)

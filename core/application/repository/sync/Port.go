@@ -146,6 +146,9 @@ type Snapshot interface {
 	// Items pages every live entry - archived ones included, because an archive is an UPSERT
 	// carrying `archived_at` and not a deletion.
 	Items(ctx context.Context, after shared.ID, batch int) ([]work.WorkItem, error)
+	// PartOfCollections reads the collection of each parent in another place a page of entries
+	// names, trashed ones included, by parent; an identifier of no entry is absent.
+	PartOfCollections(ctx context.Context, parents []shared.ID) (map[shared.ID]shared.ID, error)
 	// SetElements pages every tag of every set on every live entry, in the order of the set
 	// element's key: entry, set, element. The key is what a page resumes after.
 	SetElements(ctx context.Context, after SetElementKey, batch int) ([]ItemSetElement, error)
@@ -159,6 +162,8 @@ type Snapshot interface {
 	Templates(ctx context.Context, after shared.ID, batch int) ([]work.Template, error)
 	// EntryTypes pages the workspace's type rows (UC-FLW-01).
 	EntryTypes(ctx context.Context, after shared.ID, batch int) ([]work.EntryType, error)
+	// Levels pages the workspace's level rows (UC-WRK-47).
+	Levels(ctx context.Context, after shared.ID, batch int) ([]work.LevelDefinition, error)
 	// Workflows pages the workspace's workflow rows (UC-FLW-02).
 	Workflows(ctx context.Context, after shared.ID, batch int) ([]work.Workflow, error)
 	// WorkflowSchemes reads the workspace's whole scheme: which container runs which workflow.
@@ -220,8 +225,8 @@ type Snapshot interface {
 	// CIs pages the workspace's configuration items that are not merged away, for reading a
 	// hub's inventory offline (M6).
 	CIs(ctx context.Context, after shared.ID, batch int) ([]cmdb.CI, error)
-	// GoalPeriods, Goals, GoalCheckIns and Dashboards page the goals module's rows (M8): a goal
-	// as its definition, a check-in with its goal's hub, a dashboard as its widgets' queries.
+	// GoalPeriods, Goals, GoalCheckIns and Dashboards page the rows of Goals and Insight (M8): a
+	// goal as its definition, a check-in with its goal's hub, a dashboard as its widgets' queries.
 	GoalPeriods(ctx context.Context, after shared.ID, batch int) ([]goal.Period, error)
 	Goals(ctx context.Context, after shared.ID, batch int) ([]goal.Goal, error)
 	GoalCheckIns(ctx context.Context, after shared.ID, batch int) ([]GoalCheckIn, error)

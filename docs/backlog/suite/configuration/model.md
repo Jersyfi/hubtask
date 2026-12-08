@@ -30,7 +30,7 @@ Every capability of the suite is built from these, and only from these.
 | Block | What it is | Defined at | Used by |
 |---|---|---|---|
 | **Field** | a typed value (the eight kinds today, plus computed and relation) | workspace, hub, collection | forms, views, rules, SLAs, queries |
-| **Type** | a kind of entry on one of the five levels: icon, colour token, its form, its workflow | workspace, hub | collections offer types |
+| **Type** | a kind of entry on one level: icon, colour token, its form, its workflow | workspace, hub | collections offer types |
 | **Form** | the one layout and logic of a type: sections, order, required, read-only and hidden *when* (CEL over the entry, the actor's role, the channel, the step), defaults, validations with message codes | with its type | **every** door that creates or edits an entry of the type |
 | **Workflow** | statuses with categories and the steps between them; a step's who / checks / asks / then | workspace, hub | types; boards draw it |
 | **Rule** | trigger → conditions → actions (automation.md) | workspace, hub, collection, person | a step's *then* is a rule with the trigger "step taken", listed with every other rule |

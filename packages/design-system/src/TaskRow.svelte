@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // One entry of the hierarchy, at any of its three levels.
+  // One entry of the hierarchy, at any depth to twelve (L-3) and on any of the three shapes.
   //
   // §4 asks for four variants — `TASK`, `WORK_PACKAGE`, `ACTIVITY` and the collapsed state — and
   // the fourth is not a fourth type: it is whether the children are shown. So `type` says which
@@ -21,8 +21,10 @@
   import Icon from './Icon.svelte';
   import IconButton from './IconButton.svelte';
   import ListRow from './ListRow.svelte';
+  import ProductTile from './ProductTile.svelte';
   import StateMark from './StateMark.svelte';
   import type { IconName } from './icons/index.ts';
+  import { rowIndentOf } from './structure.ts';
 
   /** Whether this row hides children, shows them, or has none. */
   export type Expansion = 'collapsed' | 'expanded' | 'leaf';
@@ -83,6 +85,25 @@
      * what a person quotes. Resolved text; absent where the collection gives no key.
      */
     entryKey?: string;
+    /**
+     * The row's outline number - "1.1.2", `outlineNumber` in structure.ts - in a column before
+     * the indent, where the tree is numbered (scene #s9). Absent, the row draws no column.
+     */
+    outlineNumber?: string;
+    /**
+     * The level's colour, one of the ten label tokens: the mark becomes the level's coloured tile
+     * on every row, the top included, as scene #s9 draws it. Absent, the grey mark below the top.
+     */
+    colorToken?: string;
+    /** The level's own symbol in its tile, as #s6 draws an epic and a story apart; without it, the type's mark. */
+    icon?: IconName;
+    /** Whether the title is set bold: the level that holds the others' plan, a phase of scene #s9. */
+    hasStrongTitle?: boolean;
+    /**
+     * The language the title is written in (BCP 47), where the caller knows it: a word breaks at
+     * its syllables by that language's rules, not the reader's, and is spoken in it.
+     */
+    titleLang?: string;
   }
 
   const {
@@ -106,7 +127,14 @@
     isOneLine = false,
     isRuled = false,
     entryKey,
+    outlineNumber,
+    colorToken,
+    icon,
+    hasStrongTitle = false,
+    titleLang,
   }: Props = $props();
+
+  const indent = $derived(rowIndentOf(depth));
 
   /**
    * The mark for a type, and the fallback for one this client has never heard of.
@@ -123,7 +151,8 @@
   const mark = $derived(MARKS[type] ?? 'circle-check');
 </script>
 
-<div class="task-row" style:--depth={depth} data-type={type} data-completed={isCompleted ? '' : undefined} data-pending={pendingLabel !== undefined ? '' : undefined} data-one-line={isOneLine ? '' : undefined} data-ruled={isRuled ? '' : undefined}>
+<div class="task-row" style:--depth={indent} data-numbered={outlineNumber !== undefined ? '' : undefined} data-type={type} data-completed={isCompleted ? '' : undefined} data-pending={pendingLabel !== undefined ? '' : undefined} data-one-line={isOneLine ? '' : undefined} data-ruled={isRuled ? '' : undefined} data-strong={hasStrongTitle ? '' : undefined}>
+  {#if outlineNumber !== undefined}<span class="number" title={outlineNumber}>{outlineNumber}</span>{/if}
   <ListRow {href} onactivate={onOpen} isSelected={isCurrent} {trailing}>
     {#snippet leading()}
       <!-- The twist first, so the titles of a level line up whether or not a row has children. -->
@@ -154,11 +183,12 @@
       {/if}
       <!-- The level's mark below the top only: a top-level row is the collection's own kind, and
            its indent and twist already say where a nested one stands. -->
-      {#if depth > 0}<span class="mark" aria-hidden="true"><Icon name={mark} size="sm" /></span>{/if}
+      {#if colorToken}<span class="tile"><ProductTile icon={icon ?? mark} color={colorToken} /></span>
+      {:else if depth > 0}<span class="mark" aria-hidden="true"><Icon name={mark} size="sm" /></span>{/if}
     {/snippet}
 
     {#if entryKey}<span class="key" data-entry-key>{entryKey}</span>{/if}
-    <span class="title" title={isOneLine || isRuled ? title : undefined}>{title}</span>
+    <span class="title" lang={titleLang} title={isOneLine || isRuled ? title : undefined}>{title}</span>
     {#if pendingLabel !== undefined}
       <!-- The change is on its way: the mark turns with the `pending` role, the word says why. -->
       <span class="pending"><span class="pending-mark" aria-hidden="true"><Icon name="cloud-upload" size="sm" /></span>{pendingLabel}</span>
@@ -188,6 +218,64 @@
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a container query cannot read a custom property. */
   @container (inline-size < 600px) {
     .task-row { padding-inline-start: calc(min(var(--depth), 3) * var(--sp-200)); }
+  }
+  /* A numbered tree: the numbers stand in a column of their own before the indent, so the titles
+     of a level line up however long its numbers are (scene #s9). */
+  .task-row[data-numbered] {
+    display: grid;
+    grid-template-columns: var(--layout-level-number) minmax(0, 1fr);
+    align-items: center;
+    padding-inline-start: 0;
+  }
+  .task-row[data-numbered] > :global(.row) { margin-inline-start: calc(var(--depth) * var(--sp-300)); }
+  /* A numbered row reads by its first line: the number, the marks and the title's first line share
+     one line as high as the twist, however many lines the title takes. The title never goes under
+     the marks; on a narrow tree only the trailing controls take a second line, under the title. */
+  .task-row[data-numbered] { align-items: start; }
+  .task-row[data-numbered] > :global(.row) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .task-row[data-numbered] > :global(.row) > :global(.leading),
+  .task-row[data-numbered] > :global(.row) > :global(.trailing) { min-block-size: var(--density-control-sm-min); }
+  /* The row's air split evenly above and below the twist's line, so a one-line row stands on its
+     middle and the number, given the same air, on the same line; a longer title grows downwards. */
+  .task-row[data-numbered] { --numbered-air: calc(var(--sp-025) + (var(--sp-500) - var(--density-control-sm-min)) / 2); }
+  :global([data-density='compact']) .task-row[data-numbered] { --numbered-air: calc((var(--density-row-height) - var(--density-control-sm-min)) / 2); }
+  .task-row[data-numbered][data-one-line] { --numbered-air: calc((var(--sp-400) - var(--density-control-sm-min)) / 2); }
+  .task-row[data-numbered] > :global(.row),
+  :global([data-density='compact']) .task-row[data-numbered] > :global(.row) {
+    min-block-size: var(--density-control-sm-min);
+    padding-block: var(--numbered-air);
+  }
+  /* The title's first line on the twist's middle. The content is no taller than its words: on a
+     phone its press still reaches layout.target through ListRow's own hit area, so the trailing
+     line does not stand a target's height under a one-line title. */
+  .task-row[data-numbered] > :global(.row) > :global(.content) {
+    min-block-size: 0;
+    padding-block-start: calc((var(--density-control-sm-min) - 1lh) / 2);
+  }
+  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a container query cannot read a custom property. */
+  @container (inline-size < 600px) {
+    /* The number says the level, so a narrow numbered row drops the indent (scene #s9 at 390). */
+    .task-row[data-numbered] > :global(.row) {
+      grid-template-columns: auto minmax(0, 1fr);
+      margin-inline-start: 0;
+    }
+    .task-row[data-numbered] > :global(.row) > :global(.trailing) { grid-column: 2; justify-self: start; margin-inline-start: 0; }
+  }
+  .number {
+    padding-block: calc(var(--numbered-air) + var(--bw-hairline));
+    line-height: var(--density-control-sm-min);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-subtle);
+    font-family: var(--font-mono);
+    font-size: var(--fs-050);
+    font-weight: var(--fw-semibold);
+    font-variant-numeric: tabular-nums;
   }
 
   /* The concept's row: a card of the surface on the canvas, one line high, its corners rounded and
@@ -222,6 +310,21 @@
     border-color: transparent transparent var(--border-subtle);
   }
   .task-row[data-ruled] > :global(.row:hover) { border-color: transparent transparent var(--border-subtle); background: var(--bg-surface-hover); }
+  /* A numbered table's rule runs under the number too, across the whole line (scene #s9). */
+  .task-row[data-ruled][data-numbered] {
+    grid-template-columns: calc(var(--layout-level-number) + var(--sp-150)) minmax(0, 1fr);
+    border-block-end: var(--bw-hairline) solid var(--border-subtle);
+    background: var(--bg-surface);
+  }
+  .task-row[data-ruled][data-numbered] > :global(.row),
+  .task-row[data-ruled][data-numbered] > :global(.row:hover) { border-color: transparent; }
+  .task-row[data-ruled][data-numbered] .number { padding-inline-start: var(--sp-150); }
+  /* The line is one row of the table: under the pointer and while open beside the list it is
+     tinted across the number too, not only the part the number stands before. */
+  .task-row[data-numbered]:is([data-ruled], [data-one-line]) > :global(.row),
+  .task-row[data-numbered]:is([data-ruled], [data-one-line]) > :global(.row:hover) { background: transparent; }
+  .task-row[data-numbered]:is([data-ruled], [data-one-line]):hover { background: var(--bg-surface-hover); }
+  .task-row[data-numbered]:is([data-ruled], [data-one-line]):has(> :global(.row[data-selected])) { background: var(--accent-primary-subtle); }
   /* One line from a tablet's width, also in a list a panel narrows: the viewport decides (N14). */
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
   @media (width >= 600px) {
@@ -244,6 +347,7 @@
   .mark { display: inline-flex; flex: none; width: var(--sp-300); justify-content: center; }
 
   .mark { color: var(--text-subtle); }
+  .tile { display: inline-flex; flex: none; }
 
   /* A title takes a few lines and then loses its end: the row is a row, and the whole
      text is on the entry's own page. The prefixed form is what every engine on the browser row
@@ -255,7 +359,11 @@
     line-clamp: 3;
     overflow: hidden;
     overflow-wrap: anywhere;
+    /* A compound word breaks at a syllable, by the title's language, before anywhere. */
+    hyphens: auto;
   }
+
+  .task-row[data-strong] .title { font-weight: var(--fw-bold); }
 
   .task-row[data-one-line] .title { display: block; white-space: nowrap; text-overflow: ellipsis; min-inline-size: 0; }
 

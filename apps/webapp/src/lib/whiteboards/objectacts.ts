@@ -130,7 +130,7 @@ function allActsOf(store: BoardStore, opening: object | undefined): MenuItem[] {
       // The twenty outlines are pictures in the bar's popover (L-8): the menu opens it rather than listing them.
       ...(chosen?.kind === 'SHAPE' ? [{ id: 'outline', label: t('app.whiteboards.outline_pick'), icon: 'shapes' as const }] : []),
       // Each route by its own glyph, the one the line takes ticked.
-      ...(chosen?.kind === 'CONNECTOR' ? ROUTES.map((each) => ({ id: `route:${each}`, label: t(`app.whiteboards.route_${each.toLowerCase()}`), icon: ROUTE_GLYPHS[each], isChecked: each === (chosen.route ?? 'STRAIGHT') })) : []),
+      ...(chosen?.kind === 'CONNECTOR' ? ROUTES.map((each) => ({ id: `route:${each}`, label: t(`app.whiteboards.route_${each.toLowerCase()}`), icon: ROUTE_GLYPHS[each], kind: 'radio' as const, checked: each === (chosen.route ?? 'STRAIGHT') })) : []),
       // Between two entry cards, for whoever may write the start's entry (§11.6, UC-CNV-02 check 13).
       ...(chosen?.kind === 'CONNECTOR' ? dependencyActs(store, chosen, opening) : []),
       ...(chosen?.kind === 'CONNECTOR' ? [
@@ -167,7 +167,7 @@ function tableActs(store: BoardStore, table: Element): MenuItem[] {
   const { rows, cols } = tableShape(table);
   const rowsFull = rows >= MAX_ROWS ? t('app.whiteboards.table_rows_full', { maximum: String(MAX_ROWS) }) : undefined;
   const colsFull = cols >= MAX_COLS ? t('app.whiteboards.table_cols_full', { maximum: String(MAX_COLS) }) : undefined;
-  const head: MenuItem = { id: 'table:head', label: t('app.whiteboards.table_head'), icon: 'table', isChecked: hasHead(table) };
+  const head: MenuItem = { id: 'table:head', label: t('app.whiteboards.table_head'), icon: 'table', kind: 'radio' as const, checked: hasHead(table) };
   if (!cells) {
     return [
       head,

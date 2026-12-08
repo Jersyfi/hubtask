@@ -86,7 +86,7 @@ func (r EntryTypeRepository) Insert(ctx context.Context, entryType work.EntryTyp
 		return err
 	}
 	err = queries.InsertEntryType(ctx, sqlc.InsertEntryTypeParams{
-		HubID: hub, CopiedFrom: optionalText(entryType.CopiedFrom),
+		HubID: hub, CopiedFrom: optionalText(entryType.CopiedFrom), LevelKey: optionalText(entryType.LevelKey),
 		Form: form, Description: entryType.Description, Translations: translations,
 		ID: id, Key: entryType.Key, Level: string(entryType.Level), System: entryType.System,
 		Name: entryType.Name, Icon: entryType.Icon, ColorToken: entryType.ColorToken,
@@ -240,7 +240,7 @@ func entryTypeFrom(row sqlc.EntryType) (work.EntryType, error) {
 		return work.EntryType{}, err
 	}
 	return work.EntryType{
-		HubID: hub, CopiedFrom: textFrom(row.CopiedFrom),
+		HubID: hub, CopiedFrom: textFrom(row.CopiedFrom), LevelKey: textFrom(row.LevelKey),
 		Form: form, Description: row.Description, Translations: translations,
 		ID: id, TenantID: tenantID, Key: row.Key, Level: work.ItemType(row.Level), System: row.System,
 		Name: row.Name, Icon: row.Icon, ColorToken: row.ColorToken,

@@ -16,6 +16,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/event"
 	"github.com/Jersyfi/hubtask/core/domain/model/activity"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -484,5 +485,64 @@ func TestSettlingACollectionEntersWhatCarriesNoStatus(t *testing.T) {
 		if move.From != "" || move.To != want {
 			t.Errorf("move %+v, want from none to %q", move, want)
 		}
+	}
+}
+
+// openedApprovals records the approvals a step opened.
+type openedApprovals struct{ opened []string }
+
+func (o *openedApprovals) Open(_ context.Context, _ appshared.ActorContext, _ domain.WorkItem, _ domain.Container, _ string, step domain.WorkflowStep) error {
+	o.opened = append(o.opened, step.Key)
+	return nil
+}
+
+func (o *openedApprovals) Moved(context.Context, domain.WorkItem) error { return nil }
+
+// approvalsAt answers Approvals as in use or not, and records where it was asked.
+type approvalsAt struct {
+	inUse bool
+	asked []shared.ID
+}
+
+func (a *approvalsAt) RequireOption(_ context.Context, _ appshared.ActorContext, hub, collection shared.ID, ref module.OptionRef) error {
+	a.asked = append(a.asked, hub, collection)
+	if !a.inUse || ref != module.Approvals {
+		return module.OptionRefusal(ref, module.OptionOffCode)
+	}
+	return nil
+}
+
+// Application §3.4: a step that waits for an approval is never taken without one. Where Approvals
+// is out of use at the entry's collection, or nothing can say, the step is refused
+// module.option_off and no approval opens; in use, the approval opens as before.
+func TestAStepWithAnApprovalIsNeverTakenWithoutApprovals(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		options *approvalsAt
+	}{{"nothing to ask", nil}, {"out of use", &approvalsAt{}}, {"in use", &approvalsAt{inUse: true}}} {
+		t.Run(c.name, func(t *testing.T) {
+			h, store := workflowHarness(t)
+			store.rows[0].Published.Steps[2].Approval = &domain.StepApproval{Levels: []domain.ApprovalLevel{{Roles: []string{"OWNER"}, Rule: domain.ApprovalAny}}}
+			approvals := &openedApprovals{}
+			take := TakeStep{Completion: h.writer, Approvals: approvals}
+			if c.options != nil {
+				take.Options = c.options
+			}
+			_, err := take.Execute(t.Context(), actorFixture(), TakeStepCommand{ItemID: taskID, Step: "back"})
+			if c.options == nil || !c.options.inUse {
+				refusedWith(t, err, module.OptionOffCode)
+				if len(approvals.opened) != 0 {
+					t.Fatalf("an approval opened: %v", approvals.opened)
+				}
+				return
+			}
+			if err != nil || !slices.Equal(approvals.opened, []string{"back"}) {
+				t.Fatalf("in use: %v, opened %v", err, approvals.opened)
+			}
+			item := h.items.stored[taskID]
+			if !slices.Equal(c.options.asked, []shared.ID{hubID, item.CollectionID}) {
+				t.Errorf("asked at %v, want the entry's collection %s in hub %s", c.options.asked, item.CollectionID, hubID)
+			}
+		})
 	}
 }

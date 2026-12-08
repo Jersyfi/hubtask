@@ -78,3 +78,25 @@ func TestTheNextLinkKeepsTheFilter(t *testing.T) {
 		t.Errorf("next link %q", next)
 	}
 }
+
+// The entry's level travels as LevelKey beside the shape, and its parent in another place as
+// PartOfId, null where the row names none (contract §11, UC-WRK-47 check 10).
+func TestARowCarriesItsLevelKeyAndItsParentInAnotherPlace(t *testing.T) {
+	doc := string(Metadata())
+	for _, want := range []string{`<Property Name="LevelKey" Type="Edm.String" Nullable="false"/>`,
+		`<Property Name="PartOfId" Type="Edm.Guid" Nullable="true"/>`} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("the metadata lacks %s", want)
+		}
+	}
+	rows := entries(2)
+	rows[0].LevelKey, rows[0].PartOfID = "story", "0192f000-0000-7000-8000-00000000e001"
+	rows[1].LevelKey = "task"
+	got := Entries("https://x/odata/t", rows, Page{})["value"].([]map[string]any)
+	if got[0]["LevelKey"] != "story" || got[0]["PartOfId"] != "0192f000-0000-7000-8000-00000000e001" {
+		t.Errorf("the first row %v", got[0])
+	}
+	if got[1]["LevelKey"] != "task" || got[1]["PartOfId"] != nil {
+		t.Errorf("the second row %v", got[1])
+	}
+}

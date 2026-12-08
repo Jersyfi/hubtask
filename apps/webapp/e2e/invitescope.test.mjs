@@ -17,6 +17,7 @@ import { sharedChromium } from './browser.mjs';
 import { ACCOUNT, HUB, ITEMS, MANIFEST, OWNER_GRANTS, PAGE, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
 import { addPeople, wayDialog } from './addpeople.mjs';
+import { choose, offeredOptions } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -92,8 +93,8 @@ test('chromium: People invites somebody with a role on one hub, not on the works
   await addPeople(page);
   const form = wayDialog(page);
   await form.getByLabel('Email address').fill('anna@example.invalid');
-  await form.getByLabel('Where').selectOption(HUB.id);
-  await form.getByLabel('Role').selectOption('GUEST');
+  await choose(form.getByLabel('Where'), HUB.id);
+  await choose(form.getByLabel('Role'), 'GUEST');
   await form.getByRole('button', { name: 'Send the invitation' }).click();
   await settle(sent, 1);
 
@@ -118,12 +119,12 @@ test('chromium: an entry’s Share invites somebody to that entry alone, and off
 
   // UC-WRK-21 check 4: somebody holding a role only on another hub can be chosen here.
   const who = dialog.getByLabel('Who');
-  await who.locator('option', { hasText: KIM.display_name }).waitFor({ state: 'attached', timeout: 10_000 });
+  await offeredOptions(who, { waitFor: KIM.display_name });
 
   // UC-WRK-21 check 5: invited with a role on this entry and nowhere else.
   const form = dialog.locator('form').filter({ has: page.getByLabel('Email address') });
   await form.getByLabel('Email address').fill('anna@example.invalid');
-  await form.getByLabel('Role').selectOption('GUEST');
+  await choose(form.getByLabel('Role'), 'GUEST');
   await form.getByRole('button', { name: 'Send the invitation' }).click();
   await settle(sent, 1);
 
@@ -147,8 +148,8 @@ test('chromium: People invites a requester with the workspace\'s own role at one
   await addPeople(page);
   const form = wayDialog(page);
   await form.getByLabel('Email address').fill('anna@example.invalid');
-  await form.getByLabel('Where').selectOption({ label: `${HUB.name} › ${DESK.name}` });
-  await form.getByLabel('Role').selectOption({ label: 'Requester' });
+  await choose(form.getByLabel('Where'), { label: `${HUB.name} › ${DESK.name}` });
+  await choose(form.getByLabel('Role'), { label: 'Requester' });
   await form.getByRole('button', { name: 'Send the invitation' }).click();
   for (let waited = 0; sent.roleGrants.length < 1 && waited < 50; waited++) await new Promise((done) => setTimeout(done, 100));
 

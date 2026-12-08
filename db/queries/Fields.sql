@@ -102,6 +102,22 @@ WHERE d.deleted_at IS NULL
        OR d.collection_id IN (SELECT c.id FROM container c WHERE c.parent_id = sqlc.narg('scope')::uuid))
 ORDER BY d.key, d.kind;
 
+-- name: ListCustomFieldOptionsByKey :many
+-- The option lists of the live MULTI_SELECT definitions under one key, in force where a query's
+-- scope reaches (as ListCustomFieldKindsByKey): the groups of a grouping by the key. The widest
+-- definition first, then by container and id, so the groups keep one order.
+SELECT d.options
+FROM custom_field_definition d
+WHERE d.deleted_at IS NULL
+  AND d.key = sqlc.arg('key')::text
+  AND d.kind = 'MULTI_SELECT'
+  AND (sqlc.narg('scope')::uuid IS NULL
+       OR d.collection_id IS NULL
+       OR d.collection_id = sqlc.narg('scope')::uuid
+       OR d.collection_id = (SELECT hub.parent_id FROM container hub WHERE hub.id = sqlc.narg('scope')::uuid)
+       OR d.collection_id IN (SELECT c.id FROM container c WHERE c.parent_id = sqlc.narg('scope')::uuid))
+ORDER BY d.collection_id NULLS FIRST, d.id;
+
 -- name: ListReadRestrictedFields :many
 -- The definitions hidden from readers, across the workspace: what every read asks before it
 -- narrows an answer (UC-ID-27 check 3). Small - a handful per workspace - and empty for most.

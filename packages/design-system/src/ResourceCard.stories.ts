@@ -12,9 +12,9 @@ export default {
 } satisfies StoryMeta;
 
 export const cards: Story = {
-  name: 'Mark, name, sentence, chips, state',
+  name: 'Mark, name, sentence, ladder, chips, state',
   about:
-    'Level 1′: a hairline and no shadow; the hover a step of surface and a firmer border. A link, a dialog opener, and one that opens nothing.',
+    'Level 1′: a hairline and no shadow; the hover a step of surface and a firmer border. A link, a dialog opener, and one that opens nothing. A template\'s card draws its ladder under the sentence, as the gallery\'s tile does (#s13).',
 };
 
 export const compact: Story = {

@@ -70,6 +70,9 @@
 
   let filter = $state('NEW');
   let converting = $state<string | undefined>(undefined);
+  /** The arrival being filed as a note, and the hub it goes to. */
+  let filing = $state<string | undefined>(undefined);
+  let noteHub = $state('');
   let destination = $state('');
   let title = $state('');
   let minted = $state<IntakeToken | undefined>(undefined);
@@ -205,6 +208,12 @@
     })),
   );
 
+  /** The hubs a note may be filed in: those of the collections the reader may write into (UC-DOC-19 check 6). */
+  const noteHubs = $derived(
+    [...new Map((jumble.destinations ?? []).map((collection) => [collection.hub_id, collection.hub_name])).entries()]
+      .map(([value, label]) => ({ value, label })),
+  );
+
   const filters = $derived([
     { value: 'NEW', label: t('app.jumble.filter_new') },
     { value: 'PROCESSED', label: t('app.jumble.filter_processed') },
@@ -257,6 +266,16 @@
       // Straight to what it produced. The link is the point of the provenance pair, and a reader
       // who has just converted something wants to see it rather than find it.
       if (converted.target_item_id) onnavigate(`/items/${converted.target_item_id}`);
+    });
+  }
+
+  async function fileAsNote(entry: JumbleEntry): Promise<void> {
+    if (!noteHub) return;
+    await attempt(async () => {
+      const filed = await jumble.fileAsNote(entry.id, noteHub, title.trim() || undefined);
+      filing = undefined;
+      title = '';
+      if (filed.target_page_id) onnavigate(`/pages/${filed.target_page_id}`);
     });
   }
 
@@ -387,7 +406,18 @@
                       : t('app.jumble.sort_into', { place: placeName(entry.meant_for_id) })}
                   </Button>
                 {/if}
-                {#if converting === entry.id}
+                {#if filing === entry.id}
+                  <Stack gap="150">
+                    <Select label={t('app.notes.file_hub')} bind:value={noteHub} placeholder={t('app.notes.file_choose_hub')} options={noteHubs} />
+                    <Input label={t('app.notes.file_title')} hint={t('app.notes.file_title_hint')} bind:value={title} />
+                    <div class="row">
+                      <Button tone="primary" isBusy={isWorking} busyLabel={t('app.jumble.working')} onclick={() => void fileAsNote(entry)}>
+                        {t('app.notes.file_do')}
+                      </Button>
+                      <Button tone="subtle" onclick={() => (filing = undefined)}>{t('app.jumble.cancel')}</Button>
+                    </div>
+                  </Stack>
+                {:else if converting === entry.id}
                   <Stack gap="150">
                     <Select
                       label={t('app.jumble.destination')}
@@ -423,12 +453,29 @@
                     size="sm"
                     icon="arrow-right"
                     onclick={() => {
+                      filing = undefined;
                       converting = entry.id;
                       title = subjectOf(entry);
                     }}
                   >
                     {t('app.jumble.convert')}
                   </Button>
+                  {#if noteHubs.length > 0}
+                    <Button
+                      tone="secondary"
+                      size="sm"
+                      icon="file-text"
+                      data-file-as-note
+                      onclick={() => {
+                        converting = undefined;
+                        filing = entry.id;
+                        noteHub ||= noteHubs[0]?.value ?? '';
+                        title = entry.raw_subject?.trim() ?? '';
+                      }}
+                    >
+                      {t('app.notes.file_as_note')}
+                    </Button>
+                  {/if}
                   <Button
                     tone="subtle"
                     size="sm"

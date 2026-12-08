@@ -24,7 +24,8 @@ An administrator fetches the projects' issues through the tracker's search with 
 the change log expanded, puts the answers and the attachments into one ZIP, and chooses *Import…* on
 a hub, *Jira* and the file. Each project becomes a collection that runs a workflow of the statuses
 its issues were in; the issue types are entry types, a sub-task is the work under its issue, a
-story under an epic implements it. Priority, components, versions and the custom fields are the
+story under an epic of the same project is its child, one under an epic of another project
+implements it. Priority, components, versions and the custom fields are the
 collection's fields with their values. The history says who changed what, and when, before the
 move.
 
@@ -41,8 +42,9 @@ move.
 3. The change log becomes each entry's history, a step per recorded change with both sides and the
    source's author named; comments become comments by the importing person with the author's name.
 4. Links between issues become links of their type — *blocks* and *duplicates* as the shipped ones,
-   any other as a workspace link type — and an issue under an epic implements it; a link to an
-   issue the file does not carry is counted.
+   any other as a workspace link type. An issue under an epic of the same project arrives as the
+   epic's child; one under an epic of another project implements it. A link to an issue the file
+   does not carry is counted.
 5. A ZIP carries the attachments under `attachments/<attachment id>/`: each becomes the entry's
    attachment with its bytes; one the ZIP lacks is counted.
 6. The same projects imported twice create nothing the second time; a file that is not the

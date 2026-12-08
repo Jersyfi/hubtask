@@ -36,7 +36,8 @@ const walks = [
   {
     name: 'an owner of a workspace with every module off asks no module\'s read',
     modules: [], manifest: {},
-    refused: ['/approvals', '/pages:personal', '/pages:shared', '/pages:public-links', '/portfolios:public-links', '/public-forms:policy', '/entry-types', '/workflows'],
+    // `/pages:personal` is the base's: *My notes* reads it with nothing on, as notes need no module.
+    refused: ['/approvals', '/pages:shared', '/pages:public-links', '/portfolios:public-links', '/public-forms:policy', '/entry-types', '/workflows'],
     paths: ['/approvals', '/notes', '/administration/workspace', '/', `/collections/${COLLECTION.id}`],
   },
   {

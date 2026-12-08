@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { between, passesWhilePresenting, placeAfter, placeKept, presentKey } from './present.ts';
 
-test('UC-CNV-05 check 7: presenting is stepped by →, Space and Page Down, back by ← and Page Up, Home and End, and Escape ends it', () => {
+test('UC-CNV-05 check 8: presenting is stepped by →, Space and Page Down, back by ← and Page Up, Home and End, and Escape ends it', () => {
   for (const key of ['ArrowRight', ' ', 'PageDown']) assert.equal(presentKey(key, 1, 4), 2, key);
   for (const key of ['ArrowLeft', 'PageUp']) assert.equal(presentKey(key, 1, 4), 0, key);
   assert.equal(presentKey('ArrowRight', 3, 4), 3, 'past the last frame');

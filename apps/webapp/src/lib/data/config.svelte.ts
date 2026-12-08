@@ -106,7 +106,8 @@ class Config {
   /**
    * Plans taking a template, or upgrading to its newer version: `take` names the upgrade's changes
    * to take, omitted taking every one the workspace did not change itself; `answers` answer the
-   * template's questions; `collectionId` plans a template's collection part for that collection.
+   * template's questions; `collectionId` plans a template's collection part for that collection;
+   * `addOnly` adds what the place lacks and overwrites nothing (a hub's first take, a bundle).
    * Writes nothing.
    */
   async planTemplate(
@@ -116,12 +117,14 @@ class Config {
     answers?: Readonly<Record<string, string>>,
     samples?: boolean,
     collectionId?: string,
+    addOnly?: boolean,
   ): Promise<ConfigTemplatePlan> {
     return engine.mutate<ConfigTemplatePlan>('POST', `${TEMPLATES}/${encodeURIComponent(key)}:plan`, {
       ...(take ? { take: [...take] } : {}),
       ...(hubId ? { hub_id: hubId } : {}),
       ...(collectionId ? { collection_id: collectionId } : {}),
       ...(samples ? { samples: true } : {}),
+      ...(addOnly ? { add_only: true } : {}),
       ...(answers && Object.keys(answers).length > 0 ? { answers: { ...answers } } : {}),
     });
   }

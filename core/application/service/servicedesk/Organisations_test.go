@@ -11,7 +11,9 @@ import (
 
 	identityrepo "github.com/Jersyfi/hubtask/core/application/repository/identity"
 	workrepo "github.com/Jersyfi/hubtask/core/application/repository/work"
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/servicedesk"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
@@ -108,6 +110,28 @@ func raisers(node *view.Node) []shared.ID {
 	return out
 }
 
+// deskOptions answers whether an option is in use at a hub, every one but those left out, and
+// records the hubs asked.
+type deskOptions struct {
+	off   map[module.OptionRef]bool
+	asked []shared.ID
+}
+
+func (o *deskOptions) RequireOption(_ context.Context, _ appshared.ActorContext, hub, _ shared.ID, ref module.OptionRef) error {
+	o.asked = append(o.asked, hub)
+	if o.off[ref] {
+		return module.OptionRefusal(ref, module.OptionOffCode)
+	}
+	return nil
+}
+
+// hubCollections answers every collection as one of hubID.
+type hubCollections struct{ workrepo.Containers }
+
+func (hubCollections) Find(_ context.Context, id shared.ID) (work.Container, error) {
+	return work.Container{ID: id, TenantID: tenantID, Type: work.ContainerCollection, ParentID: hubID}, nil
+}
+
 func organisationPortal(ctx context.Context, t *testing.T, shares bool) (Portal, *queriedItems, *organisationStore) {
 	t.Helper()
 	store := &organisationStore{rows: map[string]domain.Organisation{}}
@@ -122,7 +146,7 @@ func organisationPortal(ctx context.Context, t *testing.T, shares bool) (Portal,
 	}
 	items := &queriedItems{itemStore: itemStore{item: work.WorkItem{ID: itemID, CreatedBy: colleagueID, CollectionID: itemID}}}
 	return Portal{
-		Items: items, Containers: containerStore{}, Comments: commentList{},
+		Items: items, Containers: hubCollections{}, Comments: commentList{}, Options: &deskOptions{},
 		Accounts: addressBook{emails: map[shared.ID]string{
 			requesterID: "mia@acme.example", colleagueID: "jonas@ACME.example",
 		}},
@@ -206,6 +230,37 @@ func TestAnOrganisationsRequestsAreSeenWhereItSharesThem(t *testing.T) {
 			t.Errorf("the request of somebody whose address moved on was read: %v", err)
 		}
 	})
+}
+
+// UC-SVC-11 with the desk's option Requester organisations: where the request's hub leaves it out, a
+// colleague's request is not found, the organisation's list is refused at its scope, and the
+// caller's own list names no organisation - whatever the organisation shares.
+func TestTheOrganisationIsReadOnlyWhereItsOptionIsInUse(t *testing.T) {
+	ctx := context.Background()
+	portal, _, _ := organisationPortal(ctx, t, true)
+	options := &deskOptions{off: map[module.OptionRef]bool{module.RequesterOrganisations: true}}
+	portal.Options = options
+	if _, err := (ReadMyRequest{Portal: portal}).Execute(ctx, requester(), itemID); !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("a colleague's request was read where the option is out of use: %v", err)
+	}
+	_, err := ListMyRequests{Portal: portal}.Execute(ctx, requester(), itemID, RequestsOrganisation, "", 0)
+	var refusal *shared.Error
+	if !errors.As(err, &refusal) || refusal.DetailCode != module.OptionOffCode ||
+		len(refusal.Fields) != 1 || refusal.Fields[0].Path != "/scope" {
+		t.Errorf("the organisation's list where the option is out of use: %v", err)
+	}
+	mine, err := ListMyRequests{Portal: portal}.Execute(ctx, requester(), itemID, "", "", 0)
+	if err != nil || mine.Organisation != nil {
+		t.Errorf("the caller's own list named %+v: %v", mine.Organisation, err)
+	}
+	if len(options.asked) == 0 || slices.ContainsFunc(options.asked, func(hub shared.ID) bool { return hub != hubID }) {
+		t.Errorf("the option was asked at %v, want the request's hub", options.asked)
+	}
+	// Without a way to ask, nothing is read through the organisation.
+	portal.Options = nil
+	if _, err := (ReadMyRequest{Portal: portal}).Execute(ctx, requester(), itemID); !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("a colleague's request was read without options to ask: %v", err)
+	}
 }
 
 // UC-SVC-02 check 9: a policy names organisations the workspace holds, and reads them back.

@@ -11,6 +11,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countAttestationReach = `-- name: CountAttestationReach :one
+SELECT count(*)::int AS campaigns, count(*) FILTER (WHERE c.closed_at IS NULL)::int AS open
+FROM cmdb_campaign c
+WHERE c.tenant_id = current_tenant_id()
+  AND ($1::uuid IS NULL OR c.hub_id = $1::uuid)
+`
+
+type CountAttestationReachRow struct {
+	Campaigns int32
+	Open      int32
+}
+
+// What leaving Assets' Attestation out hides at the workspace, or at one hub: its campaigns, and of
+// them those still open.
+func (q *Queries) CountAttestationReach(ctx context.Context, hubID pgtype.UUID) (CountAttestationReachRow, error) {
+	row := q.db.QueryRow(ctx, countAttestationReach, hubID)
+	var i CountAttestationReachRow
+	err := row.Scan(&i.Campaigns, &i.Open)
+	return i, err
+}
+
 const countCmdbCis = `-- name: CountCmdbCis :one
 SELECT count(*)::int FROM cmdb_ci WHERE tenant_id = current_tenant_id() AND hub_id = $1
 `
@@ -31,6 +52,43 @@ func (q *Queries) CountCmdbConnectors(ctx context.Context, hubID pgtype.UUID) (i
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const countDiscoveryReach = `-- name: CountDiscoveryReach :one
+SELECT
+  (SELECT count(*) FROM cmdb_connector c
+    WHERE c.tenant_id = current_tenant_id()
+      AND ($1::uuid IS NULL OR c.hub_id = $1::uuid))::int AS connectors,
+  (SELECT count(*) FROM cmdb_run r
+    WHERE r.tenant_id = current_tenant_id()
+      AND ($1::uuid IS NULL OR r.hub_id = $1::uuid))::int AS runs,
+  (SELECT count(*) FROM cmdb_hold h
+    WHERE h.tenant_id = current_tenant_id() AND h.resolved_at IS NULL
+      AND ($1::uuid IS NULL OR h.hub_id = $1::uuid))::int AS holds,
+  (SELECT count(*) FROM cmdb_duplicate d
+    WHERE d.tenant_id = current_tenant_id() AND d.resolved_at IS NULL
+      AND ($1::uuid IS NULL OR d.hub_id = $1::uuid))::int AS duplicates
+`
+
+type CountDiscoveryReachRow struct {
+	Connectors int32
+	Runs       int32
+	Holds      int32
+	Duplicates int32
+}
+
+// What leaving Assets' Discovery out hides at the workspace, or at one hub: its connectors, its
+// reconciliation runs, and the holds and duplicates still open.
+func (q *Queries) CountDiscoveryReach(ctx context.Context, hubID pgtype.UUID) (CountDiscoveryReachRow, error) {
+	row := q.db.QueryRow(ctx, countDiscoveryReach, hubID)
+	var i CountDiscoveryReachRow
+	err := row.Scan(
+		&i.Connectors,
+		&i.Runs,
+		&i.Holds,
+		&i.Duplicates,
+	)
+	return i, err
 }
 
 const countExpiredConnectorRuns = `-- name: CountExpiredConnectorRuns :one
@@ -60,6 +118,35 @@ func (q *Queries) CountExpiredConnectorRuns(ctx context.Context, arg CountExpire
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const countRegisterReach = `-- name: CountRegisterReach :one
+SELECT count(*)::int AS records
+FROM cmdb_asset a
+WHERE a.tenant_id = current_tenant_id()
+  AND ($1::uuid IS NULL OR a.hub_id = $1::uuid)
+`
+
+// What leaving Assets' Device and licence register out hides at the workspace, or at one hub: its
+// register records.
+func (q *Queries) CountRegisterReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countRegisterReach, hubID)
+	var records int32
+	err := row.Scan(&records)
+	return records, err
+}
+
+const countSoftwareReach = `-- name: CountSoftwareReach :one
+SELECT count(*)::int AS aliases FROM cmdb_software_alias s WHERE s.tenant_id = current_tenant_id()
+`
+
+// What leaving Assets' Software out hides: the workspace's software aliases, at the workspace and
+// at a hub alike, as no hub has aliases of its own.
+func (q *Queries) CountSoftwareReach(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, countSoftwareReach)
+	var aliases int32
+	err := row.Scan(&aliases)
+	return aliases, err
 }
 
 const deleteCmdbCiIdentifiers = `-- name: DeleteCmdbCiIdentifiers :exec

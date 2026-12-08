@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
@@ -279,5 +280,106 @@ func TestAQueryWithoutCountsLeavesThemOut(t *testing.T) {
 	}
 	if strings.Contains(response.Body.String(), `"counts"`) {
 		t.Errorf("counts were rendered unasked: %s", response.Body)
+	}
+}
+
+// Contract §5: grouped by parent, a group answers its head as the reader may see it, with its
+// progress and the figures asked of what lies below it; a group without one answers no head.
+func TestAGroupByParentAnswersItsHeadWithProgress(t *testing.T) {
+	head := "0192f000-0000-7000-8000-000000000401"
+	groups := []usecase.Output{
+		{
+			"key": head, "data": []usecase.Output{readItem()},
+			"page": map[string]any{"next_cursor": nil, "has_more": false},
+			"head": usecase.Output{
+				"available": true, "id": head, "title": "Epic", "collection_id": sampleContainerID,
+				"type": "TASK", "level": "task", "is_completed": false, "trashed": false,
+				"progress":         map[string]any{"done": 1, "total": 3},
+				"rollup":           map[string]any{"SUM:custom_fields.points": "34", "MIN:due_at": nil},
+				"rollup_truncated": true,
+			},
+		},
+		{"key": nil, "data": []usecase.Output{}, "head": nil,
+			"page": map[string]any{"next_cursor": nil, "has_more": false}},
+	}
+	registry := &catalogue{out: queryResult(nil, groups, nil)}
+	body := decodeQueryResult(t, query(t, registry, `{
+		"scope": {"container_id": "`+sampleContainerID+`"},
+		"group_by": {"field": "parent_id"}
+	}`))
+	rendered, _ := body["groups"].([]any)
+	if len(rendered) != 2 {
+		t.Fatalf("groups reads %v", body["groups"])
+	}
+	first, _ := rendered[0].(map[string]any)
+	ref, _ := first["head"].(map[string]any)
+	progress, _ := ref["progress"].(map[string]any)
+	if ref["id"] != head || ref["title"] != "Epic" || progress["done"] != float64(1) || progress["total"] != float64(3) {
+		t.Errorf("the head reads %v", first["head"])
+	}
+	figures, _ := ref["rollup"].(map[string]any)
+	if figures["SUM:custom_fields.points"] != "34" || figures["MIN:due_at"] != nil || ref["rollup_truncated"] != true {
+		t.Errorf("the head's figures read %v, truncated %v", ref["rollup"], ref["rollup_truncated"])
+	}
+	second, _ := rendered[1].(map[string]any)
+	if second["head"] != nil {
+		t.Errorf("the group without a parent reads head %v", second["head"])
+	}
+}
+
+// Contract §5: `rollup` reaches the use case as asked, and each row renders its figures and
+// whether they were cut at 10 000.
+func TestAQueryCarriesItsRollupBothWays(t *testing.T) {
+	row := readItem()
+	row["rollup"] = map[string]any{
+		"SUM:custom_fields.estimate": "1999999999999.9997", "MAX:due_at": nil,
+		"MIN:start_at": time.Date(2026, 3, 4, 9, 30, 0, 0, time.UTC),
+	}
+	row["rollup_truncated"] = true
+	registry := &catalogue{out: queryResult([]usecase.Output{row}, nil, nil)}
+	body := decodeQueryResult(t, query(t, registry, `{
+		"scope": {"container_id": "`+sampleContainerID+`"},
+		"rollup": [{"function": "SUM", "field": "custom_fields.estimate"}, {"function": "MAX", "field": "due_at"}]
+	}`))
+	asked, _ := registry.in["rollup"].([]any)
+	if len(asked) != 2 {
+		t.Fatalf("rollup reached the use case as %#v", registry.in["rollup"])
+	}
+	if first, _ := asked[0].(map[string]any); first["function"] != "SUM" || first["field"] != "custom_fields.estimate" {
+		t.Errorf("the first figure reached it as %v", asked[0])
+	}
+	rows, _ := body["data"].([]any)
+	rendered, _ := rows[0].(map[string]any)
+	figures, _ := rendered["rollup"].(map[string]any)
+	if figures["SUM:custom_fields.estimate"] != "1999999999999.9997" || figures["MIN:start_at"] != "2026-03-04T09:30:00Z" ||
+		rendered["rollup_truncated"] != true {
+		t.Errorf("the row renders %v and rollup_truncated %v", rendered["rollup"], rendered["rollup_truncated"])
+	}
+	if value, held := figures["MAX:due_at"]; !held || value != nil {
+		t.Errorf("a figure nothing holds renders %v", figures["MAX:due_at"])
+	}
+}
+
+// UC-WRK-50/3: a board by due date says which day ends the week and whose calendar decided it;
+// the answer the use case gives is the answer the client reads.
+func TestAQueryByDueDateCarriesItsWeek(t *testing.T) {
+	out := queryResult(nil, []usecase.Output{}, nil)
+	out["week"] = usecase.Output{"ends_on": "2026-12-04", "by": "HUB"}
+	body := decodeQueryResult(t, query(t, &catalogue{out: out}, `{
+		"scope": {"container_id": "`+sampleContainerID+`"}, "group_by": {"field": "due_bucket"}
+	}`))
+	week, _ := body["week"].(map[string]any)
+	if week["ends_on"] != "2026-12-04" || week["by"] != "HUB" {
+		t.Errorf("the week renders as %v", body["week"])
+	}
+
+	open := queryResult(nil, []usecase.Output{}, nil)
+	open["week"] = usecase.Output{"ends_on": nil, "by": "WORKSPACE"}
+	body = decodeQueryResult(t, query(t, &catalogue{out: open}, `{
+		"scope": {"container_id": "`+sampleContainerID+`"}, "group_by": {"field": "due_bucket"}
+	}`))
+	week, _ = body["week"].(map[string]any)
+	if value, held := week["ends_on"]; !held || value != nil || week["by"] != "WORKSPACE" {
+		t.Errorf("a week without a working day renders as %v", body["week"])
 	}
 }

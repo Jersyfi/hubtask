@@ -85,6 +85,9 @@ type EntryType struct {
 	HubID shared.ID
 	// CopiedFrom is the key of the type this one was copied from; empty for one made from scratch.
 	CopiedFrom string
+	// LevelKey is the own level the type sits on alone; empty is every level of its shape. Fixed
+	// after create, like Level.
+	LevelKey string
 }
 
 // UsableIn reports whether an entry inside the hub may carry the type.
@@ -121,7 +124,7 @@ func (t EntryType) CopyAt(in EntryTypeCopy) (EntryType, error) {
 		Description: t.Description, Translations: t.Translations, Icon: t.Icon,
 		ColorToken: t.ColorToken, Behaviours: t.Behaviours,
 		AllowedChildren: slices.Clone(t.AllowedChildren), Position: t.Position, HubID: in.HubID,
-		Now: in.Now, Text: in.Text,
+		LevelKey: t.LevelKey, Now: in.Now, Text: in.Text,
 	})
 	if err != nil {
 		return EntryType{}, err
@@ -189,8 +192,10 @@ type NewEntryTypeInput struct {
 	Position        int
 	// HubID defines the type at a hub; zero is the whole workspace.
 	HubID shared.ID
-	Now   time.Time
-	Text  text.Normalizer
+	// LevelKey names the own level the type sits on alone; empty is every level of its shape.
+	LevelKey string
+	Now      time.Time
+	Text     text.Normalizer
 }
 
 // NewEntryType builds a workspace's own type and checks its invariants. A key already taken is the
@@ -209,8 +214,13 @@ func NewEntryType(in NewEntryTypeInput) (EntryType, error) {
 	if isSystemEntryTypeKey(key) {
 		return EntryType{}, entryTypeInvalid("/key", "entry_types.key_reserved")
 	}
+	// A system level's key is no level a type can sit on alone: the shape's every level is the
+	// empty key, and entry_type_level_key_check holds the same.
+	if in.LevelKey != "" && (!entryTypeKeyPattern.MatchString(in.LevelKey) || isSystemEntryTypeKey(in.LevelKey)) {
+		return EntryType{}, entryTypeInvalid("/level_key", "levels.unknown")
+	}
 	t := EntryType{
-		ID: in.ID, TenantID: in.TenantID, Key: key, Level: in.Level,
+		ID: in.ID, TenantID: in.TenantID, Key: key, Level: in.Level, LevelKey: in.LevelKey,
 		Position: in.Position, CreatedAt: in.Now, UpdatedAt: in.Now, Version: 1, HubID: in.HubID,
 	}
 	return t.with(EntryTypeChange{

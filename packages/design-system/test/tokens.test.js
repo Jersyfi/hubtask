@@ -196,3 +196,14 @@ test('every sound token is a duration in milliseconds declared on :root', () => 
     assert.match(root, new RegExp(`--sound-tone-${name}: \\d+ms;`), `:root declares --sound-tone-${name} in milliseconds`);
   }
 });
+
+test('the small capitals take their letter spacing from a token declared on :root', () => {
+  const css = read(packageRoot, 'dist', 'tokens.css');
+  const root = css.slice(css.indexOf(':root {'), css.indexOf('\n}', css.indexOf(':root {')));
+  assert.equal(source.primitive.letterSpacing?.caps?.$type, 'dimension', 'primitive.letterSpacing.caps is a dimension');
+  assert.match(root, /--ls-caps: [0-9.]+em;/, ':root declares --ls-caps in em, so it follows the font size');
+  const src = path.join(packageRoot, 'src');
+  for (const file of fs.readdirSync(src).filter((name) => name.endsWith('.svelte'))) {
+    assert.doesNotMatch(read(src, file), /letter-spacing: 0\.08em/, `${file} writes the small capitals' spacing by hand`);
+  }
+});

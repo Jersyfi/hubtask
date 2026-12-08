@@ -5,9 +5,9 @@ context: servicedesk
 actors: [PE-handler, PE-admin]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-11, P-18]
-state: verified
+state: partial
 tasks: []
-checked_by: [core/domain/model/work/Workflow_test.go, core/domain/model/servicedesk/Approval_test.go, core/application/service/workflow/Approval_test.go, core/application/service/servicedesk/Approvals_test.go, infrastructure/postgres/WorkflowApproval_test.go, test/integration/service_desk_approval_test.go, core/application/service/servicedesk/ApprovalReminders_test.go, apps/webapp/src/lib/data/workflows.test.ts, core/application/service/privacy/Carried_test.go]
+checked_by: [core/domain/model/work/Workflow_test.go, core/domain/model/servicedesk/Approval_test.go, core/application/service/workflow/Approval_test.go, core/application/service/servicedesk/Approvals_test.go, infrastructure/postgres/WorkflowApproval_test.go, test/integration/service_desk_approval_test.go, core/application/service/servicedesk/ApprovalReminders_test.go, apps/webapp/src/lib/data/workflows.test.ts, core/application/service/privacy/Carried_test.go, core/application/service/setting/ModuleGate_test.go, core/application/service/work/TakeStep_test.go, core/application/service/workflow/WorkflowApprovals_test.go]
 ---
 
 # Make a step wait for somebody's yes
@@ -28,8 +28,13 @@ Lena's workflow for purchases has a step *Approve* from *Asked* to *Ordered*. Sh
 4. Approvals, their decisions and delegations are in the workspace archive and the access export, and stay in their workspace.
 5. A level with hours reminds the people it counts who have not answered halfway through them, and at their end reminds them again and tells the person who asked that it is overdue; nothing is decided for anybody, and a level passed, an approval decided or withdrawn stops its clocks.
 6. The workflow designer makes a step wait for an approval and writes its levels - people, groups, roles, person fields, the rule and N -, the decline status and the hours each level has.
+7. Approvals are Workflows' option *Approvals*: a hub that uses Workflows with that option makes a step wait for a yes as above without the Service desk; where the option is not in use, the designer offers no approval and a step naming one is refused `module.option_off`.
 
 ## Where it ends
 
 * A level's hours are wall hours; counting them on a business calendar is the next release's.
 * A group named by a template cannot be carried to another workspace: groups have no stable key, so a template's approval names a role.
+
+## Today
+
+* Check 7: not met — the web app's workflow designer offers an approval whether or not *Approvals* is in use.

@@ -57,11 +57,13 @@
     parseHeader,
     planOf,
     prefill,
+    RELEVELLED,
     type CsvField,
     type ImportKind,
     type SourceFamily,
   } from '../data/imports.ts';
   import { jobs, type Watch } from '../data/jobs.svelte.ts';
+  import { levelRows } from '../data/levelrows.svelte.ts';
   import { isTerminal } from '../data/jobs.ts';
   import { namesOf } from '../data/kudos.ts';
   import { media } from '../data/media.svelte.ts';
@@ -71,6 +73,7 @@
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { renderProblem } from '../problem.ts';
   import { focusFirst } from '../forms/missing.ts';
+  import { levelLooks } from './viewshow.ts';
 
   interface Props {
     /** Drawn inside capture's *Import a file* mode rather than as a dialog of its own. */
@@ -164,6 +167,20 @@
     t: (code: string, params?: Record<string, string>) => t(code, params),
     list: (parts: readonly string[]) => namesOf(parts, messages.locale),
   });
+  // A re-levelled row names its level by key; the person reads the level's name, never the key.
+  $effect(() => {
+    const at = hubId;
+    return untrack(() => levelRows.open(at));
+  });
+  const levelNames = $derived(
+    levelLooks(levelRows.inUse.map((level) => ({ key: level.key, shape: level.shape })), levelRows.inUse, messages.locale, t, () => 'slate'),
+  );
+  /** A row's fields as words: a re-levelled row's level by its name, a level not read yet left out. */
+  function fieldsOf(refusal: { readonly code: string; readonly fields?: readonly string[] }): readonly string[] {
+    const fields = refusal.fields ?? [];
+    if (refusal.code !== RELEVELLED) return fields;
+    return fields.flatMap((key) => levelNames.get(key)?.name ?? []);
+  }
   const checkPlan = $derived(check?.status === 'SUCCEEDED' ? planOf(check, true, words) : []);
   const runPlan = $derived(run?.status === 'SUCCEEDED' ? planOf(run, false, words) : []);
   const where = $derived(
@@ -391,15 +408,17 @@
 {#snippet refusedRows(rows: NonNullable<typeof run>['refused'])}
   {#if rows && rows.length > 0}
     <!-- The rows that did not land, by number: unreadable, or refused by their type's form with
-         the entries under them - so a row may appear twice. -->
+         the entries under them - so a row may appear twice; and those that landed on another
+         level, with its name. -->
     <ul class="refused">
       {#each rows as refusal, index (index)}
+        {@const fields = fieldsOf(refusal)}
         <li class="quiet">
-          {#if refusal.fields && refusal.fields.length > 0}
+          {#if fields.length > 0}
             {t('app.import.refused_row_fields', {
               row: String(refusal.row),
               reason: sentence(refusal.code, 'app.import.refused_other') ?? '',
-              fields: refusal.fields.join(', '),
+              fields: fields.join(', '),
             })}
           {:else}
             {t('app.import.refused_row', { row: String(refusal.row), reason: sentence(refusal.code, 'app.import.refused_other') ?? '' })}

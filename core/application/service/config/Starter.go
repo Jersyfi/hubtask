@@ -91,7 +91,7 @@ func (s StarterTemplates) take(ctx context.Context, actor appshared.ActorContext
 	if err := d.authorizeAt(ctx, actor, hub, AppliedAction, scopeApply, false); err != nil {
 		return err
 	}
-	planned, err := d.planTemplate(ctx, actor, hub, "", take.Key, 0, nil, take.Answers, take.Samples && !hub.IsZero())
+	planned, err := d.planTemplate(ctx, actor, hub, "", take.Key, 0, nil, take.Answers, templatePlanOptions{samples: take.Samples && !hub.IsZero()})
 	if err != nil {
 		return err
 	}
@@ -145,7 +145,8 @@ func (s StarterTemplates) forHubs(ctx context.Context, actor appshared.ActorCont
 	return found.ForHubs(), nil
 }
 
-// newest is the newest version of the template, Hubtask's presets included.
+// newest is the newest version of the template the release gate lets every server take, Hubtask's
+// presets included, as a plan without a version takes it.
 func (s StarterTemplates) newest(ctx context.Context, actor appshared.ActorContext, key string) (*domain.Template, error) {
 	var found *domain.Template
 	err := s.Desk.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
@@ -158,8 +159,16 @@ func (s StarterTemplates) newest(ctx context.Context, actor appshared.ActorConte
 			return err
 		}
 		all := append(presets, templates...)
+		reaches := s.Desk.releaseGate()
 		for i := range all {
-			if all[i].Key == key && (found == nil || all[i].Version > found.Version) {
+			if all[i].Key != key || found != nil && all[i].Version <= found.Version {
+				continue
+			}
+			ready, err := reaches(ctx, all[i])
+			if err != nil {
+				return err
+			}
+			if ready {
 				found = &all[i]
 			}
 		}

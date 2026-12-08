@@ -16,6 +16,7 @@ import { chromium } from 'playwright';
 
 import { AI_MANIFEST, DRAFTED_RULE_ID, MANIFEST, RULE_DRAFT_ID, SERVICE_ACCOUNT, signedIn } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -67,7 +68,7 @@ for (const [width, size] of process.env.EVIDENCE ? [[1280, 'large'], [800, 'medi
         if (width >= 905) {
           // The runner is the person's to choose, and the save is the acceptance.
           await page.locator('button.chip').filter({ hasText: 'Runs as' }).click();
-          await page.locator('aside.inspector').getByRole('combobox', { name: 'Runs as' }).selectOption(SERVICE_ACCOUNT.id);
+          await choose(page.locator('aside.inspector').getByRole('combobox', { name: 'Runs as' }), SERVICE_ACCOUNT.id);
           await page.getByRole('button', { name: 'Save the rule' }).click();
           await page.waitForURL(`**/administration/rules/${DRAFTED_RULE_ID}`, { timeout: 10_000 });
           assert.equal(accepted.length, 1, 'saving accepted the draft once');

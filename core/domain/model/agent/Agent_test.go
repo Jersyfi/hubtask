@@ -112,6 +112,11 @@ func TestTheKillSwitchStopsEveryAct(t *testing.T) {
 	shipped.Kind = KindTicketTriage
 	never := shipped
 	never.Policy.Reversible = RuleNever
+	notify := a
+	notify.Policy.Reversible = RuleNotify
+	refused := a
+	refused.Policy.Reversible = RuleNever
+	every := Situation{EveryActApproved: true}
 
 	cases := []struct {
 		name     string
@@ -131,6 +136,11 @@ func TestTheKillSwitchStopsEveryAct(t *testing.T) {
 		{"a shipped agent's write waits though allowed", shipped, ClassReversible, Situation{}, DecisionHeld, ""},
 		{"a shipped agent reads", shipped, ClassRead, Situation{}, DecisionAllowed, ""},
 		{"a shipped agent's write never done", never, ClassReversible, Situation{}, DecisionRefused, "agents.act_never"},
+		{"every act approved: an allowed write waits", a, ClassReversible, every, DecisionHeld, ""},
+		{"every act approved: a write its owner is told of waits", notify, ClassReversible, every, DecisionHeld, ""},
+		{"every act approved: a read runs", a, ClassRead, every, DecisionAllowed, ""},
+		{"every act approved: a write never done stays refused", refused, ClassReversible, every, DecisionRefused, "agents.act_never"},
+		{"every act approved: the halt still comes first", a, ClassReversible, Situation{Halted: true, EveryActApproved: true}, DecisionRefused, "agents.halted"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

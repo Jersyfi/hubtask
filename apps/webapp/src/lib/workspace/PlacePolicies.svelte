@@ -224,7 +224,7 @@
                   options={choices}
                   error={addMissing.adding && !adding ? t(addMissing.adding) : undefined}
                 />
-                <Button size="sm" tone="secondary" onclick={add}>{t('app.policies.add')}</Button>
+                <Button tone="secondary" onclick={add}>{t('app.policies.add')}</Button>
               </div>
             </div>
           {/snippet}

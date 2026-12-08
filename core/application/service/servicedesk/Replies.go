@@ -14,6 +14,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/servicedesk"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -52,7 +53,9 @@ func (h ListReplyTemplates) Execute(ctx context.Context, actor appshared.ActorCo
 // Descriptor is the catalogue entry.
 func (h ListReplyTemplates) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListReplyTemplatesName, Permission: service.PermissionRead,
+		Name:              ListReplyTemplatesName,
+		Option:            module.ReplyTemplates,
+		JudgedAtWorkspace: "the workspace's reply templates.", Permission: service.PermissionRead,
 		Summary:     "Lists the workspace's canned replies: each one's key, name and text with its placeholders.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  deskRead, ReadOnly: true,
@@ -127,7 +130,9 @@ func (h DefineReplyTemplate) Execute(ctx context.Context, actor appshared.ActorC
 // Descriptor is the catalogue entry.
 func (h DefineReplyTemplate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: DefineReplyTemplateName,
+		Name:              DefineReplyTemplateName,
+		Option:            module.ReplyTemplates,
+		JudgedAtWorkspace: "the workspace's reply templates.",
 		Summary: "Creates a canned reply under a key, or replaces the one there. Its text may name the " +
 			"placeholders {{entry.title}}, {{entry.id}}, {{requester.name}} and {{agent.name}}; any other is " +
 			"refused with reply_templates.variable_unknown.",
@@ -178,10 +183,12 @@ func (h DeleteReplyTemplate) Execute(ctx context.Context, actor appshared.ActorC
 // Descriptor is the catalogue entry.
 func (h DeleteReplyTemplate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name:        DeleteReplyTemplateName,
-		Summary:     "Deletes a canned reply. Replies already sent with it stay as they were written.",
-		SideEffects: "Deletes the template and writes an audit entry.",
-		TokenScope:  deskWrite,
+		Name:              DeleteReplyTemplateName,
+		Option:            module.ReplyTemplates,
+		JudgedAtWorkspace: "the workspace's reply templates.",
+		Summary:           "Deletes a canned reply. Replies already sent with it stay as they were written.",
+		SideEffects:       "Deletes the template and writes an audit entry.",
+		TokenScope:        deskWrite,
 		Input: []usecase.Field{
 			{Name: "key", Kind: usecase.KindString, Required: true, Description: "The template's key."},
 		},
@@ -272,6 +279,7 @@ func (h RenderReplyTemplate) Execute(ctx context.Context, actor appshared.ActorC
 func (h RenderReplyTemplate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: RenderReplyTemplateName, Permission: service.PermissionRead,
+		Option: module.ReplyTemplates,
 		Summary: "Fills a canned reply for an entry: the entry's title and identifier, the name of who raised " +
 			"it and of who answers, in the template's placeholders. Sends nothing; the text is a comment's " +
 			"once the handler adds it.",

@@ -5,6 +5,7 @@ package planning
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"time"
 
@@ -47,21 +48,32 @@ type Imported struct {
 	Created                                    []usecase.Output
 }
 
-// placed is one file task as the collection's tree takes it: its level and its parent's key.
+// placed is one file task as the collection's tree takes it: its shape, its level's key and its
+// parent's key.
 type placed struct {
 	task   domain.FileTask
 	level  work.ItemType
+	key    string
 	parent string
 }
 
 // ImportPlan brings a plan in from a project file (PLN-09): each task an entry of the collection
-// at the depth its outline gives - a task, a work package under it, an activity below, deeper
-// rows flattened onto the last level that may hold them -, its dates as start and all-day due
-// date, its milestone mark, and each predecessor a "blocks" dependency with its kind and lag.
+// at the depth its outline gives, on the collection's ladder (placeTasks), its dates as start and
+// all-day due date, its milestone mark, and each predecessor a "blocks" dependency with its kind
+// and lag.
 // Every write runs through its own use case - CreateWorkItem, LinkEntries, SetDependencyTiming,
 // SetEntryScheduling - in one transaction, so the file comes in whole or not at all and each entry
 // is checked, recorded and announced as one made by hand is. A dry run answers the counts only.
-type ImportPlan struct{ Planner Planner }
+type ImportPlan struct {
+	Planner Planner
+	// Ladders answers the collection's ladder, on which the file's depth lands.
+	Ladders Ladders
+}
+
+// Ladders answers the hierarchy of one collection, its ladder in force (work.Ladders).
+type Ladders interface {
+	For(ctx context.Context, collection work.Container) (service.Hierarchy, error)
+}
 
 // Execute imports the file.
 func (h ImportPlan) Execute(ctx context.Context, actor appshared.ActorContext, cmd ImportPlanCommand) (Imported, error) {
@@ -85,7 +97,17 @@ func (h ImportPlan) Execute(ctx context.Context, actor appshared.ActorContext, c
 	if err != nil {
 		return Imported{}, err
 	}
-	rows, out := placeTasks(tasks)
+	var ladder service.Hierarchy
+	if err := h.Planner.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		ladder, err = h.Ladders.For(ctx, plan)
+		return err
+	}); err != nil {
+		return Imported{}, err
+	}
+	rows, out, err := placeTasks(tasks, ladder)
+	if err != nil {
+		return Imported{}, err
+	}
 	out.DryRun = cmd.DryRun
 	if cmd.DryRun {
 		return out, nil
@@ -93,7 +115,7 @@ func (h ImportPlan) Execute(ctx context.Context, actor appshared.ActorContext, c
 	created := map[string]string{}
 	err = h.Planner.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		for _, row := range rows {
-			in := usecase.Input{"type": string(row.level), "title": row.task.Name}
+			in := usecase.Input{"type": string(row.level), "level": row.key, "title": row.task.Name}
 			if row.parent == "" {
 				in["collection_id"] = cmd.CollectionID.String()
 			} else {
@@ -148,13 +170,15 @@ func (h ImportPlan) Execute(ctx context.Context, actor appshared.ActorContext, c
 	return out, nil
 }
 
-// placeTasks gives each task its level under the collection: a task at the top, a work package
-// under a task, an activity under either; a row below an activity hangs on that activity's parent.
-func placeTasks(tasks []domain.FileTask) ([]placed, Imported) {
+// placeTasks gives each task its level on the collection's ladder (application.md §5): a top row
+// on the first standalone level, a row under another on the first level the parent's level allows
+// under it, else the parent's own where it nests. A row no level takes there - below the last
+// level, or deeper than the hierarchy's bound - is flattened onto the parent's own parent.
+func placeTasks(tasks []domain.FileTask, h service.Hierarchy) ([]placed, Imported, error) {
 	type open struct {
 		depth int
 		key   string
-		level work.ItemType
+		item  work.WorkItem
 	}
 	var (
 		stack []open
@@ -165,23 +189,39 @@ func placeTasks(tasks []domain.FileTask) ([]placed, Imported) {
 		for len(stack) > 0 && stack[len(stack)-1].depth >= t.Level {
 			stack = stack[:len(stack)-1]
 		}
-		row := placed{task: t, level: work.ItemTask}
-		if len(stack) > 0 {
-			parent := stack[len(stack)-1]
-			if parent.level == work.ItemActivity {
-				out.Flattened++
-				for len(stack) > 0 && stack[len(stack)-1].level == work.ItemActivity {
-					stack = stack[:len(stack)-1]
+		var (
+			spot  service.Placement
+			level string
+			shape work.ItemType
+		)
+		for flattened := false; ; flattened = true {
+			var parent *work.WorkItem
+			run := 0
+			if len(stack) > 0 {
+				item := stack[len(stack)-1].item
+				parent = &item
+				for i := len(stack) - 1; i >= 0 && stack[i].item.EffectiveLevel() == item.EffectiveLevel(); i-- {
+					run++
 				}
-				parent = stack[len(stack)-1]
 			}
-			row.parent = parent.key
-			row.level = work.ItemActivity
-			if parent.level == work.ItemTask {
-				row.level = work.ItemWorkPackage
+			var err error
+			spot, level, shape, err = placeRow(h, parent, run)
+			if err == nil {
+				if flattened {
+					out.Flattened++
+				}
+				break
 			}
+			if len(stack) == 0 {
+				return nil, Imported{}, err
+			}
+			stack = stack[:len(stack)-1]
 		}
-		switch row.level {
+		row := placed{task: t, level: shape, key: level}
+		if len(stack) > 0 {
+			row.parent = stack[len(stack)-1].key
+		}
+		switch shape {
 		case work.ItemTask:
 			out.Tasks++
 		case work.ItemWorkPackage:
@@ -194,9 +234,38 @@ func placeTasks(tasks []domain.FileTask) ([]placed, Imported) {
 		}
 		out.Dependencies += len(t.Predecessors)
 		rows = append(rows, row)
-		stack = append(stack, open{depth: t.Level, key: t.Key, level: row.level})
+		item := work.WorkItem{ID: shared.ID(t.Key), Type: shape, Level: work.StoredLevel(level), Depth: spot.Depth}
+		stack = append(stack, open{depth: t.Level, key: t.Key, item: item})
 	}
-	return rows, out
+	return rows, out, nil
+}
+
+// placeRow answers the first level of the ladder an entry may stand on under parent: without one
+// the first standalone level, under one the levels its level allows beneath it, then its own.
+func placeRow(h service.Hierarchy, parent *work.WorkItem, run int) (service.Placement, string, work.ItemType, error) {
+	var keys []string
+	if parent == nil {
+		for _, rung := range h.Ladder() {
+			if rung.Standalone {
+				keys = append(keys, rung.Key)
+			}
+		}
+	} else if above, ok := h.Rung(parent.EffectiveLevel()); ok {
+		keys = append(slices.Clone(above.Children), above.Key)
+	}
+	var err error = shared.ErrValidation.WithDetail("items.level_required")
+	for _, key := range keys {
+		rung, ok := h.Rung(key)
+		if !ok {
+			continue
+		}
+		spot, level, placeErr := h.PlaceOn(parent, key, rung.Type, run)
+		if placeErr == nil {
+			return spot, level, rung.Type, nil
+		}
+		err = placeErr
+	}
+	return service.Placement{}, "", "", err
 }
 
 // Output is the shape every door returns (schema PlanImport).
@@ -216,8 +285,8 @@ func (h ImportPlan) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ImportPlanName, Permission: service.PermissionWriteItems,
 		Summary: "Brings a plan into a collection from a project file - a project tool's XML or a CSV with a " +
-			"predecessors column -: each task an entry at the depth its outline gives (task, work package, " +
-			"activity; deeper rows flattened), its dates as start and all-day due date, milestones marked, and " +
+			"predecessors column -: each task an entry at the depth its outline gives, on the collection's " +
+			"levels (rows no level takes flattened), its dates as start and all-day due date, milestones marked, and " +
 			"each predecessor a dependency with its kind and lag. All or nothing; a dry run answers the counts.",
 		SideEffects: "Creates entries through CreateWorkItem, dependencies through LinkEntries and " +
 			"SetDependencyTiming and milestones through SetEntryScheduling, each with its own event, history and " +

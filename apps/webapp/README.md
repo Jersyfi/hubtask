@@ -1,6 +1,6 @@
 # @hubtask/webapp
 
-The to-do application in the browser: Svelte 5 with runes and TypeScript, built by Vite as a
+The Hubtask web app: Svelte 5 with runes and TypeScript, built by Vite as a
 single-page application. The bundle is embedded into the Go binary and served at `/` by
 `presentation/webui` ([`project-structure.md`](../../docs/architecture/project-structure.md) §7), so
 the API and the interface always come from the same commit. The same bundle is what the Tauri

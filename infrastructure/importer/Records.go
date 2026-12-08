@@ -237,7 +237,7 @@ type Item struct {
 // the archive is applied in order and the path is materialised here from the parent's.
 func (b *builder) item(in Item) (shared.ID, bool) {
 	id := b.id("work_items", in.Key)
-	path, depth, row := "/"+id.String()+"/", 0, in.Row
+	path, depth, row := "/"+id.String()+"/", 1, in.Row
 	if in.ParentKey != "" {
 		parent, ok := b.entries[in.ParentKey]
 		if !ok {

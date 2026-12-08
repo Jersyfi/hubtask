@@ -16,6 +16,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { ACCOUNT, COLLECTION, HUB, ITEMS, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
+import { labelsOffered } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const ENTRY = ITEMS[1];
@@ -115,7 +116,9 @@ test('chromium: 1280 px — *Du* offers the workspace\'s language and zone in gr
   await isGerman(page);
   const language = page.getByRole('combobox', { name: 'Sprache' });
   await language.waitFor({ timeout: 15_000 });
-  const options = await page.locator('select option').allTextContents();
+  // Every choice the page offers: the language's and the zone's.
+  const options = [];
+  for (const field of await page.getByRole('main').getByRole('combobox').all()) options.push(...(await labelsOffered(field)));
   assert.equal(options.some((text) => /^Das des/.test(text.trim())), false, `a wrong article: ${options.join(' | ')}`);
   assert.ok(options.some((text) => text.trim() === 'Wie im Arbeitsbereich'), options.join(' | '));
   assert.deepEqual(failures, []);

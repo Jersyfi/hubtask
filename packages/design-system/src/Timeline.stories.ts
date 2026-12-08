@@ -79,9 +79,23 @@ export const gantt: Story = {
   args: { mode: 'gantt' },
 };
 
+export const levels: Story = {
+  name: 'Nested by level, numbered',
+  about:
+    'The classic project tree of scene #s9 on the light look: each row its outline number in a column before the indent, a twist where it has parts (the arrow keys on its title fold and open it), its level’s symbol in the level’s tile, a phase’s title bold, a phase in a phase tagged, a part that stands in another place with that place’s tile after its full title (#s8). On a phone the number keeps its own width and the indent is dropped, since the number says the depth. A bar takes its level’s colour; a parent without dates of its own spans what is below it as a hatched, dashed band, *from its parts* after it, and cannot be carried, a work package keeps its own dates, an activity with one date is a point (UC-WRK-49 check 5).',
+  args: { mode: 'levels' },
+};
+
+export const levelColours: Story = {
+  name: 'Every level colour on the light look',
+  about:
+    'Each of the ten label colours a level may wear, a bar of its own dates filled in that colour as scene #s9 draws a work package, its end marks drawn under the pointer alone, in the surface colour. Then a band spanning its parts, hatched and dashed, and a date alone as a ring, filled once done. Theme Both shows that every colour reads on the surface (UC-WRK-49 check 5).',
+  args: { mode: 'colours' },
+};
+
 export const yearScale: Story = {
   name: 'Three years, ruled by years',
   about:
-    'The zoom runs from a day to a year: a quarter shows a year ruled by quarters, a year shows three ruled by years. Each column is still a day, at a width the scale chooses.',
+    'The zoom runs from a day to a year: a quarter shows a year ruled by quarters, a year shows three ruled by years. Each column is still a day, at a width the scale chooses. The word on the today line keeps a line of the axis to itself, under the ticks\' labels, so it never runs into the next one.',
   args: { mode: 'gantt', scale: 'year' },
 };

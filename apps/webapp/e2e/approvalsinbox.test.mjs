@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// *Waiting for your yes* as the one inbox (UC-SVC-09 check 1; user-experience.md §7.8): an agent's held
+// *Waiting for your yes* as the one inbox (UC-SVC-09 checks 1 and 7; user-experience.md §7.8): an agent's held
 // act stands beside the approvals with its own presses and is approved there, and a desk with more
 // approvals than a page shows the first fifty and the rest on *Show more*, asked by the page's cursor
-// - with no console error and no refused or failed answer on the way.
+// - with no console error and no refused or failed answer on the way. All of it in a workspace
+// without the service desk: approvals are Workflows' option (UC-WRK-50 check 15; the server's half
+// is setting/ModuleGate_test.go).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -62,7 +64,7 @@ function inboxBackend() {
 
 test('chromium: approvals - an agent\'s held act approved in the one inbox, and the approvals paged by cursor - without an error', async (t) => {
   const browser = await sharedChromium(t);
-  const walk = await productWalk(browser, { modules: ['WORKFLOWS', 'SERVICE_DESK', 'AGENTS'], answer: inboxBackend() });
+  const walk = await productWalk(browser, { modules: ['WORKFLOWS', 'AGENTS'], answer: inboxBackend() });
   t.after(walk.close);
   const { page } = walk;
   const asked = [];
@@ -72,6 +74,8 @@ test('chromium: approvals - an agent\'s held act approved in the one inbox, and 
   });
 
   await page.goto(`${served.origin}/approvals`);
+  const row = page.getByRole('link', { name: 'Waiting for your yes' });
+  assert.equal(await row.first().waitFor({ timeout: 5_000 }).then(() => true, () => false), true, 'without the desk the column has no Waiting for your yes');
   const acts = page.locator('[data-kind="agent_acts"]');
   await acts.getByRole('heading', { name: 'Agents\' acts (1)' }).waitFor({ timeout: 5_000 });
   const requestsLink = page.locator('[data-agent-requests] a');

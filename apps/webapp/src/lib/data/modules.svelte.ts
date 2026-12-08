@@ -8,7 +8,7 @@
  * every other screen asks.
  */
 
-import type { ModuleList, ModuleReach, ModulesOn, ModuleState, ModuleSwitch, ResourceState } from '@hubtask/sync-engine';
+import type { ModuleList, ModuleOptionList, ModuleOptionSwitch, ModuleReach, ModulesOn, ModuleStandardSet, ModuleState, ModuleSwitch, ResourceState } from '@hubtask/sync-engine';
 
 import { engine, INTENT } from './engine.ts';
 import { switchBody } from './modules.ts';
@@ -31,6 +31,11 @@ class Modules {
     return engine.subscribe<ModuleList>({ path: pathAt(hubId) }, onNext);
   }
 
+  /** Reads one product's options at a collection, as it uses them (UC-WRK-50 check 7). **From `untrack`**. */
+  optionsAtCollection(module: ModuleState['module'], collectionId: string, onNext: (state: ResourceState<ModuleOptionList>) => void): () => void {
+    return engine.subscribe<ModuleOptionList>({ path: `${PATH}/${encodeURIComponent(module)}/options?collection_id=${encodeURIComponent(collectionId)}` }, onNext);
+  }
+
   /**
    * Reads the modules on at a hub, or at the hub a collection is in, for anybody who may read the
    * place: what its screens are drawn for. **From `untrack`**.
@@ -46,6 +51,18 @@ class Modules {
   }
 
   /**
+   * Reads what leaving an option out at a hub or a collection would hide, before asking (UC-WRK-50
+   * check 8): how many objects of each kind it holds there. **From `untrack`**.
+   */
+  optionReach(
+    module: ModuleState['module'], option: string, at: { hubId?: string | undefined; collectionId?: string | undefined },
+    onNext: (state: ResourceState<ModuleReach>) => void,
+  ): () => void {
+    const query = at.collectionId ? `?collection_id=${encodeURIComponent(at.collectionId)}` : at.hubId ? `?hub_id=${encodeURIComponent(at.hubId)}` : '';
+    return engine.subscribe<ModuleReach>({ path: `${PATH}/${encodeURIComponent(module)}/options/${encodeURIComponent(option)}/reach${query}` }, onNext);
+  }
+
+  /**
    * Switches one module on, off, or back to the level above. `inHubs` are the existing hubs a
    * workspace's switch-on switches on as well; without them no hub that exists changes.
    */
@@ -53,6 +70,25 @@ class Modules {
     return engine.mutate<ModuleList>('PUT', `${PATH}/${encodeURIComponent(module)}`, switchBody(to, hubId, inHubs), {
       idempotencyKey: INTENT,
       invalidates: [PATH, CAPABILITIES, PLACES],
+    });
+  }
+
+  /**
+   * Writes one option of a product at the workspace, a hub or a collection (UC-WRK-50 checks 6, 7
+   * and 9). The answer is every option there; the modules' read carries them too, so it is read
+   * again rather than patched.
+   */
+  async setOption(module: ModuleState['module'], option: string, body: ModuleOptionSwitch): Promise<ModuleOptionList> {
+    return engine.mutate<ModuleOptionList>('PUT', `${PATH}/${encodeURIComponent(module)}/options/${encodeURIComponent(option)}`, body, {
+      idempotencyKey: INTENT,
+      invalidates: [PATH, CAPABILITIES, PLACES],
+    });
+  }
+
+  /** Saves the product's standard set at the workspace in one write (check 10); no hub changes. */
+  async setStandardSet(module: ModuleState['module'], body: ModuleStandardSet): Promise<ModuleOptionList> {
+    return engine.mutate<ModuleOptionList>('PUT', `${PATH}/${encodeURIComponent(module)}/standard-set`, body, {
+      invalidates: [PATH],
     });
   }
 }

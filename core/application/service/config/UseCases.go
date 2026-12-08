@@ -611,7 +611,8 @@ func (h ApplyConfig) Descriptor() usecase.Descriptor {
 			"nothing, against the configuration it was planned on: a configuration changed since is " +
 			"refused as config.version_conflict. A plan that hides data or changes permissions needs " +
 			"acknowledge. From an agent it waits for a person's approval unless the workspace allows " +
-			"agents to apply (settings.config.agent_apply), and is answered as PROPOSED.",
+			"agents to apply (settings.config.agent_apply), and is answered as PROPOSED. A template naming " +
+			"a version that waits for every server to run this release is refused levels.release_incomplete.",
 		SideEffects: "Runs every operation of the plan in one transaction, writes a configuration " +
 			"version and an audit entry naming the actor and the counts. Each operation writes its own " +
 			"audit entry and announcements as it does through every other door.",

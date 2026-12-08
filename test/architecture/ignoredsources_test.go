@@ -23,6 +23,11 @@ func TestNoSourceFileIsIgnored(t *testing.T) {
 	tracked := git("ls-files", "--cached", "--ignored", "--exclude-standard")
 	untracked := git("ls-files", "--others", "--ignored", "--exclude-standard", "--", "*.go", "*.sql", "**/testdata/**")
 	for _, path := range append(tracked, untracked...) {
+		// Git names a nested repository (another worktree under .claude/worktrees) by its
+		// directory and never descends into it: it holds no file of this repository.
+		if strings.HasSuffix(path, "/") {
+			continue
+		}
 		t.Errorf("%s is matched by a .gitignore pattern; narrow the pattern so source stays tracked", path)
 	}
 }

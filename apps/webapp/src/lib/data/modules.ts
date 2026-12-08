@@ -89,7 +89,7 @@ export function isSetHere(state: ModuleState, place: ModulePlace): boolean {
 /** The message code of a module's name and of the sentence beneath it. */
 export function moduleCodes(state: Pick<ModuleState, 'module'>): { readonly name: string; readonly hint: string } {
   const key = state.module.toLowerCase();
-  return { name: `app.modules.name_${key}`, hint: `app.modules.hint_${key}` };
+  return { name: `app.products.${key}.name`, hint: `app.modules.hint_${key}` };
 }
 
 /**

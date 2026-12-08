@@ -16,6 +16,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
 import { BUCKETS, COLLECTION, ITEMS, signedIn } from './fixture.mjs';
+import { choose, chosenValue } from './choose.mjs';
 
 const served = await serve(join(dirname(fileURLToPath(import.meta.url)), '..', 'dist'));
 test.after(() => served.close());
@@ -116,8 +117,8 @@ test('chromium 1280: one panel holds layout, the query line, order, fields, boar
   assert.equal(await page.locator('.query-chips li').count(), 2);
 
   // Order, then the fields with the custom one.
-  await panel.getByLabel('Sort by').selectOption('title');
-  await panel.getByRole('group', { name: 'Direction' }).getByRole('button', { name: 'Descending' }).click();
+  await choose(panel.getByLabel('Sort by'), 'title');
+  await panel.getByRole('radiogroup', { name: 'Direction' }).getByRole('radio', { name: 'Descending' }).click();
   // The fields are the design system's ticks, one group named by the section's heading; a field
   // added since the panel was new says so under its name, not in it.
   const shown = panel.getByRole('group', { name: 'Fields', exact: true });
@@ -141,8 +142,8 @@ test('chromium 1280: one panel holds layout, the query line, order, fields, boar
 
   // Saving: name, where it lives, who sees it.
   await panel.getByLabel('Name').fill('Rooms by board');
-  await panel.locator('[data-scope="HUB"]').click();
-  await panel.getByRole('group', { name: 'Who sees it' }).getByRole('button', { name: 'Everyone who reads the place' }).click();
+  await panel.locator('[data-chip="HUB"]').click();
+  await panel.getByRole('radiogroup', { name: 'Who sees it' }).getByRole('radio', { name: 'Everyone who reads the place' }).click();
   await panel.locator('[data-view-save]').click();
   await until(page, () => saved.length > 0);
   assert.equal(saved.length, 1, 'nothing was saved');
@@ -189,6 +190,34 @@ test('chromium 1280: the panel stands beside the list, which stays usable and sh
   assert.deepEqual(failures, []);
 });
 
+test('chromium 1280: scrolled, the panel\'s head stays above its fields and takes its own presses', async (t) => {
+  const browser = await sharedChromium(t);
+  const { context, page, failures } = await open(browser, 1280, 900);
+  t.after(() => context.close());
+
+  await viewButton(page).click();
+  const side = page.locator('[data-view-side]');
+  await panelOf(page).waitFor({ timeout: 5_000 });
+  // The fields' ticks pass under the head as the pane scrolls; each point of the head must still
+  // be the head's, or a press on its title or its close lands on a tick behind it.
+  const covered = await side.evaluate(async (pane) => {
+    const head = pane.querySelector('.side-head');
+    const hits = [];
+    for (let top = 0; top <= pane.scrollHeight; top += 40) {
+      pane.scrollTop = top;
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+      const box = head.getBoundingClientRect();
+      for (let x = box.left + 4; x < box.right - 4; x += 12) {
+        const hit = document.elementFromPoint(x, box.top + box.height / 2);
+        if (hit && !head.contains(hit)) hits.push(`${top}:${Math.round(x)} ${hit.tagName}.${hit.className}`);
+      }
+    }
+    return hits;
+  });
+  assert.deepEqual(covered.slice(0, 3), [], 'something in the panel paints over its sticky head');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium 1280: the calendar places the entries on the days of the date the view names, saved as grouping.date_field (UC-WRK-17 check 14)', async (t) => {
   const browser = await sharedChromium(t);
   const { context, page, failures, saved } = await open(browser, 1280, 900);
@@ -198,7 +227,7 @@ test('chromium 1280: the calendar places the entries on the days of the date the
   const panel = panelOf(page);
   await panel.locator('[data-layout="CALENDAR"]').click();
   await panel.getByRole('heading', { name: 'Calendar only' }).waitFor({ timeout: 5_000 });
-  assert.equal(await panel.getByLabel('Placed by').inputValue(), 'due_at', 'the calendar is not placed by the due date by default');
+  assert.equal(await chosenValue(panel.getByLabel('Placed by')), 'due_at', 'the calendar is not placed by the due date by default');
   const calendar = page.locator('[data-calendar="due_at"]');
   await calendar.waitFor({ timeout: 10_000 });
 
@@ -223,7 +252,7 @@ test('chromium 1280: a board in lanes by a custom field, each lane a row of the 
   await viewButton(page).click();
   const panel = panelOf(page);
   await panel.locator('[data-layout="KANBAN"]').click();
-  await panel.getByLabel('Lanes by').selectOption('custom_fields.room');
+  await choose(panel.getByLabel('Lanes by'), 'custom_fields.room');
   const board = page.locator('.board[data-lanes]');
   await board.waitFor({ timeout: 10_000 });
 
@@ -236,7 +265,8 @@ test('chromium 1280: a board in lanes by a custom field, each lane a row of the 
   // every lane, never wrapped under each other.
   const placed = await board.locator('.lane-row').evaluateAll((lanes) => lanes.map((lane) => [...lane.querySelectorAll('[data-column-zone]')].map((zone) => {
     const box = zone.getBoundingClientRect();
-    return { zone: zone.dataset.columnZone, x: Math.round(box.left), y: Math.round(box.top) };
+    // A zone is `column|lane`; the column is what stands at one position in every lane.
+    return { zone: zone.dataset.columnZone.split('|')[0], x: Math.round(box.left), y: Math.round(box.top) };
   })));
   for (const lane of placed) {
     assert.equal(new Set(lane.map((each) => each.y)).size, 1, `a lane wraps its columns: ${JSON.stringify(lane)}`);
@@ -296,7 +326,7 @@ test('chromium 390 phone: a board in lanes keeps the phone\'s width, one column 
   await sheet.locator('[data-layout="KANBAN"]').click();
   await sheet.getByRole('button', { name: 'Back' }).click();
   await sheet.locator('[data-view-page="board"]').click();
-  await sheet.getByLabel('Lanes by').selectOption('custom_fields.room');
+  await choose(sheet.getByLabel('Lanes by'), 'custom_fields.room');
   await page.keyboard.press('Escape');
   await page.locator('.board[data-lanes] .lane-row').first().waitFor({ timeout: 10_000 });
   await page.waitForTimeout(300);

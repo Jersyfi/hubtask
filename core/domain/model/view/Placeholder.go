@@ -121,6 +121,9 @@ func (r Resolution) WithWeekStart(day string) Resolution {
 	return r
 }
 
+// WeekStartOf is the first day of the account's week, Monday where it names none.
+func WeekStartOf(day string) time.Weekday { return Resolution{}.WithWeekStart(day).weekStart() }
+
 // weekdays is the account's vocabulary for a week's first day (accounts.week_start_invalid names
 // the three), as time.Weekday.
 var weekdays = map[string]time.Weekday{

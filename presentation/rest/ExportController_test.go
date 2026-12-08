@@ -39,6 +39,7 @@ func exportedRows() usecase.Output {
 	dated["due_at"] = moment("2026-10-22T14:30:00Z")
 	dated["due_date_only"] = false
 	dated["updated_at"] = moment("2026-10-19T14:30:00Z")
+	dated["level_name"] = "=Epic"
 
 	allDay := createdItem()
 	allDay["id"] = "0192f000-0000-7000-8000-000000000302"
@@ -135,6 +136,12 @@ func TestTheCSVExportIsAFixedShapeInTheCallersZone(t *testing.T) {
 	}
 	if len(records[0]) != len(exportColumns) || records[0][2] != "title" {
 		t.Errorf("the header line is %v", records[0])
+	}
+
+	// UC-WRK-47 check 7: the level's name is the last column, so no column before it moved, and a
+	// name is somebody's text like a title.
+	if last := len(exportColumns) - 1; exportColumns[last] != "level_name" || records[1][last] != "'=Epic" || records[2][last] != "" {
+		t.Errorf("the level column is %q: %q, %q", exportColumns[last], records[1][last], records[2][last])
 	}
 
 	// A title with a comma in it survives, because the writer quotes it rather than this code

@@ -177,7 +177,7 @@ func (s *settings) PinHubs(ctx context.Context, pin settingrepo.HubPin, at time.
 		if _, held := s.rows[place][pin.Key]; held {
 			continue
 		}
-		if err := s.Put(ctx, hub.RowID, place, pin.Key, domain.Entry{Value: pin.On, Hold: domain.HoldSet}, at); err != nil {
+		if err := s.Put(ctx, hub.RowID, place, pin.Key, domain.Entry{Value: pin.Value, Hold: domain.HoldSet}, at); err != nil {
 			return nil, err
 		}
 		written = append(written, hub.HubID)

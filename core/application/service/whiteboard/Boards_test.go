@@ -132,6 +132,10 @@ func (s *store) Update(_ context.Context, board domain.Board, expected int) erro
 	return nil
 }
 
+func (s *store) MoveToHub(ctx context.Context, board domain.Board, expected int) error {
+	return s.Update(ctx, board, expected)
+}
+
 func (s *store) List(_ context.Context, hubID shared.ID, trashed bool, _ shared.ID, _ int) ([]repository.Summary, error) {
 	var out []repository.Summary
 	for _, board := range s.boards {
@@ -315,9 +319,9 @@ func TestABoardKeepsItsHubsMemberships(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the live document is not located: %v", err)
 	}
-	// UC-CNV-01 check 26: the live document asks the whiteboard module at the board's hub.
-	if place.Module != module.Whiteboard || place.HubID != private {
-		t.Errorf("the live document's place names module %q at %s, want WHITEBOARD at the board's hub", place.Module, place.HubID)
+	// Application §6: the realtime door asks Whiteboards at the board's hub.
+	if place.Product != module.Whiteboard || place.HubID != private {
+		t.Fatalf("the live document sits at %q of %v, want Whiteboards at the board's hub", place.Product, place.HubID)
 	}
 }
 
@@ -660,5 +664,25 @@ func TestEveryAnswerWithTheSceneSaysHowFullTheBoardIs(t *testing.T) {
 	renamed, err := UpdateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": id.String(), "title": "Plan B"})
 	if err != nil || renamed["scene_bytes"] != 202 {
 		t.Errorf("renaming answered %v bytes, %v; want the standing scene's 202", renamed["scene_bytes"], err)
+	}
+}
+
+// UC-WRK-50 check 18: a board is exported within the reader's rights - one who may not read its hub
+// gets it as not found, and nothing is recorded as an export.
+func TestABoardIsNotExportedToAReaderWithoutRead(t *testing.T) {
+	s, _, sink := studio(gate{})
+	board, _, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: private, Title: "Mine"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := len(sink.entries)
+	export := ExportWhiteboard{Studio: s}.Descriptor().Handler
+	if _, err := export.Invoke(context.Background(), actor(bert), usecase.Input{"whiteboard_id": board.ID.String()}); !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("a reader without READ exported the board: %v", err)
+	}
+	for _, entry := range sink.entries[before:] {
+		if entry.Action == BoardExportedAction {
+			t.Error("a refused export was recorded as an export")
+		}
 	}
 }

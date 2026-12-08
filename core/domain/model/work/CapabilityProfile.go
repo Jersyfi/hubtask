@@ -61,7 +61,8 @@ type CapabilityProfile struct {
 	Type              ItemType
 	Capabilities      []Capability
 	AllowedChildTypes []ItemType
-	// MaxDepth is relative to the collection: how deep a subtree of this type may go.
+	// MaxDepth is stored and answered for API compatibility; placement does not read it, the
+	// hierarchy's own bound does (domain-model.md §2, L-3).
 	MaxDepth int
 	// Hidden are capabilities the installation carries and the entry's collection does not offer
 	// (Offered.Narrow): absent from Capabilities, so a write is refused, and refused as hidden

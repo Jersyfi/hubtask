@@ -98,9 +98,10 @@ type RegisterAgentModel struct{ Desk Desk }
 
 func (h RegisterAgentModel) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name:       RegisterAgentModelName,
-		Module:     moduleOf(),
-		Permission: service.PermissionManageMembers,
+		Name:              RegisterAgentModelName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		Module:            moduleOf(),
+		Permission:        service.PermissionManageMembers,
 		Summary: "Registers a model the workspace's agents may call: its source (the workspace's own " +
 			"provider or a model the installation offers), its name there, where it is hosted and how " +
 			"long the provider keeps what it is sent. Registering it is the consent to send agents' " +
@@ -154,9 +155,10 @@ type ListAgentModels struct{ Desk Desk }
 
 func (h ListAgentModels) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name:       ListAgentModelsName,
-		Module:     moduleOf(),
-		Permission: service.PermissionManageMembers,
+		Name:              ListAgentModelsName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		Module:            moduleOf(),
+		Permission:        service.PermissionManageMembers,
 		Summary: "The models registered for the workspace's agents, by key: source, model, region, the " +
 			"provider's retention, who consented and when, the revision and whether it is retired.",
 		SideEffects: "None. Reads only.",
@@ -188,9 +190,10 @@ type ChangeAgentModel struct{ Desk Desk }
 
 func (h ChangeAgentModel) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name:       ChangeAgentModelName,
-		Module:     moduleOf(),
-		Permission: service.PermissionManageMembers,
+		Name:              ChangeAgentModelName,
+		JudgedAtWorkspace: "the agents' registry is the workspace's; an agent belongs to no hub.",
+		Module:            moduleOf(),
+		Permission:        service.PermissionManageMembers,
 		Summary: "Changes a registered model, or retires it. A change to its source, model, region or " +
 			"retention is a new revision with a new consent: every agent using it is refused until a " +
 			"person approves it for the new revision. A retired model stops every agent using it.",

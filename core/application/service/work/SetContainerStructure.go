@@ -52,6 +52,12 @@ type SetContainerStructure struct {
 	Labels repository.Labels
 	// Flatten moves what a change hides by level to the top level, where the caller asks for it.
 	Flatten StructureFlattener
+	// Ladders holds a ladder to what the container may use.
+	Ladders LadderGate
+	// Placement places the entries of a board whose level the write moves.
+	Placement BoardPlacement
+	// Apply hides or moves the entries of a level the write's ladder leaves out.
+	Apply ApplyLadderChange
 }
 
 // SetContainerStructureCommand is the input, typed.
@@ -68,6 +74,11 @@ type SetContainerStructureCommand struct {
 	ExpectedVersion int
 	// Narrowing is what happens to the entries the change hides by their level; empty is HIDE.
 	Narrowing Narrowing
+	// RemovedLevels is, per level the new ladder leaves out, HIDE or the level its entries move to;
+	// a level not named is hidden (L-8).
+	RemovedLevels map[string]string
+	// Planned are levels a preview takes as made; the change itself takes none.
+	Planned []PlannedLevel
 }
 
 // StructureResult is a structure write's answer: the container, its structure in force, and the
@@ -76,6 +87,9 @@ type StructureResult struct {
 	Container  domain.Container
 	Structure  domain.EffectiveStructure
 	KeptByLock []domain.LockKey
+	// Job is the job placing the boards whose level the write moved, or moving the entries of the
+	// levels it left out and then placing those boards; zero where the write did it all itself.
+	Job shared.ID
 }
 
 // clippedByLevels names the settings whose value in force differs from what the layers say because
@@ -163,11 +177,43 @@ func (h SetContainerStructure) write(
 		return StructureResult{Container: container, Structure: before, KeptByLock: kept}, nil
 	}
 
+	boardsFrom, boards, err := h.Placement.boardsBefore(ctx, reading, container, ownMoved)
+	if err != nil {
+		return StructureResult{}, err
+	}
+	var laddersBefore map[shared.ID]domain.EffectiveStructure
+	if slices.Contains(ownMoved, domain.SettingLevels) || len(cmd.RemovedLevels) > 0 {
+		if _, laddersBefore, err = h.afterByCollection(ctx, reading, container, before); err != nil {
+			return StructureResult{}, err
+		}
+	}
+
 	updated := container
 	updated.Structure = layer
 	updated.UpdatedAt = now
 	if updated.Type == domain.ContainerCollection {
 		updated.CompletionPolicy = layer.Values.Completion.OrDefault()
+	}
+	if updated.Type == domain.ContainerHub {
+		reading.hubs[updated.ID] = updated
+	}
+	boardMove, err := h.Placement.changed(ctx, reading, boards, boardsFrom, updated)
+	if err != nil {
+		return StructureResult{}, err
+	}
+	// Judged before the write, so the mark can ride it and a refusal writes nothing.
+	planned, err := reading.Of(ctx, updated)
+	if err != nil {
+		return StructureResult{}, err
+	}
+	plan, err := h.ladderPlan(ctx, reading, updated, laddersBefore, planned, cmd.RemovedLevels)
+	if err != nil {
+		return StructureResult{}, err
+	}
+	// The mark rides the ladder of the layer written; a layer that leaves its ladder to the one
+	// above is placed without it.
+	if (boardMove.queued || plan.placesBoards()) && updated.Structure.Values.Levels != nil {
+		updated.Structure.Values.BoardPlacing = true
 	}
 	if err := h.Structure.Structures.SetContainerStructure(ctx, updated, container.Version); err != nil {
 		return StructureResult{}, err
@@ -208,11 +254,44 @@ func (h SetContainerStructure) write(
 			Field: "flattened", Classification: audit.Open, From: 0, To: flattened,
 		})
 	}
+	boardMove = plan.placeInline(boardMove, h.Placement)
+	job, err := h.Apply.settle(ctx, actor, updated.ID, plan, boardMove, h.Placement, now)
+	if err != nil {
+		return StructureResult{}, err
+	}
+	extra = append(extra, boardMoveAudit(boardMove)...)
+	extra = append(extra, ladderAudit(plan)...)
 	if err := recordStructureAudit(ctx, w.Audit, ContainerStructureUpdatedAction, actor, updated.ID,
 		container.Structure, layer, ownMoved, now, extra...); err != nil {
 		return StructureResult{}, err
 	}
-	return StructureResult{Container: updated, Structure: after, KeptByLock: kept}, nil
+	return StructureResult{
+		Container: updated, Structure: after, KeptByLock: kept, Job: job,
+	}, nil
+}
+
+// ladderPlan judges what the write owes the levels its ladder leaves out, over every collection it
+// reaches, each with its ladder before (as read before the write) and after.
+func (h SetContainerStructure) ladderPlan(
+	ctx context.Context, reading *layerReading, container domain.Container,
+	before map[shared.ID]domain.EffectiveStructure, after domain.EffectiveStructure, removed map[string]string,
+) (ladderPlan, error) {
+	if before == nil {
+		return ladderPlan{}, nil
+	}
+	_, afters, err := h.afterByCollection(ctx, reading, container, after)
+	if err != nil {
+		return ladderPlan{}, err
+	}
+	bound, err := reading.Bound(ctx)
+	if err != nil {
+		return ladderPlan{}, err
+	}
+	steps := make([]ladderStep, 0, len(afters))
+	for id, effective := range afters {
+		steps = append(steps, ladderStep{collection: id, before: before[id].Values.Levels, after: effective.Values.Levels})
+	}
+	return h.Apply.plan(ctx, bound.Rank(), steps, removed)
 }
 
 // decide is the container's new own layer: a preset chosen replaces it, held to the locks; the
@@ -235,12 +314,28 @@ func (h SetContainerStructure) decide(
 		if err != nil {
 			return domain.StructureLayer{}, nil, err
 		}
+		hub, collection := container.ID, shared.ID("")
+		if container.Type == domain.ContainerCollection {
+			hub, collection = hubOf(container), container.ID
+		}
+		// Another hub's level is unknown here before any check reads its shape or rank.
+		if err := bound.LevelsAt(cmd.Settings, hub); err != nil {
+			return domain.StructureLayer{}, nil, err
+		}
 		validated, err := bound.Validate(cmd.Settings, h.Writer.Text)
 		if err != nil {
 			return domain.StructureLayer{}, nil, err
 		}
 		above, err := reading.Above(ctx, container)
 		if err != nil {
+			return domain.StructureLayer{}, nil, err
+		}
+		inForce, err := reading.Of(ctx, container)
+		if err != nil {
+			return domain.StructureLayer{}, nil, err
+		}
+		if err := h.Ladders.check(ctx, actor, bound, cmd.Settings, validated,
+			inForce.Values.Levels, hub, collection); err != nil {
 			return domain.StructureLayer{}, nil, err
 		}
 		if broken := domain.LockedAgainst(bound, above, validated); len(broken) > 0 {
@@ -442,7 +537,13 @@ func (h SetContainerStructure) Descriptor() usecase.Descriptor {
 			"structure in force for offline clients - for a hub, for each collection that follows " +
 			"it too - and writes an audit entry. With narrowing FLATTEN, also moves every entry the " +
 			"new structure hides by level to the top level, as a move does, with a label named " +
-			"after its former parent.",
+			"after its former parent. A ladder that puts another level in a board's columns takes " +
+			"the former level's entries out of them and places the new level's by status or " +
+			"completion, each announced as item.updated: in the write up to max_relevel_sync " +
+			"entries, else by a job, answered as board_placement_queued with its job_id while the " +
+			"structure says board_placing. A ladder that leaves out a level entries stand on hides " +
+			"them, or moves them to the level removed_levels names, each announced as item.updated " +
+			"and written into its history, by a job above max_relevel_sync entries.",
 		TokenScope: containersWrite,
 		Input: []usecase.Field{
 			{
@@ -477,6 +578,7 @@ func (h SetContainerStructure) Descriptor() usecase.Descriptor {
 					"top level's type, labelled with its former parent's title. FLATTEN is not undone " +
 					"by switching back.",
 			},
+			removedLevelsField(),
 			{
 				Name: "expected_version", Kind: usecase.KindInt, CallerOnly: true,
 				Description: "The version last read, from the If-Match header over REST.",
@@ -490,7 +592,8 @@ func (h SetContainerStructure) Descriptor() usecase.Descriptor {
 			Exempt: "a container is not an item, and the history is an item's: `ActivityEntry` is " +
 				"keyed on `itemId` and `/items/{id}/activity` is its only reader. A container's " +
 				"own history has nowhere to be read from. A flatten writes each moved entry's own " +
-				"history, as a move does.",
+				"history, as a move does, and a move to another level each moved entry's, as a " +
+				"change of its level does.",
 		},
 		Handler: usecase.HandlerFunc(h.invoke),
 	}
@@ -510,6 +613,9 @@ func (h SetContainerStructure) invoke(
 	cmd := SetContainerStructureCommand{
 		ContainerID: containerID, Preset: preset, ExpectedVersion: in.Int("expected_version"),
 		Narrowing: Narrowing(in.String("narrowing")),
+	}
+	if cmd.RemovedLevels, err = removedLevelsFrom(in); err != nil {
+		return nil, err
 	}
 	if raw, held := in["settings"].(map[string]any); held {
 		if cmd.Settings, err = structureValuesFrom(raw); err != nil {
@@ -541,5 +647,34 @@ func structureResultOutput(result StructureResult) usecase.Output {
 		clipped = append(clipped, string(setting))
 	}
 	out["clipped_by_levels"] = clipped
+	boardJobOutput(out, result.Job)
 	return out
+}
+
+// removedLevelsField is the input both structure writes and their previews take.
+func removedLevelsField() usecase.Field {
+	return usecase.Field{
+		Name: "removed_levels", Kind: usecase.KindObject,
+		Description: "Per level the new ladder leaves out where entries stand, HIDE or the key " +
+			"of a level of the new ladder to move them to; a level not named is hidden. A move " +
+			"to a level of another shape, or one that does not hold their children's and " +
+			"parents' levels, is refused as levels.move_refuses_children.",
+	}
+}
+
+// removedLevelsFrom reads removed_levels: each level's choice, HIDE or a level's key.
+func removedLevelsFrom(in usecase.Input) (map[string]string, error) {
+	raw, held := in["removed_levels"].(map[string]any)
+	if !held {
+		return nil, nil
+	}
+	removed := make(map[string]string, len(raw))
+	for from, choice := range raw {
+		to, ok := choice.(string)
+		if !ok || to == "" {
+			return nil, shapeInvalid("removed_levels")
+		}
+		removed[from] = to
+	}
+	return removed, nil
 }

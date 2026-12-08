@@ -24,14 +24,31 @@ export function byOrigin<T extends { readonly origin: Origin }>(templates: reado
     .filter((group) => group.templates.length > 0);
 }
 
+/**
+ * Whether a newer version of the template ships with this release and waits for the next update
+ * to open the release gate (data.md §7): the gallery offers the version before it and says so.
+ */
+export function waitsForUpdate(template: { readonly update_waiting?: boolean | null }): boolean {
+  return template.update_waiting === true;
+}
+
 /** What the gallery offers for a template. */
 export function offerOf(template: Offered): 'TAKE' | 'UPDATE' | 'IN_USE' {
   if (template.taken_version === null || template.taken_version === undefined) return 'TAKE';
   return template.update_available ? 'UPDATE' : 'IN_USE';
 }
 
+/**
+ * Whether the plan adds only what the place lacks (`add_only`, UC-WRK-50 check 12): a hub taking a
+ * template for the first time, as a bundle. An upgrade keeps its three-way plan; a collection's and
+ * the workspace's take are planned whole.
+ */
+export function addsOnly(template: Offered, hubId: string | undefined, collectionId?: string): boolean {
+  return hubId !== undefined && collectionId === undefined && offerOf(template) === 'TAKE';
+}
+
 /** The upgrade's changes taken before the person chooses: every TAKE, no CONFLICT. */
-export function takenFirst(upgrade: readonly { readonly path: string; readonly state: 'TAKE' | 'CONFLICT' }[]): string[] {
+export function takenFirst(upgrade: readonly { readonly path: string; readonly state: 'TAKE' | 'CONFLICT' | 'KEPT' }[]): string[] {
   return upgrade.filter((change) => change.state === 'TAKE').map((change) => change.path);
 }
 
@@ -144,7 +161,7 @@ export function changeWords(change: Changed): { code: string; section: string; k
     // Said as the switch it is: *Switches on Pages*, not a change of a module.
     const to = change.after?.['switch'];
     const said = to === 'ON' ? 'app.templates.change_module_on' : to === 'OFF' ? 'app.templates.change_module_off' : code;
-    return { code: said, section: sectionWord(change.section), key: change.key, module: `app.modules.name_${change.key.toLowerCase()}` };
+    return { code: said, section: sectionWord(change.section), key: change.key, module: `app.products.${change.key.toLowerCase()}.name` };
   }
   const named = [change.after?.['name'], change.before?.['name']].find((each): each is string => typeof each === 'string' && each.trim() !== '');
   return { code, section: sectionWord(change.section), key: named ?? change.key };
@@ -154,7 +171,7 @@ export function changeWords(change: Changed): { code: string; section: string; k
 export function refusalWords(refused: Refused): { section: string; code: string; module?: string } {
   const section = sectionWord(refused.path.split('/').filter(Boolean)[0] ?? '');
   if (refused.code === 'module.off' && refused.params?.module) {
-    return { section, code: 'app.templates.needs_module', module: `app.modules.name_${refused.params.module.toLowerCase()}` };
+    return { section, code: 'app.templates.needs_module', module: `app.products.${refused.params.module.toLowerCase()}.name` };
   }
   return { section, code: refused.code };
 }
@@ -180,4 +197,25 @@ export function planLines(
     return { text: t(words.code, { section: t(words.section), key: words.module ? t(words.module) : words.key }), tone };
   });
   return [...refused, ...changed];
+}
+
+interface Flags {
+  readonly hides_data: boolean;
+  readonly changes_permissions: boolean;
+}
+
+/**
+ * Whether a plan asks an acknowledgement the plan before it did not: the person acknowledged the
+ * plan they were shown, so a plan asked again - with a new group, another answer - that hides data
+ * or changes permissions where the one shown did not is acknowledged anew. No plan before asks none.
+ */
+export function asksMoreAcknowledgement(before: Flags | undefined, after: Flags): boolean {
+  return (after.hides_data && !before?.hides_data) || (after.changes_permissions && !before?.changes_permissions);
+}
+
+/** The questions a plan was refused for because they are required and left open, by key. */
+export function openRequired(error: { readonly fieldErrors?: readonly { readonly path?: string; readonly code?: string }[] }): string[] {
+  return (error.fieldErrors ?? [])
+    .filter((each) => each.code === 'config.answer_required' && each.path?.startsWith('/answers/'))
+    .map((each) => (each.path ?? '').slice('/answers/'.length));
 }

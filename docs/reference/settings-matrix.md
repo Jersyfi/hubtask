@@ -171,6 +171,10 @@ one workspace, by person and place.
 | `structure.entry_types` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `structure.entry_types` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `structure.entry_types` | COLLECTION | `STRUCTURE` | OWNER, ADMIN |
+| `structure.max_levels` | INSTANCE | `admin:instance` | the installation's operators |
+| `structure.max_levels` | PLAN | `admin:instance` | the installation's operators |
+| `structure.max_ladder` | INSTANCE | `admin:instance` | the installation's operators |
+| `structure.max_ladder` | PLAN | `admin:instance` | the installation's operators |
 | `module.workflows` | INSTANCE | `admin:instance` | the installation's operators |
 | `module.workflows` | PLAN | `admin:instance` | the installation's operators |
 | `module.workflows` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
@@ -207,10 +211,122 @@ one workspace, by person and place.
 | `module.goals` | PLAN | `admin:instance` | the installation's operators |
 | `module.goals` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.goals` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.insight` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.insight` | PLAN | `admin:instance` | the installation's operators |
+| `module.insight` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.insight` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `module.agents` | INSTANCE | `admin:instance` | the installation's operators |
 | `module.agents` | PLAN | `admin:instance` | the installation's operators |
 | `module.agents` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `module.agents` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.workflows.types_forms` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.workflows.types_forms` | PLAN | `admin:instance` | the installation's operators |
+| `module.workflows.types_forms` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.workflows.types_forms` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.workflows.types_forms` | COLLECTION | `STRUCTURE` | OWNER, ADMIN |
+| `module.workflows.approvals` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.workflows.approvals` | PLAN | `admin:instance` | the installation's operators |
+| `module.workflows.approvals` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.workflows.approvals` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.workflows.approvals` | COLLECTION | `STRUCTURE` | OWNER, ADMIN |
+| `module.workflows.own_levels` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.workflows.own_levels` | PLAN | `admin:instance` | the installation's operators |
+| `module.workflows.own_levels` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.workflows.own_levels` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.planning.estimates` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.planning.estimates` | PLAN | `admin:instance` | the installation's operators |
+| `module.planning.estimates` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.planning.estimates` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.planning.estimates` | COLLECTION | `STRUCTURE` | OWNER, ADMIN |
+| `module.planning.sprints` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.planning.sprints` | PLAN | `admin:instance` | the installation's operators |
+| `module.planning.sprints` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.planning.sprints` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.planning.sprints` | COLLECTION | `STRUCTURE` | OWNER, ADMIN |
+| `module.planning.releases` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.planning.releases` | PLAN | `admin:instance` | the installation's operators |
+| `module.planning.releases` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.planning.releases` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.planning.baselines` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.planning.baselines` | PLAN | `admin:instance` | the installation's operators |
+| `module.planning.baselines` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.planning.baselines` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.knowledge.comments` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.knowledge.comments` | PLAN | `admin:instance` | the installation's operators |
+| `module.knowledge.comments` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.knowledge.comments` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.knowledge.verification` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.knowledge.verification` | PLAN | `admin:instance` | the installation's operators |
+| `module.knowledge.verification` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.knowledge.verification` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.knowledge.translations` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.knowledge.translations` | PLAN | `admin:instance` | the installation's operators |
+| `module.knowledge.translations` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.knowledge.translations` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.knowledge.help_articles` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.knowledge.help_articles` | PLAN | `admin:instance` | the installation's operators |
+| `module.knowledge.help_articles` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.knowledge.help_articles` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.whiteboard.comments` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.whiteboard.comments` | PLAN | `admin:instance` | the installation's operators |
+| `module.whiteboard.comments` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.whiteboard.comments` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.whiteboard.sessions` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.whiteboard.sessions` | PLAN | `admin:instance` | the installation's operators |
+| `module.whiteboard.sessions` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.whiteboard.sessions` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.service_desk.promises` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.service_desk.promises` | PLAN | `admin:instance` | the installation's operators |
+| `module.service_desk.promises` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.service_desk.promises` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.service_desk.reply_templates` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.service_desk.reply_templates` | PLAN | `admin:instance` | the installation's operators |
+| `module.service_desk.reply_templates` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.service_desk.reply_templates` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.service_desk.satisfaction` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.service_desk.satisfaction` | PLAN | `admin:instance` | the installation's operators |
+| `module.service_desk.satisfaction` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.service_desk.satisfaction` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.service_desk.organisations` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.service_desk.organisations` | PLAN | `admin:instance` | the installation's operators |
+| `module.service_desk.organisations` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.service_desk.organisations` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.assets.discovery` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.assets.discovery` | PLAN | `admin:instance` | the installation's operators |
+| `module.assets.discovery` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.assets.discovery` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.assets.attestation` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.assets.attestation` | PLAN | `admin:instance` | the installation's operators |
+| `module.assets.attestation` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.assets.attestation` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.assets.register` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.assets.register` | PLAN | `admin:instance` | the installation's operators |
+| `module.assets.register` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.assets.register` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.assets.software` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.assets.software` | PLAN | `admin:instance` | the installation's operators |
+| `module.assets.software` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.assets.software` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.time.timesheets` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.time.timesheets` | PLAN | `admin:instance` | the installation's operators |
+| `module.time.timesheets` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.time.timesheets` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.time.capacity` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.time.capacity` | PLAN | `admin:instance` | the installation's operators |
+| `module.time.capacity` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.time.capacity` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.time.rates_budgets` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.time.rates_budgets` | PLAN | `admin:instance` | the installation's operators |
+| `module.time.rates_budgets` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.time.rates_budgets` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.goals.portfolios` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.goals.portfolios` | PLAN | `admin:instance` | the installation's operators |
+| `module.goals.portfolios` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.goals.portfolios` | HUB | `STRUCTURE` | OWNER, ADMIN |
+| `module.agents.approve_every_act` | INSTANCE | `admin:instance` | the installation's operators |
+| `module.agents.approve_every_act` | PLAN | `admin:instance` | the installation's operators |
+| `module.agents.approve_every_act` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
+| `module.agents.approve_every_act` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `config.agent_apply` | INSTANCE | `admin:instance` | the installation's operators |
 | `config.agent_apply` | PLAN | `admin:instance` | the installation's operators |
 | `config.agent_apply` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
@@ -220,6 +336,7 @@ one workspace, by person and place.
 | `knowledge.public_links` | INSTANCE | `admin:instance` | the installation's operators |
 | `knowledge.public_links` | PLAN | `admin:instance` | the installation's operators |
 | `knowledge.public_links` | WORKSPACE | `MANAGE_MEMBERS` | OWNER, ADMIN |
+| `knowledge.public_links` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `knowledge.cover_images` | INSTANCE | `admin:instance` | the installation's operators |
 | `knowledge.cover_images` | PLAN | `admin:instance` | the installation's operators |
 | `knowledge.cover_images` | WORKSPACE | `MANAGE_MEMBERS` | OWNER, ADMIN |
@@ -227,9 +344,11 @@ one workspace, by person and place.
 | `servicedesk.public_forms` | INSTANCE | `admin:instance` | the installation's operators |
 | `servicedesk.public_forms` | PLAN | `admin:instance` | the installation's operators |
 | `servicedesk.public_forms` | WORKSPACE | `MANAGE_MEMBERS` | OWNER, ADMIN |
+| `servicedesk.public_forms` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `goals.public_roadmaps` | INSTANCE | `admin:instance` | the installation's operators |
 | `goals.public_roadmaps` | PLAN | `admin:instance` | the installation's operators |
 | `goals.public_roadmaps` | WORKSPACE | `MANAGE_MEMBERS` | OWNER, ADMIN |
+| `goals.public_roadmaps` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `planning.time_tolerance_days` | WORKSPACE | `STRUCTURE` | OWNER, ADMIN |
 | `planning.time_tolerance_days` | HUB | `STRUCTURE` | OWNER, ADMIN |
 | `planning.time_tolerance_days` | COLLECTION | `STRUCTURE` | OWNER, ADMIN |

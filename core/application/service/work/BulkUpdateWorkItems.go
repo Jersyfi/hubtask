@@ -59,6 +59,10 @@ var bulkOperations = map[string]string{
 	// A step by key or by the status it leads to, each entry through its own workflow's rules
 	// (UC-FLW-03 check 7).
 	"TAKE_STEP": TakeStepName,
+	// A level, or a parent in another place, per entry with the body of the single-entry route
+	// (contract §3.3, §3.4).
+	"CHANGE_LEVEL": ChangeEntryLevelName,
+	"SET_PART_OF":  SetEntryPartOfName,
 }
 
 // BulkOperationNames are the operations a bulk accepts, in a stable order. The catalogue declares

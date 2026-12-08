@@ -115,7 +115,7 @@ func TestABoardBecomesACollectionWithItsListsCardsLabelsChecklistsAndComments(t 
 		t.Errorf("tomatoes = %v", tomatoes)
 	}
 	beans := titled(items, "Beans")
-	if beans["is_completed"] != false || beans["depth"] != 1 {
+	if beans["is_completed"] != false || beans["depth"] != 2 {
 		t.Errorf("beans = %v", beans)
 	}
 
@@ -135,7 +135,7 @@ func TestABoardBecomesACollectionWithItsListsCardsLabelsChecklistsAndComments(t 
 		t.Errorf("packages = %v", packages)
 	}
 	corners := titled(items, "Screw the corners")
-	if corners["parent_id"] != titled(items, "Bed one")["id"] || corners["depth"] != 2 {
+	if corners["parent_id"] != titled(items, "Bed one")["id"] || corners["depth"] != 3 {
 		t.Errorf("corners = %v", corners)
 	}
 	// The same step name under two checklists is two entries.

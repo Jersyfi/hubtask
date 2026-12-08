@@ -26,7 +26,7 @@
   import { media } from '../../data/media.svelte.ts';
   import { peerColour } from '../../data/whiteboards.svelte.ts';
   import { BOARD_COLOURS, placeCarried, whiteboards } from '../../data/whiteboards.svelte.ts';
-  import { isTextField } from '../../frame/keys.ts';
+  import { isTextField } from '../../frame/keytarget.ts';
   import { toast } from '../../frame/toasts.svelte.ts';
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';

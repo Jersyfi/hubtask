@@ -33,6 +33,7 @@ var (
 	ana      = shared.MustParseID("01936f2a-7c1e-7000-8000-000000000002")
 	ben      = shared.MustParseID("01936f2a-7c1e-7000-8000-000000000003")
 	admin    = shared.MustParseID("01936f2a-7c1e-7000-8000-000000000004")
+	reader   = shared.MustParseID("01936f2a-7c1e-7000-8000-000000000005")
 	hubA     = shared.MustParseID("01936f2a-7c1e-7000-8000-000000000010")
 	secret   = shared.MustParseID("01936f2a-7c1e-7000-8000-000000000011")
 	listA    = shared.MustParseID("01936f2a-7c1e-7000-8000-000000000012")
@@ -55,10 +56,14 @@ func (inline) WithinReadOnly(ctx context.Context, _ persistence.Scope, fn func(c
 	return fn(ctx)
 }
 
-// gate: Ben reads nothing of the secret hub; only the admin holds STRUCTURE.
+// gate: Ben reads nothing of the secret hub; the reader reads everything and writes nothing; only
+// the admin holds STRUCTURE.
 type gate struct{ refused []access.Request }
 
 func allows(actor shared.ID, p service.Permission, path []identity.Scope) bool {
+	if actor == reader {
+		return p == service.PermissionRead
+	}
 	if actor == ben {
 		for _, s := range path {
 			if s.ID == secret || s.ID == listS {
@@ -584,15 +589,19 @@ func TestADashboardSharedWithGroupsReachesTheirMembers(t *testing.T) {
 
 // memory is the store in memory.
 type memory struct {
-	periods    map[shared.ID]domain.Period
-	goals      map[shared.ID]domain.Goal
-	order      []shared.ID
-	links      map[shared.ID][]shared.ID
-	checkIns   []domain.CheckIn
-	portfolios map[shared.ID]domain.Portfolio
-	updates    []domain.StatusUpdate
-	dashboards map[shared.ID]domain.Dashboard
-	digests    map[shared.ID]domain.Digest
+	trashedBy shared.ID
+	periods   map[shared.ID]domain.Period
+	goals     map[shared.ID]domain.Goal
+	trashed   map[shared.ID]domain.Goal
+	// trashedDashboards are the dashboards in the trash.
+	trashedDashboards map[shared.ID]domain.Dashboard
+	order             []shared.ID
+	links             map[shared.ID][]shared.ID
+	checkIns          []domain.CheckIn
+	portfolios        map[shared.ID]domain.Portfolio
+	updates           []domain.StatusUpdate
+	dashboards        map[shared.ID]domain.Dashboard
+	digests           map[shared.ID]domain.Digest
 	// closeOnRead closes a period once it was read outside a lock: a close that lands between a
 	// writer's check and its write.
 	closeOnRead bool
@@ -672,7 +681,7 @@ func (m *memory) Goals(_ context.Context, f goalrepo.GoalFilter) ([]domain.Goal,
 	var out []domain.Goal
 	for _, id := range m.order {
 		g, ok := m.goals[id]
-		if ok && (f.PeriodID.IsZero() || g.PeriodID == f.PeriodID) {
+		if ok && (f.PeriodID.IsZero() || g.PeriodID == f.PeriodID) && (f.ParentID.IsZero() || g.ParentID == f.ParentID) {
 			out = append(out, g)
 		}
 	}
@@ -714,8 +723,31 @@ func (m *memory) UpdateGoal(_ context.Context, g domain.Goal, expected int, _ sh
 	return nil
 }
 
-func (m *memory) DeleteGoal(_ context.Context, g domain.Goal, _ int) error {
+func (m *memory) TrashGoal(_ context.Context, g domain.Goal, _ int, by shared.ID, _ shared.ActorKind, _ time.Time) error {
+	m.trashedBy = by
+	if m.trashed == nil {
+		m.trashed = map[shared.ID]domain.Goal{}
+	}
+	m.trashed[g.ID] = m.goals[g.ID]
 	delete(m.goals, g.ID)
+	return nil
+}
+
+func (m *memory) TrashedGoal(_ context.Context, id shared.ID) (domain.Goal, error) {
+	g, ok := m.trashed[id]
+	if !ok {
+		return domain.Goal{}, shared.ErrNotFound
+	}
+	return g, nil
+}
+
+func (m *memory) RestoreGoal(_ context.Context, id shared.ID, _ time.Time) error {
+	g, ok := m.trashed[id]
+	if !ok {
+		return shared.ErrNotFound
+	}
+	delete(m.trashed, id)
+	m.goals[id] = g
 	return nil
 }
 
@@ -852,8 +884,34 @@ func (m *memory) UpdateDashboard(_ context.Context, d domain.Dashboard, expected
 	return nil
 }
 
-func (m *memory) DeleteDashboard(_ context.Context, id shared.ID, _ int) error {
+func (m *memory) TrashDashboard(_ context.Context, id shared.ID, _ int, by shared.ID, _ shared.ActorKind, _ time.Time) error {
+	m.trashedBy = by
+	if m.trashedDashboards == nil {
+		m.trashedDashboards = map[shared.ID]domain.Dashboard{}
+	}
+	d := m.dashboards[id]
+	d.Version++
+	m.trashedDashboards[id] = d
 	delete(m.dashboards, id)
+	return nil
+}
+
+func (m *memory) TrashedDashboard(_ context.Context, id shared.ID) (domain.Dashboard, error) {
+	d, ok := m.trashedDashboards[id]
+	if !ok {
+		return domain.Dashboard{}, shared.ErrNotFound.WithDetail("dashboards.not_found")
+	}
+	return d, nil
+}
+
+func (m *memory) RestoreDashboard(_ context.Context, id shared.ID, _ time.Time) error {
+	d, ok := m.trashedDashboards[id]
+	if !ok {
+		return shared.ErrNotFound.WithDetail("dashboards.not_found")
+	}
+	delete(m.trashedDashboards, id)
+	d.Version++
+	m.dashboards[id] = d
 	return nil
 }
 

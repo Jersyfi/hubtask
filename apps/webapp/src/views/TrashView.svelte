@@ -179,7 +179,8 @@
       if (isContainer(row.kind)) await containers.restore(row.id, crypto.randomUUID());
       else if (row.kind === 'PAGE') await pages.restore(row.hub_id ?? '', row.id);
       else if (row.kind === 'WHITEBOARD') await whiteboards.restore({ id: row.id, hub_id: row.hub_id ?? '' });
-      else await items.restore(row.id, crypto.randomUUID());
+      else if (row.kind === 'ITEM') await items.restore(row.id, crypto.randomUUID());
+      else await trash.restoreObject(row.kind, row.id);
       announcer.say(t('app.trash.restored', { title: row.title }));
       await trash.load(kind);
     } catch (error) {
@@ -364,7 +365,7 @@
           <!-- A row with no menu says here why it cannot be deleted permanently alone; a held one is not deleted then. -->
           <span class="detail">
             {window(row)}
-            {#if !isPurgeableAlone(row.kind) && !row.held}{t(isContainer(row.kind) ? 'app.trash.purge_container' : 'app.trash.purge_document')}{/if}
+            {#if !isPurgeableAlone(row.kind) && !row.held}{t(isContainer(row.kind) ? 'app.trash.purge_container' : row.kind === 'PAGE' || row.kind === 'WHITEBOARD' ? 'app.trash.purge_document' : 'app.trash.purge_object')}{/if}
           </span>
         {/if}
       {/snippet}

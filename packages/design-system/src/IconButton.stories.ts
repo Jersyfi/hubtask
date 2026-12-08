@@ -14,7 +14,7 @@ export default {
 export const toolbar: Story = {
   name: 'A row of them',
   about:
-    'Nothing here is painted text, and every one has a name. Walk the tab order: each announces what it does, because `label` is required and reaches both the accessible name and the tooltip.',
+    'Nothing here is painted text, and every one has a name. Walk the tab order: each announces what it does, because `label` is required and reaches both the accessible name and the tooltip. The gear at the end leads somewhere: with `href` it is a link with the same face.',
 };
 
 export const unavailable: Story = {

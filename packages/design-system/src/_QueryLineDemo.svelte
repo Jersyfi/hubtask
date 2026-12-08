@@ -9,7 +9,7 @@
   import { lineText, type QueryToken } from './query.ts';
 
   interface Props {
-    mode?: 'filled' | 'typing' | 'empty' | 'error';
+    mode?: 'filled' | 'typing' | 'empty' | 'error' | 'negated';
   }
 
   const { mode = 'filled' }: Props = $props();
@@ -17,6 +17,7 @@
   const start = (): QueryToken[] => {
     if (mode === 'empty') return [];
     if (mode === 'error') return STUB_LANGUAGE.parse('type: incident prio: P1 ').tokens.map((token) => token);
+    if (mode === 'negated') return STUB_LANGUAGE.parse('type: incident -who: none ').tokens.map((token) => token);
     return initialQuery();
   };
   let tokens = $state<readonly QueryToken[]>(untrack(start));
@@ -40,6 +41,7 @@
     addConditionLabel="Condition"
     addGroupLabel="Group (or)"
     hint="A press on a chip edits it · typing goes on · nothing is lost"
+    notLabel={mode === 'negated' ? 'not' : undefined}
     phone={{ open: 'Change filter', title: 'Filter', close: 'Close', reset: 'Reset', show: `Show ${matches} entries`, more: (hidden) => `+${hidden}` }}
   >
     {#snippet count()}<b>{matches} entries</b> · the count is there while typing{/snippet}

@@ -17,6 +17,7 @@ import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
 import { HUB, MANIFEST, signedIn, stub } from './fixture.mjs';
 import { productWalk } from './productwalk.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -77,7 +78,7 @@ test('chromium: a refused new configuration item says why inside its dialog', as
   await page.goto(`${served.origin}/hubs/${HUB.id}/assets`);
   await page.getByRole('button', { name: 'New object', exact: true }).first().click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Object type', { exact: false }).first().selectOption('server');
+  await choose(dialog.getByLabel('Object type', { exact: false }).first(), 'server');
   await dialog.getByLabel('Name', { exact: true }).fill('web-02');
   await dialog.getByRole('button', { name: 'Create', exact: true }).click();
 

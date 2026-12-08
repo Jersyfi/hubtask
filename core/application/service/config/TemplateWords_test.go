@@ -97,3 +97,15 @@ func TestATemplateIsPlannedInTheWorkspacesLanguageWhereTheAccountSetsNone(t *tes
 		t.Errorf("the type is named %v, want the workspace's Karte", name)
 	}
 }
+
+// A template's level is planned with its plural in the applying person's language too: a German
+// workspace reads its RAID log by a German word.
+func TestATemplatesLevelIsLocalizedWithItsPlural(t *testing.T) {
+	shipped := domain.Template{Key: "classic_project", Origin: domain.OriginHubtask, Document: domain.Document{
+		"levels": domain.Section{"log_entry": domain.Block{"shape": "TASK", "name": "Log entry", "plural_name": "RAID log"}},
+	}}
+	level := localizedTemplate(shipped, germanWords{"Log entry": "Logeintrag", "RAID log": "RAID-Log"}, "de").Document["levels"]["log_entry"]
+	if level["name"] != "Logeintrag" || level["plural_name"] != "RAID-Log" {
+		t.Errorf("the level is planned as %v / %v, want Logeintrag / RAID-Log", level["name"], level["plural_name"])
+	}
+}

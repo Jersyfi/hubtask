@@ -76,7 +76,7 @@ func TestThePublicFormsSwitchIsSetByAPersonThroughTheDoors(t *testing.T) {
 	if _, err := (SetPublicFormsPolicy{Forms: unstored}).Execute(ctx, reader(), true); !errors.Is(err, shared.ErrUnavailable) {
 		t.Fatalf("a switch without a settings store: %v", err)
 	}
-	if r, err := unstored.allowed(ctx, tenantID); err != nil || r.Source == "" {
+	if r, err := unstored.allowed(ctx, tenantID, ""); err != nil || r.Source == "" {
 		t.Fatalf("without a settings store the switch resolves to its default: %+v %v", r, err)
 	}
 }

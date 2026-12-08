@@ -25,9 +25,14 @@ export interface StarterPlace {
   readonly samples?: readonly string[];
 }
 
+/** A product a purpose switches on for the workspace and its hub (concept §7.9). */
+export type StarterProduct = 'TIME' | 'POSTS';
+
 export interface StarterSet {
   readonly hub: StarterPlace & { readonly preset: BuiltInKey };
   readonly collections: readonly StarterPlace[];
+  /** The products it adds; *For myself* and *Our household* add none. */
+  readonly products: readonly StarterProduct[];
 }
 
 const name = (key: string): string => `app.starter.name.${key}`;
@@ -41,6 +46,7 @@ export const STARTER_SETS: Readonly<Record<Purpose, StarterSet>> = {
       { name: name('shopping'), preset: 'LIST', samples: sample('coffee', 'bread') },
       { name: name('ideas'), preset: 'LIST', samples: sample('weekend_trip') },
     ],
+    products: [],
   },
   HOUSEHOLD: {
     hub: { name: name('home'), preset: 'TASKS' },
@@ -49,6 +55,7 @@ export const STARTER_SETS: Readonly<Record<Purpose, StarterSet>> = {
       { name: name('chores'), samples: sample('bins', 'plants') },
       { name: name('projects'), preset: 'PROJECT', samples: sample('hallway') },
     ],
+    products: [],
   },
   CLIENTS: {
     hub: { name: name('clients'), preset: 'PROJECT' },
@@ -56,6 +63,7 @@ export const STARTER_SETS: Readonly<Record<Purpose, StarterSet>> = {
       { name: name('first_client'), samples: sample('proposal', 'kickoff') },
       { name: name('pipeline'), preset: 'FLOW', samples: sample('lead') },
     ],
+    products: ['TIME'],
   },
   TEAM: {
     hub: { name: name('team'), preset: 'PROJECT' },
@@ -64,6 +72,7 @@ export const STARTER_SETS: Readonly<Record<Purpose, StarterSet>> = {
       { name: name('requests'), preset: 'FLOW', samples: sample('drive_access') },
       { name: name('meetings'), preset: 'TASKS', samples: sample('weekly_agenda') },
     ],
+    products: ['POSTS'],
   },
 };
 
@@ -97,6 +106,11 @@ export function purposeStarterBody(purpose: Purpose, words: (code: string) => st
       ...(each.samples && each.samples.length > 0 ? { samples: each.samples.map(words) } : {}),
     })),
   };
+}
+
+/** A purpose's own note (concept §7.9), its words in the reader's language. */
+export function purposeNote(purpose: Purpose, words: (code: string) => string): { title: string; body: string } {
+  return { title: words(`app.starter.note_title.${purpose}`), body: words(`app.starter.note_body.${purpose}`) };
 }
 
 /** The body of a set built on a template: the hub named after it, its answers, samples and acknowledgement. */

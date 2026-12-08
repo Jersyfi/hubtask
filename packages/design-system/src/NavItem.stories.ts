@@ -45,3 +45,10 @@ export const ownMark: Story = {
     'A row whose mark is data rather than an icon: the current workspace’s own symbol in the phone’s account sheet, in the mark’s box and as decorative as every mark. The row’s name names it; the selection surface and aria-current say it is the current one.',
   args: { mode: 'mark' },
 };
+
+export const actions: Story = {
+  name: 'A row’s ⋯ and ＋ in every state',
+  about:
+    'Hover a row, then its ⋯ or ＋: the action’s hover stands a step above the row’s, on a row at rest, a hovered row and the selected row, in both themes. Start is selected. ＋ on the long page opens a menu whose heading wraps inside the menu’s width.',
+  args: { mode: 'actions' },
+};

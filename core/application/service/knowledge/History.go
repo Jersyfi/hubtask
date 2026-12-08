@@ -95,7 +95,7 @@ func (h ListPageVersions) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"data": data}, nil
 		}),
-	})
+	}, base)
 }
 
 // ReadPageVersion reads one version with its body, so that two can be compared.
@@ -145,7 +145,7 @@ func (h ReadPageVersion) Descriptor() usecase.Descriptor {
 			out["body"] = version.Body
 			return out, nil
 		}),
-	})
+	}, base)
 }
 
 // NamePageVersion names a version ("Sent to legal"), or takes its name away. A named version is
@@ -200,7 +200,7 @@ func (h NamePageVersion) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"seq": seq, "name": nilIfEmpty(in.String("name"))}, nil
 		}),
-	})
+	}, base)
 }
 
 // RestorePageVersion brings an older version back as the page's newest: nothing in between is
@@ -313,5 +313,5 @@ func (h RestorePageVersion) Descriptor() usecase.Descriptor {
 			out["unpublished"] = written.Draft != nil && written.Draft.Unpublished
 			return out, nil
 		}),
-	})
+	}, base)
 }

@@ -34,6 +34,7 @@ API = os.environ["SEED_API"].rstrip("/") + "/api/v1"
 PASSWORD = os.environ["SEED_PASSWORD"]
 EMPTY = os.environ.get("SEED_EMPTY") == "true"
 SLUG = os.environ["SEED_SLUG"]
+CONTENT = os.environ.get("SEED_CONTENT") or "showcase"
 DOMAIN = os.environ.get("SEED_MAIL_DOMAIN", "example.org")
 TIMEOUT = 60  # rule 7: no call without a deadline
 
@@ -160,9 +161,26 @@ def count(kind, n=1):
 
 # ---------------------------------------------------------------------------- the workspace
 
+def control_plane_token():
+    """The control plane's token: the caller's, or one the operator mints behind a step-up, as
+    scripts/dev-workspace.sh --bootstrap does - for `make dev`, whose operator signs in with the
+    demo password at its first workspace."""
+    if os.environ.get("SEED_ADMIN_TOKEN"):
+        return os.environ["SEED_ADMIN_TOKEN"]
+    host = urllib.parse.urlparse(API).netloc
+    operator = os.environ.get("SEED_OPERATOR", "owner@example.org")
+    at = {"Host": f"{os.environ.get('SEED_OPERATOR_WORKSPACE', 'demo')}.{host}"}
+    session = raw("POST", "/auth/sessions", {"email": operator, "password": PASSWORD}, headers=at)
+    signed = {**at, "Authorization": f"Bearer {session['access_token']}"}
+    proof = raw("POST", "/auth/step-up", {"password": PASSWORD}, headers=signed)["step_up_token"]
+    minted = raw("POST", "/auth/tokens", {"name": "demo seed", "scopes": ["admin:tenants"], "expires_at": iso(NOW + dt.timedelta(days=1))},
+                 headers={**signed, "X-Hubtask-Step-Up": proof})
+    return minted["token"]
+
+
 def provision():
     """A new workspace through the control plane, its owner's password set by redeeming the token."""
-    admin = os.environ["SEED_ADMIN_TOKEN"]
+    admin = control_plane_token()
     body = {"slug": SLUG, "display_name": os.environ.get("SEED_NAME") or SLUG.capitalize(),
             "owner_email": f"owner@{SLUG}.{DOMAIN}", "owner_display_name": "Jana Krüger",
             "default_locale": "de", "default_time_zone": "Europe/Berlin"}
@@ -242,7 +260,7 @@ def hubctl(*args, env=None):
     return done.stdout, done.stderr, done.returncode
 
 
-@section("the showcase: hubctl workspace demo --voices")
+@section(f"the content: hubctl workspace demo --content {CONTENT} --voices")
 def showcase(client, ws):
     profile = os.path.join(ws["scratch"], "profile.json")
     env = {"HUBTASK_PROFILE": profile, "HUBTASK_PASSWORD": PASSWORD}
@@ -250,7 +268,8 @@ def showcase(client, ws):
                           "--tenant", ws["tenant_id"], env=env)
     if code != 0:
         raise RuntimeError(f"hubctl login: {err.strip()[:400]}")
-    out, err, code = hubctl("--json", "workspace", "demo", "--workspace", SLUG, "--voices", env={"HUBTASK_PROFILE": profile})
+    out, err, code = hubctl("--json", "workspace", "demo", "--workspace", SLUG, "--content", CONTENT, "--voices",
+                            env={"HUBTASK_PROFILE": profile})
     try:
         answer = json.loads(out)
     except ValueError:
@@ -420,10 +439,13 @@ def main():
                 if local in ws["sessions"]:
                     ws["speakers"][name] = ws["sessions"][local]
             showcase(owner, ws)
-            requesters(owner, ws)
+            if CONTENT == "showcase":
+                # The portal's requesters, the CAB and the agents belong to the showcase's desk.
+                requesters(owner, ws)
             voices(owner, ws)
-            cab(owner, ws)
-            agents(owner, ws)
+            if CONTENT == "showcase":
+                cab(owner, ws)
+                agents(owner, ws)
     say("")
     say(f"Workspace '{SLUG}' ({made['id']}): " + (", ".join(f"{n} {k}" for k, n in sorted(counts.items())) or "empty"))
     say(f"Sign in as owner@{SLUG}.{DOMAIN}" + ("" if EMPTY else f", or as any of {', '.join(p[1] + '@' + SLUG + '.' + DOMAIN for p in PEOPLE[:3])} …")

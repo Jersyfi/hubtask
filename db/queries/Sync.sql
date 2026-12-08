@@ -201,12 +201,20 @@ SELECT
   rt.pending_until AS retention_pending_until, rt.rule_id AS retention_rule_id,
   rt.action AS retention_action, rt.blocked_by AS retention_blocked_by,
   wi.archived_at, wi.deleted_at, wi.trash_batch_id, wi.created_by, wi.created_at, wi.updated_at,
-  wi.version, wi.number, wi.entry_type, wi.status
+  wi.version, wi.number, wi.entry_type, wi.status, wi.level, wi.part_of_id
 FROM work_item wi
 LEFT JOIN work_item_retention rt ON rt.tenant_id = wi.tenant_id AND rt.item_id = wi.id
 WHERE wi.tenant_id = current_tenant_id() AND wi.deleted_at IS NULL AND wi.id > sqlc.arg('after')
 ORDER BY wi.id
 LIMIT sqlc.arg('batch');
+
+-- name: SnapshotPartOfCollections :many
+-- The collection of each parent in another place a page of entries or of changes names, trashed
+-- ones included: the walk and the stream send `part_of_id` only to a reader of the collection the
+-- parent stands in now (contract §16).
+SELECT wi.id, wi.collection_id
+FROM work_item wi
+WHERE wi.tenant_id = current_tenant_id() AND wi.id = ANY(sqlc.arg('ids')::uuid[]);
 
 -- name: SnapshotSetElements :many
 -- Every tag row of every live entry, keyed the way the table is. Both tags travel: a removed
@@ -259,11 +267,21 @@ WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL AND id > sqlc.arg('
 ORDER BY id
 LIMIT sqlc.arg('batch');
 
+-- name: SnapshotLevels :many
+-- The workspace's level rows (migration 0451); a workspace without a level of its own has none,
+-- and its system levels are the domain's.
+SELECT id, tenant_id, hub_id, key, system, shape, name, plural_name, translations, icon, rank_key,
+  children, standalone, nests, board, archived_at, created_at, updated_at, version
+FROM level
+WHERE tenant_id = current_tenant_id() AND id > sqlc.arg('after')
+ORDER BY id
+LIMIT sqlc.arg('batch');
+
 -- name: SnapshotEntryTypes :many
 -- The workspace's type rows (migration 0216); the system types it never changed are the domain's.
 SELECT id, tenant_id, key, level, system, name, icon, color_token, completable, workflow, record,
   schedulable, estimable, allowed_children, position, archived_at, created_at, updated_at, version, form,
-  description, translations, hub_id, copied_from
+  description, translations, hub_id, copied_from, level_key
 FROM entry_type
 WHERE tenant_id = current_tenant_id() AND id > sqlc.arg('after')
 ORDER BY id
@@ -479,7 +497,7 @@ LIMIT sqlc.arg('batch');
 SELECT id, period_id, hub_id, parent_id, title, description, owner_id, status, confidence,
        key_results, grade, version
 FROM goal
-WHERE tenant_id = current_tenant_id() AND id > sqlc.arg('after')
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL AND id > sqlc.arg('after')
 ORDER BY id
 LIMIT sqlc.arg('batch');
 
@@ -487,7 +505,7 @@ LIMIT sqlc.arg('batch');
 -- The goals' check-ins, each with its goal's hub, which decides who is told of it.
 SELECT c.id, c.goal_id, c.author_id, c.status, c.confidence, c.note, c."values", c.created_at, g.hub_id
 FROM goal_check_in c
-JOIN goal g ON g.tenant_id = c.tenant_id AND g.id = c.goal_id
+JOIN goal g ON g.tenant_id = c.tenant_id AND g.id = c.goal_id AND g.deleted_at IS NULL
 WHERE c.tenant_id = current_tenant_id() AND c.id > sqlc.arg('after')
 ORDER BY c.id
 LIMIT sqlc.arg('batch');
@@ -497,7 +515,7 @@ LIMIT sqlc.arg('batch');
 -- reaches its owner alone.
 SELECT id, hub_id, owner_id, name, sharing, group_ids, widgets, version, filter
 FROM dashboard
-WHERE tenant_id = current_tenant_id() AND id > sqlc.arg('after')
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL AND id > sqlc.arg('after')
 ORDER BY id
 LIMIT sqlc.arg('batch');
 
@@ -507,7 +525,7 @@ SELECT id, collection_id, name, goal, start_on, end_on, state, unit, committed_v
   committed_count, completed_value, completed_count, started_at, closed_at, created_at,
   created_by, updated_at, version
 FROM sprint
-WHERE tenant_id = current_tenant_id() AND id > sqlc.arg('after')
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL AND id > sqlc.arg('after')
 ORDER BY id
 LIMIT sqlc.arg('batch');
 
@@ -550,7 +568,7 @@ SELECT id, account_id, entry_id, work_type, day, started_at, minutes, note, bill
   corrects, created_at, updated_at, version
 FROM time_record
 WHERE tenant_id = current_tenant_id() AND account_id = sqlc.arg('account_id')::uuid
-  AND id > sqlc.arg('after')
+  AND deleted_at IS NULL AND id > sqlc.arg('after')
 ORDER BY id
 LIMIT sqlc.arg('batch');
 
@@ -719,7 +737,7 @@ LIMIT sqlc.arg('batch');
 SELECT id, hub_id, name, description, release_on, state, released_at, notes_page_id, created_at,
   created_by, updated_at, version
 FROM release
-WHERE tenant_id = current_tenant_id() AND id > sqlc.arg('after')
+WHERE tenant_id = current_tenant_id() AND deleted_at IS NULL AND id > sqlc.arg('after')
 ORDER BY id
 LIMIT sqlc.arg('batch');
 

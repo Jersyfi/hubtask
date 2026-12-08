@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+import type { Story, StoryMeta } from '../workbench/lib/story.ts';
+import ProductCardDemo from './_ProductCardDemo.svelte';
+
+export default {
+  title: 'Wave 3 · Domain/ProductCard',
+  component: ProductCardDemo,
+  status: 'draft',
+  axes: ['theme', 'dir', 'text', 'zoom', 'width'],
+} satisfies StoryMeta;
+
+export const plain: Story = {
+  name: 'Plain',
+  about:
+    'A product as a settings page lists it: its own tile, its name and one line, and a note at the foot (`footNote`). A card without a note or an act is the head alone.',
+};
+
+export const need: Story = {
+  name: 'With need',
+  about: 'What switching it on brings along, said before it acts: *Also adds Workflows* as a tag under the head (`StateLozenge shape="tag"`, without a glyph); *Needs nothing more* where it brings nothing. Every card is flat with a hairline; the one card the screen points at is edged in the accent (`isFocal`).',
+  args: { mode: 'need' },
+};
+
+export const feet: Story = {
+  name: 'Administration feet',
+  about: 'Administration → Products (scene #s10h): a card that adds nothing to a sidebar says in its foot how far it is used (`footNote`: *In use in 6 hubs*, *In every hub*) and carries the caller’s act at the end (`footAct`: *Options*, which unfolds the card). Lists is always on: a tag at the head’s end and no switch. The cards are the page’s first level under its title, so their names are second-level headings (`level`).',
+  args: { mode: 'feet' },
+};
+
+export const back: Story = {
+  name: 'Back to the standard set',
+  about: 'A hub’s Settings → Products (scene #s10f): the Wiki with its two changes as a tag, its options in the body, and the way back as the foot’s only act, at the foot’s start.',
+  args: { mode: 'back' },
+};
+
+export const locked: Story = {
+  name: 'Locked by the plan',
+  about: 'Scene #s10h’s Whiteboards: the provider’s plan does not include it. The name is greyed, the tag with its lock says what holds it, and the reason stands as a sentence under the switch (`reason`); the switch points at that sentence, draws no bubble and does not move.',
+  args: { mode: 'locked' },
+};

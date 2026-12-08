@@ -47,4 +47,6 @@ type Workflows interface {
 type MovedEntry struct {
 	ID      shared.ID
 	Version int
+	// From is the column the entry left, where the method answers it; zero otherwise.
+	From shared.ID
 }

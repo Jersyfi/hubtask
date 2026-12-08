@@ -598,7 +598,7 @@ func (m StatusMover) placeByCompletion(ctx context.Context, actor appshared.Acto
 		completed    bool
 		from, column shared.ID
 	}{{true, "", done.ID}, {false, done.ID, first.ID}} {
-		placed, err := m.Boards.Statuses.PlaceByCompletion(ctx, collectionID, put.completed, put.from, put.column, now)
+		placed, err := m.Boards.Statuses.PlaceByCompletion(ctx, collectionID, board.Level, put.completed, put.from, put.column, now)
 		if err != nil {
 			return err
 		}
@@ -637,7 +637,7 @@ func (m StatusMover) place(ctx context.Context, actor appshared.ActorContext, mo
 		return err
 	}
 	column, _ := board.ColumnOfStatus(move.To)
-	placed, err := m.Boards.Statuses.PlaceByStatus(ctx, move.CollectionID, move.To, column, now)
+	placed, err := m.Boards.Statuses.PlaceByStatus(ctx, move.CollectionID, board.Level, move.To, column, now)
 	if err != nil {
 		return err
 	}

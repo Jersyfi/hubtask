@@ -60,6 +60,7 @@ const (
 	RecordLoggedAction    audit.Action = "time_record.logged"
 	RecordUpdatedAction   audit.Action = "time_record.updated"
 	RecordDeletedAction   audit.Action = "time_record.deleted"
+	RecordRestoredAction  audit.Action = "time_record.restored"
 	RecordCorrectedAction audit.Action = "time_record.corrected"
 	RecordsReadAction     audit.Action = "time_record.read"
 	RecordsExportedAction audit.Action = "time_record.exported"
@@ -436,6 +437,14 @@ func intField(in usecase.Input, field string) (int, bool) {
 		return int(v), true
 	}
 	return 0, false
+}
+
+// exportDescriptor is descriptor for the export of time records: exporting is the base's, so no
+// product refuses it (P-03); it keeps its permissions, and its costs stay Rates and budgets'.
+func exportDescriptor(d usecase.Descriptor, target string) usecase.Descriptor {
+	d = descriptor(d, target)
+	d.Module = ""
+	return d
 }
 
 // descriptor is the shape every time use case shares.

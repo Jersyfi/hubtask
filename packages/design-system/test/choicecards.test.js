@@ -28,7 +28,11 @@ test('the whole card is pressed: the radio sits inside the card’s label', () =
   const card = markup.slice(markup.indexOf('<label class="card"'), markup.indexOf('</label>'));
   assert.ok(card.length > 0, 'a card is a label');
   assert.match(card, /type="radio"/, 'the radio is inside the card it chooses');
-  assert.match(card, /class="title">\{option\.label\}/);
+  assert.match(card, /class="title"[^>]*>\{option\.label\}/);
+});
+
+test('a tile clamps its name at two lines and carries the whole name for the pointer', () => {
+  assert.match(markup, /<span class="title" title=\{layout === 'grid' \? option\.label : undefined\}>\{option\.label\}<\/span>/);
 });
 
 test('the line and a reason describe their radio', () => {

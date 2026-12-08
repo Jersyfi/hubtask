@@ -22,10 +22,10 @@
     children?: Snippet;
   }
 
-  const { as = 'span', isFocusable = false, children, ...rest }: Props = $props();
+  const { as = 'span', isFocusable = false, children, class: extra, ...rest }: Props = $props();
 </script>
 
-<svelte:element this={as} class="visually-hidden" data-focusable={isFocusable ? '' : undefined} {...rest}>
+<svelte:element this={as} class={['visually-hidden', extra]} data-focusable={isFocusable ? '' : undefined} {...rest}>
   {@render children?.()}
 </svelte:element>
 

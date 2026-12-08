@@ -11,6 +11,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
+	"github.com/Jersyfi/hubtask/core/port/persistence"
 )
 
 // GroupPeople answers the people of each group a query names (`my-groups`, `members("…")`),
@@ -36,6 +37,50 @@ func askGroups(ctx context.Context, actor appshared.ActorContext, groups GroupPe
 		return nil, shared.ErrValidation.WithDetail("query.groups_not_here")
 	}
 	return groups.People(ctx, actor, wanted)
+}
+
+// answerLevels answers a query's level leaves with every level of the workspace and its grouping by
+// level with the levels the scope can hold: the workspace's and those of hub, or every level where
+// hub is zero. A key no level has stays unanswered in the list and matches nothing; a door without
+// the reader refuses the key rather than answering it as nothing.
+func answerLevels(
+	ctx context.Context, actor appshared.ActorContext, uow persistence.UnitOfWork, levels repository.Levels,
+	spec view.Spec, hub shared.ID,
+) (view.Spec, error) {
+	if !spec.NeedsLevels() {
+		return spec, nil
+	}
+	if levels == nil {
+		return view.Spec{}, shared.ErrValidation.WithDetail("query.key_not_here").
+			WithParams(map[string]string{"field": view.FieldLevel})
+	}
+	var rows []domain.LevelDefinition
+	err := uow.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		rows, err = levels.List(ctx)
+		return err
+	})
+	if err != nil {
+		return view.Spec{}, err
+	}
+	var all, grouped []view.LevelRef
+	for _, level := range domain.NewRankOrder(rows).Levels() {
+		ref := view.LevelRefOf(level)
+		all = append(all, ref)
+		if hub.IsZero() || level.HubID.IsZero() || level.HubID == hub {
+			grouped = append(grouped, ref)
+		}
+	}
+	return spec.AnswerLevels(all, grouped), nil
+}
+
+// hubOfAnchor is the hub whose own levels a query's scope can hold: the hub itself or the
+// collection's.
+func hubOfAnchor(container domain.Container) shared.ID {
+	if container.Type == domain.ContainerHub {
+		return container.ID
+	}
+	return container.ParentID
 }
 
 // askedKeys answers the keys a statement cannot answer alone for a query anchored at a hub, a

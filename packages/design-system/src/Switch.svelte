@@ -27,9 +27,11 @@
     busyLabel?: string;
     hint?: string;
     checked?: boolean;
+    /** The box after the label and its hint, as a settings panel draws it (scene #s3); else before. */
+    isControlAtEnd?: boolean;
   }
 
-  let { label, isLabelHidden = false, hint, disabledReason, isBusy = false, busyLabel, checked = $bindable(false), ...rest }: Props = $props();
+  let { label, isLabelHidden = false, hint, disabledReason, isBusy = false, busyLabel, checked = $bindable(false), isControlAtEnd = false, class: extra, ...rest }: Props = $props();
 
   // Svelte's own id, not a random one: unique per instance and the same on every render, so a
   // prerendered page is identical between builds and a hydrated one matches its markup.
@@ -55,16 +57,23 @@
     if (!isBusy || unavailable) return;
     return guard([native, labelElement], () => {});
   });
+
+  // Off for a reason its composite states once (an option's row, a ladder) it draws no bubble, so
+  // nothing else guards it: refused here, or it would flip while its row says it cannot (reason.ts).
+  $effect(() => {
+    if (!unavailable || !groupReasonId) return;
+    return guard([native, labelElement], () => {});
+  });
 </script>
 
-<div class="switch">
+<div class="switch" class:at-end={isControlAtEnd}>
   <div class="row">
     <span class="control">
       <input
         id={uid}
         type="checkbox"
         role="switch"
-        class="native"
+        class={['native', extra]}
         bind:checked
         aria-disabled={unavailable ? 'true' : undefined}
         aria-busy={isBusy ? 'true' : undefined}
@@ -121,37 +130,46 @@
 
   .native[aria-disabled='true'] { cursor: not-allowed; }
 
+  /* The track's measures are tokens (layout.switch): as tall as a Checkbox's box, the knob the
+     same distance from the edge on every side, off and on. That distance - the inset - is what
+     the knob travels short of the track's length on each end. */
   .track {
-    /* How far the knob travels: the track's width less the knob's box. Named here so the RTL rule
-       below can negate it rather than repeat the arithmetic. */
-    --travel: calc(var(--sp-500) - var(--sp-250));
+    --inset: calc((var(--layout-switch-height) - var(--layout-switch-knob)) / 2);
+    /* How far the knob travels. Named here so the RTL rule below can negate it rather than repeat
+       the arithmetic. */
+    --travel: calc(var(--layout-switch-width) - var(--layout-switch-knob) - 2 * var(--inset));
     /* The input above is the control; this is a picture of it. Without this the knob swallowed the
        click that was meant to switch it off - a translated element creates a stacking context, so
        the moved knob painted above the transparent input and took the pointer with it. The switch
        could then only be turned off by clicking the track beside its own knob. */
     pointer-events: none;
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
-    width: var(--sp-500);
-    height: var(--sp-250);
-    padding: var(--sp-025);
+    inline-size: var(--layout-switch-width);
+    block-size: var(--layout-switch-height);
+    /* The edge is part of the inset, so the knob's distance is measured from the track's outside. */
+    padding-inline: calc(var(--inset) - var(--bw-hairline));
     border: var(--bw-hairline) solid var(--border-strong);
     border-radius: var(--r-full);
     background: var(--bg-surface-sunken);
-    transition: background-color var(--motion-state-duration) var(--motion-state-easing);
+    transition:
+      background-color var(--motion-state-duration) var(--motion-state-easing),
+      border-color var(--motion-state-duration) var(--motion-state-easing);
   }
 
   .knob {
     display: inline-flex;
+    flex: none;
     align-items: center;
     justify-content: center;
     overflow: hidden;
-    width: var(--sp-150);
-    height: var(--sp-150);
+    inline-size: var(--layout-switch-knob);
+    block-size: var(--layout-switch-knob);
     border-radius: var(--r-full);
     background: var(--border-strong);
     /* Rule 6: transform only. The knob moves; nothing is laid out again. */
-    transition: transform var(--motion-state-duration) var(--motion-state-easing);
+    transition: translate var(--motion-state-duration) var(--motion-state-easing);
   }
 
   .native:checked + .track .knob {
@@ -175,12 +193,21 @@
     border-color: var(--accent-primary);
   }
 
+  /* Rule 5, as a checkbox's: the track's own edge takes the focus colour and doubles inward - no
+     ring a gap outside it. The transparent outline draws nothing until forced colours paint it. */
   .native:focus-visible + .track {
-    outline: var(--bw-ring) solid var(--focus-ring);
-    outline-offset: var(--sp-025);
+    outline: var(--bw-ring) solid transparent;
+    border-color: var(--focus-ring);
+    box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring);
   }
 
-  .native:hover:not([aria-disabled='true']) + .track { border-color: var(--accent-primary); }
+  /* On, the edge is already the accent, which the focus colour hardly changes: a ring of the
+     surface inside the fill is the signal, as a ticked box's. */
+  .native:focus-visible:checked + .track {
+    box-shadow: inset 0 0 0 var(--bw-hairline) var(--focus-ring), inset 0 0 0 calc(var(--bw-hairline) * 2) var(--bg-surface);
+  }
+
+  .native:hover:not([aria-disabled='true']):not(:focus-visible) + .track { border-color: var(--accent-primary); }
 
   .native[aria-disabled='true'] + .track { background: var(--bg-surface-sunken); border-color: var(--border-subtle); }
   .native[aria-disabled='true'] + .track .knob { background: var(--border-default); }
@@ -205,10 +232,27 @@
   .message {
     max-width: 60ch;
     margin: 0;
-    margin-inline-start: calc(var(--sp-500) + var(--sp-150));
+    margin-inline-start: calc(var(--layout-switch-width) + var(--sp-150));
     color: var(--text-subtle);
     font-size: var(--fs-075);
     text-align: start;
+  }
+
+  /* The box at the end: the label over its hint in the first column, the box beside both. */
+  .switch.at-end { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-150); row-gap: var(--sp-025); }
+  .at-end .row { display: contents; }
+  .at-end .control { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+  .at-end .label { grid-column: 1; grid-row: 1; }
+  .at-end .message { grid-column: 1; grid-row: 2; margin-inline-start: 0; }
+
+  /* A thumb's target (§7): the row is a target tall and the transparent input spans it, reaching
+     past the track to a target's width. It never reaches over a row above or below. At the end of
+     its row there is no row box, so the control is a target tall itself. */
+  @media (pointer: coarse) {
+    .row { min-block-size: var(--layout-target); }
+    .control { align-self: stretch; align-items: center; }
+    .at-end .control { min-block-size: var(--layout-target); }
+    .native { inset: 0 calc((var(--layout-switch-width) - var(--layout-target)) / 2); width: auto; height: auto; }
   }
 
   @media (prefers-reduced-motion: reduce) {

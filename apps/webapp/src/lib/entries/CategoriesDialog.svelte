@@ -132,7 +132,7 @@
     {/each}
     <Inline gap="100">
       <Input label={t('app.entries.category_new')} bind:value={newName} />
-      <Button size="sm" tone="secondary" onclick={addLabel}>{t('app.entries.category_add')}</Button>
+      <Button tone="secondary" onclick={addLabel}>{t('app.entries.category_add')}</Button>
     </Inline>
     {#if failure}
       <p class="failure" role="alert">{failure}</p>

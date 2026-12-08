@@ -18,6 +18,7 @@ import { serve } from './serve.mjs';
 import { ACCOUNT, COLLECTION, DEFAULT_STRUCTURE, HUB, ITEMS, OTHER, PAGE, WORKSPACE } from './fixture.mjs';
 import { ids, productWalk } from './productwalk.mjs';
 import { chipsOf, focused, pick, valueOf } from './several.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -130,7 +131,7 @@ test('chromium: service desk - a calendar and a policy defined, a request\'s pro
   const calendarForm = page.getByRole('dialog').locator('form');
   await calendarForm.getByLabel('Name').fill('Office hours');
   // A zone is picked from the platform's list, never typed (user-experience.md §5.4).
-  await calendarForm.getByLabel('Time zone').selectOption('Europe/Berlin');
+  await choose(calendarForm.getByLabel('Time zone'), 'Europe/Berlin');
   await calendarForm.getByRole('button', { name: 'Add the calendar' }).click();
   await page.getByText('Office hours').first().waitFor({ timeout: 5_000 });
 
@@ -141,13 +142,13 @@ test('chromium: service desk - a calendar and a policy defined, a request\'s pro
   // Types, the priority field and its targets are picked, never typed as keys (§5.4).
   // The workspace's types come from data: one field even for one (design-system.md §4).
   await pick(page, policyForm.getByRole('button', { name: /^Entry types/u }), ['Request']);
-  await policyForm.getByLabel('Priority field').selectOption('priority');
+  await choose(policyForm.getByLabel('Priority field'), 'priority');
   await policyForm.getByLabel('First response at P1').fill('15');
-  await policyForm.getByLabel('Calendar').selectOption({ label: 'Office hours' });
+  await choose(policyForm.getByLabel('Calendar'), { label: 'Office hours' });
   // A goal is written in hours and held in minutes (user-experience.md §5.4, DurationInput).
   const firstResponse = policyForm.locator('.duration', { has: page.getByLabel('First response', { exact: true }) });
   await firstResponse.getByLabel('First response', { exact: true }).fill('4');
-  await firstResponse.getByLabel('Unit').selectOption('HOURS');
+  await choose(firstResponse.getByLabel('Unit'), 'HOURS');
   await policyForm.getByRole('button', { name: 'Add the policy' }).click();
   await page.getByText('Standard').first().waitFor({ timeout: 5_000 });
   assert.equal(backend.policies[0]?.goals.find((goal) => goal.kind === 'FIRST_RESPONSE')?.minutes, 240);

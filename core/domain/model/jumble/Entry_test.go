@@ -155,6 +155,34 @@ func TestConversionSettlesOnceAndOnlyOnce(t *testing.T) {
 	}
 }
 
+// Filing settles the entry with the note it became, as a conversion does with its item: once, and
+// neither settlement after the other.
+func TestFilingAsANoteSettlesOnceAndOnlyOnce(t *testing.T) {
+	pageID := shared.ID("01936f2a-7c1e-7000-8000-000000000f04")
+	entry, err := jumble.NewEntry(validInput())
+	if err != nil {
+		t.Fatalf("arriving: %v", err)
+	}
+	if _, err := entry.FileAsNote("", arrived); err == nil {
+		t.Error("a filing without a note was accepted")
+	}
+
+	filed, err := entry.FileAsNote(pageID, arrived.Add(time.Hour))
+	if err != nil {
+		t.Fatalf("filing: %v", err)
+	}
+	if filed.Status != jumble.StatusProcessed || filed.TargetPageID != pageID ||
+		!filed.TargetItemID.IsZero() || filed.SettledAt == nil {
+		t.Errorf("the filing reads %+v", filed)
+	}
+	if _, err := filed.FileAsNote(pageID, arrived); !errors.Is(err, shared.ErrConflict) {
+		t.Errorf("a second filing answered %v, want a conflict", err)
+	}
+	if _, err := filed.Convert(itemID, arrived); !errors.Is(err, shared.ErrConflict) {
+		t.Errorf("converting a filed entry answered %v, want a conflict", err)
+	}
+}
+
 // Dismissal is a state, not a deletion - and it settles the entry exactly as a conversion does.
 func TestDismissalIsAStateAndSettles(t *testing.T) {
 	entry, err := jumble.NewEntry(validInput())

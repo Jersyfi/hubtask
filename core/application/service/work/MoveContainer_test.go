@@ -352,3 +352,49 @@ func TestReorderingInTheSameHubRecordsNoStructure(t *testing.T) {
 		}
 	}
 }
+
+// hubLevels answers whether the collection names a level of the hub it is asked about.
+type hubLevels struct {
+	bound map[shared.ID]bool
+	asked []shared.ID
+}
+
+func (l *hubLevels) OfHubInCollection(_ context.Context, _ shared.ID, hub shared.ID) (bool, error) {
+	l.asked = append(l.asked, hub)
+	return l.bound[hub], nil
+}
+
+// UC-WRK-47 at the server (application §2.2): a collection whose entries or own ladder name a level
+// of its hub's own is refused levels.hub_bound on a move to another hub, and writes nothing; a
+// reorder in the same hub asks nothing, and a collection naming none moves.
+func TestACollectionOnItsHubsOwnLevelsStaysInTheHub(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		target shared.ID
+		bound  bool
+		code   string
+	}{
+		{"its hub's own levels, to another hub", otherHubID, true, "levels.hub_bound"},
+		{"no level of its hub, to another hub", otherHubID, false, ""},
+		{"its hub's own levels, a reorder in the hub", hubID, true, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := moving(t)
+			levels := &hubLevels{bound: map[shared.ID]bool{hubID: tc.bound}}
+			move := h.move()
+			move.Levels = levels
+			_, err := move.Execute(t.Context(), actor(), MoveContainerCommand{
+				ContainerID: shoppingID, TargetParentID: tc.target,
+			})
+			if got := detail(err); got != tc.code {
+				t.Fatalf("answered %q (%v), want %q", got, err, tc.code)
+			}
+			if tc.code != "" && len(h.containers.written)+len(h.events.appended) != 0 {
+				t.Errorf("the refused move wrote %+v", h.containers.written)
+			}
+			if tc.target == hubID && len(levels.asked) != 0 {
+				t.Errorf("a reorder asked about the levels of %v", levels.asked)
+			}
+		})
+	}
+}

@@ -6,11 +6,11 @@ import assert from 'node:assert/strict';
 
 import { SOUND_KEY, TimerSound, isSoundOn, keepSound, soundStorage, toneTimes, type ToneContext } from './sound.ts';
 
-test('UC-CNV-05 check 9: three tones, each its length, a gap apart', () => {
+test('UC-CNV-05 check 10: three tones, each its length, a gap apart', () => {
   assert.deepEqual(toneTimes(3, 160, 90), [{ start: 0, end: 0.16 }, { start: 0.25, end: 0.41 }, { start: 0.5, end: 0.66 }]);
 });
 
-test('UC-CNV-05 check 9: the sound is on until this device turns it off, and the choice is kept here', () => {
+test('UC-CNV-05 check 10: the sound is on until this device turns it off, and the choice is kept here', () => {
   const kept = new Map<string, string>();
   const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) };
   assert.equal(isSoundOn(store), true);

@@ -39,11 +39,23 @@ var catalogueKeys = map[string][]string{
 // can take: each block one the use cases that apply it accept, the configuration check finding no
 // error in it (configuration.md §11), and a key two templates share meaning the same thing in both -
 // one workspace may take any two of them.
+//
+// It holds the set an installation offers before the release gate opens as well: each key's
+// previous version where the newest waits for the gate (data.md §7).
 func TestEveryShippedTemplateIsOneAWorkspaceCanTake(t *testing.T) {
-	templates, err := bundledTemplates()
+	newest, err := newestBundled()
 	if err != nil {
 		t.Fatal(err)
 	}
+	preGate, err := preGateBundled()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Run("newest", func(t *testing.T) { catalogueTakeable(t, newest) })
+	t.Run("before the gate", func(t *testing.T) { catalogueTakeable(t, preGate) })
+}
+
+func catalogueTakeable(t *testing.T, templates []domain.Template) {
 	var want, got []string
 	for _, keys := range catalogueKeys {
 		want = append(want, keys...)
@@ -87,7 +99,7 @@ func TestEveryShippedTemplateIsOneAWorkspaceCanTake(t *testing.T) {
 				t.Errorf("%s: hub section %s is not one of a hub's document", key, name)
 			}
 		}
-		for _, section := range []string{sectionTypes, sectionFields, sectionWorkflows, sectionRoles} {
+		for _, section := range []string{sectionTypes, sectionFields, sectionWorkflows, sectionRoles, sectionLevels} {
 			for blockKey, block := range template.Document[section] {
 				at := section + "." + blockKey
 				if other, taken := seen[at]; taken && !reflect.DeepEqual(other, block) {
@@ -231,7 +243,7 @@ func TestEveryShippedTemplateIsOneAWorkspaceCanTake(t *testing.T) {
 // warning included: an administrator's first look at the overview must not say the product's own
 // template is misconfigured.
 func TestEveryShippedTemplatePassesTheConfigurationCheck(t *testing.T) {
-	templates, err := bundledTemplates()
+	templates, err := newestBundled()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +267,7 @@ func TestEveryShippedTemplatePassesTheConfigurationCheck(t *testing.T) {
 // and nothing beside them is: a request type of the workspace is usable everywhere, and a client
 // counting that alone made every Scrum collection a desk (UC-SVC-05).
 func TestEveryServiceTemplateMakesItsHubsCollectionsDesks(t *testing.T) {
-	templates, err := bundledTemplates()
+	templates, err := newestBundled()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,6 +289,13 @@ func TestEveryServiceTemplateMakesItsHubsCollectionsDesks(t *testing.T) {
 		setting := template.Hub[sectionStructure][string(work.SettingEntryTypes)]
 		value, _ := setting[settingValueField].(map[string]any)
 		offered, _ := value[string(work.ItemTask)].([]any)
+		// A ladder offers them on its task rung (contract §4).
+		rungs, _ := template.Hub[sectionStructure][structureLadder][settingValueField].([]any)
+		for _, raw := range rungs {
+			if rung, _ := raw.(map[string]any); rung["key"] == "task" && rung["entry_types"] != nil {
+				offered, _ = rung["entry_types"].([]any)
+			}
+		}
 		names := map[string]bool{}
 		for _, each := range offered {
 			names[each.(string)] = true
@@ -293,7 +312,7 @@ func TestEveryServiceTemplateMakesItsHubsCollectionsDesks(t *testing.T) {
 // first request without anybody defining a role first (user-experience.md §4: a portal is there
 // on first use).
 func TestEveryServiceTemplateShipsARequesterRole(t *testing.T) {
-	templates, err := bundledTemplates()
+	templates, err := newestBundled()
 	if err != nil {
 		t.Fatal(err)
 	}

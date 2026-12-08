@@ -37,7 +37,7 @@
     // A version that could not be read - offline -, or a later choice that came first, leaves the
     // radios on what the board shows: the input's own state is not the store's.
     const shown = String(store.looking?.version.seq ?? 'now');
-    for (const each of input.closest('[role=radiogroup]')?.querySelectorAll<HTMLInputElement>('input[type=radio]') ?? []) each.checked = each.dataset.boardVersion === shown;
+    for (const each of input.closest('[data-board-versions]')?.querySelectorAll<HTMLInputElement>('input[type=radio]') ?? []) each.checked = each.dataset.boardVersion === shown;
   }
 </script>
 
@@ -45,7 +45,9 @@
   <Button size="sm" tone="subtle" icon="clock" onclick={() => void store.openHistory()}>{t('app.whiteboards.history_show')}</Button>
 {:else}
   <p class="quiet small">{t('app.whiteboards.history_about')}</p>
-  <div class="rows" role="radiogroup" aria-label={t('app.whiteboards.history')}>
+  <!-- A named group, not a radio group: each version's row holds its menu beside its radio, and a
+       radio group holds its radios alone (design-system.md §4). The radios are one group by name. -->
+  <div class="rows" role="group" aria-label={t('app.whiteboards.history')} data-board-versions>
     <label class="row" class:on={chosen === undefined}>
       <input type="radio" name="board-version" checked={chosen === undefined} onchange={(event) => void choose(undefined, event.currentTarget)} data-board-version="now" />
       <span class="row-text">

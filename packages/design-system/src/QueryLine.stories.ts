@@ -28,6 +28,12 @@ export const error: Story = {
   args: { mode: 'error' },
 };
 
+export const negated: Story = {
+  name: 'A negated chip in words',
+  about: 'A chip that excludes reads *With · not · none* where `notLabel` gives the reader\'s word; without it, a minus stands before the field. Field and values are the reader\'s words, never the line\'s keys.',
+  args: { mode: 'negated' },
+};
+
 export const empty: Story = {
   name: 'Empty',
   about: 'Nothing typed yet: the placeholder says what can be typed.',

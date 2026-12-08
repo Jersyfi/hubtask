@@ -62,10 +62,12 @@ export interface ReportRequest {
   group_by?: string[];
   /** Also each record's rate and cost (UC-TIM-05 check 5); only for whoever manages costs. */
   costs?: boolean;
+  /** Narrows an export to one hub's records. */
+  hub_id?: string;
 }
 
 function exportBody(request: ReportRequest): Record<string, unknown> {
-  return { from: request.from, to: request.to, mine: request.mine, ...(request.costs ? { costs: true } : {}) };
+  return { from: request.from, to: request.to, mine: request.mine, ...(request.costs ? { costs: true } : {}), ...(request.hub_id ? { hub_id: request.hub_id } : {}) };
 }
 
 class Time {

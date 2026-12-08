@@ -1,6 +1,7 @@
 {
   "key": "okr",
-  "version": 2,
+  "version": 3,
+  "requires_floor": 451,
   "document": {
     "modules": {
       "workflows": {
@@ -124,6 +125,18 @@
     "scheme": {
       "okr_initiative": {
         "workflow": "okr_initiative"
+      }
+    },
+    "views": {
+      "by_goal": {
+        "name": "By goal",
+        "layout": "LIST_EXPANDED",
+        "query": {
+          "scope_container_id": "@hub"
+        },
+        "grouping": {
+          "field": "goals"
+        }
       }
     }
   }

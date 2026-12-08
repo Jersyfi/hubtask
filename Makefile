@@ -323,6 +323,18 @@ DEMO_API ?= http://localhost:8080
 DEMO_EMPTY ?=
 DEMO_WORKSPACE ?=
 DEMO_REMOVE ?=
+## demo-ladders: Make a workspace per ladder and an empty one on the `make dev` stack (DEMO_LADDERS_API=...)
+# The sequence on a fresh database: `HUBTASK_DEMO_PASSWORD=... make dev`, then
+# `HUBTASK_DEMO_PASSWORD=... make demo-ladders`. It makes the workspaces scrum, scaled, portfolio,
+# classic and empty (scripts/seed-demo.sh --ladders) beside make dev's own: the operator of `make dev`
+# signs in with the same password and mints the control plane's token, unless
+# HUBTASK_ADMIN_TOKEN names one. Sign in as owner@<slug>.example.org at
+# http://<slug>.localhost:15173/.
+DEMO_LADDERS_API ?= http://localhost:$(or $(HUBTASK_DEV_API_PORT),18080)
+.PHONY: demo-ladders
+demo-ladders:
+	scripts/seed-demo.sh --api $(DEMO_LADDERS_API) --ladders
+
 .PHONY: demo
 demo:
 ifneq ($(DEMO_WORKSPACE),)
@@ -426,8 +438,10 @@ verify: gate-quick gate-unit gate-architecture gate-security gate-privacy gate-c
 .PHONY: gate-quick
 gate-quick:
 	$(call require_tool,golangci-lint)
+	@# Hidden directories are skipped as `./...` skips them: .claude/worktrees holds other checkouts.
 	@gofmt="$$($(GO) env GOROOT)/bin/gofmt"; \
-		test -z "$$($$gofmt -l . | grep -v '^vendor/')" || { echo "gofmt violations:"; $$gofmt -l .; exit 1; }
+		bad="$$(find . \( -path ./vendor -o -name '.?*' \) -prune -o -type f -name '*.go' -print0 | xargs -0 $$gofmt -l)"; \
+		test -z "$$bad" || { echo "gofmt violations:"; echo "$$bad"; exit 1; }
 	@diff=$$($(TOOLS_DIR)/golangci-lint fmt --diff ./... 2>&1); \
 		test -z "$$diff" || { echo "formatting violations - run 'make fmt':"; echo "$$diff"; exit 1; }
 	$(GO) vet ./...
@@ -549,9 +563,11 @@ gate-sdk:
 # it, green (ADR-0067). test/integration alone runs seven to ten minutes on a shared runner, so go
 # test's default of ten minutes would cut a healthy run; the timeout stays below the CI job's limit
 # so that a real hang is named by go test's goroutine dump, not by the job being killed.
+# cmd/server travels with it for the wiring only the composition root holds, read against the
+# database (the gate's trashed objects).
 .PHONY: gate-integration
 gate-integration:
-	$(call go_test,integration,./test/integration/... ./test/s3test/...,-timeout=30m)
+	$(call go_test,integration,./test/integration/... ./test/s3test/... ./cmd/server/,-timeout=30m)
 
 ## gate-contract: Responses against openapi.yaml, events against JSON schemas
 .PHONY: gate-contract
@@ -559,15 +575,22 @@ gate-contract:
 	$(call go_test,contract,./test/contract/...,)
 
 ## gate-architecture: Layer rules, bare-goroutine ban, use case parity, audit registry
+# ARCH_RUN=<Test>|<Test> runs only those tests, ARCH_RUN=actionlint only actionlint - for
+# gate-selftest, and only from the command line; unset runs everything.
+ARCH_ONLY := $(if $(filter command line,$(origin ARCH_RUN)),$(ARCH_RUN))
 .PHONY: gate-architecture
 gate-architecture:
-	$(call go_test,,./test/architecture/...,)
+ifneq ($(ARCH_ONLY),actionlint)
+	$(call go_test,,./test/architecture/...,$(if $(ARCH_ONLY),-run '^($(ARCH_ONLY))$$',))
+endif
+ifeq ($(filter-out actionlint,$(ARCH_ONLY)),)
 	@# The workflows, checked as source rather than as text. A `${{ }}` expression is only parsed
 	@# when GitHub runs it, and an invalid one fails the whole run before a single job starts -
 	@# with no job in the list to point at, which is a needle-in-a-haystack way to learn that a
 	@# string literal used double quotes. actionlint reads them here instead.
 	$(call require_tool,actionlint)
 	$(TOOLS_DIR)/actionlint
+endif
 
 ## gate-security: SG-1..SG-12
 .PHONY: gate-security
@@ -1158,14 +1181,16 @@ gate-load:
 # and holds each read path that grows with a workspace for the largest, a middle and the smallest
 # credentialled tenant, writing capacity-<ITEMS>.json into HUBTASK_LOAD_EVIDENCE_DIR, then fills the
 # largest tenant's hub to the CI ceiling and holds the CMDB views that read it whole
-# (cmdb-ceiling.json). The 10^7 run
+# (cmdb-ceiling.json), and runs the levels' measurements in containers of their own (levels-<ITEMS>.json,
+# views-<ITEMS>.json, options-<ITEMS>.json).
+# The 10^7 run
 # is `make capacity ITEMS=10000000 TENANTS=2000` on named hardware (test/load/README.md).
 ITEMS ?= 1000000
 TENANTS ?= 200
 .PHONY: capacity
 capacity:
 	HUBTASK_LOAD_CAPACITY=1 HUBTASK_LOAD_ITEMS=$(ITEMS) HUBTASK_LOAD_TENANTS=$(TENANTS) \
-		$(GO) test -tags=load -run '^(TestCapacityAtScale|TestCmdbViewsAtTheHubCeiling)$$' -timeout=6h -v ./test/load/
+		$(GO) test -tags=load -run '^(TestCapacityAtScale|TestCmdbViewsAtTheHubCeiling|TestLevelsAtScale|TestViewsAtScale|TestOptionsAtScale)$$' -timeout=6h -v ./test/load/
 
 ## release-tag: Create and push a signed release tag
 .PHONY: release-tag

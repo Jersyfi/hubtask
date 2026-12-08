@@ -60,7 +60,7 @@ func hubPolicyDesk(f fixture, policies *memPolicies, auth *gate) Desk {
 	return Desk{
 		Calendars: f.clocks.Calendars, Policies: policies, Containers: placedIn{}, Authorizer: auth,
 		Visibility: readsDeskHub{}, Audit: discard{}, UnitOfWork: inline{}, Clock: at(monday), IDs: f.ids,
-		Text: text.Composing{},
+		Text: text.Composing{}, Options: f.promises,
 	}
 }
 
@@ -146,5 +146,45 @@ func TestAHubCopiesASharedSlaPolicyHere(t *testing.T) {
 	}
 	if _, err := copyHere.Execute(ctx, reader(), CopySLAPolicyHereCommand{SourceKey: "hidden", HubID: deskHub, Key: "taken"}); detailOf(err) != "sla_policies.not_found" {
 		t.Errorf("another hub's policy was copied: %v", err)
+	}
+}
+
+// Judged at the workspace (§3.2 step 7), the list still leaves out the own policies of a hub that
+// leaves Promises out, asked at that hub; without the port it lists the workspace's alone.
+func TestTheListLeavesOutTheOwnPoliciesOfAHubWithoutPromises(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	shared0, _ := f.clocks.Policies.List(ctx)
+	policies := &memPolicies{rows: append([]domain.SLAPolicy{}, shared0...)}
+	desk := hubPolicyDesk(f, policies, &gate{allow: true})
+	if _, err := (DefineSlaPolicy{Desk: desk}).Execute(ctx, reader(), hubDefine("desk_incidents", deskHub)); err != nil {
+		t.Fatal(err)
+	}
+	keys := func() map[string]bool {
+		t.Helper()
+		listed, err := (ListSlaPolicies{Desk: desk}).Execute(ctx, reader())
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]bool{}
+		for _, p := range listed {
+			out[p.Key] = true
+		}
+		return out
+	}
+	f.promises.off = true
+	if got := keys(); !got["incidents"] || got["desk_incidents"] {
+		t.Errorf("with Promises out of use at the hub listed %v, want the workspace's alone", got)
+	}
+	if len(f.promises.asked) == 0 || f.promises.asked[len(f.promises.asked)-1].Hub != deskHub {
+		t.Errorf("asked at %v, want the policy's hub", f.promises.asked)
+	}
+	f.promises.off = false
+	if got := keys(); !got["desk_incidents"] {
+		t.Errorf("with Promises in use listed %v", got)
+	}
+	desk.Options = nil
+	if got := keys(); !got["incidents"] || got["desk_incidents"] {
+		t.Errorf("without the port listed %v, want the workspace's alone", got)
 	}
 }

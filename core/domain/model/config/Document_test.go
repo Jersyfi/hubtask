@@ -156,3 +156,43 @@ func TestASandboxPromotesOnlyWhatItChanged(t *testing.T) {
 		t.Error("a block added in force since the copy was undone")
 	}
 }
+
+// A template's module block in MERGE sets the options it names and keeps those the place set
+// itself (configuration.md, a module's block); a nil option leaves it to the level above, and
+// REPLACE states the options whole.
+func TestAModuleBlockMergesItsOptionsByKey(t *testing.T) {
+	place := Document{ModulesSection: Section{"planning": Block{
+		"switch": "ON", OptionsAttribute: map[string]any{"releases": "ON", "baselines": "ON", "sprints": "OFF"},
+	}}}
+	cases := map[string]struct {
+		options map[string]any
+		mode    Mode
+		want    map[string]any
+	}{
+		"merge keeps the options it does not name": {
+			options: map[string]any{"sprints": "ON", "estimates": "ON"}, mode: ModeMerge,
+			want: map[string]any{"releases": "ON", "baselines": "ON", "sprints": "ON", "estimates": "ON"},
+		},
+		"merge leaves a nil option to the level above": {
+			options: map[string]any{"baselines": nil}, mode: ModeMerge,
+			want: map[string]any{"releases": "ON", "sprints": "OFF"},
+		},
+		"replace states the options whole": {
+			options: map[string]any{"sprints": "ON"}, mode: ModeReplace,
+			want: map[string]any{"sprints": "ON"},
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			desired := Document{ModulesSection: Section{"planning": Block{OptionsAttribute: tc.options}}}
+			got := Resolve(place, desired, tc.mode)[ModulesSection]["planning"][OptionsAttribute]
+			if Canonical(got) != Canonical(tc.want) {
+				t.Errorf("options %s, want %s", Canonical(got), Canonical(tc.want))
+			}
+		})
+	}
+	if Canonical(place[ModulesSection]["planning"][OptionsAttribute]) !=
+		Canonical(map[string]any{"releases": "ON", "baselines": "ON", "sprints": "OFF"}) {
+		t.Error("Resolve changed the document in force")
+	}
+}

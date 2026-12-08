@@ -84,8 +84,8 @@
       <div class="colophon-brand">
         <Logo size="xl" />
         <p>
-          Task management in five levels. Self-hostable, API first, agent ready — and built so the
-          promises about your data can be checked rather than believed.
+          The work suite that starts as a list and a note. Self-hostable, API first, agent ready —
+          and built so the promises about your data can be checked rather than believed.
         </p>
       </div>
 

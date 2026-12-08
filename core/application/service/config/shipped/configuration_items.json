@@ -1,11 +1,8 @@
 {
   "key": "configuration_items",
-  "version": 1,
+  "version": 2,
   "document": {
     "modules": {
-      "workflows": {
-        "switch": "ON"
-      },
       "assets": {
         "switch": "ON"
       }
@@ -52,9 +49,6 @@
   },
   "hub": {
     "modules": {
-      "workflows": {
-        "switch": "ON"
-      },
       "assets": {
         "switch": "ON"
       }

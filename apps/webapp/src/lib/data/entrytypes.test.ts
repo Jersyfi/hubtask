@@ -10,6 +10,8 @@ import assert from 'node:assert/strict';
 
 import type { Capabilities, EntryType } from '@hubtask/sync-engine';
 
+import { readFileSync, readdirSync } from 'node:fs';
+
 import { ICON_NAMES } from '@hubtask/design-system/icons';
 
 import {
@@ -81,6 +83,41 @@ test('a key is proposed from the name', () => {
 
 test('every icon offered for a type is in the design system set', () => {
   for (const icon of TYPE_ICONS) assert.ok((ICON_NAMES as readonly string[]).includes(icon), icon);
+});
+
+// A level whose icon no list offers is drawn as its shape's mark, unlike everywhere it is named.
+test('every icon a shipped template names for a type or a level is offered and drawable', () => {
+  const shipped = new URL('../../../../../core/application/service/config/shipped/', import.meta.url);
+  const files = readdirSync(shipped).filter((name) => name.endsWith('.json'));
+  assert.ok(files.length > 10, 'the shipped templates are read');
+  for (const file of files) {
+    const document = (JSON.parse(readFileSync(new URL(file, shipped), 'utf8')) as { document?: Record<string, Record<string, { icon?: string }> | undefined> }).document ?? {};
+    for (const section of ['types', 'levels']) {
+      for (const [key, row] of Object.entries(document[section] ?? {})) {
+        if (row.icon === undefined) continue;
+        assert.ok((TYPE_ICONS as readonly string[]).includes(row.icon), `${file} ${section}.${key}: ${row.icon} is not offered`);
+      }
+    }
+  }
+});
+
+// A type a template names as its level wears the level's symbol, or an entry of it shows two
+// symbols for one thing.
+test('a shipped type named as the level its rung offers it on wears that level\'s icon', () => {
+  const shipped = new URL('../../../../../core/application/service/config/shipped/', import.meta.url);
+  type Row = { name?: string; icon?: string };
+  type Template = { document?: { types?: Record<string, Row>; levels?: Record<string, Row> }; hub?: { structure?: { ladder?: { value?: { key: string; entry_types?: string[] }[] } } } };
+  for (const file of readdirSync(shipped).filter((name) => name.endsWith('.json'))) {
+    const template = JSON.parse(readFileSync(new URL(file, shipped), 'utf8')) as Template;
+    for (const rung of template.hub?.structure?.ladder?.value ?? []) {
+      const level = template.document?.levels?.[rung.key];
+      if (!level) continue;
+      for (const key of rung.entry_types ?? []) {
+        const type = template.document?.types?.[key];
+        if (type?.name === level.name) assert.equal(type?.icon, level.icon, `${file}: the type ${key} and the level ${rung.key}`);
+      }
+    }
+  }
 });
 
 test('a list groups and a filter offers the types by level, each level own first, archived last', () => {

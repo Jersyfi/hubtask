@@ -4,6 +4,7 @@
 package identity
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -387,5 +388,53 @@ func TestTodaysSectionsAreWrittenLeftAndCleared(t *testing.T) {
 	}
 	if _, err := invoke(usecase.Input{"today_sections_hidden": []any{"POINTS"}}); err == nil {
 		t.Errorf("an unknown section was accepted")
+	}
+}
+
+type floorAt struct{ reached bool }
+
+func (f floorAt) Reached(context.Context, int64) (bool, error) { return f.reached, nil }
+
+// A pod of the release before refuses every preference write while a stored list names a product
+// it does not know, and re-validates the lists whole: until the levels' release gate opens, INSIGHT
+// is not stored in them, so a person keeps saving preferences through a rolling update and after a
+// supported rollback (versioning-release.md §4).
+func TestInsightWaitsInThePreferenceListsForTheReleaseGate(t *testing.T) {
+	lists := usecase.Input{
+		"products_seen": []any{"GOALS", "INSIGHT"}, "nav_products": []any{"INSIGHT", "TIME"},
+		"nav_products_hidden": []any{"INSIGHT"},
+	}
+	for _, tc := range []struct {
+		name    string
+		reached bool
+		seen    string
+		nav     string
+		hidden  string
+	}{
+		{"the gate closed", false, "GOALS", "TIME", ""},
+		{"the gate open", true, "GOALS,INSIGHT", "INSIGHT,TIME", "INSIGHT"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			handler := preferencesHandler(newAccounts(settled(t)), &authorizer{}, &auditSink{})
+			handler.Floor, handler.GateMigration = floorAt{reached: tc.reached}, 451
+			registry, err := usecase.NewRegistry(nil, handler.Descriptor())
+			if err != nil {
+				t.Fatal(err)
+			}
+			in := usecase.Input{"account_id": adminID.String()}
+			for k, v := range lists {
+				in[k] = v
+			}
+			out, err := registry.Invoke(t.Context(), UpdateAccountPreferencesName, admin(), in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for field, want := range map[string]string{"products_seen": tc.seen, "nav_products": tc.nav, "nav_products_hidden": tc.hidden} {
+				got, _ := out[field].([]string)
+				if strings.Join(got, ",") != want {
+					t.Errorf("%s = %v, want %q", field, out[field], want)
+				}
+			}
+		})
 	}
 }

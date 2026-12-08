@@ -6,10 +6,13 @@
   import IconButton from './IconButton.svelte';
   import Inline from './Inline.svelte';
   import LabelChip from './LabelChip.svelte';
+  import ParentChip from './ParentChip.svelte';
+  import StateLozenge from './StateLozenge.svelte';
+  import StateMark from './StateMark.svelte';
   import ViewSwitcher, { type View } from './ViewSwitcher.svelte';
   import WorkItemCard from './WorkItemCard.svelte';
 
-  const { mode = 'board' }: { mode?: 'board' | 'overLimit' | 'covers' | 'long' | 'phone' | 'beside' | 'zones' } = $props();
+  const { mode = 'board' }: { mode?: 'board' | 'overLimit' | 'covers' | 'long' | 'phone' | 'beside' | 'zones' | 'withParent' | 'withChildren' | 'both' | 'neither' | 'lanes' | 'states' | 'givenColumns' | 'withMark' } = $props();
 
   // The card open beside the board: a plain press on a title opens it here rather than following
   // the link; a press with a modifier still opens the link in a new tab.
@@ -27,7 +30,35 @@
     due?: string;
     counts?: string;
     people?: string[];
+    /** The entry's level as a tile, its parent as a chip ('none' for *No parent*), its children. */
+    level?: 'story' | 'bug';
+    parent?: string | 'none';
+    children?: [number, number];
   }
+
+  // Scene #s5: Stories on a board, each with its parent epic and its sub-tasks done of all.
+  const LEVEL_LOOK = { story: { icon: 'file-text', token: 'green' }, bug: { icon: 'circle-alert', token: 'red' } } as const;
+  const scrum: Card[] = [
+    { id: 's1', level: 'story', title: 'Split payment between two cards', parent: 'Checkout redesign', children: [0, 2] },
+    { id: 's2', level: 'story', title: 'Pay with a saved card', parent: 'Checkout redesign', children: [2, 3], people: ['MK'] },
+    { id: 's3', level: 'bug', title: 'Total is wrong after a coupon is removed', parent: 'Checkout redesign', children: [1, 1], people: ['TB'] },
+    { id: 's4', level: 'bug', title: 'Keyboard covers the pay button', parent: 'Checkout redesign' },
+    { id: 's5', level: 'story', title: 'Update the store screenshots', parent: 'none', children: [1, 2], people: ['TB'] },
+  ];
+  const levelColumn = (cards: Card[]): Column[] => [{ id: 'progress', name: 'In progress', cards }];
+  const withParent = levelColumn(scrum.map(({ children: _children, ...card }) => card));
+  const withChildren = levelColumn(scrum.map(({ parent: _parent, ...card }) => card));
+  const neither = levelColumn(scrum.map(({ parent: _parent, children: _children, ...card }) => card));
+
+  // Scene #s10c: a plain list's board grouped by open and done, each card with its round mark.
+  const plain: Column[] = [
+    { id: 'open', name: 'Open', cards: [
+      { id: 'p1', title: 'Call the plumber about the kitchen tap', due: 'Tomorrow', people: ['SA'] },
+      { id: 'p2', title: 'Plan Lena’s birthday', due: 'Sat 5 Dec', people: ['LS'] },
+      { id: 'p3', title: 'Renew the parking permit', due: 'Fri 27 Nov' },
+    ] },
+    { id: 'done', name: 'Done', cards: [{ id: 'p4', title: 'Buy oat milk', isDone: true }] },
+  ];
 
   // The card's zones, sparse and full side by side: a title alone, a date and a person, everything.
   const zones: Column[] = [
@@ -124,7 +155,8 @@
   ];
 
   const all = $derived(
-    mode === 'overLimit' ? overLimit : mode === 'covers' ? covers : mode === 'long' ? long : mode === 'zones' ? zones : columns,
+    mode === 'overLimit' ? overLimit : mode === 'covers' ? covers : mode === 'long' ? long : mode === 'zones' ? zones :
+    mode === 'withParent' ? withParent : mode === 'withChildren' ? withChildren : mode === 'both' ? levelColumn(scrum) : mode === 'neither' ? neither : mode === 'withMark' ? plain : columns,
   );
 
   // On a phone the board is one column at a time (ADR-0061 decision 4): the strip above says which
@@ -132,7 +164,44 @@
   let shownId = $state('todo');
   const strip = $derived<View[]>(all.map((column) => ({ id: column.id, label: `${column.name} · ${column.cards.length}` })));
   const shown = $derived(mode === 'phone' ? all.filter((column) => column.id === shownId) : all);
+
+  // Scene #s5: the columns' heads once above the lanes, each lane only cells, every column an
+  // equal share of the width.
+  const lanes = [
+    { name: 'Checkout redesign', cards: { todo: ['Split payment between two cards'], doing: ['Pay with a saved card'], done: ['Address autocomplete', 'Guest checkout'] } },
+    { name: 'Without Epic', cards: { todo: ['App icon is blurry on tablets'], doing: [], done: [] } },
+  ] as const;
 </script>
+
+{#if mode === 'states'}
+  <!-- Scene #s6e: a board of a level that has no columns of its own, grouped by status. -->
+  <div class="lanes">
+    {#each [{ name: 'To do', tone: 'neutral', cards: ['Onboarding in three screens'] }, { name: 'In progress', tone: 'info', cards: ['Checkout redesign', 'Offline mode'] }, { name: 'Done', tone: 'success', cards: ['Dark appearance'] }] as const as state (state.name)}
+      <BucketColumn part="column" name={state.name} count={state.cards.length}>
+        {#snippet title()}<StateLozenge label={state.name} tone={state.tone} />{/snippet}
+        {#each state.cards as cardTitle (cardTitle)}<WorkItemCard title={cardTitle} href="#card" />{/each}
+      </BucketColumn>
+    {/each}
+  </div>
+{:else if mode === 'lanes'}
+  <div class="lanes">
+    {#each columns as column (column.id)}
+      <BucketColumn part="head" name={column.name} count={lanes.reduce((sum, lane) => sum + lane.cards[column.id as 'todo' | 'doing' | 'done'].length, 0)}>
+        {#snippet actions()}<IconButton icon="ellipsis" label={`Actions for ${column.name}`} size="sm" />{/snippet}
+      </BucketColumn>
+    {/each}
+    {#each lanes as lane (lane.name)}
+      <p class="lane">{lane.name}</p>
+      {#each columns as column (column.id)}
+        <BucketColumn part="cell" name={`${column.name}, ${lane.name}`}>
+          {#each lane.cards[column.id as 'todo' | 'doing' | 'done'] as title (title)}
+            <WorkItemCard {title} href="#card" />
+          {/each}
+        </BucketColumn>
+      {/each}
+    {/each}
+  </div>
+{:else}
 
 {#if mode === 'phone'}
   <div class="strip">
@@ -150,13 +219,31 @@
       overLimitLabel="More entries than this column is meant to hold."
       isDoneBucket={column.isDoneBucket ?? false}
       doneBucketLabel="Entries moved here are marked as done."
+      doneTag={mode === 'givenColumns' ? 'means done' : undefined}
     >
       {#snippet actions()}
         <IconButton icon="ellipsis" label={`Actions for ${column.name}`} size="sm" />
       {/snippet}
 
       {#each column.cards as card (card.id)}
+        {#snippet parentChip()}
+          {#if card.parent === 'none'}
+            <ParentChip title="No parent" variant="none" />
+          {:else}
+            <ParentChip title={card.parent ?? ''} icon="zap" colorToken="violet" href="#epic" />
+          {/if}
+        {/snippet}
+        {#snippet mark()}
+          <StateMark label={`Mark ${card.title} as ${card.isDone ? 'not done' : 'done'}`} checked={card.isDone ?? false} />
+        {/snippet}
         <WorkItemCard
+          state={mode === 'withMark' ? mark : undefined}
+          levelIcon={card.level ? LEVEL_LOOK[card.level].icon : undefined}
+          levelColorToken={card.level ? LEVEL_LOOK[card.level].token : undefined}
+          parent={card.parent ? parentChip : undefined}
+          done={card.children?.[0]}
+          total={card.children?.[1]}
+          progressLabel={card.children ? `${card.children[0]} of ${card.children[1]}` : undefined}
           title={card.title}
           href={`/items/${card.id}`}
           onOpen={mode === 'beside' ? () => (current = card.id) : undefined}
@@ -184,8 +271,12 @@
     </div>
   {/each}
 </div>
+{/if}
 
 <style>
+  .lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-100); }
+  .lane { grid-column: 1 / -1; margin: var(--sp-100) 0 0; font-weight: var(--fw-semibold); }
+
   .more { color: var(--text-secondary); font-size: var(--fs-050); }
 
   /* The board scrolls sideways, not the page: a wide board that widened the document would take

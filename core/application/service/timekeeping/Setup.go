@@ -51,7 +51,8 @@ func WorkTypeOutput(w domain.WorkType) usecase.Output {
 // Descriptor is the catalogue entry.
 func (h ListWorkTypes) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListWorkTypesName, Summary: "Lists the workspace's kinds of work, archived ones included, in their order.",
+		Name:              ListWorkTypesName,
+		JudgedAtWorkspace: "the workspace's work types.", Summary: "Lists the workspace's kinds of work, archived ones included, in their order.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  itemsRead, ReadOnly: true,
 		Audit: usecase.AuditDeclaration{Action: WorkTypesReadAction},
@@ -116,7 +117,8 @@ func (h DefineWorkType) Execute(ctx context.Context, actor appshared.ActorContex
 // Descriptor is the catalogue entry.
 func (h DefineWorkType) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: DefineWorkTypeName, Permission: service.PermissionStructure,
+		Name:              DefineWorkTypeName,
+		JudgedAtWorkspace: "the workspace's work types.", Permission: service.PermissionStructure,
 		Summary: "Writes one of the workspace's kinds of work - development, meeting, support - by its key, at most " +
 			"100: its name, whether its time starts billable, its place in the order, and whether it is archived " +
 			"(kept on its records, offered no more). Needs STRUCTURE at the workspace.",
@@ -184,7 +186,8 @@ func settingOutput(value any, r setting.Resolution) usecase.Output {
 // Descriptor is the catalogue entry.
 func (h ReadTimePolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReadTimePolicyName,
+		Name:              ReadTimePolicyName,
+		JudgedAtWorkspace: "the workspace's time policy.",
 		Summary: "Answers the workspace's time policy in force: the last locked day, before and on which no record " +
 			"changes, and whether other people's time is seen in FULL or only AGGREGATED into sums of at least three " +
 			"people - each with the level it comes from and the level that locked it.",
@@ -261,7 +264,8 @@ func dayText(d *domain.Day) string {
 // Descriptor is the catalogue entry.
 func (h SetTimePolicy) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: SetTimePolicyName, Permission: service.PermissionApproveTime,
+		Name:              SetTimePolicyName,
+		JudgedAtWorkspace: "the workspace's time policy.", Permission: service.PermissionApproveTime,
 		Summary: "Sets the workspace's time policy: the last locked day (none unlocks every day), before and on " +
 			"which nobody writes, changes or removes a record, and FULL or AGGREGATED visibility of other people's " +
 			"time. Needs APPROVE_TIME or MANAGE_MEMBERS at the workspace. A part the installation or the plan locked " +

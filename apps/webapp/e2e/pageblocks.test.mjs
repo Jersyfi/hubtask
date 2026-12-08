@@ -13,6 +13,7 @@ import { join, dirname } from 'node:path';
 import { chromium } from 'playwright';
 
 import { ACCOUNT, HUB, signedIn, stub } from './fixture.mjs';
+import { pressArea } from './press.mjs';
 import { serve } from './serve.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -67,6 +68,45 @@ test('a formula, a diagram and coloured code are drawn under the policy', async 
     // Mermaid measures its labels in the page and sets style attributes there; the policy refuses
     // them, which is what keeps the page unstyled by it. Nothing else may be refused - no script.
     assert.deepEqual(refused.filter((text) => !/^Applying inline style violates/u.test(text)), []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+// A thumb's target (user-experience.md §7), in a page as in a description: on a phone each box of a
+// page's task list takes a press of layout.target (44 px) each way, and the list stays inside the
+// phone's width - the page's own text is no narrower for the room the press takes.
+test('390 px: a page\'s task list gives each box a 44 px press and stays inside the phone', async () => {
+  const browser = await chromium.launch();
+  try {
+    const { page, failures, context } = await signedIn(browser, 390, 844);
+    await context.unroute('**/api/v1/**');
+    await context.route('**/api/v1/**', async (route) => {
+      const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
+      if (path === `/hubs/${HUB.id}/pages`) return route.fulfill({ json: { ...empty, data: [PAGE] } });
+      if (path === `/hubs/${HUB.id}/page-labels` || path === `/hubs/${HUB.id}/trashed-pages`) return route.fulfill({ json: empty });
+      if (path === `/hubs/${HUB.id}/page-drafts`) return route.fulfill({ json: { hub_id: HUB.id, drafts: false } });
+      if (path === `/pages/${PAGE_ID}`) {
+        return route.fulfill({ json: { ...PAGE, body: '- [ ] Book the venue for the whole team, with room for the guests\n- [x] Measure the wall\n', ancestors: [], writable: false, shared: false, drafts: false, unpublished: false, draft: null } });
+      }
+      if (/^\/pages\/[^/]+\/(comments|versions|backlinks)$/.test(path)) return route.fulfill({ json: empty });
+      if (/^\/pages\/[^/]+\/language-variants$/.test(path)) return route.fulfill({ json: { page_id: PAGE_ID, source_page_id: null, language: null, variants: [] } });
+      if (/^\/pages\/[^/]+\/labels$/.test(path)) return route.fulfill({ json: { page_id: PAGE_ID, labels: [] } });
+      return stub(route);
+    });
+    await page.goto(`${served.origin}/pages/${PAGE_ID}`);
+    const boxes = page.locator('.page-body ul[data-type="taskList"] li > label');
+    await boxes.first().waitFor({ timeout: 20_000 });
+    assert.equal(await boxes.count(), 2);
+    for (const box of await boxes.all()) {
+      const area = await pressArea(box);
+      assert.ok(area.width >= 44 && area.height >= 44, `a page's task box takes ${JSON.stringify(area)}`);
+    }
+    const [list, width] = await page.locator('.page-body ul[data-type="taskList"]').evaluate((ul) => [ul.getBoundingClientRect().right, document.documentElement.clientWidth]);
+    assert.ok(list <= width, `the task list reaches ${list} px on a ${width} px phone`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'the page scrolls sideways');
+    assert.deepEqual(failures, []);
     await context.close();
   } finally {
     await browser.close();

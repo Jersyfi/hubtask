@@ -66,6 +66,6 @@ export function reachLines(reach: readonly ConfigReach[] | null | undefined): Re
  */
 export function reachPlace(path: string): { section: string; key?: string; module?: string } {
   const [section = '', key] = path.split(/[./]/).filter(Boolean);
-  if (section === 'modules' && key) return { section: sectionWord(section), module: `app.modules.name_${key.toLowerCase()}` };
+  if (section === 'modules' && key) return { section: sectionWord(section), module: `app.products.${key.toLowerCase()}.name` };
   return key ? { section: sectionWord(section), key } : { section: sectionWord(section) };
 }

@@ -342,7 +342,8 @@ type ListCiGroupMembers struct{ Inventory Inventory }
 // Descriptor is the catalogue entry.
 func (h ListCiGroupMembers) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListCiGroupMembersName, Permission: service.PermissionRead,
+		Name:              ListCiGroupMembersName,
+		JudgedAtWorkspace: "names a group, which the gate does not locate: judged at the workspace.", Permission: service.PermissionRead,
 		Summary:     "Answers the objects a group's filter holds now, in the hub's inventory, merged ones never.",
 		SideEffects: "None. Reads only.", TokenScope: cisRead, ReadOnly: true,
 		Input: []usecase.Field{{Name: "group_id", Kind: usecase.KindID, Required: true, Description: "The group."}},

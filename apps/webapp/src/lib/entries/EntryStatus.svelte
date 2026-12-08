@@ -358,7 +358,7 @@
 
 {#if isPictureOpen && answer?.picture && model}
   {@const picture = answer.picture}
-  <Dialog size="l" isOpen={true} title={workflowName ? t('app.workflows.picture_named', { name: workflowName }) : t('app.workflows.picture_title')} dismissLabel={t('app.workflows.close')} onClose={() => (isPictureOpen = false)}>
+  <Dialog hasCloseControl size="l" isOpen={true} title={workflowName ? t('app.workflows.picture_named', { name: workflowName }) : t('app.workflows.picture_title')} dismissLabel={t('app.workflows.close')} onClose={() => (isPictureOpen = false)}>
     <p class="counts">{t('app.workflows.picture_counts', { statuses: String(picture.statuses.length), steps: String(picture.steps.length) })}</p>
     <WorkflowPicture {picture} current={model.current.id} allowed={allowedNow} blocked={blockedNow} />
     {#snippet actions()}

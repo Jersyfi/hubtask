@@ -143,7 +143,7 @@ func (h TrashWorkItem) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
 		Permission: service.PermissionWriteItems,
 		Name:       TrashWorkItemName,
-		Summary: "Moves a task, work package or activity and everything under it into the trash. A " +
+		Summary: "Moves an entry on any level and everything under it into the trash. A " +
 			"soft delete: the entries stay for the tenant's retention period and can be restored as " +
 			"one act until the retention job removes them for good. An entry already in the trash " +
 			"from an earlier deletion keeps that deletion rather than joining this one. Idempotent.",

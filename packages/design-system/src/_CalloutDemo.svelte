@@ -24,4 +24,7 @@
   <Callout tone="success">
     <p>A read. Repeat it as often as you like; nothing is written.</p>
   </Callout>
+  <Callout tone="neutral" icon="layers">
+    <p>Started from: <b>Kanban team</b> · 2 changes since</p>
+  </Callout>
 </Stack>

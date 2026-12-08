@@ -13,6 +13,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/agent"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -68,7 +69,7 @@ func (g Gate) Wrap(observe usecase.Middleware) usecase.Middleware {
 			if slices.Contains(whileNotLive, name) && a.Status != domain.StatusRetired {
 				return next.Invoke(context.WithValue(ctx, admittedKey{}, true), g.narrowed(actor, a), in)
 			}
-			decision, request, refusal, err := g.judge(ctx, actor, a, name, class, in)
+			decision, request, refusal, err := g.judge(ctx, actor, a, descriptor, class, in)
 			if err != nil {
 				return nil, err
 			}
@@ -166,9 +167,9 @@ func (g Gate) narrowed(actor appshared.ActorContext, a domain.Agent) appshared.A
 // judge decides an act and writes it to the ledger - and a held act's request - in one
 // transaction under the agent's row lock, so a burst of acts counts each one.
 func (g Gate) judge(
-	ctx context.Context, actor appshared.ActorContext, a domain.Agent, name string, class domain.Class, in usecase.Input,
+	ctx context.Context, actor appshared.ActorContext, a domain.Agent, descriptor usecase.Descriptor, class domain.Class, in usecase.Input,
 ) (domain.Decision, shared.ID, error, error) {
-	d := g.Desk
+	d, name := g.Desk, descriptor.Name
 	var decision domain.Decision
 	var refusal error
 	var request shared.ID
@@ -183,6 +184,11 @@ func (g Gate) judge(
 		situation, err := d.situation(ctx, a)
 		if err != nil {
 			return err
+		}
+		if class != domain.ClassRead {
+			if situation.EveryActApproved, err = d.everyActApproved(ctx, actor, descriptor, in); err != nil {
+				return err
+			}
 		}
 		now := d.Clock.Now()
 		decision, refusal = a.Admit(class, situation)
@@ -211,6 +217,16 @@ func (g Gate) judge(
 		return d.Store.RecordAction(ctx, action)
 	})
 	return decision, request, refusal, err
+}
+
+// everyActApproved answers whether Every act approved is in use where the act is (application
+// §3.6): a place nobody can find, or nothing to ask, holds the act for a person.
+func (d Desk) everyActApproved(ctx context.Context, actor appshared.ActorContext, descriptor usecase.Descriptor, in usecase.Input) (bool, error) {
+	if d.Products == nil {
+		return true, nil
+	}
+	inUse, located, err := d.Products.OptionAtPlace(ctx, actor, descriptor, in, module.ApproveEveryAct)
+	return inUse || !located, err
 }
 
 // heldInput is what a held act keeps: its input without a proof of a fresh sign-in, which is the

@@ -282,6 +282,48 @@ func (q *Queries) ListCustomFieldKindsByKey(ctx context.Context, arg ListCustomF
 	return items, nil
 }
 
+const listCustomFieldOptionsByKey = `-- name: ListCustomFieldOptionsByKey :many
+SELECT d.options
+FROM custom_field_definition d
+WHERE d.deleted_at IS NULL
+  AND d.key = $1::text
+  AND d.kind = 'MULTI_SELECT'
+  AND ($2::uuid IS NULL
+       OR d.collection_id IS NULL
+       OR d.collection_id = $2::uuid
+       OR d.collection_id = (SELECT hub.parent_id FROM container hub WHERE hub.id = $2::uuid)
+       OR d.collection_id IN (SELECT c.id FROM container c WHERE c.parent_id = $2::uuid))
+ORDER BY d.collection_id NULLS FIRST, d.id
+`
+
+type ListCustomFieldOptionsByKeyParams struct {
+	Key   string
+	Scope pgtype.UUID
+}
+
+// The option lists of the live MULTI_SELECT definitions under one key, in force where a query's
+// scope reaches (as ListCustomFieldKindsByKey): the groups of a grouping by the key. The widest
+// definition first, then by container and id, so the groups keep one order.
+func (q *Queries) ListCustomFieldOptionsByKey(ctx context.Context, arg ListCustomFieldOptionsByKeyParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, listCustomFieldOptionsByKey, arg.Key, arg.Scope)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]byte{}
+	for rows.Next() {
+		var options []byte
+		if err := rows.Scan(&options); err != nil {
+			return nil, err
+		}
+		items = append(items, options)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCustomFieldsInScope = `-- name: ListCustomFieldsInScope :many
 SELECT f.id, f.tenant_id, f.collection_id, f.key, f.kind, f.options, f.currency, f.formula, f.is_required, f.applies_to,
        f.created_at, f.updated_at, f.deleted_at, f.version, f.restricted, f.read_restricted, f.copied_from, f.name,

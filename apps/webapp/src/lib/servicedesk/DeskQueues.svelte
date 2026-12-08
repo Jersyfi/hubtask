@@ -10,7 +10,7 @@
   // merge two orders by a moment it is not sent. The SLA is one read per row shown (at most
   // `QUEUE_SHOWN` a hub): the query answers no goal.
   import { untrack } from 'svelte';
-  import { Avatar, Button, DataTable, DensitySwitch, EmptyState, FilterBar, Icon, PriorityMark, Radio, Skeleton, Stack, StateLozenge, type DataColumn, type Filter, type ListDensity } from '@hubtask/design-system/components';
+  import { Avatar, Button, DataTable, DensitySwitch, EmptyState, FilterBar, Icon, PriorityMark, SegmentedControl, Skeleton, Stack, StateLozenge, type DataColumn, type Filter, type ListDensity } from '@hubtask/design-system/components';
   import FailureNote from '../frame/FailureNote.svelte';
   import type { ItemQueryResult, SlaPolicyList, WorkItem } from '@hubtask/sync-engine';
 
@@ -187,8 +187,8 @@
       sheetDismissLabel={t('app.page.sheet_close')} sheetGrabLabel={t('app.page.sheet_grab')} showLabel={t('app.page.show_results', { count: String(rows.length) })}
       countLabel={isReading ? undefined : t('app.page.found', { shown: String(rows.length), count: String(all.length) })}>
       {#snippet picker()}
-        <div data-desk-queues><Radio label={t('app.desk_queues.label')} bind:value={() => selected, (next) => (chosen = next as DeskQueue)}
-          options={tabs.map((each) => ({ value: each.id, label: each.label }))} /></div>
+        <div data-desk-queues><SegmentedControl label={t('app.desk_queues.label')} size="sm" bind:selected={() => selected, (next) => (chosen = next as DeskQueue)}
+          segments={tabs.map((each) => ({ id: each.id, label: each.label }))} /></div>
       {/snippet}
     </FilterBar>
   {/if}

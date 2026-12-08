@@ -5,9 +5,9 @@ context: goal
 actors: [PE-planner, PE-owner, PE-admin, PE-integrator, PE-agent]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-11, P-18]
-state: verified
+state: partial
 tasks: []
-checked_by: [core/domain/model/goal/Goal_test.go, core/application/service/goal/Goal_test.go, test/integration/goal_repository_test.go, apps/webapp/src/lib/data/goals.test.ts, core/application/service/goal/Roadmap_test.go, core/application/service/goal/RoadmapLink_test.go, core/domain/model/integration/RoadmapLinkToken_test.go, presentation/rest/PublicRoadmapController_test.go, test/integration/portfolio_public_link_test.go, apps/webapp/src/lib/data/roadmap.test.ts, apps/webapp/e2e/roadmap.test.mjs, apps/webapp/src/lib/data/replica.test.ts, test/architecture/doorsalike_test.go, apps/webapp/e2e/goalswalk.test.mjs]
+checked_by: [core/domain/model/goal/Goal_test.go, core/application/service/goal/Goal_test.go, test/integration/goal_repository_test.go, apps/webapp/src/lib/data/goals.test.ts, core/application/service/goal/Roadmap_test.go, core/application/service/goal/RoadmapLink_test.go, core/domain/model/integration/RoadmapLinkToken_test.go, presentation/rest/PublicRoadmapController_test.go, test/integration/portfolio_public_link_test.go, apps/webapp/src/lib/data/roadmap.test.ts, apps/webapp/e2e/roadmap.test.mjs, apps/webapp/src/lib/data/replica.test.ts, test/architecture/doorsalike_test.go, apps/webapp/e2e/goalswalk.test.mjs, core/domain/model/module/OptionRules_test.go]
 ---
 
 # Keep a portfolio of projects and its health in one place
@@ -49,7 +49,9 @@ Ana's update "late, at risk" makes the programme at risk.
     reader may read in its hub's lane with the dates the portfolio plans it for and its health; a
     project or a lane the reader may not read is not shown, and a hub the reader may not read names
     no lane.
-11. Each project carries a bar per top-level entry with the start and finish its own plan schedules
+11. Each project carries a bar per entry of the level the roadmap is drawn at - chosen in the
+    roadmap's view settings by a person who may edit that view; until one is chosen, a bar per
+    entry without a parent, as before - with the start and finish its own plan schedules
     for the reader, marked milestone, done and critical, so the roadmap shows no entry or date the
     project's *Plan* screen would not.
 12. The roadmap is read only: it needs `READ` at the workspace, moves no bar, and a press on a lane,
@@ -58,12 +60,12 @@ Ana's update "late, at risk" makes the programme at risk.
     the copy.
 14. The web app draws the roadmap as a timeline and beside it as a table of the same rows, the
     keyboard and screen-reader path.
-15. Where the workspace allows public roadmaps (`goals.public_roadmaps`, off by default, lockable
-    by the installation and the plan), somebody who manages the workspace's members makes a
+15. Where Goals' option *Public roadmaps* is in use (the setting `goals.public_roadmaps`, off by
+    default, lockable by the installation and the plan), somebody who manages the workspace's members makes a
     portfolio's public link; whoever holds it reads the roadmap read-only without an account
     (`GET /public/roadmaps/{token}`), as the link's maker reads it at that moment. Only the
     token's hash is kept; making, replacing and taking the link away are audited, and a replaced
-    or removed link, the switch or the goals module off, a deleted portfolio and a maker who may no
+    or removed link, the option or the Goals product off, a deleted portfolio and a maker who may no
     longer read the workspace all answer the same not found. By the owner's decision (accepted.md,
     "The owner's fourth answers", item 9).
 
@@ -71,3 +73,7 @@ Ana's update "late, at risk" makes the programme at risk.
 
 * No workload view; a bar is moved on its project's *Plan* screen, not on the roadmap.
 * No scheduled status reports and no intake of proposals into projects.
+
+## Today
+
+* Check 11: not met — the roadmap's view settings in the web app offer no level to draw the bars at; the roadmap draws the entries without a parent.

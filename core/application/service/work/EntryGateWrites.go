@@ -31,19 +31,20 @@ func (o entryOffer) requireLevel(itemType domain.ItemType, path string) error {
 	return o.offered.RequireLevel(itemType, o.ancestors, path)
 }
 
-// entryTypesOn is the type keys the collection offers on a level, nil where it offers every one.
-func (o entryOffer) entryTypesOn(level domain.ItemType) []string {
+// entryTypesOn is the type keys the collection offers an entry of shape on level, nil where it
+// offers every one; an empty level is the shape's system level.
+func (o entryOffer) entryTypesOn(shape domain.ItemType, level string) []string {
 	if !o.wired {
 		return nil
 	}
-	return o.offered.EntryTypesOn(level)
+	return o.offered.EntryTypesOn(shape, level)
 }
 
 // requireEntryType refuses an entry whose type the collection does not offer on its level: a move
 // into it is refused rather than keeping a type nothing there may create, or silently changing it
 // (UC-FLW-01 check 3). The entry's type is changed first, with its drops confirmed.
 func (o entryOffer) requireEntryType(item domain.WorkItem) error {
-	offered := o.entryTypesOn(item.Type)
+	offered := o.entryTypesOn(item.Type, item.EffectiveLevel())
 	key := entryTypeKeyOf(item)
 	if offered == nil || slices.Contains(offered, key) {
 		return nil
@@ -53,12 +54,12 @@ func (o entryOffer) requireEntryType(item domain.WorkItem) error {
 		WithFields(shared.FieldError{Path: "/entry_type", Code: "entry_types.not_offered"})
 }
 
-// narrow is the profile the writer gates its values with.
-func (o entryOffer) narrow(profile domain.CapabilityProfile) domain.CapabilityProfile {
+// narrow is the profile the writer gates the values of an entry on level with (D-4).
+func (o entryOffer) narrow(profile domain.CapabilityProfile, level string) domain.CapabilityProfile {
 	if !o.wired {
 		return profile
 	}
-	return o.offered.Narrow(profile)
+	return o.offered.Narrow(profile, level)
 }
 
 // offeredIn resolves what a collection offers, inside the caller's transaction. The layers are read
@@ -112,7 +113,7 @@ func (g EntryGate) gatedProfile(
 	if err := offer.requireLevel(item.Type, ""); err != nil {
 		return domain.CapabilityProfile{}, err
 	}
-	return narrowByEntryType(ctx, g.EntryTypes, item, offer.narrow(profile))
+	return narrowByEntryType(ctx, g.EntryTypes, item, offer.narrow(profile, item.EffectiveLevel()))
 }
 
 // chains answers the types above each entry, nearest first, in one statement for all of them. Not
@@ -200,5 +201,5 @@ func (g EntryGate) OfferedTaskTypes(ctx context.Context, collection domain.Conta
 	if err != nil {
 		return nil, err
 	}
-	return offered.EntryTypesOn(domain.ItemTask), nil
+	return offered.EntryTypesOn(domain.ItemTask, ""), nil
 }

@@ -10,6 +10,7 @@ import (
 	timerepo "github.com/Jersyfi/hubtask/core/application/repository/timekeeping"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/timekeeping"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -72,6 +73,7 @@ func BillingRateOutput(r domain.BillingRate) usecase.Output {
 func (h ListBillingRates) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ListBillingRatesName, Permission: service.PermissionManageCosts,
+		Option: module.RatesBudgets,
 		Summary: "Lists a hub's or a collection's billing rates - what an hour of billable time there is charged to " +
 			"its client, in a currency's minor unit, from a day to a day or on; a collection's own rate comes before " +
 			"its hub's. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.",
@@ -157,6 +159,7 @@ func (h SetBillingRate) Execute(ctx context.Context, actor appshared.ActorContex
 func (h SetBillingRate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: SetBillingRateName, Permission: service.PermissionManageCosts,
+		Option: module.RatesBudgets,
 		Summary: "Writes a hub's or a collection's billing rate - an hour's charge in a currency's minor unit and an " +
 			"ISO 4217 code - from a day to a day or on; the days of two rates of one plan never meet. Without a " +
 			"rate_id it adds one; with one it changes its amount and days. Needs MANAGE_COSTS or MANAGE_MEMBERS at " +
@@ -243,6 +246,7 @@ func (h RemoveBillingRate) Execute(ctx context.Context, actor appshared.ActorCon
 func (h RemoveBillingRate) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: RemoveBillingRateName, Permission: service.PermissionManageCosts,
+		Option:      module.RatesBudgets,
 		Summary:     "Removes a hub's or a collection's billing rate, held to the version read. Needs MANAGE_COSTS or MANAGE_MEMBERS at the plan.",
 		SideEffects: "Removes the rate and writes an audit entry.",
 		TokenScope:  itemsWrite,

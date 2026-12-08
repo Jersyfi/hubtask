@@ -132,6 +132,44 @@ func (SnapshotRepository) Items(
 	return out, nil
 }
 
+// PartOfCollections reads the collection of each named parent in another place.
+func (SnapshotRepository) PartOfCollections(
+	ctx context.Context, parents []shared.ID,
+) (map[shared.ID]shared.ID, error) {
+	out := make(map[shared.ID]shared.ID, len(parents))
+	if len(parents) == 0 {
+		return out, nil
+	}
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	keys := make([]pgtype.UUID, 0, len(parents))
+	for _, parent := range parents {
+		key, err := uuidOf(parent)
+		if err != nil {
+			return nil, err
+		}
+		keys = append(keys, key)
+	}
+	rows, err := queries.SnapshotPartOfCollections(ctx, keys)
+	if err != nil {
+		return nil, snapshotFailed("parents in another place", err)
+	}
+	for _, row := range rows {
+		parent, err := idFrom(row.ID)
+		if err != nil {
+			return nil, err
+		}
+		collection, err := idFrom(row.CollectionID)
+		if err != nil {
+			return nil, err
+		}
+		out[parent] = collection
+	}
+	return out, nil
+}
+
 // SetElements pages every tag row of every live entry, in the order of the row's key.
 func (SnapshotRepository) SetElements(
 	ctx context.Context, after repository.SetElementKey, batch int,
@@ -303,6 +341,29 @@ func (SnapshotRepository) Templates(
 			return nil, err
 		}
 		out = append(out, template)
+	}
+	return out, nil
+}
+
+// Levels pages the workspace's level rows.
+func (SnapshotRepository) Levels(ctx context.Context, after shared.ID, batch int) ([]work.LevelDefinition, error) {
+	queries, key, err := snapshotPage(ctx, after)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.SnapshotLevels(ctx, sqlc.SnapshotLevelsParams{
+		After: key, Batch: int32(batch), //nolint:gosec // bounded by the contract's page maximum
+	})
+	if err != nil {
+		return nil, snapshotFailed("levels", err)
+	}
+	out := make([]work.LevelDefinition, 0, len(rows))
+	for _, row := range rows {
+		level, err := levelFrom(sqlc.Level(row))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, level)
 	}
 	return out, nil
 }

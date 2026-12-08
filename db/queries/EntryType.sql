@@ -4,7 +4,7 @@
 -- name: ListEntryTypes :many
 SELECT id, tenant_id, key, level, system, name, icon, color_token, completable, workflow, record,
   schedulable, estimable, allowed_children, position, archived_at, created_at, updated_at, version, form,
-  description, translations, hub_id, copied_from
+  description, translations, hub_id, copied_from, level_key
 FROM entry_type
 WHERE tenant_id = current_tenant_id()
 ORDER BY level, position, key;
@@ -12,7 +12,7 @@ ORDER BY level, position, key;
 -- name: FindEntryType :one
 SELECT id, tenant_id, key, level, system, name, icon, color_token, completable, workflow, record,
   schedulable, estimable, allowed_children, position, archived_at, created_at, updated_at, version, form,
-  description, translations, hub_id, copied_from
+  description, translations, hub_id, copied_from, level_key
 FROM entry_type
 WHERE tenant_id = current_tenant_id() AND key = sqlc.arg('key')::text;
 
@@ -20,7 +20,7 @@ WHERE tenant_id = current_tenant_id() AND key = sqlc.arg('key')::text;
 INSERT INTO entry_type (
   id, tenant_id, key, level, system, name, icon, color_token, completable, workflow, record,
   schedulable, estimable, allowed_children, form, position, archived_at, created_at, updated_at, version,
-  description, translations, hub_id, copied_from
+  description, translations, hub_id, copied_from, level_key
 ) VALUES (
   sqlc.arg('id'), current_tenant_id(), sqlc.arg('key'), sqlc.arg('level'), sqlc.arg('system'),
   normalize(sqlc.arg('name')::text, NFC), sqlc.arg('icon'), sqlc.arg('color_token'),
@@ -28,7 +28,7 @@ INSERT INTO entry_type (
   sqlc.arg('estimable'), sqlc.arg('allowed_children')::text[], sqlc.arg('form')::jsonb, sqlc.arg('position'),
   sqlc.narg('archived_at'), sqlc.arg('created_at'), sqlc.arg('created_at'), 1,
   normalize(sqlc.arg('description')::text, NFC), sqlc.arg('translations')::jsonb,
-  sqlc.narg('hub_id')::uuid, sqlc.narg('copied_from')::text
+  sqlc.narg('hub_id')::uuid, sqlc.narg('copied_from')::text, sqlc.narg('level_key')::text
 );
 
 -- name: UpdateEntryType :execrows
@@ -98,3 +98,24 @@ SELECT EXISTS (
   WHERE wi.tenant_id = current_tenant_id() AND wi.path LIKE sqlc.arg('path')::text || '%'
     AND t.hub_id = sqlc.arg('hub_id')::uuid
 )::boolean AS bound;
+
+-- name: CountTypesFormsReach :one
+-- What leaving Types and forms out hides at the workspace, or at one hub: the types of the place's
+-- own that are not archived - at a hub, the hub's own - and the entries outside the trash of a type
+-- of the workspace's own or, at a hub, the hub's, in the hub's collections. The entries are read by
+-- wi_entry_type_idx over the plain column.
+WITH own AS MATERIALIZED (
+  SELECT t.key, t.hub_id, t.archived_at FROM entry_type t
+  WHERE t.tenant_id = current_tenant_id() AND NOT t.system
+    AND (sqlc.narg('hub_id')::uuid IS NULL OR t.hub_id IS NULL OR t.hub_id = sqlc.narg('hub_id')::uuid)
+)
+SELECT
+  (SELECT count(*) FROM own o
+    WHERE o.archived_at IS NULL
+      AND (sqlc.narg('hub_id')::uuid IS NULL OR o.hub_id = sqlc.narg('hub_id')::uuid))::int AS types,
+  (SELECT count(*) FROM work_item wi
+    WHERE wi.tenant_id = current_tenant_id() AND wi.entry_type IN (SELECT o.key FROM own o)
+      AND wi.deleted_at IS NULL
+      AND (sqlc.narg('hub_id')::uuid IS NULL OR wi.collection_id IN (
+        SELECT c.id FROM container c
+        WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid)))::int AS entries;

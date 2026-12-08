@@ -34,6 +34,7 @@ import { ACCOUNT, OTHER, OWNER_GRANTS, PAGE, SHAPE_HUB, SHAPE_ITEMS, SHAPES, for
 import { serve } from './serve.mjs';
 import { reveal } from './reveal.mjs';
 import { openBeside } from './several.mjs';
+import { choose, chosenValue, offeredOptions } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -124,9 +125,9 @@ const SECTION_OF = { levels: 'Types & forms', fields: 'Types & forms', views: 'V
 async function toSection(page, section) {
   await page.getByRole('navigation', { name: 'Parts of the structure' }).getByRole('link', { name: new RegExp(`^${section}( |$)`, 'u') }).click();
   await page.locator('[data-structure-panel]').waitFor({ timeout: 5_000 });
-  // *Types & forms* folds the levels' names and what each carries under *Advanced* (page-system §9.6).
+  // *Types & forms* folds what each level carries under *Advanced* (page-system §9.6).
   if (section === 'Types & forms') {
-    const advanced = page.locator('[data-structure-panel]').getByRole('button', { name: /^Names of the levels and what each carries/u });
+    const advanced = page.locator('[data-structure-panel]').getByRole('button', { name: /^What each level carries/u });
     if ((await advanced.getAttribute('aria-expanded')) === 'false') await advanced.click();
   }
 }
@@ -168,11 +169,12 @@ for (const width of [390, 1280]) {
     const panel = page.locator('[data-structure-tabs]');
     const tabs = panel.getByRole('navigation', { name: 'Parts of the structure' }).getByRole('link');
     await tabs.filter({ hasText: 'People' }).waitFor({ timeout: 10_000 });
-    assert.equal(await tabs.count(), 11);
+    // Twelve: a collection's settings hold *From this hub's products* (#s10j) beside the others.
+    assert.equal(await tabs.count(), 12);
     // On a phone the section list is the page; on a desk a column beside the section. The page
     // never widens for them, and each one is reachable - it comes into view when focused.
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the sections widened the page');
-    for (let index = 0; index < 10; index += 1) {
+    for (let index = 0; index < 12; index += 1) {
       const box = await tabs.nth(index).evaluate((tab) => {
         tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         return tab.getBoundingClientRect().toJSON();
@@ -211,7 +213,7 @@ test('chromium: the owner - a list offers what a list offers, and its panel says
   await page.locator('[data-opener="view"]').click();
   const orderBy = page.locator('[data-view-panel]').getByLabel('Sort by');
   await orderBy.waitFor({ state: 'visible', timeout: 5_000 });
-  const orders = await orderBy.locator('option').evaluateAll((all) => all.map((each) => each.value));
+  const orders = (await offeredOptions(orderBy)).map((each) => each.value);
   assert.ok(orders.includes('title') && !orders.includes('due_at'), `the list is ordered by ${orders}`);
   await page.keyboard.press('Escape');
 
@@ -222,7 +224,8 @@ test('chromium: the owner - a list offers what a list offers, and its panel says
   for (const detail of ['due', 'assignee', 'labels', 'reminders']) {
     assert.equal(await page.locator(`[data-detail="${detail}"]`).count(), 0, `the entry offers ${detail}`);
   }
-  assert.equal(await page.getByLabel('Notes').count(), 0, 'a note editor');
+  // In the entry, not the sidebar, whose hub heads its notes *Notes* without the Wiki.
+  assert.equal(await page.locator('main').getByLabel('Notes').count(), 0, 'a note editor');
   // What the entry still holds from before - a date, a person, a cover - stays stored and is not drawn.
   // The head's action bar draws no person and no date chip for it (§6.9).
   assert.equal(await page.locator('[data-tour="entry"] .action-bar').locator('.person, .chip').count(), 0, 'a person or a date in the head');
@@ -236,6 +239,13 @@ test('chromium: the owner - a list offers what a list offers, and its panel says
     await toSection(page, SECTION_OF[setting]);
     const section = panel.locator(`[data-setting="${setting}"]`);
     assert.equal(await section.count(), 1, `${setting} missing`);
+    if (setting === 'levels') {
+      // The levels are the ladder: it says where it comes from in words, and resets what is set here.
+      assert.equal(await section.locator('[data-ladder]').count(), 1, 'the levels are not drawn as the ladder');
+      assert.equal((await section.locator('[data-ladder-provenance]').textContent()).trim(), 'This collection chose its own ladder. Another collection\'s ladder does not change.');
+      assert.equal(await section.getByRole('button', { name: 'Reset Levels' }).count(), 1, 'levels: reset');
+      continue;
+    }
     const chip = (await section.locator('.head button').first().textContent()).trim();
     assert.equal(chip, setting === 'automation' ? 'Default' : 'Set here', `${setting}: ${chip}`);
     assert.equal(await section.getByRole('button', { name: /^Reset / }).count(), setting === 'automation' ? 0 : 1, `${setting}: reset`);
@@ -263,7 +273,7 @@ test('chromium: the owner - a list offers what a list offers, and its panel says
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('[data-save-bar] .bar') === null, null, { timeout: 5_000 });
   await toSection(page, 'Templates and presets');
-  await panel.getByRole('combobox', { name: 'Preset' }).selectOption('PROJECT');
+  await choose(panel.getByRole('combobox', { name: 'Preset' }), 'PROJECT');
   assert.ok((await panel.locator('[data-setting="preset"]').textContent()).includes('Project replaces the settings below'));
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('[data-save-bar] .bar') === null, null, { timeout: 5_000 });
@@ -282,7 +292,7 @@ test('chromium: the owner - a narrowing first shows what it would stop showing, 
 
   await openCollection(page, SHAPES.locked);
   const panel = await openPanel(page, SHAPES.locked.name);
-  await panel.getByRole('combobox', { name: 'Preset' }).selectOption('LIST');
+  await choose(panel.getByRole('combobox', { name: 'Preset' }), 'LIST');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Show less?' });
   await dialog.waitFor({ timeout: 5_000 });
@@ -317,7 +327,7 @@ test('chromium: the owner - a hub that narrows names the collections keeping the
   await page.getByRole('heading', { name: SHAPE_HUB.name, level: 1 }).waitFor({ timeout: 15_000 });
   await page.waitForTimeout(600);
   const panel = await openPanel(page, SHAPE_HUB.name);
-  await panel.getByRole('combobox', { name: 'Preset' }).selectOption('LIST');
+  await choose(panel.getByRole('combobox', { name: 'Preset' }), 'LIST');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Show less?' });
   await dialog.waitFor({ timeout: 5_000 });
@@ -402,7 +412,7 @@ test('chromium: the owner - the hub\'s Edit changes its name, description and lo
   await page.getByRole('menuitem', { name: 'Settings…' }).click();
   const dialog = page.locator('[data-place-general]');
   await dialog.getByRole('textbox', { name: 'Hub name' }).waitFor({ timeout: 5_000 });
-  assert.equal(await dialog.getByRole('textbox', { name: 'Hub name' }).inputValue(), SHAPE_HUB.name);
+  assert.equal(await chosenValue(dialog.getByRole('textbox', { name: 'Hub name' })), SHAPE_HUB.name);
   // Nothing changed, nothing to save: the bar is not there until there is.
   assert.equal(await page.getByRole('region', { name: 'Unsaved changes' }).count(), 0, 'a save offered with nothing changed');
   // The hub has no preset of its own yet: it starts from the workspace's, and may choose one.
@@ -474,7 +484,7 @@ test('chromium: an administrator - a lock shows its value and who set it, and ca
   // A preset under the lock: sent as itself, the locked value kept and said.
   // List offers fewer levels, so it is previewed first and confirmed with the default, Hide.
   await toSection(page, 'Templates and presets');
-  await panel.getByRole('combobox', { name: 'Preset' }).selectOption('LIST');
+  await choose(panel.getByRole('combobox', { name: 'Preset' }), 'LIST');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('dialog', { name: 'Show less?' }).getByRole('button', { name: 'Hide and save' }).click();
   await page.getByText('1 locked setting kept its value.').first().waitFor({ timeout: 5_000 });
@@ -513,7 +523,7 @@ test('chromium: the owner - settings changed meanwhile: applying my changes send
   await notice.getByRole('button', { name: 'Apply my changes to the current settings' }).click();
   await notice.waitFor({ state: 'detached', timeout: 5_000 });
   // The change made elsewhere is shown; the owner's own stays on top of it.
-  assert.equal(await panel.locator('[data-setting="celebration"]').getByRole('combobox').inputValue(), 'ALL');
+  assert.equal(await chosenValue(panel.locator('[data-setting="celebration"]').getByRole('combobox')), 'ALL');
   assert.ok(await capture.getByRole('checkbox', { name: 'A date' }).isChecked());
   await bar.getByText('1 change').waitFor();
   await bar.getByRole('button', { name: 'Save', exact: true }).click();
@@ -571,7 +581,7 @@ test('chromium: the owner - settings changed meanwhile: showing the current sett
   await notice.getByRole('button', { name: 'Show the current settings' }).click();
   await notice.waitFor({ state: 'detached', timeout: 5_000 });
   await page.waitForFunction(() => document.querySelector('[data-save-bar] .bar') === null, null, { timeout: 5_000 });
-  assert.equal(await panel.locator('[data-setting="celebration"]').getByRole('combobox').inputValue(), 'ALL');
+  assert.equal(await chosenValue(panel.locator('[data-setting="celebration"]').getByRole('combobox')), 'ALL');
   assert.equal(await capture.getByRole('checkbox', { name: 'A date' }).isChecked(), false);
   assert.equal(await capture.getByRole('checkbox', { name: 'A leading amount' }).isChecked(), false);
   assert.deepEqual(written, []);
@@ -666,7 +676,7 @@ for (const place of [
 }
 
 /** The settings section at its address, with *Types & forms*' fold open. */
-async function openSectionAt(page, collection, section, fold = /^Names of the levels and what each carries/u) {
+async function openSectionAt(page, collection, section, fold = /^What each level carries/u) {
   await page.goto(`${served.origin}/collections/${collection.id}/settings/${section}`);
   await page.locator('[data-structure-panel]').waitFor({ timeout: 15_000 });
   if (section !== 'types') return;
@@ -778,7 +788,7 @@ test('chromium: 390 px - in German the field says "Alle 15 Felder" and its group
   t.after(() => context.close());
   await context.route('**/api/v1/accounts/me', (route) => (route.request().method() === 'GET' ? route.fulfill({ json: { ...ACCOUNT, locale: 'de' } }) : route.fallback()));
 
-  await openSectionAt(page, SHAPES.locked, 'types', /^Namen der Ebenen und was jede trägt/u);
+  await openSectionAt(page, SHAPES.locked, 'types', /^Was jede Ebene trägt/u);
   await page.waitForFunction(() => document.documentElement.lang === 'de', null, { timeout: 15_000 });
   const field = page.locator('[data-setting="fields"]').getByRole('button', { name: /^Was Aufgabe trägt/u });
   await field.waitFor({ timeout: 5_000 });

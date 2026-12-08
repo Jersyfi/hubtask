@@ -74,7 +74,7 @@ func TestMovingIntoOwnSubtreeIsRefused(t *testing.T) {
 
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := hierarchy.Move(c.item, &c.parent)
+			_, _, err := hierarchy.MoveOn(c.item, &c.parent, "", 0)
 			if !errors.Is(err, shared.ErrValidation) {
 				t.Fatalf("answered %v, want a validation error", err)
 			}
@@ -104,7 +104,7 @@ func TestASharedPrefixIsNotContainment(t *testing.T) {
 	}
 }
 
-// A move to a different branch is exactly a placement, so everything Place decides applies unchanged.
+// A move to a different branch is exactly a placement, so everything PlaceOn decides applies unchanged.
 func TestMovingElsewhereIsAPlacement(t *testing.T) {
 	_, pack, _ := moveTree()
 	hierarchy := moveHierarchy(t)
@@ -113,7 +113,7 @@ func TestMovingElsewhereIsAPlacement(t *testing.T) {
 		ID: otherTask, Type: work.ItemTask, Path: work.RootPath(otherTask), Depth: 1,
 	}
 
-	placement, err := hierarchy.Move(pack, &destination)
+	placement, _, err := hierarchy.MoveOn(pack, &destination, "", 0)
 	if err != nil {
 		t.Fatalf("moving the work package: %v", err)
 	}
@@ -133,7 +133,7 @@ func TestMovingToTheTopLevelIsOnlyForARootType(t *testing.T) {
 	task, pack, _ := moveTree()
 	hierarchy := moveHierarchy(t)
 
-	placement, err := hierarchy.Move(task, nil)
+	placement, _, err := hierarchy.MoveOn(task, nil, "", 0)
 	if err != nil {
 		t.Fatalf("moving the task to the top level: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestMovingToTheTopLevelIsOnlyForARootType(t *testing.T) {
 		t.Errorf("the parent path is %q, want %q", placement.ParentPath(), work.PathSeparator)
 	}
 
-	if _, err := hierarchy.Move(pack, nil); !errors.Is(err, shared.ErrValidation) {
+	if _, _, err := hierarchy.MoveOn(pack, nil, "", 0); !errors.Is(err, shared.ErrValidation) {
 		t.Errorf("a work package moved to the top level answered %v", err)
 	}
 }
@@ -157,7 +157,7 @@ func TestAnActivityMovesBetweenItsTaskAndAWorkPackage(t *testing.T) {
 	task, pack, activity := moveTree()
 	hierarchy := moveHierarchy(t)
 
-	out, err := hierarchy.Move(activity, &task)
+	out, _, err := hierarchy.MoveOn(activity, &task, "", 0)
 	if err != nil {
 		t.Fatalf("moving the activity out of its work package: %v", err)
 	}
@@ -167,7 +167,7 @@ func TestAnActivityMovesBetweenItsTaskAndAWorkPackage(t *testing.T) {
 
 	direct := activity
 	direct.ParentID, direct.Path, direct.Depth = task.ID, task.ChildPath(moveActivity), 2
-	back, err := hierarchy.Move(direct, &pack)
+	back, _, err := hierarchy.MoveOn(direct, &pack, "", 0)
 	if err != nil {
 		t.Fatalf("moving the task's own activity into a work package: %v", err)
 	}
@@ -175,7 +175,7 @@ func TestAnActivityMovesBetweenItsTaskAndAWorkPackage(t *testing.T) {
 		t.Errorf("the placement under the work package is %+v", back)
 	}
 
-	_, err = hierarchy.Move(direct, nil)
+	_, _, err = hierarchy.MoveOn(direct, nil, "", 0)
 	if got := shared.AsError(err).DetailCode; got != "items.parent_item_required" {
 		t.Errorf("an activity moved to the top level answered %v", err)
 	}
@@ -205,7 +205,7 @@ func TestAMoveIsRefusedWhereTheProfileNoLongerAllowsIt(t *testing.T) {
 	destination := work.WorkItem{
 		ID: otherTask, Type: work.ItemTask, Path: work.RootPath(otherTask), Depth: 1,
 	}
-	if _, err := hierarchy.Move(pack, &destination); !errors.Is(err, shared.ErrValidation) {
+	if _, _, err := hierarchy.MoveOn(pack, &destination, "", 0); !errors.Is(err, shared.ErrValidation) {
 		t.Errorf("a move into a narrowed parent answered %v", err)
 	}
 }
@@ -227,7 +227,7 @@ func TestMovingUnderATrashedOrArchivedParentIsAConflict(t *testing.T) {
 			}
 			mutate(&destination)
 
-			if _, err := hierarchy.Move(pack, &destination); !errors.Is(err, shared.ErrConflict) {
+			if _, _, err := hierarchy.MoveOn(pack, &destination, "", 0); !errors.Is(err, shared.ErrConflict) {
 				t.Errorf("answered %v, want a conflict", err)
 			}
 		})

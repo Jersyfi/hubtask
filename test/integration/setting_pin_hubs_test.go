@@ -144,7 +144,7 @@ func TestPinHubsWritesOnlyTheCallersHubsThatStoreNothing(t *testing.T) {
 
 	// B's hubs and the hub that decided are named to the write as well: the statement, not the
 	// caller's list, keeps the write to A's hubs that store nothing.
-	pin := settingrepo.HubPin{Key: pinnedKey, On: false, OnWhere: []domain.Key{needingKey}}
+	pin := settingrepo.HubPin{Key: pinnedKey, Value: false, OnWhere: []domain.Key{needingKey}}
 	named := append(slices.Clone(without), decided, foreign, foreignDecided)
 	written, rows := pinHubs(ctx, t, tenantA, pin, named...)
 	for _, hub := range []shared.ID{plain, archived, trashed, needing} {
@@ -181,7 +181,7 @@ func TestPinHubsWritesOnlyTheCallersHubsThatStoreNothing(t *testing.T) {
 			t.Errorf("after the pin the hub %s still reads as storing nothing", hub)
 		}
 	}
-	again, _ := pinHubs(ctx, t, tenantA, settingrepo.HubPin{Key: pinnedKey, On: true}, named...)
+	again, _ := pinHubs(ctx, t, tenantA, settingrepo.HubPin{Key: pinnedKey, Value: true}, named...)
 	for hub := range want {
 		if slices.Contains(again, hub) {
 			t.Errorf("the hub %s was written a second time", hub)
@@ -198,5 +198,43 @@ func TestPinHubsWritesOnlyTheCallersHubsThatStoreNothing(t *testing.T) {
 	}
 	if _, visible := theirs[plain]; visible {
 		t.Error("B reads the flag A's hub stores")
+	}
+}
+
+// PinHubs writes an option's ON or OFF as it writes a flag (specification "levels", application
+// §3.2, *Pinning*), with its cross-tenant negative test (gate SG-3): A's hub storing nothing gets
+// the text, a hub that stores a value keeps it, and B's hub named to the write is not written.
+func TestPinHubsWritesAnOptionsValue(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	admin := adminPool(ctx, t)
+	clean := func() {
+		if _, err := admin.Exec(ctx, `DELETE FROM setting_value WHERE key = $1`, string(pinnedKey)); err != nil {
+			t.Errorf("removing the test's values: %v", err)
+		}
+	}
+	clean()
+	t.Cleanup(clean)
+
+	plain, _ := hubWithCollection(ctx, t, tenantA, authorA)
+	decided, _ := hubWithCollection(ctx, t, tenantA, authorA)
+	foreign, _ := hubWithCollection(ctx, t, tenantB, authorB)
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		return postgres.SettingRepository{}.Put(ctx, freshID(t), hubPlace(decided), pinnedKey,
+			domain.Entry{Value: "OFF", Hold: domain.HoldSet}, created)
+	}); err != nil {
+		t.Fatalf("storing a hub's option: %v", err)
+	}
+
+	written, _ := pinHubs(ctx, t, tenantA, settingrepo.HubPin{Key: pinnedKey, Value: "ON"}, plain, decided, foreign)
+	if !slices.Equal(written, []shared.ID{plain}) {
+		t.Errorf("the pin wrote %v, want only %s", written, plain)
+	}
+	own := storedFlags(ctx, t, tenantA, plain, decided)
+	if own[plain] != "ON" || own[decided] != "OFF" {
+		t.Errorf("A's hubs store %v, want %s ON and %s OFF", own, plain, decided)
+	}
+	if theirs := storedFlags(ctx, t, tenantB, foreign); len(theirs) != 0 {
+		t.Errorf("A's pin reached B's hub: %v", theirs)
 	}
 }

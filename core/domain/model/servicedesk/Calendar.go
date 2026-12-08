@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// Package servicedesk is the service desk's building blocks (M5): a workspace's business calendars
-// - working hours, holidays, a time zone under a key - and its SLA policies, the response and
-// resolution promises an entry of a type is measured against on one of those calendars
-// (domain-model.md, business calendars and SLAs).
+// Package servicedesk is a workspace's business calendars, which need no product - working hours,
+// holidays, a time zone under a key - and the service desk's building blocks (M5): SLA policies,
+// the response and resolution promises an entry of a type is measured against on one of those
+// calendars (domain-model.md, business calendars and SLAs).
 //
 // The clocks themselves are durable timers (package calendar); a policy decides only which timers
 // an entry gets, how long each runs, and in which statuses it stands still.

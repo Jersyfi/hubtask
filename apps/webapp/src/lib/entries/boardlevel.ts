@@ -93,3 +93,94 @@ export function mappedColumns(board: Pick<BoardPreview, 'columns'>, places: Read
     statuses: Object.entries(places).filter(([, at]) => at === column.bucket_id).map(([status]) => status),
   }));
 }
+
+/** A stage the person names in *Give this list columns?* (#s10d): its name and whether it means done. */
+export interface Stage {
+  readonly name: string;
+  readonly isDone: boolean;
+}
+
+/** A column the server made, as `GET /buckets` answers it. */
+export interface MadeColumn {
+  readonly id: string;
+  readonly name: string;
+  readonly is_done_bucket: boolean;
+  readonly version: number;
+}
+
+/** The writes that turn the server's two columns into the stages: renames, the columns to make, and each stage's column. */
+export interface ColumnPlan {
+  readonly renames: readonly { id: string; name: string; version: number }[];
+  readonly creates: readonly { index: number; name: string }[];
+  /** Per stage, the column it already is; undefined for a column still to make. */
+  readonly taken: readonly (string | undefined)[];
+}
+
+/**
+ * `columns:add` makes an open and a done column and places the entries in them; the stages are
+ * written over those two, so no entry moves: the stage that means done takes the done column, the
+ * first other stage the open one, and the rest are made.
+ */
+export function columnPlan(stages: readonly Stage[], made: readonly MadeColumn[]): ColumnPlan {
+  const done = made.find((column) => column.is_done_bucket);
+  const open = made.find((column) => !column.is_done_bucket);
+  const renames: { id: string; name: string; version: number }[] = [];
+  const creates: { index: number; name: string }[] = [];
+  let isOpenTaken = false;
+  const taken = stages.map((stage, index) => {
+    const name = stage.name.trim();
+    const column = stage.isDone ? done : isOpenTaken ? undefined : open;
+    if (!stage.isDone && column) isOpenTaken = true;
+    if (!column) {
+      creates.push({ index, name });
+      return undefined;
+    }
+    if (column.name !== name) renames.push({ id: column.id, name, version: column.version });
+    return column.id;
+  });
+  return { renames, creates, taken };
+}
+
+/**
+ * The moves (`:reorder`, before a column or to the end) that put the columns in the stages' order,
+ * placed from the last stage back, so a column already in place is not written.
+ */
+export function columnReorders(current: readonly string[], desired: readonly string[]): { id: string; before: string | null }[] {
+  const order = [...current];
+  const moves: { id: string; before: string | null }[] = [];
+  for (let index = desired.length - 1; index >= 0; index -= 1) {
+    const id = desired[index] as string;
+    const before = desired[index + 1] ?? null;
+    const at = order.indexOf(id);
+    const next = order[at + 1] ?? null;
+    if (at >= 0 && next === before && (before !== null || at === order.length - 1)) continue;
+    if (at >= 0) order.splice(at, 1);
+    order.splice(before === null ? order.length : order.indexOf(before), 0, id);
+    moves.push({ id, before });
+  }
+  return moves;
+}
+
+/** Why the stages cannot be written yet, as a message code; undefined when they can. */
+export function stagesProblem(stages: readonly Stage[]): string | undefined {
+  return stages.some((stage) => stage.name.trim() === '') ? 'app.view.columns_name_needed' : undefined;
+}
+
+/** A lane's group as the board reads it: its rows on this page, and how many it holds. */
+export interface LaneGroup {
+  readonly count?: number | null;
+  readonly data: readonly { readonly id: string }[];
+  readonly page?: { readonly has_more?: boolean } | null;
+}
+
+/**
+ * Whether a lane may hold entries not read yet: unless its group names every row it holds - its
+ * whole page - and each of them is read. Rows are compared by id, not counted, so a card added
+ * here and not yet a row of the group does not stand for one that is unread. A lane with no group
+ * - by a field - or whose group pages on may hold more.
+ */
+export function laneMayHoldMore(group: LaneGroup | undefined, read: ReadonlySet<string>): boolean {
+  if (!group) return true;
+  const isWhole = group.page?.has_more === false || (group.count != null && group.count === group.data.length);
+  return !isWhole || group.data.some((row) => !read.has(row.id));
+}

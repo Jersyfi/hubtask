@@ -161,15 +161,7 @@ func findCollection(
 func profileOf(
 	ctx context.Context, profiles metarepo.CapabilityProfiles, itemType domain.ItemType,
 ) (domain.CapabilityProfile, error) {
-	inForce, err := profiles.List(ctx)
-	if err != nil {
-		return domain.CapabilityProfile{}, err
-	}
-	system, err := profiles.ListSystem(ctx)
-	if err != nil {
-		return domain.CapabilityProfile{}, err
-	}
-	hierarchy, err := service.NewHierarchy(inForce, system)
+	hierarchy, err := Ladders{Profiles: profiles}.For(ctx, domain.Container{})
 	if err != nil {
 		return domain.CapabilityProfile{}, err
 	}

@@ -6,13 +6,115 @@ package planning
 import (
 	"context"
 	"strconv"
+	"strings"
 	"testing"
 
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/planning"
+	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 )
+
+// ladders answers one hierarchy for every collection, and the collection it was asked for.
+type ladders struct {
+	h     service.Hierarchy
+	asked []work.Container
+}
+
+func (l *ladders) For(_ context.Context, collection work.Container) (service.Hierarchy, error) {
+	l.asked = append(l.asked, collection)
+	return l.h, nil
+}
+
+func planProfiles() []work.CapabilityProfile {
+	return []work.CapabilityProfile{
+		{Type: work.ItemTask, AllowedChildTypes: []work.ItemType{work.ItemWorkPackage, work.ItemActivity}, MaxDepth: 3},
+		{Type: work.ItemWorkPackage, AllowedChildTypes: []work.ItemType{work.ItemActivity}, MaxDepth: 2},
+		{Type: work.ItemActivity, MaxDepth: 1},
+	}
+}
+
+// systemLadders is a place that names no ladder: the three system levels.
+func systemLadders(t *testing.T) *ladders {
+	t.Helper()
+	h, err := service.NewHierarchy(planProfiles(), planProfiles())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &ladders{h: h}
+}
+
+func ownLadders(t *testing.T, rungs ...work.Level) *ladders {
+	t.Helper()
+	l := systemLadders(t)
+	rank := work.NewRankOrder(append(work.SystemLevels(), work.LevelDefinition{Key: "epic", Shape: work.ItemTask, Rank: "Z0"}))
+	l.h = l.h.WithLadder(rungs, rank)
+	return l
+}
+
+// application.md §5: the project file's depth maps to the collection's ladder - each row on the
+// first level its parent's level allows under it, the top rows on the first standalone level.
+func TestAProjectFileTakesTheCollectionsLadder(t *testing.T) {
+	f := newFixture()
+	writes := &importing{}
+	f.planner.Catalogue = writes
+	l := ownLadders(t,
+		work.Level{Type: work.ItemTask, Key: "epic", Children: []string{"task"}, Standalone: true},
+		work.Level{Type: work.ItemTask, Key: "task", Children: []string{"activity"}, Board: true},
+		work.Level{Type: work.ItemActivity, Key: "activity"},
+	)
+	csv := "ID,Name,Outline Level\n1,Theme,1\n2,Story,2\n3,Step,3\n4,Deeper,4\n"
+	cmd := ImportPlanCommand{CollectionID: collection, Format: domain.FormatCSV, Content: []byte(csv)}
+	done, err := ImportPlan{Planner: f.planner, Ladders: l}.Execute(context.Background(), actor(), cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done.Tasks != 2 || done.WorkPackages != 0 || done.Activities != 2 || done.Flattened != 1 {
+		t.Errorf("counted %+v, want two tasks and two activities, one flattened", done)
+	}
+	if len(writes.calls) != 4 {
+		t.Fatalf("wrote %v", writes.names)
+	}
+	want := []struct{ shape, level, parent string }{
+		{"TASK", "epic", ""}, {"TASK", "task", "1"}, {"ACTIVITY", "activity", "2"}, {"ACTIVITY", "activity", "2"},
+	}
+	for i, w := range want {
+		got := writes.calls[i]
+		if got["type"] != w.shape || got["level"] != w.level || (w.parent != "" && got["parent_id"] != created(done, w.parent)) {
+			t.Errorf("row %d written %v, want %+v", i+1, got, w)
+		}
+	}
+	if len(l.asked) != 1 || l.asked[0].ID != collection {
+		t.Errorf("asked the ladder of %+v, want the collection's", l.asked)
+	}
+}
+
+// A row deeper than twelve stands beside its parent, flattened, under the parent's own parent.
+func TestAProjectFileDeeperThanTwelveIsFlattened(t *testing.T) {
+	f := newFixture()
+	writes := &importing{}
+	f.planner.Catalogue = writes
+	l := ownLadders(t, work.Level{Type: work.ItemTask, Key: "task", Standalone: true, Nests: work.MaxLevelNests, Board: true})
+	var csv strings.Builder
+	csv.WriteString("ID,Name,Outline Level\n")
+	for n := 1; n <= 14; n++ {
+		csv.WriteString(strconv.Itoa(n) + ",Row," + strconv.Itoa(n) + "\n")
+	}
+	cmd := ImportPlanCommand{CollectionID: collection, Format: domain.FormatCSV, Content: []byte(csv.String())}
+	done, err := ImportPlan{Planner: f.planner, Ladders: l}.Execute(context.Background(), actor(), cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done.Flattened != 2 || done.Tasks != 14 {
+		t.Errorf("counted %+v, want rows 13 and 14 flattened", done)
+	}
+	for _, n := range []int{13, 14} {
+		if got := writes.calls[n-1]["parent_id"]; got != created(done, "11") {
+			t.Errorf("row %d stands under %v, want row 11", n, got)
+		}
+	}
+}
 
 // importing answers each write as its use case would and keeps them in order, by name.
 type importing struct {
@@ -48,7 +150,7 @@ func TestAProjectFileComesInThroughTheEntriesOwnUseCases(t *testing.T) {
 		"4,Detail,2026-11-04,2026-11-04,,4,\n" +
 		"5,Launch,,2026-11-20,2SS+1d;3,1,yes\n"
 	cmd := ImportPlanCommand{CollectionID: collection, Format: domain.FormatCSV, Content: []byte(csv), DryRun: true}
-	dry, err := ImportPlan{Planner: f.planner}.Execute(context.Background(), actor(), cmd)
+	dry, err := ImportPlan{Planner: f.planner, Ladders: systemLadders(t)}.Execute(context.Background(), actor(), cmd)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +162,7 @@ func TestAProjectFileComesInThroughTheEntriesOwnUseCases(t *testing.T) {
 		t.Errorf("asked %+v, want WRITE_ITEMS at the collection", asked)
 	}
 	cmd.DryRun = false
-	done, err := ImportPlan{Planner: f.planner}.Execute(context.Background(), actor(), cmd)
+	done, err := ImportPlan{Planner: f.planner, Ladders: systemLadders(t)}.Execute(context.Background(), actor(), cmd)
 	if err != nil {
 		t.Fatal(err)
 	}

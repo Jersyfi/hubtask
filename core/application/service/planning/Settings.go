@@ -152,7 +152,8 @@ func (h SetDependencyTiming) recordChange(ctx context.Context, actor appshared.A
 // Descriptor is the catalogue entry.
 func (h SetDependencyTiming) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: SetDependencyTimingName, Permission: service.PermissionWriteItems,
+		Name:              SetDependencyTimingName,
+		JudgedAtWorkspace: "names a link, which the gate does not locate: judged at the workspace.", Permission: service.PermissionWriteItems,
 		Summary: "Sets a dependency's kind - FS (finish to start), SS, FF or SF - and its lag in working days, " +
 			"negative for a lead, at most 999 either way. Needs write access to the waiting entry; a link " +
 			"nobody waits on takes no timing (links.timing_without_dependency).",

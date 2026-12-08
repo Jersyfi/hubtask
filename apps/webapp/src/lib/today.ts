@@ -133,11 +133,13 @@ export type ProductBand = 'desk' | 'approvals' | 'agent_acts' | 'reviews' | 'tim
  * The product bands, each only where its module is on (UC-WRK-34 check 8): none while the modules
  * are unknown, because a band whose read the server refuses would be an error, not a day.
  * *Waiting for your yes* gathers three of them: approvals, agents' held acts and page reviews.
+ * Approvals are Workflows', with or without the desk (UC-WRK-50 check 15).
  */
 export function productBandsOf(modulesOn: readonly string[] | undefined): ProductBand[] {
   const on = new Set(modulesOn ?? []);
   return [
-    ...(on.has('SERVICE_DESK') ? ['desk' as const, 'approvals' as const] : []),
+    ...(on.has('SERVICE_DESK') ? ['desk' as const] : []),
+    ...(on.has('WORKFLOWS') ? ['approvals' as const] : []),
     ...(on.has('AGENTS') ? ['agent_acts' as const] : []),
     ...(on.has('KNOWLEDGE') ? ['reviews' as const] : []),
     ...(on.has('TIME') ? ['time' as const] : []),

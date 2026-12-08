@@ -455,13 +455,22 @@ type Cursors interface {
 	Clear(ctx context.Context, reader Reader) error
 }
 
-// TrashedDocument is a trashed page or board whose time in the trash is up.
+// TrashedDocument is a trashed object of its own - a page, a board, a goal, a dashboard, a sprint, a
+// release or a time record - whose time in the trash is up.
 type TrashedDocument struct {
-	// Entity is the table and the change log's entity: `page` or `whiteboard`.
+	// Entity is the table and the change log's entity: `page`, `whiteboard`, `goal`, `dashboard`,
+	// `sprint`, `release` or `time_record`.
 	Entity string
 	ID     shared.ID
 	HubID  shared.ID
-	// Contributors are the accounts whose own words go with it: its creator and the authors of its
-	// versions and comments.
+	// CollectionID is a sprint's collection, or a time record's entry's; a hold on it keeps the row.
+	CollectionID shared.ID
+	// Contributors are the accounts whose own words go with it: a page's or a board's creator and
+	// the authors of its versions and comments, a time record's person.
 	Contributors []shared.ID
+	// Told is true when its trash already sent its devices a delete, so its removal tells none.
+	Told bool
+	// PersonID is whose own the row is, the one who empties it from the trash: a time record's
+	// person (T-04), a dashboard's owner where it is not shared with its place. Empty for anybody.
+	PersonID shared.ID
 }

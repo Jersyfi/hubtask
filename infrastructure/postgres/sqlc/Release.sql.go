@@ -40,23 +40,37 @@ func (q *Queries) CountReleaseEntries(ctx context.Context, releaseID pgtype.UUID
 	return column_1, err
 }
 
-const deleteRelease = `-- name: DeleteRelease :execrows
-DELETE FROM release WHERE tenant_id = current_tenant_id() AND id = $1::uuid
+const countReleasesReach = `-- name: CountReleasesReach :one
+SELECT
+  (SELECT count(*) FROM release r
+    WHERE r.tenant_id = current_tenant_id() AND r.deleted_at IS NULL
+      AND ($1::uuid IS NULL OR r.hub_id = $1::uuid))::int AS releases,
+  (SELECT count(*) FROM release_entry e
+    JOIN release r ON r.tenant_id = e.tenant_id AND r.id = e.release_id
+    JOIN work_item wi ON wi.tenant_id = e.tenant_id AND wi.id = e.entry_id
+    WHERE e.tenant_id = current_tenant_id() AND wi.deleted_at IS NULL
+      AND ($1::uuid IS NULL OR r.hub_id = $1::uuid))::int AS entries
 `
 
-func (q *Queries) DeleteRelease(ctx context.Context, id pgtype.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteRelease, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+type CountReleasesReachRow struct {
+	Releases int32
+	Entries  int32
+}
+
+// What leaving Releases out hides at the workspace, or at one hub: its releases, and the entries
+// outside the trash in them.
+func (q *Queries) CountReleasesReach(ctx context.Context, hubID pgtype.UUID) (CountReleasesReachRow, error) {
+	row := q.db.QueryRow(ctx, countReleasesReach, hubID)
+	var i CountReleasesReachRow
+	err := row.Scan(&i.Releases, &i.Entries)
+	return i, err
 }
 
 const findRelease = `-- name: FindRelease :one
 SELECT id, hub_id, name, description, release_on, state, released_at, notes_page_id, created_at,
   created_by, updated_at, version
 FROM release
-WHERE tenant_id = current_tenant_id() AND id = $1::uuid
+WHERE tenant_id = current_tenant_id() AND id = $1::uuid AND deleted_at IS NULL
 `
 
 type FindReleaseRow struct {
@@ -77,6 +91,49 @@ type FindReleaseRow struct {
 func (q *Queries) FindRelease(ctx context.Context, id pgtype.UUID) (FindReleaseRow, error) {
 	row := q.db.QueryRow(ctx, findRelease, id)
 	var i FindReleaseRow
+	err := row.Scan(
+		&i.ID,
+		&i.HubID,
+		&i.Name,
+		&i.Description,
+		&i.ReleaseOn,
+		&i.State,
+		&i.ReleasedAt,
+		&i.NotesPageID,
+		&i.CreatedAt,
+		&i.CreatedBy,
+		&i.UpdatedAt,
+		&i.Version,
+	)
+	return i, err
+}
+
+const findTrashedRelease = `-- name: FindTrashedRelease :one
+SELECT id, hub_id, name, description, release_on, state, released_at, notes_page_id, created_at,
+  created_by, updated_at, version
+FROM release
+WHERE tenant_id = current_tenant_id() AND id = $1::uuid AND deleted_at IS NOT NULL
+`
+
+type FindTrashedReleaseRow struct {
+	ID          pgtype.UUID
+	HubID       pgtype.UUID
+	Name        string
+	Description string
+	ReleaseOn   pgtype.Date
+	State       string
+	ReleasedAt  pgtype.Timestamptz
+	NotesPageID pgtype.UUID
+	CreatedAt   pgtype.Timestamptz
+	CreatedBy   pgtype.UUID
+	UpdatedAt   pgtype.Timestamptz
+	Version     int32
+}
+
+// A release in the trash, read for its restore.
+func (q *Queries) FindTrashedRelease(ctx context.Context, id pgtype.UUID) (FindTrashedReleaseRow, error) {
+	row := q.db.QueryRow(ctx, findTrashedRelease, id)
+	var i FindTrashedReleaseRow
 	err := row.Scan(
 		&i.ID,
 		&i.HubID,
@@ -274,7 +331,7 @@ const listReleases = `-- name: ListReleases :many
 SELECT id, hub_id, name, description, release_on, state, released_at, notes_page_id, created_at,
   created_by, updated_at, version
 FROM release
-WHERE tenant_id = current_tenant_id() AND hub_id = $1::uuid
+WHERE tenant_id = current_tenant_id() AND hub_id = $1::uuid AND deleted_at IS NULL
   AND ($2::text = '' OR state = $2::text)
 ORDER BY release_on DESC, id
 LIMIT $3::int
@@ -339,7 +396,7 @@ const lockRelease = `-- name: LockRelease :one
 SELECT id, hub_id, name, description, release_on, state, released_at, notes_page_id, created_at,
   created_by, updated_at, version
 FROM release
-WHERE tenant_id = current_tenant_id() AND id = $1::uuid
+WHERE tenant_id = current_tenant_id() AND id = $1::uuid AND deleted_at IS NULL
 FOR UPDATE
 `
 
@@ -380,6 +437,18 @@ func (q *Queries) LockRelease(ctx context.Context, id pgtype.UUID) (LockReleaseR
 	return i, err
 }
 
+const removeAllReleaseEntries = `-- name: RemoveAllReleaseEntries :exec
+DELETE FROM release_entry
+WHERE tenant_id = current_tenant_id() AND release_id = $1::uuid
+`
+
+// A trashed release holds no entry, so each is free to join another release at once and a restore
+// brings the release back without them.
+func (q *Queries) RemoveAllReleaseEntries(ctx context.Context, releaseID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, removeAllReleaseEntries, releaseID)
+	return err
+}
+
 const removeReleaseEntry = `-- name: RemoveReleaseEntry :execrows
 DELETE FROM release_entry
 WHERE tenant_id = current_tenant_id() AND release_id = $1::uuid
@@ -399,6 +468,53 @@ func (q *Queries) RemoveReleaseEntry(ctx context.Context, arg RemoveReleaseEntry
 	return result.RowsAffected(), nil
 }
 
+const restoreRelease = `-- name: RestoreRelease :execrows
+UPDATE release SET deleted_at = NULL, updated_at = $1, version = version + 1,
+  deleted_by_type = NULL, deleted_by_id = NULL
+WHERE tenant_id = current_tenant_id() AND id = $2::uuid AND deleted_at IS NOT NULL
+`
+
+type RestoreReleaseParams struct {
+	At pgtype.Timestamptz
+	ID pgtype.UUID
+}
+
+func (q *Queries) RestoreRelease(ctx context.Context, arg RestoreReleaseParams) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreRelease, arg.At, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const trashRelease = `-- name: TrashRelease :execrows
+UPDATE release SET deleted_at = $1, updated_at = $1, version = version + 1,
+  deleted_by_type = NULLIF($2::text, ''), deleted_by_id = $3::uuid
+WHERE tenant_id = current_tenant_id() AND id = $4::uuid AND deleted_at IS NULL
+  AND state = 'PLANNED'
+`
+
+type TrashReleaseParams struct {
+	At     pgtype.Timestamptz
+	ByType string
+	By     pgtype.UUID
+	ID     pgtype.UUID
+}
+
+// Puts a planned release in the trash; a released one is the hub's record and stays.
+func (q *Queries) TrashRelease(ctx context.Context, arg TrashReleaseParams) (int64, error) {
+	result, err := q.db.Exec(ctx, trashRelease,
+		arg.At,
+		arg.ByType,
+		arg.By,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateRelease = `-- name: UpdateRelease :execrows
 UPDATE release SET
   name = normalize($1::text, NFC),
@@ -406,7 +522,7 @@ UPDATE release SET
   release_on = $3, state = $4,
   released_at = $5, notes_page_id = $6,
   updated_at = $7, version = version + 1
-WHERE tenant_id = current_tenant_id() AND id = $8::uuid
+WHERE tenant_id = current_tenant_id() AND id = $8::uuid AND deleted_at IS NULL
   AND version = $9::int
 `
 

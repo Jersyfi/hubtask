@@ -4,7 +4,9 @@
 // The timeline shows time (ADR-0063 decision 12), not a list with one bar in it: the window is
 // not pinned to the current month, a day's mark is labelled, and a date can be changed from the
 // picture. Without the planning module a collection's *Timeline* is the plan's light presentation
-// drawn from the entries' own dates (E-16). Chromium only, as the other walks.
+// drawn from the entries' own dates (E-16). In a place with levels it nests the bars by level,
+// numbered where a level nests, and a parent without dates spans its children: UC-WRK-49 check 5
+// (scene #s9). Chromium only, as the other walks.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +16,8 @@ import { join, dirname } from 'node:path';
 import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
-import { ACCOUNT, COLLECTION, ITEMS, OWNER_GRANTS, PAGE, signedIn, stub, chooseView } from './fixture.mjs';
+import { ACCOUNT, COLLECTION, ITEMS, OWNER_GRANTS, PAGE, SCRUM_APP, signedIn, stub, chooseView } from './fixture.mjs';
+import { productWalk } from './productwalk.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -103,10 +106,10 @@ test('chromium: 1280 px — a scale, dated gridlines, today marked, and a tray t
   const { page, failures, close, unstubbed } = await timeline(browser);
   t.after(close);
 
-  // The zoom is the plan's five, each a real control, the chosen one pressed.
+  // The zoom is the plan's five, each a radio of one group, the chosen one checked.
   const scales = page.locator('[data-zoom] [data-scale]');
   assert.deepEqual((await scales.allTextContents()).map((each) => each.trim()), ['Days', 'Weeks', 'Months', 'Quarters', 'Years']);
-  assert.equal(await page.locator('[data-zoom] [aria-pressed="true"]').count(), 1);
+  assert.equal(await page.locator('[data-zoom] [aria-checked="true"]').count(), 1);
 
   // Without the planning module the timeline is the plan's light presentation, and only that:
   // the Gantt needs the module (E-16).
@@ -435,4 +438,221 @@ test('chromium: 1280 px — a reader who may not change an entry cannot drag it,
     assert.deepEqual(failures, []);
     assert.deepEqual(unstubbed(), []);
   }
+});
+
+// --- The classic project tree by level (scene #s9) ---------------------------------------------
+
+const classicLevel = (key, shape, name, plural, extra = {}) => ({
+  key, shape, system: false, name, plural_name: plural, translations: {}, icon: 'flag', rank: 0,
+  children: [], standalone: false, nests: 0, board: false, hub_id: null, archived: false, version: 1, ...extra,
+});
+// Scene #s9's ladder: a phase of the workspace's own above Hubtask's own work package and
+// activity, which wear their shapes' colours, teal and slate.
+const CLASSIC_LEVELS = [
+  classicLevel('phase', 'TASK', 'Phase', 'Phases', { standalone: true, nests: 3, children: ['phase', 'work_package'], board: true }),
+  classicLevel('work_package', 'WORK_PACKAGE', 'Work package', 'Work packages', { system: true, icon: 'work-package', children: ['activity'] }),
+  classicLevel('activity', 'ACTIVITY', 'Activity', 'Activities', { system: true, icon: 'activity' }),
+].map((each, rank) => ({ ...each, rank }));
+const MOVE_PLAN = {
+  ...SCRUM_APP, name: 'Move plan',
+  structure: {
+    ...SCRUM_APP.structure,
+    settings: {
+      ...SCRUM_APP.structure.settings,
+      levels: [{ type: 'TASK', name: null }, { type: 'WORK_PACKAGE', name: null }, { type: 'ACTIVITY', name: null }],
+      views: { offered: ['LIST_COLLAPSED', 'LIST_EXPANDED', 'TIMELINE'], default: 'LIST_EXPANDED' },
+      ladder: [
+        { key: 'phase', shape: 'TASK', name: null, standalone: true, nests: 3, board: true },
+        { key: 'work_package', shape: 'WORK_PACKAGE', name: null, standalone: false, nests: 0, board: false },
+        { key: 'activity', shape: 'ACTIVITY', name: null, standalone: false, nests: 0, board: false },
+      ],
+    },
+  },
+};
+const inDaysAt = (days) => `${new Date(Date.now() + days * DAY).toISOString().slice(0, 10)}T00:00:00Z`;
+const planned = (n, title, levelKey, parent, extra = {}) => ({
+  id: `01a0e2e0-0000-7000-8000-0000000069${n}`, type: levelKey === 'phase' ? 'TASK' : levelKey === 'work_package' ? 'WORK_PACKAGE' : 'ACTIVITY',
+  level: levelKey, title, collection_id: MOVE_PLAN.id, parent_id: parent?.id ?? null, depth: parent ? parent.depth + 1 : 0,
+  order_key: `a${n}`, version: 1, number: Number(n), completion: { is_completed: false }, labels: [], label_ids: [], ...extra,
+});
+const PREPARATION = planned('01', 'Preparation', 'phase');
+const LEASE = planned('02', 'Lease and layout', 'phase', PREPARATION);
+const SIGN = planned('03', 'Sign the lease', 'work_package', LEASE, { start_at: inDaysAt(2), due_at: inDaysAt(9) });
+const SIGNATURES = planned('04', 'Collect the signatures', 'activity', SIGN, { due_at: inDaysAt(6) });
+const FURNITURE = planned('05', 'Order the furniture', 'work_package', PREPARATION, { start_at: inDaysAt(12), due_at: inDaysAt(20) });
+const MOVE = planned('06', 'The move', 'phase', undefined, { start_at: inDaysAt(24), due_at: inDaysAt(30) });
+const CLASSIC = [PREPARATION, LEASE, SIGN, SIGNATURES, FURNITURE, MOVE];
+
+/** The collection's timeline without the planning module, its tree by level, with every read kept. */
+async function classicTimeline(t, { width = 1440, height = 900, isMobile = false, empty = false } = {}) {
+  const browser = await sharedChromium(t);
+  const reads = [];
+  const walk = await productWalk(browser, {
+    modules: ['WORKFLOWS'], width, height, isMobile,
+    answer: (method, path, query, body) => {
+      if (path === '/levels' && method === 'GET') return { json: { data: CLASSIC_LEVELS, release_waiting: false } };
+      if (path === `/containers/${MOVE_PLAN.id}` && method === 'GET') return { json: MOVE_PLAN };
+      if (path === '/containers' && query.get('parent_id') === MOVE_PLAN.parent_id) return { json: { data: [MOVE_PLAN], items: [], page: PAGE.page } };
+      if (path === '/items:query' && body?.scope?.container_id === MOVE_PLAN.id) {
+        reads.push(body);
+        // The server's answer to the scope: the top entries alone unless the read asks for every depth.
+        const rows = empty ? [] : body.scope.include_descendants ? CLASSIC : CLASSIC.filter((row) => row.parent_id === null);
+        return { json: { data: rows, groups: [], page: PAGE.page, total: rows.length } };
+      }
+      return undefined;
+    },
+  });
+  t.after(walk.close);
+  await walk.page.goto(`${served.origin}/collections/${MOVE_PLAN.id}`);
+  await chooseView(walk.page, 'Timeline');
+  await walk.page.locator('.timeline').or(walk.page.getByText('Nothing to plan here yet')).first().waitFor({ timeout: 15_000 });
+  return { ...walk, reads };
+}
+
+test('chromium: 1440 px — the timeline nests bars by level, numbered, and a parent without dates spans its children (UC-WRK-49 check 5)', async (t) => {
+  const { page, reads, errors } = await classicTimeline(t);
+
+  // The read asks for every depth, so a phase's parts reach the timeline at all.
+  await page.locator('.timeline .row').first().waitFor({ timeout: 15_000 });
+  assert.equal(reads.at(-1)?.scope?.include_descendants, true, 'the timeline reads its entries at every depth');
+
+  // The tree in its order, each row numbered by its place among its siblings, indented by depth.
+  await page.locator('.timeline .row', { hasText: 'Collect the signatures' }).waitFor({ timeout: 10_000 });
+  const rows = await page.locator('.timeline .rows > .row').evaluateAll((each) => each.map((row) => ({
+    number: row.querySelector('.number')?.textContent?.trim(),
+    title: row.querySelector('.title')?.textContent?.trim(),
+    depth: row.querySelector('.lead')?.getAttribute('data-depth'),
+  })));
+  assert.deepEqual(rows.map((row) => `${row.number} ${row.title}`), [
+    '1 Preparation', '1.1 Lease and layout', '1.1.1 Sign the lease', '1.1.1.1 Collect the signatures', '1.2 Order the furniture', '2 The move',
+  ]);
+  assert.deepEqual(rows.map((row) => row.depth), ['0', '1', '2', '3', '1', '0']);
+  assert.equal(await page.locator('.timeline .heads').textContent().then((text) => text?.includes('No.')), true, 'the numbers have their head');
+
+  // A phase without dates spans its parts: from the first part's start to the last part's end,
+  // drawn as a span and in the level's colour, and it is not trayed as undated.
+  const filled = async (title) => page.locator('.timeline .rows > .row', { hasText: title }).first().locator('.track .cell[data-filled]').count();
+  assert.equal(await filled('Preparation'), 19, 'Preparation spans Sign the lease to Order the furniture');
+  assert.equal(await filled('Lease and layout'), 8, 'Lease and layout spans Sign the lease');
+  assert.equal(await filled('Sign the lease'), 8, 'a work package keeps its own dates');
+  const span = page.locator('.timeline .rows > .row', { hasText: 'Preparation' }).first().locator('.track .cell[data-filled]').first();
+  assert.equal(await span.getAttribute('data-summary'), '', 'the phase is drawn as a span');
+  assert.ok(await span.getAttribute('data-color'), 'the span takes its level colour');
+  assert.equal(await page.locator('[data-undated-open]').count(), 0, 'a spanned phase is not without dates');
+
+  // The phase's title is bold and the level's symbol stands before every title.
+  assert.equal(await page.locator('.timeline .rows > .row', { hasText: 'The move' }).locator('.title[data-strong]').count(), 1);
+  assert.equal(await page.locator('.timeline .rows > .row .lead > .tile').count(), 6);
+
+  // What the bars say, in words under the chart.
+  const legend = page.getByRole('list', { name: 'What the bars say' });
+  assert.deepEqual((await legend.getByRole('listitem').allTextContents()).map((each) => each.trim()), [
+    'No dates of its own: spans what is below', 'Its own dates', 'One date',
+  ]);
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: 1440 px — the bars wear their levels\' colours, a work package teal and filled, an activity\'s date a slate ring (scene #s9)', async (t) => {
+  const { page, errors } = await classicTimeline(t);
+  await page.locator('.timeline .row', { hasText: 'Collect the signatures' }).waitFor({ timeout: 15_000 });
+  const bar = page.locator('.timeline .rows > .row', { hasText: 'Sign the lease' }).locator('.track .cell[data-filled]').first();
+  assert.equal(await bar.getAttribute('data-color'), 'teal', 'a work package is teal');
+  const point = page.locator('.timeline .rows > .row', { hasText: 'Collect the signatures' }).locator('.track .cell[data-point]');
+  assert.equal(await point.getAttribute('data-color'), 'slate', 'an activity is slate');
+  const drawn = await page.evaluate(() => {
+    const css = (selector) => getComputedStyle(document.querySelector(selector));
+    const probe = document.createElement('span');
+    document.querySelector('.timeline').append(probe);
+    probe.style.color = 'var(--label-teal-fg)';
+    const teal = getComputedStyle(probe).color;
+    probe.style.color = 'var(--label-slate-fg)';
+    const slate = getComputedStyle(probe).color;
+    probe.remove();
+    return { teal, slate, bar: css('.row .cell[data-color="teal"][data-filled]').backgroundColor, ring: css('.row .cell[data-point][data-color="slate"]').boxShadow };
+  });
+  assert.equal(drawn.bar, drawn.teal, 'the bar is filled in teal');
+  assert.ok(drawn.ring.startsWith(drawn.slate), `the date is a ring in slate: ${drawn.ring}`);
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: 1440 px — on a month\'s plan every title reads whole, and no row menu stands over one until asked (scene #s9)', async (t) => {
+  const { page, errors } = await classicTimeline(t);
+  await page.locator('.timeline .row', { hasText: 'Collect the signatures' }).waitFor({ timeout: 15_000 });
+  await page.mouse.move(1, 1);
+  const titles = await page.locator('.timeline .rows > .row .lead .title').evaluateAll((all) => all.map((title) => ({
+    text: title.textContent.trim(), isCut: title.scrollWidth > title.clientWidth,
+  })));
+  assert.deepEqual(titles.filter((each) => each.isCut).map((each) => each.text), [], 'no title is cut');
+  const menus = await page.locator('.timeline .rows > .row .lead .action').evaluateAll((all) => all.map((menu) => menu.getBoundingClientRect().width));
+  assert.ok(menus.length > 0 && menus.every((width) => width <= 2), `no menu is drawn before the pointer or the focus reaches its row: ${menus}`);
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: 1440 px — an empty tree by level draws no numbers and no legend', async (t) => {
+  const { page, reads } = await classicTimeline(t, { empty: true });
+  await page.getByText('Nothing to plan here yet').waitFor({ timeout: 10_000 });
+  assert.equal(reads.at(-1)?.scope?.include_descendants, true, 'the timeline reads its entries at every depth');
+  assert.equal(await page.locator('.timeline .number').count(), 0);
+  assert.equal(await page.getByRole('list', { name: 'What the bars say' }).count(), 0);
+});
+
+test('chromium: 1440 px — a phase folds its parts by its twist and by the keyboard, a phase in a phase is tagged, and a span says it comes from its parts (UC-WRK-49 check 5)', async (t) => {
+  const { page, errors } = await classicTimeline(t);
+  await page.locator('.timeline .row', { hasText: 'Collect the signatures' }).waitFor({ timeout: 15_000 });
+  const titles = () => page.locator('.timeline .rows > .row .title').allTextContents().then((all) => all.map((each) => each.trim()));
+
+  // The phase in a phase carries its tag; the top phase spans and says so after its band.
+  const lease = page.locator('.timeline .rows > .row', { hasText: 'Lease and layout' });
+  assert.deepEqual((await lease.locator('.tag').allTextContents()).map((each) => each.trim()), ['Phase in a Phase'], 'a phase in a phase is tagged');
+  assert.deepEqual((await page.locator('.timeline .rows > .row', { hasText: 'Preparation' }).locator('[data-note]').allTextContents()).map((each) => each.trim()), ['from its parts'], 'a span says it comes from its parts');
+
+  // A row with parts has a twist that says whether it is open; a leaf has none.
+  const twist = page.getByRole('button', { name: 'Parts of Lease and layout' });
+  assert.equal(await twist.getAttribute('aria-expanded'), 'true', 'an open row says so');
+  assert.equal(await page.getByRole('button', { name: 'Parts of Collect the signatures' }).count(), 0, 'a leaf has no twist');
+  await twist.click();
+  assert.deepEqual(await titles(), ['Preparation', 'Lease and layout', 'Order the furniture', 'The move'], 'a folded row hides what is below it');
+  assert.equal(await twist.getAttribute('aria-expanded'), 'false');
+  // The numbers stay where the tree put them.
+  assert.equal((await page.locator('.timeline .rows > .row', { hasText: 'Order the furniture' }).locator('.number').textContent())?.trim(), '1.2');
+
+  // The keyboard: the arrow towards the reading direction opens, the one against it folds.
+  await page.getByRole('button', { name: 'Lease and layout', exact: true }).focus();
+  await page.keyboard.press('ArrowRight');
+  assert.deepEqual(await titles(), ['Preparation', 'Lease and layout', 'Sign the lease', 'Collect the signatures', 'Order the furniture', 'The move'], 'ArrowRight opens it');
+  await page.getByRole('button', { name: 'Preparation', exact: true }).focus();
+  await page.keyboard.press('ArrowLeft');
+  assert.deepEqual(await titles(), ['Preparation', 'The move'], 'ArrowLeft folds it');
+  assert.deepEqual(errors(), []);
+});
+
+test('chromium: 1440 px — the list tree is numbered where a level nests, as the timeline is (scene #s9)', async (t) => {
+  const browser = await sharedChromium(t);
+  const walk = await productWalk(browser, {
+    modules: ['WORKFLOWS'], width: 1440, height: 900,
+    answer: (method, path, query, body) => {
+      if (path === '/levels' && method === 'GET') return { json: { data: CLASSIC_LEVELS, release_waiting: false } };
+      if (path === `/containers/${MOVE_PLAN.id}` && method === 'GET') return { json: MOVE_PLAN };
+      if (path === '/containers' && query.get('parent_id') === MOVE_PLAN.parent_id) return { json: { data: [MOVE_PLAN], items: [], page: PAGE.page } };
+      if (path === '/items:query' && body?.scope?.container_id === MOVE_PLAN.id) {
+        // A tree a filter narrows arrives whole, with the ancestors of what it keeps.
+        const rows = body.with_ancestors ? CLASSIC : CLASSIC.filter((row) => row.parent_id === null);
+        return { json: { data: rows, groups: [], page: PAGE.page, total: rows.length } };
+      }
+      return undefined;
+    },
+  });
+  t.after(walk.close);
+  const { page } = walk;
+  await page.goto(`${served.origin}/collections/${MOVE_PLAN.id}`);
+  await page.locator('[data-opener="view"]:visible').click();
+  await page.locator('[data-view-panel]').getByRole('combobox', { name: 'What is seen' }).click();
+  await page.keyboard.type('is: open ');
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Collect the signatures', exact: true }).waitFor({ timeout: 10_000 });
+  const rows = await page.locator('.task-row').evaluateAll((all) => all.map((row) => `${row.querySelector('.number')?.textContent?.trim()} ${row.querySelector('a')?.textContent?.trim()}`));
+  assert.deepEqual(rows, [
+    '1 Preparation', '1.1 Lease and layout', '1.1.1 Sign the lease', '1.1.1.1 Collect the signatures', '1.2 Order the furniture', '2 The move',
+  ], 'each row its outline number by its place among its siblings');
+  assert.deepEqual(walk.errors(), []);
 });

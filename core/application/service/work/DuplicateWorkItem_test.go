@@ -782,3 +782,44 @@ func TestACopyUnderAParentThatDoesNotAllowTheTypeIsRefused(t *testing.T) {
 		t.Error("a refused copy wrote something")
 	}
 }
+
+// L-3 by the subtree on a copy: a work package holding an activity copied under a task at depth
+// eleven puts the activity's copy at thirteen, refused items.depth_exceeded with nothing written;
+// under a task at depth ten it lands at twelve.
+func TestACopiedSubtreeStaysWithinTheDepth(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		depth int
+		code  string
+	}{
+		{"the deepest copy at twelve", 10, ""},
+		{"the deepest copy at thirteen", 11, "items.depth_exceeded"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newDuplicateHarness(t)
+			task := h.withTask()
+			pack, _ := h.withSubtree(task)
+			deep := task
+			deep.ID, deep.Depth = deepParentID, tc.depth
+			deep.Path = domain.RootPath(deepParentID)
+			h.items.stored[deep.ID] = deep
+
+			_, err := h.handler.Execute(t.Context(), actor(), DuplicateWorkItemCommand{
+				ItemID: pack.ID, TargetParentID: deep.ID, ParentGiven: true, IncludeSubtree: true,
+			})
+			if tc.code == "" {
+				if err != nil {
+					t.Fatalf("refused: %v", err)
+				}
+				if last := h.items.copies[len(h.items.copies)-1].Item; last.Depth != 12 {
+					t.Errorf("the activity's copy stands at %d", last.Depth)
+				}
+				return
+			}
+			ladderRefused(t, err, tc.code)
+			if len(h.items.copies) != 0 || len(h.events.appended) != 0 {
+				t.Error("a refused copy wrote something")
+			}
+		})
+	}
+}

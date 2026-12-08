@@ -36,6 +36,7 @@ import { join, dirname } from 'node:path';
 import { chromium, firefox, webkit } from 'playwright';
 
 import { serve } from './serve.mjs';
+import { offeredOptions } from './choose.mjs';
 
 const WORKBENCH = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'packages', 'design-system', 'dist', 'workbench');
 
@@ -133,8 +134,9 @@ async function boxes(page, selector = '.host *') {
     const out = [];
     const origin = document.querySelector('.host').getBoundingClientRect();
     for (const element of document.querySelectorAll(selector)) {
-      // The bubble is out of the flow by design; an option of a native list has no box of its own.
-      if (element.closest('[role="tooltip"], option, optgroup')) continue;
+      // The bubble is out of the flow by design; an option of a native list and a hidden input that
+      // carries a value have no box of their own.
+      if (element.closest('[role="tooltip"], option, optgroup, input[type="hidden"]')) continue;
       // A visually hidden name is clipped to nothing and positioned against the page, not the
       // pane: when focus scrolls a wide pane it stays where it was, which is no layout change.
       if (getComputedStyle(element).clipPath === 'inset(50%)') continue;
@@ -165,8 +167,9 @@ async function rowShape(page, which, selector = '*') {
     const origin = row.getBoundingClientRect();
     const out = [[origin.width, origin.height]];
     for (const element of row.querySelectorAll(selector)) {
-      // The bubble is out of the flow by design; an option of a native list has no box of its own.
-      if (element.closest('[role="tooltip"], option, optgroup')) continue;
+      // The bubble is out of the flow by design; an option of a native list and a hidden input that
+      // carries a value have no box of their own.
+      if (element.closest('[role="tooltip"], option, optgroup, input[type="hidden"]')) continue;
       const box = element.getBoundingClientRect();
       out.push([element.tagName, box.x - origin.x, box.y - origin.y, box.width, box.height]);
     }
@@ -386,10 +389,10 @@ async function checkShape(page, what) {
   assertSame(without.slice(1), withReason.slice(1), `${what}, the row with an option's reason against the row without`);
   // The same option says more where it is unavailable than where it is not: its reason. Compared
   // with its twin rather than with the reason's words, which the +40 % axis rewrites.
-  const option = page.locator('.host [data-case="with"] option[disabled]').first();
-  const value = await option.getAttribute('value');
-  const twin = page.locator(`.host [data-case="without"] option[value="${value}"]`);
-  const [said, plain] = [(await option.textContent()).trim(), (await twin.textContent()).trim()];
+  const listed = async (which) => offeredOptions(page.locator(`.host [data-case="${which}"] [role="combobox"]`).first());
+  const option = (await listed('with')).find((each) => each.isDisabled);
+  const twin = (await listed('without')).find((each) => each.value === option.value);
+  const [said, plain] = [option.label, twin.label];
   assert.ok(said.length > plain.length, `${what}: the unavailable option says "${said}", not why`);
 }
 

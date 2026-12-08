@@ -88,29 +88,52 @@ export interface MenuItem {
    */
   readonly shortcut?: { readonly drawn: readonly string[]; readonly aria: string };
   /**
-   * Whether this is the choice that holds now, in a menu that picks one of several (a size): set,
-   * the item is a `menuitemradio` and the chosen one carries a tick at its end. Left out, an action.
+   * A choice rather than an act: `radio` is one of the items of that kind (the current order, a
+   * mode), `checkbox` one of several that are on or off (the labels shown, the columns). Each
+   * says `checked`, and its mark stands at the item's end: a tick for a radio, a box for a checkbox.
    */
-  readonly isChecked?: boolean;
+  readonly kind?: 'radio' | 'checkbox';
+  /** Whether a `kind` item is chosen now. `aria-checked`, never only a colour. */
+  readonly checked?: boolean;
 }
 
-/** A run of a menu's items between dividers and headings: a named run is a group (`role="group"`) labelled by its heading. */
+/** The role of an item, by its kind: a plain act, or a choice a reader hears as checked or not. */
+export function menuItemRole(item: MenuItem): 'menuitem' | 'menuitemradio' | 'menuitemcheckbox' {
+  return item.kind === 'radio' ? 'menuitemradio' : item.kind === 'checkbox' ? 'menuitemcheckbox' : 'menuitem';
+}
+
+/**
+ * A run of a menu's items: a group (`role="group"`) when it is named by its heading, or when it is
+ * a set of radio items among other items.
+ */
 export interface MenuRun {
   readonly heading: string | undefined;
   readonly hasSeparatorBefore: boolean;
+  readonly isGroup: boolean;
   readonly items: readonly { readonly item: MenuItem; readonly index: number }[];
 }
 
 /**
- * The runs a menu's items stand in: a new run at each divider and each heading. A heading names its
- * run for a screen reader as a group; the items keep their order and their index, so the arrows and
- * type-ahead walk the one list as before.
+ * The runs a menu's items stand in (APG menu): a new run at each divider, each heading and where
+ * radio items start or end, so a set of radio items among plain ones is chosen within itself, not
+ * within the whole menu. The items keep their order and their index, so the arrows and type-ahead
+ * walk the one list as before.
  */
 export function menuRuns(items: readonly MenuItem[]): MenuRun[] {
-  const runs: { heading: string | undefined; hasSeparatorBefore: boolean; items: { item: MenuItem; index: number }[] }[] = [];
+  const runs: { heading: string | undefined; hasSeparatorBefore: boolean; isRadio: boolean; items: { item: MenuItem; index: number }[] }[] = [];
   items.forEach((item, index) => {
-    if (runs.length === 0 || item.hasSeparatorBefore || item.groupHeading) runs.push({ heading: item.groupHeading, hasSeparatorBefore: index > 0 && !!item.hasSeparatorBefore, items: [] });
-    runs[runs.length - 1]!.items.push({ item, index });
+    const isRadio = item.kind === 'radio';
+    const last = runs.at(-1);
+    if (last && !item.hasSeparatorBefore && !item.groupHeading && last.isRadio === isRadio) last.items.push({ item, index });
+    else runs.push({ heading: item.groupHeading, hasSeparatorBefore: index > 0 && !!item.hasSeparatorBefore, isRadio, items: [{ item, index }] });
   });
-  return runs;
+  return runs.map(({ heading, hasSeparatorBefore, isRadio, items: each }) => ({
+    heading,
+    hasSeparatorBefore,
+    isGroup: heading !== undefined || (isRadio && runs.length > 1),
+    items: each,
+  }));
 }
+
+/** Every row of a menu, whatever its kind: what the arrows walk. */
+export const MENU_ROWS = '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]';

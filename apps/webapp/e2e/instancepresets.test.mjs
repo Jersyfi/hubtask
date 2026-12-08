@@ -21,6 +21,7 @@ import { chooseInRow, rowMenu } from './rowmenu.mjs';
 import { MANIFEST, PRESET_SETTINGS, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
 import { chipsOf, focused, pick } from './several.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -116,7 +117,7 @@ test('chromium: an operator creates, renames, starts again, makes default, locks
   await page.getByRole('main').getByRole('button', { name: 'New preset' }).click();
   const create = page.locator('[data-installation-preset-create]');
   await create.getByRole('textbox', { name: 'New preset' }).fill('Site visit');
-  await create.getByLabel('Starts from').selectOption('PROJECT');
+  await choose(create.getByLabel('Starts from'), 'PROJECT');
   // Each act below is taken once the one before has ended - its dialog closed -, as a person
   // does: the page takes one write at a time.
   const creating = page.getByRole('dialog', { name: 'New preset' });
@@ -135,7 +136,7 @@ test('chromium: an operator creates, renames, starts again, makes default, locks
   await practice.getByText('Practice visits', { exact: true }).waitFor({ timeout: 10_000 });
   await chooseInRow(practice, 'Start again from…');
   const restarting = page.getByRole('dialog', { name: /^Start “/ });
-  await restarting.getByLabel('Settings').selectOption('LIST');
+  await choose(restarting.getByLabel('Settings'), 'LIST');
   await restarting.getByRole('button', { name: 'Start again' }).click();
   await restarting.waitFor({ state: 'hidden', timeout: 10_000 });
   const changes = written.filter((write) => write.method === 'PATCH' && write.path === `/admin/presets/${PRACTICE.id}`);
@@ -168,20 +169,20 @@ test('chromium: an operator creates, renames, starts again, makes default, locks
   const defaultSelect = defaults.getByLabel('New workspaces start from');
   const locksOf = (name) => defaults.getByRole('button', { name: new RegExp(`^Locked in every workspace to “${name}”`, 'u') });
   let madeDefault = answered(page, 'PATCH', `/admin/presets/${PRACTICE.id}`);
-  await defaultSelect.selectOption(PRACTICE.id);
+  await choose(defaultSelect, PRACTICE.id);
   await madeDefault;
   assert.deepEqual(written.filter((write) => write.path === `/admin/presets/${PRACTICE.id}`).at(-1)?.body, { is_default: true });
   await locksOf('Practice visits').waitFor({ timeout: 10_000 });
   // The default is withdrawn from the preset that holds it now - Practice, once the read after the
   // last write says so.
   madeDefault = answered(page, 'PATCH', `/admin/presets/${PRACTICE.id}`);
-  await defaultSelect.selectOption('');
+  await choose(defaultSelect, '');
   await madeDefault;
   assert.deepEqual(written.filter((write) => write.path === `/admin/presets/${PRACTICE.id}`).at(-1)?.body, { is_default: false });
   await defaults.locator('[data-installation-preset-locks]').waitFor({ state: 'detached', timeout: 10_000 });
   // And Craft made the default again, for the withdrawal below.
   madeDefault = answered(page, 'PATCH', `/admin/presets/${CRAFT.id}`);
-  await defaultSelect.selectOption(CRAFT.id);
+  await choose(defaultSelect, CRAFT.id);
   await madeDefault;
   assert.deepEqual(written.filter((write) => write.path === `/admin/presets/${CRAFT.id}`).at(-1)?.body, { is_default: true });
   await locksOf('Craft order').waitFor({ timeout: 10_000 });

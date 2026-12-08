@@ -18,6 +18,7 @@ import { sharedChromium } from './browser.mjs';
 import { serve } from './serve.mjs';
 import { ACCOUNT, ARCHIVED, ARCHIVED_ENTRY, ARCHIVED_HUB, COLLECTION, IN_ARCHIVED, ITEMS, UNDER_ARCHIVED, UNDER_ARCHIVED_ENTRY, signedIn, viewBar, openNewCollection } from './fixture.mjs';
 import { unfoldFields } from './reveal.mjs';
+import { choose, offeredOptions } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -162,8 +163,7 @@ for (const width of WIDTHS) {
     assert.match(await description(status), /This entry is archived/);
 
     // Its child is an entry of its own and is not archived with it (ArchiveWorkItem.go). On a phone
-    // one section shows at a time (§7): the parts are a press away.
-    if (width < 600) await page.getByRole('navigation', { name: /^Sections of/ }).getByRole('link', { name: /^Parts/ }).click();
+    // the parts stand in view under the details, as #s7 draws them.
     await page.getByText(UNDER_ARCHIVED_ENTRY.title).first().waitFor({ timeout: 10_000 });
     const child = page.getByRole('checkbox', { name: `Mark ${UNDER_ARCHIVED_ENTRY.title} as done` });
     assert.equal(await child.getAttribute('aria-disabled'), null, 'the child of an archived entry is frozen');
@@ -227,7 +227,7 @@ const TEMPLATES = [
   { id: '01a0e2e0-0000-7000-8000-0000000007a2', scope_type: 'TENANT', scope_id: null, name: 'Weekly review', root_type: 'TASK', nodes: [], created_at: '2026-09-01T08:00:00Z', version: 1 },
 ];
 const VIEWS = [
-  { id: '01a0e2e0-0000-7000-8000-0000000007b1', scope_type: 'ACCOUNT', scope_id: ACCOUNT.id, name: 'Mine, due soon', layout: 'LIST_COLLAPSED', query: {}, sharing: 'PRIVATE', version: 1 },
+  { id: '01a0e2e0-0000-7000-8000-0000000007b1', scope_type: 'ACCOUNT', scope_id: ACCOUNT.id, name: 'Mine, due soon', layout: 'LIST_COLLAPSED', query: { scope_container_id: COLLECTION.id }, sharing: 'PRIVATE', version: 1 },
 ];
 
 /**
@@ -256,8 +256,8 @@ async function openPart(page, tab, mayShape) {
   await add.first().click();
   // The templates are a way of adding: a tab of capture, the list in its panel.
   const capture = page.getByRole('dialog', { name: 'Capture' });
-  await capture.getByRole('tab', { name: 'From a template' }).click();
-  const dialog = capture.getByRole('tabpanel');
+  await capture.getByRole('radio', { name: 'From a template' }).click();
+  const dialog = capture;
   await dialog.waitFor();
   return dialog;
 }
@@ -288,7 +288,8 @@ for (const [role, may] of [['OWNER', { use: true, shape: true }], ['MEMBER', { u
       assert.equal(await rows.nth(0).getByRole('button', { name: 'Edit' }).count(), 0);
     }
     assert.equal(await dialog.getByRole('button', { name: 'Define a template' }).count(), may.shape ? 1 : 0);
-    assert.equal(await dialog.locator('[aria-disabled="true"]').count(), 0, 'a control is drawn off with a reason');
+    // The panel's own controls; capture's ways of adding above it say their own refusals.
+    assert.equal(await dialog.locator('[aria-disabled="true"]:not([role="radio"])').count(), 0, 'a control is drawn off with a reason');
 
     if (may.shape) {
       // Generate is never switched off for an empty description: pressed, the field says so.
@@ -337,9 +338,9 @@ test('chromium: 1280 px — a saved view offers sharing only to who may share, a
     assert.equal(await dialog.getByRole('button', { name: 'Save who sees it' }).count(), mayShare ? 1 : 0, `${role}: sharing offered against the role`);
     assert.equal(await dialog.getByText('A public link is not offered').filter({ visible: true }).count(), 0, 'the refusal is a line under the field');
     if (mayShare) {
-      const option = dialog.getByLabel('Who sees it').locator('option', { hasText: 'Anyone with a link' });
-      assert.match(await option.textContent(), /— A public link is not offered/);
-      assert.equal(await option.getAttribute('disabled'), '');
+      const option = (await offeredOptions(dialog.getByLabel('Who sees it'))).find((each) => each.label.startsWith('Anyone with a link'));
+      assert.match(option.label, /— A public link is not offered/);
+      assert.equal(option.isDisabled, true);
     }
     assert.deepEqual(failures, []);
     await context.close();
@@ -368,7 +369,7 @@ for (const width of WIDTHS) {
       await page.getByRole('menuitem', { name: 'Select entries' }).click();
     } else await page.getByRole('button', { name: 'Select entries' }).click();
     await page.getByRole('checkbox', { name: `Select ${ITEMS[0].title}` }).check();
-    await page.getByLabel('Do this').selectOption({ label: 'Give to somebody' });
+    await choose(page.getByLabel('Do this'), { label: 'Give to somebody' });
     const apply = page.getByRole('button', { name: 'Apply', exact: true });
     assert.equal(await apply.getAttribute('aria-disabled'), null, 'Apply is switched off for want of a person');
     await apply.click();

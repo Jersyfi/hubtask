@@ -55,7 +55,11 @@ type world struct {
 	preview      usecase.Output
 	// previewWithheld makes the previews refuse the reader, as a token without their scope is.
 	previewWithheld bool
-	grants          []any
+	// relevel is what the structure previews answer as their relevel lines, and structureRefusal
+	// a refusal they answer instead, as a Move to that breaks a rank is refused.
+	relevel          []any
+	structureRefusal error
+	grants           []any
 	// hub is the one hub GetContainer answers, hubStructure its own structure values and scheme
 	// the workflow scheme ListWorkflows answers.
 	hub          string
@@ -79,13 +83,23 @@ type world struct {
 	offered             []string
 	// mailboxes, nil withholding them, are what ListMailboxes answers.
 	mailboxes []any
+	// levels, nil withholding the section, are what ListLevels answers, in rank order.
+	levels []map[string]any
+	// moduleOptions are the options ListModules answers on its WORKFLOWS row.
+	moduleOptions []any
+	// hubModuleOptions, where set, are what ListModules answers at a hub: the hub's own values.
+	hubModuleOptions []any
+	// ladderChecked makes the structure previews validate a ladder over levels and the planned
+	// levels as the server does, refusing it as the server would.
+	ladderChecked bool
 }
 
 func (w *world) clone() *world {
 	out := &world{types: map[string]map[string]any{}, roles: map[string]map[string]any{}, failOn: w.failOn,
 		workspace: w.workspace, ai: w.ai, timePolicy: w.timePolicy, inputs: maps.Clone(w.inputs), workflows: w.workflows, workflowsOff: w.workflowsOff, preview: w.preview, previewWithheld: w.previewWithheld, grants: w.grants, mailboxes: w.mailboxes,
 		hub: w.hub, hubStructure: maps.Clone(w.hubStructure), scheme: w.scheme, hubCalendars: w.hubCalendars, fields: w.fields, fieldReach: w.fieldReach, containers: w.containers,
-		calendars: w.calendars, policies: w.policies, offered: w.offered}
+		calendars: w.calendars, policies: w.policies, offered: w.offered, levels: slices.Clone(w.levels),
+		moduleOptions: w.moduleOptions, hubModuleOptions: w.hubModuleOptions, ladderChecked: w.ladderChecked}
 	if w.views != nil {
 		out.views = map[string]map[string]any{}
 		for k, v := range w.views {
@@ -193,8 +207,17 @@ func (c catalogue) Invoke(_ context.Context, name string, _ appshared.ActorConte
 			w.inputs = map[string][]usecase.Input{}
 		}
 		w.inputs[name] = append(w.inputs[name], in)
+		if w.structureRefusal != nil {
+			return nil, w.structureRefusal
+		}
+		if w.ladderChecked {
+			if err := ladderOverWorld(w, in); err != nil {
+				return nil, err
+			}
+		}
 		return usecase.Output{"narrows": true, "levels": []any{map[string]any{"type": "ACTIVITY", "entries": 3}},
-			"fields": []any{map[string]any{"type": "TASK", "capability": "dates", "entries": 5}}}, nil
+			"fields":  []any{map[string]any{"type": "TASK", "capability": "dates", "entries": 5}},
+			"relevel": w.relevel}, nil
 	case "ListHubCalendars":
 		if w.hubCalendars == nil {
 			return nil, shared.ErrValidation.WithDetail("module.off")
@@ -227,8 +250,17 @@ func (c catalogue) Invoke(_ context.Context, name string, _ appshared.ActorConte
 		}
 		w.inputs[name] = append(w.inputs[name], in)
 		return w.preview, nil
+	case "ListLevels", "CreateLevel", "ChangeLevel", "DeleteLevel":
+		return levelsAnswer(w, name, in)
 	case "ListModules":
-		return usecase.Output{"modules": []any{map[string]any{"module": "WORKFLOWS", "on": !w.workflowsOff, "source": "WORKSPACE"}}}, nil
+		row := map[string]any{"module": "WORKFLOWS", "on": !w.workflowsOff, "source": "WORKSPACE"}
+		if w.moduleOptions != nil {
+			row["options"] = w.moduleOptions
+		}
+		if w.hubModuleOptions != nil && in.String("hub_id") != "" {
+			row["source"], row["options"] = "HUB", w.hubModuleOptions
+		}
+		return usecase.Output{"modules": []any{row}}, nil
 	case "CreateWorkflow":
 		if w.workflows == nil {
 			return nil, module.Set{}.Require(module.Workflows)
@@ -340,6 +372,11 @@ func (c catalogue) Invoke(_ context.Context, name string, _ appshared.ActorConte
 			return usecase.Output{"id": knownGroup}, nil
 		}
 		return nil, shared.ErrNotFound.WithDetail("groups.not_found")
+	case "SetModuleOption":
+		if w.inputs == nil {
+			w.inputs = map[string][]usecase.Input{}
+		}
+		w.inputs[name] = append(w.inputs[name], in)
 	case "SetModule":
 		w.inputs[name] = append(w.inputs[name], in)
 		if in.String("module") == string(module.Workflows) && in.String("switch") == "ON" && w.workflowsOff {

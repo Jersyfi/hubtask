@@ -11,13 +11,13 @@
   // in which of them (check 13) - because it changes no hub by itself.
   //
   // **What a level above locked is not offered** (check 6): the control is switched off with the
-  // reason, and the chip says whose value it is and whom to ask. A value set here offers *Reset*,
-  // which hands the module back to the level above.
+  // reason, and the tag says the level that locked it. *Reset* hands a value set here back to the
+  // level above, in the card's foot where it would change what the place uses.
 
   import { untrack } from 'svelte';
 
-  import { Button, ChoiceCards, Dialog, Disclosure, IconButton, Inline, MoveCheck, ProgressBar, SettingRow, Spinner, Switch, type MoveCheckItem } from '@hubtask/design-system/components';
-  import type { ConfigTemplate, ConfigTemplateList, ModuleList, ModuleReach, ModuleState, ResourceState } from '@hubtask/sync-engine';
+  import { Button, Callout, ChoiceCards, Dialog, Disclosure, IconButton, Inline, MoveCheck, ProductCard, ProgressBar, Spinner, StateLozenge, Switch, type MoveCheckItem } from '@hubtask/design-system/components';
+  import type { ConfigTemplate, ConfigTemplateList, ModuleList, ModuleOption, ModuleReach, ModuleState, ResourceState } from '@hubtask/sync-engine';
 
   import { buckets } from '../data/buckets.svelte.ts';
   import { workflows } from '../data/workflows.svelte.ts';
@@ -25,8 +25,13 @@
   import { needsChoice, rowsInReach, strandedBy, type OffChoice, type RowReach, type SchemeRow } from './workflowsoff.ts';
 
   import ModuleOnQuestion from './ModuleOnQuestion.svelte';
-  import ValueSource from './ValueSource.svelte';
-  import ViewAsFile from '../settings/ViewAsFile.svelte';
+  import HideQuestion from './HideQuestion.svelte';
+  import ProductOptionsAdmin from './ProductOptionsAdmin.svelte';
+  import ProductOptionsHub from './ProductOptionsHub.svelte';
+  import { BASE, inProductOrder, lockOf, markOf, productCodes, workspaceOptions } from '../product/catalogue.ts';
+  import { changesOf, isChangedHere, startedFrom } from '../product/hub.ts';
+  import { bundleFrom } from '../product/bundle.ts';
+  import { alsoAdds, isOffered } from '../product/addsheet.ts';
   import SectionFindings from '../settings/SectionFindings.svelte';
   import { asksFirst, isSetHere, moduleCodes, modules, offReach, unavailableBecause } from '../data/modules.svelte.ts';
   import { manifest } from '../data/capabilities.svelte.ts';
@@ -46,14 +51,18 @@
     hubId?: string;
     /** Where a hub made from a *Start with…* template is opened. */
     onnavigate?: (path: string) => void;
-    /** The workspace's *View as file*, opened from the page's head. */
-    isFileOpen?: boolean;
-    /** Whether the head draws *View as file*, so the list draws no trigger of its own. */
-    isTriggerHidden?: boolean;
   }
 
-  let { hubId, onnavigate, isFileOpen = $bindable(false), isTriggerHidden = false }: Props = $props();
+  const { hubId, onnavigate }: Props = $props();
   const place = $derived(hubId ? 'HUB' : 'WORKSPACE');
+  /** Whom may shape the workspace is offered its switches; anybody else reads them as words (P-05). */
+  const shapes = $derived(holdsHere('STRUCTURE') === true);
+  /** Whether *Reset* would change what the place uses (UC-WRK-50 check 13), not only switch it on. */
+  const resets = (state: ModuleState): boolean =>
+    shapes && !state.locked_by && isSetHere(state, place)
+    && (place === 'HUB' ? state.on !== (manifest.value?.modules_on ?? []).includes(state.module) : !state.on);
+  /** The one product whose options stand unfolded on *Products* (scene #s10h). */
+  let unfolded = $state<ModuleState['module'] | undefined>(undefined);
 
   let reading = $state<ResourceState<ModuleList>>({ status: 'idle' });
   $effect(() => {
@@ -61,15 +70,14 @@
     return untrack(() => modules.at(at, (next) => (reading = next)));
   });
   const all = $derived(reading.status === 'ready' ? reading.data.modules : []);
-  /** The page's values as its part of the configuration document (configuration/ui.md A10). */
-  const shown = $derived(
-    all.map((state) => ({
-      key: `module.${state.module.toLowerCase()}`,
-      value: state.on,
-      source: state.source,
-      lockedBy: state.locked_by,
-    })),
-  );
+  /** The workspace's options at a hub: the standard set a change of the hub's is counted against (#s10f). */
+  let workspaceReading = $state<ResourceState<ModuleList>>({ status: 'idle' });
+  $effect(() => {
+    if (!hubId) return;
+    return untrack(() => modules.at(undefined, (next) => (workspaceReading = next)));
+  });
+  const standardOf = (module: ModuleState['module']): readonly ModuleOption[] | undefined =>
+    workspaceReading.status === 'ready' ? workspaceReading.data.modules.find((state) => state.module === module)?.options : undefined;
   const readRefusal = $derived(
     reading.status === 'failed' ? renderProblem(reading.error, messages) : undefined,
   );
@@ -263,6 +271,48 @@
   const templateName = (template: ConfigTemplate): string =>
     template.origin === 'HUBTASK' ? t(`app.structure.preset.${template.key.toUpperCase()}`) : template.name;
 
+  // A hub's *Started from* (scene #s10f): the template whose hub part it took, and how many options
+  // it changed since from the standard set it was given.
+  let hubTemplates = $state<readonly ConfigTemplate[]>([]);
+  $effect(() => {
+    const at = hubId;
+    if (!at) return;
+    return untrack(() => config.templates((next: { status: string; data?: ConfigTemplateList }) => {
+      if (next.status === 'ready' && Array.isArray(next.data?.data)) hubTemplates = next.data.data;
+    }, at));
+  });
+  const onHere = $derived(all.filter((state) => state.on).map((state) => state.module));
+  const started = $derived(hubId ? startedFrom(hubTemplates, all) : undefined);
+  /** The bundle a product in use came from (`ModuleState.bundle`, UC-WRK-50 check 12), as its foot says. */
+  const bundleNote = (state: ModuleState): string | undefined => {
+    const name = state.on ? bundleFrom(state.bundle, hubTemplates, templateName) : undefined;
+    return name ? t('app.products.bundle_from', { template: name }) : undefined;
+  };
+  const hubChanges = $derived(all.filter((state) => state.on).reduce((sum, state) => sum + changesOf(state.options, standardOf(state.module)), 0));
+
+  /** *Back to the standard set*: each option the hub stored is handed back; asked first where one in use may hide. */
+  let backing = $state<{ state: ModuleState; options: ModuleOption[] } | undefined>(undefined);
+  let isBacking = $state(false);
+  function askBack(state: ModuleState) {
+    const changed = (state.options ?? []).filter((option) => isChangedHere(option, standardOf(state.module)));
+    const hides = changed.filter((option) => option.on);
+    if (hides.length === 0) { void back(state, changed); return; }
+    backing = { state, options: changed };
+    isBacking = true;
+  }
+  async function back(state: ModuleState, changed: readonly ModuleOption[]) {
+    refusal = undefined;
+    busy = state.module;
+    try {
+      for (const option of changed) await modules.setOption(option.module, option.option, { value: 'INHERIT', hub_id: hubId });
+      toast.show({ text: t('app.products.back_done', { product: t(productCodes(state.module).name) }), tone: 'success' });
+    } catch (error) {
+      refusal = { module: state.module, message: renderProblem(error as never, messages).message };
+    } finally {
+      busy = undefined;
+    }
+  }
+
   async function send(state: ModuleState, to: 'ON' | 'OFF' | 'INHERIT', inHubs: readonly string[] = []) {
     refusal = undefined;
     busy = state.module;
@@ -336,83 +386,51 @@
   {:else if readRefusal}
     <FailureNote problem={readRefusal} />
   {:else}
-    <!-- One setting row per module (page-system §9.1): at the workspace the page's section is the
-         region; at a hub, among the hub's other settings, the rows draw their own. -->
-    <div class="modules" class:region={hubId !== undefined}>
-      {#each all as state (state.module)}
-        {@const codes = moduleCodes(state)}
-        {@const reason = unavailableBecause(state, place, manifest.value?.modules_on)}
-        <!-- The product's settings beside its switch, at the workspace and while it is on (§8.2). -->
-        {@const settings = place === 'WORKSPACE' && state.on ? settingsOf(state.module, (permission) => holdsHere(permission) === true) : undefined}
-        <div class="module" data-module={state.module} data-setting={`module.${state.module.toLowerCase()}`}>
-          <SettingRow label={t(codes.name)} help={t(codes.hint)} fieldWidth="md">
-            {#snippet source()}
-              <ValueSource
-                source={state.source}
-                lock={state.locked_by}
-                atHub={place === 'HUB'}
-                value={state.on ? t('app.signin_settings.on') : t('app.signin_settings.off')}
-              />
-              <!-- *Reset* stands beside "Set here", the words it undoes. -->
-              {#if isSetHere(state, place)}
-                <Button tone="subtle" size="sm" data-reset={state.module} onclick={() => send(state, 'INHERIT')}>
-                  {t('app.modules.reset')}
-                </Button>
-              {/if}
-            {/snippet}
-            {#snippet control(nameId)}
-              <span class="acts">
-                <Switch
-                  label={t(codes.name)}
-                  isLabelHidden
-                  aria-labelledby={nameId}
-                  bind:checked={() => drawn[state.module] ?? state.on, (value) => (drawn[state.module] = value)}
-                  onchange={(event) => change(state, event)}
-                  isBusy={busy === state.module}
-                  busyLabel={t('app.workspace.saving')}
-                  disabledReason={reason ? t(reason) : undefined}
-                />
-                {#if settings}<a class="act" href={settings} data-module-settings={state.module}>{t('app.modules.settings_of', { module: t(codes.name) })}</a>{/if}
-              </span>
-            {/snippet}
-          </SettingRow>
-          {#if refusal?.module === state.module}<p class="refusal" role="alert">{refusal.message}</p>{/if}
-          {#if justOn === state.module && state.on}
-            {@const next = switchedOn(state.module, hubId)}
-            {@const starts = mayStart ? startsOf(state.module, catalogue, hubId) : []}
-            <!-- The same note for every module: where it is now, and what it still needs. A tinted
-                 band of the row, not a card inside the region (page-system §4.2). -->
-            <section class="card" aria-label={t('app.modules.on_card', { module: t(codes.name) })} data-switched-on={state.module}>
-              <Inline justify="between" align="center">
-                <p class="card-title">{t('app.modules.on_card', { module: t(codes.name) })}</p>
-                <IconButton icon="x" size="sm" label={t('app.modules.on_card_close')} onclick={() => (justOn = undefined)} />
-              </Inline>
-              <Inline gap="150" align="center" isWrapping>
-                {#if next.find}<a class="act" href={next.find.href}>{t('app.modules.on_find', { place: t(next.find.code) })}</a>{/if}
-                {#if next.setup}<a class="act" href={next.setup.href}>{t(next.setup.code)}</a>{/if}
-              </Inline>
-              {#if starts.length > 0}
-                <Inline gap="150" align="center" isWrapping data-start-with>
-                  <span class="quiet">{t('app.modules.on_start_with')}</span>
-                  {#each starts as start (start.template.key)}
-                    {#if start.href}
-                      <a class="act" href={start.href} data-start-template={start.template.key}>{templateName(start.template)}</a>
-                    {:else}
-                      <Button tone="secondary" size="sm" data-start-template={start.template.key}
-                        onclick={() => onnavigate?.(createHubPath({ template: start.template.key }))}>{templateName(start.template)}</Button>
-                    {/if}
-                  {/each}
-                </Inline>
-              {/if}
-            </section>
-          {/if}
+    {#if hubId}
+      <!-- A hub's Settings → Products (scene #s10f): where it started, the base first, then every
+           product in use or allowed here in the catalogue's one order, each card saying whether the
+           hub uses it. Not two groups: switching would move the card to the other one. -->
+      {#if started}
+        <div data-started-from>
+          <Callout tone="neutral" icon="layers">
+            {t('app.products.started_from')} <b>{templateName(started)}</b> · {t('app.products.changes_since', { count: hubChanges })}
+          </Callout>
         </div>
-      {/each}
-    </div>
+      {/if}
+      <!-- The base in the products' columns, two of three, as #s10f draws it. -->
+      <div class="grid products" data-base>
+        {#each BASE as base (base.key)}
+          {@const codes = productCodes(base.key)}
+          <ProductCard level={3} name={t(codes.name)} line={t(codes.about)} {...base.mark}>
+            {#snippet status()}<StateLozenge label={t('app.products.always_on')} shape="tag" />{/snippet}
+          </ProductCard>
+        {/each}
+      </div>
+      <!-- What the workspace does not allow is not offered here (UC-WRK-50 check 9, P-05). -->
+      <div class="grid products">
+        {#each inProductOrder(all.filter((state) => state.on || isOffered(state, manifest.value?.modules_on))) as state (state.module)}
+          {@render hubCard(state)}
+        {/each}
+      </div>
+    {:else}
+      <!-- Administration → Products (scene #s10h): the base first, then a card per product. -->
+      {#if !shapes}<p class="quiet" data-may-not-shape>{t('app.products.may_not_shape')}</p>{/if}
+      <div class="grid base" data-base>
+        {#each BASE as base (base.key)}
+          {@const codes = productCodes(base.key)}
+          <ProductCard level={3} name={t(codes.name)} line={t(codes.about)} {...base.mark} footNote={t('app.products.in_every_hub')}>
+            {#snippet status()}<StateLozenge label={t('app.products.always_on')} shape="tag" />{/snippet}
+          </ProductCard>
+        {/each}
+      </div>
+      <div class="grid products">
+        {#each inProductOrder(all) as state (state.module)}
+          {@render productCard(state)}
+        {/each}
+      </div>
+    {/if}
     {#if hubId}
       <SectionFindings sections={['scheme', 'tolerance']} {hubId} />
-    {:else}
-      <ViewAsFile values={shown} {place} bind:isOpen={isFileOpen} {isTriggerHidden} />
     {/if}
   {/if}
 </div>
@@ -491,6 +509,152 @@
   </Dialog>
 {/if}
 
+<!-- *Reset* hands the product back to the level above (UC-WRK-50 check 13). The cards draw no origin
+     (#s10f, #s10h), so it stands in the foot, and only where it would change what the place uses:
+     at a hub where its value differs from the workspace's, at the workspace where the product is not
+     allowed - without a plan the level above allows it (UC-INS-21 check 7); a lock says its level. -->
+{#snippet reset(state: ModuleState)}
+  <Button tone="subtle" size="sm" data-reset={state.module} onclick={() => send(state, 'INHERIT')}>
+    {t('app.modules.reset')}
+  </Button>
+{/snippet}
+
+<!-- A refused switch, and the card of a module just switched on (user-experience.md §2.8): where
+     it is now and what it still needs, a tinted band under the switch. -->
+{#snippet afterSwitch(state: ModuleState)}
+  {@const name = t(moduleCodes(state).name)}
+  {#if refusal?.module === state.module}<p class="refusal" role="alert">{refusal.message}</p>{/if}
+  {#if justOn === state.module && state.on}
+    {@const next = switchedOn(state.module, hubId)}
+    {@const starts = mayStart ? startsOf(state.module, catalogue, hubId) : []}
+    <section class="card" aria-label={t('app.modules.on_card', { module: name })} data-switched-on={state.module}>
+      <Inline justify="between" align="center">
+        <p class="card-title">{t('app.modules.on_card', { module: name })}</p>
+        <IconButton icon="x" size="sm" label={t('app.modules.on_card_close')} onclick={() => (justOn = undefined)} />
+      </Inline>
+      <Inline gap="150" align="center" isWrapping>
+        {#if next.find}<a class="act" href={next.find.href}>{t('app.modules.on_find', { place: t(next.find.code) })}</a>{/if}
+        {#if next.setup}<a class="act" href={next.setup.href}>{t(next.setup.code)}</a>{/if}
+      </Inline>
+      {#if starts.length > 0}
+        <Inline gap="150" align="center" isWrapping data-start-with>
+          <span class="quiet">{t('app.modules.on_start_with')}</span>
+          {#each starts as start (start.template.key)}
+            {#if start.href}
+              <a class="act" href={start.href} data-start-template={start.template.key}>{templateName(start.template)}</a>
+            {:else}
+              <Button tone="secondary" size="sm" data-start-template={start.template.key}
+                onclick={() => onnavigate?.(createHubPath({ template: start.template.key }))}>{templateName(start.template)}</Button>
+            {/if}
+          {/each}
+        </Inline>
+      {/if}
+    </section>
+  {/if}
+{/snippet}
+
+<!-- A product on Administration → Products (scene #s10h): *Allowed* acting at once, how many hubs
+     use it, a lock above with its reason as words; *Options* unfolds its options and the standard set. -->
+{#snippet productCard(state: ModuleState)}
+  {@const codes = productCodes(state.module)}
+  {@const product = t(codes.name)}
+  {@const lock = lockOf(state)}
+  {@const reason = lock ? t(lock.reason, { product }) : undefined}
+  {@const settings = state.on ? settingsOf(state.module, (permission) => holdsHere(permission) === true) : undefined}
+  {@const hasOptions = workspaceOptions(state.options).length > 0}
+  {@const isOpen = unfolded === state.module}
+  <div class="module" class:wide={isOpen} data-module={state.module} data-setting={`module.${state.module.toLowerCase()}`}>
+    <ProductCard level={3} name={product} line={t(codes.about)} {...markOf(state.module)} isFocal={isOpen} {reason}
+      footNote={t('app.products.hubs_using', { count: state.hubs_using ?? 0 })}>
+      {#snippet status()}{#if lock}<StateLozenge label={t(lock.tag)} icon="lock" shape="tag" />{/if}{/snippet}
+      {#snippet children()}
+        <div class="allowed">
+          {#if shapes}
+            <Switch
+              label={t('app.products.allowed')}
+              hint={lock ? undefined : t('app.products.allowed_hint')}
+              bind:checked={() => drawn[state.module] ?? state.on, (value) => (drawn[state.module] = value)}
+              onchange={(event) => change(state, event)}
+              isBusy={busy === state.module}
+              busyLabel={t('app.workspace.saving')}
+              disabledReason={reason}
+            />
+          {:else}
+            <p class="state" data-module-state>
+              <b>{t(state.on ? 'app.products.allowed' : 'app.products.not_allowed')}</b>
+              <span class="quiet">{t(state.on ? 'app.products.allowed_hint' : 'app.products.not_allowed_hint')}</span>
+            </p>
+          {/if}
+        </div>
+        {@render afterSwitch(state)}
+        {#if isOpen}<div id={`options-${state.module}`}><ProductOptionsAdmin moduleState={state} {product} /></div>{/if}
+      {/snippet}
+      {#snippet footAct()}
+        {#if resets(state)}{@render reset(state)}{/if}
+        {#if settings}<IconButton icon="settings" size="sm" href={settings} data-module-settings={state.module}
+          label={t('app.modules.settings_of', { module: t(moduleCodes(state).name) })} />{/if}
+        {#if hasOptions}
+          <Button tone="secondary" size="sm" iconEnd={isOpen ? 'chevron-up' : 'chevron-down'} aria-expanded={isOpen} aria-controls={`options-${state.module}`}
+            onclick={() => (unfolded = isOpen ? undefined : state.module)}>{t('app.products.options')}</Button>
+        {/if}
+      {/snippet}
+    </ProductCard>
+  </div>
+{/snippet}
+
+<!-- A product in a hub's Settings → Products (scene #s10f): *On in this hub*, its core and options
+     while it is on; *Standard set* or *n changes*, and the way back. *Reset* only on a product in
+     use: on one not in use it would do what its switch does. -->
+{#snippet hubCard(state: ModuleState)}
+  {@const codes = productCodes(state.module)}
+  {@const reason = unavailableBecause(state, place, manifest.value?.modules_on)}
+  {@const changes = state.on ? changesOf(state.options, standardOf(state.module)) : 0}
+  <!-- What switching it on brings along is said before the switch acts (UC-WRK-50 check 6). -->
+  {@const brings = state.on ? [] : alsoAdds(state.module, all)}
+  <!-- *Back to the standard set* at the foot's start (#s10f), the bundle's note after it. -->
+  {#snippet backAct()}
+    <Button tone="secondary" size="sm" icon="repeat" isBusy={busy === state.module} busyLabel={t('app.workspace.saving')}
+      onclick={() => askBack(state)}>{t('app.products.back_to_standard')}</Button>
+    {#if bundleNote(state)}<span class="foot-note">{bundleNote(state)}</span>{/if}
+  {/snippet}
+  {#snippet resetAct()}{@render reset(state)}{/snippet}
+  <div class="module" data-module={state.module} data-setting={`module.${state.module.toLowerCase()}`}>
+    <ProductCard level={3} name={t(codes.name)} line={t(codes.about)} {...markOf(state.module)}
+      need={brings.length > 0 ? t('app.products.add.also_adds', { products: new Intl.ListFormat(messages.locale, { type: 'conjunction' }).format(brings.map((module) => t(productCodes(module).name))) }) : undefined}
+      footNote={changes > 0 ? undefined : bundleNote(state)} footAct={changes > 0 ? backAct : resets(state) && state.on ? resetAct : undefined}>
+      {#snippet status()}
+        {#if state.on && changes > 0}<StateLozenge label={t('app.products.changes', { count: changes })} tone="warning" shape="tag" />
+        {:else if state.on && (state.options?.length ?? 0) > 0}<StateLozenge label={t('app.products.standard_set')} tone="success" shape="tag" />
+        {:else if !state.on}<StateLozenge label={t('app.products.not_in_use')} shape="tag" />{/if}
+      {/snippet}
+      {#snippet children()}
+        <div class="allowed">
+          <Switch
+            label={t('app.products.on_in_hub')}
+            hint={t('app.products.on_in_hub_hint')}
+            bind:checked={() => drawn[state.module] ?? state.on, (value) => (drawn[state.module] = value)}
+            onchange={(event) => change(state, event)}
+            isBusy={busy === state.module}
+            busyLabel={t('app.workspace.saving')}
+            disabledReason={reason ? t(reason) : undefined}
+          />
+        </div>
+        {@render afterSwitch(state)}
+        {#if state.on && hubId}<ProductOptionsHub moduleState={state} {hubId} productsOn={onHere} standard={standardOf(state.module)} />{/if}
+      {/snippet}
+    </ProductCard>
+  </div>
+{/snippet}
+
+{#if backing}
+  {@const asked = backing}
+  <HideQuestion options={asked.options.filter((option) => option.on)} {hubId} bind:isOpen={isBacking}
+    title={t('app.products.back_title', { product: t(productCodes(asked.state.module).name) })}
+    confirmLabel={t('app.products.back_to_standard')}
+    onconfirm={() => { isBacking = false; void back(asked.state, asked.options); }}
+    onclose={() => (backing = undefined)} />
+{/if}
+
 {#snippet keepOn()}
   <Button tone="secondary" onclick={() => (isConfirming = false)}>{t('app.modules.off_cancel')}</Button>
 {/snippet}
@@ -510,18 +674,24 @@
     color: var(--text-secondary);
   }
 
-  .region {
-    border: var(--bw-hairline) solid var(--border-subtle);
-    border-radius: var(--r-lg);
-    background: var(--bg-surface);
-    overflow: clip;
-  }
-
   /* The hairline between two modules; each row is wrapped with its note, so the design system's
      own rule between sibling rows does not see them. */
   .module + .module { border-block-start: var(--bw-hairline) solid var(--border-subtle); }
 
-  .acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-150); }
+
+  /* Administration → Products (#s10h): the base two abreast, the products in a grid that unfolds
+     one card across its whole width. */
+  /* A row's cards stand equally tall, each card filling its cell, its foot at the bottom. */
+  .grid { display: grid; gap: var(--sp-150); align-items: stretch; }
+  .grid > .module { display: grid; }
+  .grid.base { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--layout-field-lg)), 1fr)); }
+  /* Dense, so the cards after an unfolded one fill the row it left, as #s10h draws Planning. */
+  .grid.products { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--layout-board-column)), 1fr)); grid-auto-flow: row dense; }
+  .grid .module + .module { border-block-start: 0; }
+  .grid .wide { grid-column: 1 / -1; }
+  .allowed { display: flex; flex-direction: column; gap: var(--sp-050); }
+  .foot-note { margin-inline-start: var(--sp-100); }
+  .state { display: flex; flex-direction: column; margin: 0; }
 
   .refusal { margin: 0; padding: 0 var(--sp-250) var(--sp-150); color: var(--text-danger); }
 

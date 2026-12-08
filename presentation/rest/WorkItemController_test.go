@@ -259,3 +259,88 @@ func TestTheColumnTravelsWithTheItemUpdate(t *testing.T) {
 		})
 	}
 }
+
+// UC-WRK-48 check 4: a parent in another place whose own collection hides its level carries the
+// hidden mark, so the part can read it so; an unavailable parent carries nothing but that.
+func TestAParentInAnotherPlaceCarriesItsHiddenMark(t *testing.T) {
+	parent := "0192f000-0000-7000-8000-000000000301"
+	answered := createdItem()
+	answered["part_of"] = usecase.Output{
+		"available": true, "id": parent, "title": "Faster checkout", "collection_id": collectionID,
+		"type": "TASK", "level": "initiative", "is_completed": false, "trashed": false, "hidden": true,
+	}
+	recorder := postItem(t, &catalogue{out: answered}, `{"type":"TASK","collection_id":"`+collectionID+`","title":"Buy milk"}`)
+	var body struct {
+		PartOf map[string]any `json:"part_of"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatalf("the response is not JSON: %v", err)
+	}
+	if body.PartOf["hidden"] != true {
+		t.Errorf("part_of = %v, want the hidden mark", body.PartOf)
+	}
+
+	answered["part_of"] = usecase.Output{"available": false}
+	recorder = postItem(t, &catalogue{out: answered}, `{"type":"TASK","collection_id":"`+collectionID+`","title":"Buy milk"}`)
+	if strings.Contains(recorder.Body.String(), `"hidden"`) {
+		t.Errorf("an unavailable parent carried more than that: %s", recorder.Body)
+	}
+}
+
+// #s6, UC-PLN-07: an entry's estimate travels as the read answered it, a size with its letter,
+// and not at all where the read gave none (the option off, nothing set, not asked).
+func TestAnEntryCarriesItsEstimateWhereTheReadAnsweredOne(t *testing.T) {
+	answered := createdItem()
+	answered["estimate"] = usecase.Output{"unit": "SIZE", "value": 3.0, "size": "M"}
+	recorder := postItem(t, &catalogue{out: answered}, `{"type":"TASK","collection_id":"`+collectionID+`","title":"Buy milk"}`)
+	var body struct {
+		Estimate map[string]any `json:"estimate"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatalf("the response is not JSON: %v", err)
+	}
+	if body.Estimate["unit"] != "SIZE" || body.Estimate["value"] != 3.0 || body.Estimate["size"] != "M" {
+		t.Errorf("estimate = %v, want a size M counted as 3", body.Estimate)
+	}
+
+	answered["estimate"] = usecase.Output{"unit": "POINTS", "value": 8.0, "size": nil}
+	recorder = postItem(t, &catalogue{out: answered}, `{"type":"TASK","collection_id":"`+collectionID+`","title":"Buy milk"}`)
+	if !strings.Contains(recorder.Body.String(), `"estimate":{"size":null,"unit":"POINTS","value":8}`) {
+		t.Errorf("points answered as %s", recorder.Body)
+	}
+
+	delete(answered, "estimate")
+	recorder = postItem(t, &catalogue{out: answered}, `{"type":"TASK","collection_id":"`+collectionID+`","title":"Buy milk"}`)
+	if strings.Contains(recorder.Body.String(), `"estimate"`) {
+		t.Errorf("an estimate answered where the read gave none: %s", recorder.Body)
+	}
+}
+
+// UC-WRK-48 check 3, scene #s8: the hubs of an entry's parts travel as the read answered them - the
+// named ones with their mark, the others as a count alone.
+func TestAnEntryCarriesTheHubsItsPartsStandIn(t *testing.T) {
+	answered := createdItem()
+	answered["parts_in"] = usecase.Output{
+		"hubs":   []map[string]any{{"id": "0192f000-0000-7000-8000-000000000302", "name": "Mobile app", "icon": nil, "color_token": "orange"}},
+		"others": 2,
+	}
+	recorder := postItem(t, &catalogue{out: answered}, `{"type":"TASK","collection_id":"`+collectionID+`","title":"Buy milk"}`)
+	var body struct {
+		PartsIn struct {
+			Hubs   []map[string]any `json:"hubs"`
+			Others int              `json:"others"`
+		} `json:"parts_in"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatalf("the response is not JSON: %v", err)
+	}
+	if len(body.PartsIn.Hubs) != 1 || body.PartsIn.Hubs[0]["name"] != "Mobile app" || body.PartsIn.Hubs[0]["color_token"] != "orange" || body.PartsIn.Others != 2 {
+		t.Errorf("parts_in = %+v, want Mobile app and two others", body.PartsIn)
+	}
+
+	delete(answered, "parts_in")
+	recorder = postItem(t, &catalogue{out: answered}, `{"type":"TASK","collection_id":"`+collectionID+`","title":"Buy milk"}`)
+	if strings.Contains(recorder.Body.String(), `"parts_in"`) {
+		t.Errorf("parts_in answered where the read gave none: %s", recorder.Body)
+	}
+}

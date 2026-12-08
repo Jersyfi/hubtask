@@ -62,7 +62,7 @@ var resourceKinds = []ResourceKind{
 	{
 		Segment: "items", UseCase: "GetWorkItem", Field: "item_id", NameField: "title",
 		Title: "Work item",
-		Description: "One task, work package or activity, with its fields, its labels and its " +
+		Description: "One entry on any level, with its fields, its labels and its " +
 			"position in the tree. The same projection GET /items/{id} answers, and the same " +
 			"permission decides it.",
 	},

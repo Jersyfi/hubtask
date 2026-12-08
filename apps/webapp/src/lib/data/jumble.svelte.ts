@@ -41,6 +41,8 @@ export interface JumbleEntry {
   readonly attachments: readonly string[];
   readonly status: string;
   readonly target_item_id?: string | null;
+  /** The note it was filed as (UC-DOC-19 check 6). */
+  readonly target_page_id?: string | null;
   readonly received_at: string;
   readonly settled_at?: string | null;
   /** The job preparing a proposal about it on arrival, while it runs or once it ended refused. */
@@ -196,6 +198,14 @@ class Jumble {
       ...(into.title ? { title: into.title } : {}),
       ...(into.type ? { type: into.type } : {}),
     }, { idempotencyKey: INTENT, invalidates: TOUCHES });
+  }
+
+  /** Files it as a note in a hub (UC-DOC-19 check 6); the note is titled as the arrival unless named. */
+  async fileAsNote(entryId: string, hubId: string, title?: string): Promise<JumbleEntry> {
+    return engine.mutate<JumbleEntry>('POST', `${ENTRIES}/${entryId}:file-as-note`, {
+      hub_id: hubId,
+      ...(title ? { title } : {}),
+    }, { idempotencyKey: INTENT, invalidates: [ENTRIES, `/hubs/${hubId}/pages`] });
   }
 
   /**

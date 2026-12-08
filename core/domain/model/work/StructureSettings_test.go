@@ -103,8 +103,8 @@ func TestEveryPresetDecidesAllEightSettings(t *testing.T) {
 	}
 }
 
-// A list has no date, person, label, note editor or child (UC-WRK-23 check 4) and offers no board
-// or timeline.
+// A list has no date, person, label, note editor or child and opens with the list alone
+// (UC-WRK-23 check 4); every other layout is offered beside it (C-4, D-5).
 func TestAListOffersATitleAndNothingElse(t *testing.T) {
 	list, err := FindPreset(PresetList, seededBound())
 	if err != nil {
@@ -120,8 +120,8 @@ func TestAListOffersATitleAndNothingElse(t *testing.T) {
 			t.Errorf("a list entry carries %s", absent)
 		}
 	}
-	if slices.Contains(list.Values.Views.Offered, ViewKanban) || slices.Contains(list.Values.Views.Offered, ViewTimeline) {
-		t.Errorf("a list offers %v", list.Values.Views.Offered)
+	if !slices.Equal(list.Values.Views.Offered, ViewLayouts()) || list.Values.Views.Default != ViewListCollapsed {
+		t.Errorf("a list offers %v and opens with %s", list.Values.Views.Offered, list.Values.Views.Default)
 	}
 }
 
@@ -445,5 +445,20 @@ func TestTheEntryTypesALevelOffers(t *testing.T) {
 	clipped := narrowed.Clip(StructureValues{EntryTypes: map[ItemType][]string{ItemActivity: {"call"}, ItemTask: {"bug"}}})
 	if _, kept := clipped.EntryTypes[ItemActivity]; kept || len(clipped.EntryTypes[ItemTask]) != 1 {
 		t.Errorf("a level the installation dropped kept its offer: %v", clipped.EntryTypes)
+	}
+}
+
+// L-5 has one meaning everywhere: Nests is how many times an entry may stand under its own level,
+// so a rung that nests once takes one same-level ancestor and refuses a second, and zero refuses any.
+func TestARungNestsAsOftenAsItsNestsSay(t *testing.T) {
+	for _, tc := range []struct {
+		nests, times int
+		want         bool
+	}{
+		{0, 0, true}, {0, 1, false}, {1, 1, true}, {1, 2, false}, {2, 2, true}, {2, 3, false}, {MaxLevelNests, MaxLevelNests, true},
+	} {
+		if got := (Level{Nests: tc.nests}).NestsUnder(tc.times); got != tc.want {
+			t.Errorf("nests %d, %d times under its own level: %v, want %v", tc.nests, tc.times, got, tc.want)
+		}
 	}
 }

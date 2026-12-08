@@ -42,7 +42,7 @@
     busyLabel,
     onclick,
     type = 'button',
-    ...rest
+    class: extra, ...rest
   }: Props = $props();
 
   // The press is drawn at once, as a native box ticks before its write is answered; the caller's
@@ -77,7 +77,7 @@
 
 <button
   {type}
-  class="state-mark"
+  class={['state-mark', extra]}
   data-form={form}
   data-on={look.ariaChecked === 'true' ? '' : undefined}
   role={look.role}

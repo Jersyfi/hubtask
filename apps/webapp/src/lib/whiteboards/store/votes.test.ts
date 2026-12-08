@@ -19,7 +19,7 @@ test('the pane lists the first ten counts with their objects, and leaves out wha
   assert.equal(rows[0]?.element.id, 'n0');
 });
 
-test('UC-CNV-05 check 5: how many may vote is the writers here, never fewer than voted', () => {
+test('UC-CNV-05 check 6: how many may vote is the writers here, never fewer than voted', () => {
   assert.equal(eligibleVoters(5, 7), 7);
   assert.equal(eligibleVoters(3, 2), 3, 'one who voted and left still counts');
 });

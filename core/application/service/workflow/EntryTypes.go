@@ -74,6 +74,19 @@ type Registry struct {
 	// Visibility narrows the list to the hubs the caller may read. Nil lists the workspace's
 	// types alone, so a build without it never shows a private hub's words.
 	Visibility Visibility
+	// Levels holds a type's key apart from every level's and reads the level a type sits on. Nil
+	// refuses a type naming a level, and leaves a key a level holds to the level's own refusal.
+	Levels LevelKeys
+}
+
+// LevelKeys is what a type's create reads of the workspace's levels (contract §2, §3.2).
+type LevelKeys interface {
+	// LockVocabulary takes the lock every write of a level or a type takes before it checks a key.
+	LockVocabulary(ctx context.Context) error
+	// KeyTaken reports whether a level or a type of the workspace holds the key.
+	KeyTaken(ctx context.Context, key string) (bool, error)
+	// Find returns the level of a key, or ErrNotFound.
+	Find(ctx context.Context, key string) (domain.LevelDefinition, error)
 }
 
 // HubFinder reads a container.
@@ -186,8 +199,9 @@ func (r Registry) visible(ctx context.Context, actor appshared.ActorContext, reg
 }
 
 // record writes the change for offline clients and the evidence, in the write's transaction. A
-// type is workspace-wide, so its change names no container (offline-sync.md §3.1). The name is a
-// person's words and goes to the trail as a fingerprint (rule 10).
+// workspace's type names no container (offline-sync.md §3.1); a hub's own type names its hub, so
+// only the hub's readers receive it. The name is a person's words and goes to the trail as a
+// fingerprint (rule 10).
 func (r Registry) record(
 	ctx context.Context, actor appshared.ActorContext, entryType domain.EntryType, op changelog.Operation,
 	action audit.Action, changes []domain.FieldChange, now time.Time,
@@ -249,6 +263,10 @@ func EntryTypeOutput(t domain.EntryType) usecase.Output {
 	}
 	if t.CopiedFrom != "" {
 		out["copied_from"] = t.CopiedFrom
+	}
+	// Left out for a type of every level of its shape, so its configuration document stays as it was.
+	if t.LevelKey != "" {
+		out["level_key"] = t.LevelKey
 	}
 	if t.Name != "" {
 		out["name"] = t.Name
@@ -349,7 +367,8 @@ func (h ListEntryTypes) Execute(ctx context.Context, actor appshared.ActorContex
 // Descriptor is the catalogue entry.
 func (h ListEntryTypes) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name: ListEntryTypesName,
+		Name:              ListEntryTypesName,
+		JudgedAtWorkspace: "the workspace's entry types, read across its hubs.",
 		Summary: "Lists the workspace's entry types - the three every workspace has, one per level, " +
 			"and its own - by level and order, archived ones included and marked. An entry names its " +
 			"type by key; a type of the level the entry is on is what a create may choose.",
@@ -357,6 +376,7 @@ func (h ListEntryTypes) Descriptor() usecase.Descriptor {
 		TokenScope:  typesRead,
 		ReadOnly:    true,
 		Module:      module.Workflows,
+		Option:      module.TypesForms,
 		Audit: usecase.AuditDeclaration{
 			Action: EntryTypesReadAction, TargetType: EntryTypeTarget, Severity: audit.SeverityInfo,
 		},
@@ -389,6 +409,8 @@ type CreateEntryTypeCommand struct {
 	Position        int
 	// HubID defines the type at that hub; zero is the whole workspace.
 	HubID shared.ID
+	// LevelKey names the level the type sits on alone; empty is every level of its shape.
+	LevelKey string
 }
 
 // CreateEntryType adds a type of the workspace's own (UC-FLW-01 check 1).
@@ -405,6 +427,7 @@ func (h CreateEntryType) Execute(ctx context.Context, actor appshared.ActorConte
 		Name: cmd.Name, Icon: cmd.Icon, ColorToken: cmd.ColorToken, Behaviours: cmd.Behaviours,
 		Description: cmd.Description, Translations: cmd.Translations, HubID: cmd.HubID,
 		AllowedChildren: cmd.AllowedChildren, Position: cmd.Position, Now: now, Text: h.Registry.Text,
+		LevelKey: cmd.LevelKey,
 	})
 	if err != nil {
 		return domain.EntryType{}, err
@@ -414,6 +437,9 @@ func (h CreateEntryType) Execute(ctx context.Context, actor appshared.ActorConte
 			if err := h.Registry.requireHub(ctx, cmd.HubID); err != nil {
 				return err
 			}
+		}
+		if err := h.Registry.requireLevelKeys(ctx, created); err != nil {
+			return err
 		}
 		read, err := h.Registry.Read(ctx)
 		if err != nil {
@@ -435,6 +461,46 @@ func (h CreateEntryType) Execute(ctx context.Context, actor appshared.ActorConte
 		return domain.EntryType{}, err
 	}
 	return created, nil
+}
+
+// requireLevelKeys holds a new type's key apart from every level's, under the vocabulary lock a
+// level's create takes too, and judges the level it names: one of the workspace's, or of the
+// type's own hub, of the type's shape. A key a level holds answers entry_types.key_taken even
+// where the caller cannot read the level's hub, as a type's key does (security-performance §3).
+func (r Registry) requireLevelKeys(ctx context.Context, t domain.EntryType) error {
+	if r.Levels == nil {
+		if t.LevelKey != "" {
+			return shared.ErrInternal.WithDetail("entry_types.levels_unwired")
+		}
+		return nil
+	}
+	if err := r.Levels.LockVocabulary(ctx); err != nil {
+		return err
+	}
+	taken, err := r.Levels.KeyTaken(ctx, t.Key)
+	if err != nil {
+		return err
+	}
+	if taken {
+		return shared.ErrConflict.WithDetail("entry_types.key_taken").WithParams(map[string]string{"key": t.Key})
+	}
+	if t.LevelKey == "" {
+		return nil
+	}
+	level, err := r.Levels.Find(ctx, t.LevelKey)
+	if errors.Is(err, shared.ErrNotFound) || (err == nil && !level.HubID.IsZero() && level.HubID != t.HubID) {
+		return shared.ErrValidation.WithDetail("levels.unknown").WithParams(map[string]string{"key": t.LevelKey}).
+			WithFields(shared.FieldError{Path: "/level_key", Code: "levels.unknown"})
+	}
+	if err != nil {
+		return err
+	}
+	if level.Shape != t.Level {
+		return shared.ErrValidation.WithDetail("entry_types.level_key_shape").
+			WithParams(map[string]string{"level": t.LevelKey}).
+			WithFields(shared.FieldError{Path: "/level_key", Code: "entry_types.level_key_shape"})
+	}
+	return nil
 }
 
 // requireChildren refuses allowed children that are not types of the level below.
@@ -468,13 +534,14 @@ func (h CreateEntryType) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
 		Permission: service.PermissionStructure,
 		Name:       CreateEntryTypeName,
-		Summary: "Adds an entry type of the workspace's own on one level - task, work package or " +
-			"activity - with a key, a name, an icon and a colour token, and the behaviours of its " +
+		Summary: "Adds an entry type of the workspace's own over one shape - work, part or step - or " +
+			"on one level of it, with a key, a name, an icon and a colour token, and the behaviours of its " +
 			"entries. A record is never completable. The key is free in the workspace and is not one " +
 			"of the three system types' keys (task, work_package, activity).",
 		SideEffects: "Writes the type, records a change for offline clients, and writes an audit entry.",
 		TokenScope:  typesWrite,
 		Module:      module.Workflows,
+		Option:      module.TypesForms,
 		Input: append([]usecase.Field{
 			{Name: "key", Kind: usecase.KindString, Required: true, Description: "Small letters, digits and underscores, starting with a letter, at most 50."},
 			{Name: "level", Kind: usecase.KindString, Required: true, Enum: []string{string(domain.ItemTask), string(domain.ItemWorkPackage), string(domain.ItemActivity)}, Description: "The level the type sits on."},
@@ -482,6 +549,7 @@ func (h CreateEntryType) Descriptor() usecase.Descriptor {
 			{Name: "icon", Kind: usecase.KindString, Required: true, Description: "The name of an icon of the design system's set."},
 			{Name: "color_token", Kind: usecase.KindString, Required: true, Description: "One of the ten label colour tokens."},
 			{Name: "hub_id", Kind: usecase.KindID, Description: "Defines the type at this hub, offered only inside it; unset is the whole workspace."},
+			{Name: "level_key", Kind: usecase.KindString, Description: "The key of a level of the workspace's own, or of the hub's, of the type's shape; the type then sits on that level alone. Unset is every level of the shape."},
 		}, append(textFields(), behaviourFields()...)...),
 		Audit: usecase.AuditDeclaration{
 			Action: EntryTypeCreatedAction, TargetType: EntryTypeTarget, Severity: audit.SeverityInfo, Required: true,
@@ -519,6 +587,7 @@ func (h CreateEntryType) Descriptor() usecase.Descriptor {
 					Schedulable: schedulable, Estimable: in.Bool("estimable"),
 				},
 				AllowedChildren: children, Position: in.Int("position"), HubID: hub,
+				LevelKey: in.String("level_key"),
 			})
 			if err != nil {
 				return nil, err
@@ -604,8 +673,9 @@ func (h ChangeEntryType) Descriptor() usecase.Descriptor {
 		{Name: "expected_version", Kind: usecase.KindInt, CallerOnly: true, Description: "The version last read, for optimistic locking."},
 	}, append(textFields(), behaviourFields()...)...)
 	return usecase.Descriptor{
-		Permission: service.PermissionStructure,
-		Name:       ChangeEntryTypeName,
+		Permission:        service.PermissionStructure,
+		Name:              ChangeEntryTypeName,
+		JudgedAtWorkspace: "names an entry type by its key, which the gate does not locate: judged at the workspace.",
 		Summary: "Changes an entry type: its name, description, texts per language, icon, colour, " +
 			"behaviours, allowed children or place, " +
 			"or archives it or brings it back. Only what is sent changes. A record is never " +
@@ -613,6 +683,7 @@ func (h ChangeEntryType) Descriptor() usecase.Descriptor {
 		SideEffects: "Writes the type, records a change for offline clients, and writes an audit entry.",
 		TokenScope:  typesWrite,
 		Module:      module.Workflows,
+		Option:      module.TypesForms,
 		Input:       fields,
 		Audit: usecase.AuditDeclaration{
 			Action: EntryTypeChangedAction, TargetType: EntryTypeTarget, Severity: audit.SeverityInfo, Required: true,
@@ -731,14 +802,16 @@ func (h DeleteEntryType) Execute(ctx context.Context, actor appshared.ActorConte
 // Descriptor is the catalogue entry.
 func (h DeleteEntryType) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Permission: service.PermissionStructure,
-		Name:       DeleteEntryTypeName,
+		Permission:        service.PermissionStructure,
+		Name:              DeleteEntryTypeName,
+		JudgedAtWorkspace: "names an entry type by its key, which the gate does not locate: judged at the workspace.",
 		Summary: "Deletes an entry type of the workspace's own that no entry carries, trashed ones " +
 			"included. A type in use is refused with entry_types.in_use and can only be archived; a " +
 			"system type is never deleted.",
 		SideEffects: "Removes the type, records a deletion for offline clients, and writes an audit entry.",
 		TokenScope:  typesWrite,
 		Module:      module.Workflows,
+		Option:      module.TypesForms,
 		Input: []usecase.Field{
 			{Name: "key", Kind: usecase.KindString, Required: true, Description: "The type to delete."},
 		},

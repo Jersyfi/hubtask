@@ -21,7 +21,7 @@ import (
 
 const (
 	workspaceSamplesPath = workspacePath + "/samples"
-	workspaceDemoUsage   = "--workspace <short> [--voices] [--remove]"
+	workspaceDemoUsage   = "--workspace <short> [--content showcase|scrum|scaled|portfolio|classic] [--voices] [--remove]"
 	// demoBudget bounds the whole showcase; each call keeps the CLI's own timeout (rule 7).
 	demoBudget = 30 * time.Minute
 )
@@ -36,11 +36,16 @@ func workspaceDemo(ctx context.Context, cli *CLI, args []string) error {
 	short := flags.String("workspace", "", "the workspace's short name, as a guard against filling the wrong one")
 	remove := flags.Bool("remove", false, "remove the whole showcase instead")
 	voices := flags.Bool("voices", false, "answer what other people say instead of writing it as the signed-in person")
+	content := flags.String("content", "showcase", "the content: the showcase, or a workspace per ladder (scrum, scaled, portfolio, classic)")
 	if err := parseCommand(flags, args); err != nil {
 		return err
 	}
 	if *short == "" {
 		return usagef("--workspace names the workspace to fill: hubctl workspace demo %s", workspaceDemoUsage)
+	}
+	fill, known := demoContents[*content]
+	if !known {
+		return usagef("--content is one of showcase, scrum, scaled, portfolio, classic: hubctl workspace demo %s", workspaceDemoUsage)
 	}
 	ctx, cancel := context.WithTimeout(ctx, demoBudget)
 	defer cancel()
@@ -74,7 +79,7 @@ func workspaceDemo(ctx context.Context, cli *CLI, args []string) error {
 	if err := d.load(ctx); err != nil {
 		return err
 	}
-	d.run(ctx)
+	fill(d, ctx)
 	d.flush(ctx)
 	rows := make([][]string, 0, len(d.counts)+len(d.refused))
 	for _, kind := range slices.Sorted(maps.Keys(d.counts)) {

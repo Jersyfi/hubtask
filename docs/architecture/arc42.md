@@ -34,8 +34,10 @@ one subject document, linked from the chapter that needs it; an ADR records why 
 
 ## 1. Introduction and goals
 
-Hubtask is an open, self-hostable task manager with five hierarchy levels
-(Hub → Collection → Task → Work Package → Activity). It runs for a private individual in one
+Hubtask is an open, self-hostable work suite that starts as a list and a note. Hubs and
+collections hold the things; inside them, work breaks down into as many levels as it needs, named
+by the workspace; products with options add boards, plans, a wiki, a service desk and the rest
+where a hub needs them. It runs for a private individual in one
 container with one database (`docker compose up`) and for a service provider multi-tenant on
 Kubernetes; the deployments in between are D1–D7 in [`docs/vision/deployments.md`](../vision/deployments.md).
 
@@ -48,7 +50,7 @@ every frontend, integration and AI agent is an equal client of the same public A
 
 | # | Requirement | Short description |
 |---|---|---|
-| F-01 | Hierarchy | Hub → collection → task → work package → activity |
+| F-01 | Places and levels | Hub → collection as places; inside them a ladder of one to eight levels over three shapes, the system levels task → work package → activity by default |
 | F-02 | Task feature set | Status, due date, reminders, bucket, notes, labels, members, history, comments, cover |
 | F-03 | Activity feature set | Status, due date, reminder, assignment |
 | F-04 | Recurring tasks | RFC 5545 RRULE across time zones |
@@ -75,7 +77,7 @@ every frontend, integration and AI agent is an equal client of the same public A
 |---|---|
 | Q-01 | Operation in Docker/Podman (single node) **and** Kubernetes (multi node) from the same artefact |
 | Q-02 | Horizontally scalable, stateless processes |
-| Q-03 | A central, extensible core (new levels, fields and features without a break) |
+| Q-03 | A central, extensible core (a workspace's own levels, fields and features without a break) |
 | Q-04 | Open source (Apache-2.0); self-hosting with no feature restriction |
 | Q-05 | API completeness: no feature exists only in the UI |
 
@@ -85,7 +87,7 @@ Prioritised (1 = highest); in case of doubt these six goals win over everything 
 
 | Prio | Quality goal | Scenario (short) | Measure |
 |---|---|---|---|
-| 1 | **Extensibility / generalisation** | A sixth level or a new field type | No schema restructuring, no breaking change to API v1; < 5 person-days |
+| 1 | **Extensibility / generalisation** | A workspace's own level or a new field type | No schema restructuring, no breaking change to API v1; < 5 person-days |
 | 2 | **Integrability / automatability** | Every operation via API, event and automation | 100% of use cases are an API operation *and* an automation action (the parity gate) |
 | 3 | **Security / tenant isolation** | Tenant A requests tenant B's data | Impossible, enforced by RLS in the database, not just in code; the SG gates green |
 | 4 | **Reliability / self-diagnosis** | Object storage fails, a pod dies mid-job | No process exit, no data loss, the feature reported `degraded`; SLO-1 ≥ 99.9%, SLO-8 data loss = 0 |
@@ -190,7 +192,7 @@ The architecture's roles; the people who use the product are
 
 | Goal/constraint | Approach |
 |---|---|
-| Extensibility (quality goal 1, Q-03) | **Generalisation:** one `WorkItem` with a **capability profile** per type and typed custom fields — a new level is configuration, not schema |
+| Extensibility (quality goal 1, Q-03) | **Generalisation:** one `WorkItem` with a **capability profile** per type and typed custom fields — a workspace's own level is a row over one of three shapes, configuration and not schema |
 | Integrability (quality goal 2, Q-05) | **One use case catalogue:** every use case is a REST operation, an MCP tool and an automation action (the parity gate); MCP and automation derive from the registry, and REST and `hubctl` are generated from the contract operation by operation (`tools/doors`, [api-guidelines.md](./api-guidelines.md) §1) |
 | Operability (quality goal 5, Q-01, Q-02) | **One artefact, several roles** chosen by configuration (§7.1) |
 | Few dependencies (C-05) | PostgreSQL is database, job queue, outbox, full-text search and pub/sub fallback; NATS and S3 are optional |
@@ -247,7 +249,7 @@ graph LR
 | Context | Aggregates / key terms | Note |
 |---|---|---|
 | **Identity & Access** | `Tenant`, `Account`, `Membership`, `Group`, `Role`, `AccessToken`, `Session`, `IdentityProvider` | The tenant is the topmost isolation boundary, above the hub |
-| **Work Management** | `Container`, `WorkItem`, `Bucket`, `Board` with its column ↔ status mapping (`bucket_status`), `Label`, `Comment`, `Cover`, `CustomFieldDefinition`, `AutoAssignPolicy` | The business core ([domain-model.md](./domain-model.md)); a list, a board and a workflow are three derived levels, and the server keeps column and completion together through every door (§3.5a there, [ADR-0103](../adr/ADR-0103-a-board-keeps-one-source-of-done.md)) |
+| **Work Management** | `Container`, `WorkItem`, `Level`, the ladder, `Bucket`, `Board` with its column ↔ status mapping (`bucket_status`), `Label`, `Comment`, `Cover`, `CustomFieldDefinition`, `AutoAssignPolicy` | The business core ([domain-model.md](./domain-model.md)); an entry has one of three shapes and stands on a level of the workspace's own or a system level, placed by its collection's ladder (§2 there); a list, a board and a workflow are three derived levels, and the server keeps column and completion together through every door (§3.5a there, [ADR-0103](../adr/ADR-0103-a-board-keeps-one-source-of-done.md)) |
 | **Scheduling** | `DueDate`, `Reminder`, `RecurrenceRule` | An occurrence *is* a `WorkItem`; no occurrence table (§6.3) |
 | **Templates** | `Template`, its node tree | Produces item trees |
 | **Views & Query** | `SavedView`, `QuerySpec`, the query field catalogue, the Hubtask query | List, kanban, timeline, calendar; one parser reads both spellings of a query onto the filter tree ([api-guidelines.md](./api-guidelines.md) §3.1, [ADR-0102](../adr/ADR-0102-one-query-language.md)) |
@@ -287,8 +289,10 @@ The rules behind each element are in [domain-model.md](./domain-model.md).
 | Element | Type | Responsibility |
 |---|---|---|
 | `WorkItem` | Aggregate root | The item, with `version` for optimistic locking |
-| `ItemCapabilityProfile` | Domain policy | An `ItemType`'s features, maximum depth and permitted child types |
-| `Hierarchy` | Domain service | Parent-child rules, depth, no cycles, moving subtrees |
+| `ItemCapabilityProfile` | Domain policy | A shape's (`ItemType`'s) features and the child shapes the system levels start from |
+| `LevelDefinition`, `RankOrder` | Entity, value object | A workspace's level of one shape, and the one rank order of every level of the workspace (`levels.*`) |
+| `Ladder` (`work.Level` rungs) | Value object | The levels a place works with and where each may stand, resolved through the structure layers (L-1 to L-9) |
+| `Hierarchy` | Domain service | Placement on the place's ladder (`PlaceOn`, `MoveOn`, `DefaultLevel`, `ChangeLevel`), depth at most twelve, no cycles, moving subtrees, the rank of a parent in another place |
 | `LinkType`, `EntryLink` | Entities | Typed relations between entries; cardinality and cycle rule decided under the workspace's link lock |
 | `Reference` | Value object | A pointer to any object (P-19), resolved for the reader by `ResolveReferences` |
 | `Ordering` | Value object | The sort key, a fractional index |
@@ -306,8 +310,10 @@ The rules behind each element are in [domain-model.md](./domain-model.md).
 1. The client sends `POST /api/v1/items` with an `Idempotency-Key`.
 2. The REST adapter decodes and validates against the use case descriptor.
 3. The application service checks idempotency and permission, opens the transaction with
-   `SET LOCAL app.tenant_id`, lets the domain create the `WorkItem` and its event, writes the item,
-   the activity entry and the outbox event, and commits.
+   `SET LOCAL app.tenant_id`, reads the collection's ladder (`work.Ladders.For`), lets the domain
+   place the `WorkItem` on the level the request names - or, where it names none, the ladder's
+   default level for the shape sent - and create its event, writes the item, the activity entry
+   and the outbox event, and commits.
 4. The client receives `201 Created` with an `ETag`.
 5. The outbox dispatcher fans the event out to automation, webhooks, the change stream and the
    search index.
@@ -320,7 +326,9 @@ the dispatcher ([domain-model.md](./domain-model.md) §4).
 The dispatcher hands an event to the automation engine, which loads the matching rules, evaluates
 their CEL conditions, checks the run's guards and executes each action as a use case under the
 rule's runner, or as an HTTP call. A chain of rules triggering each other ends at causation depth 5
-with `ABORTED_LOOP` ([automation.md](./automation.md) §2).
+with `ABORTED_LOOP` ([automation.md](./automation.md) §2). A completion's roll-up is one consequence
+of one act: every ancestor it completes, however many, is caused by the first event at its depth
++ 1 (`Envelope.RolledUp`), and a rule reacting to one of them counts its own depth from there.
 
 ### 6.3 A recurring task
 
@@ -396,6 +404,10 @@ have no other home.
 ### 8.1 Domain model and generalisation
 [domain-model.md](./domain-model.md): one `WorkItem` with an `ItemType` and a capability profile,
 containers generalised the same way, extension through configuration and typed custom fields.
+The `ItemType` is the entry's shape - *Work*, *Part*, *Step* -; the levels a workspace works with
+are its own rows of one shape each, in one rank order, and each place chooses its ladder from them
+under the rules L-1 to L-9 (domain-model.md §2). An entry may have one parent of either kind: in
+its own collection's tree, or a parent in another place of a higher-ranked level (§3.4 there).
 A field's values live in the entry's `custom_fields` document, which every read answers, and in
 its typed projection `entry_field_value`, which a trigger keeps in the same transaction and which
 the query language ranges, sorts and groups over (domain-model.md §6, F-2).
@@ -506,7 +518,9 @@ and restriction of processing take precedence.
 
 ### 8.18 Offline capability and synchronisation
 [offline-sync.md](./offline-sync.md): server-authoritative delta sync, merged per field; the change
-log is separate from the event outbox.
+log is separate from the event outbox. The levels travel to devices as vocabulary and are written
+online; an entry's level is set by its creation and changed online only, and its parent in another
+place reaches only the devices whose person may read the parent's collection (§4 there).
 
 ### 8.19 Clients and their capability matrix
 **Parity is the default:** every feature ships in every first-party client unless the matrix below
@@ -564,7 +578,7 @@ Where a scenario has been walked, its evidence file is linked; QS-24 to QS-27 ar
 
 | ID | Scenario | Response / measure |
 |---|---|---|
-| QS-01 | A sixth level "milestone" above task | A new `ItemType` and capability profile, no new table, API v1 compatible; ≤ 5 person-days |
+| QS-01 | A workspace adds the levels *Initiative* and *Epic* above *Story* | Two `level` rows over the shape `TASK` and a ladder per place; no new table, no migration, API v1 compatible (UC-WRK-47) |
 | QS-02 | 2 million items, a kanban board filtered by label and due date | P95 < 300 ms with cursor pagination and composite indices (load test) |
 | QS-03 | An attacker sets a foreign `tenant_id` | 404/403; RLS stops access even with a code defect |
 | QS-04 | A webhook recipient is down for 6 h | Backoff, dead letter, replay, no data loss; the API unaffected |
@@ -623,6 +637,8 @@ Where a scenario has been walked, its evidence file is linked; QS-24 to QS-27 ar
 | R-19 | Per-field merging can lose data silently | Merge rules in one place (`core/application/service/sync`), tests SY-1…SY-12, displaced versions kept |
 | R-20 | Offline caches are personal data on devices that get lost | Encryption at rest in the shells, deletion on sign-out and revocation, `hubctl sync-conformance` |
 | R-21 | Tombstones and backups extend the deletion deadline (GDPR Art. 17) | Documented, configurable periods; the deletion journal on restore |
+| R-22 | The file import writes through the restore's applier and passes no use case's gate, so a level outside the ladder or a part of an option out of use could land as a file says | The runner holds the ladder, the options and the Wiki's switch before the archive is written, with a test of the runner ([known-traps.md](./known-traps.md), "The file import passes no gate") |
+| R-23 | Progress read up a deep ladder costs a read per level on the largest board | Progress counted for the reader in the same response as the group heads, measured at 10⁶ entries ([observability-reliability.md](./observability-reliability.md) §13.2) |
 
 ---
 
@@ -630,11 +646,17 @@ Where a scenario has been walked, its evidence file is linked; QS-24 to QS-27 ar
 
 | Term | Code identifier | Meaning |
 |---|---|---|
-| Hub | `Hub` | The topmost container; holds collections |
-| Collection | `Collection` | Holds items; defines buckets, labels, policies |
-| Task | `Task` (`ItemType=TASK`) | An item with the full feature set |
-| Work package | `WorkPackage` | An item below a task, grouping subtasks |
-| Activity | `Activity` | An item with a reduced feature set |
+| Hub | `Hub` | The topmost place; holds collections |
+| Collection | `Collection` | A place that holds entries; defines buckets, labels, policies |
+| Entry | `WorkItem` | A thing of work in a collection, on one level |
+| Shape | `ItemType` (`TASK`, `WORK_PACKAGE`, `ACTIVITY`) | What an entry may carry at most: *Work* (everything), *Part* (without column, cover and series), *Step* (done, a date, a reminder, one person) |
+| Level | `work.LevelDefinition` | A named step of a breakdown over one shape - *Epic*, *Story*, *Phase*; the system levels `task`, `work_package` and `activity` stand for the three shapes |
+| Ladder | `work.LadderRung` | The ordered levels a place works with, one to eight, with each level's children, whether it stands alone and how deep it nests |
+| Product | `module.Key` | A part of the suite a workspace allows and a hub uses - Workflows, Planning, the Wiki and eight more; in the code a module |
+| Option | `module.Option` | A part of a product a hub, and where marked a collection, may leave out; the product's core is never one |
+| Standard set | `module.Option` state `ON` | The options a hub gets when it adds a product |
+| Bundle | a template's hub part | A template's products, options, ladder and views, applied to a new or an existing hub ([configuration.md](./configuration.md) §8) |
+| Note | `knowledge.Page` | A page of the base, with its history; the Wiki adds the page tree and the rest |
 | List / bucket | `Bucket` | A status column within a collection (a kanban column) |
 | Jumble | `Jumble` | The inbox for unstructured arrivals |
 | Trash | `Trash` | The soft-delete area, 30 days |
@@ -642,7 +664,7 @@ Where a scenario has been walked, its evidence file is linked; QS-24 to QS-27 ar
 | Template | `Template` | A predefined item tree |
 | View | `SavedView` | A saved query plus a layout hint |
 | Hubtask query | `view.ParseQuery` | One query in two spellings, `field: value` and the `=`/`AND` line, read onto the filter tree ([ADR-0102](../adr/ADR-0102-one-query-language.md)) |
-| Level (L0, L1, L2) | `work.StateMode` | Whether a collection's entries stand by completion, by board column or by workflow status; derived, never stored |
+| State mode (L0, L1, L2) | `work.StateMode` | Whether a collection's entries stand by completion, by board column or by workflow status; derived, never stored |
 | Object | `CI` (`cmdb`) | An item of the inventory, an object database; object type = `Class`, register record = `Asset`. ITIL calls objects in IT operations configuration items |
 | Post | `knowledge.Post` | A page with a date, an audience and optional read confirmations |
 | Document server | `media.DocumentServerChoice` | A workspace's office server, called through the WOPI host |

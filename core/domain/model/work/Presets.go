@@ -120,7 +120,7 @@ func BuiltInPresets() []Preset {
 			Fields: map[ItemType]LevelFields{ItemTask: {Capabilities: []Capability{
 				CapabilityCompletion, CapabilityHistory, CapabilityCustomFields, CapabilityAmount,
 			}}},
-			Views:       &Views{Offered: []ViewLayout{ViewListCollapsed}, Default: ViewListCollapsed},
+			Views:       everyLayout(),
 			Counts:      &Counts{Figure: FigureOpen},
 			Completion:  CompletionManual,
 			Capture:     []CaptureToken{CaptureLines, CaptureAmount},
@@ -138,9 +138,7 @@ func BuiltInPresets() []Preset {
 					CapabilityHistory,
 				}},
 			},
-			Views: &Views{
-				Offered: []ViewLayout{ViewListCollapsed, ViewListExpanded}, Default: ViewListCollapsed,
-			},
+			Views:       everyLayout(),
 			Counts:      &Counts{Figure: FigureDue},
 			Completion:  CompletionManual,
 			Capture:     captureDated,
@@ -179,11 +177,41 @@ func BuiltInPresets() []Preset {
 	}
 }
 
-// Offered answers the preset as this installation offers it: clipped to the bound.
+// Offered answers the preset as this installation offers it: clipped to the bound, its levels a
+// ladder whose every rung names its key, its children, whether it stands alone and whether it is
+// the board's (D-5). Clipped first, so that a level the installation's topology cannot hold is
+// left out as before.
 func (p Preset) Offered(bound StructureBound) Preset {
 	offered := p
 	offered.Values = bound.Clip(p.Values)
+	if offered.Values.Levels != nil {
+		offered.Values.Levels = ReadLadder(offered.Values.Levels)
+	}
 	return offered
+}
+
+// Views the presets List and Tasks offered before every layout was offered beside the list
+// (C-4): a stored structure layer holds a copy of a preset's values, so these are what is found
+// stored. Array order counts, as jsonb equality does in the rewrite (data.md §6.3).
+var (
+	oldListViews  = Views{Offered: []ViewLayout{ViewListCollapsed}, Default: ViewListCollapsed}
+	oldTasksViews = Views{Offered: []ViewLayout{ViewListCollapsed, ViewListExpanded}, Default: ViewListCollapsed}
+)
+
+// everyLayout is what List and Tasks offer now: every layout, opening with the list.
+func everyLayout() *Views {
+	return &Views{Offered: slices.Clone(viewLayouts[:]), Default: ViewListCollapsed}
+}
+
+// ViewsUpgrade answers a stored views value as List and Tasks offer it now: exactly their old
+// values become every layout; any other value - a reordered one, one a person chose - is kept.
+func ViewsUpgrade(old Views) (Views, bool) {
+	for _, before := range []Views{oldListViews, oldTasksViews} {
+		if old.Default == before.Default && slices.Equal(old.Offered, before.Offered) {
+			return *everyLayout(), true
+		}
+	}
+	return old, false
 }
 
 // NewSavedPresetInput is what a saved preset is made of.

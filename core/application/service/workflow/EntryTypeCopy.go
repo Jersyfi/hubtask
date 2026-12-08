@@ -66,6 +66,9 @@ func (h CopyEntryTypeHere) Execute(ctx context.Context, actor appshared.ActorCon
 		if err := requireChildren(registry, copied); err != nil {
 			return err
 		}
+		if err := h.Registry.requireLevelKeys(ctx, copied); err != nil {
+			return err
+		}
 		if err := h.Registry.Types.Insert(ctx, copied); err != nil {
 			return err
 		}
@@ -92,6 +95,7 @@ func (h CopyEntryTypeHere) Descriptor() usecase.Descriptor {
 		SideEffects: "Writes the copy, records a change for offline clients, and writes an audit entry.",
 		TokenScope:  typesWrite,
 		Module:      module.Workflows,
+		Option:      module.TypesForms,
 		Input: []usecase.Field{
 			{Name: "source_key", Kind: usecase.KindString, Required: true, Description: "The key of the type to copy."},
 			{Name: "hub_id", Kind: usecase.KindID, Required: true, Description: "The hub the copy belongs to."},

@@ -54,11 +54,15 @@ type Place struct {
 	// PresenceOnly is a document that carries awareness alone - who is here, who is replying -
 	// and never an update or a snapshot: nothing of it is stored.
 	PresenceOnly bool
-	// Module is the module the document's kind belongs to, asked at HubID before anything else:
-	// a document of a module switched off is refused there as the module's operations are. Empty
-	// asks nothing.
-	Module module.Key
-	HubID  shared.ID
+	// Product is the product a document is part of, asked at HubID before it is opened or
+	// written; empty is the base, which every place has (a note's document).
+	Product module.Key
+	HubID   shared.ID
+}
+
+// ModulesInUse refuses a product off at a hub (setting.Modules).
+type ModulesInUse interface {
+	RequireOption(ctx context.Context, actor appshared.ActorContext, hubID, collectionID shared.ID, ref module.OptionRef) error
 }
 
 // Locator is a kind's answer to "where does this document sit". It runs inside a read-only
@@ -75,21 +79,16 @@ type Authorizer interface {
 	Permits(ctx context.Context, actor appshared.ActorContext, request access.Request) (bool, error)
 }
 
-// Modules answers the modules on at a hub, in the transaction the caller runs in.
-type Modules interface {
-	On(ctx context.Context, actor appshared.ActorContext, hubID shared.ID) (module.Set, error)
-}
-
 // Documents is the service.
 type Documents struct {
 	Store      repository.Documents
 	Kinds      map[domain.Kind]Locator
 	Authorizer Authorizer
+	// Modules answers whether a document's product is on at its hub; nil refuses every document
+	// of a product.
+	Modules    ModulesInUse
 	UnitOfWork persistence.UnitOfWork
 	Clock      clock.Clock
-	// Modules refuses a document whose kind's module is off at its hub (module.off); nil asks
-	// nothing.
-	Modules Modules
 }
 
 // Opened is what a connection starts from: the snapshot, the updates after it, where the log
@@ -107,6 +106,9 @@ type Opened struct {
 func (d Documents) Open(ctx context.Context, actor appshared.ActorContext, ref domain.Ref) (Opened, error) {
 	place, err := d.locate(ctx, actor, ref)
 	if err != nil {
+		return Opened{}, err
+	}
+	if err := d.productOn(ctx, actor, place); err != nil {
 		return Opened{}, err
 	}
 	if err := d.Authorizer.Authorize(ctx, actor, d.request(ref, place, place.Read, DocumentReadAction, documentsRead)); err != nil {
@@ -141,13 +143,17 @@ func (d Documents) Open(ctx context.Context, actor appshared.ActorContext, ref d
 }
 
 // Since answers the updates after a place, for a connection woken by a write or catching up. The
-// reader is asked again, without a record: access ended while connected ends the connection on
-// the next update rather than at the next opening.
+// product and the reader are asked again, the reader without a record: a product switched off or
+// access ended while connected ends the connection on the next update rather than at the next
+// opening.
 func (d Documents) Since(
 	ctx context.Context, actor appshared.ActorContext, ref domain.Ref, after int64,
 ) ([]domain.Update, error) {
 	place, err := d.locate(ctx, actor, ref)
 	if err != nil {
+		return nil, err
+	}
+	if err := d.productOn(ctx, actor, place); err != nil {
 		return nil, err
 	}
 	may, err := d.Authorizer.Permits(ctx, actor, d.request(ref, place, place.Read, DocumentReadAction, documentsRead))
@@ -293,6 +299,9 @@ func (d Documents) authorizeWrite(ctx context.Context, actor appshared.ActorCont
 	if place.PresenceOnly {
 		return shared.ErrForbidden.WithDetail("realtime.read_only")
 	}
+	if err := d.productOn(ctx, actor, place); err != nil {
+		return err
+	}
 	return d.Authorizer.Authorize(ctx, actor, d.request(ref, place, place.Write, DocumentWriteAction, documentsWrite))
 }
 
@@ -303,10 +312,21 @@ func (d Documents) mayWrite(ctx context.Context, actor appshared.ActorContext, r
 	return d.Authorizer.Permits(ctx, actor, d.request(ref, place, place.Write, DocumentWriteAction, documentsWrite))
 }
 
-// locate asks the document's kind where it sits, and its module whether it is on there. An
-// unknown kind is not found: a client cannot tell a kind this build does not serve from a document
-// that is not there. Open and Since both pass here, so a module switched off refuses the next
-// opening and ends a connection at its next catch-up.
+// productOn refuses a document whose product is off at its hub, as the module gate refuses the
+// product's operations there (application §6): no catalogue operation carries a live document.
+func (d Documents) productOn(ctx context.Context, actor appshared.ActorContext, place Place) error {
+	if place.Product == "" {
+		return nil
+	}
+	ref := module.OptionRef{Module: place.Product}
+	if d.Modules == nil {
+		return module.OptionRefusal(ref, module.OffCode)
+	}
+	return d.Modules.RequireOption(ctx, actor, place.HubID, "", ref)
+}
+
+// locate asks the document's kind where it sits. An unknown kind is not found: a client cannot
+// tell a kind this build does not serve from a document that is not there.
 func (d Documents) locate(ctx context.Context, actor appshared.ActorContext, ref domain.Ref) (Place, error) {
 	locator, known := d.Kinds[ref.Kind]
 	if !known {
@@ -315,14 +335,8 @@ func (d Documents) locate(ctx context.Context, actor appshared.ActorContext, ref
 	var place Place
 	err := d.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		var err error
-		if place, err = locator.Locate(ctx, actor, ref.ID); err != nil || place.Module == "" || d.Modules == nil {
-			return err
-		}
-		on, err := d.Modules.On(ctx, actor, place.HubID)
-		if err != nil {
-			return err
-		}
-		return on.Require(place.Module)
+		place, err = locator.Locate(ctx, actor, ref.ID)
+		return err
 	})
 	return place, err
 }

@@ -5,7 +5,8 @@
 // them: the running sprint opens with its burndown as a table and the velocity beside it, an entry
 // moves from the backlog into the sprint, an estimate is typed, the sprint closes into the next;
 // a release takes entries of the hub's collection and goes out with its notes. The server counts
-// and ships; the walk proves what the screens send. Chromium only, as the other walks.
+// and ships; the walk proves what the screens send. A sprint's and a release's history open from
+// their ⋯ (UC-WRK-50 check 19). Chromium only, as the other walks.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +17,8 @@ import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
 import { chipsOf } from './several.mjs';
-import { BUCKETS, COLLECTION, HUB, ITEMS, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, BUCKETS, COLLECTION, HUB, ITEMS, OTHER, signedIn, stub } from './fixture.mjs';
+import { chosenValue, labelsOffered } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -68,6 +70,23 @@ const RELEASE_DETAIL = {
   open_count: 0,
 };
 
+// The histories the server reads from the trail (ObjectHistoryPage), newest first: codes, the
+// fields moved, an identifier for another object - the screen names each.
+const step = (n, action, actor, at, changes) => ({ id: `01a0e2e0-0000-7000-8000-0000000e5e${String(n).padStart(2, '0')}`, action, actor: { type: 'USER', id: actor.id }, occurred_at: at, changes });
+const HISTORIES = {
+  [`/sprints/${RUNNING.id}/history`]: { data: [
+    step(1, 'sprint.started', ACCOUNT, `${addDays(today, -3)}T08:00:00Z`, [{ field: 'committed_count', to: '2' }, { field: 'committed_value', to: '8' }]),
+    step(2, 'sprint.entries_added', OTHER, `${addDays(today, -4)}T15:00:00Z`, [{ field: 'entries', to: '2' }]),
+    step(3, 'sprint.updated', OTHER, `${addDays(today, -4)}T14:00:00Z`, [{ field: 'end_on', from: addDays(today, 9), to: addDays(today, 10) }, { field: 'goal', changed: true }, { field: 'unit', from: 'HOURS', to: 'POINTS' }]),
+    step(4, 'sprint.created', OTHER, `${addDays(today, -5)}T09:00:00Z`, [{ field: 'collection_id', to: COLLECTION.id }, { field: 'name', changed: true }, { field: 'start_on', to: addDays(today, -3) }]),
+  ], page: { next_cursor: null, has_more: false } },
+  [`/releases/${COMING.id}/history`]: { data: [
+    step(11, 'release.entries_added', ACCOUNT, `${addDays(today, -5)}T09:00:00Z`, [{ field: 'entries', to: '1' }]),
+    step(12, 'release.updated', OTHER, `${addDays(today, -6)}T10:00:00Z`, [{ field: 'description', changed: true }, { field: 'release_on', from: addDays(today, 5), to: addDays(today, 7) }]),
+    step(13, 'release.created', OTHER, `${addDays(today, -7)}T10:00:00Z`, [{ field: 'hub_id', to: HUB.id }, { field: 'name', changed: true }, { field: 'release_on', to: addDays(today, 5) }]),
+  ], page: { next_cursor: null, has_more: false } },
+};
+
 /** A screen of the planning area, with every write recorded and answered with what it makes. */
 async function open(browser, at, width = 1280) {
   const written = [];
@@ -83,6 +102,7 @@ async function open(browser, at, width = 1280) {
     if (method !== 'GET') written.push({ method, path, body });
     else reads.push(path);
 
+    if (HISTORIES[path] && method === 'GET') return route.fulfill({ json: HISTORIES[path] });
     if (path === `/collections/${COLLECTION.id}/sprints` && method === 'GET') return route.fulfill({ json: { data: SPRINTS, runs_sprints: true } });
     if (path === `/collections/${COLLECTION.id}/sprints` && method === 'POST') return route.fulfill({ status: 201, json: sprint(4, body.name, 'PLANNED', body.start_on, body.end_on, { goal: body.goal ?? '' }) });
     if (path === `/collections/${COLLECTION.id}/sprint-backlog`) return route.fulfill({ json: BACKLOG });
@@ -128,9 +148,9 @@ test('chromium: 1280 px — the running sprint\'s bar, the filter line, its colu
   const bar = page.getByRole('region', { name: 'The sprint' });
   const chooser = bar.getByLabel('Sprint', { exact: true });
   await chooser.waitFor({ timeout: 15_000 });
-  assert.equal(await chooser.inputValue(), RUNNING.id);
+  assert.equal(await chosenValue(chooser), RUNNING.id);
   // The chooser names the sprints alone; the state is the chip beside it, said once (scene sprint 2).
-  assert.deepEqual(await chooser.locator('option').allInnerTexts(), SPRINTS.map((each) => each.name));
+  assert.deepEqual(await labelsOffered(chooser), SPRINTS.map((each) => each.name));
   assert.equal(await bar.locator('[data-state="ACTIVE"]').innerText(), 'running');
   await bar.getByText(RUNNING.goal).waitFor({ timeout: 5_000 });
   await bar.getByText('11 days', { exact: true }).waitFor({ timeout: 5_000 });
@@ -192,7 +212,7 @@ test('chromium: 1280 px — the running sprint\'s bar, the filter line, its colu
   // Closed from the bar, its unfinished entries carried into the next planned sprint the dialog offers first.
   await bar.getByRole('button', { name: 'Close sprint' }).click();
   const dialog = page.getByRole('dialog');
-  assert.equal(await dialog.getByLabel('Unfinished entries go to').inputValue(), NEXT.id);
+  assert.equal(await chosenValue(dialog.getByLabel('Unfinished entries go to')), NEXT.id);
   await dialog.getByRole('button', { name: 'Close sprint' }).click();
   await settle(page);
   assert.deepEqual(wrote(written, 'POST', `/sprints/${RUNNING.id}:close`)?.body, { carry_to_sprint_id: NEXT.id });
@@ -221,6 +241,7 @@ test('chromium: 1280 px — the backlog tab: the running sprint folded, the plan
   const start = planned.getByRole('button', { name: 'Start sprint' });
   assert.equal(await start.count(), 1);
   assert.equal(await start.getAttribute('aria-disabled'), 'true', 'a second sprint starts beside the running one');
+  assert.equal(await planned.getByText('Another sprint of this collection is running. Close it first.').filter({ visible: true }).count(), 1, 'the reason stands beside Start sprint as text, not only in its bubble');
 
   // UC-PLN-07: the backlog as a ranking with its sum, no per-person capacity anywhere (E-22).
   const backlog = page.locator('[data-backlog]');
@@ -368,7 +389,7 @@ test('chromium: 1280 px — a release takes an entry of the hub and goes out wit
   assert.equal(await axis.locator(`[data-release-mark="${COMING.id}"]`).getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('[data-release-card]').count(), 3);
 
-  // A release has no trash: deleting it asks, naming it, and keeping it sends nothing (§5.9).
+  // Deleting a release asks, naming it and what it costs, and keeping it sends nothing (§5.9).
   await page.getByRole('button', { name: 'More for this release' }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   const asked = page.getByRole('dialog', { name: 'Delete the release "1.1"?' });
@@ -398,7 +419,7 @@ test('chromium: 1280 px — a release takes an entry of the hub and goes out wit
   // next planned one, the notes written as a page.
   await chosen.getByRole('button', { name: 'Release', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  assert.equal(await dialog.getByLabel('Open entries go to').inputValue(), LATER.id);
+  assert.equal(await chosenValue(dialog.getByLabel('Open entries go to')), LATER.id);
   assert.deepEqual((await dialog.locator('footer.actions').getByRole('button').allInnerTexts()).map((each) => each.trim()), ['Cancel', 'Release'], 'the primary in the foot, Cancel beside it');
   assert.equal(await dialog.getByLabel('Write the release notes as a page').isChecked(), true);
   await dialog.getByRole('button', { name: 'Release', exact: true }).click();
@@ -448,4 +469,54 @@ test('chromium: 1280 px — the hub\'s sprints: running with its burndown, plann
 
   assert.deepEqual(failures, []);
   assert.deepEqual(unstubbed(), []);
+});
+
+/** The steps of an open history, each as its sentence and its fields: what a person reads. */
+const historyRead = (panel) => panel.getByRole('listitem').evaluateAll((all) => all.map((each) => [
+  each.querySelector('p')?.textContent?.trim(),
+  [...each.querySelectorAll('dt')].map((term) => `${term.textContent?.trim()}: ${term.nextElementSibling?.textContent?.trim()}`),
+]));
+const plainDay = (date) => new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
+
+// UC-WRK-50 check 19: a sprint's and a release's history, from their ⋯, in words - who, the act,
+// each field moved with its values by name: the collection, the hub, the unit, the days - and no
+// code or identifier.
+test('chromium: 1280 px — a sprint\'s and a release\'s history open from their ⋯ and name what moved', async (t) => {
+  const browser = await sharedChromium(t);
+  const sprints = await open(browser, `/collections/${COLLECTION.id}/sprints`);
+  t.after(sprints.close);
+  const bar = sprints.page.getByRole('region', { name: 'The sprint' });
+  await bar.getByLabel('Sprint', { exact: true }).waitFor({ timeout: 15_000 });
+  await sprints.page.getByRole('button', { name: 'More for the sprint' }).first().click();
+  await sprints.page.getByRole('menuitem', { name: 'History' }).click();
+  const sheet = sprints.page.getByRole('dialog', { name: 'History' });
+  const list = sheet.getByRole('list', { name: `History of ${RUNNING.name}` });
+  await list.waitFor({ timeout: 5_000 });
+  assert.ok(sprints.reads.includes(`/sprints/${RUNNING.id}/history`), 'the sprint\'s history was not read');
+  assert.deepEqual(await historyRead(list), [
+    ['You started the sprint', ['Entries planned: 2', 'Estimate planned: 8']],
+    ['Mara Lind added 2 entries to the sprint', []],
+    ['Mara Lind changed the sprint', [`End: ${plainDay(addDays(today, 9))} → ${plainDay(addDays(today, 10))}`, 'Sprint goal: changed', 'Counts: hours → points']],
+    ['Mara Lind planned the sprint', [`Collection: set to ${COLLECTION.name}`, 'Name: changed', `Start: set to ${plainDay(addDays(today, -3))}`]],
+  ]);
+  assert.doesNotMatch(await sheet.innerText(), /sprint\.|01a0e2e0|_count|POINTS/u, 'a code or an identifier reached the reader');
+  await sheet.getByRole('button', { name: 'Dismiss' }).click();
+  await sheet.waitFor({ state: 'hidden', timeout: 5_000 });
+  assert.deepEqual(sprints.failures, []);
+  assert.deepEqual(sprints.unstubbed(), []);
+
+  const releases = await open(browser, `/hubs/${HUB.id}/releases`);
+  t.after(releases.close);
+  await releases.page.locator(`[data-release-chosen="${COMING.id}"]`).waitFor({ timeout: 15_000 });
+  await releases.page.getByRole('button', { name: 'More for this release' }).click();
+  await releases.page.getByRole('menuitem', { name: 'History' }).click();
+  const told = releases.page.getByRole('dialog', { name: 'History' }).getByRole('list', { name: `History of ${COMING.name}` });
+  await told.waitFor({ timeout: 5_000 });
+  assert.deepEqual(await historyRead(told), [
+    ['You added 1 entry to the release', []],
+    ['Mara Lind changed the release', ['Description: changed', `Release day: ${plainDay(addDays(today, 5))} → ${plainDay(addDays(today, 7))}`]],
+    ['Mara Lind planned the release', [`Hub: set to ${HUB.name}`, 'Name: changed', `Release day: set to ${plainDay(addDays(today, 5))}`]],
+  ]);
+  assert.deepEqual(releases.failures, []);
+  assert.deepEqual(releases.unstubbed(), []);
 });

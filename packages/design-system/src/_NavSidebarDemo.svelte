@@ -12,7 +12,7 @@
   import Toast from './Toast.svelte';
   import { applyPlacement, positionOf, type Placement } from './navtree.ts';
 
-  type Mode = 'workspace' | 'hub' | 'queue' | 'wiki' | 'drag' | 'rail' | 'empty' | 'narrow' | 'area' | 'private' | 'mark';
+  type Mode = 'workspace' | 'hub' | 'queue' | 'wiki' | 'drag' | 'rail' | 'empty' | 'narrow' | 'area' | 'private' | 'mark' | 'actions';
   const { mode = 'hub' }: { mode?: Mode } = $props();
   let isMoreOpen = $state(true);
   const hide = (name: string) => ({ label: `Manage ${name}`, items: [{ id: 'hide', label: 'Hide from the sidebar', icon: 'eye-off' as const }], onselect: () => {} });
@@ -146,6 +146,23 @@
           </NavItem>
           <NavItem label="Sunny Hill Daycare" icon="hub" href="#there" size="touch" />
         </ul>
+      </NavLevel>
+    {:else if mode === 'actions'}
+      <!-- A page's name as long as the owner's, so its ＋ menu's heading has to wrap. -->
+      {@const rows = [page('start', 'Start'), page('long', 'Onboarding für neue Entwicklerinnen und Entwickler – Laptop, Zugänge und der erste Pull-Request in drei Tagen'), page('notes', 'Release notes')]}
+      <NavLevel levelKey="pe" label="Product development">
+        <NavGroup
+          label="Contents"
+          collapseLabel="Fold contents"
+          tree={rows}
+          treeLabel="Contents of Product development"
+          current="start"
+          rowMenu={(id) => manage(rows.find((row) => row.id === id)?.label ?? id)}
+          rowAdd={(id) => {
+            const name = rows.find((row) => row.id === id)?.label ?? id;
+            return { ...createUnder(name), heading: `Create under “${name}”` };
+          }}
+        />
       </NavLevel>
     {:else if mode === 'workspace'}
       <NavLevel levelKey={levelKey} label="Workspace">

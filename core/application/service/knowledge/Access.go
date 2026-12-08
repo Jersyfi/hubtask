@@ -226,7 +226,7 @@ func (h RestrictPage) Descriptor() usecase.Descriptor {
 			}
 			return PageOutput(page, false, h.Space.Clock.Now()), nil
 		}),
-	})
+	}, wiki)
 }
 
 // Access is who reads a page beyond its hub: its own restriction, whether one above narrows it,
@@ -354,7 +354,7 @@ func (h ReadPageAccess) Descriptor() usecase.Descriptor {
 			}
 			return AccessOutput(access), nil
 		}),
-	})
+	}, wiki)
 }
 
 // SharePage shares a page read-only with one person beside its hub's memberships - a guest, a
@@ -432,7 +432,7 @@ func (h SharePage) Descriptor() usecase.Descriptor {
 				"granted_by": idOrNil(share.GrantedBy), "granted_at": share.GrantedAt,
 			}, nil
 		}),
-	})
+	}, wiki)
 }
 
 // UnsharePage takes a share away: by somebody who manages the hub's members, or by the person it
@@ -502,7 +502,7 @@ func (h UnsharePage) Descriptor() usecase.Descriptor {
 			}
 			return nil, h.Execute(ctx, actor, page, account)
 		}),
-	})
+	}, wiki)
 }
 
 // ListSharedPages answers the pages shared with the caller, the list a guest starts from.
@@ -531,7 +531,8 @@ func (h ListSharedPages) Execute(ctx context.Context, actor appshared.ActorConte
 // Descriptor is the catalogue entry.
 func (h ListSharedPages) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ListSharedPagesName,
+		Name:              ListSharedPagesName,
+		JudgedAtWorkspace: "a person's own list of the pages shared with them, across hubs.",
 		Summary: "Answers the pages shared with the caller, newest share first: each one's identifier, " +
 			"title and icon.",
 		SideEffects: "None. Reads only.",
@@ -552,7 +553,7 @@ func (h ListSharedPages) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"data": data}, nil
 		}),
-	})
+	}, wiki)
 }
 
 // personalSpace answers the caller's own notes' hub, making it first when asked to.
@@ -611,7 +612,7 @@ func (h ReadPersonalSpace) Descriptor() usecase.Descriptor {
 			}
 			return usecase.Output{"hub_id": idOrNil(hub)}, nil
 		}),
-	})
+	}, base)
 }
 
 // OpenDailyNote opens the caller's note of a day in their personal space - today in their time
@@ -712,5 +713,5 @@ func (h OpenDailyNote) Descriptor() usecase.Descriptor {
 			}
 			return PageOutput(page, true, h.Space.Clock.Now()), nil
 		}),
-	})
+	}, base)
 }

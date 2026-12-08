@@ -28,9 +28,12 @@ const (
 	ItemReadAction audit.Action = "item.read"
 )
 
-// GetWorkItem reads one task, work package or activity.
+// GetWorkItem reads one entry on any level.
 type GetWorkItem struct {
-	Items      repository.Items
+	Items repository.Items
+	// Parts answers the entry's parent in another place and its progress, for this reader; unwired,
+	// the answer carries neither.
+	Parts      PartsReading
 	ItemLabels repository.ItemLabels
 	Containers repository.Containers
 	Authorizer Authorizer
@@ -179,7 +182,7 @@ func (h GetWorkItem) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
 		Name:       GetWorkItemName,
 		Permission: service.PermissionRead,
-		Summary: "Reads one task, work package or activity by its identifier. An archived or " +
+		Summary: "Reads one entry on any level by its identifier. An archived or " +
 			"trashed item is returned as it is, with the timestamp saying so, rather than reported " +
 			"as missing.",
 		SideEffects: "None. Reads only.",
@@ -196,6 +199,7 @@ func (h GetWorkItem) Descriptor() usecase.Descriptor {
 					"of the answer entirely, so that a client can tell an entry with no labels " +
 					"from one whose labels it did not ask for.",
 			},
+			expandEstimateField,
 		},
 		Audit: usecase.AuditDeclaration{
 			Action: ItemReadAction, TargetType: itemTarget,
@@ -227,7 +231,18 @@ func (h GetWorkItem) invoke(
 	if err != nil {
 		return nil, err
 	}
-	return withHidden(withLabels(ItemOutput(item), item, carried), marks, item.ID), nil
+	out, err := h.Parts.decorate(ctx, actor, withHidden(withLabels(ItemOutput(item), item, carried), marks, item.ID), item)
+	if err != nil || !in.Bool("expand_estimate") {
+		return out, err
+	}
+	estimates, err := h.Parts.Estimates.of(ctx, actor, []domain.WorkItem{item})
+	if err != nil {
+		return nil, err
+	}
+	if estimate, held := estimates[item.ID]; held {
+		out["estimate"] = estimate
+	}
+	return out, nil
 }
 
 // ListWorkItems reads one level of one collection.
@@ -239,7 +254,34 @@ type ListWorkItems struct {
 	UnitOfWork persistence.UnitOfWork
 	// Gate marks what the collection hides of each entry.
 	Gate EntryGate
+	// Parts answers `expand=progress` and `expand=part_of`; unwired, neither member is answered.
+	Parts PartsReading
 }
+
+// expandProgressField and expandPartOfField are the two expansions S1's members ride on a list
+// (contract §5); expandPartsInField names the hubs of an entry's parts (#s8).
+var (
+	expandProgressField = usecase.Field{
+		Name: "expand_progress", Kind: usecase.KindBool,
+		Description: "Includes each entry's progress - its children and its parts one level down, " +
+			"done and in all, that the reader may read - counted for the whole page at once.",
+	}
+	expandPartOfField = usecase.Field{
+		Name: "expand_part_of", Kind: usecase.KindBool,
+		Description: "Includes each entry's parent in another place as the reader may see it: " +
+			"without its id where the reader may not read it.",
+	}
+	expandPartsInField = usecase.Field{
+		Name: "expand_parts_in", Kind: usecase.KindBool,
+		Description: "Includes, for each entry with parts in other places, the hubs they stand in: " +
+			"named where the reader may read a collection holding them, else only counted.",
+	}
+	expandEstimateField = usecase.Field{
+		Name: "expand_estimate", Kind: usecase.KindBool,
+		Description: "Includes each entry's estimate where Planning's option Estimates is in use " +
+			"at its hub; an entry without one, or elsewhere, carries none.",
+	}
+)
 
 // ListWorkItemsQuery is the input, typed.
 type ListWorkItemsQuery struct {
@@ -369,6 +411,7 @@ func (h ListWorkItems) Descriptor() usecase.Descriptor {
 				Description: "Includes the labels each entry carries, read for the whole page in " +
 					"one query. Omitted leaves the field out of the answer entirely.",
 			},
+			expandProgressField, expandPartOfField, expandPartsInField, expandEstimateField,
 		},
 		Audit: usecase.AuditDeclaration{
 			Action: ItemReadAction, TargetType: itemTarget,
@@ -415,5 +458,5 @@ func (h ListWorkItems) invoke(
 	for _, item := range page.Items {
 		data = append(data, withHidden(withLabels(ItemOutput(item), item, carried), marks, item.ID))
 	}
-	return pageOutput(data, page.Info), nil
+	return h.Parts.Page(ctx, actor, Expanded(in), page.Items, pageOutput(data, page.Info))
 }

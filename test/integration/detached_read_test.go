@@ -40,14 +40,21 @@ func TestADetachedReadLeavesTheCallersTransactionAlone(t *testing.T) {
 	err := unitOfWork.Within(ctx, scope, func(ctx context.Context) error {
 		outer := backendPID(ctx, t)
 		detached := persistence.Detached(ctx, unitOfWork)
-		bounded, cancel := context.WithTimeout(detached, 50*time.Millisecond)
+		// The short deadline bounds only the statement it cancels: on a loaded machine, acquiring
+		// the connection alone can outlast 50 ms.
+		bounded, cancel := context.WithTimeout(detached, 10*time.Second)
 		defer cancel()
 		_ = unitOfWork.WithinReadOnly(bounded, scope, func(ctx context.Context) error {
 			if inner := backendPID(ctx, t); inner == outer {
 				t.Errorf("the detached read ran on the caller's connection %d", outer)
 			}
 			tx, _ := postgres.FromContext(ctx)
-			_, err := tx.Exec(ctx, "SELECT pg_sleep(1)")
+			statement, stop := context.WithTimeout(ctx, 50*time.Millisecond)
+			defer stop()
+			_, err := tx.Exec(statement, "SELECT pg_sleep(1)")
+			if err == nil {
+				t.Error("the statement outlived its deadline")
+			}
 			return err
 		})
 		if again := backendPID(ctx, t); again != outer {

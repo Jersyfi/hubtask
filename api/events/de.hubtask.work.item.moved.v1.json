@@ -273,6 +273,26 @@
           ],
           "format": "uuid",
           "description": "The column it sits in now, null for none. A move to another collection takes the item off its old board unless a column of the new one was named."
+        },
+        "level": {
+          "type": "string",
+          "description": "The key of the entry's level (GET /levels); the system level of its shape where it has none of the workspace's. A consumer must tolerate a key it does not know."
+        },
+        "part_of_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "The entry's parent in another place; null where it has none."
+        },
+        "from_level": {
+          "type": "string",
+          "description": "The level the entry stood on before the move; sent only where the move changed it."
+        },
+        "to_level": {
+          "type": "string",
+          "description": "The level it stands on after the move; sent only where the move changed it."
         }
       }
     }

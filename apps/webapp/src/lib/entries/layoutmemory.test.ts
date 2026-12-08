@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { layoutKey, openingLayout, rememberLayout, type LayoutStore } from './layoutmemory.ts';
+import { foldedLanesKey, foldedLanesOf, layoutKey, openingLayout, rememberFoldedLanes, rememberLayout, type LayoutStore } from './layoutmemory.ts';
 
 const DRAWABLE = ['LIST_COLLAPSED', 'LIST_EXPANDED', 'KANBAN', 'TIMELINE'];
 
@@ -61,4 +61,15 @@ test('without a known person nothing is kept or read', () => {
   const store = memory();
   rememberLayout(store, undefined, 'kitchen', 'KANBAN');
   assert.equal(store.kept.size, 0);
+});
+
+test('folded lanes are kept per person and collection, and a broken entry reads as none', () => {
+  const store = memory();
+  rememberFoldedLanes(store, 'anna', 'kitchen', { epic1: true, epic2: false, '': true });
+  assert.deepEqual(foldedLanesOf(store, 'anna', 'kitchen'), { epic1: true, '': true });
+  assert.deepEqual(foldedLanesOf(store, 'mara', 'kitchen'), {}, 'another person on the same browser starts unfolded');
+  store.setItem(foldedLanesKey('anna', 'garden'), '{not json');
+  assert.deepEqual(foldedLanesOf(store, 'anna', 'garden'), {});
+  assert.doesNotThrow(() => rememberFoldedLanes(refusing, 'anna', 'kitchen', { epic1: true }));
+  assert.deepEqual(foldedLanesOf(refusing, 'anna', 'kitchen'), {});
 });

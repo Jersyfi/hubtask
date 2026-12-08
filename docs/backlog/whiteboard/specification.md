@@ -1462,24 +1462,19 @@ too; `attachWhiteboardMedia` refuses it `media.usage_mismatch`, as an item's att
 
 ### 5.6 The live document's door asks the module switch (A-9, S-17)
 
-`Locator.Locate` (`core/application/service/whiteboard/Locator.go:21-27`) answers
-`Place{…, Module: module.Whiteboard, HubID: board.HubID}`; the page's locator
-(`core/application/service/knowledge/Locator.go:44`) answers `Module: module.Knowledge` — the same
-gap next to the work, fixed in its own commit and named under *Premises*. `Documents.locate`
-(`Documents.go:294-306`) asks `d.Modules.On(ctx, actor, place.HubID)` **inside the same read-only
-transaction** that locates, when `place.Module` is set. That holds as written: `Modules.On` opens a
-`WithinReadOnly` of its own (`Modules.go:165`), and the unit of work joins the transaction already
-running instead of opening a second (`infrastructure/postgres/Tenant.go:196-200`). It answers
-`shared.ErrForbidden.WithDetail(module.OffCode)` with param `module` when it is off
-(`on.Require`, `Module.go:186-191`). `Open` and `Since` both go through `locate`, so:
+Main built the same check for its products (merged 2026-12-08), and this branch takes main's:
+the whiteboard's `Locator.Locate` answers `Place{…, Product: module.Whiteboard, HubID: board.HubID}`;
+a page's locator answers no product for a note, the base's, and `module.Posts` for a post.
+`Documents.productOn` asks `Modules.RequireOption` at `place.HubID` in `Open`, in `Since` and before
+every write, before the reader is asked. It answers `module.off` with param `module` when the product
+is off; a nil `Modules` refuses every document of a product. So:
 
 | When | The client is told |
 |---|---|
 | At the opening, module off | HTTP 403, problem `module.off` (`module`: `WHITEBOARD`), before the upgrade (`Handler.go:142-150` answers an error before the upgrade as a problem) |
 | While connected, the module switched off | the next catch-up (every wake, at most every 5 s for a workspace change, `Handler.go:39-41`) closes **4403**, reason `module.off` (`Handler.go:563-564`) |
 
-A nil `Modules` (tests, a build without settings) asks nothing. Cost: one settings read in a
-transaction that runs anyway.
+Cost: one settings read per opening, catch-up and write of a document of a product.
 
 ### 5.7 One saver (A-4) has no server part
 
@@ -2218,7 +2213,7 @@ No new setting. Every row reads existing code:
 | Template media read and placement | any member of *that* workspace | `TestATemplatesPictureIsNotReadFromTheWorkspaceNextDoor` |
 | Board files list, placed media | as the board | `TestABoardsFilesListStaysInItsWorkspace` (`Files`, `PlacedMedia`, `FindMediaObjects`) |
 | Search words | READ at each hit's hub, after the read (`readableHubs`, as `Found.go:23-45`) | `TestTheWordsOnABoardAreNotFoundFromTheWorkspaceNextDoor` |
-| Live document module check | in the application (`Documents.locate`) | — (no repository) |
+| Live document module check | in the application (`Documents.productOn`) | — (no repository) |
 
 ### 8.2 Rule 10 and the logs
 
@@ -2630,7 +2625,7 @@ later removes the old one.
 | UC-CNV-01/18 | service | `core/application/service/whiteboard` | `TestATableOfTwentyOneColumnsIsRefused` through `registry.Invoke` |
 | UC-CNV-01/24 | service + REST | `core/application/service/whiteboard`, `presentation/rest` | `TestASceneOverFourMebibytesIsRefused`; `TestAFullBoardSavesInOneRequest` (5,000 typical notes and 5,000 typical strokes through the router, under the 8 MiB bound); `TestTheCapabilitiesNameTheBoardsLimits` |
 | UC-CNV-01/25 | integration | `test/integration` | `TestTheWordsOnABoardAreFound` (prefix, table cells, trashed not found), `TestTheWordsOnABoardAreNotFoundFromTheWorkspaceNextDoor` |
-| UC-CNV-01/26 | service | `core/application/service/realtime` | `TestADocumentWhoseModuleIsOffIsNotOpened`, `TestAnOpenDocumentEndsWhenItsModuleIsSwitchedOff`; `presentation/realtime`: `TestAModuleSwitchedOffClosesWith4403` |
+| UC-CNV-01/26 | service | `core/application/service/realtime` | `TestAWhiteboardsLiveDocumentIsRefusedWhereWhiteboardsIsOff`, `TestAnOpenBoardStopsOnceWhiteboardsGoesOff`; `presentation/realtime`: `TestAModuleSwitchedOffClosesWith4403` |
 | UC-CNV-01/27 | service | `core/application/service/whiteboard` | `TestAVersionOneSaveIsRefusedOnAVersionTwoBoard`, `TestAVersionOneSaveIsAcceptedOnAVersionOneBoard` |
 | UC-CNV-02/10 | domain + integration | whiteboard domain, `test/integration` | `TestACardOfAPageOrABoardIsKept`; `TestACardsFrameIsAReferenceWithItsAnchor` (the trigger of §3.2) |
 | UC-CNV-02/13 | (client composes `linkEntries`) | `apps/webapp/e2e/whiteboardcards.test.mjs` | "a connector between two entry cards makes a dependency and undoes it" |
@@ -2655,8 +2650,8 @@ later removes the old one.
 | UC-CNV-12/8 | integration | `test/integration` | `TestATemplateRemovedUnderAHoldIsKeptUntilTheHoldEnds` |
 | A-10 | service | whiteboard service | `TestASaveFromThePreviousReleaseLosesNothing` (a scene projected the way `scene.ts:367-386` projects, saved on a version-2 board, refused; the stored scene unchanged) |
 
-Screen checks (UC-CNV-01/11, 20–23, UC-CNV-02/11, 12, UC-CNV-03/2, 5, 7–9, 12, UC-CNV-04/8–14, UC-CNV-05/5–9,
-UC-CNV-06/6, UC-CNV-08/5–7, UC-CNV-09/7, UC-CNV-11/1, UC-CNV-12/2 and 4) are proven by the engine
+Screen checks (UC-CNV-01/11, 20–23, UC-CNV-02/11, 12, UC-CNV-03/2, 5, 7–9, 12, UC-CNV-04/8–14, UC-CNV-05/6–10,
+UC-CNV-06/6, UC-CNV-08/5–7, UC-CNV-09/8, UC-CNV-11/1, UC-CNV-12/2 and 4) are proven by the engine
 walks `specification-client.md` §15 names.
 
 ### 10.2 #1921: the storage that does not let the page read back
@@ -2716,7 +2711,7 @@ must not rise: every new check of a `built` use case is cited by its test), `mak
 | A package of 500 pictures of 100 KiB | converted and stored under 20 s on local storage | `TestAPackageOfFiveHundredPicturesConvertsInTime` (`test/integration`) |
 | An untrusted file | bounded by what it yields, never by what it declares; no entity expanded; nothing fetched | §6.5 and the fuzz tests |
 | Search by words | under 200 ms over 2,000 boards | `TestTheWordsSearchAnswersInTime` |
-| The live document's module check | no transaction more: it runs in `locate`'s | code review against §5.6; `TestADocumentWhoseModuleIsOffIsNotOpened` |
+| The live document's module check | one settings read per opening, catch-up and write (`productOn`) | code review against §5.6; `TestAWhiteboardsLiveDocumentIsRefusedWhereWhiteboardsIsOff` |
 | Memory of one conversion | at most about 3 × 128 MiB at the worst package, one at a time per process | the bounds; `TestAZipIsBoundedByWhatItYields` |
 
 "The CI runner" is the shared runner the frame walk measures on, three tries as `ci-cd.md` §7 and

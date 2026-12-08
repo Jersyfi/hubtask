@@ -7,7 +7,7 @@
 // failed request and every answer of 400 or more - so a broken route, a refused list call or a
 // dialog that never closes fails the walk instead of passing every gate.
 
-import { ACCOUNT, INVITED, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, INVITED, MANIFEST, OTHER, modulesAt, signedIn, stub } from './fixture.mjs';
 import { fold, record } from './scalewalk-errors.mjs';
 
 /**
@@ -15,8 +15,9 @@ import { fold, record } from './scalewalk-errors.mjs';
  * object `{ status, json }` (or `{ status }` for no body; `contentType` where it is not JSON's, as a
  * problem's) is the answer, undefined leaves the
  * request to the fixture. `modules` are switched on in the manifest; `manifest` adds to it.
+ * `placeModules` answers a place's own modules where a walk switches one on below the workspace.
  */
-export async function productWalk(browser, { modules, answer, width = 1280, height = 900, manifest = {}, isMobile = false }) {
+export async function productWalk(browser, { modules, answer, width = 1280, height = 900, manifest = {}, isMobile = false, placeModules = () => modules }) {
   const { page, context, unstubbed } = await signedIn(browser, width, height, { timezoneId: 'UTC', isMobile });
   // A live document's socket (an entry's notes) is accepted and kept silent: the fixture serves no
   // live documents, and a refused handshake would be the harness's error, not the product's.
@@ -37,8 +38,8 @@ export async function productWalk(browser, { modules, answer, width = 1280, heig
       const asked = new Set(request.postDataJSON()?.ids ?? []);
       return route.fulfill({ json: { data: [ACCOUNT, OTHER, INVITED].filter((each) => asked.has(each.id)) } });
     }
-    // A place's modules are the workspace's: none of these walks turns one off below it.
-    if (/^\/containers\/[^/]+\/modules$/.test(path) && method === 'GET') return route.fulfill({ json: { modules_on: modules } });
+    // A place's modules are the workspace's, unless the walk keeps its own.
+    if (/^\/containers\/[^/]+\/modules$/.test(path) && method === 'GET') return route.fulfill({ json: modulesAt(placeModules()) });
     let body;
     try { body = request.postDataJSON(); } catch { body = undefined; }
     if (method !== 'GET') written.push({ method, path, body });

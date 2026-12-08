@@ -7,7 +7,7 @@
 // block. A board's address pasted on an empty line becomes the block; pasted inside words it stays
 // a link. The embed draws what the board draws - a picture as itself, a file card - and a reader
 // of the page sees it too; a note private mode covers stays covered in it, as the saved scene says
-// (UC-CNV-05 check 6). Mouse and keyboard; Chromium.
+// (UC-CNV-05 check 7). Mouse and keyboard; Chromium.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -231,7 +231,7 @@ test('chromium: a reader of the page sees the embedded board with its picture (U
   assert.deepEqual(failures, []);
 });
 
-test('chromium: a note private mode covers is covered in the embed and in its words for whoever did not write it, before any live document (UC-CNV-05 check 6)', async (t) => {
+test('chromium: a note private mode covers is covered in the embed and in its words for whoever did not write it, before any live document (UC-CNV-05 check 7)', async (t) => {
   const body = `Welcome to the team.\n\n![](hubtask:whiteboard/${RETRO.id})\n`;
   const maker = '01a0e2e0-0000-7000-8000-0000000000f1';
   const elements = RETRO_ELEMENTS.map((e) => (e.id === 'n1' ? { ...e, text: 'Secret plan', covered_by: maker } : e));

@@ -19,6 +19,7 @@ import (
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/port/audit"
 	"github.com/Jersyfi/hubtask/core/port/clock"
+	"github.com/Jersyfi/hubtask/core/port/i18n"
 	"github.com/Jersyfi/hubtask/core/port/persistence"
 	"github.com/Jersyfi/hubtask/core/shared/correlation"
 )
@@ -53,6 +54,12 @@ type ExportView struct {
 	Audit      audit.Sink
 	UnitOfWork persistence.UnitOfWork
 	Clock      clock.Clock
+	// Renderer words a system level nobody named in the rows' level name (UC-WRK-47 check 7); nil
+	// writes its key.
+	Renderer i18n.Renderer
+	// Structure reads the ladder in force of each row's place, whose rung names the level name
+	// prefers; unwired, the workspace's names alone.
+	Structure StructureResolver
 }
 
 // ExportedView is what an export answers.
@@ -64,6 +71,9 @@ type ExportedView struct {
 	Labels map[shared.ID][]shared.ID
 	// Truncated says the result reached view.MaxExportRows and there was more behind it.
 	Truncated bool
+	// PartOf is, per entry, its parent in another place where the reader may read that parent; an
+	// entry whose parent is out of reach is absent (UC-WRK-48 check 2). Filled by a feed alone.
+	PartOf map[shared.ID]shared.ID
 	// TimeZone is the zone the selection ran under - the caller's own, or the feed owner's. It
 	// decides nothing about which rows came back and everything about which day an all-day entry
 	// falls on when one is rendered (i18n-l10n.md §4).
@@ -345,6 +355,14 @@ func (h ExportView) invoke(
 	if err != nil {
 		return nil, err
 	}
+	names, err := levelNames(ctx, actor, h.UnitOfWork, h.Query.Levels, h.Renderer)
+	if err != nil {
+		return nil, err
+	}
+	places, err := placeLevelNames(ctx, actor, h.UnitOfWork, h.Structure, exported.Items)
+	if err != nil {
+		return nil, err
+	}
 	return usecase.Output{
 		"view_id": exported.View.ID.String(),
 		// The view's own name, so that a calendar client can label the subscription and a
@@ -354,6 +372,6 @@ func (h ExportView) invoke(
 		"generated_at": exported.GeneratedAt.UTC(),
 		"count":        len(exported.Items),
 		"truncated":    exported.Truncated,
-		"rows":         rowsOf(exported.Items, exported.Labels, nil),
+		"rows":         withLevelNames(rowsOf(exported.Items, exported.Labels, nil), exported.Items, names, places),
 	}, nil
 }

@@ -14,9 +14,9 @@ checked_by: [test/integration/capability_profile_test.go, test/integration/creat
 
 ## Goal
 
-A task too big to tick off in one go gets the steps under it — work packages, and activities
-under those — and each level offers exactly what that level can carry, nothing the workspace
-would refuse.
+A task too big to tick off in one go gets the steps under it - the levels its place's ladder
+allows below it, by default work packages and activities under those - and each level offers
+exactly what that level can carry, nothing the workspace would refuse.
 
 ## Story
 
@@ -27,11 +27,12 @@ small by design: one person responsible, a due date, a reminder, no labels and n
 
 ## How to check
 
-1. On a task's page, the add button offers the child types the server's capability profile
-   permits under it — by default *Work package* and *Activity* under a task, *Activity* under a work
-   package — and nothing under an activity; a task may hold both kinds at once.
-2. Creating a type the profile does not permit under that parent is refused with
-   `items.parent_type_invalid`; one deeper than the type's limit with `items.depth_exceeded`.
+1. On an entry's page, the add button offers the levels its place's ladder permits under the
+   entry's level, each by its name there - by default *Work package* and *Activity* under a task,
+   *Activity* under a work package - and nothing under a level that holds none; an entry may hold
+   children of several levels at once.
+2. Creating an entry on a level the ladder does not permit under that parent is refused with
+   `items.parent_type_invalid`; one deeper than the level's limit with `items.depth_exceeded`.
 3. An entry's page shows only the fields and panels its type carries; for an activity there are no
    notes, labels, members, comments, cover, custom fields or recurrence.
 4. Setting a field the type does not carry, through any channel, is refused with
@@ -44,8 +45,9 @@ small by design: one person responsible, a due date, a reminder, no labels and n
 
 ## Where it ends
 
-* No new entry types from the web app: a new level is a profile entry, decided by the installation
-  ([domain model §2](../../architecture/domain-model.md)).
+* What a level is, and how a workspace adds its own, is
+  [UC-WRK-47](./UC-WRK-47-break-our-work-down-in-our-own-levels.md); this use case breaks an entry
+  down within the ladder its place has; how deep a level nests is its check 4.
 * A collection narrowing what its entries offer — for example no activities — is
   [UC-WRK-23](./UC-WRK-23-choose-how-much-structure-a-collection-has.md).
 * No dependencies between steps ("B starts when A is done") here — they are

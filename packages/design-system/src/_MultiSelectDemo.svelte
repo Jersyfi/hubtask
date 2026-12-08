@@ -122,12 +122,13 @@
     each.value === 'BUCKET' ? { ...each, disabledReason: 'Offer the board first: a column belongs to a board.' } : each,
   );
 
+  // A ladder's levels, a team's own names over the three shapes.
   const levels: readonly ChoiceOption[] = [
-    { value: 'HUB', label: 'Hubs' },
-    { value: 'COLLECTION', label: 'Collections' },
-    { value: 'TASK', label: 'Tasks' },
-    { value: 'WORK_PACKAGE', label: 'Work packages', disabledReason: 'Switch tasks on first: a work package sits inside one.' },
-    { value: 'ACTIVITY', label: 'Activities' },
+    { value: 'initiative', label: 'Initiatives' },
+    { value: 'epic', label: 'Epics' },
+    { value: 'story', label: 'Stories' },
+    { value: 'subtask', label: 'Sub-tasks', disabledReason: 'Switch stories on first: a sub-task sits inside one.' },
+    { value: 'check', label: 'Checks' },
   ];
 
   const views: readonly ChoiceOption[] = [
@@ -151,10 +152,10 @@
     german: ['COMPLETION', 'DUE_DATE', 'ASSIGNMENT', 'MEMBERS', 'NOTES', 'LABELS', 'COMMENTS', 'ATTACHMENTS'],
     inline: ['LIST', 'BOARD'],
     few: ['BOARD'],
-    dense: ['HUB', 'COLLECTION', 'TASK'],
+    dense: ['initiative', 'epic', 'story'],
     dialog: ['DUE_DATE', 'NOTES'],
-    row: ['HUB', 'COLLECTION'],
-    table: ['HUB', 'COLLECTION'],
+    row: ['initiative', 'epic'],
+    table: ['initiative', 'epic'],
   };
 
   let selected = $state<readonly string[]>([]);
@@ -312,12 +313,12 @@
       </Dialog>
     </Stack>
   {:else}
-    <InContext context={mode === 'table' ? 'table' : 'row'} reason="Switch tasks on first: a work package sits inside one.">
+    <InContext context={mode === 'table' ? 'table' : 'row'} reason="Switch stories on first: a sub-task sits inside one.">
       {#snippet subject({ reason, onclick })}
         <MultiSelect
           label="Levels"
           isLabelHidden
-          options={levels.map((each) => (each.value === 'WORK_PACKAGE' ? { ...each, disabledReason: reason } : each))}
+          options={levels.map((each) => (each.value === 'subtask' ? { ...each, disabledReason: reason } : each))}
           {selected}
           onChange={onclick}
           size="sm"

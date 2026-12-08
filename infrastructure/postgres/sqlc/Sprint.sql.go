@@ -48,6 +48,24 @@ func (q *Queries) CommitSprintEntries(ctx context.Context, sprintID pgtype.UUID)
 	return err
 }
 
+const countEstimatesReach = `-- name: CountEstimatesReach :one
+SELECT count(*)::int AS estimates FROM entry_estimate x
+JOIN work_item wi ON wi.tenant_id = x.tenant_id AND wi.id = x.entry_id
+WHERE x.tenant_id = current_tenant_id() AND wi.deleted_at IS NULL
+  AND ($1::uuid IS NULL OR wi.collection_id IN (
+    SELECT c.id FROM container c
+    WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid))
+`
+
+// What leaving Estimates out hides at the workspace, or at one hub: the estimates of entries
+// outside the trash, at a hub those in its collections.
+func (q *Queries) CountEstimatesReach(ctx context.Context, hubID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countEstimatesReach, hubID)
+	var estimates int32
+	err := row.Scan(&estimates)
+	return estimates, err
+}
+
 const countSprintEntries = `-- name: CountSprintEntries :one
 SELECT count(*)::int FROM sprint_entry
 WHERE tenant_id = current_tenant_id() AND sprint_id = $1::uuid
@@ -59,6 +77,36 @@ func (q *Queries) CountSprintEntries(ctx context.Context, sprintID pgtype.UUID) 
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const countSprintsReach = `-- name: CountSprintsReach :one
+WITH sprints AS MATERIALIZED (
+  SELECT sp.id FROM sprint sp
+  WHERE sp.tenant_id = current_tenant_id() AND sp.deleted_at IS NULL
+    AND ($1::uuid IS NULL OR sp.collection_id IN (
+      SELECT c.id FROM container c
+      WHERE c.tenant_id = current_tenant_id() AND c.parent_id = $1::uuid))
+)
+SELECT
+  (SELECT count(*) FROM sprints)::int AS sprints,
+  (SELECT count(*) FROM sprint_entry e
+    JOIN work_item wi ON wi.tenant_id = e.tenant_id AND wi.id = e.entry_id
+    WHERE e.tenant_id = current_tenant_id() AND e.removed_at IS NULL AND wi.deleted_at IS NULL
+      AND e.sprint_id IN (SELECT s.id FROM sprints s))::int AS entries
+`
+
+type CountSprintsReachRow struct {
+	Sprints int32
+	Entries int32
+}
+
+// What leaving Sprints out hides at the workspace, or at one hub: the sprints of its collections,
+// and the entries outside the trash in them now.
+func (q *Queries) CountSprintsReach(ctx context.Context, hubID pgtype.UUID) (CountSprintsReachRow, error) {
+	row := q.db.QueryRow(ctx, countSprintsReach, hubID)
+	var i CountSprintsReachRow
+	err := row.Scan(&i.Sprints, &i.Entries)
+	return i, err
 }
 
 const deleteEntryEstimate = `-- name: DeleteEntryEstimate :execrows
@@ -73,16 +121,22 @@ func (q *Queries) DeleteEntryEstimate(ctx context.Context, entryID pgtype.UUID) 
 	return result.RowsAffected(), nil
 }
 
-const deleteSprint = `-- name: DeleteSprint :execrows
-DELETE FROM sprint WHERE tenant_id = current_tenant_id() AND id = $1::uuid
+const endOpenSprintEntries = `-- name: EndOpenSprintEntries :exec
+UPDATE sprint_entry SET removed_at = $1
+WHERE tenant_id = current_tenant_id() AND sprint_id = $2::uuid
+  AND removed_at IS NULL AND outcome IS NULL
 `
 
-func (q *Queries) DeleteSprint(ctx context.Context, id pgtype.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteSprint, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+type EndOpenSprintEntriesParams struct {
+	At       pgtype.Timestamptz
+	SprintID pgtype.UUID
+}
+
+// A trashed sprint's open memberships end at its trash, so its entries are back in the backlog at
+// once and a restore brings the sprint back without them.
+func (q *Queries) EndOpenSprintEntries(ctx context.Context, arg EndOpenSprintEntriesParams) error {
+	_, err := q.db.Exec(ctx, endOpenSprintEntries, arg.At, arg.SprintID)
+	return err
 }
 
 const findSprint = `-- name: FindSprint :one
@@ -90,7 +144,7 @@ SELECT id, collection_id, name, goal, start_on, end_on, state, unit, committed_v
   committed_count, completed_value, completed_count, started_at, closed_at, created_at,
   created_by, updated_at, version
 FROM sprint
-WHERE tenant_id = current_tenant_id() AND id = $1::uuid
+WHERE tenant_id = current_tenant_id() AND id = $1::uuid AND deleted_at IS NULL
 `
 
 type FindSprintRow struct {
@@ -117,6 +171,62 @@ type FindSprintRow struct {
 func (q *Queries) FindSprint(ctx context.Context, id pgtype.UUID) (FindSprintRow, error) {
 	row := q.db.QueryRow(ctx, findSprint, id)
 	var i FindSprintRow
+	err := row.Scan(
+		&i.ID,
+		&i.CollectionID,
+		&i.Name,
+		&i.Goal,
+		&i.StartOn,
+		&i.EndOn,
+		&i.State,
+		&i.Unit,
+		&i.CommittedValue,
+		&i.CommittedCount,
+		&i.CompletedValue,
+		&i.CompletedCount,
+		&i.StartedAt,
+		&i.ClosedAt,
+		&i.CreatedAt,
+		&i.CreatedBy,
+		&i.UpdatedAt,
+		&i.Version,
+	)
+	return i, err
+}
+
+const findTrashedSprint = `-- name: FindTrashedSprint :one
+SELECT id, collection_id, name, goal, start_on, end_on, state, unit, committed_value,
+  committed_count, completed_value, completed_count, started_at, closed_at, created_at,
+  created_by, updated_at, version
+FROM sprint
+WHERE tenant_id = current_tenant_id() AND id = $1::uuid AND deleted_at IS NOT NULL
+`
+
+type FindTrashedSprintRow struct {
+	ID             pgtype.UUID
+	CollectionID   pgtype.UUID
+	Name           string
+	Goal           string
+	StartOn        pgtype.Date
+	EndOn          pgtype.Date
+	State          string
+	Unit           string
+	CommittedValue float64
+	CommittedCount int32
+	CompletedValue float64
+	CompletedCount int32
+	StartedAt      pgtype.Timestamptz
+	ClosedAt       pgtype.Timestamptz
+	CreatedAt      pgtype.Timestamptz
+	CreatedBy      pgtype.UUID
+	UpdatedAt      pgtype.Timestamptz
+	Version        int32
+}
+
+// A sprint in the trash, read for its restore.
+func (q *Queries) FindTrashedSprint(ctx context.Context, id pgtype.UUID) (FindTrashedSprintRow, error) {
+	row := q.db.QueryRow(ctx, findTrashedSprint, id)
+	var i FindTrashedSprintRow
 	err := row.Scan(
 		&i.ID,
 		&i.CollectionID,
@@ -415,6 +525,7 @@ SELECT id, collection_id, name, goal, start_on, end_on, state, unit, committed_v
   created_by, updated_at, version
 FROM sprint
 WHERE tenant_id = current_tenant_id() AND collection_id = $1::uuid
+  AND deleted_at IS NULL
   AND ($2::text = '' OR state = $2::text)
 ORDER BY start_on DESC, id
 LIMIT $3::int
@@ -492,7 +603,7 @@ SELECT id, collection_id, name, goal, start_on, end_on, state, unit, committed_v
   committed_count, completed_value, completed_count, started_at, closed_at, created_at,
   created_by, updated_at, version
 FROM sprint
-WHERE tenant_id = current_tenant_id() AND id = $1::uuid
+WHERE tenant_id = current_tenant_id() AND id = $1::uuid AND deleted_at IS NULL
 FOR UPDATE
 `
 
@@ -565,6 +676,25 @@ func (q *Queries) RemoveSprintEntry(ctx context.Context, arg RemoveSprintEntryPa
 	return result.RowsAffected(), nil
 }
 
+const restoreSprint = `-- name: RestoreSprint :execrows
+UPDATE sprint SET deleted_at = NULL, updated_at = $1, version = version + 1,
+  deleted_by_type = NULL, deleted_by_id = NULL
+WHERE tenant_id = current_tenant_id() AND id = $2::uuid AND deleted_at IS NOT NULL
+`
+
+type RestoreSprintParams struct {
+	At pgtype.Timestamptz
+	ID pgtype.UUID
+}
+
+func (q *Queries) RestoreSprint(ctx context.Context, arg RestoreSprintParams) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreSprint, arg.At, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const returnOpenSprintEntries = `-- name: ReturnOpenSprintEntries :exec
 UPDATE sprint_entry SET outcome = 'RETURNED'
 WHERE tenant_id = current_tenant_id() AND sprint_id = $1::uuid
@@ -595,6 +725,34 @@ func (q *Queries) SetSprintEntryOutcomes(ctx context.Context, arg SetSprintEntry
 	return err
 }
 
+const trashSprint = `-- name: TrashSprint :execrows
+UPDATE sprint SET deleted_at = $1, updated_at = $1, version = version + 1,
+  deleted_by_type = NULLIF($2::text, ''), deleted_by_id = $3::uuid
+WHERE tenant_id = current_tenant_id() AND id = $4::uuid AND deleted_at IS NULL
+  AND state = 'PLANNED'
+`
+
+type TrashSprintParams struct {
+	At     pgtype.Timestamptz
+	ByType string
+	By     pgtype.UUID
+	ID     pgtype.UUID
+}
+
+// Puts a planned sprint in the trash; a running or closed one is the team's record and stays.
+func (q *Queries) TrashSprint(ctx context.Context, arg TrashSprintParams) (int64, error) {
+	result, err := q.db.Exec(ctx, trashSprint,
+		arg.At,
+		arg.ByType,
+		arg.By,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateSprint = `-- name: UpdateSprint :execrows
 UPDATE sprint SET
   name = normalize($1::text, NFC), goal = normalize($2::text, NFC),
@@ -604,7 +762,7 @@ UPDATE sprint SET
   completed_value = $9, completed_count = $10,
   started_at = $11, closed_at = $12,
   updated_at = $13, version = version + 1
-WHERE tenant_id = current_tenant_id() AND id = $14::uuid
+WHERE tenant_id = current_tenant_id() AND id = $14::uuid AND deleted_at IS NULL
   AND version = $15::int
 `
 

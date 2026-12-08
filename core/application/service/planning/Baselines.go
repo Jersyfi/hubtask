@@ -10,6 +10,7 @@ import (
 
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -88,6 +89,7 @@ func (h TakeBaseline) Execute(ctx context.Context, actor appshared.ActorContext,
 func (h TakeBaseline) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: TakeBaselineName, Permission: service.PermissionWriteItems,
+		Option: module.Baselines,
 		Summary: "Keeps the start and due of every entry of a hub or a collection as they stand now, under a " +
 			"name: the plan as it was agreed, to compare today's with. A plan keeps at most 20 " +
 			"(baselines.limit); a baseline is never changed.",
@@ -134,6 +136,7 @@ func (h ListBaselines) Execute(ctx context.Context, actor appshared.ActorContext
 func (h ListBaselines) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ListBaselinesName, Permission: service.PermissionRead,
+		Option:      module.Baselines,
 		Summary:     "Lists a hub's or a collection's baselines, the newest first, each with its name, when and by whom it was taken, and how many entries it holds.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  itemsRead, ReadOnly: true,
@@ -270,6 +273,7 @@ func (c Comparison) Output() usecase.Output {
 func (h CompareBaseline) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: CompareBaselineName, Permission: service.PermissionRead,
+		Option: module.Baselines,
 		Summary: "Compares a baseline with today's plan entry by entry: the start and due it holds, today's, " +
 			"and how many calendar days each slipped (positive is later); entries added since and gone " +
 			"since are marked. An entry the caller may not see is left out.",
@@ -319,6 +323,7 @@ func (h DeleteBaseline) Execute(ctx context.Context, actor appshared.ActorContex
 func (h DeleteBaseline) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: DeleteBaselineName, Permission: service.PermissionWriteItems,
+		Option:      module.Baselines,
 		Summary:     "Deletes a baseline and the dates it holds; the plan's entries are not touched.",
 		SideEffects: "Deletes the baseline and writes an audit entry.",
 		TokenScope:  itemsWrite,

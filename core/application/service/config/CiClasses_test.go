@@ -17,7 +17,7 @@ import (
 // workspace that took it shows no drift; the shipped classes are no blocks, and removing a block
 // archives its class rather than deleting it.
 func TestAWorkspacesOwnClassIsItsDocumentsBlock(t *testing.T) {
-	templates, err := bundledTemplates()
+	templates, err := newestBundled()
 	if err != nil {
 		t.Fatal(err)
 	}

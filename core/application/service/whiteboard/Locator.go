@@ -15,8 +15,8 @@ import (
 
 // Locator says where a board's live document sits for the realtime service (kind `whiteboard`):
 // at the board's hub, read with READ and drawn with WRITE_ITEMS, as the board itself (UC-CNV-01),
-// and only while the whiteboard module is on there. A board in the trash has no live document to
-// open.
+// and only where Whiteboards is on there.
+// A board in the trash has no live document to open.
 type Locator struct{ Studio Studio }
 
 // Locate answers the board's place. It runs inside the realtime service's read-only transaction.
@@ -26,7 +26,7 @@ func (l Locator) Locate(ctx context.Context, _ appshared.ActorContext, id shared
 		return realtime.Place{}, err
 	}
 	return realtime.Place{
-		Path: hubPath(board.HubID), Read: service.PermissionRead, Write: service.PermissionWriteItems,
-		Module: module.Whiteboard, HubID: board.HubID,
+		Path: hubPath(board.HubID), Product: module.Whiteboard, HubID: board.HubID,
+		Read: service.PermissionRead, Write: service.PermissionWriteItems,
 	}, nil
 }

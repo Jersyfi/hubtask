@@ -1368,7 +1368,7 @@ read in the code.
 5. `docs/architecture/known-traps.md`: one entry. Once a board's words are searchable (UC-CNV-01
    check 25), the search leaves out other people's covered words, or the honest sentence names search
    again.
-6. UC-CNV-05: no change. Check 6 stays met; more is shown than it asks.
+6. UC-CNV-05: no change. Check 7 stays met; more is shown than it asks.
 
 **Rules that change.** None.
 
@@ -1752,7 +1752,7 @@ to once a second, and after five hidden minutes to once a minute. Measured in th
 with the tab hidden behind another: a 20-second timer's tone came 0.464 s late (tick gaps of
 1,001 ms), a 7-minute timer's 47.024 s late (tick gaps of 60,002 ms). The same tones put on the
 AudioContext's clock at the start came 0.043 s after their time in both runs, which is the detector's
-own latency, so on time; the context stayed `running` for the 7 minutes. UC-CNV-05 check 9 says "The
+own latency, so on time; the context stayed `running` for the 7 minutes. UC-CNV-05 check 10 says "The
 timer plays a short sound when the time is up"; a minute late is not "when". The gesture rule is
 already met: the context is made or resumed at the first press on the board (`TimerSound.prime`,
 `specification-client.md` §10.6). A worker's timer is throttled too and cannot play sound.
@@ -2060,7 +2060,7 @@ long and drawn only while the pointer moves (§10.5), so a solid line covers lit
 
 **Tests.**
 
-- `apps/webapp/src/lib/whiteboards/stage/render/trail.test.ts`: its first test (UC-CNV-05 check 7)
+- `apps/webapp/src/lib/whiteboards/stage/render/trail.test.ts`: its first test (UC-CNV-05 check 8)
   asserts widths rising from old to new and no opacity. This changes the asserted behaviour on purpose;
   the pull request names it.
 
@@ -2103,7 +2103,7 @@ not a secret." (`app.whiteboards.private_honest`, D-19). A probe with `node --te
 cases: words typed after a note was put are saved with its `covered_by`; a note put before private
 mode carries no cover; a version saved under private mode and brought back while private mode is on
 is covered again by its maker, and after *Reveal* no cover is saved. The existing test
-`packages/whiteboard/test/facilitation.test.ts` ("UC-CNV-05 check 6 …") asserts that the saved
+`packages/whiteboard/test/facilitation.test.ts` ("UC-CNV-05 check 7 …") asserts that the saved
 scene names the makers and drops them after *Reveal*. Recording private mode on the version, or
 refusing a previous release's saves during private mode, was not chosen: the first repeats what
 `covered_by` holds and needs a contract member and a migration; the second refuses saves for a

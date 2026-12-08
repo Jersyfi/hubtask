@@ -147,15 +147,51 @@ func AutomationBehaviours() []AutomationBehaviour { return automationBehaviours[
 // MaxLevelNameLength bounds a level's own name, in code points.
 const MaxLevelNameLength = 60
 
-// Level is one offered item type and, where a person chose one, its name. The name is that
-// person's content (rule 10): it is never logged, never a problem parameter, and hashed in the
-// audit trail. Without one, the client shows the translated default.
+// Level is one rung of a place's ladder: a level of the workspace, of the shape Type, and where a
+// person chose one, its name for this place. The name is that person's content (rule 10): it is
+// never logged, never a problem parameter, and hashed in the audit trail. Without one, the client
+// shows the level's own name.
+//
+// A rung without Key is an old value, which names its shape alone: it reads as that shape's system
+// level (ReadLadder).
 type Level struct {
 	Type ItemType
+	Key  string
 	Name string
+	// PluralName is the plural of the place's name - "Teilaufgaben" - where a person gave one; the
+	// same kind of content as Name, under the same rule.
+	PluralName string
 	// DoneName is what the level's done entries are shown under - "In the trolley" - where a
 	// person chose one (UC-WRK-25 check 3). The same kind of content as Name, under the same rule.
 	DoneName string
+	// Children are the levels of this ladder allowed directly under it (L-4).
+	Children []string
+	// Standalone says an entry of it may stand without a parent (L-5).
+	Standalone bool
+	// Nests is how many times an entry of it may stand under its own level (L-5).
+	Nests int
+	// Board says its entries stand in the collection's columns (L-6).
+	Board bool
+}
+
+// LevelKey is the rung's level: its key, or its shape's system level for an old value.
+func (l Level) LevelKey() string {
+	if l.Key != "" {
+		return l.Key
+	}
+	return SystemLevelKey(l.Type)
+}
+
+// NestsUnder is L-5's one rule: whether an entry of the rung may stand times under its own level,
+// times counting its consecutive ancestors on it. Every path that judges nesting asks it.
+func (l Level) NestsUnder(times int) bool { return times <= l.Nests }
+
+// Equal reports whether two rungs say the same.
+func (l Level) Equal(other Level) bool {
+	return l.Type == other.Type && l.Key == other.Key && l.Name == other.Name && l.PluralName == other.PluralName &&
+		l.DoneName == other.DoneName &&
+		slices.Equal(l.Children, other.Children) && l.Standalone == other.Standalone &&
+		l.Nests == other.Nests && l.Board == other.Board
 }
 
 // LevelFields is what one offered type carries. An object rather than a bare list, so that field
@@ -189,7 +225,9 @@ type Counts struct {
 // StructureValues is a layer's say about the nine settings: a nil or empty value is a setting
 // this layer leaves to the one above. Resolved, every one of them is set.
 type StructureValues struct {
-	Levels      []Level
+	Levels []Level
+	// Fields is keyed by level: a system level by its shape, a level of the workspace's own by its
+	// key (LadderFields.go). EntryTypes likewise.
 	Fields      map[ItemType]LevelFields
 	Views       *Views
 	Counts      *Counts
@@ -201,6 +239,10 @@ type StructureValues struct {
 	// EntryTypes is set when not nil: per level, the type keys offered, in order. A level absent
 	// from a set map offers every type of its level, so the empty map is "every type".
 	EntryTypes map[ItemType][]string
+	// BoardPlacing marks a ladder whose new board level's entries are still being placed in the
+	// columns (contract.md §4). It rides the levels setting: the layer whose ladder is in force
+	// carries it, and a new ladder written clears it.
+	BoardPlacing bool
 }
 
 // MaxOfferedEntryTypes bounds how many types one level of a collection offers.
@@ -246,7 +288,7 @@ func (v StructureValues) Decided() []StructureSetting {
 func (v StructureValues) Without(setting StructureSetting) StructureValues {
 	switch setting {
 	case SettingLevels:
-		v.Levels = nil
+		v.Levels, v.BoardPlacing = nil, false
 	case SettingFields:
 		v.Fields = nil
 	case SettingViews:
@@ -271,7 +313,7 @@ func (v StructureValues) Without(setting StructureSetting) StructureValues {
 func (v StructureValues) Take(setting StructureSetting, from StructureValues) StructureValues {
 	switch setting {
 	case SettingLevels:
-		v.Levels = slices.Clone(from.Levels)
+		v.Levels, v.BoardPlacing = slices.Clone(from.Levels), from.BoardPlacing
 	case SettingFields:
 		v.Fields = cloneFields(from.Fields)
 	case SettingViews:
@@ -309,7 +351,9 @@ func (v StructureValues) Overlay(other StructureValues) StructureValues {
 func (v StructureValues) SameSetting(setting StructureSetting, other StructureValues) bool {
 	switch setting {
 	case SettingLevels:
-		return slices.Equal(v.Levels, other.Levels) && (v.Levels == nil) == (other.Levels == nil)
+		// An old value and the ladder it reads as say the same (D-3).
+		return slices.EqualFunc(ReadLadder(v.Levels), ReadLadder(other.Levels), Level.Equal) &&
+			(v.Levels == nil) == (other.Levels == nil)
 	case SettingFields:
 		if (v.Fields == nil) != (other.Fields == nil) || len(v.Fields) != len(other.Fields) {
 			return false
@@ -454,6 +498,10 @@ type StructureBound struct {
 	// installation is what the installation holds every workspace to beside the profiles: its
 	// default preset and the settings that preset locks (InstallationPresets.go).
 	installation InstallationHold
+	// rank is the workspace's levels a ladder is judged against, and maxLadder the installation's
+	// bound on its length (WithLevels).
+	rank      RankOrder
+	maxLadder int
 }
 
 // NewStructureBound builds the bound. A type the profiles in force no longer carry is not in it.
@@ -582,13 +630,12 @@ func (b StructureBound) Clip(values StructureValues) StructureValues {
 				clipped[itemType] = LevelFields{Capabilities: withoutOptIn(profile.Capabilities)}
 				continue
 			}
-			kept := make([]Capability, 0, len(level.Capabilities))
-			for _, capability := range profile.Capabilities {
-				if slices.Contains(level.Capabilities, capability) || capability == CapabilityCompletion {
-					kept = append(kept, capability)
-				}
+			clipped[itemType] = clipLevelFields(profile, level)
+		}
+		for key, level := range values.Fields {
+			if profile, own := b.ownLevelProfile(key); own {
+				clipped[key] = clipLevelFields(profile, level)
 			}
-			clipped[itemType] = LevelFields{Capabilities: kept, Categories: categoriesBeside(kept, level.Categories)}
 		}
 		values.Fields = clipped
 	}
@@ -606,7 +653,8 @@ func (b StructureBound) Clip(values StructureValues) StructureValues {
 	if values.EntryTypes != nil {
 		kept := make(map[ItemType][]string, len(values.EntryTypes))
 		for level, keys := range values.EntryTypes {
-			if _, held := b.profiles[level]; held && len(keys) > 0 {
+			_, shape := b.profiles[level]
+			if _, own := b.ownLevelProfile(level); (shape || own) && len(keys) > 0 {
 				kept[level] = slices.Clone(keys)
 			}
 		}
@@ -618,6 +666,27 @@ func (b StructureBound) Clip(values StructureValues) StructureValues {
 // closeLevels keeps the levels the bound holds whose parent level is kept, in the bound's order,
 // and a root where none would be left.
 func (b StructureBound) closeLevels(levels []Level) []Level {
+	if IsLadder(levels) {
+		// A ladder was judged whole when written; the installation narrowing a shape away since
+		// leaves out that shape's rungs.
+		kept := slices.DeleteFunc(slices.Clone(levels), func(l Level) bool {
+			_, held := b.profiles[l.Type]
+			return !held
+		})
+		if len(kept) > 0 {
+			keys := make(map[string]bool, len(kept))
+			for _, rung := range kept {
+				keys[rung.LevelKey()] = true
+			}
+			for i := range kept {
+				if kept[i].Children != nil {
+					kept[i].Children = within(kept[i].Children, keys)
+				}
+			}
+			return kept
+		}
+		levels = nil
+	}
 	wanted := map[ItemType]Level{}
 	for _, level := range levels {
 		if _, held := b.profiles[level.Type]; held {
@@ -664,7 +733,11 @@ func (b StructureBound) anyParentKept(itemType ItemType, kept map[ItemType]bool)
 // capability gets.
 func (b StructureBound) Validate(values StructureValues, form text.Normalizer) (StructureValues, error) {
 	if values.Levels != nil {
-		levels, err := b.validateLevels(values.Levels, form)
+		validate := b.validateLevels
+		if IsLadder(values.Levels) {
+			validate = b.validateLadder
+		}
+		levels, err := validate(values.Levels, form)
 		if err != nil {
 			return StructureValues{}, err
 		}
@@ -733,8 +806,8 @@ func (b StructureBound) Validate(values StructureValues, form text.Normalizer) (
 func (b StructureBound) validateEntryTypes(offered map[ItemType][]string) (map[ItemType][]string, error) {
 	validated := make(map[ItemType][]string, len(offered))
 	for level, keys := range offered {
-		if _, held := b.profiles[level]; !held {
-			return nil, widens(SettingEntryTypes, level, "")
+		if _, err := b.settingLevel(SettingEntryTypes, level); err != nil {
+			return nil, err
 		}
 		if len(keys) == 0 || len(keys) > MaxOfferedEntryTypes {
 			return nil, settingInvalid(string(SettingEntryTypes), level)
@@ -822,9 +895,9 @@ func levelName(itemType ItemType, raw string, form text.Normalizer) (string, err
 func (b StructureBound) validateFields(fields map[ItemType]LevelFields) (map[ItemType]LevelFields, error) {
 	validated := make(map[ItemType]LevelFields, len(fields))
 	for itemType, level := range fields {
-		profile, held := b.profiles[itemType]
-		if !held {
-			return nil, widens(SettingFields, itemType, "")
+		profile, err := b.settingLevel(SettingFields, itemType)
+		if err != nil {
+			return nil, err
 		}
 		seen := map[Capability]bool{}
 		for _, capability := range level.Capabilities {

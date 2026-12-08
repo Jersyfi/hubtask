@@ -22,8 +22,8 @@ The hub "Shopping" with "Wholesale" and "Supermarket" becomes the project "Summe
 
 ## How to check
 
-1. Switching to a preset or setting that offers more takes effect at once; existing entries keep everything they hold and gain what is now offered.
-2. Switching to one that offers less first shows a preview naming what will no longer be shown: deeper levels with their counts, fields with values and on how many entries, views, and rules that would pause.
+1. Switching to a preset or setting that offers more - a ladder with more levels among it - takes effect at once; existing entries keep everything they hold and gain what is now offered.
+2. Switching to one that offers less first shows a preview naming what will no longer be shown: the levels the new ladder leaves out with their counts, fields with values and on how many entries, views, and rules that would pause.
 3. By default the preview's choice is *Hide*: after confirming, nothing is deleted; hidden levels and values are returned by every read with a mark saying they are hidden, and writing them is refused with `capability_not_supported`.
 4. An entry holding hidden content shows that it does ("3 steps hidden"), so nobody believes it lost.
 5. Switching back restores the earlier view exactly: the same entries in the same places with the same values.
@@ -35,3 +35,4 @@ The hub "Shopping" with "Wholesale" and "Supermarket" becomes the project "Summe
 
 * Switching never deletes an entry, a value, a comment or an attachment; deleting stays the lifecycle's use cases.
 * No automatic switching: Hubtask may say a collection uses more than its preset, never change it on its own.
+* Taking one level off a ladder, with *Hide* or *Move to <level>* for its entries, is [UC-WRK-47](./UC-WRK-47-break-our-work-down-in-our-own-levels.md) check 6.

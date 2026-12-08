@@ -14,6 +14,7 @@ import (
 	repository "github.com/Jersyfi/hubtask/core/application/repository/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres/sqlc"
 )
 
@@ -76,6 +77,7 @@ func (r PlanningRepository) Entries(ctx context.Context, planID shared.ID, limit
 			ID: id, ParentID: parent, CollectionID: collection, HubID: hub, AssigneeID: assignee,
 			Title: row.Title, StartAt: optionalTime(row.StartAt), DueAt: optionalTime(row.DueAt), DueDateOnly: row.DueDateOnly,
 			Done: row.IsCompleted, Version: int(row.Version), Mode: planning.Mode(row.Mode), Milestone: row.Milestone,
+			Type: work.ItemType(row.Type), Level: row.Level,
 		}
 		if row.DueTimeZone != nil {
 			entry.DueTimeZone = *row.DueTimeZone

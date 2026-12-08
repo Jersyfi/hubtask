@@ -31,8 +31,11 @@ import { unfoldFields } from './reveal.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const ENTRY = ITEMS[0];
-/** What a `TASK` holds, as the fixture's profile declares it. The column, when it can be read. */
-const ROWS = ['assignee', 'due', 'labels', 'reminders', 'recurrence', 'language', 'cover', 'attachments'];
+/**
+ * What a `TASK` holds, as the fixture's profile declares it. The column, when it can be read: those
+ * and *Parent*, which an entry at the top takes from another place (#s7).
+ */
+const ROWS = ['assignee', 'due', 'labels', 'reminders', 'recurrence', 'language', 'cover', 'attachments', 'parent'];
 
 const served = await serve(DIST);
 test.after(() => served.close());

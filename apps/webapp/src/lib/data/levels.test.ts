@@ -13,7 +13,7 @@ import german from '../../../../../locales/de.json' with { type: 'json' };
 
 import { SOURCE } from '../i18n/source.ts';
 import { createMessages } from '../i18n/messages.ts';
-import { levelName, levelRefusal, levelWords } from './levels.ts';
+import { levelName, levelRefusal, levelWords, withLevelNames } from './levels.ts';
 
 const english = createMessages({ locale: 'en', catalogues: [SOURCE] });
 const deutsch = createMessages({ locale: 'de', catalogues: [german, SOURCE] });
@@ -96,4 +96,17 @@ test('every named sentence exists in every locale the app ships', () => {
       assert.doesNotMatch(sentence, /app\.level|\{/, `${messages.locale}: app.level.${code} reads "${sentence}"`);
     }
   }
+});
+
+// P-12, UC-WRK-47 check 4: a refusal names levels by the reader's names, never by their keys.
+test('a refusal names its levels by the names the reader reads', () => {
+  const names: Record<string, string> = { story: 'Story', sub_task: 'Sub-task' };
+  const named = withLevelNames({ code: 'validation_failed', params: { level: 'story', child_level: 'sub_task', parent_level: 'epic', item_type: 'TASK' } }, (key) => names[key]);
+  assert.deepEqual(named.params, { level: 'Story', child_level: 'Sub-task', parent_level: 'epic', item_type: 'TASK' });
+  assert.equal(named.code, 'validation_failed', 'the rest of the refusal stays');
+});
+
+test('a refusal without parameters stays as it is', () => {
+  const plain: { code: string; params?: Record<string, string> } = { code: 'not_found' };
+  assert.equal(withLevelNames(plain, () => 'X'), plain);
 });

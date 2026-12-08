@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
@@ -84,6 +85,12 @@ type Field struct {
 	// Format names the shape of a string field where a form can draw it better than as text:
 	// FormatDateTime for an RFC 3339 instant. Empty for a string that is just a string.
 	Format Format
+	// Option is the option a present value of this field uses: the gate refuses it with
+	// `module.option_off` at the field's path where the option is out of use at the place the
+	// input names, and lets the rest of the operation through. Naming a product without an option,
+	// it is refused `module.off` where that product is off: a part of a base operation that is a
+	// product's core (the Wiki's page tree on a note).
+	Option module.OptionRef
 }
 
 // Format is the shape of a string field, in the vocabulary of the OpenAPI `format` keyword so

@@ -6,7 +6,8 @@
 # meets them (versioning-release.md §4, deployment.md §5).
 #
 #   1. The last release's stack starts from its published image and compose file; its own hubctl
-#      sets the workspace up and writes a hub, a collection and a task.
+#      sets the workspace up, writes a hub, a collection and a task, and stores modules at the
+#      workspace and the hub, so the migrations that copy a stored module meet rows to copy.
 #   2. This build's migrator runs while the old application keeps serving.
 #   3. The old hubctl, through the old application, reads what it wrote and writes on the new
 #      schema - the expand half of every migration since the release, proven by a real client.
@@ -72,6 +73,17 @@ expect_contains() {
 }
 # One identifier out of a hubctl table: the header, then the first row's first column.
 first_id() { grep -v '^hubctl: ' | awk 'NR==2 {print $1}'; }
+# One module's row out of a `module ls` table, and its state (on or off).
+module_row() { awk -v m="$1" '$1 == m'; }
+module_state() { module_row "$1" | awk '{print $2}'; }
+expect_module() {
+	local what="$1" table="$2" name="$3" want="$4" got
+	got="$(module_state "$name" <<< "$table")"
+	if [ "$got" != "$want" ]; then
+		fail "$what: $name is '$got', want '$want' in:"
+		echo "$table"
+	fi
+}
 answer_field() { python3 -c "import json,sys; print(json.load(sys.stdin).get('$1',''))"; }
 in_ten_minutes() {
 	python3 -c "import datetime; print((datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(minutes=10)).strftime('%Y-%m-%dT%H:%M:%SZ'))"
@@ -134,7 +146,7 @@ BOOTSTRAP="$(curl -sS -X POST "$INSTALLATION/api/v1/auth/tokens" -H "Authorizati
 
 printf '%s\n' "$BOOTSTRAP" | old_hubctl auth login --url "$INSTALLATION"
 minted="$(old_hubctl --json token create --name 'the upgrade session' --days 1 \
-	--scope 'containers:read,containers:write,items:read,items:write')"
+	--scope 'containers:read,containers:write,items:read,items:write,workspace:read,workspace:manage,config:read')"
 TOKEN="$(printf '%s\n' "$minted" | sed -n 's/.*"token": *"\([^"]*\)".*/\1/p')"
 [ -n "$TOKEN" ] || { echo "FAILED: the mint answered no credential"; echo "$minted"; exit 1; }
 printf '%s\n' "$TOKEN" | old_hubctl auth login --url "$INSTALLATION"
@@ -146,6 +158,14 @@ COLLECTION_ID="$(old_hubctl container create --type COLLECTION --parent "$HUB_ID
 [ -n "$COLLECTION_ID" ] || { echo "FAILED: the old hubctl created no collection"; exit 1; }
 [ -n "$(old_hubctl item create --collection "$COLLECTION_ID" --type TASK --title 'Written by the release' | first_id)" ] ||
 	{ echo "FAILED: the old hubctl created no task"; exit 1; }
+# Stored modules: Goals and the desk at the workspace, the desk on and Goals off at the hub. 0460
+# writes the desk's options at both and copies Goals to Insight, the hub's stored off with it.
+old_hubctl module on goals >/dev/null || { echo "FAILED: the old hubctl could not switch Goals on"; exit 1; }
+old_hubctl module on service_desk >/dev/null || { echo "FAILED: the old hubctl could not switch the desk on"; exit 1; }
+old_hubctl module on --hub "$HUB_ID" service_desk >/dev/null ||
+	{ echo "FAILED: the old hubctl could not switch the desk on at the hub"; exit 1; }
+old_hubctl module off --hub "$HUB_ID" goals >/dev/null ||
+	{ echo "FAILED: the old hubctl could not switch Goals off at the hub"; exit 1; }
 
 echo "--- 2. this build's migrator, while $OLD_TAG serves ---"
 new_compose run --rm --no-deps migrate
@@ -156,6 +176,13 @@ expect_contains "the old client reads after the migration" \
 	"$(old_hubctl item ls --collection "$COLLECTION_ID" 2>&1)" "Written by the release"
 [ -n "$(old_hubctl item create --collection "$COLLECTION_ID" --type TASK --title 'Written by the release on the new schema' | first_id)" ] ||
 	fail "the old client could not write on the migrated schema"
+# The release reads modules by prefix and resolves only the keys it knows: the option and Insight
+# rows 0460 wrote must change none of its answers (data.md §6.1, "An old binary").
+modules="$(old_hubctl module ls --hub "$HUB_ID" 2>&1)"
+expect_module "the old client's hub modules on the migrated schema" "$modules" service_desk on
+expect_module "the old client's hub modules on the migrated schema" "$modules" goals off
+expect_module "the old client's workspace modules on the migrated schema" "$(old_hubctl module ls 2>&1)" goals on
+old_hubctl config export >/dev/null || fail "the old client could not export the configuration on the migrated schema"
 
 echo "--- 4. this build's application and hubctl ---"
 new_compose up -d --no-deps app
@@ -165,6 +192,17 @@ expect_contains "the new client reads what the release wrote" "$items" "Written 
 expect_contains "the new client reads what the release wrote on the new schema" "$items" "Written by the release on the new schema"
 [ -n "$(new_hubctl item create --collection "$COLLECTION_ID" --type TASK --title 'Written by the new build' | first_id)" ] ||
 	fail "the new client could not write"
+# What 0460 wrote, as this build answers it: Insight as Goals was stored, the desk's options in use.
+modules="$(new_hubctl module ls 2>&1)"
+expect_module "the new client's workspace modules" "$modules" insight on
+hub_modules="$(new_hubctl module ls --hub "$HUB_ID" 2>&1)"
+expect_module "the new client's hub modules" "$hub_modules" insight off
+expect_module "the new client's hub modules" "$hub_modules" service_desk on
+expect_contains "the desk's options at the hub" "$(module_row service_desk <<< "$hub_modules")" "satisfaction"
+# An option row this build writes, for the rollback to meet.
+new_hubctl module option SERVICE_DESK satisfaction --hub-id "$HUB_ID" --value OFF >/dev/null ||
+	fail "the new client could not leave an option out at the hub"
+new_hubctl config export >/dev/null || fail "the new client could not export the configuration"
 
 echo "--- 5. the rollback: $OLD_TAG again, on the new schema ---"
 old_compose up -d --no-deps app
@@ -173,6 +211,13 @@ expect_contains "the old client reads what the new build wrote" \
 	"$(old_hubctl item ls --collection "$COLLECTION_ID" 2>&1)" "Written by the new build"
 [ -n "$(old_hubctl item create --collection "$COLLECTION_ID" --type TASK --title 'Written after the rollback' | first_id)" ] ||
 	fail "the old client could not write after the rollback"
+modules="$(old_hubctl module ls --hub "$HUB_ID" 2>&1)"
+expect_module "the old client's hub modules after the rollback" "$modules" service_desk on
+old_hubctl config export >/dev/null || fail "the old client could not export the configuration after the rollback"
+# A module switch of the release among the option rows: the release pins and writes by its own keys.
+old_hubctl module inherit --hub "$HUB_ID" goals >/dev/null ||
+	fail "the old client could not switch a module after the rollback"
+expect_module "the old client's hub modules after its switch" "$(old_hubctl module ls --hub "$HUB_ID" 2>&1)" goals on
 
 if [ "$failures" -gt 0 ]; then
 	echo "--- $failures check(s) failed ---"

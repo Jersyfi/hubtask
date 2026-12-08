@@ -92,7 +92,7 @@ test('a minute more lengthens the timer, running, paused or run out', () => {
   assert.deepEqual(session.remaining(500_000), { left: 60_000, running: true });
 });
 
-test('UC-CNV-05 check 5: a vote shown at the end draws only the voter\'s own votes until it ends, then everyone\'s', () => {
+test('UC-CNV-05 check 6: a vote shown at the end draws only the voter\'s own votes until it ends, then everyone\'s', () => {
   const { a, b, sync } = apart();
   new Facilitation(a).startVoting({ id: 's1', perPerson: 3, anonymous: false, startedBy: 'ana', shownAtEnd: true });
   sync();
@@ -117,7 +117,7 @@ test('a vote shown live draws everyone\'s counts while it runs', () => {
   assert.deepEqual(session.shownTo('ana'), { counts: new Map([['n1', 1]]), isOwn: false });
 });
 
-test('UC-CNV-05 check 6: private mode covers the notes, shapes and texts put while it is on, and reveal uncovers all in one change', () => {
+test('UC-CNV-05 check 7: private mode covers the notes, shapes and texts put while it is on, and reveal uncovers all in one change', () => {
   const { a, b, sync } = apart();
   const board = new Board(a);
   const session = new Facilitation(a);
@@ -153,7 +153,7 @@ test('a pasted object\'s covered_by is never written into an object of the live 
   assert.equal(board.get('n2')?.extra, undefined);
 });
 
-test('UC-CNV-05 check 6: a board seeded from a saved scene keeps its covers and private mode', () => {
+test('UC-CNV-05 check 7: a board seeded from a saved scene keeps its covers and private mode', () => {
   const doc = new Y.Doc();
   const board = new Board(doc);
   board.seed([
@@ -172,7 +172,7 @@ test('UC-CNV-05 check 6: a board seeded from a saved scene keeps its covers and 
   assert.equal(new Facilitation(plain).private, undefined);
 });
 
-test('UC-CNV-05 check 6: a seed after the server handed out nothing keeps what this device put before, and seeds the saved scene, its covers and private mode beside it', () => {
+test('UC-CNV-05 check 7: a seed after the server handed out nothing keeps what this device put before, and seeds the saved scene, its covers and private mode beside it', () => {
   const doc = new Y.Doc();
   const board = new Board(doc);
   const history = board.history();
@@ -194,7 +194,7 @@ test('UC-CNV-05 check 6: a seed after the server handed out nothing keeps what t
   assert.deepEqual(board.scene().map((e) => e.id), ['n1', 'c1', 'n2']);
 });
 
-test('UC-CNV-05 check 6: nobody undoes Reveal, and a covered note an undo brings back after it is covered again, with private mode on for everyone in the same change', () => {
+test('UC-CNV-05 check 7: nobody undoes Reveal, and a covered note an undo brings back after it is covered again, with private mode on for everyone in the same change', () => {
   const { a, b, sync } = apart();
   const board = new Board(a);
   const session = new Facilitation(a);
@@ -223,7 +223,7 @@ test('UC-CNV-05 check 6: nobody undoes Reveal, and a covered note an undo brings
   assert.deepEqual([there.isCovered('n2'), new Facilitation(b).private], [false, undefined]);
 });
 
-test('UC-CNV-05 check 6: a covered note whose putting is redone after Reveal is covered again, with private mode on', () => {
+test('UC-CNV-05 check 7: a covered note whose putting is redone after Reveal is covered again, with private mode on', () => {
   const doc = new Y.Doc();
   const board = new Board(doc);
   const session = new Facilitation(doc);
@@ -237,7 +237,7 @@ test('UC-CNV-05 check 6: a covered note whose putting is redone after Reveal is 
   assert.deepEqual([board.isCovered('n1'), session.private], [true, { by: 'ana', since: 8 }]);
 });
 
-test('UC-CNV-05 check 6: a cover that arrived after Reveal counts for nothing, and comes off when private mode is switched on by hand', () => {
+test('UC-CNV-05 check 7: a cover that arrived after Reveal counts for nothing, and comes off when private mode is switched on by hand', () => {
   const { a, b, sync } = apart();
   const board = new Board(a);
   const session = new Facilitation(a);
@@ -265,7 +265,7 @@ test('UC-CNV-05 check 6: a cover that arrived after Reveal counts for nothing, a
   assert.equal(JSON.stringify(there.scene()).includes('covered_by'), false);
 });
 
-test('UC-CNV-05 check 6: a cover that counted for nothing counts again once an undo brings its note back, until Reveal', () => {
+test('UC-CNV-05 check 7: a cover that counted for nothing counts again once an undo brings its note back, until Reveal', () => {
   const { a, b, sync } = apart();
   const board = new Board(a);
   const session = new Facilitation(a);
@@ -402,7 +402,7 @@ test('UC-CNV-06: a restore\'s undo after Reveal leaves private mode off, and Rev
   assert.equal(history.undo(), false);
 });
 
-test('UC-CNV-05 check 6: private mode switched on by hand is nobody\'s step, and no writer\'s undo ends it', () => {
+test('UC-CNV-05 check 7: private mode switched on by hand is nobody\'s step, and no writer\'s undo ends it', () => {
   const { a, b, sync } = apart();
   const board = new Board(a);
   const session = new Facilitation(a);
@@ -435,7 +435,7 @@ test('UC-CNV-05 check 6: private mode switched on by hand is nobody\'s step, and
   assert.deepEqual([session.private, theirs.private], [{ by: 'bo', since: 2 }, { by: 'bo', since: 2 }]);
 });
 
-test('UC-CNV-05 check 6: a session\'s change is told as this device\'s own where it made it, as arrived where another device did, an undo\'s included', () => {
+test('UC-CNV-05 check 7: a session\'s change is told as this device\'s own where it made it, as arrived where another device did, an undo\'s included', () => {
   const { a, b, sync } = apart();
   const board = new Board(a);
   const session = new Facilitation(a);
@@ -559,7 +559,7 @@ test('UC-CNV-06: a version without a cover brought back leaves private mode as i
   assert.equal(session.private, undefined);
 });
 
-test('UC-CNV-05 check 6: a note put covered before the person was known gets them as its maker, the save names them, and no undo takes that back', () => {
+test('UC-CNV-05 check 7: a note put covered before the person was known gets them as its maker, the save names them, and no undo takes that back', () => {
   const doc = new Y.Doc();
   const board = new Board(doc);
   const history = board.history();
@@ -575,7 +575,7 @@ test('UC-CNV-05 check 6: a note put covered before the person was known gets the
   assert.equal(board.get('early'), undefined, 'the undo took back the maker, not the putting');
 });
 
-test('UC-CNV-05 check 6: a note put covered under the last account of a shared device is named the person\'s once their account is known; another\'s is not', () => {
+test('UC-CNV-05 check 7: a note put covered under the last account of a shared device is named the person\'s once their account is known; another\'s is not', () => {
   const doc = new Y.Doc();
   const board = new Board(doc);
   new Facilitation(doc).startPrivate(board, 'ana', 1);

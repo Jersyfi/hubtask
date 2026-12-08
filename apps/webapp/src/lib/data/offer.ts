@@ -32,7 +32,9 @@ export function narrowedTo(
   manifest: Capabilities | undefined,
   settings: StructureSettings | undefined,
 ): Capabilities | undefined {
-  if (!manifest || !settings?.levels || settings.levels.length === 0) return manifest;
+  if (!manifest || !settings) return manifest;
+  // A ladder's collection stores no levels; the views it offers hold all the same.
+  if (!settings.levels || settings.levels.length === 0) return settings.views?.offered ? { ...manifest, view_layouts: viewsOf(manifest, settings) } as Capabilities : manifest;
   const declared = manifest.item_types ?? [];
   const offered = new Set<string>(settings.levels.map((level) => level.type as string));
 
@@ -59,12 +61,15 @@ export function narrowedTo(
       return { ...entry, capabilities, allowed_child_types } as typeof entry;
     });
 
-  const views = settings.views?.offered as readonly string[] | undefined;
-  const view_layouts = views
-    ? ((manifest.view_layouts ?? []) as readonly string[]).filter((layout) => views.includes(layout))
-    : manifest.view_layouts;
+  return { ...manifest, item_types, view_layouts: viewsOf(manifest, settings) } as Capabilities;
+}
 
-  return { ...manifest, item_types, view_layouts } as Capabilities;
+/** The installation's layouts the structure offers, in the installation's order. */
+function viewsOf(manifest: Capabilities, settings: StructureSettings): Capabilities['view_layouts'] {
+  const views = settings.views?.offered as readonly string[] | undefined;
+  return views
+    ? ((manifest.view_layouts ?? []) as readonly string[]).filter((layout) => views.includes(layout)) as Capabilities['view_layouts']
+    : manifest.view_layouts;
 }
 
 /**

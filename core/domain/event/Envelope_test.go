@@ -58,6 +58,31 @@ func TestCausedByContinuesTheChain(t *testing.T) {
 	}
 }
 
+// A roll-up over any number of ancestors is caused by the first event at its depth + 1 (D-12): each
+// ancestor's completion built from the first stays one deeper, and a rule reacting to one counts from
+// there.
+func TestARollUpStaysOneBelowTheFirstEvent(t *testing.T) {
+	first, err := event.NewEnvelope(eventID, event.ItemCompleted, tenantID, "work_item/x",
+		actor, occurredAt, event.Cause{CausationDepth: 2}, nil)
+	if err != nil {
+		t.Fatalf("the envelope was refused: %v", err)
+	}
+	for ancestor := range 12 {
+		cause := first.RolledUp()
+		if cause.CausationID != first.ID || cause.CausationDepth != 3 || cause.CorrelationID != first.CorrelationID {
+			t.Fatalf("ancestor %d: the roll-up's cause is %+v", ancestor, cause)
+		}
+	}
+	rolled, err := event.NewEnvelope(eventID, event.ItemCompleted, tenantID, "work_item/y",
+		actor, occurredAt, first.RolledUp(), nil)
+	if err != nil {
+		t.Fatalf("a roll-up completion was refused: %v", err)
+	}
+	if rolled.CausedBy().CausationDepth != 4 {
+		t.Errorf("a rule reacting to the roll-up starts at %d", rolled.CausedBy().CausationDepth)
+	}
+}
+
 // The loop protection of automation.md §2, one level below the rule engine: an event at the limit
 // cannot be built, so a chain cannot extend itself past it even if a rule tried.
 func TestTheChainIsCutOffAtTheLimit(t *testing.T) {

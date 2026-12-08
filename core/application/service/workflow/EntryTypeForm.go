@@ -34,6 +34,16 @@ const (
 type FormDesk struct {
 	Fields   repository.CustomFields
 	Compiler expression.Compiler
+	// Portal refuses a form that would bring the type to the portal of a collection leaving out
+	// Types and forms beside the desk (UC-WRK-50 check 16). Nil refuses nothing.
+	Portal PortalNeed
+}
+
+// PortalNeed answers whether a type, with its form, may reach the portal: it refuses
+// module.needed where a collection that leaves out Types and forms would offer it there while the
+// desk is on at its hub. It reads inside the caller's unit of work and authorises nothing.
+type PortalNeed interface {
+	RefuseLeftOut(ctx context.Context, actor appshared.ActorContext, entryType domain.EntryType) error
 }
 
 // SetEntryTypeFormCommand is the input, typed.
@@ -82,6 +92,11 @@ func (h SetEntryTypeForm) Execute(ctx context.Context, actor appshared.ActorCont
 		}
 		now := h.Registry.Clock.Now()
 		next, changes := current.WithForm(form, now)
+		if h.Desk.Portal != nil {
+			if err := h.Desk.Portal.RefuseLeftOut(ctx, actor, next); err != nil {
+				return err
+			}
+		}
 		changed = next
 		if current.Stored() {
 			if err := h.Registry.Types.Update(ctx, next, current.Version); err != nil {
@@ -142,7 +157,8 @@ func (d FormDesk) check(ctx context.Context, form domain.Form) error {
 // Descriptor is the catalogue entry.
 func (h SetEntryTypeForm) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
-		Name: SetEntryTypeFormName,
+		Name:              SetEntryTypeFormName,
+		JudgedAtWorkspace: "names an entry type by its key, which the gate does not locate: judged at the workspace.",
 		// What authorizeWrite asks, as every write of the registry does.
 		Permission: service.PermissionStructure,
 		Summary: "Sets an entry type's form: its sections, its fields in order with required, read-only " +
@@ -152,6 +168,7 @@ func (h SetEntryTypeForm) Descriptor() usecase.Descriptor {
 		SideEffects: "Writes the type, records a change for offline clients, and writes an audit entry.",
 		TokenScope:  typesWrite,
 		Module:      module.Workflows,
+		Option:      module.TypesForms,
 		Input: []usecase.Field{
 			{Name: "key", Kind: usecase.KindString, Required: true, Description: "The type whose form this is."},
 			{Name: "form", Kind: usecase.KindObject, Required: true, Description: "The form: sections, fields, validations, channels (schema EntryForm)."},

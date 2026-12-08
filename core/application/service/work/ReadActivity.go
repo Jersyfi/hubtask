@@ -140,11 +140,12 @@ func (h ListActivity) Descriptor() usecase.Descriptor {
 	return usecase.Descriptor{
 		Name:       ListActivityName,
 		Permission: service.PermissionRead,
-		Summary: "Reads what has happened to a task, work package or activity: who did what, and " +
+		Summary: "Reads what has happened to an entry on any level: who did what, and " +
 			"when, newest first. This is the product's history rather than the audit trail - it is " +
 			"readable by whoever may read the entry, and it goes when the entry does. Each step " +
-			"carries a message code and the fields that moved, never a finished sentence. For an " +
-			"activity the history is compact: the code, the actor and the time, without the fields.",
+			"carries a message code and the fields that moved, never a finished sentence. Where the " +
+			"entry's type keeps no notes, labels, comments or fields, as a step's does, the history is " +
+			"compact: the code, the actor and the time, without the fields.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  itemsRead,
 		ReadOnly:    true,

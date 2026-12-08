@@ -18,6 +18,7 @@ import { sharedChromium } from './browser.mjs';
 import { stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
 import { describedBy } from './several.mjs';
+import { choose, chosenLabel, chosenValue, labelsOffered } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -72,8 +73,10 @@ const rowOf = (page, name) => page.locator('.setting-row').filter({ has: page.lo
 const said = (page, name) =>
   rowOf(page, name).evaluate((node) => [
     node.querySelector('.about')?.textContent ?? '',
-    ...[...node.querySelectorAll('input:not([type="checkbox"]):not([type="radio"]), select')].map((control) =>
-      control instanceof HTMLSelectElement ? (control.selectedOptions[0]?.textContent ?? '') : (control.value || control.placeholder)),
+    ...[...node.querySelectorAll('input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, button[role="combobox"]')].map((control) =>
+      control instanceof HTMLSelectElement
+        ? (control.selectedOptions[0]?.textContent ?? '')
+        : control instanceof HTMLButtonElement ? (control.querySelector('.value')?.textContent ?? '') : (control.value || control.placeholder)),
     (() => {
       // The words beside the controls - a hint, a size - without every choice a select holds.
       const value = node.querySelector('.value')?.cloneNode(true);
@@ -188,7 +191,7 @@ test('chromium: an undecided value is saved as its kind, every kind from its own
   const digits = form.getByRole('spinbutton', { name: 'Digits, at least' });
   assert.equal(await digits.getAttribute('min'), '0');
   await digits.fill('2');
-  await form.getByRole('combobox', { name: 'Check against known breaches' }).selectOption('true');
+  await choose(form.getByRole('combobox', { name: 'Check against known breaches' }), 'true');
   // A list of choices is the design system's ticks, named by its row and described as undecided
   // until one is ticked.
   const ways = form.getByRole('group', { name: 'Ways to sign in', exact: true });
@@ -201,7 +204,7 @@ test('chromium: an undecided value is saved as its kind, every kind from its own
   const locks = form.getByRole('combobox', { name: 'Workspaces may' });
   assert.ok(await locks.count() > 0);
   await inArea(page, 'Language and time');
-  await form.getByRole('combobox', { name: 'The week starts on' }).selectOption('SUNDAY');
+  await choose(form.getByRole('combobox', { name: 'The week starts on' }), 'SUNDAY');
   // No lock for a language, a zone or a week start.
   assert.equal(await form.locator('[data-value="localisation.week_start"]').getByRole('combobox', { name: 'Workspaces may' }).count(), 0);
 
@@ -246,11 +249,11 @@ test("chromium: the terms' version follows its link, in place and in its lock", 
   assert.deepEqual(order, ['legal.imprint_url', 'legal.privacy_url', 'legal.terms_url', 'legal.terms_version', 'legal.accessibility_url']);
 
   const lockOf = (key) => form.locator(`[data-value="legal.${key}"]`).getByRole('combobox', { name: 'Workspaces may' });
-  await lockOf('terms_url').selectOption('locked');
-  assert.equal(await lockOf('terms_version').inputValue(), 'locked');
-  assert.equal(await lockOf('terms_version').locator('option:checked').textContent(), 'not change it');
-  await lockOf('terms_url').selectOption('open');
-  assert.equal(await lockOf('terms_version').inputValue(), 'open');
+  await choose(lockOf('terms_url'), 'locked');
+  assert.equal(await chosenValue(lockOf('terms_version')), 'locked');
+  assert.equal(await chosenLabel(lockOf('terms_version')), 'not change it');
+  await choose(lockOf('terms_url'), 'open');
+  assert.equal(await chosenValue(lockOf('terms_version')), 'open');
 });
 
 test('chromium: a refusal lands at the value it is about', async (t) => {
@@ -296,7 +299,7 @@ test('chromium: a save on values somebody else saved since says so and keeps the
     .or(page.getByText("Somebody else saved the installation's defaults first"))
     .first().waitFor({ timeout: 10_000 });
   assert.equal(preconditions.at(-1), '"4"');
-  assert.equal(await form.getByRole('spinbutton', { name: 'Digits, at least' }).inputValue(), '3');
+  assert.equal(await chosenValue(form.getByRole('spinbutton', { name: 'Digits, at least' })), '3');
 });
 
 test('chromium: a level a file enforces is shown with its path and no control', async (t) => {
@@ -341,12 +344,12 @@ test('chromium: a language is named and stored files are a size', async (t) => {
 
   const form = page.locator('main');
   await inArea(page, 'Language and time');
-  const options = await form.getByRole('combobox', { name: 'Language' }).locator('option').allTextContents();
+  const options = await labelsOffered(form.getByRole('combobox', { name: 'Language' }));
   assert.ok(options.some((each) => /English/.test(each)) && options.some((each) => /Deutsch/.test(each)), options.join(' | '));
   assert.ok(!options.includes('en') && !options.includes('de'), options.join(' | '));
   // UC-ID-12 check 1, at the installation: the strictest choice covers sign-ins with a password.
   await inArea(page, 'Signing in');
-  const factor = await form.getByRole('combobox', { name: 'A second factor is required of' }).locator('option').allTextContents();
+  const factor = await labelsOffered(form.getByRole('combobox', { name: 'A second factor is required of' }));
   assert.ok(factor.includes('Everyone signing in with a password'), factor.join(' | '));
   await inArea(page, 'Limits');
   const field = await form.locator('[data-value="quotas.media_bytes"]').textContent() ?? '';

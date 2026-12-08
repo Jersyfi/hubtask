@@ -2,10 +2,10 @@
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import SwatchGroup, { type Swatch } from './SwatchGroup.svelte';
+  import SwatchGroup, { type SwatchOption } from './SwatchGroup.svelte';
 
   const { withPaper = false, withInk = false }: { withPaper?: boolean; withInk?: boolean } = $props();
-  const LABELS: Swatch[] = [
+  const LABELS: SwatchOption[] = [
     { value: 'amber', label: 'Amber', token: 'amber' }, { value: 'orange', label: 'Orange', token: 'orange' },
     { value: 'red', label: 'Red', token: 'red' }, { value: 'magenta', label: 'Magenta', token: 'magenta' },
     { value: 'violet', label: 'Violet', token: 'violet' }, { value: 'blue', label: 'Blue', token: 'blue' },

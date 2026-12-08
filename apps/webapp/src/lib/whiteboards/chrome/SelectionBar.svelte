@@ -303,7 +303,7 @@
       {@const mark = id.slice(5) as 'bold' | 'italic' | 'list'}
       <IconButton size="sm" disabledReason={waits} icon={mark === 'bold' ? 'bold' : mark === 'italic' ? 'italic' : 'list'} tone="subtle" aria-pressed={markedNow[mark]} label={t(LABELS[id] ?? '')} onclick={() => store.markWords(store.selected, mark)} />
     {:else if id === 'text.align'}
-      <Menu label={t('app.whiteboards.text_align')} items={TEXT_ALIGNS.map((each) => ({ id: each, label: t(`app.whiteboards.text_align_${each.toLowerCase()}`), icon: ALIGN_GLYPHS[each], isChecked: each === alignNow }))} onselect={(next: string) => store.alignWords(store.selected, next as TextAlign)} placement={{ side: 'block-start', align: 'center' }}>
+      <Menu label={t('app.whiteboards.text_align')} items={TEXT_ALIGNS.map((each) => ({ id: each, label: t(`app.whiteboards.text_align_${each.toLowerCase()}`), icon: ALIGN_GLYPHS[each], kind: 'radio' as const, checked: each === alignNow }))} onselect={(next: string) => store.alignWords(store.selected, next as TextAlign)} placement={{ side: 'block-start', align: 'center' }}>
         {#snippet trigger(props)}<IconButton size="sm" disabledReason={waits} icon={ALIGN_GLYPHS[alignNow]} label={`${t('app.whiteboards.text_align')}: ${t(`app.whiteboards.text_align_${alignNow.toLowerCase()}`)}`} {...props} />{/snippet}
       </Menu>
     {:else if id === 'shape.outline' && chosen}
@@ -364,7 +364,7 @@
         <Button size="sm" disabledReason={waits} tone="subtle" icon="captions" aria-label={t('app.whiteboards.connector_label_edit')} onclick={() => store.edit(chosen.id)}>{t('app.whiteboards.label')}</Button>
       {/if}
     {:else if id === 'connector.route' && chosen}
-      <Menu label={t('app.whiteboards.route')} items={ROUTES.map((each) => ({ id: each, label: t(`app.whiteboards.route_${each.toLowerCase()}`), isChecked: each === (chosen.route ?? 'STRAIGHT') }))} onselect={(next: string) => store.restyle({ route: next as Element['route'] })} placement={{ side: 'block-start', align: 'start' }}>
+      <Menu label={t('app.whiteboards.route')} items={ROUTES.map((each) => ({ id: each, label: t(`app.whiteboards.route_${each.toLowerCase()}`), kind: 'radio' as const, checked: each === (chosen.route ?? 'STRAIGHT') }))} onselect={(next: string) => store.restyle({ route: next as Element['route'] })} placement={{ side: 'block-start', align: 'start' }}>
         {#snippet trigger(props)}{#if isFoot}<IconButton size="sm" disabledReason={waits} icon="spline" label={`${t('app.whiteboards.route')}: ${t(`app.whiteboards.route_${(chosen.route ?? 'STRAIGHT').toLowerCase()}`)}`} {...props} />{:else}<Button size="sm" disabledReason={waits} tone="subtle" icon="spline" {...props}>{t(`app.whiteboards.route_${(chosen.route ?? 'STRAIGHT').toLowerCase()}`)}{@render caret()}</Button>{/if}{/snippet}
       </Menu>
     {:else if id === 'task.make' && isFoot}

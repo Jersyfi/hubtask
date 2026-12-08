@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// Package knowledge is the knowledge module's use cases (M3): writing, finding, moving, versioning,
-// commenting and exporting a hub's pages.
+// Package knowledge is the Knowledge context's use cases (M3): writing, finding, moving, versioning,
+// commenting and exporting a hub's pages - the notes of the base and the Wiki's tree of them.
 //
 // A page is judged at its hub: reading needs READ there, writing and commenting WRITE_ITEMS, so a
 // page inherits the hub's memberships and a private hub's pages are its owner's alone (ADR-0073).
@@ -121,6 +121,12 @@ type Space struct {
 	// Variants keeps the pages written in another language for a portal (UC-DOC-13 check 4); nil
 	// keeps every article in its page's own language.
 	Variants repository.LanguageVariants
+	// Marks reads the template marks a move to another hub takes along; nil refuses no move for
+	// them, and the database still holds a key to one page per hub.
+	Marks repository.TemplateMarks
+	// Options asks whether a page's hub uses one of the Wiki's options where no gate stands
+	// before the read; nil answers every option out of use.
+	Options OptionsInUse
 	// Media reads the uploads a page holds as its pictures and files (UC-DOC-14); nil attaches none.
 	Media MediaObjects
 	// Drafting keeps a space's changes in drafts until they are published (UC-DOC-15); its zero
@@ -418,9 +424,21 @@ func optionalBool(in usecase.Input, field string) *bool {
 	return &value
 }
 
-// descriptor fills what every page use case declares the same way.
-func descriptor(d usecase.Descriptor) usecase.Descriptor {
-	d.Module = module.Knowledge
+// base and wiki say whose a page use case is (specification "levels", application §3.3): notes
+// are the base, which no switch turns off; the page tree, templates, access and covers are the
+// Wiki's core.
+var (
+	base = module.OptionRef{}
+	wiki = module.OptionRef{Module: module.Knowledge}
+)
+
+// descriptor fills what every page use case declares the same way: its product, the Wiki's or
+// none, and an option of it where ref names one.
+func descriptor(d usecase.Descriptor, ref module.OptionRef) usecase.Descriptor {
+	d.Module = ref.Module
+	if ref.Option != "" {
+		d.Option = ref
+	}
 	if d.Activity.Exempt == "" && d.Activity.Verb == "" {
 		d.Activity = usecase.ActivityDeclaration{Exempt: pagesExempt}
 	}

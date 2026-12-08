@@ -102,7 +102,6 @@
   "app.mfa.recovery_hint": "short",
   "app.mfa.replace_intro": "description",
   "app.mfa.secret_hint": "needed",
-  "app.modules.intro": "description",
   "app.modules.off_wf_convert_hint": "option",
   "app.modules.off_wf_pause_hint": "option",
   "app.modules.on_hubs_hint": "short",

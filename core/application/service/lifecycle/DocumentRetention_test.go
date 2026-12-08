@@ -116,6 +116,42 @@ func TestATrashedPageGoesAfterTheTrashPeriod(t *testing.T) {
 	}
 }
 
+// The trash of every object: a goal, a dashboard, a sprint, a release and a time record go after the
+// trash period, journalled; their devices dropped them at the trash, so none is told again. A hold
+// on a sprint's collection keeps it.
+func TestTheOtherKindsGoAfterTheTrashPeriodAndAreNotToldTwice(t *testing.T) {
+	collection := shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")
+	kind := func(n int, entity string) documentRow {
+		return documentRow{
+			doc:       TrashedDocument{Entity: entity, ID: docID(n), HubID: hubID, CollectionID: collection, Told: true},
+			deletedAt: now.AddDate(0, 0, -31),
+		}
+	}
+	h, store, changes := documentHarness(kind(1, "goal"), kind(2, "dashboard"), kind(3, "sprint"),
+		kind(4, "release"), kind(5, "time_record"))
+	if _, err := h.run.Execute(t.Context(), actor()); err != nil {
+		t.Fatalf("the run failed: %v", err)
+	}
+	if len(store.rows) != 0 {
+		t.Fatalf("left %+v, want all five gone", store.rows)
+	}
+	if len(h.removals.recorded) != 5 {
+		t.Errorf("journalled %+v, want five", h.removals.recorded)
+	}
+	if len(changes.recorded) != 0 {
+		t.Errorf("devices were told again %+v", changes.recorded)
+	}
+
+	h, store, _ = documentHarness(kind(3, "sprint"))
+	h.holds.holds = domain.Holds{{ID: holdID, Scope: domain.HoldContainer, ScopeID: collection, Reason: "Litigation"}}
+	if _, err := h.run.Execute(t.Context(), actor()); err != nil {
+		t.Fatalf("the run failed: %v", err)
+	}
+	if len(store.rows) != 1 {
+		t.Errorf("a hold on its collection did not keep the sprint")
+	}
+}
+
 // A page goes only with everything below it: a trashed tree goes leaf by leaf in one pass, and a
 // page under it that is not due keeps its parents.
 func TestATrashedTreeGoesFromTheLeavesAndALivingChildKeepsItsParents(t *testing.T) {
@@ -164,6 +200,25 @@ func TestAHoldKeepsATrashedPage(t *testing.T) {
 				t.Errorf("a held page reported %+v, told %d, journalled %d", outcome, len(changes.recorded), len(h.removals.recorded))
 			}
 		})
+	}
+}
+
+// A batch of held pages older than the rest does not keep the one behind them: the pass reads past
+// the held rows rather than stopping at a round that removes nothing.
+func TestABatchOfHeldPagesDoesNotKeepTheOneBehindThem(t *testing.T) {
+	h, store, _ := documentHarness(trashedPage(1, 50, "", accountID), trashedPage(2, 45, "", accountID), trashedPage(3, 35, ""))
+	h.run.Purger.BatchSize = 2
+	h.holds.holds = domain.Holds{{ID: holdID, Scope: domain.HoldAccount, ScopeID: accountID, Reason: "Litigation"}}
+
+	outcome, err := h.run.Execute(t.Context(), actor())
+	if err != nil {
+		t.Fatalf("the run failed: %v", err)
+	}
+	if slices.ContainsFunc(store.rows, func(r documentRow) bool { return r.doc.ID == docID(3) }) {
+		t.Fatalf("the unheld page behind the held batch stayed (left %d, outcome %+v)", len(store.rows), outcome)
+	}
+	if len(store.rows) != 2 {
+		t.Errorf("left %d, want the two held pages", len(store.rows))
 	}
 }
 

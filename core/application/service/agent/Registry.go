@@ -108,6 +108,17 @@ type Desk struct {
 	HLC     clock.HLCSource
 	// Settings holds the workspace's agent policy (agents.registered_only); nil leaves it off.
 	Settings settingrepo.Settings
+	// Products answers whether Every act approved is in use where an act is; nil holds every act
+	// but a read for a person.
+	Products ActOptions
+}
+
+// ActOptions answers whether an option is in use where an act's input places it, as the module gate
+// reads the act's operation; located is false where the place cannot be found (setting.ModuleGate).
+type ActOptions interface {
+	OptionAtPlace(
+		ctx context.Context, actor appshared.ActorContext, descriptor usecase.Descriptor, in usecase.Input, ref module.OptionRef,
+	) (inUse, located bool, err error)
 }
 
 // Notices writes the owner's notice inside the gate's transaction.

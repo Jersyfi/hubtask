@@ -26,7 +26,7 @@
     return [
       { id: 'before', label: t(isRow ? 'app.whiteboards.table_row_above' : 'app.whiteboards.table_col_left'), icon: isRow ? 'chevron-up' : 'chevron-left', disabledReason: fullWhy },
       { id: 'after', label: t(isRow ? 'app.whiteboards.table_row_below' : 'app.whiteboards.table_col_right'), icon: isRow ? 'chevron-down' : 'chevron-right', disabledReason: fullWhy },
-      ...(isRow && index === 0 ? [{ id: 'head', label: t('app.whiteboards.table_head'), icon: 'table' as const, isChecked: hasHead(table), hasSeparatorBefore: true }] : []),
+      ...(isRow && index === 0 ? [{ id: 'head', label: t('app.whiteboards.table_head'), icon: 'table' as const, kind: 'radio' as const, checked: hasHead(table), hasSeparatorBefore: true }] : []),
       {
         id: 'remove', label: t(isRow ? 'app.whiteboards.table_row_remove' : 'app.whiteboards.table_col_remove'), icon: 'trash', isDestructive: true, hasSeparatorBefore: true,
         disabledReason: last ? t('app.whiteboards.table_least') : undefined,

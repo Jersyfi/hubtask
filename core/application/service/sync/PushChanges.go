@@ -486,6 +486,12 @@ func (p PushChanges) appliers() map[domain.MutationKind]applier {
 // create is `CreateWorkItem` with the client's identifier: the payload is the use case's input,
 // and the identifier is written after it so that the payload cannot move it.
 func (p PushChanges) create(ctx context.Context, actor appshared.ActorContext, m Mutation) (Result, error) {
+	if _, named := m.Payload[work.FieldPartOfID]; named {
+		return Result{}, shared.ErrValidation.
+			WithDetail("sync.field_not_mergeable").
+			WithParams(map[string]string{"field": work.FieldPartOfID}).
+			WithFields(shared.FieldError{Path: "/payload/" + work.FieldPartOfID, Code: "sync.field_not_mergeable"})
+	}
 	in := inputOf(m.Payload)
 	in["id"] = m.ItemID.String()
 	out, err := p.Catalogue.Invoke(ctx, "CreateWorkItem", actor, in)

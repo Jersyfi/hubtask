@@ -22,6 +22,7 @@ import { pressArea } from './press.mjs';
 import { serve } from './serve.mjs';
 import { HUB } from './fixture.mjs';
 import { CIS, bar, noSidewaysScroll, openInventory } from './inventoryseed.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -83,7 +84,7 @@ test('chromium: scene invreg - the register table, a device\'s life beside it an
   await retired.getByRole('button', { name: 'Dispose of' }).click();
   const dispose = page.getByRole('dialog', { name: 'Dispose of it' });
   await dispose.getByLabel('Certificate').fill('WEEE-2026-118');
-  await dispose.getByLabel('Method').selectOption({ label: 'Destroyed' });
+  await choose(dispose.getByLabel('Method'), { label: 'Destroyed' });
   await dispose.getByRole('button', { name: 'Dispose of it' }).click();
   await dispose.waitFor({ state: 'detached', timeout: 5_000 });
   const disposal = written.find((each) => each.at === `/cis/${CIS.nb0233.id}/asset:move`);

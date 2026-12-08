@@ -6,7 +6,7 @@
   // *seen by* -, the read confirmation's band, the discussion under the words, and for writers
   // *confirmed 21 of 45* with *Remind*, *Publish* now or at a moment, and the templates as chips.
 
-  import { Avatar, Badge, Banner, Button, Icon, Menu, Popover, ProgressBar, Spinner, StateLozenge, VisuallyHidden } from '@hubtask/design-system/components';
+  import { Avatar, Badge, Banner, Button, FilterChips, Icon, Menu, Popover, ProgressBar, Spinner, StateLozenge, VisuallyHidden } from '@hubtask/design-system/components';
   import type { Page, PageList, Post, PostConfirmations, PostList } from '@hubtask/sync-engine';
   import { untrack } from 'svelte';
 
@@ -23,6 +23,7 @@
   import { isBlankBody } from '../lib/pages/starts.ts';
   import PostDiscussion from '../lib/posts/PostDiscussion.svelte';
   import PostPublish from '../lib/posts/PostPublish.svelte';
+  import ObjectHistory from '../lib/history/ObjectHistory.svelte';
   import { renderProblem } from '../lib/problem.ts';
   import PagesView from './PagesView.svelte';
 
@@ -64,6 +65,10 @@
   const audienceName = $derived(
     !post ? '' : post.audience === 'GROUPS' ? t('app.posts.audience_groups') : post.everyone_in_workspace || isWorkspaceWide ? t('app.posts.audience_workspace') : t('app.posts.audience_hub', { hub: hub?.name ?? '' }),
   );
+
+  let isHistoryOpen = $state(false);
+  /** *Everyone who reads <hub>* rather than the hub's readers in general. */
+  const historyName = (field: string, value: string) => (field === 'audience' && value === 'HUB' && hub ? t('app.posts.audience_hub', { hub: hub.name }) : undefined);
 
   let isPublishing = $state(false);
   let isBusy = $state(false);
@@ -158,14 +163,18 @@
   {/if}
   {#if post && isWriting && post.state !== 'PUBLISHED' && isUntouched}
     <div class="chips" data-post-templates>
-      <span class="quiet">{t('app.posts.with_template')}</span>
-      {#each POST_TEMPLATES as each (each.id)}
-        <button type="button" class="chip" aria-pressed={post.template === each.id} data-post-template={each.id}
-          onclick={() => void start(startOf(each.id), each.id)}><span aria-hidden="true">{each.mark}</span> {t(`app.posts.template_${each.id}`)}</button>
-      {/each}
+      <span class="quiet" aria-hidden="true">{t('app.posts.with_template')}</span>
+      <FilterChips
+        label={t('app.posts.with_template')}
+        size="sm"
+        isAction
+        chips={POST_TEMPLATES.map((each) => ({ id: each.id, label: t(`app.posts.template_${each.id}`), mark: each.mark }))}
+        selected={post.template ? [post.template] : []}
+        onchange={([id]) => { const chosen = POST_TEMPLATES.find((each) => each.id === id); if (chosen) void start(startOf(chosen.id), chosen.id); }}
+      />
       {#if pageTemplates.length > 0}
         <Menu label={t('app.posts.page_templates')} items={pageTemplates.map((each) => ({ id: each.id, label: each.title }))} onselect={(id) => void startFromPage(id)}>
-          {#snippet trigger(props)}<button type="button" class="chip" data-post-page-templates {...props}>+ {t('app.posts.page_templates')}</button>{/snippet}
+          {#snippet trigger(props)}<Button size="sm" tone="subtle" icon="plus" data-post-page-templates {...props}>{t('app.posts.page_templates')}</Button>{/snippet}
         </Menu>
       {/if}
     </div>
@@ -231,7 +240,9 @@
 {:else}
   <VisuallyHidden>{t(isWriting ? 'app.posts.writing' : 'app.posts.reading')}</VisuallyHidden>
   <PagesView pageId={post.page_id} {onnavigate}
-    post={{ trail: { label: t('app.posts.title'), href: `/hubs/${post.hub_id}/posts` }, kicker, head, band, foot, aside, acts, replaceWith }} />
+    post={{ trail: { label: t('app.posts.title'), href: `/hubs/${post.hub_id}/posts` }, kicker, head, band, foot, aside, acts, replaceWith, onSettingsHistory: () => (isHistoryOpen = true) }} />
+  <ObjectHistory kind="post" id={post.page_id} name={page.state.status === 'ready' ? page.state.data.title : t('app.posts.post')} title={t('app.history.post_settings')}
+    nameOf={historyName} bind:isOpen={isHistoryOpen} />
 {/if}
 
 <style>
@@ -243,12 +254,7 @@
   .seen { display: inline-flex; align-items: center; gap: var(--sp-050); color: var(--text-subtle); }
   .band { margin-block: var(--sp-200); }
   .chips { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-100); margin-block: var(--sp-200); }
-  .chip {
-    border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-full); background: var(--bg-surface);
-    padding: var(--sp-050) var(--sp-150); font: inherit; font-size: var(--fs-090); color: var(--text-primary); cursor: pointer;
-  }
-  .chip[aria-pressed='true'] { border-color: var(--accent-primary); background: var(--accent-primary-subtle); }
-  .chip:focus-visible, .link:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+  .link:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
   .quiet { color: var(--text-subtle); font-size: var(--fs-075); }
   .writers { display: flex; flex-direction: column; gap: var(--sp-100); padding: var(--sp-200); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-lg); font-size: var(--fs-090); }
   .caps {
@@ -257,7 +263,7 @@
     font-size: var(--fs-065);
     font-weight: var(--fw-semibold);
     /* design-system-lint-ignore: tracking in em follows the type step it spaces */
-    letter-spacing: 0.08em;
+    letter-spacing: var(--ls-caps);
     text-transform: uppercase;
   }
   .who-confirmed { display: flex; flex-wrap: wrap; gap: var(--sp-100) var(--sp-200); margin: 0; padding: 0; list-style: none; }

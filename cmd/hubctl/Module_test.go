@@ -80,3 +80,33 @@ func TestSwitchingOnNamesTheChosenHubsFromTheCommandLine(t *testing.T) {
 		}
 	}
 }
+
+// Contract §13: module ls names the options each product has in use at the place, in a column of
+// its own; an option out of use is not named.
+func TestModuleListNamesTheOptionsInUse(t *testing.T) {
+	answer := `{"modules":[{"module":"WORKFLOWS","on":true,"source":"WORKSPACE","options":[
+	  {"module":"WORKFLOWS","option":"approvals","on":true},{"module":"WORKFLOWS","option":"own_levels","on":false},
+	  {"module":"WORKFLOWS","option":"types_forms","on":true}]}]}`
+	stub := serveJSON(t, http.StatusOK, answer)
+	code, out, errOut := invokeAgainst(t, stub, signedIn(stub), "", "module", "ls")
+	if code != exitOK {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if !strings.Contains(out, "OPTIONS") || !strings.Contains(out, "approvals, types_forms") || strings.Contains(out, "own_levels") {
+		t.Errorf("the table does not name the options in use: %q", out)
+	}
+}
+
+// An unknown module is refused naming every module there is, Posts and Insight among them.
+func TestAnUnknownModuleIsRefusedNamingEveryModule(t *testing.T) {
+	stub := serveJSON(t, http.StatusOK, `{"modules":[]}`)
+	code, _, errOut := invokeAgainst(t, stub, signedIn(stub), "", "module", "on", "gantt")
+	if code == exitOK {
+		t.Fatal("an unknown module was sent")
+	}
+	for _, name := range []string{"posts", "insight", "service_desk"} {
+		if !strings.Contains(errOut, name) {
+			t.Errorf("the refusal does not name %s: %q", name, errOut)
+		}
+	}
+}

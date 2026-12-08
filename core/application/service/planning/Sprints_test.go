@@ -6,13 +6,16 @@ package planning
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
 
 	planrepo "github.com/Jersyfi/hubtask/core/application/repository/planning"
 	workrepo "github.com/Jersyfi/hubtask/core/application/repository/work"
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -22,6 +25,7 @@ import (
 // sprintStore keeps sprints in memory, with the two indexes the table holds: one running sprint per
 // collection, one open membership per entry.
 type sprintStore struct {
+	trashedBy shared.ID
 	sprints   map[shared.ID]domain.Sprint
 	members   map[shared.ID][]planrepo.SprintMember
 	estimates map[shared.ID]domain.Estimate
@@ -34,6 +38,8 @@ type sprintStore struct {
 	// mine is what Mine answers, by the account asked for.
 	mine    map[shared.ID][]planrepo.MySprint
 	mineMax int
+	// bin holds the trashed sprints, which no other read answers.
+	bin map[shared.ID]domain.Sprint
 }
 
 func newSprintStore() *sprintStore {
@@ -41,6 +47,7 @@ func newSprintStore() *sprintStore {
 		sprints: map[shared.ID]domain.Sprint{}, members: map[shared.ID][]planrepo.SprintMember{},
 		estimates: map[shared.ID]domain.Estimate{}, done: map[shared.ID]*time.Time{},
 		stale: map[shared.ID]domain.Sprint{}, trashed: map[shared.ID]bool{},
+		bin: map[shared.ID]domain.Sprint{},
 	}
 }
 
@@ -109,9 +116,38 @@ func (s *sprintStore) Mine(_ context.Context, account shared.ID, limit int) ([]p
 	return s.mine[account], nil
 }
 
-func (s *sprintStore) Delete(_ context.Context, id shared.ID) error {
+func (s *sprintStore) Trash(_ context.Context, id, by shared.ID, _ shared.ActorKind, at time.Time) error {
+	s.trashedBy = by
+	sprint, ok := s.sprints[id]
+	if !ok || sprint.State != domain.SprintPlanned {
+		return shared.ErrNotFound.WithDetail("sprints.not_found")
+	}
+	for i, m := range s.members[id] {
+		if m.RemovedAt == nil && m.Outcome == "" {
+			s.members[id][i].RemovedAt = &at
+		}
+	}
+	sprint.Version++
+	s.bin[id] = sprint
 	delete(s.sprints, id)
-	delete(s.members, id)
+	return nil
+}
+
+func (s *sprintStore) Trashed(_ context.Context, id shared.ID) (domain.Sprint, error) {
+	if sprint, ok := s.bin[id]; ok {
+		return sprint, nil
+	}
+	return domain.Sprint{}, shared.ErrNotFound.WithDetail("sprints.not_found")
+}
+
+func (s *sprintStore) Restore(_ context.Context, id shared.ID, _ time.Time) error {
+	sprint, ok := s.bin[id]
+	if !ok {
+		return shared.ErrNotFound.WithDetail("sprints.not_found")
+	}
+	sprint.Version++
+	s.sprints[id] = sprint
+	delete(s.bin, id)
 	return nil
 }
 
@@ -201,6 +237,7 @@ func sprintFixture() (fixture, *sprintStore) {
 	f := newFixture()
 	store := newSprintStore()
 	f.planner.Sprints = store
+	f.planner.Options = &sprintsAt{}
 	f.planner.References = references{summaries: []workrepo.EntrySummary{
 		{ID: design, CollectionID: collection, HubID: hubID, Title: "Approve the design"},
 		{ID: build, CollectionID: collection, HubID: hubID, Title: "Build"},
@@ -387,6 +424,48 @@ func TestAPlannedSprintIsDeletedAndItsEntriesGoBack(t *testing.T) {
 	}
 }
 
+// UC-PLN-06: a trashed sprint leaves its entries in the backlog at once and comes back planned,
+// without them; a sprint outside the trash is not restored.
+func TestATrashedSprintComesBackPlannedWithoutItsEntries(t *testing.T) {
+	f, store := sprintFixture()
+	ctx := context.Background()
+	sprint := planSprint(t, f, "Sprint 1", "2026-11-02")
+	if _, err := (AddSprintEntries{Planner: f.planner}).Execute(ctx, actor(), sprint.ID, []shared.ID{design, build}); err != nil {
+		t.Fatal(err)
+	}
+	if err := (DeleteSprint{Planner: f.planner}).Execute(ctx, actor(), sprint.ID); err != nil {
+		t.Fatal(err)
+	}
+	if store.trashedBy != accountID {
+		t.Errorf("the sprint is trashed by %s, want the caller", store.trashedBy)
+	}
+	if _, err := (ReadSprint{Planner: f.planner}).Execute(ctx, actor(), sprint.ID, "", ""); !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("a trashed sprint read as %v, want not found", err)
+	}
+	if _, err := (RestoreSprint{Planner: f.planner}).Execute(ctx, actor(), design); !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("restoring what is not in the trash answered %v, want not found", err)
+	}
+	restored, err := (RestoreSprint{Planner: f.planner}).Execute(ctx, actor(), sprint.ID)
+	if err != nil {
+		t.Fatalf("restoring a trashed sprint: %v", err)
+	}
+	if restored.State != domain.SprintPlanned || restored.Name != "Sprint 1" {
+		t.Errorf("restored = %+v, want the planned sprint", restored)
+	}
+	if _, ok := store.sprints[sprint.ID]; !ok {
+		t.Error("the sprint is not back")
+	}
+	if open, _ := store.OpenMemberships(ctx, []shared.ID{design, build}); len(open) != 0 {
+		t.Errorf("the restored sprint holds entries again: %+v", open)
+	}
+	if last := f.audit.entries[len(f.audit.entries)-1]; last.Action != SprintRestoredAction {
+		t.Errorf("the last audit entry is %s, want %s", last.Action, SprintRestoredAction)
+	}
+	if _, err := (RestoreSprint{Planner: f.planner}).Execute(ctx, actor(), sprint.ID); !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("a second restore answered %v, want not found", err)
+	}
+}
+
 type fixedClock struct{ at time.Time }
 
 func (c fixedClock) Now() time.Time { return c.at }
@@ -409,6 +488,125 @@ func TestTheBacklogListsTopLevelEntries(t *testing.T) {
 	}
 	if slices.Contains(ids, child) || !slices.Contains(ids, build) {
 		t.Errorf("backlog = %v, want the build without its work package", ids)
+	}
+}
+
+// boardOn answers every collection's board level as the one stored level given.
+type boardOn string
+
+func (b boardOn) Level(context.Context, shared.ID) (string, error) { return string(b), nil }
+
+// UC-WRK-49 check 6, UC-PLN-06 check 2: where the collection's board stands on a level, the backlog offers that
+// level's open entries grouped by parent - each group in its parent's order, a parent the reader
+// cannot read as the one UNAVAILABLE group, the entries without a parent last.
+func TestTheBacklogOffersTheBoardsLevelGroupedByParent(t *testing.T) {
+	f, _ := sprintFixture()
+	f.planner.Boards = boardOn("story")
+	id := func(n int) shared.ID { return shared.MustParseID(fmt.Sprintf("01936f2a-7c1e-7000-8000-%012d", 300+n)) }
+	epicA, epicB, storyLoose, storyHidden, storyA1, storyB1, storyA2, storyDone, taskUnder :=
+		id(1), id(2), id(3), id(4), id(5), id(6), id(7), id(8), id(9)
+	story := func(entry, parent shared.ID, done bool) planrepo.PlanEntry {
+		return planrepo.PlanEntry{ID: entry, ParentID: parent, CollectionID: collection, HubID: hubID, Title: "Story",
+			Type: work.ItemTask, Level: "story", Done: done}
+	}
+	f.plans.entries = []planrepo.PlanEntry{
+		{ID: epicA, CollectionID: collection, HubID: hubID, Title: "Epic A", Type: work.ItemTask, Level: "epic"},
+		{ID: epicB, CollectionID: collection, HubID: hubID, Title: "Epic B", Type: work.ItemTask, Level: "epic"},
+		{ID: secret, CollectionID: collection, HubID: hubID, Title: "Secret", Type: work.ItemTask, Level: "epic"},
+		story(storyLoose, "", false),
+		story(storyHidden, secret, false),
+		story(storyB1, epicB, false),
+		story(storyA1, epicA, false),
+		story(storyA2, epicA, false),
+		story(storyDone, epicA, true),
+		{ID: taskUnder, ParentID: storyA1, CollectionID: collection, HubID: hubID, Title: "Task", Type: work.ItemTask},
+	}
+	out, err := ReadSprintBacklog{Planner: f.planner}.Descriptor().Handler.Invoke(context.Background(), actor(),
+		usecase.Input{"collection_id": collection.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := out["data"].([]usecase.Output)
+	var got []string
+	for _, entry := range data {
+		group, _ := entry["group"].(string)
+		got = append(got, entry["item_id"].(string)+"@"+group)
+	}
+	want := []string{
+		storyA1.String() + "@" + epicA.String(), storyA2.String() + "@" + epicA.String(),
+		storyB1.String() + "@" + epicB.String(),
+		storyHidden.String() + "@UNAVAILABLE",
+		storyLoose.String() + "@",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("backlog = %v, want %v", got, want)
+	}
+	if data[len(data)-1]["group"] != nil {
+		t.Errorf("an entry without a parent answered group %v, want null", data[len(data)-1]["group"])
+	}
+}
+
+// headsRead answers the group heads PartsReading would: each readable id with its progress, and
+// counts the calls.
+type headsRead struct {
+	asked [][]shared.ID
+	hide  map[shared.ID]bool
+}
+
+func (h *headsRead) Heads(_ context.Context, _ appshared.ActorContext, ids []shared.ID) (map[shared.ID]usecase.Output, error) {
+	h.asked = append(h.asked, slices.Clone(ids))
+	out := map[shared.ID]usecase.Output{}
+	for _, id := range ids {
+		if h.hide[id] {
+			continue
+		}
+		out[id] = usecase.Output{"id": id.String(), "available": true, "progress": map[string]any{"done": 1, "total": 2}}
+	}
+	return out, nil
+}
+
+// application.md §2.5: the backlog's groups come with their heads and each head's progress, read
+// in one batch for the reader; the UNAVAILABLE group has no head, and the entries without a parent
+// no group.
+func TestTheBacklogsGroupsCarryTheirHeadsWithProgress(t *testing.T) {
+	f, _ := sprintFixture()
+	f.planner.Boards = boardOn("story")
+	heads := &headsRead{}
+	f.planner.Heads = heads
+	id := func(n int) shared.ID { return shared.MustParseID(fmt.Sprintf("01936f2a-7c1e-7000-8000-%012d", 320+n)) }
+	epicA, epicB, storyA, storyB, storyHidden, storyLoose := id(1), id(2), id(3), id(4), id(5), id(6)
+	story := func(entry, parent shared.ID) planrepo.PlanEntry {
+		return planrepo.PlanEntry{ID: entry, ParentID: parent, CollectionID: collection, HubID: hubID, Title: "Story",
+			Type: work.ItemTask, Level: "story"}
+	}
+	f.plans.entries = []planrepo.PlanEntry{
+		{ID: epicA, CollectionID: collection, HubID: hubID, Title: "Epic A", Type: work.ItemTask, Level: "epic"},
+		{ID: epicB, CollectionID: collection, HubID: hubID, Title: "Epic B", Type: work.ItemTask, Level: "epic"},
+		{ID: secret, CollectionID: collection, HubID: hubID, Title: "Secret", Type: work.ItemTask, Level: "epic"},
+		story(storyB, epicB), story(storyA, epicA), story(storyHidden, secret), story(storyLoose, ""),
+	}
+	out, err := ReadSprintBacklog{Planner: f.planner}.Descriptor().Handler.Invoke(context.Background(), actor(),
+		usecase.Input{"collection_id": collection.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(heads.asked) != 1 || !slices.Equal(heads.asked[0], []shared.ID{epicA, epicB}) {
+		t.Fatalf("heads asked %v, want the two readable parents in one batch", heads.asked)
+	}
+	groups, _ := out["groups"].([]usecase.Output)
+	var keys []string
+	for _, g := range groups {
+		keys = append(keys, g["key"].(string))
+	}
+	if !slices.Equal(keys, []string{epicA.String(), epicB.String(), "UNAVAILABLE"}) {
+		t.Fatalf("groups %v, want both epics and UNAVAILABLE, none for the entries without a parent", keys)
+	}
+	head, _ := groups[0]["head"].(usecase.Output)
+	if head["id"] != epicA.String() || head["progress"] == nil {
+		t.Errorf("epic A's head %v, want it with its progress", groups[0]["head"])
+	}
+	if groups[2]["head"] != nil {
+		t.Errorf("the UNAVAILABLE group answered the head %v", groups[2]["head"])
 	}
 }
 
@@ -649,5 +847,57 @@ func TestTheRunningSprintsIAmInAreThoseICanRead(t *testing.T) {
 	}
 	if rows, _ := out["data"].([]usecase.Output); rows == nil || len(rows) != 0 {
 		t.Errorf("no sprint answered %+v, want an empty list", out["data"])
+	}
+}
+
+// sprintsAt answers Planning's Sprints off at the hubs it names and on elsewhere.
+type sprintsAt struct {
+	off   map[shared.ID]bool
+	asked [][2]shared.ID
+}
+
+func (o *sprintsAt) RequireOption(_ context.Context, _ appshared.ActorContext, hub, collection shared.ID, ref module.OptionRef) error {
+	o.asked = append(o.asked, [2]shared.ID{hub, collection})
+	if ref != module.Sprints || o.off[hub] {
+		return module.OptionRefusal(ref, module.OptionOffCode)
+	}
+	return nil
+}
+
+// Judged at the workspace (§3.2 step 7), *Today*'s Sprint band still leaves out the sprints of a
+// hub that leaves Sprints out, asked at each sprint's collection and hub; without the port it lists
+// none.
+func TestTheRunningSprintsIAmInLeaveOutAHubWithoutSprints(t *testing.T) {
+	f, store := sprintFixture()
+	ctx := context.Background()
+	other := shared.MustParseID("01936f2a-7c1e-7000-8000-000000000203")
+	running := domain.Sprint{ID: shared.MustParseID("01936f2a-7c1e-7000-8000-000000000201"), CollectionID: collection,
+		Name: "Sprint 7", State: domain.SprintActive, StartOn: 1, EndOn: 12}
+	away := domain.Sprint{ID: shared.MustParseID("01936f2a-7c1e-7000-8000-000000000204"), CollectionID: other,
+		Name: "Away", State: domain.SprintActive, StartOn: 1, EndOn: 14}
+	store.mine = map[shared.ID][]planrepo.MySprint{accountID: {
+		{Sprint: running, HubID: hubID, EntryID: design, Entries: 1},
+		{Sprint: away, HubID: otherHubID, EntryID: build, Entries: 1},
+	}}
+	options := &sprintsAt{off: map[shared.ID]bool{otherHubID: true}}
+	f.planner.Options = options
+	out, err := ListMyRunningSprints{Planner: f.planner}.Descriptor().Handler.Invoke(ctx, actor(), usecase.Input{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, _ := out["data"].([]usecase.Output)
+	if len(rows) != 1 || rows[0]["hub_id"] != hubID.String() {
+		t.Fatalf("rows = %+v, want the sprint of the hub using Sprints alone", rows)
+	}
+	if !slices.Contains(options.asked, [2]shared.ID{otherHubID, other}) {
+		t.Errorf("asked at %v, want the sprint's collection and hub", options.asked)
+	}
+	f.planner.Options = nil
+	out, err = ListMyRunningSprints{Planner: f.planner}.Descriptor().Handler.Invoke(ctx, actor(), usecase.Input{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows, _ := out["data"].([]usecase.Output); len(rows) != 0 {
+		t.Errorf("without the port rows = %+v, want none", rows)
 	}
 }

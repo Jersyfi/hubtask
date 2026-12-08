@@ -55,7 +55,7 @@
   let namingReply = $state('');
   /** The people chosen into the reply, shown as @Name and sent as their address, as a rewrite is. */
   let replyNamed = $state<Named[]>([]);
-  /** The comment its author rewrites in place, its words with each person as @Name, and who it names (UC-CNV-09 check 7). */
+  /** The comment its author rewrites in place, its words with each person as @Name, and who it names (UC-CNV-09 check 8). */
   let rewriting = $state<{ id: string; named: Named[] } | undefined>(undefined);
   let rewriteDraft = $state('');
   let namingRewrite = $state('');

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// Package servicedesk is the service desk's use cases (M5): a workspace's business calendars and
-// SLA policies (UC-SVC-01, UC-SVC-02), the clocks that measure an entry against its policy, and
-// how an entry's goals stand.
+// Package servicedesk is a workspace's business calendars, which need no product, and the service
+// desk's use cases (M5): SLA policies (UC-SVC-01, UC-SVC-02), the clocks that measure an entry
+// against its policy, and how an entry's goals stand.
 //
 // Calendars and policies are the workspace's configuration: written with STRUCTURE at the
 // workspace, as link types and workflows are, and read by any member. An entry's SLA is read by
@@ -92,6 +92,9 @@ type Desk struct {
 	// Visibility narrows the policies listed to the hubs the caller may read (UC-SVC-02 check
 	// 13). Nil lists the workspace's alone, so a build without it never shows a private hub's.
 	Visibility Visibility
+	// Options leaves out of the list the own policies of a hub that leaves Promises out; nil lists
+	// the workspace's alone.
+	Options    OptionsInUse
 	Authorizer Authorizer
 	Audit      audit.Sink
 	UnitOfWork persistence.UnitOfWork
@@ -141,6 +144,22 @@ func (d Desk) record(
 		Context: audit.Context{RequestID: correlation.RequestIDFrom(ctx)},
 		Changes: audit.Changes(changes...),
 	})
+}
+
+// approvalDescriptor is descriptor for an approval's use case: Workflows' option Approvals,
+// not the desk, gates it (application §3.4); its audit actions stay approval.*.
+func approvalDescriptor(d usecase.Descriptor, target string) usecase.Descriptor {
+	d = descriptor(d, target)
+	d.Module, d.Option = module.Workflows, module.Approvals
+	return d
+}
+
+// calendarDescriptor is descriptor for a business calendar's use case: working hours are the
+// base, read by the desk's promises, Time's capacity and *This week* alike (application §3.5).
+func calendarDescriptor(d usecase.Descriptor, target string) usecase.Descriptor {
+	d = descriptor(d, target)
+	d.Module = ""
+	return d
 }
 
 // descriptor is the shape every service desk use case shares.

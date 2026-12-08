@@ -109,6 +109,29 @@ test('the same file again is left as it is, a mix says both, and a withheld reas
   assert.deepEqual(planOf({}, true, words), [], 'an empty file is an empty plan, said by the caller');
 });
 
+test('a row that landed on another level is said as landed, never among the rows that did not land', () => {
+  // The contract's `refused` names both: the rows that did not land, and those re-levelled with
+  // `imports.row_relevelled`, which did. A refused row with the entries under it may appear twice.
+  const run = {
+    report: { new: 3, entities: { work_items: 3 } },
+    refused: [
+      { row: 4, code: 'imports.row_relevelled', fields: ['story'] },
+      { row: 5, code: 'imports.row_relevelled', fields: ['story'] },
+      { row: 7, code: 'imports.row_level_refused' },
+      { row: 7, code: 'imports.row_level_refused' },
+    ],
+  };
+  assert.deepEqual(planOf(run, true, words), [
+    { tone: 'add', text: 'plan_creates_dry count_entries 3' },
+    { tone: 'change', text: 'plan_relevelled_dry 2' },
+    { tone: 'refuse', text: 'plan_refused_dry 1' },
+  ]);
+  assert.deepEqual(planOf({ report: { new: 1, entities: { work_items: 1 } }, refused: [{ row: 2, code: 'imports.row_relevelled', fields: ['story'] }] }, false, words), [
+    { tone: 'add', text: 'plan_creates_done count_entries 1' },
+    { tone: 'change', text: 'plan_relevelled_done 1' },
+  ], 'a re-levelled row alone is no row that did not land');
+});
+
 test('every source stands in exactly one family', () => {
   const listed = SOURCE_FAMILIES.flatMap((family) => [...family.kinds]);
   assert.deepEqual([...listed].sort(), [...IMPORT_KINDS].sort());

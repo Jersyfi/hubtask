@@ -1,6 +1,7 @@
 {
   "key": "client_project",
-  "version": 2,
+  "version": 3,
+  "requires_floor": 451,
   "document": {
     "modules": {
       "workflows": {
@@ -307,6 +308,92 @@
     "scheme": {
       "client_deliverable": {
         "workflow": "client_deliverable"
+      }
+    },
+    "structure": {
+      "ladder": {
+        "value": [
+          {
+            "key": "task",
+            "shape": "TASK",
+            "name": null,
+            "done_name": null,
+            "children": [
+              "work_package"
+            ],
+            "standalone": true,
+            "nests": 0,
+            "board": true,
+            "entry_types": [
+              "client_deliverable",
+              "raid_item"
+            ]
+          },
+          {
+            "key": "work_package",
+            "shape": "WORK_PACKAGE",
+            "name": "Work package",
+            "plural_name": "Work packages",
+            "done_name": null,
+            "children": [
+              "activity"
+            ],
+            "standalone": false,
+            "nests": 0,
+            "board": false,
+            "entry_types": [
+              "work_package"
+            ]
+          },
+          {
+            "key": "activity",
+            "shape": "ACTIVITY",
+            "name": "Activity",
+            "plural_name": "Activities",
+            "done_name": null,
+            "children": [],
+            "standalone": false,
+            "nests": 0,
+            "board": false,
+            "entry_types": [
+              "activity"
+            ]
+          }
+        ]
+      }
+    },
+    "views": {
+      "by_parent": {
+        "name": "By parent",
+        "layout": "LIST_COLLAPSED",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "work_package"
+          }
+        },
+        "grouping": {
+          "field": "parent"
+        }
+      }
+    },
+    "samples": {
+      "brand_guide": {
+        "title": "Brand guidelines delivered",
+        "entry_type": "client_deliverable"
+      },
+      "kickoff_workshop": {
+        "title": "Kick-off workshop with the client's team",
+        "entry_type": "client_deliverable"
+      }
+    },
+    "template_pages": {
+      "how_we_work_with_the_client": {
+        "title": "How we work with the client",
+        "icon": "🧭",
+        "body": "Each **deliverable** is something the client receives and approves; its work packages and activities are ours.\n\n- Time is recorded against the work it was spent on, so the invoice follows from it.\n- Risks and open questions are RAID items, so the client sees them early.\n\nChange this page as your way of working changes: it is yours now, and a newer version of the template never rewrites it."
       }
     }
   }

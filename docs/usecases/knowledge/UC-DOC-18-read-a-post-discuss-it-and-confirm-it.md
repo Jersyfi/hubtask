@@ -28,6 +28,7 @@ The new security rule goes out as a post asking the forty-five people of the ope
 4. Only a person confirms or reacts: an agent or a service account is refused (`posts.person_confirms`, `posts.person_reacts`), and their reading is not counted as seen.
 5. Today shows *New for you* with the published posts the person has not read yet.
 6. Who has seen and who confirmed a post is kept with the post, erased with the person, and never written to the audit trail or a log.
+7. In a hub that uses Posts and not the Wiki, a post is read, discussed, reacted to and confirmed as above.
 
 ## Where it ends
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// A session on a board with two or three people at once (UC-CNV-05 checks 4, 5, 6, 7, 8 and 9,
+// A session on a board with two or three people at once (UC-CNV-05 checks 4, 6, 7, 8, 9 and 10,
 // UC-CNV-01 check 11's vote keys): a vote shown at the end, given and taken back by the bar, by
 // + and − and on a phone's bar; the session bar beside an open pane at 820; private mode covering
 // and revealing, in a copy too; presenting by its keys with the trail the others see; *Bring
@@ -195,7 +195,7 @@ const cutIn = (bar) => bar.evaluate((element) => {
   return parts.filter((part) => { const box = part.getBoundingClientRect(); return box.left < room.left || box.right > room.right + 0.5 || part.scrollWidth > part.clientWidth + 1; }).map((part) => part.textContent.trim() || part.getAttribute('aria-label'));
 });
 
-test('chromium: a vote shown at the end shows each person their own votes and how many voted, given and taken back by the bar and by + and −, and everyone\'s at the end (UC-CNV-05 check 5, UC-CNV-01 check 11)', async (t) => {
+test('chromium: a vote shown at the end shows each person their own votes and how many voted, given and taken back by the bar and by + and −, and everyone\'s at the end (UC-CNV-05 check 6, UC-CNV-01 check 11)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }, { account: READER, writable: false }]);
   t.after(() => close(people));
@@ -338,7 +338,7 @@ test('chromium: at 820 beside the open pane the session bar cuts none of a timer
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: at 1440 with the pane open, a chosen note\'s bar stands clear of the session bar under the islands (UC-CNV-05 check 5)', async (t) => {
+test('chromium: at 1440 with the pane open, a chosen note\'s bar stands clear of the session bar under the islands (UC-CNV-05 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }]);
   t.after(() => close(people));
@@ -354,7 +354,7 @@ test('chromium: at 1440 with the pane open, a chosen note\'s bar stands clear of
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: on a phone a chosen note\'s bar at the foot starts with Vote and Take back while a vote runs (UC-CNV-05 check 5)', async (t) => {
+test('chromium: on a phone a chosen note\'s bar at the foot starts with Vote and Take back while a vote runs (UC-CNV-05 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true, width: 390, height: 844 }]);
   t.after(() => close(people));
@@ -411,7 +411,7 @@ test('chromium: on a phone a chosen note\'s bar at the foot starts with Vote and
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: private mode covers what the others put until Reveal, is said to the other writers as it starts and shown to a reader by the bar, and the pane says the words are not secret (UC-CNV-05 check 6)', async (t) => {
+test('chromium: private mode covers what the others put until Reveal, is said to the other writers as it starts and shown to a reader by the bar, and the pane says the words are not secret (UC-CNV-05 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }, { account: READER, writable: false }]);
   t.after(() => close(people));
@@ -617,7 +617,7 @@ function historyOf(steps) {
   return (n = steps.length) => [...updates.slice(0, n), Buffer.from([0, 0, ...varUint(vectors[n].length), ...vectors[n]])];
 }
 
-test('chromium: a board opened after a Reveal neither shows nor says it, nor that private mode is on, to a writer and to a reader, while private mode is on again and once it is off; a Reveal seen live tells everyone once (UC-CNV-05 check 6)', async (t) => {
+test('chromium: a board opened after a Reveal neither shows nor says it, nor that private mode is on, to a writer and to a reader, while private mode is on again and once it is off; a Reveal seen live tells everyone once (UC-CNV-05 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan' };
   // Private mode on, a covered note, Reveal, private mode on again: the log replays each change.
@@ -679,7 +679,7 @@ test('chromium: a board opened after a Reveal neither shows nor says it, nor tha
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: a person who opens the board while the others rest sees them at once, and a Reveal made right after, with no pointer over the board, tells her once (UC-CNV-05 check 6)', async (t) => {
+test('chromium: a person who opens the board while the others rest sees them at once, and a Reveal made right after, with no pointer over the board, tells her once (UC-CNV-05 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan' };
   // The reader opens last. Nobody moves a pointer over the board, and the walk ends long before an
@@ -703,7 +703,7 @@ test('chromium: a person who opens the board while the others rest sees them at 
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: before the live document arrives, a covered note shows its words to its maker alone, as the saved scene says, and still after it arrives (UC-CNV-05 check 6)', async (t) => {
+test('chromium: before the live document arrives, a covered note shows its words to its maker alone, as the saved scene says, and still after it arrives (UC-CNV-05 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan' };
   let release;
@@ -796,7 +796,7 @@ test('chromium: before the live document arrives, a covered note shows its words
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: a writer whose copy of a covered note was kept on the device offline, on a board whose live document the server holds empty, keeps the saved scene, its covers and private mode (UC-CNV-05 check 6)', async (t) => {
+test('chromium: a writer whose copy of a covered note was kept on the device offline, on a board whose live document the server holds empty, keeps the saved scene, its covers and private mode (UC-CNV-05 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan' };
   // The connection: answered, then lost, then held back on the next visit until the walk lets it.
@@ -861,7 +861,7 @@ test('chromium: a writer whose copy of a covered note was kept on the device off
   assert.deepEqual(thrown, []);
 });
 
-test('chromium: Present shows the frames without the chrome, stepped by its keys with a counter, the pointer\'s trail reaching the others, and Esc ends it (UC-CNV-05 check 7)', async (t) => {
+test('chromium: Present shows the frames without the chrome, stepped by its keys with a counter, the pointer\'s trail reaching the others, and Esc ends it (UC-CNV-05 check 8)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
   t.after(() => close(people));
@@ -941,7 +941,7 @@ test('chromium: Present shows the frames without the chrome, stepped by its keys
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: Bring everyone to me makes the others follow the caller, a reader too, until they press Stop (UC-CNV-05 check 8)', async (t) => {
+test('chromium: Bring everyone to me makes the others follow the caller, a reader too, until they press Stop (UC-CNV-05 check 9)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }, { account: READER, writable: false }]);
   t.after(() => close(people));
@@ -1006,7 +1006,7 @@ function countTones() {
   window.ahead = () => started.filter((node) => !node.takenBack && node.when > node.context.currentTime + 1).length;
 }
 
-test('chromium: the timer plays three tones when its time is up, unless this device turned the sound off (UC-CNV-05 check 9)', async (t) => {
+test('chromium: the timer plays three tones when its time is up, unless this device turned the sound off (UC-CNV-05 check 10)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }], { clock: true });
   t.after(() => close(people));
@@ -1037,7 +1037,7 @@ test('chromium: the timer plays three tones when its time is up, unless this dev
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: a reader, who has no pane, mutes the timer\'s tones in the session bar on their device (UC-CNV-05 check 9)', async (t) => {
+test('chromium: a reader, who has no pane, mutes the timer\'s tones in the session bar on their device (UC-CNV-05 check 10)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: READER, writable: false }], { clock: true });
   t.after(() => close(people));
@@ -1077,7 +1077,7 @@ test('chromium: a reader, who has no pane, mutes the timer\'s tones in the sessi
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: a reader with no writer here reads how many voted, never "0 of 0" (UC-CNV-05 check 5)', async (t) => {
+test('chromium: a reader with no writer here reads how many voted, never "0 of 0" (UC-CNV-05 check 6)', async (t) => {
   const browser = await sharedChromium(t);
   const doc = new Doc();
   new Board(doc).seed(ELEMENTS);
@@ -1497,7 +1497,7 @@ test('chromium: the restorer\'s undo of a version brought back closes the others
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: a version brought back that names a covered note says to the restorer and to the others that private mode is on again, the others in a message of its own (UC-CNV-06, UC-CNV-05 check 6)', async (t) => {
+test('chromium: a version brought back that names a covered note says to the restorer and to the others that private mode is on again, the others in a message of its own (UC-CNV-06, UC-CNV-05 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan', covered_by: OTHER.id };
   const version = (seq, elements, name = null) => ({ seq, title: 'Retro', author_id: ACCOUNT.id, name, element_count: elements.length, created_at: `2026-11-2${seq}T16:05:00Z`, elements });
@@ -1517,7 +1517,7 @@ test('chromium: a version brought back that names a covered note says to the res
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: the undo of a restore leaves private mode on, and its redo after Reveal covers the note again and says private mode is on (UC-CNV-06, UC-CNV-05 check 6)', async (t) => {
+test('chromium: the undo of a restore leaves private mode on, and its redo after Reveal covers the note again and says private mode is on (UC-CNV-06, UC-CNV-05 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan', covered_by: OTHER.id };
   const version = (seq, elements, name = null) => ({ seq, title: 'Retro', author_id: ACCOUNT.id, name, element_count: elements.length, created_at: `2026-11-2${seq}T16:05:00Z`, elements });
@@ -1551,7 +1551,7 @@ test('chromium: the undo of a restore leaves private mode on, and its redo after
   for (const { failures } of people) assert.deepEqual(failures, []);
 });
 
-test('chromium: an undo of a covered note\'s removal after Reveal, by the message\'s Undo or by Ctrl+Z, says private mode is on to the writer and to the other, and closes the Reveal\'s message (UC-CNV-05 check 6)', async (t) => {
+test('chromium: an undo of a covered note\'s removal after Reveal, by the message\'s Undo or by Ctrl+Z, says private mode is on to the writer and to the other, and closes the Reveal\'s message (UC-CNV-05 check 7)', async (t) => {
   const browser = await sharedChromium(t);
   const secret = { id: 'c1', kind: 'STICKY', x: 420, y: 340, width: 160, height: 150, text: 'Secret plan' };
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }], {

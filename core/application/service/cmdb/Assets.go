@@ -12,6 +12,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/cmdb"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -99,6 +100,7 @@ type ListCiAssets struct{ Inventory Inventory }
 func (h ListCiAssets) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ListCiAssetsName, Permission: service.PermissionRead,
+		Option: module.Register,
 		Summary: "Lists a hub's register records in object order after a cursor: each object's tag, cost, purchase, supplier, " +
 			"warranty (and whether it ended), contract, stockroom, holder and state, with the object's name and object type; " +
 			"narrowed to a state when given.",
@@ -167,6 +169,7 @@ type ReadCiAsset struct{ Inventory Inventory }
 func (h ReadCiAsset) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ReadCiAssetName, Permission: service.PermissionRead,
+		Option: module.Register,
 		Summary: "Reads an object's register record with its disposal, if any, and the steps of its life " +
 			"oldest first - each state reached, when, by whom, with whom or in which stockroom; not found when it has none.",
 		SideEffects: "None. Reads only.", TokenScope: cisRead, ReadOnly: true,
@@ -218,6 +221,7 @@ type RegisterCiAsset struct{ Inventory Inventory }
 func (h RegisterCiAsset) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: RegisterCiAssetName, Permission: service.PermissionWriteItems,
+		Option: module.Register,
 		Summary: "Writes an object's register record: its tag, cost in minor units with its currency, " +
 			"purchase day, supplier, warranty end, contract (a contract object), stockroom (a location object), the person " +
 			"holding it and the request it came from. A new record starts in the state given - REQUESTED when " +
@@ -389,6 +393,7 @@ type MoveCiAsset struct{ Inventory Inventory }
 func (h MoveCiAsset) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: MoveCiAssetName, Permission: service.PermissionWriteItems,
+		Option: module.Register,
 		Summary: "Moves a register record to the next state of its life - REQUESTED, ORDERED, IN_STOCK, DEPLOYED (to a person " +
 			"or a stockroom), RETIRED, DISPOSED -, a deployed one back to stock and a retired one back into it; the " +
 			"object's lifecycle stage follows. Disposing needs the method (WIPED, DESTROYED, RECYCLED, RETURNED, SOLD) " +

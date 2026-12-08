@@ -206,7 +206,7 @@
     font-size: var(--fs-065);
     font-weight: var(--fw-medium);
     /* design-system-lint-ignore: tracking in em follows the type step it spaces */
-    letter-spacing: 0.08em;
+    letter-spacing: var(--ls-caps);
     text-transform: uppercase;
   }
   .who[data-sheet] + .rows, .group-label + .rows, .rows + .rows { margin-block-start: var(--sp-100); }

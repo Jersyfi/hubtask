@@ -1,6 +1,7 @@
 {
   "key": "content_calendar",
-  "version": 2,
+  "version": 3,
+  "requires_floor": 451,
   "document": {
     "modules": {
       "workflows": {
@@ -184,6 +185,75 @@
     "scheme": {
       "content_piece": {
         "workflow": "content_piece"
+      }
+    },
+    "structure": {
+      "ladder": {
+        "value": [
+          {
+            "key": "task",
+            "shape": "TASK",
+            "name": null,
+            "done_name": null,
+            "children": [
+              "work_package"
+            ],
+            "standalone": true,
+            "nests": 0,
+            "board": true,
+            "entry_types": [
+              "content_piece"
+            ]
+          },
+          {
+            "key": "work_package",
+            "shape": "WORK_PACKAGE",
+            "name": "Sub-task",
+            "plural_name": "Sub-tasks",
+            "done_name": null,
+            "children": [],
+            "standalone": false,
+            "nests": 0,
+            "board": false,
+            "entry_types": [
+              "work_package"
+            ]
+          }
+        ]
+      }
+    },
+    "views": {
+      "by_parent": {
+        "name": "By parent",
+        "layout": "LIST_COLLAPSED",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "work_package"
+          }
+        },
+        "grouping": {
+          "field": "parent"
+        }
+      }
+    },
+    "samples": {
+      "spring_newsletter": {
+        "title": "Spring newsletter",
+        "entry_type": "content_piece"
+      },
+      "library_case": {
+        "title": "Case study: the city library",
+        "entry_type": "content_piece"
+      }
+    },
+    "template_pages": {
+      "how_we_publish": {
+        "title": "How we publish",
+        "icon": "🧭",
+        "body": "Each **piece** runs from idea to published; its sub-tasks are the steps a piece needs - text, images, review.\n\n- Give each piece its publishing date, so the calendar shows the month ahead.\n- A piece is done once it is published, not once it is written.\n\nChange this page as your way of working changes: it is yours now, and a newer version of the template never rewrites it."
       }
     }
   }

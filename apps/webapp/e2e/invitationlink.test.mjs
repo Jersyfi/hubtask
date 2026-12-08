@@ -15,7 +15,8 @@ import { chromium } from 'playwright';
 
 import { ACCOUNT, ADMIN_GRANTS, INVITED, MANIFEST, OWNER_GRANTS, PAGE, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
-import { addPeople, wayDialog } from './addpeople.mjs';
+import { GRANT, addPeople, wayDialog } from './addpeople.mjs';
+import { choose, chosenValue, offeredOptions } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const LINK = 'https://home.example/redeem#token=hbt_inv_e2e-link';
@@ -84,7 +85,7 @@ async function invite(page, address) {
   await addPeople(page);
   const form = wayDialog(page);
   await form.getByLabel('Email address').fill(address);
-  await form.getByLabel('Role').selectOption('MEMBER');
+  await choose(form.getByLabel('Role'), 'MEMBER');
   return form;
 }
 
@@ -95,7 +96,7 @@ async function invite(page, address) {
  */
 async function saidAtTheForm(page, form, sentence, address) {
   const field = form.getByLabel('Email address');
-  assert.equal(await field.inputValue(), address, 'the typed address was cleared');
+  assert.equal(await chosenValue(field), address, 'the typed address was cleared');
   assert.equal(await field.evaluate((input) => input === document.activeElement), true, 'the address field is not focused');
   const described = await field.evaluate((input) =>
     (input.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' '));
@@ -243,15 +244,17 @@ test('an administrator is not offered Owner', async () => {
     await addPeople(page);
     const inviteForm = wayDialog(page);
     await inviteForm.getByLabel('Role').waitFor();
-    const offered = async (select) => select.locator('option').evaluateAll((options) => options.map((option) => option.value));
+    const offered = async (select) => (await offeredOptions(select)).map((option) => option.value);
     const invitable = await offered(inviteForm.getByLabel('Role'));
     assert.equal(invitable.includes('OWNER'), false, 'the invitation offers Owner');
     assert.ok(invitable.includes('ADMIN') && invitable.includes('MEMBER'), `the invitation offers ${invitable}`);
-    const roleSelects = page.getByLabel('Role');
-    for (let index = 0; index < await roleSelects.count(); index += 1) {
-      const values = await offered(roleSelects.nth(index));
-      assert.equal(values.includes('OWNER'), false, `a role select offers Owner: ${values}`);
-    }
+    // And the grant's role field, in its own dialog: a list is read where a person opens it.
+    await page.keyboard.press('Escape');
+    await inviteForm.waitFor({ state: 'hidden' });
+    await addPeople(page, GRANT);
+    const grantable = await offered(wayDialog(page, GRANT).getByLabel('Role'));
+    assert.equal(grantable.includes('OWNER'), false, `the grant offers Owner: ${grantable}`);
+    assert.ok(grantable.includes('ADMIN') && grantable.includes('MEMBER'), `the grant offers ${grantable}`);
   } finally {
     await close();
     await browser.close();
@@ -318,7 +321,7 @@ test('a mailed invitation whose role could not be given says so at the form', as
     const form = await invite(page, 'anna@example.invalid');
     await form.getByRole('button', { name: 'Send the invitation' }).click();
     await page.getByText('Invitation sent', { exact: false }).first().waitFor();
-    assert.equal(await form.getByLabel('Email address').inputValue(), '', 'a sent invitation stayed in the form');
+    assert.equal(await chosenValue(form.getByLabel('Email address')), '', 'a sent invitation stayed in the form');
     const warning = form.locator('.banner[data-tone="warning"]');
     assert.ok(await warning.count() > 0, 'why the role is missing is not said at the form');
   } finally {

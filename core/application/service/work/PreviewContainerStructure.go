@@ -35,6 +35,8 @@ const ContainerStructurePreviewedAction audit.Action = "container.structure_prev
 type PreviewContainerStructure struct {
 	Set    SetContainerStructure
 	Shapes repository.EntryShapes
+	// Reader keeps a collection the actor does not read out of the counts and the names (T-36).
+	Reader Reader
 }
 
 // StructurePreview is the answer: what would no longer be shown, and for a hub the collections
@@ -44,6 +46,9 @@ type StructurePreview struct {
 	Keeping   []KeptOwnValue
 	// Flatten is how many entries narrowing FLATTEN would move to the top level.
 	Flatten int
+	// Relevel is, per level the new ladder leaves out where entries stand, what they reach and
+	// where removed_levels takes them (L-8).
+	Relevel []Relevel
 }
 
 // KeptOwnValue is a collection that follows a hub and keeps its own value of these settings.
@@ -74,7 +79,7 @@ func (h PreviewContainerStructure) Execute(
 	}); err != nil {
 		return StructurePreview{}, err
 	}
-	if !h.Set.Structure.Wired() || h.Shapes == nil {
+	if !h.Set.Structure.Wired() || h.Shapes == nil || h.Reader == nil {
 		return StructurePreview{}, shared.ErrInternal.WithDetail("containers.structure_unwired")
 	}
 
@@ -89,6 +94,7 @@ func (h PreviewContainerStructure) Execute(
 
 func (h PreviewContainerStructure) count(ctx context.Context, actor appshared.ActorContext, cmd SetContainerStructureCommand) (StructurePreview, error) {
 	reading := h.Set.Structure.within(repository.LayerRead)
+	reading.planned = cmd.Planned
 	container, err := findContainer(ctx, h.Set.Writer.Containers, cmd.ContainerID)
 	if err != nil {
 		return StructurePreview{}, err
@@ -110,6 +116,7 @@ func (h PreviewContainerStructure) count(ctx context.Context, actor appshared.Ac
 	changes := map[shared.ID]change{}
 	preview := StructurePreview{Keeping: []KeptOwnValue{}}
 	collections := []shared.ID{}
+	reached := []domain.Container{container}
 	if container.Type == domain.ContainerCollection {
 		before, err := reading.Of(ctx, container)
 		if err != nil {
@@ -126,6 +133,7 @@ func (h PreviewContainerStructure) count(ctx context.Context, actor appshared.Ac
 		if err != nil {
 			return StructurePreview{}, err
 		}
+		reached = heirs
 		befores := make(map[shared.ID]domain.EffectiveStructure, len(heirs))
 		for _, heir := range heirs {
 			if befores[heir.ID], err = reading.Of(ctx, heir); err != nil {
@@ -155,6 +163,24 @@ func (h PreviewContainerStructure) count(ctx context.Context, actor appshared.Ac
 		}
 	}
 
+	readable, err := readableContainers(ctx, h.Reader, actor, ContainerStructurePreviewedAction, reached)
+	if err != nil {
+		return StructurePreview{}, err
+	}
+	preview.Keeping = readableKept(preview.Keeping, readable)
+	steps := make([]ladderStep, 0, len(changes))
+	for id, moved := range changes {
+		steps = append(steps, ladderStep{
+			collection: id, before: moved.before.Values.Levels, after: moved.after.Values.Levels, uncounted: !readable[id],
+		})
+	}
+	plan, err := h.Set.Apply.plan(ctx, bound.Rank(), steps, cmd.RemovedLevels)
+	if err != nil {
+		return StructurePreview{}, err
+	}
+	preview.Relevel = plan.relevel
+
+	collections = readableIDs(collections, readable)
 	shapes, err := h.Shapes.ShapesIn(ctx, collections, previewEntryCeiling)
 	if err != nil {
 		return StructurePreview{}, err
@@ -194,7 +220,7 @@ func entryShapesByCollection(shapes []repository.EntryShape) map[shared.ID][]dom
 			}
 		}
 		grouped[shape.CollectionID] = append(grouped[shape.CollectionID], domain.EntryShape{
-			Type: shape.Type, Ancestors: ancestors, Holds: shape.Holds,
+			Type: shape.Type, Level: shape.Level, Ancestors: ancestors, Holds: shape.Holds,
 		})
 	}
 	return grouped
@@ -208,13 +234,14 @@ func (h PreviewContainerStructure) Descriptor() usecase.Descriptor {
 		Summary: "Answers what a change of a hub's or a collection's own structure would stop " +
 			"showing, before it is made: the levels whose entries would be hidden with how many, " +
 			"the fields whose values would be hidden with on how many entries, the views no longer " +
-			"offered, what would no longer run by itself, and for a hub the collections that keep " +
-			"their own value. Takes what SetContainerStructure takes and refuses what it would " +
+			"offered, what would no longer run by itself, for a hub the collections that keep " +
+			"their own value, and per level the ladder leaves out its entries and where " +
+			"removed_levels takes them. Takes what SetContainerStructure takes and refuses what it would " +
 			"refuse. Writes nothing; nothing a change hides is deleted.",
 		SideEffects: "None.",
 		ReadOnly:    true,
 		TokenScope:  containersWrite,
-		Input:       h.Set.Descriptor().Input,
+		Input:       append(h.Set.Descriptor().Input, plannedLevelsField()),
 		Audit: usecase.AuditDeclaration{
 			Action: ContainerStructurePreviewedAction, TargetType: containerTarget,
 			Severity: audit.SeverityInfo, Required: false,
@@ -240,6 +267,12 @@ func (h PreviewContainerStructure) invoke(
 		}
 	}
 	if cmd.Reset, err = settingsResetFrom(in); err != nil {
+		return nil, err
+	}
+	if cmd.RemovedLevels, err = removedLevelsFrom(in); err != nil {
+		return nil, err
+	}
+	if cmd.Planned, err = plannedLevelsFrom(in); err != nil {
 		return nil, err
 	}
 	preview, err := h.Execute(ctx, actor, cmd)
@@ -280,9 +313,89 @@ func structurePreviewOutput(preview StructurePreview) usecase.Output {
 			"container_id": kept.Container.ID.String(), "name": kept.Container.Name, "settings": settings,
 		})
 	}
+	relevel := make([]any, 0, len(preview.Relevel))
+	for _, line := range preview.Relevel {
+		var to any
+		if line.To != "" {
+			to = line.To
+		}
+		relevel = append(relevel, map[string]any{
+			"from": line.From, "to": to, "entries": line.Entries, "children": line.Children,
+		})
+	}
 	return usecase.Output{
 		"narrows": n.Narrows(), "levels": levels, "fields": fields, "views": views,
 		"automation": automation, "keeping": keeping,
-		"flatten": map[string]any{"entries": preview.Flatten},
+		"flatten": map[string]any{"entries": preview.Flatten}, "relevel": relevel,
 	}
+}
+
+// plannedLevelsField is the previews' planned_levels.
+func plannedLevelsField() usecase.Field {
+	return usecase.Field{
+		Name: "planned_levels", Kind: usecase.KindList,
+		Description: "Levels not yet made that the change is previewed as if they were, in the order they would be " +
+			"created, each placed and checked as CreateLevel would: key, shape, position, children, standalone, " +
+			"nests, board, hub_id. None is stored.",
+	}
+}
+
+// plannedLevelsFrom reads planned_levels; a member of the wrong kind refuses the input whole.
+func plannedLevelsFrom(in usecase.Input) ([]PlannedLevel, error) {
+	raw, held := in["planned_levels"].([]any)
+	if !held {
+		return nil, nil
+	}
+	planned := make([]PlannedLevel, 0, len(raw))
+	for _, item := range raw {
+		level, ok := item.(map[string]any)
+		if !ok {
+			return nil, shapeInvalid("planned_levels")
+		}
+		key, _ := level["key"].(string)
+		shape, _ := level["shape"].(string)
+		definition := domain.LevelDefinition{Key: key, Shape: domain.ItemType(shape)}
+		position, positioned := wholeNumber(level["position"])
+		nests, _ := wholeNumber(level["nests"])
+		if level["position"] != nil && !positioned || position < 0 {
+			return nil, shapeInvalid("planned_levels")
+		}
+		definition.Nests = nests
+		definition.Standalone, _ = level["standalone"].(bool)
+		definition.Board, _ = level["board"].(bool)
+		if children, held := level["children"].([]any); held {
+			definition.Children = []string{}
+			for _, child := range children {
+				key, ok := child.(string)
+				if !ok {
+					return nil, shapeInvalid("planned_levels")
+				}
+				definition.Children = append(definition.Children, key)
+			}
+		}
+		if hub, _ := level["hub_id"].(string); hub != "" {
+			id, err := shared.ParseID(hub)
+			if err != nil {
+				return nil, shapeInvalid("planned_levels")
+			}
+			definition.HubID = id
+		}
+		planned = append(planned, PlannedLevel{Level: definition, Position: position})
+	}
+	return planned, nil
+}
+
+// wholeNumber reads a JSON number that is a whole number.
+func wholeNumber(v any) (int, bool) {
+	switch n := v.(type) {
+	case int:
+		return n, true
+	case int64:
+		return int(n), true
+	case float64:
+		if n == float64(int(n)) {
+			return int(n), true
+		}
+	}
+	return 0, false
 }

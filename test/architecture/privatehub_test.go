@@ -71,6 +71,7 @@ var privateHubExemptions = map[string]string{
 	"ExplainAccess":                asksOnItsPath + " - the place asked about, when it is about somebody else",
 	"ListEntryLinks":               asksOnItsPath + " - the entry's, and each other end's through the same question",
 	"ListLinksAmong":               asksOnItsPath + " - each entry's own",
+	"ListEntryParts":               asksOnItsPath + " - the parent's, and each part's collection through the same question",
 	"ResolveReferences":            asksOnItsPath + " - each referenced entry's own",
 	"ListEntrySteps":               asksOnItsPath,
 	"EvaluateEntryForm":            asksOnItsPath + " - the entry's, or the collection a draft would be created in",

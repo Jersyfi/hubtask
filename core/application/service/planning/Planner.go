@@ -95,6 +95,24 @@ type TemplatesTaken interface {
 	TemplatesTaken(ctx context.Context, place shared.ID) ([]string, error)
 }
 
+// OptionsInUse answers whether an option is in use at a hub or a collection of it.
+type OptionsInUse interface {
+	RequireOption(ctx context.Context, actor appshared.ActorContext, hubID, collectionID shared.ID, ref module.OptionRef) error
+}
+
+// BoardLevels answers the level a collection's board stands on, as stored: empty for the system
+// task (D-9).
+type BoardLevels interface {
+	Level(ctx context.Context, collectionID shared.ID) (string, error)
+}
+
+// GroupHeads answers the heads of a read's groups as the reader may see them, each with its
+// progress (application.md §2.5): one batch for the ids, an id out of reach absent. The work
+// module's PartsReading answers it.
+type GroupHeads interface {
+	Heads(ctx context.Context, actor appshared.ActorContext, ids []shared.ID) (map[shared.ID]usecase.Output, error)
+}
+
 type Planner struct {
 	Plans     planrepo.Plans
 	Baselines planrepo.Baselines
@@ -118,7 +136,14 @@ type Planner struct {
 	Calendars deskrepo.Calendars
 	// Templates names the templates a place took, so a collection of a Scrum hub runs sprints
 	// before its first one; nil names none, and only a planned sprint says so.
-	Templates  TemplatesTaken
+	Templates TemplatesTaken
+	// Boards answers a collection's board level as stored; nil offers the backlog's top level.
+	Boards BoardLevels
+	// Heads answers the backlog's group heads with their progress; nil answers the groups without.
+	Heads GroupHeads
+	// Options answers whether Sprints is in use at a sprint's place, for the operations judged at
+	// the workspace; nil answers it out of use.
+	Options    OptionsInUse
 	Catalogue  Catalogue
 	Authorizer Authorizer
 	Reader     Reader

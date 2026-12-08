@@ -35,6 +35,19 @@ type EntryGate struct {
 	// Sight takes the fields hidden from a reader out of every read and every answer (UC-ID-27
 	// check 3). Optional, for the reason EntryTypes is.
 	Sight FieldSight
+	// Release is the release gate an entry's level of the workspace's own waits for
+	// (levels.release_incomplete); its options are not read. Unwired, such a level is refused.
+	Release LadderGate
+}
+
+// levelReleased refuses a level of the workspace's own asked for before every server runs this
+// release (data.md §7): an older binary would read the entry as its shape's system level. Asked
+// before the write's transaction, as the levels' own gate is; a system level passes unasked.
+func (g EntryGate) levelReleased(ctx context.Context, level string) error {
+	if level == "" || domain.IsSystemLevelKey(level) {
+		return nil
+	}
+	return g.Release.requireRelease(ctx)
 }
 
 // narrow takes from entries the fields hidden from the reader.
@@ -130,7 +143,7 @@ func (g EntryGate) marksIn(ctx context.Context, items []domain.WorkItem) (map[sh
 	shown := []shared.ID{}
 	for _, item := range items {
 		offered := offers[item.CollectionID]
-		marks[item.ID] = offered.Hidden(item.Type, chains[item.ID])
+		marks[item.ID] = offered.Hidden(item.Type, item.EffectiveLevel(), chains[item.ID])
 		if offered.HidesALevel() && !marks[item.ID].Level {
 			shown = append(shown, item.ID)
 		}

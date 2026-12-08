@@ -5,7 +5,6 @@ package config
 
 import (
 	"context"
-	"strings"
 
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
@@ -40,31 +39,19 @@ func hubSections(hub shared.ID) []section {
 	return append([]section{
 		{
 			name: sectionModules, list: "ListModules", listInput: usecase.Input{"hub_id": id}, rows: "modules",
-			attributes: []string{switchAttribute},
-			block: func(row map[string]any) (string, domain.Block) {
-				state := "INHERIT"
-				if text(row["source"]) == sourceHub {
-					state = "OFF"
-					if on, _ := row["on"].(bool); on {
-						state = "ON"
-					}
-				}
-				return strings.ToLower(text(row["module"])), domain.Block{switchAttribute: state}
+			attributes: []string{switchAttribute, optionsAttribute},
+			block:      func(row map[string]any) (string, domain.Block) { return moduleBlock(row, sourceHub) },
+			ops: func(change domain.BlockChange, row map[string]any) ([]operation, error) {
+				return moduleOps(change, id, row)
 			},
-			ops: func(change domain.BlockChange, _ map[string]any) ([]operation, error) {
-				if change.Op != domain.OpChange {
-					return nil, refused("config.not_removable", change.Path(), nil)
-				}
-				return []operation{{UseCase: "SetModule", Path: change.Path(), Input: usecase.Input{
-					"module": strings.ToUpper(change.Key), "switch": text(change.After[switchAttribute]), "hub_id": id,
-				}}}, nil
-			},
+			hides: leavesOptionOut,
 		},
+		levelsSection(hub),
 		{
 			// One block per structure setting the hub decides itself; one left to the workspace has
 			// no block, as in the workspace's own structure section.
 			name: sectionStructure, list: "GetContainer", listInput: usecase.Input{"container_id": id},
-			key: "setting", attributes: []string{settingValueField},
+			key: "setting", attributes: []string{settingValueField, removedLevelsAttribute},
 			rowsOf: hubStructureRows,
 			block: func(row map[string]any) (string, domain.Block) {
 				if text(row["source"]) != sourceHub {
@@ -73,6 +60,11 @@ func hubSections(hub shared.ID) []section {
 				return text(row["setting"]), domain.Block{settingValueField: row[settingValueField]}
 			},
 			ops: func(change domain.BlockChange, _ map[string]any) ([]operation, error) {
+				if change.Key == structureLadder {
+					in := ladderInput(change)
+					in["container_id"] = id
+					return []operation{{UseCase: "SetContainerStructure", Path: change.Path(), Input: in}}, nil
+				}
 				if _, err := work.ParseStructureSetting(change.Key); err != nil {
 					return nil, refused("config.key_unknown", change.Path(), nil)
 				}
@@ -127,7 +119,7 @@ func hubSections(hub shared.ID) []section {
 		{
 			// The hub's own version of a workspace calendar, under the workspace's key (UC-SVC-01
 			// check 5); after the scheme, as the workspace's calendars follow its types.
-			name: sectionCalendars, module: module.ServiceDesk, list: "ListHubCalendars", listInput: usecase.Input{"hub_id": id},
+			name: sectionCalendars, list: "ListHubCalendars", listInput: usecase.Input{"hub_id": id},
 			rows: "data", key: "key", scope: usecase.Input{"hub_id": id},
 			attributes: []string{"name", "zone", "hours", "holidays"},
 			create:     "DefineHubCalendar", change: "DefineHubCalendar", remove: "DeleteHubCalendar",
@@ -176,7 +168,7 @@ func hubStructureRows(answer map[string]any) []any {
 			"setting": string(name), "source": sources[string(name)], settingValueField: values[string(name)],
 		})
 	}
-	return rows
+	return withLadder(rows, values)
 }
 
 // isHub reads the place a hub document is asked for: a hub of the workspace, or not found - a

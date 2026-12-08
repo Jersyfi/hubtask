@@ -42,11 +42,11 @@ var entryLevels = map[string]string{"task": "TASK", "workpackage": "WORK_PACKAGE
 // readerKeys are the fields as a person types them; every catalogue name is a key as well, so a
 // tree with a field no reader key names is still written back.
 var readerKeys = map[string]string{
-	"status": FieldStatus, "type": FieldType, "who": FieldAssigneeID, "with": FieldMembers,
+	"status": FieldStatus, "level": FieldLevel, "type": FieldType, "who": FieldAssigneeID, "with": FieldMembers,
 	"by": FieldCreatedBy, "in": FieldCollection, "label": FieldLabels, "created": FieldCreatedAt,
 	"updated": FieldUpdatedAt, "due": FieldDueAt, "start": FieldStartAt, "done": FieldCompletedAt,
 	"title": FieldTitle, "text": FieldText, "note": FieldNotes, "linked": FieldLinkedTo,
-	"parent": FieldParentID, "desk.sla": FieldSLADue, "desk.standing": FieldSLAStanding,
+	"parent": FieldParentID, "parent.any": FieldParent, "desk.sla": FieldSLADue, "desk.standing": FieldSLAStanding,
 	"desk.satisfaction": FieldSatisfaction, "hub": FieldHub, "under": FieldUnder, "blocks": FieldBlocks,
 	"affects": FieldAffects, "plan.sprint": FieldSprint, "plan.release": FieldRelease, "plan.slip": FieldSlip,
 	"plan.critical": FieldCritical, "time.logged": FieldTimeLogged,
@@ -884,6 +884,9 @@ func resolveKey(key string) (string, bool) {
 		name := CustomFieldPrefix + custom
 		_, valid := CustomField(name)
 		return name, valid
+	}
+	if _, ok := AncestorField(key); ok {
+		return key, true
 	}
 	if _, ok := FieldByName(key); ok {
 		return key, true

@@ -39,3 +39,15 @@ test('a narrowing change counts the entries, the values and the views it stops s
   } as unknown as StructurePreview;
   assert.equal(reachOf(preview, t), 'app.settings.reach_entries:37 · app.settings.reach_values:4 · app.settings.reach_views:2');
 });
+
+test('a level taken out of the ladder counts the entries on it, as the dialog hides them by default', () => {
+  const shapeOf = (key: string) => ({ story: 'TASK', sub_task: 'WORK_PACKAGE' })[key];
+  // The server keeps an own level's shape offered while another level of it stays: nothing narrows.
+  const story = { ...NOTHING, relevel: [{ from: 'story', to: null, entries: 42, children: 12 }] } as unknown as StructurePreview;
+  assert.equal(reachOf(story, t, shapeOf), 'app.settings.reach_entries:42');
+  // The last level of its shape: the entries are counted once, under the shape the server hides.
+  const last = {
+    ...NOTHING, narrows: true, levels: [{ type: 'WORK_PACKAGE', entries: 5 }], relevel: [{ from: 'sub_task', to: null, entries: 5, children: 0 }],
+  } as unknown as StructurePreview;
+  assert.equal(reachOf(last, t, shapeOf), 'app.settings.reach_entries:5');
+});

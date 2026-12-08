@@ -1,10 +1,14 @@
 {
   "key": "portfolio",
-  "version": 2,
+  "version": 3,
+  "requires_floor": 451,
   "document": {
     "modules": {
       "workflows": {
-        "switch": "ON"
+        "switch": "ON",
+        "options": {
+          "own_levels": "ON"
+        }
       },
       "goals": {
         "switch": "ON"
@@ -168,12 +172,25 @@
           ]
         }
       }
+    },
+    "levels": {
+      "initiatives": {
+        "shape": "TASK",
+        "name": "Initiative",
+        "plural_name": "Initiatives",
+        "icon": "rocket",
+        "position": 0,
+        "standalone": true
+      }
     }
   },
   "hub": {
     "modules": {
       "workflows": {
-        "switch": "ON"
+        "switch": "ON",
+        "options": {
+          "own_levels": "ON"
+        }
       },
       "goals": {
         "switch": "ON"
@@ -182,6 +199,74 @@
     "scheme": {
       "initiative": {
         "workflow": "initiative"
+      }
+    },
+    "structure": {
+      "ladder": {
+        "value": [
+          {
+            "key": "initiatives",
+            "shape": "TASK",
+            "name": "Initiative",
+            "plural_name": "Initiatives",
+            "done_name": null,
+            "children": [],
+            "standalone": true,
+            "nests": 0,
+            "board": true,
+            "entry_types": [
+              "initiative"
+            ]
+          }
+        ]
+      },
+      "counts": {
+        "value": {
+          "figure": "PROGRESS"
+        }
+      }
+    },
+    "views": {
+      "initiatives_progress": {
+        "name": "Initiatives with progress",
+        "layout": "LIST_EXPANDED",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "initiatives"
+          }
+        }
+      },
+      "roadmap_by_initiative": {
+        "name": "Roadmap by initiative",
+        "layout": "TIMELINE",
+        "query": {
+          "scope_container_id": "@hub",
+          "filter": {
+            "field": "level",
+            "op": "EQ",
+            "value": "initiatives"
+          }
+        }
+      }
+    },
+    "samples": {
+      "enter_austria": {
+        "title": "Enter the Austrian market",
+        "entry_type": "initiative"
+      },
+      "faster_onboarding": {
+        "title": "Halve the time to onboard a customer",
+        "entry_type": "initiative"
+      }
+    },
+    "template_pages": {
+      "how_the_portfolio_is_reviewed": {
+        "title": "How the portfolio is reviewed",
+        "icon": "🧭",
+        "body": "Each **initiative** is an investment the organisation decides on. The teams' epics are its parts, so its progress counts what the teams finish.\n\n- *Initiatives with progress* is the list the portfolio review walks through.\n- *Roadmap by initiative* shows when each initiative is due.\n- An initiative that no longer serves a goal is stopped, not left open.\n\nChange this page as your way of working changes: it is yours now, and a newer version of the template never rewrites it."
       }
     }
   }

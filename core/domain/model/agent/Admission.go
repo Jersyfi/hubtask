@@ -43,6 +43,9 @@ type Situation struct {
 	Usage         Usage
 	// HourEnds is when the oldest counted act leaves the last sixty minutes and frees a place.
 	HourEnds time.Time
+	// EveryActApproved is Agents' option *Every act approved* in use where the act is: every act
+	// but a read waits for a person, whatever the policy says.
+	EveryActApproved bool
 }
 
 // Admit judges one act of an agent: whether it runs, runs with its owner told, waits for a
@@ -66,8 +69,10 @@ func (a Agent) Admit(class Class, s Situation) (Decision, error) {
 			WithParams(map[string]string{"budget": "actions_per_hour", "renews_at": s.HourEnds.UTC().Format(time.RFC3339)})
 	}
 	rule := a.Policy.For(class)
-	if a.Kind.Builtin() && class != ClassRead && rule != RuleNever {
-		// G11: a shipped agent proposes and a person applies - whatever its policy would allow.
+	if (a.Kind.Builtin() || s.EveryActApproved) && class != ClassRead && rule != RuleNever {
+		// G11: a shipped agent proposes and a person applies - whatever its policy would allow;
+		// so does every agent where *Every act approved* is in use. A write the policy never
+		// allows stays refused: holding it would let a person apply what the policy forbids.
 		rule = RuleApproval
 	}
 	switch rule {

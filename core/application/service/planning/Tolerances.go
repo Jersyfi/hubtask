@@ -13,6 +13,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/setting"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -217,6 +218,7 @@ func agreedFinish(b domain.Baseline, plan Loaded) (domain.Day, bool) {
 func (h ReadPlanTolerance) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: ReadPlanToleranceName, Permission: service.PermissionRead,
+		Option: module.Baselines,
 		Summary: "Reads a plan's time tolerance - its days, the level it comes from and the level that locked it - " +
 			"and, when the plan keeps a baseline, how far the forecast end lies past the latest baseline's and whether " +
 			"that is beyond the tolerance: the plan is then in exception.",
@@ -320,6 +322,7 @@ func (p Planner) recordTolerance(ctx context.Context, actor appshared.ActorConte
 func (h SetPlanTolerance) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: SetPlanToleranceName, Permission: service.PermissionStructure,
+		Option: module.Baselines,
 		Summary: "Sets a hub's or a collection's time tolerance in calendar days, 0 to 365, locked for the levels " +
 			"below when asked, or - without days - leaves it to the level above. A level above that locked it " +
 			"refuses (settings.locked).",
@@ -393,7 +396,9 @@ type ReadWorkspaceTolerance struct{ Planner Planner }
 // Descriptor is the catalogue entry.
 func (h ReadWorkspaceTolerance) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: ReadWorkspaceToleranceName, Permission: service.PermissionRead, ReadOnly: true,
+		Name:              ReadWorkspaceToleranceName,
+		JudgedAtWorkspace: "the workspace's tolerance.", Permission: service.PermissionRead, ReadOnly: true,
+		Option: module.Baselines,
 		Summary: "Answers the time tolerance the workspace decides for every plan in it - the days a plan's forecast " +
 			"end may slip past its latest baseline's - with the level it comes from and the level that locked it.",
 		SideEffects: "None. Reads only.",
@@ -424,7 +429,9 @@ type SetWorkspaceTolerance struct{ Planner Planner }
 // Descriptor is the catalogue entry.
 func (h SetWorkspaceTolerance) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
-		Name: SetWorkspaceToleranceName, Permission: service.PermissionStructure,
+		Name:              SetWorkspaceToleranceName,
+		JudgedAtWorkspace: "the workspace's tolerance.", Permission: service.PermissionStructure,
+		Option: module.Baselines,
 		Summary: "Sets the time tolerance in calendar days, 0 to 365, that every hub and collection of the workspace " +
 			"inherits, locked for them when asked, or - without days - leaves it to the level above. A level above " +
 			"that locked it refuses (settings.locked).",

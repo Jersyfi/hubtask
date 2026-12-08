@@ -8,40 +8,46 @@
 </script>
 
 <svelte:head>
-  <title>Hubtask — task management, built like infrastructure</title>
+  <title>Hubtask — the work suite that is genuinely yours</title>
   <meta
     name="description"
-    content="A self-hostable task manager with five levels, an API that is the product, a native MCP server for agents, and guarantees about backup, audit and deletion that are checked in a pipeline. Open source under Apache-2.0, free for any use."
+    content="The work suite that starts as a list and a note, with boards, plans, a wiki and a service desk added where you need them. Self-hostable, an API that is the product, a native MCP server for agents, and guarantees about backup, audit and deletion that are checked in a pipeline. Open source under Apache-2.0, free for any use."
   />
 </svelte:head>
 
 <section class="hero">
   <div class="wrap">
-    <p class="kicker">Self-hosted · API first · Agent ready</p>
-    <h1>Built like infrastructure.<br />Shaped like a to‑do&nbsp;list.</h1>
-    <p class="lede">
-      Hubtask holds “buy milk” and a client’s release plan in the same five levels. It is yours to
-      run on your own machine, its API is the product rather than an export of a screen, and the
-      things it promises about your data — restorable backups, a verifiable trail, deletion that
-      announces itself — are checked in a pipeline instead of asserted in a brochure.
-    </p>
+    <div class="hero-head">
+      <p class="kicker">Open source · Apache-2.0</p>
+      <h1>The work suite that is genuinely&nbsp;yours.</h1>
+      <p class="lede">
+        It starts as a list and a note. Add what you need, where you need it — boards, plans, a wiki,
+        a service desk — in one product, for one person, a household, a team, or a provider running
+        it for thousands.
+      </p>
 
-    <Levels />
+      <Levels />
 
-    <p class="cta-row">
-      <a class="cta" href="/self-hosting/">Run it yourself</a>
-      <a class="cta-quiet" href="/product/">See what it does</a>
-    </p>
-    <p class="hero-fineprint">
-      Open source under the Apache License 2.0 — free for any use, private, non-profit and
-      commercial alike, with every feature and no licence key.
-      <a href="/licence/">What that means</a>
-    </p>
+      <p class="site-ladders-line">
+        Hubs and collections hold your things. Inside them, work breaks down into as many levels as it
+        needs.
+      </p>
+
+      <p class="cta-row">
+        <a class="cta" href="/self-hosting/">Run it yourself</a>
+        <a class="cta-quiet" href="/product/">See what it does</a>
+      </p>
+      <p class="hero-fineprint">
+        Open source under the Apache License 2.0 — free for any use, private, non-profit and
+        commercial alike, with every feature and no licence key.
+        <a href="/licence/">What that means</a>
+      </p>
+    </div>
 
     <dl class="site-figures">
       <div class="site-figure">
-        <dt>5</dt>
-        <dd>levels, from an area of life down to a single tick</dd>
+        <dt>11</dt>
+        <dd>products to add where a hub needs them, each with options to leave out</dd>
       </div>
       <div class="site-figure">
         <dt>200+</dt>
@@ -74,10 +80,12 @@
   <div class="wrap">
     <div class="section-head">
       <p class="kicker">The model</p>
-      <h2>Five levels, one shape</h2>
+      <h2>As many levels as the work needs</h2>
       <p class="lede">
-        Most task tools give you two levels and ask you to fake the rest with tags. Hubtask gives
-        you five, and lets each one carry only what makes sense at that depth.
+        Most tools give you two levels and ask you to fake the rest with tags, or give everybody the
+        same fixed few. In Hubtask two places hold your things, and each place chooses the ladder of
+        levels its work breaks down into — one for a shopping list, three out of the box, or your
+        own.
       </p>
     </div>
 
@@ -86,8 +94,9 @@
         <h3>Hub</h3>
         <div>
           <p>
-            An area of life or a client. Work, the household, a customer you invoice — the boundary
-            you would draw if somebody asked what you are responsible for.
+            A place: an area of life or a client. Work, the household, a customer you invoice — the
+            boundary you would draw if somebody asked what you are responsible for. Who may see what
+            is decided here.
           </p>
         </div>
       </div>
@@ -95,36 +104,39 @@
         <h3>Collection</h3>
         <div>
           <p>
-            A project or a list inside a hub, with its own buckets, labels and saved views. This is
-            the level a board is drawn at.
+            A place inside a hub: a project or a list, with its own labels, columns and views. A list
+            and a note are where every hub starts; a board, a timeline or a calendar is a view you
+            add.
           </p>
         </div>
       </div>
       <div class="site-row">
-        <h3>Task</h3>
+        <h3>A level</h3>
         <div>
           <p>
-            The unit of work, and the level that carries everything: due date and reminder,
-            assignee and members, labels, comments, attachments, a cover, custom fields, and a
-            recurrence rule that applies to the whole subtree.
+            A named step of a breakdown — Task out of the box, or Initiative, Epic, Story, Phase in
+            your own words. Your workspace keeps its levels as it keeps its types, with a name in
+            each language.
           </p>
         </div>
       </div>
       <div class="site-row">
-        <h3>Work package</h3>
+        <h3>A ladder</h3>
         <div>
           <p>
-            A step of a task. Notes, labels, comments and attachments, its own due date and its own
-            assignee — a task’s spine, not a second task pretending.
+            The levels a hub or a collection works with, one to eight, in order: which level sits
+            under which, which may stand alone, how deep one nests. An epic in a team’s list may be
+            a part of an initiative in another hub.
           </p>
         </div>
       </div>
       <div class="site-row">
-        <h3>Activity</h3>
+        <h3>A shape</h3>
         <div>
           <p>
-            The smallest tick. One assignee, a due date, a reminder, a compact history — and
-            deliberately nothing else, so a checklist stays a checklist.
+            What a level may carry. <em>Work</em> carries everything — a column, a cover, a series;
+            <em>Part</em> the same without those; <em>Step</em> is the smallest tick: done or not,
+            a date, a reminder and one person, so a checklist stays a checklist.
           </p>
         </div>
       </div>
@@ -132,10 +144,10 @@
 
     <div class="callout">
       <p>
-        <strong>Why this is not just a deeper tree.</strong> Which fields a level carries is a
-        capability profile rather than five hard-coded entities. Setting a field a level does not
-        carry is refused with a named error, never ignored in silence — and a sixth level would be
-        a profile entry, not a database migration.
+        <strong>Why this is not just a deeper tree.</strong> Which fields a level carries is its
+        shape’s capability profile, narrowed by your workspace, rather than an entity per level.
+        Setting a field a level does not carry is refused with a named error, never ignored in
+        silence — and a level of your own is a row of configuration, not a database migration.
       </p>
       <Proof href="{docs}/architecture/domain-model.md" label="domain-model.md §2 · the capability matrix" />
     </div>

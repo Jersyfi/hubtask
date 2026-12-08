@@ -69,7 +69,7 @@ test('a version brought back stands in the live document, and the next save keep
   await body.getByText('Welcome to the team.').waitFor({ timeout: 5_000 });
   await page.getByRole('button', { name: 'More for this page' }).click();
   await page.getByRole('menuitem', { name: 'History' }).click();
-  await page.getByRole('button', { name: /Sent to legal/ }).click();
+  await page.getByRole('radio', { name: /Sent to legal/ }).click();
   await page.getByRole('button', { name: 'Bring this version back' }).click();
   await page.getByRole('button', { name: 'Back to the page' }).click();
   await body.getByText(OLDER).waitFor({ timeout: 5_000 });
@@ -103,6 +103,12 @@ test('the history lists the versions with person, time and name, and compares on
   assert.match(await versions.nth(2).innerText(), /Nov 4, 2026.*\n(Jérôme Winkel|Somebody in this workspace)/, 'time and person');
   assert.match(await versions.nth(2).innerText(), /Sent to legal/, 'a named version carries its name');
   assert.match(await history.innerText(), /Bringing one back adds a new version; nothing is lost\./);
+  // The page as it stands is a filled dot, which forced colours would wipe as a background: it
+  // keeps the text's colour there, apart from the list's.
+  await page.emulateMedia({ forcedColors: 'active' });
+  const [dot, list] = await Promise.all([history.locator('.now .mark'), history.locator('.versions')].map((each) => each.evaluate((node) => getComputedStyle(node).backgroundColor)));
+  assert.notEqual(dot, list, `the now dot vanishes in forced colours: ${dot}`);
+  await page.emulateMedia({ forcedColors: 'none' });
 
   // The version before the newest is compared at once, side by side, each drawn as the page draws
   // its text: the block that went out struck, the one that came in marked.
@@ -110,7 +116,7 @@ test('the history lists the versions with person, time and name, and compares on
   await sides.locator('[data-page-version] .page-body > p[data-change="removed"]', { hasText: OLDER }).waitFor({ timeout: 5_000 });
   await sides.locator('[data-page-version] .page-body > p[data-change="added"]', { hasText: 'Welcome to the team.' }).waitFor();
   assert.equal(await sides.getByRole('textbox').count(), 0, 'a version is read, not written');
-  assert.equal(await history.getByRole('button', { name: /Sent to legal/ }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await history.getByRole('radiogroup', { name: /^Versions/ }).getByRole('radio', { name: /Sent to legal/ }).isChecked(), true, 'the versions are not a named radio group');
   assert.match(await history.innerText(), /1 place/);
   await history.getByRole('radio', { name: 'Changes only' }).click();
   const changes = history.locator('[data-history-changes]');

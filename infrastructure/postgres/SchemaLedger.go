@@ -56,16 +56,26 @@ func (l SchemaLedger) Applied(ctx context.Context) (applied []int64, older bool,
 
 // Floor answers the schema's compatibility floor (migration 0344): the oldest binary, by its newest
 // embedded migration, that still works on it. A database from before 0344 has no floor, which is 0.
+//
+// The floor belongs to no tenant, so a tenant's running transaction reads it where it is: the
+// release gate is asked inside one (the configuration export reads the levels in its own), and an
+// installation scope there would be a tenant switch, which the wrapper refuses.
 func (l SchemaLedger) Floor(ctx context.Context) (int64, error) {
 	var floor int64
-	err := l.UnitOfWork.WithinReadOnly(ctx, persistence.InstallationScope(), func(ctx context.Context) error {
+	read := func(ctx context.Context) error {
 		queries, err := queriesFrom(ctx)
 		if err != nil {
 			return err
 		}
 		floor, err = queries.SchemaCompatibilityFloor(ctx)
 		return err
-	})
+	}
+	var err error
+	if _, running := txFromContext(ctx); running {
+		err = read(ctx)
+	} else {
+		err = l.UnitOfWork.WithinReadOnly(ctx, persistence.InstallationScope(), read)
+	}
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == undefinedFunction {
 		return 0, nil
@@ -77,3 +87,14 @@ func (l SchemaLedger) Floor(ctx context.Context) (int64, error) {
 	}
 	return floor, nil
 }
+
+// Reached answers whether the compatibility floor is at or above migration (the release gate).
+func (l SchemaLedger) Reached(ctx context.Context, migration int64) (bool, error) {
+	floor, err := l.Floor(ctx)
+	if err != nil {
+		return false, err
+	}
+	return floor >= migration, nil
+}
+
+var _ persistence.CompatibilityFloor = SchemaLedger{}

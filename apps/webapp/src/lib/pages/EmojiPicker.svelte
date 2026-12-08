@@ -4,6 +4,7 @@
   // The page's emoji picker (fourth answers, 2): emojibase's set in the reader's language, one
   // group at a time or searched by its words, loaded the first time it opens.
 
+  import { FilterChips } from '@hubtask/design-system/components';
   import { onMount } from 'svelte';
   import { t, messages } from '../i18n/i18n.svelte.ts';
   import { EMOJI_GROUPS, loadEmojis, searchEmojis, type PickerEmoji } from './emojis.ts';
@@ -36,11 +37,13 @@
     <p class="quiet" aria-live="polite">{t('app.pages.emoji_loading')}</p>
   {:else}
     {#if query.trim() === ''}
-      <div class="groups" role="group" aria-label={t('app.pages.tool_emoji')}>
-        {#each EMOJI_GROUPS as each (each.order)}
-          <button type="button" class="group" aria-pressed={group === each.order} onclick={() => (group = each.order)}>{t(`app.pages.emoji_group_${each.key}`)}</button>
-        {/each}
-      </div>
+      <FilterChips
+        label={t('app.pages.emoji_groups')}
+        size="sm"
+        chips={EMOJI_GROUPS.map((each) => ({ id: String(each.order), label: t(`app.pages.emoji_group_${each.key}`) }))}
+        selected={[String(group)]}
+        onchange={([id]) => (group = Number(id))}
+      />
     {/if}
     <ul class="grid" aria-label={t('app.pages.tool_emoji')}>
       {#each shown as each (each.unicode)}
@@ -70,18 +73,6 @@
     color: var(--text-primary);
     font: inherit;
   }
-  .groups { display: flex; flex-wrap: wrap; gap: var(--sp-050); }
-  .group {
-    padding: var(--sp-025) var(--sp-100);
-    border: var(--bw-hairline) solid var(--border-default);
-    border-radius: var(--r-sm);
-    background: var(--bg-surface);
-    color: var(--text-secondary);
-    font: inherit;
-    font-size: var(--fs-075);
-    cursor: pointer;
-  }
-  .group[aria-pressed='true'] { color: var(--text-primary); background: var(--bg-surface-hover); border-color: var(--border-strong); }
   .grid {
     margin: 0;
     padding: 0;

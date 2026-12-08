@@ -210,6 +210,10 @@ func up(ctx context.Context, pool, guarded *sql.DB, files fs.FS, pause time.Dura
 	if err := refuseSkippedMajor(before, db.UpgradeFrom); err != nil {
 		return err
 	}
+	fresh, err := markNewInstallation(ctx, pool, before)
+	if err != nil {
+		return err
+	}
 	if err := dropLeftoverBackfillPolicies(ctx, pool); err != nil {
 		return err
 	}
@@ -258,6 +262,14 @@ func up(ctx context.Context, pool, guarded *sql.DB, files fs.FS, pause time.Dura
 	after, err := goose.GetDBVersionContext(ctx, pool)
 	if err != nil {
 		return fmt.Errorf("reading the ledger: %w", err)
+	}
+	if fresh {
+		if err := raiseFloorOfANewInstallation(ctx, pool, after); err != nil {
+			return err
+		}
+		if _, err := pool.ExecContext(ctx, `DROP TABLE IF EXISTS public.`+newInstallationMarker); err != nil {
+			return fmt.Errorf("dropping the mark of a new installation: %w", err)
+		}
 	}
 
 	// The unchanged case is not a warning: during a rolling update the hook runs again against a
@@ -522,4 +534,57 @@ func dataSource() (string, error) {
 		return string(content), nil
 	}
 	return "", errors.New("HUBTASK_DB_DSN is not set")
+}
+
+// raiseFloorOfANewInstallation sets the compatibility floor of a new installation
+// (markNewInstallation) to the newest migration applied: no older binary can exist there, so the writes
+// the release gate holds for a rolling update are open from the first start (specification
+// "levels", data §7). It never lowers the floor, and an existing installation keeps the floor its
+// migrations set. The statement is 0344's, so the function keeps its grants.
+func raiseFloorOfANewInstallation(ctx context.Context, pool *sql.DB, newest int64) error {
+	var floor int64
+	err := pool.QueryRowContext(ctx, `SELECT schema_compatibility_floor()`).Scan(&floor)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "42883" {
+		// A set of migrations without 0344 has no floor to raise.
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("reading the compatibility floor: %w", err)
+	}
+	if newest <= floor {
+		return nil
+	}
+	// A function body takes no parameter. The number is the ledger's int64, formatted here; no
+	// input reaches the text (rule 9).
+	const head = `CREATE OR REPLACE FUNCTION schema_compatibility_floor() RETURNS bigint
+		LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$ SELECT `
+	statement := head + strconv.FormatInt(newest, 10) + `::bigint $$` //nolint:gosec // G202: an int64 from the ledger, see above
+	if _, err := pool.ExecContext(ctx, statement); err != nil {
+		return fmt.Errorf("raising the compatibility floor of a new installation: %w", err)
+	}
+	slog.Info("compatibility floor of a new installation", slog.Int64("floor", newest))
+	return nil
+}
+
+// newInstallationMarker is the table a new installation's first run creates before its first
+// migration and drops once the floor is raised, so a repeated run after a failed first one still
+// knows the installation as new. A tenant row cannot tell it: row level security hides the rows
+// from a migrator without BYPASSRLS.
+const newInstallationMarker = "hubtask_new_installation"
+
+// markNewInstallation answers whether this run migrates a new installation: one with no migration
+// before it, marked then, or one a failed first run marked.
+func markNewInstallation(ctx context.Context, pool *sql.DB, before int64) (bool, error) {
+	if before == 0 {
+		if _, err := pool.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS public.`+newInstallationMarker+` ()`); err != nil {
+			return false, fmt.Errorf("marking a new installation: %w", err)
+		}
+		return true, nil
+	}
+	var marked bool
+	if err := pool.QueryRowContext(ctx, `SELECT to_regclass('public.`+newInstallationMarker+`') IS NOT NULL`).Scan(&marked); err != nil {
+		return false, fmt.Errorf("reading the mark of a new installation: %w", err)
+	}
+	return marked, nil
 }

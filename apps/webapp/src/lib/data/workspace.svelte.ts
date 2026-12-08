@@ -29,6 +29,7 @@ import type {
 } from '@hubtask/sync-engine';
 
 import { TOUCHED } from './config.svelte.ts';
+import type { SignInPolicy } from './signinpolicy.svelte.ts';
 import { engine } from './engine.ts';
 import { stepUp } from './stepup.svelte.ts';
 
@@ -77,6 +78,8 @@ export interface Workspace {
    * them, mean anything at all (UC-ID-16 checks 7, 8).
    */
   readonly several_people?: boolean;
+  /** The rules in force; `private_hubs` is whether people here may keep a hub, and notes, to themselves. */
+  readonly sign_in_policy?: Pick<SignInPolicy, 'private_hubs'>;
   /** The day this workspace's weeks start on for a member who chose none; absent where it decided none. */
   readonly default_week_start?: string | null;
   /** What the installation set as the default language, zone and week start - only what it decided. */
@@ -124,6 +127,18 @@ class WorkspaceStore {
   get weekStartAbove(): string | null {
     const held = this.workspace;
     return held?.default_week_start || held?.installation_defaults?.week_start || null;
+  }
+
+  /**
+   * Whether a person keeps notes of their own here (UC-DOC-19 check 2): where private hubs are
+   * allowed. A workspace of one offers nobody *Private* (UC-ID-16 check 8), yet its one person
+   * keeps their notes; its rule then answers, on by default where no level above states one.
+   */
+  get ownNotesOffered(): boolean {
+    const held = this.workspace;
+    if (!held) return false;
+    if (held.private_hubs_offered === true) return true;
+    return held.several_people === false && (held.sign_in_policy?.private_hubs?.value ?? true);
   }
 
   /** Starts the read. **From `untrack`**, for the reason every other store records. */

@@ -1,11 +1,13 @@
 # Hubtask
 
-**A task manager that is genuinely yours** — for one person, a household, a team, and a provider
-who runs it for thousands of others — built with the seriousness of infrastructure: nothing is lost,
-nothing leaks between workspaces, every guarantee can be checked.
+**The work suite that is genuinely yours.** It starts as a list and a note. Add what you need,
+where you need it — boards, plans, a wiki, a service desk — in one product, for one person, a
+household, a team, or a provider running it for thousands. Built with the seriousness of
+infrastructure: nothing is lost, nothing leaks between workspaces, every guarantee can be checked.
 
-* **One model for a life and a client roster.** "Buy milk" and a release plan live in the same five
-  levels — **Hub → Collection → Task → Work Package → Activity** — without becoming two products.
+* **One model for a life and a client roster.** Hubs and collections hold your things. Inside them,
+  work breaks down into as many levels as it needs — one for a shopping list, three out of the box,
+  your own names for an initiative, an epic and a story.
 * **Yours to run.** One image and PostgreSQL, `docker compose up`, the full feature set, no licence
   key that switches anything off, nothing that phones home. The same image runs a multi-tenant
   platform on Kubernetes.
@@ -62,8 +64,9 @@ One Go module, one container image, several process roles (`api`, `worker`, `sch
 `automation`). The core (`core/`) is technology-free and knows only ports; REST, MCP, calendar,
 mail, and webhooks are adapters. PostgreSQL is the only mandatory dependency and handles storage,
 the job queue, the event outbox, full-text search, and tenant isolation (row level security).
-Instead of four specialised level entities there is one generalised `WorkItem` aggregate root with
-capability profiles — new levels and fields are configuration, not a migration.
+Instead of a specialised entity per level there is one generalised `WorkItem` aggregate root over
+three shapes with capability profiles — a workspace's own levels and fields are configuration, not a
+migration.
 
 The same repository also holds both first-party clients and the design system
 ([ADR-0027](./docs/adr/ADR-0027-monorepo-structure.md)): the web UI under `apps/webapp` is an

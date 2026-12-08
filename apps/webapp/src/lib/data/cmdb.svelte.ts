@@ -14,7 +14,7 @@
 import type {
   CiConnector, CiConnectorDefine, CiConnectorRun, CiBacklinkList, CiClass, CiClassDefine, CiRelationType, CiRelationTypeDefine, CiSource, CiSourceDefine, CiCompliance, CiDuplicateResolved, CiFileImport, CiImpact, CiRelation, CiRun, ConfigurationItem, ConfigurationItemCreate,
   ConfigurationItemList, ConfigurationItemUpdate, CiAsset, CiAssetRegister, CiAttestation, CiCampaign, CiCampaignReminded, CiCampaignStart, CiGroup, CiGroupDefine,
-  EntryCis, SoftwareAlias, SoftwareAliasDefine,
+  EntryCis, SoftwareAlias, SoftwareAliasDefine, TransportDocument,
 } from '@hubtask/sync-engine';
 
 import {
@@ -67,6 +67,19 @@ class Cmdb {
       idempotencyKey: INTENT,
       invalidates: reconciled(hubId),
     });
+  }
+
+  /** A new object of its type in its hub, without its identifying values or relations (a base function of every object). */
+  copy(ci: Pick<ConfigurationItem, 'id' | 'hub_id'>): Promise<ConfigurationItem> {
+    return engine.mutate<ConfigurationItem>('POST', `${ciPath(ci.id)}:copy`, {}, {
+      idempotencyKey: INTENT,
+      invalidates: reconciled(ci.hub_id),
+    });
+  }
+
+  /** The hub's objects as a file; exporting is the base's, whatever is switched on. */
+  exportFile(hubId: string, format: 'CSV' | 'JSON'): Promise<TransportDocument> {
+    return engine.document(`/hubs/${hubId}/cis:export`, { format }, { timeoutMs: 120_000 });
   }
 
   update(ci: ConfigurationItem, body: ConfigurationItemUpdate): Promise<ConfigurationItem> {

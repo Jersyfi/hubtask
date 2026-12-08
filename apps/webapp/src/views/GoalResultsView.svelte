@@ -180,7 +180,7 @@
                   options={savedQueries.map((each) => ({ value: each.id, label: isSummary(each) ? each.name : t('app.goals.kr_view_counts', { name: each.name }) }))} /></div>
               {:else if result.kind === 'MILESTONE'}
                 {#if result.entry}<p class="quiet">{t('app.goals.kr_waits_for', { title: result.entry.title })}</p>{/if}
-                <EntryPicker onchoose={(item) => { if (item) result.entry = { id: item.id, title: item.title }; }} />
+                <EntryPicker isAction onchoose={(item) => { if (item) result.entry = { id: item.id, title: item.title }; }} />
               {:else if result.kind === 'BINARY'}
                 <div class="sm"><Select label={t('app.goals.kr_current')} bind:value={result.current}
                   options={[{ value: '0', label: t('app.goals.kr_not_reached') }, { value: '1', label: t('app.goals.kr_reached') }]} /></div>

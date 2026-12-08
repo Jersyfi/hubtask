@@ -29,6 +29,7 @@ Before the release on Monday, the product lead writes the release note from its 
 5. A person follows a hub's posts or stops (an agent or a service account is refused, `posts.person_follows`); when a post asks for it, those of its audience who follow the hub's posts are told once it is published - nobody beyond the audience, and not the writer who published it.
 6. Every door does the same (REST, MCP, `hubctl`): a requester who only raises requests and a person without READ on the hub are refused; a service account sees a post for the hub's readers but is in no audience; an agent sees no more than the person it acts for.
 7. In the hub column a section *Posts* stands at its foot, newest first, the unread ones with a dot, three and then *N more*, the way to all posts where *Contents* has its own - *All posts* in ⋯ beside the count, *All* at the head on a phone - and *Write the first post* where there is none and the person may write; the hub's posts list narrows to unread, mine and - for writers - scheduled ones.
+8. A hub that uses Posts and not the Wiki writes, schedules, publishes and lists its posts as above; Posts need the base's notes, not the Wiki.
 
 ## Where it ends
 

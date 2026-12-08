@@ -37,3 +37,36 @@ export const zones: Story = {
     'Concept round 2, §3: a card has fixed zones in a fixed order, and an empty zone takes no room - so a card with a title alone is as calm as a full one, and a full one stays ordered. The labels above the title, at most two and "+n"; the title, three lines at most; one footer line with the date and the counts at its start and the people at its end.',
   args: { mode: 'zones' },
 };
+
+export const withParent: Story = {
+  name: 'With parent',
+  about:
+    'Scene #s5: the entry’s level as a tile before its title, and its parent as a `ParentChip` on the footer’s first line, alone; an entry without one says *No parent* in the dashed chip.',
+  args: { mode: 'withParent' },
+};
+
+export const withChildren: Story = {
+  name: 'With children',
+  about:
+    'The children done of all as the server counted them for this reader, a short bar and “2 of 3”, in the success accent once every child is done. The track is set into the card, the sunken surface, so a card at “0 of 2” still shows its bar in dark. An entry without children draws neither - no “0 of 0” on a card (`cardProgressOf`).',
+  args: { mode: 'withChildren' },
+};
+
+export const both: Story = {
+  name: 'Both',
+  about: 'Scenes #s5 and #s6e as drawn: the parent on a line of its own, under it the bar and the count, the people at that line’s end. The parent’s title loses its end first.',
+  args: { mode: 'both' },
+};
+
+export const neither: Story = {
+  name: 'Neither',
+  about: 'Neither a parent nor children: the tile and the title, and the people where there are any - the footer line goes where nothing is in it.',
+  args: { mode: 'neither' },
+};
+
+export const withMark: Story = {
+  name: 'With its mark',
+  about:
+    'Scene #s10c: on a board grouped by a field, a plain list’s card starts with the entry’s round mark (`state`), the same `StateMark` as its row, a checkbox to a screen reader; the title follows on its line. A card with its level’s tile draws no mark (#s5, #s6e).',
+  args: { mode: 'withMark' },
+};

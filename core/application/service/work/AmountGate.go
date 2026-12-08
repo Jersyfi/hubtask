@@ -20,7 +20,7 @@ import (
 // A resolver not wired answers no structure, and no structure offers no amount - the gate fails
 // closed rather than letting a value through it cannot judge.
 func ensureAmountOffered(
-	ctx context.Context, structures StructureResolver, collection domain.Container, itemType domain.ItemType,
+	ctx context.Context, structures StructureResolver, collection domain.Container, itemType domain.ItemType, level string,
 ) error {
 	carried := []domain.Capability{}
 	if structures.Wired() {
@@ -28,7 +28,8 @@ func ensureAmountOffered(
 		if err != nil {
 			return err
 		}
-		carried = effective.Values.Fields[itemType].Capabilities
+		fields, _ := effective.Values.FieldsOf(domain.Level{Type: itemType, Key: level})
+		carried = fields.Capabilities
 	}
 	return domain.CapabilityProfile{Type: itemType, Capabilities: carried}.
 		Require(domain.CapabilityAmount, "/amount")

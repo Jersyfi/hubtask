@@ -8,20 +8,20 @@ import { Board, Doc, Facilitation, type Element } from '@hubtask/whiteboard';
 
 import { beforeLive, copiedCount, coveredFor, coveredForOthers, leftOut, savedCovers, shownWords } from './cover.ts';
 
-test('UC-CNV-05 check 6: another person\'s covered object is covered, the own one not, and every one before the account is known', () => {
+test('UC-CNV-05 check 7: another person\'s covered object is covered, the own one not, and every one before the account is known', () => {
   const board = { isCovered: (id: string) => id !== 'plain', makerOf: (id: string) => ({ mine: 'me', theirs: 'ada', plain: 'ada' })[id], mayCover: true };
   const elements = [{ id: 'mine' }, { id: 'theirs' }, { id: 'plain' }, { id: 'nobody' }];
   assert.deepEqual([...coveredFor(elements, board, 'me')], ['theirs', 'nobody']);
   assert.deepEqual([...coveredFor(elements, board, undefined)], ['mine', 'theirs', 'nobody']);
 });
 
-test('UC-CNV-05 check 6: before the live document, the saved scene covers what it names covered, for all but its maker', () => {
+test('UC-CNV-05 check 7: before the live document, the saved scene covers what it names covered, for all but its maker', () => {
   const saved = [{ id: 'mine', covered_by: 'me' }, { id: 'theirs', covered_by: 'ada' }, { id: 'plain' }];
   assert.deepEqual([...coveredFor(saved, savedCovers(saved), 'me')], ['theirs']);
   assert.deepEqual([...coveredFor(saved, savedCovers(saved), undefined)], ['mine', 'theirs']);
 });
 
-test('UC-CNV-05 check 6: before the live document, a copy put covered is covered by its original\'s maker, though this document knows no private mode', () => {
+test('UC-CNV-05 check 7: before the live document, a copy put covered is covered by its original\'s maker, though this document knows no private mode', () => {
   const saved = savedCovers([{ id: 'theirs', covered_by: 'ada' }]);
   const doc = { carriesCover: (id: string) => id === 'copy', makerOf: (id: string) => (id === 'copy' ? 'ada' : undefined) };
   const covers = beforeLive(saved, doc);
@@ -35,7 +35,7 @@ test('a board without a cover answers one and the same empty set, so nothing tha
   assert.equal(coveredFor(plain, savedCovers(plain), 'me').size, 0);
 });
 
-test('UC-CNV-05 check 6: what leaves the board leaves another person\'s covered objects out, the connectors to them too, and no cover', () => {
+test('UC-CNV-05 check 7: what leaves the board leaves another person\'s covered objects out, the connectors to them too, and no cover', () => {
   const elements: Pick<Element, 'id' | 'kind' | 'text' | 'from' | 'to' | 'covered_by'>[] = [
     { id: 'a', kind: 'STICKY', text: 'mine', covered_by: 'me' },
     { id: 'b', kind: 'STICKY', text: 'theirs', covered_by: 'ada' },
@@ -45,7 +45,7 @@ test('UC-CNV-05 check 6: what leaves the board leaves another person\'s covered 
   assert.deepEqual(leftOut(elements, new Set(['b'])), [{ id: 'a', kind: 'STICKY', text: 'mine' }, { id: 'm', kind: 'CONNECTOR', from: 'a' }]);
 });
 
-test('UC-CNV-05 check 6: a line outside the board names a covered note\'s words to its maker alone, and to nobody before the account is known', () => {
+test('UC-CNV-05 check 7: a line outside the board names a covered note\'s words to its maker alone, and to nobody before the account is known', () => {
   const theirs = { id: 'n', text: 'Secret plan', covered_by: 'ada' };
   assert.equal(shownWords(theirs, 'me'), undefined, 'another person\'s covered words were named');
   assert.equal(shownWords(theirs, undefined), undefined, 'covered words were named before the account was known');
@@ -55,7 +55,7 @@ test('UC-CNV-05 check 6: a line outside the board names a covered note\'s words 
   assert.equal(shownWords(undefined, 'me'), undefined);
 });
 
-test('UC-CNV-05 check 6: a copy counts what it carries, never another person\'s covered note it left out', () => {
+test('UC-CNV-05 check 7: a copy counts what it carries, never another person\'s covered note it left out', () => {
   const note = (id: string) => ({ id, kind: 'STICKY' as const });
   assert.equal(copiedCount([note('a'), note('b')], new Set()), 2);
   assert.equal(copiedCount([note('a'), note('theirs')], new Set(['theirs'])), 1);

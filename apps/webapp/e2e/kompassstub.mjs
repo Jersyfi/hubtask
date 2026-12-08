@@ -8,7 +8,7 @@
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 
-import { MANIFEST, PERMISSIONS, PRESETS, ROLES, fallback, presetStructure } from './fixture.mjs';
+import { MANIFEST, PERMISSIONS, PRESETS, ROLES, fallback, modulesAt, presetStructure } from './fixture.mjs';
 import { serve } from './serve.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -207,7 +207,7 @@ export function stubFor({ modulesOn, hubModules = {}, stars = [], prefs = {}, ad
     const modules = /\/api\/v1\/containers\/([^/]+)\/modules$/.exec(path);
     if (modules) {
       const at = COLLECTIONS.find((each) => each.id === modules[1])?.parent_id ?? modules[1];
-      return route.fulfill({ json: { modules_on: hubModules[at] ?? modulesOn } });
+      return route.fulfill({ json: modulesAt(hubModules[at] ?? modulesOn) });
     }
     // The contract's array; the general stub's empty page would break the new-collection dialog.
     if (path.endsWith('/api/v1/presets')) return route.fulfill({ json: PRESETS });

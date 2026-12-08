@@ -11,7 +11,7 @@
   <title>What Hubtask does — the product</title>
   <meta
     name="description"
-    content="Five levels with capability profiles, four layouts, a composable query language, recurrence across time zones, templates, calendar feeds and CalDAV, imports, sign-in on your own rules, automation rules, an inbox for anything unsorted, backups, an installation level for operators, and offline work that does not lose concurrent edits."
+    content="A list and a note in every hub, products with options added where they are needed, levels of your own over three shapes, four layouts, a composable query language, recurrence across time zones, templates, calendar feeds and CalDAV, imports, sign-in on your own rules, automation rules, an inbox for anything unsorted, backups, an installation level for operators, and offline work that does not lose concurrent edits."
   />
 </svelte:head>
 
@@ -20,8 +20,9 @@
     <p class="kicker">The product</p>
     <h1>Everything it does, and where each thing lives</h1>
     <p class="lede">
-      Hubtask is one model with a lot of surface. This page walks the surface — what you can put on
-      a task, how you look at a list, who gets in and how, what happens while you are asleep, what
+      Hubtask is one model with a lot of surface. Every hub starts as a list and a note; products
+      with options add the rest where a hub needs them. This page walks the surface — what you can
+      put on an entry, how you look at a list, who gets in and how, what happens while you are asleep, what
       it does when the network is gone, and how an installation is run. What is decided and still
       being built is marked <span class="site-chip site-chip-amber">Planned</span>.
     </p>
@@ -32,11 +33,12 @@
 <section class="site-section">
   <div class="wrap">
     <div class="section-head">
-      <p class="kicker">The hierarchy</p>
+      <p class="kicker">Levels and shapes</p>
       <h2>What each level carries</h2>
       <p>
-        The five levels are not five entities. They are one item with a <strong>capability
-        profile</strong>, and the profile decides what the level accepts. A field the level does not
+        Levels are not entities. Each level — the three out of the box or one of your own — stands
+        on one of three <strong>shapes</strong>, and the shape’s <strong>capability
+        profile</strong> decides what the level accepts. A field the level does not
         carry is refused with a named error rather than silently dropped — so a client, a script and
         an agent all find out the same thing at the same moment.
       </p>
@@ -48,9 +50,9 @@
         <thead>
           <tr>
             <th scope="col">Capability</th>
-            <th scope="col">Task</th>
-            <th scope="col">Work package</th>
-            <th scope="col">Activity</th>
+            <th scope="col">Work <span class="shape-levels">Task, Epic, Story</span></th>
+            <th scope="col">Part <span class="shape-levels">Work package</span></th>
+            <th scope="col">Step <span class="shape-levels">Activity</span></th>
           </tr>
         </thead>
         <tbody>
@@ -77,8 +79,8 @@
       <p>
         <strong>A workspace may narrow a profile, never widen it past the system boundary.</strong>
         If your team decides activities carry no due date, that is a setting. If somebody wants a
-        sixth level, that is a profile entry and a permitted-child-type change — no schema
-        migration, no API break.
+        level of their own — an initiative above the epics — that is a level and a ladder in the
+        settings: no schema migration, no API break.
       </p>
     </div>
   </div>

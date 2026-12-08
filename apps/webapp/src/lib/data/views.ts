@@ -110,12 +110,15 @@ export function itemExportOf(
   collectionId: string,
   format: ExportFormat,
   timeZone: string | undefined,
+  everyDepth = false,
 ): ItemExport {
   return {
     format,
     ...(timeZone ? { time_zone: timeZone } : {}),
     query: {
-      scope: { container_id: collectionId, include_descendants: false },
+      // A list that shows everything as a tree is exported at every depth, each row named by its
+      // level (UC-WRK-47 check 7); any other list as the level it reads.
+      scope: { container_id: collectionId, include_descendants: everyDepth },
       ...(query?.filter ? { filter: query.filter } : {}),
       ...(query?.sort ? { sort: query.sort } : {}),
       // The defaults the contract declares are the server's to fill; the generated type calls

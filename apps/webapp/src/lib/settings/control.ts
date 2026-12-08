@@ -50,6 +50,8 @@ const OWN_CHOICES: Readonly<Record<string, (option: string) => Words>> = {
 
 /** The words of one choice of a setting: the installation's code for it unless its screen has its own. */
 export function choiceWords(key: string, option: string): Words {
+  // A product's option (`module.workflows.approvals`) says its three values as every option does.
+  if (/^module\.[a-z_]+\.[a-z_]+$/.test(key)) return { code: `app.products.option.${option}` };
   return OWN_CHOICES[key]?.(option) ?? { code: `app.instance.choice.${key}.${option}` };
 }
 

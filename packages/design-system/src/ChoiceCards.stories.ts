@@ -76,3 +76,10 @@ export const pictures: Story = {
     'With `picture`, a tile of the grid draws what it puts at its top. The drawing is decoration: the tile\'s name and its summary carry it for a reader. Choosing a tile lands nothing; the dialog\'s own act does.',
   args: { mode: 'pictures' },
 };
+
+export const ladders: Story = {
+  name: 'Tiles that bring a ladder and views',
+  about:
+    'A method template’s tile (scene #s13): its ladder as a `LadderLine` under the words, the views it ships as outlined pills, and a version that waits for the next update said in an info message at the foot instead. Each is read with the option.',
+  args: { mode: 'ladders' },
+};

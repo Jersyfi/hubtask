@@ -32,9 +32,16 @@ export const home: Story = {
   args: { mode: 'home' },
 };
 
+export const menu: Story = {
+  name: 'The ＋ with a menu',
+  about:
+    'Scene #s10c 1: the ＋ is a dashed square; with a caller’s menu it opens a popover at itself, solid in the accent while open. Choosing closes it and puts focus back on the ＋; Escape does the same.',
+  args: { mode: 'menu' },
+};
+
 export const compact: Story = {
   name: 'Compact: the chip and its sheet',
   about:
-    'On compact the bar is a chip under the title; it opens a sheet with the same views in the same order.',
+    'On compact the bar is a chip under the title; it opens a sheet with the same views in the same order. Its add row opens the caller’s menu as a sheet of its own.',
   args: { mode: 'compact' },
 };

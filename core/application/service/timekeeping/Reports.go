@@ -365,7 +365,7 @@ func (h ReadEstimatesVsActuals) Descriptor() usecase.Descriptor {
 		SideEffects: "None. Reads only.",
 		TokenScope:  itemsRead, ReadOnly: true,
 		Input: []usecase.Field{
-			{Name: "plan_id", Kind: usecase.KindID, Required: true, Description: "The hub or the collection."},
+			{Name: "plan_id", Kind: usecase.KindID, Required: true, Description: "The hub or the collection.", Option: module.Estimates},
 		},
 		Audit: usecase.AuditDeclaration{Action: ActualsReadAction},
 		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
@@ -529,7 +529,7 @@ var CostColumns = []string{"rate_minor", "currency", "cost_minor", "bill_rate_mi
 
 // Descriptor is the catalogue entry.
 func (h ExportTimeRecords) Descriptor() usecase.Descriptor {
-	return descriptor(usecase.Descriptor{
+	return exportDescriptor(usecase.Descriptor{
 		Name: ExportTimeRecordsName,
 		Summary: "Exports time records of a range of days for accounting, at most 50000, in fixed columns: the " +
 			"caller's own with `mine`, else also other people's where the caller approves time; where the workspace " +
@@ -540,7 +540,7 @@ func (h ExportTimeRecords) Descriptor() usecase.Descriptor {
 		SideEffects: "Writes an audit entry of the export.",
 		TokenScope:  itemsRead,
 		Input: append(filterInput(true), usecase.Field{
-			Name: "costs", Kind: usecase.KindBool,
+			Name: "costs", Kind: usecase.KindBool, Option: module.RatesBudgets,
 			Description: "Also each record's hourly rate and cost, and its billing rate and billable value, each in its rate's currency; needs MANAGE_COSTS.",
 		}),
 		Audit: usecase.AuditDeclaration{Action: RecordsExportedAction},

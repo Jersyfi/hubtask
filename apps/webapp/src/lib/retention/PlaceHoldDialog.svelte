@@ -9,7 +9,7 @@
   // of a running period, the other overrides every rule and reaches everything under it.
   import { tick, untrack } from 'svelte';
 
-  import { Button, Dialog, SearchField, Select, Stack, Textarea } from '@hubtask/design-system/components';
+  import { Button, Dialog, RadioItem, SearchField, Select, Stack, Textarea } from '@hubtask/design-system/components';
 
   import { announcer } from '../announce.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
@@ -150,21 +150,19 @@
             {#if search.hits.length === 0}
               <span class="quiet">{t('app.retention.hold_entry_none')}</span>
             {:else}
+              <div role="radiogroup" aria-label={t('app.retention.hold_entry')}>
               <ul class="hits">
                 {#each search.hits.slice(0, HITS) as hit (hit.id)}
                   <li>
-                    <button
-                      class="hit"
-                      type="button"
-                      aria-pressed={entry?.id === hit.id}
-                      onclick={() => {
+                    <RadioItem name="hold-entry" value={hit.id} group={entry?.id ?? ''} label={hit.title} layout="row" density="sm"
+                      onchange={() => {
                         entry = { id: hit.id, title: hit.title };
                         target = hit.id;
-                      }}>{hit.title}</button
-                    >
+                      }} />
                   </li>
                 {/each}
               </ul>
+              </div>
             {/if}
           {/if}
         </Stack>
@@ -193,8 +191,4 @@
 
   /* An entry found for a hold: the same list of titles the probe's subject search draws. */
   .hits { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-025); }
-  .hit { inline-size: 100%; text-align: start; padding: var(--sp-050) var(--sp-100); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-sm); background: var(--bg-surface); color: var(--text-primary); font-size: var(--fs-075); }
-  .hit:hover { background: var(--bg-surface-hover); }
-  .hit[aria-pressed='true'] { border-color: var(--accent-primary); background: var(--accent-primary-subtle); }
-  .hit:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
 </style>

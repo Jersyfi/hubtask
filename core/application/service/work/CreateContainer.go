@@ -303,12 +303,12 @@ func (h CreateContainer) startColumns(
 		return nil
 	}
 	var columns []domain.StartingColumn
-	workflow, runs, err := h.Workflow.InForce(ctx, collection, domain.SystemEntryTypeKey(domain.ItemTask))
+	shape, runs, err := h.boardWorkflow(ctx, collection, structure)
 	switch {
 	case err != nil:
 		return err
 	case runs:
-		columns = domain.WorkflowStartingColumns(workflow.Published)
+		columns = domain.WorkflowStartingColumns(shape)
 	case structure != nil:
 		columns = domain.StartingColumns(structure.Values)
 	}
@@ -364,6 +364,42 @@ func (h CreateContainer) startColumns(
 		return nil
 	}
 	return h.Statuses.Replace(ctx, collection.ID, mapping)
+}
+
+// boardWorkflow answers the statuses a new board's columns show: the task's workflow in force,
+// else those of the board level's entry types - a template maps its own types (story, bug), not
+// the system task -, each status once in the order the types name them.
+func (h CreateContainer) boardWorkflow(
+	ctx context.Context, collection domain.Container, structure *domain.EffectiveStructure,
+) (domain.WorkflowShape, bool, error) {
+	workflow, runs, err := h.Workflow.InForce(ctx, collection, domain.SystemEntryTypeKey(domain.ItemTask))
+	if err != nil || runs || structure == nil {
+		return workflow.Published, runs, err
+	}
+	var merged domain.WorkflowShape
+	seen := map[string]bool{}
+	for _, rung := range structure.Values.Levels {
+		if !rung.Board {
+			continue
+		}
+		types, _ := structure.Values.EntryTypesOf(rung)
+		for _, entryType := range types {
+			workflow, runs, err := h.Workflow.InForce(ctx, collection, entryType)
+			if err != nil {
+				return domain.WorkflowShape{}, false, err
+			}
+			if !runs {
+				continue
+			}
+			for _, status := range workflow.Published.Statuses {
+				if !seen[status.Key] {
+					seen[status.Key] = true
+					merged.Statuses = append(merged.Statuses, status)
+				}
+			}
+		}
+	}
+	return merged, len(merged.Statuses) > 0, nil
 }
 
 // seedStructure is the new container's own layer (domain-model.md §2). A preset chosen is

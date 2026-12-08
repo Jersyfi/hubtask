@@ -49,7 +49,7 @@ body:
       options:
         - label: "area:core — the domain, the application layer, the ports"
         - label: "area:api — the OpenAPI contract, REST, MCP, the generated client"
-        - label: "area:webapp — the to-do application in the browser"
+        - label: "area:webapp — the web app"
         - label: "area:website — the project website hubtask.eu"
         - label: "area:design-system — tokens, the CSS layer, the visual reference"
         - label: "area:infra — persistence, storage, mail, outbound adapters, deployment"

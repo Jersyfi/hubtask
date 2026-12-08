@@ -63,6 +63,7 @@ func (d Desk) sectionsSchema(list []section) map[string]any {
 			for _, key := range work.StructureSettingNames() {
 				keys = append(keys, string(key))
 			}
+			keys = append(keys, structureLadder)
 			if s.list == ReadWorkspaceName {
 				keys = append(keys, structureLocks, structureDefaultPreset)
 			}
@@ -73,6 +74,9 @@ func (d Desk) sectionsSchema(list []section) map[string]any {
 			names = map[string]any{"enum": []string{toleranceKey}}
 		case s.name == sectionPages:
 			names = map[string]any{"enum": []string{draftsKey}}
+		case s.name == sectionCollectionOptions:
+			// A collection's handle, its product and the option's own key.
+			names = map[string]any{"pattern": "^[a-z][a-z0-9]{1,19}\\.[a-z][a-z0-9_]{0,62}\\.[a-z][a-z0-9_]{0,62}$"}
 		case s.collection:
 			// A collection's handle, a dot and the block's own key.
 			names = map[string]any{"pattern": collectionKeyPattern}
@@ -88,6 +92,16 @@ func (d Desk) sectionsSchema(list []section) map[string]any {
 // attributeSchema reads an attribute's declaration from the first operation of its section that
 // takes it.
 func (d Desk) attributeSchema(s section, attribute string) map[string]any {
+	if s.name == sectionModules && attribute == optionsAttribute {
+		values := []string{"ON", "AVAILABLE", "OFF", "INHERIT"}
+		if s.listInput["hub_id"] != nil {
+			values = []string{"ON", "OFF", "INHERIT"}
+		}
+		return map[string]any{"type": "object", "propertyNames": map[string]any{"pattern": keyPattern},
+			"additionalProperties": map[string]any{"type": "string", "enum": values},
+			"description": "The options this place decides itself, by their key. In MERGE one left out keeps its value; INHERIT leaves one to the level above. " +
+				"An option that is a setting travels in the settings section."}
+	}
 	if s.name == sectionModules {
 		return map[string]any{"type": "string", "enum": []string{"ON", "OFF", "INHERIT"},
 			"description": "ON or OFF here, or INHERIT to leave the module to the level above."}
@@ -125,6 +139,12 @@ func (d Desk) attributeSchema(s section, attribute string) map[string]any {
 		return map[string]any{"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]{1,4}$", "description": "key_prefix: " +
 			"the word the collection's entry keys start with (INC in INC-42), stored in capitals; a block " +
 			"is never removed by a document."}
+	}
+	if attribute == removedLevelsAttribute {
+		return map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"},
+			"description": "ladder only: per level the ladder leaves out where entries stand, HIDE or the " +
+				"key of a level of the new ladder they move to. A level named nothing for is hidden, never " +
+				"moved. Never read back: it is what the write does, not a value in force."}
 	}
 	if s.name == sectionCollectionStructure {
 		return map[string]any{"description": "The collection's own value of the setting, in the shape of " +

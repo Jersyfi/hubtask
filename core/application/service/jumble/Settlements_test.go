@@ -141,6 +141,42 @@ func TestAConversionHonoursTheKindAndTheColumn(t *testing.T) {
 	}
 }
 
+// The level and the parent are the request's, passed to the item create, which holds the
+// collection's ladder; the conversion decides neither.
+func TestAConversionPassesTheLevelAndTheParent(t *testing.T) {
+	parent := shared.ID("01936f2a-7c1e-7000-8000-000000001032")
+	h := newHarness()
+	catalogue := &registry{}
+	seedEntry(t, h, "body")
+	if _, err := (ConvertJumbleEntry{Writer: h.writer, Catalogue: catalogue, Origins: &origins{}}).
+		Execute(context.Background(), actor(), ConvertCommand{
+			EntryID: entryID, CollectionID: collectionID, Type: "WORK_PACKAGE",
+			Level: "story", ParentID: parent,
+		}); err != nil {
+		t.Fatalf("converting: %v", err)
+	}
+	in := catalogue.invoked[0]
+	if in["level"] != "story" || in["parent_id"] != parent.String() {
+		t.Errorf("the create was asked %v", in)
+	}
+
+	h = newHarness()
+	catalogue = &registry{}
+	seedEntry(t, h, "body")
+	if _, err := (ConvertJumbleEntry{Writer: h.writer, Catalogue: catalogue, Origins: &origins{}}).
+		Execute(context.Background(), actor(), ConvertCommand{
+			EntryID: entryID, CollectionID: collectionID,
+		}); err != nil {
+		t.Fatalf("converting: %v", err)
+	}
+	if _, named := catalogue.invoked[0]["level"]; named {
+		t.Errorf("a conversion without a level named one: %v", catalogue.invoked[0])
+	}
+	if _, named := catalogue.invoked[0]["parent_id"]; named {
+		t.Errorf("a conversion without a parent named one: %v", catalogue.invoked[0])
+	}
+}
+
 // A conversion without a destination is refused before anything is read (UC-JUM-05 check 4).
 func TestAConversionNeedsADestination(t *testing.T) {
 	h := newHarness()

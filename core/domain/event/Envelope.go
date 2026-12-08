@@ -159,3 +159,9 @@ func (e Envelope) CausedBy() Cause {
 		Replay:         e.Replay,
 	}
 }
+
+// RolledUp is the cause of every completion a roll-up writes above this event: the same chain, one
+// level deeper than this first event and no deeper, however many ancestors the walk reaches (D-12).
+// A roll-up is one consequence of one action, not a chain of reactions; a rule reacting to any of
+// its completions counts its own depth from there (automation.md §2).
+func (e Envelope) RolledUp() Cause { return e.CausedBy() }

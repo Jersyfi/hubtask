@@ -15,6 +15,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
 import { MANIFEST, signedIn, stub } from './fixture.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -65,7 +66,7 @@ test('chromium: a Matrix room is subscribed by homeserver, room and token, and s
 
   await page.getByRole('button', { name: 'Add a webhook' }).first().click();
   const dialog = page.locator('dialog[open]');
-  await dialog.getByLabel('Delivered as').selectOption({ label: 'Matrix room' });
+  await choose(dialog.getByLabel('Delivered as'), { label: 'Matrix room' });
   await dialog.getByLabel('Where to deliver').fill('https://matrix.example.org');
   await dialog.getByLabel('Room', { exact: true }).fill(ROOM);
   await dialog.getByLabel('Access token').fill('syt_e2e_token');

@@ -9,6 +9,7 @@
 
   import { t } from '../i18n/i18n.svelte.ts';
   import './page-text.css';
+  import './task-list.css';
 
   interface Props {
     body: string;

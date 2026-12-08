@@ -107,3 +107,89 @@ func TestReadingACollectionAnswersItsLevels(t *testing.T) {
 		t.Errorf("a hub answered a level: %v", out["state_mode"])
 	}
 }
+
+// A type on a level of the workspace's own is offered and answers its level, like one on its
+// shape's system level: a risk on the log level runs its workflow, a RAID item without one is a
+// list (UC-WRK-05 check 11).
+func TestATypeOnAnOwnLevelAnswersItsLevel(t *testing.T) {
+	store := &containers{stored: map[shared.ID]domain.Container{hubID: hubFixture(hubID, "Home", "a0")}}
+	collection := domain.Container{
+		ID: collectionID, TenantID: tenantID, ParentID: hubID, Type: domain.ContainerCollection, Version: 1,
+		Structure: domain.StructureLayer{Values: domain.StructureValues{
+			Levels: []domain.Level{
+				{Type: domain.ItemTask, Key: "task", Board: true, Standalone: true},
+				{Type: domain.ItemTask, Key: "log_entry", Standalone: true},
+			},
+			EntryTypes: map[domain.ItemType][]string{
+				domain.ItemTask: {"task", "deliverable"}, "log_entry": {"raid_item", "risk"},
+			},
+		}},
+	}
+	store.stored[collectionID] = collection
+	types := []domain.EntryType{
+		{Key: "deliverable", Level: domain.ItemTask}, {Key: "raid_item", Level: domain.ItemTask},
+		{Key: "risk", Level: domain.ItemTask},
+	}
+	cases := []struct {
+		name    string
+		columns bool
+		modes   map[string]domain.StateMode
+	}{
+		{"a list", false, map[string]domain.StateMode{
+			"task": domain.StateModeNone, "deliverable": domain.StateModeNone,
+			"risk": domain.StateModeWorkflow, "raid_item": domain.StateModeNone,
+		}},
+		{"columns hold the board level's types alone", true, map[string]domain.StateMode{
+			"task": domain.StateModeColumns, "deliverable": domain.StateModeColumns,
+			"risk": domain.StateModeWorkflow, "raid_item": domain.StateModeNone,
+		}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			board := &buckets{stored: map[shared.ID]domain.Bucket{}}
+			if c.columns {
+				threeColumnBoard(board)
+			}
+			modes := StateModes{
+				Boards: Boards{Buckets: board},
+				Workflow: WorkflowGate{Workflows: &workflowStore{rows: []domain.Workflow{reviewWorkflow()},
+					schemes: []domain.WorkflowScheme{{ContainerID: hubID, EntryType: "risk", WorkflowKey: "review"}}}},
+				EntryTypes: &entryTypes{rows: types},
+				Entries: EntryGate{Structure: StructureResolver{
+					Containers: store, Structures: newStructureStore(store),
+					Profiles: &profiles{rows: matrixProfiles(), system: matrixProfiles()},
+				}, Types: &items{stored: map[shared.ID]domain.WorkItem{}}},
+			}
+			_, all, err := modes.Of(t.Context(), collection)
+			if err != nil {
+				t.Fatalf("reading the levels: %v", err)
+			}
+			for key, want := range c.modes {
+				if all[key] != want {
+					t.Errorf("%s is %q, want %s", key, all[key], want)
+				}
+			}
+		})
+	}
+}
+
+// A collection that offers no system task - the RAID log's one level of log entries - answers the
+// tasks' level of its first task type by key, whatever order the types are read in.
+func TestTheTasksLevelWithoutTheSystemTaskIsTheSameInAnyOrder(t *testing.T) {
+	raid := placedType{EntryType: domain.EntryType{Key: "raid_item", Level: domain.ItemTask}}
+	risk := placedType{EntryType: domain.EntryType{Key: "risk", Level: domain.ItemTask}}
+	modes := map[string]domain.StateMode{"raid_item": domain.StateModeNone, "risk": domain.StateModeWorkflow}
+	for _, order := range [][]placedType{{raid, risk}, {risk, raid}} {
+		if got := tasksLevel(order, modes); got != domain.StateModeNone {
+			t.Errorf("read %s first, the tasks' level is %q, want the RAID item's %s", order[0].Key, got, domain.StateModeNone)
+		}
+	}
+	task := placedType{EntryType: domain.EntryType{Key: domain.SystemEntryTypeKey(domain.ItemTask), Level: domain.ItemTask}}
+	modes[task.Key] = domain.StateModeColumns
+	if got := tasksLevel([]placedType{risk, task, raid}, modes); got != domain.StateModeColumns {
+		t.Errorf("with the system task offered the tasks' level is %q, want its %s", got, domain.StateModeColumns)
+	}
+	if got := tasksLevel(nil, modes); got != "" {
+		t.Errorf("without a task type the tasks' level is %q, want none", got)
+	}
+}

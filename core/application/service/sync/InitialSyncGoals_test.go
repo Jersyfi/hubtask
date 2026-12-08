@@ -120,7 +120,7 @@ func TestTheGoalsReachADeviceOnlyWhileTheModuleIsOn(t *testing.T) {
 		}
 		return got
 	}
-	if got := kinds(); got["goal_period"]+got["goal"]+got["dashboard"] != 0 {
+	if got := kinds(); got["goal_period"]+got["goal"] != 0 {
 		t.Errorf("the module off, the walk carried %v", got)
 	}
 	switches.on = module.Set{module.Goals}
@@ -146,6 +146,39 @@ func TestTheGoalsReachADeviceOnlyWhileTheModuleIsOn(t *testing.T) {
 	}
 }
 
+// Contract §16: a dashboard is Insight's, and Insight narrows no copy, so with Goals off a
+// dashboard still reaches the device by the walk and the stream.
+func TestADashboardReachesADeviceWhateverGoals(t *testing.T) {
+	pull, f, store := walking(t)
+	dashboard := idAt('9', 3)
+	store.dashboards = []goal.Dashboard{{ID: dashboard, HubID: hub, OwnerID: account, Name: "Mine", Sharing: goal.SharingPrivate, Version: 1}}
+	f.auth.workspace = true
+	pull.Stream.Modules = &modulesOn{}
+
+	records, _ := wholeWalk(t, pull, 100)
+	walked := 0
+	for _, record := range records {
+		if record.Entity == "dashboard" {
+			walked++
+		}
+	}
+	if walked != 1 {
+		t.Errorf("Goals off, the walk carried %d dashboards, want 1", walked)
+	}
+
+	change := entry(1, hub)
+	change.Entity, change.EntityID = "dashboard", dashboard
+	change.Payload = map[string]any{"owner_id": account.String(), "sharing": string(goal.SharingPrivate)}
+	f.changes.entries = []repository.Recorded{change}
+	batch, err := pull.Stream.Next(t.Context(), actor(), Position{IssuedAt: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(batch.Records) != 1 || batch.Records[0].Entity != "dashboard" {
+		t.Errorf("Goals off, the stream sent %+v, want the dashboard", batch.Records)
+	}
+}
+
 // UC-GOL-04 check 14: a dashboard shared with groups reaches the devices of their members who read
 // its place, and no other but its owner's.
 func TestADashboardSharedWithGroupsReachesTheirMembersDevices(t *testing.T) {
@@ -168,5 +201,50 @@ func TestADashboardSharedWithGroupsReachesTheirMembersDevices(t *testing.T) {
 	}
 	if !slices.Equal(got, []shared.ID{theirs}) {
 		t.Errorf("dashboards delivered %v, want the one shared with the reader's group", got)
+	}
+}
+
+// offline-sync.md §8: every module but Goals narrows nothing in the copy, so Assets' and
+// Time's records reach a device by the stream whatever the switches - the client hides them - and
+// no switch is asked for them.
+func TestAssetsAndTimeRecordsStayInTheCopyWhateverTheSwitches(t *testing.T) {
+	underHub := []string{entityCI, entityCIRelation, entityCIAffected, entityCIGroup, entityCIAsset, entityBudget}
+	workspaceWide := []string{
+		entityCICatalogue, entityTimeRecord, entityTimer, entityWorkTypes, entityTimePolicy,
+		entityTimesheet, entityCapacities, entityAbsence, entityCostRates,
+	}
+	sent := func(on module.Set) ([]string, int) {
+		var changes []repository.Recorded
+		for i, kind := range append(slices.Clone(underHub), workspaceWide...) {
+			container := shared.ID("")
+			if i < len(underHub) {
+				container = hub
+			}
+			change := entry(int64(i+1), container)
+			change.Entity = kind
+			change.Payload = map[string]any{"owner_id": account.String(), "account_id": account.String()}
+			changes = append(changes, change)
+		}
+		pull, f := pulling(t, changes...)
+		f.auth.workspace, f.auth.costs = true, map[shared.ID]bool{"": true, hub: true}
+		switches := &modulesOn{on: on}
+		pull.Stream.Modules, pull.Stream.Batch = switches, len(changes)
+		batch, err := pull.Stream.Next(t.Context(), actor(), Position{IssuedAt: now})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return entities(batch.Records), switches.asked
+	}
+	off, asked := sent(nil)
+	if asked != 0 {
+		t.Errorf("the stream asked a switch %d times for Assets' and Time's records", asked)
+	}
+	for _, kind := range append(slices.Clone(underHub), workspaceWide...) {
+		if !slices.Contains(off, kind) {
+			t.Errorf("every module off, the stream withheld %s", kind)
+		}
+	}
+	if on, _ := sent(module.Keys()); !slices.Equal(off, on) {
+		t.Errorf("the stream sent %v with every module off and %v with every one on", off, on)
 	}
 }

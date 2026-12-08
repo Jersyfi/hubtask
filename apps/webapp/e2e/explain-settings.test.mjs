@@ -15,6 +15,7 @@ import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
 import { ACCOUNT, MANIFEST, signedIn } from './fixture.mjs';
+import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -39,10 +40,10 @@ for (const width of [375, 768, 1280]) {
     assert.equal(await bar.count(), 0, 'the bar is there without a change');
     assert.equal(await page.locator('main [aria-disabled="true"]').count(), 0, 'something on the profile is switched off');
 
-    await page.getByLabel('A week starts on', { exact: true }).selectOption('SUNDAY');
+    await choose(page.getByLabel('A week starts on', { exact: true }), 'SUNDAY');
     await bar.waitFor();
     assert.match(await bar.innerText(), /1 change/);
-    await language.selectOption('de');
+    await choose(language, 'de');
     assert.match(await bar.innerText(), /2 changes/);
 
     // Discard puts the account's values back and the bar goes.
@@ -51,7 +52,7 @@ for (const width of [375, 768, 1280]) {
     assert.equal(sent.length, 0, 'discarding wrote something');
 
     // One change, saved: only that field travels, and a passing message says it landed.
-    await page.getByLabel('A week starts on', { exact: true }).selectOption('SUNDAY');
+    await choose(page.getByLabel('A week starts on', { exact: true }), 'SUNDAY');
     await bar.getByRole('button', { name: 'Save' }).click();
     // Drawn once as a toast with no live region of its own, and said once, by the frame's region.
     const shown = page.locator('[data-tone="success"]', { hasText: 'Saved.' });

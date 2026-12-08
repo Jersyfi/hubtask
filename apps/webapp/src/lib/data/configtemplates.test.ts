@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SECTIONS, answersOf, asksWorkspaceFirst, startsWithWorkspace, byOrigin, changeWords, galleryScope, modulesToSwitchOn, offerOf, offersSamples, refusalWords, takenFirst } from './configtemplates.ts';
+import { SECTIONS, addsOnly, answersOf, asksMoreAcknowledgement, asksWorkspaceFirst, startsWithWorkspace, byOrigin, changeWords, galleryScope, modulesToSwitchOn, offerOf, openRequired, offersSamples, refusalWords, takenFirst, waitsForUpdate } from './configtemplates.ts';
 
 test('the gallery draws the four origins in order and leaves an empty one out', () => {
   const groups = byOrigin([
@@ -24,11 +24,20 @@ test('a template not taken is offered, a taken one only when a newer version exi
   assert.equal(offerOf({ origin: 'WORKSPACE', taken_version: 3, update_available: false }), 'IN_USE');
 });
 
-test('an upgrade takes what only the template changed and leaves every conflict', () => {
+test('a hub taking a template for the first time adds only what it lacks; an upgrade, a collection and the workspace plan whole (UC-WRK-50 check 12)', () => {
+  const fresh = { origin: 'WORKSPACE' as const, taken_version: null, update_available: false };
+  assert.equal(addsOnly(fresh, 'hub'), true);
+  assert.equal(addsOnly({ ...fresh, taken_version: 1, update_available: true }, 'hub'), false);
+  assert.equal(addsOnly(fresh, 'hub', 'collection'), false);
+  assert.equal(addsOnly(fresh, undefined), false);
+});
+
+test('an upgrade takes what only the template changed and leaves every conflict and what it kept', () => {
   assert.deepEqual(
     takenFirst([
       { path: 'types.incident', state: 'TAKE' },
       { path: 'roles.lead', state: 'CONFLICT' },
+      { path: 'types.bug', state: 'KEPT' },
       { path: 'structure.views', state: 'TAKE' },
     ]),
     ['types.incident', 'structure.views'],
@@ -72,12 +81,12 @@ test('a plan is said in words: no message code and no key path is shown', () => 
   assert.equal(changeWords({ section: 'roles', key: 'cab_member', op: 'ADD', after: { name: 'CAB member' } }).key, 'CAB member');
   assert.equal(changeWords({ section: 'fields', key: 'responding_group', op: 'REMOVE', before: { name: 'Responding group' }, after: null }).key, 'Responding group');
   assert.deepEqual(changeWords({ section: 'modules', key: 'knowledge', op: 'CHANGE', after: { switch: 'ON' } }),
-    { code: 'app.templates.change_module_on', section: 'app.templates.section_modules', key: 'knowledge', module: 'app.modules.name_knowledge' });
+    { code: 'app.templates.change_module_on', section: 'app.templates.section_modules', key: 'knowledge', module: 'app.products.knowledge.name' });
   assert.equal(changeWords({ section: 'modules', key: 'goals', op: 'ADD', after: { switch: 'OFF' } }).code, 'app.templates.change_module_off');
   assert.equal(changeWords({ section: 'modules', key: 'goals', op: 'REMOVE', before: { switch: 'ON' }, after: null }).code, 'app.templates.change_remove',
     'a module left to the level above is no switch either way');
   assert.deepEqual(refusalWords({ path: '/workflows', code: 'module.off', params: { module: 'WORKFLOWS' } }),
-    { section: 'app.templates.section_workflows', code: 'app.templates.needs_module', module: 'app.modules.name_workflows' });
+    { section: 'app.templates.section_workflows', code: 'app.templates.needs_module', module: 'app.products.workflows.name' });
   assert.deepEqual(refusalWords({ path: '/settings/ai.source', code: 'config.section_withheld' }),
     { section: 'app.templates.section_settings', code: 'config.section_withheld' });
 });
@@ -105,7 +114,7 @@ test('a plan is said in words, refusals first, without its path or its JSON', as
   );
   assert.deepEqual(lines.map((line) => line.tone), ['refuse', 'add', 'change', 'remove']);
   assert.match(lines[1]!.text, /Incident/);
-  assert.match(lines[2]!.text, /app\.modules\.name_pages/);
+  assert.match(lines[2]!.text, /app\.products\.pages\.name/);
   for (const line of lines) assert.doesNotMatch(line.text, /\/roles\/|[{}"]/);
 });
 
@@ -121,4 +130,33 @@ test('a place takes the workspace part first where the workspace has not taken i
   assert.equal(startsWithWorkspace({ workspace_first: true }, undefined, true), false);
   assert.equal(startsWithWorkspace({ workspace_first: true }, 'hub', false), false);
   assert.equal(startsWithWorkspace({ workspace_first: false }, 'hub', true), false);
+});
+
+// Data §7, scene #s13: before the release gate opens the gallery offers a reworked template's
+// previous version and says that the new one arrives with the next update.
+test('a template whose new version waits for the next update says so', () => {
+  assert.equal(waitsForUpdate({ update_waiting: true }), true);
+  assert.equal(waitsForUpdate({ update_waiting: false }), false);
+  assert.equal(waitsForUpdate({}), false);
+});
+
+test('a plan asked again asks the acknowledgement anew only for a flag the plan before did not raise', () => {
+  const none = { hides_data: false, changes_permissions: false };
+  const permissions = { hides_data: false, changes_permissions: true };
+  const both = { hides_data: true, changes_permissions: true };
+  assert.equal(asksMoreAcknowledgement(none, permissions), true);
+  assert.equal(asksMoreAcknowledgement(undefined, permissions), true, 'no plan before acknowledged nothing');
+  assert.equal(asksMoreAcknowledgement(permissions, permissions), false);
+  assert.equal(asksMoreAcknowledgement(permissions, both), true, 'hiding data is a new flag');
+  assert.equal(asksMoreAcknowledgement(both, permissions), false, 'a flag gone asks nothing');
+  assert.equal(asksMoreAcknowledgement(undefined, none), false);
+});
+
+test('the questions a plan was refused for as required and open are named by key', () => {
+  assert.deepEqual(openRequired({ fieldErrors: [
+    { path: '/answers/first_group', code: 'config.answer_required' },
+    { path: '/answers/team', code: 'config.answer_unknown' },
+    { path: '/types', code: 'config.answer_required' },
+  ] }), ['first_group']);
+  assert.deepEqual(openRequired({}), []);
 });

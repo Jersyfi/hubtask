@@ -26,7 +26,7 @@
 
   import { tick, untrack } from 'svelte';
 
-  import { Button, ChoiceCards, CreatePage, Dialog, Disclosure, Icon, Input, SearchField, Switch, Textarea, type ChoiceCardGroup } from '@hubtask/design-system/components';
+  import { Button, ChoiceCards, CreatePage, Dialog, Disclosure, FilterChips, Icon, Input, SearchField, Switch, Textarea, type ChoiceCardGroup } from '@hubtask/design-system/components';
   import type { LabelToken } from '@hubtask/design-system';
   import type { ConfigTemplate, ConfigTemplateList, TransportError } from '@hubtask/sync-engine';
 
@@ -46,6 +46,8 @@
   import ContainerMark from '../lib/workspace/ContainerMark.svelte';
   import LookFields from '../lib/workspace/LookFields.svelte';
   import TemplateTakeFields from '../lib/workspace/TemplateTakeFields.svelte';
+  import { makeNewGroups } from '../lib/workspace/newGroups.ts';
+  import { groups as workspaceGroups } from '../lib/data/groups.svelte.ts';
   import {
     EMPTY_HUB,
     familyCounts,
@@ -58,6 +60,9 @@
     type StartFamily,
   } from '../lib/workspace/createHub.ts';
   import { createsOf, hubFamilies, markOf, prefilledName, switchedOn } from '../lib/workspace/hubGallery.ts';
+  import { ladderNoteOf, ladderOf, ladderWordsOf, viewsOf, type LadderWords } from '../lib/workspace/templateLadder.ts';
+  import { optionWord } from '../lib/data/customfields.ts';
+  import { waitsForUpdate } from '../lib/data/configtemplates.ts';
   import type { PlaceSymbol } from '../lib/workspace/look.ts';
   import { afterStarter } from '../lib/workspace/starterSet.ts';
 
@@ -110,11 +115,14 @@
   let family = $state<'all' | StartFamily>('all');
   let query = $state('');
   let answers = $state<Record<string, string>>({});
+  let newGroups = $state<Record<string, string>>({});
   let withSamples = $state(true);
   let acknowledged = $state(false);
   let isPlanning = $state(false);
+  let isPlanShown = $state(false);
   let mustAcknowledge = $state(false);
   let planFailure = $state<string | undefined>(undefined);
+  let takeFields = $state<ReturnType<typeof TemplateTakeFields>>();
   let isSaving = $state(false);
   let isMade = $state(false);
   let isNameMissing = $state(false);
@@ -148,6 +156,16 @@
   const templateName = (each: ConfigTemplate): string =>
     each.origin === 'HUBTASK' ? t(`app.structure.preset.${each.key.toUpperCase()}`) : each.name;
   const familyName = (each: StartFamily): string => t(`app.workspace.hub_family.${each}`);
+  /** A template's own words - its levels', types' and views' names - in the reader's language. */
+  const wordOf = (each: ConfigTemplate) => (text: string): string =>
+    each.origin === 'HUBTASK' ? optionWord(text, { has: (code) => messages.has(code), t: (code) => t(code) }) : text;
+  const ladderCatalogue = {
+    t: (code: string, params?: Record<string, string>) => t(code, params),
+    has: (code: string) => messages.has(code),
+    ownWord: (text: string) => optionWord(text, { has: (code) => messages.has(code), t: (code) => t(code) }),
+  };
+  const ladderWords = (each: ConfigTemplate): LadderWords => ladderWordsOf(each, ladderCatalogue);
+  const ladderNote = (each: ConfigTemplate): string | undefined => ladderNoteOf(each, ladderCatalogue);
 
   const families = $derived(offersCatalogue ? hubFamilies(catalogue) : []);
   const starts = $derived<Start[]>([
@@ -164,9 +182,16 @@
       family: group.family,
       label: templateName(each),
       summary: each.origin === 'HUBTASK' ? t(`app.templates.summary.${each.key.toUpperCase()}`) : undefined,
-      chips: switchedOn(each).map((module) => t(`app.modules.name_${module.toLowerCase()}`)),
+      chips: switchedOn(each).map((module) => t(`app.products.${module.toLowerCase()}.name`)),
       icon: markOf(each),
-      note: each.taken_version == null ? undefined : t('app.workspace.hub_template_in_workspace'),
+      note: [
+        each.taken_version == null ? undefined : t('app.workspace.hub_template_in_workspace'),
+        waitsForUpdate(each) ? t('app.templates.previous_version') : undefined,
+      ].filter((line) => line !== undefined).join(' ') || undefined,
+      ladder: waitsForUpdate(each) ? undefined : ladderOf(each, ladderWords(each)),
+      ladderNote: waitsForUpdate(each) ? undefined : ladderNote(each),
+      views: waitsForUpdate(each) ? undefined : viewsOf(each, wordOf(each)),
+      message: waitsForUpdate(each) ? t('app.templates.update_waiting') : undefined,
     }))),
   ]);
   const shown = $derived(shownStarts(starts, family, query, familyName, messages.locale));
@@ -174,7 +199,10 @@
   const isFiltered = $derived(query.trim() !== '' || family !== 'all');
   const groups = $derived<ChoiceCardGroup[]>(shown.groups.map((group) => ({
     label: familyName(group.family),
-    options: group.starts.map((each) => ({ value: each.value, label: each.label, description: each.note, summary: each.summary, chips: each.chips, icon: each.icon })),
+    options: group.starts.map((each) => ({
+      value: each.value, label: each.label, description: each.note, summary: each.summary, chips: each.chips, icon: each.icon,
+      ladder: each.ladder, ladderNote: each.ladder?.length ? each.ladderNote : undefined, views: each.views, message: each.message,
+    })),
   })));
   const empty = $derived({ value: EMPTY_HUB, label: t('app.workspace.hub_empty'), summary: t('app.workspace.hub_empty_about'), icon: 'plus' as const, isBlank: true });
 
@@ -188,6 +216,7 @@
     if (next === start) return;
     start = next;
     answers = {};
+    newGroups = {};
     withSamples = true;
     acknowledged = false;
     planFailure = undefined;
@@ -296,6 +325,23 @@
           return;
         }
       }
+      // A group a question named new is made now, with the press, so leaving the page made none.
+      const makesGroups = Object.keys(newGroups).length > 0;
+      await makeNewGroups(newGroups, (groupName) => workspaceGroups.create(groupName), (key, id) => {
+        answers = { ...answers, [key]: id };
+        const { [key]: _made, ...rest } = newGroups;
+        newGroups = rest;
+      });
+      // The plan asked again with the groups is the one the hub takes: refused, or asking an
+      // acknowledgement the one shown did not, it is shown first and nothing more is made.
+      if (template && makesGroups) {
+        await takeFields?.settled();
+        if (planFailure) return;
+        if (mustAcknowledge && !acknowledged) {
+          focusAcknowledge();
+          return;
+        }
+      }
       const request = hubRequest({
         start,
         name,
@@ -332,13 +378,13 @@
   }
 
   const primaryReason = $derived(
-    offline ?? (chosenTemplate && isRested && isPlanning ? t('app.starter.plan_reading')
+    offline ?? (chosenTemplate && isRested && isPlanning && !isPlanShown ? t('app.starter.plan_reading')
       : chosenTemplate && isRested && mustAcknowledge && !acknowledged ? t('app.changes.acknowledge_first')
         : undefined),
   );
   const nameError = $derived(isNameMissing ? t('app.workspace.name_required') : isNameFailure ? failure?.message : undefined);
   const parts = $derived(chosenTemplate ? createsOf(chosenTemplate).filter((each) => each.part !== 'samples') : []);
-  const products = $derived(chosenTemplate ? switchedOn(chosenTemplate).map((module) => t(`app.modules.name_${module.toLowerCase()}`)) : []);
+  const products = $derived(chosenTemplate ? switchedOn(chosenTemplate).map((module) => t(`app.products.${module.toLowerCase()}.name`)) : []);
   const kindWord = $derived(
     start === EMPTY_HUB ? t('app.workspace.hub_summary_start') : chosenTemplate ? t('app.workspace.hub_summary_template') : t('app.workspace.hub_summary_preset'),
   );
@@ -364,14 +410,14 @@
       {/if}
     </div>
     {#if families.length > 0}
-      <div class="families" role="radiogroup" aria-label={t('app.workspace.hub_families')} data-family-filter>
-        {#each [{ family: 'all' as const, count: starts.length }, ...counts] as each (each.family)}
-          <label class="family">
-            <input type="radio" name="{uid}-family" value={each.family} checked={family === each.family} onchange={() => (family = each.family)} />
-            {each.family === 'all' ? t('app.workspace.hub_family_all') : familyName(each.family)}
-            <small>{each.count}</small>
-          </label>
-        {/each}
+      <div class="families" data-family-filter>
+        <FilterChips
+          label={t('app.workspace.hub_families')}
+          size="sm"
+          chips={[{ family: 'all' as const, count: starts.length }, ...counts].map((each) => ({ id: each.family, label: each.family === 'all' ? t('app.workspace.hub_family_all') : familyName(each.family), count: each.count }))}
+          selected={[family]}
+          onchange={([chosen]) => chosen && (family = chosen as typeof family)}
+        />
       </div>
       <!-- The status region is always there, empty until a filter: a region that appears already
            filled is often not announced. -->
@@ -465,7 +511,7 @@
         <!-- Closed until opened: the mark beside the name keeps the choice in view meanwhile. -->
         <div class="a-look"><Disclosure label={t('app.workspace.hub_look')} tone="row" bind:isOpen={isLookOpen}><LookFields bind:symbol bind:colour /></Disclosure></div>
       {:else}
-        <div class="look a-look"><LookFields bind:symbol bind:colour /></div>
+        <div class="a-look"><LookFields bind:symbol bind:colour /></div>
       {/if}
 
       <div class="a-desc"><Textarea label={t('app.workspace.description')} bind:value={description} rows={2} /></div>
@@ -484,7 +530,8 @@
         <p class="summary-line">{start === EMPTY_HUB ? t('app.workspace.hub_empty_long') : chosenStart?.summary}</p>
         {#if chosenTemplate}
           <TemplateTakeFields template={chosenTemplate} plansWorkspace={chosenTemplate.taken_version == null && isRested && !offline} samplesOffered={carriesSamples(chosenTemplate)}
-            bind:answers bind:withSamples bind:acknowledged bind:isPlanning bind:mustAcknowledge bind:failure={planFailure} {creates} />
+            bind:answers bind:newGroups bind:withSamples bind:acknowledged bind:isPlanning bind:isPlanShown bind:mustAcknowledge bind:failure={planFailure} {creates}
+            bind:this={takeFields} />
         {/if}
       </div>
     </section>
@@ -514,6 +561,13 @@
     grid-template-rows: minmax(0, 1fr);
     block-size: 100%;
     min-block-size: 0;
+  }
+
+  /* From `large` the details take the wider form pane: the template's questions stand in one column
+     with the rest, and the starts keep two tiles a row beside them. */
+  /* design-system-lint-ignore: `primitive.breakpoint.large` (1240px); a media query cannot read a custom property. */
+  @media (width >= 1240px) {
+    .panes { grid-template-columns: var(--layout-pane-wide) minmax(0, 1fr); }
   }
 
   .details {
@@ -572,8 +626,6 @@
   .private[data-on] .private-hint { color: var(--text-secondary); }
   .private-only { margin: 0; color: var(--text-subtle); font-size: var(--fs-075); }
 
-  .look { display: grid; gap: var(--sp-150); }
-
   .summary {
     display: grid;
     gap: var(--sp-100);
@@ -612,31 +664,6 @@
   .tools-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-150); }
   .tools-top h2 { flex: 1; min-inline-size: 8ch; margin: 0; font-size: var(--fs-200); font-weight: var(--fw-semibold); }
   .search { flex: 0 1 var(--layout-field-md); min-inline-size: var(--layout-field-sm); }
-
-  .families { display: flex; flex-wrap: wrap; gap: var(--sp-050); }
-
-  .family {
-    box-sizing: border-box;
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-050);
-    min-block-size: var(--density-control-sm-min);
-    padding: 0 var(--sp-150);
-    border: var(--bw-hairline) solid var(--border-subtle);
-    border-radius: var(--r-full);
-    background: var(--bg-surface);
-    color: var(--text-secondary);
-    font-size: var(--fs-090);
-    white-space: nowrap;
-    cursor: pointer;
-  }
-
-  .family input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
-  .family small { color: var(--text-subtle); font-size: var(--fs-050); }
-  .family:hover { border-color: var(--border-strong); }
-  .family:has(input:checked) { border-color: var(--accent-primary); background: var(--accent-primary-subtle); color: var(--text-brand); font-weight: var(--fw-medium); }
-  .family:has(input:focus-visible) { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
 
   .count { margin: 0; color: var(--text-subtle); font-size: var(--fs-075); }
   .count p { margin: 0; }
@@ -688,8 +715,8 @@
     .tools { position: static; padding: 0; background: none; }
     .search { flex: 1 1 100%; min-inline-size: 0; }
 
+    .families :global([role='radiogroup']) { flex-wrap: nowrap; }
     .families {
-      flex-wrap: nowrap;
       overflow-x: auto;
       margin-inline: calc(var(--sp-200) * -1);
       padding: var(--sp-025) var(--sp-200);

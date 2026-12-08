@@ -37,7 +37,7 @@
   }
 
   const instanceId = $props.id();
-  const { title, icon, closeLabel, isOpen, onClose, headingId = `canvas-pane-${instanceId}`, actions, foot, children, ...rest }: Props = $props();
+  const { title, icon, closeLabel, isOpen, onClose, headingId = `canvas-pane-${instanceId}`, actions, foot, children, class: extra, ...rest }: Props = $props();
 
   let heading = $state<HTMLElement | null>(null);
 
@@ -55,7 +55,7 @@
 
 {#if isOpen}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <aside class="canvas-pane" aria-labelledby={headingId} {onkeydown} {...rest}>
+  <aside class={['canvas-pane', extra]} aria-labelledby={headingId} {onkeydown} {...rest}>
     <span class="grabber" aria-hidden="true"></span>
     <div class="head">
       {#if icon}<span class="glyph"><Icon name={icon} /></span>{/if}

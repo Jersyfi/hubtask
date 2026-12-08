@@ -91,8 +91,52 @@ func TestASwitchIsRecordedForTheOtherDevices(t *testing.T) {
 	}
 	for _, raw := range narrowed.Payload["modules"].([]any) {
 		for field, value := range raw.(map[string]any) {
-			if _, flag := value.(bool); !flag && field != "module" {
+			if _, flag := value.(bool); !flag && field != "module" && field != "options" {
 				t.Errorf("the record carries %q = %v: keys and booleans only", field, value)
+			}
+		}
+		options, _ := raw.(map[string]any)["options"].([]any)
+		for _, option := range options {
+			for field, value := range option.(map[string]any) {
+				if _, flag := value.(bool); !flag && field != "option" {
+					t.Errorf("an option's row carries %q = %v: keys and booleans only", field, value)
+				}
+			}
+		}
+	}
+}
+
+// Contract §16 of the levels concept: a place's record carries, beside each module, each of its
+// options and whether it is in use there - the workspace's and a hub's under no collection.
+func TestASwitchesRecordCarriesEachModulesOptions(t *testing.T) {
+	ctx := context.Background()
+	modules, _, _ := fixture()
+	log := &changes{}
+	modules.Changes, modules.HLC = log, hlc{}
+	set := settingservice.SetModule{Modules: modules}
+	if _, err := set.Execute(ctx, actor(), settingservice.SetModuleCommand{Module: module.Planning, Switch: settingservice.SwitchOn}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := set.Execute(ctx, actor(), settingservice.SetModuleCommand{Module: module.Planning, Switch: settingservice.SwitchOff, HubID: hub}); err != nil {
+		t.Fatal(err)
+	}
+	for i, record := range log.recorded {
+		if value, held := record.Payload["collection_id"]; !held || value != nil {
+			t.Errorf("record %d names the collection %v, want null", i, value)
+		}
+		row := switchOf(t, record.Payload, module.Planning)
+		rows, _ := row["options"].([]any)
+		want := module.Planning.Options()
+		if len(rows) != len(want) {
+			t.Fatalf("record %d carries Planning's options %v, want %d", i, row["options"], len(want))
+		}
+		for j, raw := range rows {
+			option, _ := raw.(map[string]any)
+			if option["option"] != want[j].Key {
+				t.Errorf("record %d's option %d is %v, want %s", i, j, option, want[j].Key)
+			}
+			if on, _ := option["on"].(bool); i == 1 && on {
+				t.Errorf("the hub that switched Planning off uses %v", option)
 			}
 		}
 	}
