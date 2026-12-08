@@ -201,7 +201,7 @@ func (h NameWhiteboardVersion) Descriptor() usecase.Descriptor {
 		Input: []usecase.Field{
 			{Name: "whiteboard_id", Kind: usecase.KindID, Required: true, Description: "The board."},
 			{Name: "seq", Kind: usecase.KindInt, Required: true, Description: "The version's place in the history."},
-			{Name: "name", Kind: usecase.KindString, Required: true, Description: "The name, one line of at most 120 characters; empty takes it away."},
+			{Name: "name", Kind: usecase.KindString, Description: "The name, one line of at most 120 characters; empty takes it away."},
 		},
 		Audit: usecase.AuditDeclaration{Action: BoardVersionNamedAction, TargetType: boardTarget, Severity: audit.SeverityInfo, Required: true},
 		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {

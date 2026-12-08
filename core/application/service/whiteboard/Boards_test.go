@@ -532,6 +532,16 @@ func TestABoardKeepsItsHistory(t *testing.T) {
 	if got := len(boards.versions[shared.MustParseID(id)]); got != 3 {
 		t.Fatalf("a save after a named version folded into it: %d versions", got)
 	}
+	// An empty name takes the name away, as the contract says; the input's check lets it through.
+	naming := NameWhiteboardVersion{Studio: s}.Descriptor()
+	cleared := usecase.Input{"whiteboard_id": id, "seq": 2, "name": ""}
+	if err := naming.ValidateInput(cleared); err != nil {
+		t.Fatalf("an empty name was refused: %v", err)
+	}
+	unnamed, err := naming.Handler.Invoke(context.Background(), actor(anna), cleared)
+	if err != nil || unnamed["name"] != nil || boards.versions[shared.MustParseID(id)][1].Name != "" {
+		t.Fatalf("unnamed %+v, %v, %+v", unnamed, err, boards.versions[shared.MustParseID(id)])
+	}
 	readOnly := s
 	readOnly.Authorizer = gate{reader: true}
 	if _, err := (NameWhiteboardVersion{Studio: readOnly}).Descriptor().Handler.Invoke(context.Background(), actor(bert), usecase.Input{"whiteboard_id": id, "seq": 1, "name": "x"}); err == nil {
