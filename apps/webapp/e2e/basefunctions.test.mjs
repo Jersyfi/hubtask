@@ -37,7 +37,7 @@ async function answering(page, answers) {
 
 const boardMenu = async (page) => {
   await page.locator('[data-board-menu]').click();
-  return page.getByRole('menu', { name: 'More on this board' });
+  return page.getByRole('menu', { name: 'More on this whiteboard' });
 };
 
 test('a board moves to another hub after the pre-check, which says what changes (UC-WRK-50 check 18)', async (t) => {
