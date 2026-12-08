@@ -225,9 +225,13 @@
     .card .title { font-weight: var(--fw-semibold); }
     .card .person circle { fill: var(--accent-primary-subtle); stroke: var(--bg-raised); }
     .card .person text { fill: var(--text-brand); font-size: var(--fs-065); font-weight: var(--fw-semibold); }
-    .tick rect { fill: var(--bg-surface); stroke: var(--border-strong); }
-    .tick.done rect { stroke: var(--text-primary); }
-    .tick text { fill: var(--text-primary); font-size: var(--fs-100); }
+    /* A card's tick is the product's check box: the accent when done, the tick in the inverse text
+       colour, which no chosen card's outline reaches. */
+    .card .tick { cursor: pointer; }
+    .card .tick rect { fill: var(--bg-surface); stroke: var(--border-default); stroke-width: var(--bw-thick); }
+    .card .tick:hover rect { stroke: var(--accent-primary); }
+    .card .tick.done rect { fill: var(--accent-primary); stroke: var(--accent-primary); }
+    .card .tick path { fill: none; stroke: var(--text-inverse); stroke-width: var(--bw-ring); stroke-linecap: round; stroke-linejoin: round; }
     .text-box { fill: none; stroke: var(--accent-primary); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
     .marquee-tint { fill: var(--accent-primary-subtle); fill-opacity: 0.5; pointer-events: none; }
     .marquee { fill: none; stroke: var(--accent-primary); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }

@@ -21,8 +21,10 @@
   const reach = $derived(cardState(target));
   const tile = tokenLength('--sp-300');
   const glyph = tokenLength('--fs-100');
-  /** A tile's, a state's and a tick's corner (rule 15): a rect's `rx` takes no var(). */
+  /** A tile's and a state's corner (rule 15): a rect's `rx` takes no var(). */
   const round = tokenLength('--r-xs');
+  /** The tick's box is the product's check box (`CheckMark`): its small radius. */
+  const boxRound = tokenLength('--r-sm');
   /** The title's lines, measured again once when the fonts arrive, as the board's other words are. */
   const titleRows = $derived.by(() => {
     void ctx.fontEpoch?.();
@@ -107,8 +109,9 @@
         onpointerdown={(event) => { event.stopPropagation(); ctx.tick(e); }}
         onkeydown={(event) => { if (event.key === ' ') ctx.tick(e); }}
       >
-        <rect x={e.x + 12} y={e.y + e.height - 34} width="22" height="22" rx={round} />
-        {#if target.completed}<text x={e.x + 23} y={e.y + e.height - 17} text-anchor="middle">✓</text>{/if}
+        <!-- The radius is the rect's attribute, which every engine reads; as a style property it is not. -->
+        <rect x={e.x + 12} y={e.y + e.height - 33} width="20" height="20" rx={boxRound} />
+        {#if target.completed}<path d={`M${e.x + 17} ${e.y + e.height - 23}l3.5 3.5 7-7`} />{/if}
       </g>
     {/if}
   {:else if reach === 'pending'}
