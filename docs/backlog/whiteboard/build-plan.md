@@ -66,10 +66,29 @@ presented."
   the title 'Moderate' stays, the shadow should be under the static title element." **Done**:
   `CanvasPane` had no frame of its own round its body, so the shades covered the whole pane; the
   body now sits in a frame, and every board pane shades between its head and its foot.
-- F4. Pen (the owner says "line") and marker: "sometimes the line is not drawn when using the
-  mouse. Touch not tested."
+- F4. Pen (the owner says "line") and marker: "sometimes the line is not drawn when using the mouse.
+  Touch not tested." **Done**: walked with Playwright's mouse in Chromium, four ways lost a stroke
+  and are fixed - a press of the line tool let go within 4 px used the tool up, so the drag after it
+  drew a selection box (it now keeps the tool); with a pen, the marker or the eraser chosen a chosen
+  object's grips and quick handles and the comments' pins took the press (they now take none); and a
+  dock tool's tooltip, opened by the focus a mouse's click gives, stood over the board above the
+  dock and took the next press (a mouse's press of a working control now closes its tooltip). Not
+  lost, by walk: a fast or one-step drag after P by key or click, a click or a 3 px flick (a dot),
+  strokes begun on a note, a frame's name, a card, a web link's card and its ↗, over other strokes,
+  after undo, ending over the dock or outside the window, with another person's change arriving
+  mid-stroke, with words chosen in an open note, and with the page's text selected. As specified,
+  not changed: Line springs back to select after a line, and the dock then shows select pressed;
+  while the live document has not arrived a stroke is not drawn and the board says it is still
+  connecting; a `pointercancel` drops the stroke. Touch was not walked.
 - F5. Pen: "when changing the line type to, for example, dotted, there is no space between."
-- F6. Marker: "you can switch the type to dotted, which I think makes no sense here."
+  **Done**: every line's dashes were fixed to the medium width, so a thick or wide line's round caps
+  closed the gaps. One function (`dashOf`) now gives them as ratios of the drawn width - a round dot
+  every three widths, a dash of four widths with three between as seen - for the board and every
+  picture of it.
+- F6. Marker: "you can switch the type to dotted, which I think makes no sense here." **Done**,
+  decision - the owner's finding F6, feedback round 1: a marker has no line style. Its *Line* offers
+  the width alone, it is drawn solid whatever it stores, a new one stores none, and an import does
+  not read one on a highlighter; nothing stored is rewritten. UC-CNV-01 check 16 says so.
 - F7. Concept round: "for line and marker you did not take a closer look at how this can be
   improved and what the market offers. Take a concept round for these two so we can optimise it."
 - F8. Concept round: "there is no option to choose the background a person wants, or whether the
