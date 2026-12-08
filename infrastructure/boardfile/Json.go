@@ -219,6 +219,10 @@ func byTokens(rest []byte) bool {
 // scanTokens reads what byTokens lets through, as Decode would scan it.
 func (j *jsonStream) scanTokens() (scanned, error) {
 	token, err := j.decoder.Token()
+	if _, outOfRange := errors.AsType[*json.UnmarshalTypeError](err); outOfRange {
+		// A number past a float64's range is read all the same, and Decode scans it.
+		return scanned{}, nil
+	}
 	if err != nil {
 		return scanned{}, j.malformed()
 	}

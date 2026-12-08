@@ -45,7 +45,7 @@ func TestScalarsAreReadAsDecodeReadsThem(t *testing.T) {
 // list, however it is spaced, and the next value read where it starts.
 func TestAValueIsScannedAsDecodeScansIt(t *testing.T) {
 	deep := strings.Repeat("[", domain.MaxNesting) + strings.Repeat("]", domain.MaxNesting)
-	values := []string{`0`, `-1.5e3`, `true`, `false`, `null`, `"a"`, `""`, `[]`, `{}`, `[ ]`, "{\n\t}", `[1]`, `{"a":[]}`,
+	values := []string{`0`, `-1.5e3`, `1e400`, `-1e400`, `true`, `false`, `null`, `"a"`, `""`, `[]`, `{}`, `[ ]`, "{\n\t}", `[1]`, `{"a":[]}`,
 		`[[],{}]`, `[[]`, `{]`, `]`, `}`, `tru`, `01`, `-`, `[}`, `{"a"}`, deep, deep[1 : len(deep)-1], `[` + deep + `]`}
 	reference := func(j *jsonStream) (scanned, error) {
 		var s scanned
