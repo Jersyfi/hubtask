@@ -18,7 +18,10 @@
   //
   // **It shows** on a mouse resting on the control for `--dur-intent` - a pointer passing over a
   // menu opens nothing - or over the bubble itself (SC 1.4.13, *hoverable*: the reader can move
-  // onto it), at once on focus, and on a click or a tap of the control - the guard's `onTried`.
+  // onto it), at once on focus, and on a click or a tap of the control - the guard's `onTried`. A
+  // mouse's press of a control that works is its act, not a question: it closes the bubble, and
+  // the focus it brings does not open it, or the bubble would stand over what the person turns to
+  // next (a board's dock, `design-system.md` §4 tier E).
   // **It hides** when the pointer has left both for the `attach` role's duration, on blur, on
   // `Escape`, on a press anywhere else, and when what the control stands in scrolls - unless focus
   // is on it: focus moved there, and the list scrolled to show it. A finger's
@@ -155,13 +158,25 @@
       // (layers.ts).
       event.preventDefault();
     };
+    let isPressed = false;
+    const onRelease = () => { isPressed = false; };
+    const onPress = (event: PointerEvent) => {
+      if (isGuarding || event.pointerType !== 'mouse') return;
+      isPressed = true;
+      document.addEventListener('pointerup', onRelease, { capture: true, once: true });
+      hide();
+    };
+    const onFocus = () => {
+      if (!isPressed) show();
+    };
     node.addEventListener('pointerenter', onEnter);
     node.addEventListener('pointerleave', onLeave);
     // `focus` and `blur` caught on the way down rather than `focusin`: WebKit sends no `focusin` for
     // a date field.
     const isFocusable = takesFocus(node);
     if (isFocusable) {
-      node.addEventListener('focus', show, { capture: true });
+      node.addEventListener('pointerdown', onPress, { capture: true });
+      node.addEventListener('focus', onFocus, { capture: true });
       node.addEventListener('blur', onFocusout, { capture: true });
       node.addEventListener('keydown', onKeydown);
     }
@@ -172,8 +187,10 @@
       lift();
       node.removeEventListener('pointerenter', onEnter);
       node.removeEventListener('pointerleave', onLeave);
+      document.removeEventListener('pointerup', onRelease, { capture: true });
       if (!isFocusable) return;
-      node.removeEventListener('focus', show, { capture: true });
+      node.removeEventListener('pointerdown', onPress, { capture: true });
+      node.removeEventListener('focus', onFocus, { capture: true });
       node.removeEventListener('blur', onFocusout, { capture: true });
       node.removeEventListener('keydown', onKeydown);
     };

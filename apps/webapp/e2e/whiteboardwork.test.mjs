@@ -761,6 +761,22 @@ test('chromium: with the pen chosen, a stroke begun on a chosen note\'s grip or 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a click on the dock\'s pen leaves no bubble over the board, so a stroke begun just above the dock draws', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, sent } = await open(browser);
+  t.after(() => context.close());
+  const canvas = page.getByRole('application');
+  await canvas.locator('g.object').first().waitFor({ timeout: 20_000 });
+  await whenLive(page);
+  await toolOf(page, 'STROKE').click();
+  const pen = await box(toolOf(page, 'STROKE'));
+  assert.equal(await page.getByRole('tooltip', { name: /Pen/u }).isVisible(), false, 'the pen\'s bubble stands over the board after the click');
+  await stroke(page, { x: pen.x + pen.width / 2, y: pen.y - 30 }, 80, -80);
+  await canvas.locator('path.stroke').first().waitFor({ timeout: 5_000 });
+  assert.equal((await sentStrokes(page, sent, 1)).length, 1, 'the stroke did not leave on the socket');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: the board reads as a list by frame in reading order (UC-CNV-01 check 13)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser);

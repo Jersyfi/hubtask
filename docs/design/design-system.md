@@ -486,7 +486,7 @@ rather than standing at the edge pointing at nothing. `apps/webapp/e2e/bubblepla
 | B Hint | what is needed **now** to fill it in or decide: a format, a unit, a limit, a consequence; a field's or a setting's description | visible, one line where it can be, two at most | the same | `aria-describedby` |
 | C More about | the why, the background, an example; three sentences at most | `HelpTip`: an ⓘ beside the label or the heading, a popover on a click | the same popover on a tap | a button named *More about ‹label›*, `aria-expanded`, `Escape` closes it and focus goes back |
 | D Reason | why it cannot be done now, whom to ask | the `_Reason` bubble (case 2 above) | the bubble on a tap | focusable, `aria-disabled`, the reason its `aria-describedby`, read without the bubble |
-| E Tooltip | an icon button's name, a shortcut, a cut title — never help, never the only place of anything | on hover and focus | on a tap | a description |
+| E Tooltip | an icon button's name, a shortcut, a cut title — never help, never the only place of anything | on hover and focus; a mouse's press of its control closes it | on a tap | a description |
 
 **Which tier, in one sentence:** what is needed to do it right *now* is B; what explains *why* is
 C; what says why it *cannot* be done now is D; and where the name already says it all, there is no
