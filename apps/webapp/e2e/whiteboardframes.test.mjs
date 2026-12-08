@@ -33,7 +33,7 @@ const COLOURS = ['amber', 'lime', 'green', 'teal', 'blue', 'violet', 'magenta', 
  * The largest board a scene holds: 5,000 objects in a grid, notes, shapes, text, 50 tables of 5 × 8
  * cells and 900 connectors over the three routes with labels and their heads (specification-client.md
  * §15.3), joining objects beside, below and far from each other; 300 of the notes, shapes and texts
- * turned, as the build plan's Z2 measures rotation's cost; below the grid three tables at the limit,
+ * turned, so the frames measured include rotation's cost; below the grid three tables at the limit,
  * 20 × 100 with words in every cell, the last in the board's order. The first object carries nine
  * connectors, which a writer drags.
  */

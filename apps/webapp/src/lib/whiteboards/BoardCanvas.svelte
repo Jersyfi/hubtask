@@ -273,7 +273,7 @@
   });
 
   // The thread the address asked for, shown in the room the sheet or the pane leaves, once its
-  // comments and the stage's size are known (F-3's open item: at 390 it stood under the sheet).
+  // comments and the stage's size are known: shown sooner, at 390 it stood under the sheet.
   // One the comments do not hold - taken back, or of another board - is said in the pane, and the
   // board opens as it would without it.
   // A read that failed keeps the thread asked for: once *Try again* reads the comments, it is shown.

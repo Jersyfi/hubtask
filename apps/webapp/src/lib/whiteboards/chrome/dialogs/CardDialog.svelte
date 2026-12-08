@@ -4,7 +4,7 @@
   // *Page or whiteboard* from *Insert* (UC-CNV-02 check 10, scene dock): a page or a board of the
   // hub - a frame of it, *Whole board* first - put as its card where things land. The lists are the
   // hub's, a page at a time (no page numbers); a board's frames are read from its saved objects, as
-  // the page's "/" › *Whiteboard* reads them (`specification-client.md` §8.7, As E.1 built it).
+  // the page's "/" › *Whiteboard* reads them (`specification-client.md` §8.7).
   // The board itself is not offered: a card of a board on itself leads nowhere new. A page says its
   // own icon and the page it stands under, and the pages are narrowed by their titles' words.
   import { Button, Dialog, Input, LoadMore, Radio, Stack } from '@hubtask/design-system/components';

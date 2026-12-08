@@ -1927,7 +1927,7 @@ export class BoardStore {
   /**
    * Objects drawn as words whose words need more height than they store - a script's save, a long
    * list in a small note - are drawn, hit and chosen at that height; nothing is written until a
-   * writer changes them, which stores the height (§4.4, "As B built it").
+   * writer changes them, which stores the height (§4.4).
    */
   fitWords(shown: readonly Element[], layout: (e: Element) => TextLayout, tableLayoutOf: (e: Element) => { height: number }): void {
     const needs = new Map<string, number | undefined>();

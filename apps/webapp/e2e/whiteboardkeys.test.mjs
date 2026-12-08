@@ -711,8 +711,7 @@ test('chromium: the keys of a chosen object and of the board do their acts, and 
   await page.keyboard.press('ControlOrMeta+z');
   assert.equal(await objects(), 2);
 
-  // N puts a note and opens its words. The field opens without the focus, as Enter's does (stage B
-  // puts that right), so the walk focuses it.
+  // N puts a note and opens its words.
   await canvas.focus();
   await page.keyboard.press('n');
   assert.equal(await objects(), 3, 'N did not put a note');
