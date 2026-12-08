@@ -30,14 +30,39 @@ func tooLarge(err error) bool {
 	return refusal != nil && refusal.DetailCode == "whiteboards.convert_too_large"
 }
 
-// readUpTo reads at most limit bytes; one byte more is the refusal, never a cut.
+// readUpTo reads at most limit bytes; one byte more is the refusal, never a cut. It reads in
+// growing chunks joined once at the end, as io.ReadAll does, but allocates each by make: the race
+// detector's build compiles io.ReadAll's append(nil, make(…)...) without its optimisation, so
+// that each chunk is allocated twice (security.md §7).
 func readUpTo(r io.Reader, limit int64) ([]byte, error) {
-	data, err := io.ReadAll(io.LimitReader(r, limit+1))
-	if err != nil {
-		return nil, err
+	r = io.LimitReader(r, limit+1)
+	var chunks [][]byte
+	size := 0
+	for next, done := 512, false; !done; next += next / 2 {
+		chunk := make([]byte, next)
+		n := 0
+		for n < len(chunk) {
+			read, err := r.Read(chunk[n:])
+			n += read
+			if errors.Is(err, io.EOF) {
+				done = true
+				break
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+		chunks, size = append(chunks, chunk[:n]), size+n
 	}
-	if int64(len(data)) > limit {
+	if int64(size) > limit {
 		return nil, domain.ConvertTooLarge(limit)
+	}
+	if len(chunks) == 1 {
+		return chunks[0], nil
+	}
+	data := make([]byte, 0, size)
+	for _, chunk := range chunks {
+		data = append(data, chunk...)
 	}
 	return data, nil
 }

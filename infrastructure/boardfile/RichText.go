@@ -207,7 +207,15 @@ func (r *richReader) between(n *richNode) {
 		return
 	}
 	end := len(r.text)
-	r.text = append(r.text, make([]byte, extra)...)
+	// Grown by hand: the race detector's build compiles append(text, make(…)...) without its
+	// optimisation, so that the room is allocated twice (security.md §7).
+	if need := end + extra; need <= cap(r.text) {
+		r.text = r.text[:need]
+	} else {
+		grown := make([]byte, need, need+need/4)
+		copy(grown, r.text)
+		r.text = grown
+	}
 	for i := len(n.children) - 1; i >= 0; i-- {
 		at := n.children[i]
 		inserted := r.beforeChild(n, i)
