@@ -782,11 +782,11 @@ lines. The `Composer` takes `format`, a formatting bar inside its frame, and gro
 `FloatingBar` is the one floating surface - `FloatingToolbar`, a board's islands and its selection
 bar - at `r-lg` on `bg-raised`.
 
-* **`Dock`**, **`CanvasIsland`**, **`CanvasPane`** — a canvas's chrome (the whiteboard's W-15): the
-  board styles only what it draws. `Dock` is the tools at the foot on `FloatingBar` and `Toolbar`:
-  groups split by seams, one tab stop with the arrows inside, each tool its glyph over its key in
-  mono, the pressed look `IconButton`'s tint and edge, a dot for a held tool, a corner mark for a
-  fan; the key is never in the name but in `aria-keyshortcuts` and the tooltip, which names the
+* **`Dock`**, **`CanvasIsland`**, **`CanvasPane`** — a canvas's chrome, built from the design
+  system's components, so the board styles only what it draws. `Dock` is the tools at the foot on
+  `FloatingBar` and `Toolbar`: groups split by seams, one tab stop with the arrows inside, each
+  tool its glyph over its key in mono, the pressed look `IconButton`'s tint and edge, a dot for a
+  held tool, a corner mark for a fan; the key is never in the name but in `aria-keyshortcuts` and the tooltip, which names the
   tool, says in a few words what it does and shows the key (`Tooltip`'s `keys` and `detail`). Below
   `medium` the tools grow to `layout.target` and lose their keys. `CanvasIsland` is a group of
   controls in a corner of the canvas or at its top centre, named, placed by its corner and raised

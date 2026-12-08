@@ -702,7 +702,7 @@ it, order it and decide who may touch it.
   scene, so an object seeded from one names nobody). A writer seeds an empty document from the
   board's saved scene, a large one in parts of at most 256 KiB under a `seeding` mark; a reader is
   connected read-only and, before the document holds anything, draws the scene as last saved. One
-  writer saves the scene beside the document, without `If-Match` (A-4, `packages/whiteboard`
+  writer saves the scene beside the document, without `If-Match` (`packages/whiteboard`
   `saver.ts`): among the writers present, one that announces the highest scene version it writes
   (`writes`), and among those the one with the lowest client identifier of the document. The others
   save only when they leave with unsaved changes. The saver waits for a pause of 1.2 seconds up to a
