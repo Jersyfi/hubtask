@@ -170,7 +170,7 @@
   /** ⋯: what folded out of the row first, then the object's menu whole, as a right click opens it (§11.3). */
   function moreOf(folded: readonly string[]): MenuItem[] {
     const out: MenuItem[] = folded.map((id, i) => ({
-      id: `bar:${id}`, label: t(LABELS[id] ?? 'app.whiteboards.more'), hasSeparatorBefore: i === 0 ? false : undefined,
+      id: `bar:${id}`, label: t(LABELS[id] ?? 'app.whiteboards.more'), icon: iconOf(id), hasSeparatorBefore: i === 0 ? false : undefined,
       disabledReason: id === 'table.row.add' ? tableFull(chosen, 'row') : id === 'table.col.add' ? tableFull(chosen, 'col') : undefined,
     }));
     const acts = actsOf(store, moreOpening);
@@ -188,6 +188,22 @@
     'arrange.distribute': 'app.whiteboards.distribute',
     'table.head': 'app.whiteboards.table_head', 'table.row.add': 'app.whiteboards.table_row_add', 'table.col.add': 'app.whiteboards.table_col_add',
     group: 'app.whiteboards.group', comment: 'app.whiteboards.comment_here', lock: 'app.whiteboards.lock', 'several.count': 'app.whiteboards.several',
+    'text.align': 'app.whiteboards.text_align', 'vote.give': 'app.whiteboards.vote_give', 'vote.take': 'app.whiteboards.vote_take',
+  };
+  /** A folded act's glyph under ⋯: the one its control draws in the bar. */
+  function iconOf(id: string): MenuItem['icon'] {
+    if (id === 'text.align') return ALIGN_GLYPHS[alignNow];
+    if (id === 'arrange.align') return ALIGN_ICONS[ALIGNS[0] as keyof typeof ALIGN_ICONS];
+    if (id === 'arrange.distribute') return DISTRIBUTE_ICONS.x;
+    if (id === 'lock') return allLocked ? 'lock-open' : 'lock';
+    return ICONS[id];
+  }
+  const ICONS: Record<string, MenuItem['icon']> = {
+    colour: 'palette', 'shape.fill': 'palette', 'text.size': 'a-large-small', 'text.bold': 'bold', 'text.italic': 'italic', 'text.list': 'list',
+    'shape.outline': 'shapes', 'line.style': 'pen-line', 'connector.route': 'spline', 'connector.head.start': 'arrow-left', 'connector.head.end': 'arrow-right',
+    'connector.label': 'captions', 'task.make': 'square-check', 'file.open': 'external-link', 'link.open': 'external-link', 'card.open': 'external-link',
+    'link.address': 'link', 'table.head': 'table', 'table.row.add': 'plus', 'table.col.add': 'plus', group: 'group', comment: 'message-circle',
+    'vote.give': 'plus', 'vote.take': 'minus',
   };
   function chose(id: string) {
     if (!id.startsWith('bar:')) { runAct(store, id); return; }

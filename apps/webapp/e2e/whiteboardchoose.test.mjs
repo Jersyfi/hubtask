@@ -625,6 +625,23 @@ test('chromium 390 px: on a phone the bar\'s line says how full the board is, an
   assert.deepEqual(failures, []);
 });
 
+test('chromium 390 px: a note\'s ⋯ on a phone\'s bar lists the folded acts by their names, each with its glyph, and no More inside More (scene select)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser, { width: 390, height: 844 });
+  t.after(() => context.close());
+  const on = await screenOf(page, 80, 70);
+  await page.mouse.click(on.x, on.y);
+  await page.getByRole('button', { name: 'Properties' }).click();
+  await page.locator('[data-board-bar]').getByRole('button', { name: 'More' }).click();
+  const items = page.getByRole('menuitem');
+  await items.first().waitFor({ timeout: 5_000 });
+  const rows = await items.evaluateAll((all) => all.map((each) => ({ name: each.textContent.trim(), glyph: !!each.querySelector('svg') })));
+  assert.deepEqual(rows.slice(0, 3).map((row) => row.name), ['Italic', 'Bulleted list', 'Align'], `the folded acts: ${JSON.stringify(rows)}`);
+  assert.ok(rows.every((row) => row.name !== 'More'), `More stands inside More: ${JSON.stringify(rows)}`);
+  assert.ok(rows.slice(0, 3).every((row) => row.glyph), `a folded act has no glyph: ${JSON.stringify(rows)}`);
+  assert.deepEqual(failures, []);
+});
+
 /** The bar's items in their order, as `data-bar` names them; those folded under ⋯ apart. */
 const barOf = (page) => page.locator('[data-board-bar]').evaluate((bar) => {
   const all = [...bar.querySelectorAll('[data-bar]')];
