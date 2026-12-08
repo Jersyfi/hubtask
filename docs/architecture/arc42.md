@@ -267,7 +267,7 @@ graph LR
 | **Workflow** | an entry type's statuses in categories, steps with who may take them, the scheme per hub, forms per channel | A workflow is published as a draft first; its preview says what it moves (UC-FLW-*) |
 | **Configuration** | `Revision`, `Proposal`, `Sandbox`, `Template`, `Finding` | One document per workspace and hub: plan, apply, versions, rollback, templates (goal sets and kinds of work among the workspace's), the check ([configuration.md](./configuration.md)) |
 | **Knowledge** | `Page`, `Article`, `Comment`, `Share`, `File`, `Post` | Pages in a hub's space, versions, review dates, references, covers; a post is a page with a date, an audience and read confirmations (UC-DOC-*) |
-| **Whiteboard** | `Board`, `Element`, `Scene`, `Comment` | A live document beside its saved projection (UC-CNV-*) |
+| **Whiteboard** | `Board`, `Element`, `Scene`, `Comment`, `Version`, `Template` | A live document beside its saved projection, its history of versions, and the workspace's own templates (UC-CNV-*) |
 | **Realtime** | `Ref`, `Update`, `Snapshot`, `Head` | Live documents of pages and boards: the server relays and keeps the updates, clients merge ([offline-sync.md](./offline-sync.md) §13) |
 | **Planning** | `Baseline`, `Variance`, `Estimate`, `Release`, sprints, dependencies, the time tolerance | Scheduling with lags, critical path, baselines; the roadmap is read from Goals' portfolio (UC-PLN-*) |
 | **Timekeeping** | time records, `CostRate`, `BillingRate`, `Budget`, `Burn` | Approved records are kept, a person erased is pseudonymised (UC-TIM-*) |
