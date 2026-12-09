@@ -392,6 +392,10 @@ finding is fixed, by the commit named, or answered.
 9. What the door answers for `GRID`: fixed, "a background outside the three reaches the use case
    and answers 422"; 422 `whiteboards.background_invalid`, as §13 says. The offline case is not
    walked (KC-66).
+10. A restore dropped the background: found by a fix worker after the round, fixed, "a restore
+    writes a board's background back" (`4f87841f2`; `TestABoardsBackgroundTravelsThroughTheArchive`
+    and the column-coverage test, seen red). `ImportWhiteboard` named no `background`, and
+    `db/schema.sql` lacked the column, so the coverage test could not see it.
 
 **K3, Focus.**
 

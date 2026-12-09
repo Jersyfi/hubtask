@@ -2866,6 +2866,8 @@ pull request leaves draft, and a database migrated on this branch is rebuilt.
 * `InsertWhiteboard` takes `sqlc.arg('background')`; a board made new, from a template or from a
   file passes `DOTS`, a copy passes its source's.
 * `UpdateWhiteboard` sets `background = sqlc.arg('background')` beside the title.
+* `ImportWhiteboard` (`db/queries/BackupImport.sql`) writes `background` and sets it over a board
+  that is there; an archive written before 0474 carries no key and restores `DOTS`.
 
 `make generate` regenerates the code; no hand-written SQL.
 
@@ -2914,6 +2916,7 @@ pull request leaves draft, and a database migrated on this branch is rebuilt.
 | `TestCopyKeepsTheBackground` (`Copy_test.go`) | a copy of a `NONE` board is `NONE` |
 | `TestABackgroundChangeMakesNoVersion` (`Boards_test.go`) | a change of the background alone adds no version and folds none; a change of the title and the background does as today |
 | `test/integration/whiteboard_repository_test.go`, "background" | the column round-trips through `Update` and `Find`; a row inserted without the column, as an older server's insert, reads `DOTS`; another tenant's board is not found by `Find` and not changed by `Update` (cross-tenant negative) |
+| `TestABoardsBackgroundTravelsThroughTheArchive` (same file) | the export carries `LINES`; a restore writes it into an empty workspace and over a board set to `NONE`; a row without the key restores `DOTS`. `TestARestoreWritesBackEveryColumnTheSchemaHolds` holds the column in the import |
 | `presentation/rest/BoardBackgroundDoor_test.go` | a PATCH with `background: "LINES"` reaches `UpdateWhiteboard` and answers 200; `background: 7` is a malformed body, 400 `request.body_malformed`, before the use case; `background: "GRID"` reaches the use case, as the door checks no enumeration, and its refusal answers 422 `whiteboards.background_invalid` |
 | `presentation/mcp/BackgroundTool_test.go` | the `update_whiteboard` tool's input schema holds `background`, as a string without an enumeration |
 | `TestUpdateWhiteboardSetsTheBackground`, through the descriptor's handler | the input `background: LINES` reaches the change, and the output answers `background` |
