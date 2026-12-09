@@ -6791,6 +6791,7 @@ class Whiteboard(TypedDict, total=False):
     id: Required[str]
     hub_id: Required[str]
     title: Required[str]
+    background: Required[Literal["DOTS", "LINES", "NONE"]]
     element_count: Required[int]
     elements: list["WhiteboardElement"]
     trashed_at: Required[str | None]
@@ -6807,6 +6808,7 @@ class WhiteboardRead(TypedDict, total=False):
     id: Required[str]
     hub_id: Required[str]
     title: Required[str]
+    background: Required[Literal["DOTS", "LINES", "NONE"]]
     element_count: Required[int]
     elements: Required[list["WhiteboardElement"]]
     trashed_at: Required[str | None]
@@ -7734,6 +7736,7 @@ class WhiteboardMove(TypedDict, total=False):
 
 class WhiteboardChange(TypedDict, total=False):
     title: str
+    background: Literal["DOTS", "LINES", "NONE"]
     elements: list["WhiteboardElement"]
     scene_version: int
 

@@ -3670,6 +3670,7 @@ type Whiteboard struct {
 	OrderKey       *string
 	SearchWords    string
 	SearchDocument interface{}
+	Background     string
 }
 
 type WhiteboardComment struct {

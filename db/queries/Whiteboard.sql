@@ -3,20 +3,20 @@
 
 -- name: InsertWhiteboard :exec
 INSERT INTO whiteboard (id, tenant_id, hub_id, title, scene, created_by, created_at, updated_by, updated_at, version,
-  parent_page_id, order_key)
+  parent_page_id, order_key, background)
 VALUES (sqlc.arg('id'), current_tenant_id(), sqlc.arg('hub_id'), sqlc.arg('title'), sqlc.arg('scene'),
   sqlc.arg('created_by'), sqlc.arg('at'), sqlc.arg('created_by'), sqlc.arg('at'), 1,
-  sqlc.narg('parent_page_id'), sqlc.narg('order_key'));
+  sqlc.narg('parent_page_id'), sqlc.narg('order_key'), sqlc.arg('background'));
 
 -- name: FindWhiteboard :one
 SELECT id, hub_id, title, scene, deleted_at, created_by, created_at, updated_by, updated_at, version,
-       parent_page_id, order_key
+       parent_page_id, order_key, background
 FROM whiteboard
 WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id');
 
 -- name: FindWhiteboardForUpdate :one
 SELECT id, hub_id, title, scene, deleted_at, created_by, created_at, updated_by, updated_at, version,
-       parent_page_id, order_key
+       parent_page_id, order_key, background
 FROM whiteboard
 WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')
 FOR UPDATE;
@@ -33,7 +33,7 @@ WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id') AND version = sqlc
 -- name: UpdateWhiteboard :execrows
 -- Optimistic: zero rows is a board changed meanwhile.
 UPDATE whiteboard SET
-  title = sqlc.arg('title'), scene = sqlc.arg('scene'), deleted_at = sqlc.narg('deleted_at'),
+  title = sqlc.arg('title'), scene = sqlc.arg('scene'), background = sqlc.arg('background'), deleted_at = sqlc.narg('deleted_at'),
   updated_by = sqlc.arg('updated_by'), updated_at = sqlc.arg('updated_at'), version = version + 1,
   parent_page_id = sqlc.narg('parent_page_id'), order_key = sqlc.narg('order_key'),
   -- Who trashed it is written by the write that trashes it - its writer - and kept while it stays
@@ -52,7 +52,7 @@ WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id') AND version = sqlc
 -- A hub's boards, the last changed first, without their scenes; the trash or the rest; after the
 -- board `after` names when it is given (a page's cursor).
 SELECT w.id, w.hub_id, w.title, jsonb_array_length(w.scene)::int AS elements, w.deleted_at,
-       w.created_by, w.created_at, w.updated_by, w.updated_at, w.version, w.parent_page_id, w.order_key
+       w.created_by, w.created_at, w.updated_by, w.updated_at, w.version, w.parent_page_id, w.order_key, w.background
 FROM whiteboard w
 WHERE w.tenant_id = current_tenant_id() AND w.hub_id = sqlc.arg('hub_id')
   AND (w.deleted_at IS NOT NULL) = sqlc.arg('trashed')::boolean
@@ -67,7 +67,7 @@ LIMIT sqlc.arg('batch');
 -- top first, then by key; a board a pod of the previous release wrote without a key after the
 -- keyed ones, by title.
 SELECT w.id, w.hub_id, w.title, jsonb_array_length(w.scene)::int AS elements, w.deleted_at,
-       w.created_by, w.created_at, w.updated_by, w.updated_at, w.version, w.parent_page_id, w.order_key
+       w.created_by, w.created_at, w.updated_by, w.updated_at, w.version, w.parent_page_id, w.order_key, w.background
 FROM whiteboard w
 WHERE w.tenant_id = current_tenant_id() AND w.hub_id = sqlc.arg('hub_id') AND w.deleted_at IS NULL
 ORDER BY w.parent_page_id NULLS FIRST, w.order_key NULLS LAST, w.title COLLATE hubtask_name, w.id

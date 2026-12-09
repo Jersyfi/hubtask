@@ -175,7 +175,7 @@ func (WhiteboardRepository) Insert(ctx context.Context, board whiteboard.Board) 
 	}
 	if err := queries.InsertWhiteboard(ctx, sqlc.InsertWhiteboardParams{
 		ID: ids[0], HubID: ids[1], Title: board.Title, Scene: scene, CreatedBy: ids[2], At: timestampOf(board.CreatedAt),
-		ParentPageID: parent, OrderKey: optionalText(board.OrderKey),
+		ParentPageID: parent, OrderKey: optionalText(board.OrderKey), Background: string(board.Background),
 	}); err != nil {
 		return boardFailed("writing the board", err)
 	}
@@ -236,7 +236,7 @@ func (WhiteboardRepository) Update(ctx context.Context, board whiteboard.Board, 
 	}
 	rows, err := queries.UpdateWhiteboard(ctx, sqlc.UpdateWhiteboardParams{
 		ParentPageID: parent, OrderKey: optionalText(board.OrderKey),
-		Title: board.Title, Scene: scene, DeletedAt: optionalTimestamp(board.DeletedAt), UpdatedBy: ids[1],
+		Title: board.Title, Scene: scene, Background: string(board.Background), DeletedAt: optionalTimestamp(board.DeletedAt), UpdatedBy: ids[1],
 		UpdatedAt: timestampOf(board.UpdatedAt), ID: ids[0], DeletedByType: optionalText(string(board.DeletedByKind)),
 		ExpectedVersion: int32(expected), //nolint:gosec // a row's version
 	})
@@ -300,7 +300,7 @@ func (WhiteboardRepository) List(ctx context.Context, hubID shared.ID, trashed b
 		board, err := boardFrom(sqlc.FindWhiteboardRow{
 			ID: row.ID, HubID: row.HubID, Title: row.Title, Scene: []byte("[]"), DeletedAt: row.DeletedAt,
 			CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt, UpdatedBy: row.UpdatedBy, UpdatedAt: row.UpdatedAt,
-			Version: row.Version, ParentPageID: row.ParentPageID, OrderKey: row.OrderKey,
+			Version: row.Version, ParentPageID: row.ParentPageID, OrderKey: row.OrderKey, Background: row.Background,
 		})
 		return repository.Summary{Board: board, Elements: int(row.Elements)}, err
 	})
@@ -326,7 +326,7 @@ func (WhiteboardRepository) Tree(ctx context.Context, hubID shared.ID, limit int
 		board, err := boardFrom(sqlc.FindWhiteboardRow{
 			ID: row.ID, HubID: row.HubID, Title: row.Title, Scene: []byte("[]"), DeletedAt: row.DeletedAt,
 			CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt, UpdatedBy: row.UpdatedBy, UpdatedAt: row.UpdatedAt,
-			Version: row.Version, ParentPageID: row.ParentPageID, OrderKey: row.OrderKey,
+			Version: row.Version, ParentPageID: row.ParentPageID, OrderKey: row.OrderKey, Background: row.Background,
 		})
 		return repository.Summary{Board: board, Elements: int(row.Elements)}, err
 	})
@@ -427,7 +427,7 @@ func boardFrom(row sqlc.FindWhiteboardRow) (whiteboard.Board, error) {
 		ParentPageID: parent, OrderKey: stringFrom(row.OrderKey),
 		ID: ids[0], HubID: ids[1], Title: row.Title, Scene: scene, DeletedAt: optionalTime(row.DeletedAt),
 		CreatedBy: ids[2], CreatedAt: timeFrom(row.CreatedAt), UpdatedBy: ids[3], UpdatedAt: timeFrom(row.UpdatedAt),
-		Version: int(row.Version),
+		Version: int(row.Version), Background: whiteboard.Background(row.Background),
 	}, nil
 }
 

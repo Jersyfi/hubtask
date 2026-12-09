@@ -427,3 +427,66 @@ func TestATrashIsReadAPageAtATime(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// UC-CNV-01 check 32, against the database: a board's background is written and read back, a row
+// an older server inserts without it reads dots (migration 0474), and the workspace next door
+// neither finds the board nor changes its background.
+func TestABoardKeepsItsBackground(t *testing.T) {
+	ctx := context.Background()
+	hub, board, _ := seedBoard(ctx, t)
+	older := freshID(t)
+	if _, err := adminPool(ctx, t).Exec(ctx, `INSERT INTO whiteboard (id, tenant_id, hub_id, title, scene, created_by, created_at, updated_by, updated_at, version)
+		VALUES ($1, $2, $3, 'Older', '[]', $4, now(), $4, now(), 1)`,
+		older.String(), tenantA.String(), hub.String(), authorA.String()); err != nil {
+		t.Fatalf("a board without its background: %v", err)
+	}
+	repo := postgres.NewWhiteboardRepository()
+	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		read, err := repo.Find(ctx, board)
+		if err != nil {
+			return err
+		}
+		read.Background, read.UpdatedBy, read.UpdatedAt = whiteboard.BackgroundLines, authorA, at
+		if err := repo.Update(ctx, read, read.Version); err != nil {
+			return err
+		}
+		if again, err := repo.Find(ctx, board); err != nil || again.Background != whiteboard.BackgroundLines {
+			t.Errorf("read back %q, %v, want LINES", again.Background, err)
+		}
+		if list, err := repo.List(ctx, hub, false, "", 10); err != nil || len(list) != 2 {
+			t.Errorf("list %+v, %v", list, err)
+		} else {
+			for _, each := range list {
+				if want := map[shared.ID]whiteboard.Background{board: whiteboard.BackgroundLines, older: whiteboard.BackgroundDots}[each.Board.ID]; each.Board.Background != want {
+					t.Errorf("listed %s with %q, want %q", each.Board.Title, each.Board.Background, want)
+				}
+			}
+		}
+		if made, err := repo.Find(ctx, older); err != nil || made.Background != whiteboard.BackgroundDots {
+			t.Errorf("a board an older server made reads %q, %v, want DOTS", made.Background, err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
+		if _, err := repo.Find(ctx, board); err == nil {
+			t.Error("the workspace next door found the board")
+		}
+		if err := repo.Update(ctx, whiteboard.Board{ID: board, Title: "Retro", Background: whiteboard.BackgroundNone, UpdatedBy: authorB, UpdatedAt: at}, 2); err == nil {
+			t.Error("the workspace next door set the background")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		if read, err := repo.Find(ctx, board); err != nil || read.Background != whiteboard.BackgroundLines {
+			t.Errorf("after the workspace next door the background is %q, %v", read.Background, err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}

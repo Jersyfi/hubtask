@@ -11803,6 +11803,27 @@ func (e WebhookSubscriptionUpdateState) Valid() bool {
 	}
 }
 
+// Defines values for WhiteboardBackground.
+const (
+	WhiteboardBackgroundDOTS  WhiteboardBackground = "DOTS"
+	WhiteboardBackgroundLINES WhiteboardBackground = "LINES"
+	WhiteboardBackgroundNONE  WhiteboardBackground = "NONE"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardBackground enum.
+func (e WhiteboardBackground) Valid() bool {
+	switch e {
+	case WhiteboardBackgroundDOTS:
+		return true
+	case WhiteboardBackgroundLINES:
+		return true
+	case WhiteboardBackgroundNONE:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WhiteboardBacklinkListDataSourceKind.
 const (
 	WhiteboardBacklinkListDataSourceKindCOMMENT    WhiteboardBacklinkListDataSourceKind = "COMMENT"
@@ -11842,6 +11863,27 @@ func (e WhiteboardBacklinkListDataStrength) Valid() bool {
 	case WhiteboardBacklinkListDataStrengthEMBED:
 		return true
 	case WhiteboardBacklinkListDataStrengthMENTION:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardChangeBackground.
+const (
+	WhiteboardChangeBackgroundDOTS  WhiteboardChangeBackground = "DOTS"
+	WhiteboardChangeBackgroundLINES WhiteboardChangeBackground = "LINES"
+	WhiteboardChangeBackgroundNONE  WhiteboardChangeBackground = "NONE"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardChangeBackground enum.
+func (e WhiteboardChangeBackground) Valid() bool {
+	switch e {
+	case WhiteboardChangeBackgroundDOTS:
+		return true
+	case WhiteboardChangeBackgroundLINES:
+		return true
+	case WhiteboardChangeBackgroundNONE:
 		return true
 	default:
 		return false
@@ -12379,6 +12421,27 @@ func (e WhiteboardExportVersion) Valid() bool {
 	case WhiteboardExportVersionN1:
 		return true
 	case WhiteboardExportVersionN2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardReadBackground.
+const (
+	WhiteboardReadBackgroundDOTS  WhiteboardReadBackground = "DOTS"
+	WhiteboardReadBackgroundLINES WhiteboardReadBackground = "LINES"
+	WhiteboardReadBackgroundNONE  WhiteboardReadBackground = "NONE"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardReadBackground enum.
+func (e WhiteboardReadBackground) Valid() bool {
+	switch e {
+	case WhiteboardReadBackgroundDOTS:
+		return true
+	case WhiteboardReadBackgroundLINES:
+		return true
+	case WhiteboardReadBackgroundNONE:
 		return true
 	default:
 		return false
@@ -29513,8 +29576,10 @@ type WebhookSubscriptionUpdateState string
 
 // Whiteboard A whiteboard of a hub. Its objects (`elements`) are left out of a list's rows; the live document (`/realtime/documents/whiteboard/{id}`) is where several people draw at once.
 type Whiteboard struct {
-	CreatedAt time.Time          `json:"created_at"`
-	CreatedBy openapi_types.UUID `json:"created_by"`
+	// Background The board's background pattern, the same for everyone. Pictures never draw it.
+	Background WhiteboardBackground `json:"background"`
+	CreatedAt  time.Time            `json:"created_at"`
+	CreatedBy  openapi_types.UUID   `json:"created_by"`
 
 	// ElementCount How many objects the board holds.
 	ElementCount int                  `json:"element_count"`
@@ -29537,6 +29602,9 @@ type Whiteboard struct {
 	// Version The optimistic lock.
 	Version int `json:"version"`
 }
+
+// WhiteboardBackground The board's background pattern, the same for everyone. Pictures never draw it.
+type WhiteboardBackground string
 
 // WhiteboardBacklinkList defines model for WhiteboardBacklinkList.
 type WhiteboardBacklinkList struct {
@@ -29561,6 +29629,9 @@ type WhiteboardBacklinkListDataStrength string
 
 // WhiteboardChange defines model for WhiteboardChange.
 type WhiteboardChange struct {
+	// Background Sets the board's background; only whoever may write the board. Another value is refused with whiteboards.background_invalid.
+	Background *WhiteboardChangeBackground `json:"background,omitempty"`
+
 	// Elements The board's objects, sent whole in drawing order, the last on top.
 	Elements *[]WhiteboardElement `json:"elements,omitempty"`
 
@@ -29568,6 +29639,9 @@ type WhiteboardChange struct {
 	SceneVersion *WhiteboardChangeSceneVersion `json:"scene_version,omitempty"`
 	Title        *string                       `json:"title,omitempty"`
 }
+
+// WhiteboardChangeBackground Sets the board's background; only whoever may write the board. Another value is refused with whiteboards.background_invalid.
+type WhiteboardChangeBackground string
 
 // WhiteboardChangeSceneVersion The version of the scene the client writes; 1 when not sent. A save of objects that does not name version 2 is refused with whiteboards.scene_version_old while the board's saved objects hold tables, the new outlines, heads, lines, rotation, text sizes or page and board cards, since it would drop what it does not know.
 type WhiteboardChangeSceneVersion int
@@ -29933,8 +30007,10 @@ type WhiteboardMoveToHub struct {
 
 // WhiteboardRead A board with its objects, how full it is and whether the reader may draw on it.
 type WhiteboardRead struct {
-	CreatedAt time.Time          `json:"created_at"`
-	CreatedBy openapi_types.UUID `json:"created_by"`
+	// Background The board's background pattern, the same for everyone. Pictures never draw it.
+	Background WhiteboardReadBackground `json:"background"`
+	CreatedAt  time.Time                `json:"created_at"`
+	CreatedBy  openapi_types.UUID       `json:"created_by"`
 
 	// ElementCount How many objects the board holds.
 	ElementCount int                 `json:"element_count"`
@@ -29972,6 +30048,9 @@ type WhiteboardRead struct {
 	// Writable The reader may draw on the board.
 	Writable bool `json:"writable"`
 }
+
+// WhiteboardReadBackground The board's background pattern, the same for everyone. Pictures never draw it.
+type WhiteboardReadBackground string
 
 // WhiteboardReadSceneVersion The version of the stored scene.
 type WhiteboardReadSceneVersion int
@@ -48671,7 +48750,7 @@ type ClientInterface interface {
 
 	// UpdateWhiteboardWithBody Rename a whiteboard or save its objects
 	//
-	// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the background, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422); a change of the background alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -48680,7 +48759,7 @@ type ClientInterface interface {
 
 	// UpdateWhiteboardWithApplicationMergePatchPlusJSONBody Rename a whiteboard or save its objects
 	//
-	// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the background, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422); a change of the background alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
 	//
@@ -74871,7 +74950,7 @@ func (c *Client) ReadWhiteboard(ctx context.Context, whiteboardId WhiteboardId, 
 
 // UpdateWhiteboardWithBody Rename a whiteboard or save its objects
 //
-// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+// Writes the title, the background, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422); a change of the background alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -74890,7 +74969,7 @@ func (c *Client) UpdateWhiteboardWithBody(ctx context.Context, whiteboardId Whit
 
 // UpdateWhiteboardWithApplicationMergePatchPlusJSONBody Rename a whiteboard or save its objects
 //
-// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+// Writes the title, the background, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422); a change of the background alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/merge-patch+json` content type.
 //
@@ -134385,7 +134464,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWhiteboardWithBodyWithResponse Rename a whiteboard or save its objects
 	//
-	// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the background, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422); a change of the background alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -134394,7 +134473,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWhiteboardWithApplicationMergePatchPlusJSONBodyWithResponse Rename a whiteboard or save its objects
 	//
-	// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the background, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422); a change of the background alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -202801,7 +202880,7 @@ func (c *ClientWithResponses) ReadWhiteboardWithResponse(ctx context.Context, wh
 
 // UpdateWhiteboardWithBodyWithResponse Rename a whiteboard or save its objects
 //
-// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+// Writes the title, the background, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422); a change of the background alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -202816,7 +202895,7 @@ func (c *ClientWithResponses) UpdateWhiteboardWithBodyWithResponse(ctx context.C
 
 // UpdateWhiteboardWithApplicationMergePatchPlusJSONBodyWithResponse Rename a whiteboard or save its objects
 //
-// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+// Writes the title, the background, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422); a change of the background alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 //

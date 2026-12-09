@@ -147,7 +147,7 @@ func (q *Queries) CountWhiteboardMedia(ctx context.Context, whiteboardID pgtype.
 
 const findWhiteboard = `-- name: FindWhiteboard :one
 SELECT id, hub_id, title, scene, deleted_at, created_by, created_at, updated_by, updated_at, version,
-       parent_page_id, order_key
+       parent_page_id, order_key, background
 FROM whiteboard
 WHERE tenant_id = current_tenant_id() AND id = $1
 `
@@ -165,6 +165,7 @@ type FindWhiteboardRow struct {
 	Version      int32
 	ParentPageID pgtype.UUID
 	OrderKey     *string
+	Background   string
 }
 
 func (q *Queries) FindWhiteboard(ctx context.Context, id pgtype.UUID) (FindWhiteboardRow, error) {
@@ -183,6 +184,7 @@ func (q *Queries) FindWhiteboard(ctx context.Context, id pgtype.UUID) (FindWhite
 		&i.Version,
 		&i.ParentPageID,
 		&i.OrderKey,
+		&i.Background,
 	)
 	return i, err
 }
@@ -235,7 +237,7 @@ func (q *Queries) FindWhiteboardComment(ctx context.Context, id pgtype.UUID) (Fi
 
 const findWhiteboardForUpdate = `-- name: FindWhiteboardForUpdate :one
 SELECT id, hub_id, title, scene, deleted_at, created_by, created_at, updated_by, updated_at, version,
-       parent_page_id, order_key
+       parent_page_id, order_key, background
 FROM whiteboard
 WHERE tenant_id = current_tenant_id() AND id = $1
 FOR UPDATE
@@ -254,6 +256,7 @@ type FindWhiteboardForUpdateRow struct {
 	Version      int32
 	ParentPageID pgtype.UUID
 	OrderKey     *string
+	Background   string
 }
 
 func (q *Queries) FindWhiteboardForUpdate(ctx context.Context, id pgtype.UUID) (FindWhiteboardForUpdateRow, error) {
@@ -272,6 +275,7 @@ func (q *Queries) FindWhiteboardForUpdate(ctx context.Context, id pgtype.UUID) (
 		&i.Version,
 		&i.ParentPageID,
 		&i.OrderKey,
+		&i.Background,
 	)
 	return i, err
 }
@@ -339,10 +343,10 @@ func (q *Queries) FoldWhiteboardVersion(ctx context.Context, arg FoldWhiteboardV
 const insertWhiteboard = `-- name: InsertWhiteboard :exec
 
 INSERT INTO whiteboard (id, tenant_id, hub_id, title, scene, created_by, created_at, updated_by, updated_at, version,
-  parent_page_id, order_key)
+  parent_page_id, order_key, background)
 VALUES ($1, current_tenant_id(), $2, $3, $4,
   $5, $6, $5, $6, 1,
-  $7, $8)
+  $7, $8, $9)
 `
 
 type InsertWhiteboardParams struct {
@@ -354,6 +358,7 @@ type InsertWhiteboardParams struct {
 	At           pgtype.Timestamptz
 	ParentPageID pgtype.UUID
 	OrderKey     *string
+	Background   string
 }
 
 // The whiteboard module's boards (migration 0240, M4). The tenant is the transaction's in every
@@ -368,6 +373,7 @@ func (q *Queries) InsertWhiteboard(ctx context.Context, arg InsertWhiteboardPara
 		arg.At,
 		arg.ParentPageID,
 		arg.OrderKey,
+		arg.Background,
 	)
 	return err
 }
@@ -504,7 +510,7 @@ func (q *Queries) ListBoardFiles(ctx context.Context, whiteboardID pgtype.UUID) 
 
 const listHubWhiteboards = `-- name: ListHubWhiteboards :many
 SELECT w.id, w.hub_id, w.title, jsonb_array_length(w.scene)::int AS elements, w.deleted_at,
-       w.created_by, w.created_at, w.updated_by, w.updated_at, w.version, w.parent_page_id, w.order_key
+       w.created_by, w.created_at, w.updated_by, w.updated_at, w.version, w.parent_page_id, w.order_key, w.background
 FROM whiteboard w
 WHERE w.tenant_id = current_tenant_id() AND w.hub_id = $1
   AND (w.deleted_at IS NOT NULL) = $2::boolean
@@ -535,6 +541,7 @@ type ListHubWhiteboardsRow struct {
 	Version      int32
 	ParentPageID pgtype.UUID
 	OrderKey     *string
+	Background   string
 }
 
 // A hub's boards, the last changed first, without their scenes; the trash or the rest; after the
@@ -566,6 +573,7 @@ func (q *Queries) ListHubWhiteboards(ctx context.Context, arg ListHubWhiteboards
 			&i.Version,
 			&i.ParentPageID,
 			&i.OrderKey,
+			&i.Background,
 		); err != nil {
 			return nil, err
 		}
@@ -579,7 +587,7 @@ func (q *Queries) ListHubWhiteboards(ctx context.Context, arg ListHubWhiteboards
 
 const listHubWhiteboardsTree = `-- name: ListHubWhiteboardsTree :many
 SELECT w.id, w.hub_id, w.title, jsonb_array_length(w.scene)::int AS elements, w.deleted_at,
-       w.created_by, w.created_at, w.updated_by, w.updated_at, w.version, w.parent_page_id, w.order_key
+       w.created_by, w.created_at, w.updated_by, w.updated_at, w.version, w.parent_page_id, w.order_key, w.background
 FROM whiteboard w
 WHERE w.tenant_id = current_tenant_id() AND w.hub_id = $1 AND w.deleted_at IS NULL
 ORDER BY w.parent_page_id NULLS FIRST, w.order_key NULLS LAST, w.title COLLATE hubtask_name, w.id
@@ -604,6 +612,7 @@ type ListHubWhiteboardsTreeRow struct {
 	Version      int32
 	ParentPageID pgtype.UUID
 	OrderKey     *string
+	Background   string
 }
 
 // A hub's boards outside the trash in the content tree's order (UC-CNV-10 check 1): by parent, the
@@ -631,6 +640,7 @@ func (q *Queries) ListHubWhiteboardsTree(ctx context.Context, arg ListHubWhitebo
 			&i.Version,
 			&i.ParentPageID,
 			&i.OrderKey,
+			&i.Background,
 		); err != nil {
 			return nil, err
 		}
@@ -921,25 +931,26 @@ func (q *Queries) PlacedBoardMedia(ctx context.Context, whiteboardID pgtype.UUID
 
 const updateWhiteboard = `-- name: UpdateWhiteboard :execrows
 UPDATE whiteboard SET
-  title = $1, scene = $2, deleted_at = $3,
-  updated_by = $4, updated_at = $5, version = version + 1,
-  parent_page_id = $6, order_key = $7,
+  title = $1, scene = $2, background = $3, deleted_at = $4,
+  updated_by = $5, updated_at = $6, version = version + 1,
+  parent_page_id = $7, order_key = $8,
   -- Who trashed it is written by the write that trashes it - its writer - and kept while it stays
   -- in the trash; a board no longer trashed names nobody.
   deleted_by_type = CASE
-    WHEN $3::timestamptz IS NULL THEN NULL
-    WHEN deleted_at IS NULL THEN NULLIF($8::text, '')
+    WHEN $4::timestamptz IS NULL THEN NULL
+    WHEN deleted_at IS NULL THEN NULLIF($9::text, '')
     ELSE deleted_by_type END,
   deleted_by_id = CASE
-    WHEN $3::timestamptz IS NULL THEN NULL
-    WHEN deleted_at IS NULL THEN $4
+    WHEN $4::timestamptz IS NULL THEN NULL
+    WHEN deleted_at IS NULL THEN $5
     ELSE deleted_by_id END
-WHERE tenant_id = current_tenant_id() AND id = $9 AND version = $10
+WHERE tenant_id = current_tenant_id() AND id = $10 AND version = $11
 `
 
 type UpdateWhiteboardParams struct {
 	Title           string
 	Scene           []byte
+	Background      string
 	DeletedAt       pgtype.Timestamptz
 	UpdatedBy       pgtype.UUID
 	UpdatedAt       pgtype.Timestamptz
@@ -955,6 +966,7 @@ func (q *Queries) UpdateWhiteboard(ctx context.Context, arg UpdateWhiteboardPara
 	result, err := q.db.Exec(ctx, updateWhiteboard,
 		arg.Title,
 		arg.Scene,
+		arg.Background,
 		arg.DeletedAt,
 		arg.UpdatedBy,
 		arg.UpdatedAt,

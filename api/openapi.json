@@ -39344,7 +39344,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "whiteboard set",
         "summary": "Rename a whiteboard or save its objects",
-        "description": "Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Writes the title, the background, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422); a change of the background alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -77809,6 +77809,7 @@
           "id",
           "hub_id",
           "title",
+          "background",
           "element_count",
           "trashed_at",
           "created_by",
@@ -77830,6 +77831,15 @@
           "title": {
             "type": "string",
             "maxLength": 200
+          },
+          "background": {
+            "type": "string",
+            "enum": [
+              "DOTS",
+              "LINES",
+              "NONE"
+            ],
+            "description": "The board's background pattern, the same for everyone. Pictures never draw it."
           },
           "element_count": {
             "type": "integer",
@@ -82916,6 +82926,15 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "background": {
+            "type": "string",
+            "enum": [
+              "DOTS",
+              "LINES",
+              "NONE"
+            ],
+            "description": "Sets the board's background; only whoever may write the board. Another value is refused with whiteboards.background_invalid."
           },
           "elements": {
             "type": "array",

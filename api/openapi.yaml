@@ -27323,8 +27323,11 @@ paths:
       x-hubtask-cli: "whiteboard set"
       summary: Rename a whiteboard or save its objects
       description: >
-        Writes the title, or the board's objects sent whole in drawing order - what the editors of
-        the live document save beside it. Without `If-Match` the write lands on what stands.
+        Writes the title, the background, or the board's objects sent whole in drawing order - what
+        the editors of the live document save beside it. Without `If-Match` the write lands on what
+        stands. A background other than `DOTS`, `LINES` or `NONE` is refused with
+        `whiteboards.background_invalid` (422); a change of the background alone makes no version
+        of the board's history.
         Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are
         refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of
         objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old`
@@ -47434,11 +47437,12 @@ components:
       description: >
         A whiteboard of a hub. Its objects (`elements`) are left out of a list's rows; the live
         document (`/realtime/documents/whiteboard/{id}`) is where several people draw at once.
-      required: [id, hub_id, title, element_count, trashed_at, created_by, created_at, updated_by, updated_at, version]
+      required: [id, hub_id, title, background, element_count, trashed_at, created_by, created_at, updated_by, updated_at, version]
       properties:
         id: { type: string, format: uuid }
         hub_id: { type: string, format: uuid, description: "The hub the board belongs to." }
         title: { type: string, maxLength: 200 }
+        background: { type: string, enum: [DOTS, LINES, NONE], description: "The board's background pattern, the same for everyone. Pictures never draw it." }
         element_count: { type: integer, description: "How many objects the board holds." }
         elements:
           type: array
@@ -49078,6 +49082,7 @@ components:
       type: object
       properties:
         title: { type: string, minLength: 1, maxLength: 200 }
+        background: { type: string, enum: [DOTS, LINES, NONE], description: "Sets the board's background; only whoever may write the board. Another value is refused with whiteboards.background_invalid." }
         elements:
           type: array
           maxItems: 5000
