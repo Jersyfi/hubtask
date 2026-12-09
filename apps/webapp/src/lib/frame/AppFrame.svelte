@@ -791,7 +791,7 @@
 
 </script>
 
-<div class="frame" data-density={viewport.isSpacious ? 'spacious' : undefined} data-filled={page.fills ? page.boundFrom : undefined} data-bottombar={session.isSignedIn && (!isPhone || isBottomBarShown) && !page.isFrameHidden ? '' : undefined}>
+<div class="frame" data-density={viewport.isSpacious ? 'spacious' : undefined} data-filled={page.fills ? page.boundFrom : undefined} data-bottombar={session.isSignedIn && (!isPhone || isBottomBarShown) ? '' : undefined}>
   <!-- The first stop on every page (2.4.1): the frame puts many stops between its top and the
        first control of the content, and this is the one that skips them.
        Hidden until it takes focus, so nobody with a pointer ever sees it. The click is handled
@@ -1078,7 +1078,7 @@
 
   <!-- The primary destinations where a thumb is, on `compact` only; "You" opens the account group
        as a sheet from the bottom, because there is no avatar in the bar on a phone. -->
-  {#if isPhone && isBottomBarShown && !isOutside && !page.isFrameHidden}
+  {#if isPhone && isBottomBarShown && !isOutside}
     <BottomBar
       label={t('app.nav.label')}
       destinations={phoneDestinations}
