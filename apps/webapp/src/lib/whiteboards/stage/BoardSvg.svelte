@@ -61,6 +61,8 @@
     framing: { from: Point; to: Point } | undefined;
     /** The line in progress, as the stroke it becomes. */
     drafting: Element | undefined;
+    baseline?: ComponentProps<typeof Overlays>['baseline'];
+    eraserAt?: Point;
     /** The selection box being drawn, its two corners on the board. */
     marquee: { from: Point; to: Point } | undefined;
     /** The line a gesture draws, with the object it leaves and the one it would attach to. */
@@ -84,7 +86,7 @@
   }
 
   const {
-    view, isLifted, isGridOn, moving, shown, ctx, votes, votesOwn = false, ringed, found, voteX, guides, gaps, framing, drafting, marquee, connecting, handled, isWritable, onhandle, pins, pending, openThread, onpin, peers, trailed = [], edges, spotlight, ownTrail,
+    view, isLifted, isGridOn, moving, shown, ctx, votes, votesOwn = false, ringed, found, voteX, guides, gaps, framing, drafting, baseline, eraserAt, marquee, connecting, handled, isWritable, onhandle, pins, pending, openThread, onpin, peers, trailed = [], edges, spotlight, ownTrail,
   }: Props = $props();
 
   const RENDERERS: Record<ElementKind, Component<{ element: Element; ctx: RenderContext }>> = {
@@ -144,7 +146,7 @@
   {#if framing}
     <rect class="drafting framing" x={Math.min(framing.from.x, framing.to.x)} y={Math.min(framing.from.y, framing.to.y)} width={Math.abs(framing.to.x - framing.from.x)} height={Math.abs(framing.to.y - framing.from.y)} data-board-framing />
   {/if}
-  <Overlays zoom={view.zoom} {ctx} {guides} {gaps} {drafting} {marquee} {connecting} {pins} {pending} {openThread} {onpin} {peers} {trailed} {ownTrail}>
+  <Overlays zoom={view.zoom} {ctx} {guides} {gaps} {drafting} {baseline} {eraserAt} {marquee} {connecting} {pins} {pending} {openThread} {onpin} {peers} {trailed} {ownTrail}>
     {#if handled}
       <Handles chosen={handled.map((id) => ctx.byId.get(id)).filter((e): e is Element => !!e)} byId={ctx.byId} {view} {isWritable} {onhandle} />
     {/if}
@@ -181,6 +183,7 @@
     :is(.frame > path, .stroke).width-thick { stroke-width: var(--layout-line-thick); }
     .stroke { fill: none; stroke: var(--text-primary); stroke-linecap: round; stroke-linejoin: round; }
     .stroke.highlighter { stroke-opacity: var(--opacity-marker); }
+    .stroke.erasing { opacity: var(--opacity-erasing); }
     /* A shape draws its own outline (`render/Shape.svelte`). */
     .object:not(.shape) > path { stroke: none; }
     .words { fill: var(--text-primary); font-size: var(--fs-100); }

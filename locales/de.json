@@ -18211,6 +18211,7 @@
   "app.whiteboards.marker_options_label": "Optionen des Markers",
   "app.whiteboards.pen_summary": "{colour} · {width} · {style}",
   "app.whiteboards.marker_summary": "{colour} · {width}",
+  "app.whiteboards.erased": "{count, plural, one {# Zeichnung wegradiert} other {# Zeichnungen wegradiert}}",
   "app.whiteboards.fill": "Füllung",
   "app.whiteboards.fill_none": "Keine Füllung",
   "app.whiteboards.connector_head_start": "Anfang",

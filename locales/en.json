@@ -18211,6 +18211,7 @@
   "app.whiteboards.marker_options_label": "Options of the marker",
   "app.whiteboards.pen_summary": "{colour} · {width} · {style}",
   "app.whiteboards.marker_summary": "{colour} · {width}",
+  "app.whiteboards.erased": "{count, plural, one {# drawing erased} other {# drawings erased}}",
   "app.whiteboards.fill": "Fill",
   "app.whiteboards.fill_none": "No fill",
   "app.whiteboards.connector_head_start": "Start",

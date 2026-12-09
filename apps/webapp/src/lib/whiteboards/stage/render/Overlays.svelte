@@ -10,6 +10,7 @@
   import { HEAD_SHAPES, SIDES, anchorOf, turnTransform, type Element, type Gap, type Guide, type Point, type Side } from '@hubtask/whiteboard';
 
   import { peerColour } from '../../../data/whiteboards.svelte.ts';
+  import { ERASER_REACH } from '../../tools/draw.ts';
   import { t } from '../../../i18n/i18n.svelte.ts';
   import type { Peer } from '../../peers.ts';
   import type { RenderContext } from './context.ts';
@@ -26,6 +27,10 @@
     ctx: RenderContext;
     /** The line in progress, as the stroke it becomes. */
     drafting: Element | undefined;
+    /** With Shift, the level the straight line's angle counts from. */
+    baseline?: { from: Point; to: Point };
+    /** The eraser's place on the board, ringed by its reach. */
+    eraserAt?: Point;
     marquee: { from: Point; to: Point } | undefined;
     /**
      * The line a gesture draws (§5.8, §6.5): its path; the object it leaves and that side; the
@@ -52,7 +57,7 @@
   /** The glyph that points the way a side faces. */
   const SIDE_ICON = { TOP: 'arrow-up', RIGHT: 'arrow-right', BOTTOM: 'arrow-down', LEFT: 'arrow-left' } as const;
 
-  const { zoom, ctx, guides, gaps, drafting, marquee, connecting, pins, pending, openThread, onpin, peers, trailed, ownTrail, children }: Props = $props();
+  const { zoom, ctx, guides, gaps, drafting, baseline, eraserAt, marquee, connecting, pins, pending, openThread, onpin, peers, trailed, ownTrail, children }: Props = $props();
 
   // The marks a line's drawing puts at the screen's size, from the tokens (rule 15): a side's dot as
   // a handle, the side it leaves a ring wider, the side it would keep the turn's knob; the ring a
@@ -91,7 +96,9 @@
     <line class="guide" y1={guide.at} y2={guide.at} x1={guide.from} x2={guide.to} />
   {/if}
 {/each}
+{#if baseline}<line class="baseline" x1={baseline.from.x} y1={baseline.from.y} x2={baseline.to.x} y2={baseline.to.y} data-board-baseline />{/if}
 {#if drafting}<g data-board-drafting><Stroke element={drafting} {ctx} /></g>{/if}
+{#if eraserAt}<circle class="eraser-ring" cx={eraserAt.x} cy={eraserAt.y} r={ERASER_REACH / zoom} data-board-eraser />{/if}
 {#if connecting}
   <path class="line-draft" class:set={!!connecting.set} d={connecting.d} data-board-draft={connecting.set ? 'set' : ''} />
   {#if connecting.set}
@@ -165,6 +172,11 @@
 <style>
   .line-draft { fill: none; stroke: var(--accent-primary); stroke-width: var(--bw-ring); stroke-dasharray: calc(var(--sp-050) + var(--sp-025)) var(--sp-050); vector-effect: non-scaling-stroke; pointer-events: none; }
   .line-draft.set { stroke-dasharray: none; }
+  .baseline { stroke: var(--accent-primary); stroke-width: var(--bw-hairline); stroke-dasharray: var(--sp-050) var(--sp-050); vector-effect: non-scaling-stroke; pointer-events: none; }
+  .eraser-ring { fill: none; stroke: var(--border-strong); stroke-width: var(--bw-thick); vector-effect: non-scaling-stroke; pointer-events: none; }
+  @media (forced-colors: active) {
+    .eraser-ring { stroke: Highlight; }
+  }
   .draft-head { fill: none; stroke: var(--accent-primary); stroke-width: var(--layout-line-medium); stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
   .draft-end { fill: var(--bg-surface); stroke: var(--accent-primary); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; pointer-events: none; }
   .ring { fill: none; stroke: var(--accent-primary); stroke-width: var(--bw-ring); vector-effect: non-scaling-stroke; pointer-events: none; }

@@ -14,6 +14,7 @@
 <path
   class:highlighter={e.pen === 'HIGHLIGHTER'}
   class:chosen={ctx.chosen.has(e.id)}
+  class:erasing={ctx.erasing?.has(e.id)}
   class={['stroke', `style-${lineLook(e).style.toLowerCase()}`]}
   d={strokePath(e)}
   style:stroke={ctx.inkOf(e)}

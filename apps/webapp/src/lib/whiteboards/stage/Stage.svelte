@@ -124,6 +124,16 @@
         }
       : undefined,
   );
+  /** With Shift, the level the straight line's angle counts from, as long as the line (scene pens). */
+  const baseline = $derived.by(() => {
+    if (gesture?.kind !== 'draw' || !gesture.isStraight) return undefined;
+    const [from, to] = gesture.points;
+    return from && to ? { from, to: { x: from.x + Math.hypot(to.x - from.x, to.y - from.y), y: from.y } } : undefined;
+  });
+  /** Where the pointer stands on the stage while it is over the board: the eraser's ring follows it. */
+  let hovering = $state<Point | undefined>();
+  const eraserAt = $derived(hovering && (store.tool === 'ERASER' || gesture?.kind === 'erase') ? toBoard(store.view, hovering) : undefined);
+  const erasing = $derived<ReadonlySet<string>>(new Set(gesture?.kind === 'erase' ? gesture.held : []));
   const marquee = $derived(gesture?.kind === 'box' ? gesture : undefined);
   /** The line a gesture draws while it runs, the object it would attach to, and the side (§5.8, §6.5). */
   const connecting = $derived.by(() => {
@@ -150,7 +160,7 @@
   function pointerOf(event: PointerEvent | MouseEvent): PointerInfo {
     return {
       id: 'pointerId' in event ? event.pointerId : 0, type: 'pointerType' in event ? event.pointerType : 'mouse', client: { x: event.clientX, y: event.clientY }, screen: screenOf(event), at: pointOf(event),
-      shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, alt: event.altKey, button: event.button, time: performance.now(),
+      shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, alt: event.altKey, button: event.button, buttons: event.buttons, time: performance.now(),
     };
   }
 
@@ -275,7 +285,12 @@
         if (!store.model.addAll(strokes, actor.account?.id)) toast.show({ text: store.fullText(), tone: 'danger' });
         break;
       }
-      case 'strokes.erase': store.model.remove(effect.args.ids); break;
+      case 'strokes.erase':
+        // What one press crossed goes as one undo step, apart from what came just before (UC-CNV-01/31).
+        store.history.stopCapturing();
+        store.model.remove(effect.args.ids);
+        store.history.stopCapturing();
+        break;
       case 'comment.place': void store.placeComment(effect.args.at, effect.args.on); break;
       case 'link.ask': store.askLink(effect.args.at); break;
       case 'table.put': store.putTable(effect.args.at, effect.args.box); break;
@@ -340,6 +355,7 @@
 
   function moveTo(event: PointerEvent) {
     const pointer = pointerOf(event);
+    hovering = pointer.screen;
     presence.tell(pointer.at);
     if (ranging && ranging.pointer === event.pointerId) {
       const table = byId.get(ranging.id);
@@ -353,7 +369,10 @@
       store.refuseConnecting();
     }
     if (event.pointerType === 'mouse' && !router.gesture) store.lastPoint = pointer.at;
-    run(pointerMove(router, pointer, world()), event);
+    // A line or the eraser takes every point the browser gathered into this move.
+    const kind = router.gesture?.kind;
+    const between = (kind === 'draw' || kind === 'erase') && 'getCoalescedEvents' in event ? event.getCoalescedEvents().slice(0, -1).map(pointOf) : [];
+    run(pointerMove(router, between.length > 0 ? { ...pointer, between } : pointer, world()), event);
     const g = router.gesture;
     if (!g || (g.kind === 'pan' && !g.still) || g.kind === 'move') stopTimers();
   }
@@ -719,6 +738,7 @@
     get chosen() { return chosenSet; },
     get editing() { return store.editing; },
     get isWritable() { return store.writable; },
+    get erasing() { return erasing; },
     fillOf: (e) => fillOf(e),
     inkOf: (e) => inkOf(e),
     tokenInk: (token) => (token && (BOARD_COLOURS as readonly string[]).includes(token) ? tokens.label[token as (typeof BOARD_COLOURS)[number]].fg : undefined),
@@ -772,6 +792,7 @@
   onpointermove={moveTo}
   onpointerup={up}
   onpointercancel={cancel}
+  onpointerleave={() => (hovering = undefined)}
   onlostpointercapture={(event) => { if (router.gesture && router.touches.size === 0) cancel(event); }}
   oncontextmenu={contextMenu}
   onwheel={wheel}
@@ -794,6 +815,8 @@
     {gaps}
     {framing}
     {drafting}
+    {baseline}
+    {eraserAt}
     {marquee}
     {connecting}
     handled={store.selected.length > 0 && !store.editing && gesture?.kind !== 'move' && gesture?.kind !== 'connect' && gesture?.kind !== 'end' && !store.dropping ? store.selected : undefined}

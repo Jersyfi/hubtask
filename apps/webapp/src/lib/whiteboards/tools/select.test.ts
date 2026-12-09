@@ -22,7 +22,7 @@ function world(extra: Partial<World> = {}): World {
     hitAt: () => undefined, get: (id) => byId.get(id), all: () => [...byId.values()], carried: (ids) => ids, ...extra,
   };
 }
-const pointer = (at: Point, shift = false): PointerInfo => ({ id: 1, type: 'mouse', client: at, screen: at, at, shift, ctrl: false, alt: false, button: 0, time: 0 });
+const pointer = (at: Point, shift = false): PointerInfo => ({ id: 1, type: 'mouse', client: at, screen: at, at, shift, ctrl: false, alt: false, button: 0, buttons: 1, time: 0 });
 
 test('a press on an object chooses it, Shift adds it or takes it out, and the choice is dragged', () => {
   assert.deepEqual(down(pointer({ x: 5, y: 5 }), world(), NOTE).effects, [{ kind: 'command', id: 'select.choose', args: { ids: ['n1'] } }]);

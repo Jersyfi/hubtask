@@ -23,7 +23,7 @@ function world(tool: Tool, extra: Partial<World> = {}): World {
     hitAt: (p) => hit(ELEMENTS, p, byId), get: (id) => byId.get(id), all: () => ELEMENTS, carried: (ids) => ids, ...extra,
   };
 }
-const pointer = (at: Point, extra: Partial<PointerInfo> = {}): PointerInfo => ({ id: 1, type: 'mouse', client: at, screen: at, at, shift: false, ctrl: false, alt: false, button: 0, time: 0, ...extra });
+const pointer = (at: Point, extra: Partial<PointerInfo> = {}): PointerInfo => ({ id: 1, type: 'mouse', client: at, screen: at, at, shift: false, ctrl: false, alt: false, button: 0, buttons: 1, time: 0, ...extra });
 const ids = (effects: readonly Effect[]) => effects.map((e) => (e.kind === 'command' ? e.id : e.kind));
 
 test('a press is captured, and select takes what no other tool takes', () => {
@@ -52,13 +52,87 @@ test('a stroke follows the pointer and is put when it lifts; the eraser takes of
   let s: RouterState = pointerDown(IDLE, pointer({ x: 500, y: 500 }), world('STROKE')).state;
   s = pointerMove(s, pointer({ x: 510, y: 505 }), world('STROKE')).state;
   const up = pointerUp(s, pointer({ x: 510, y: 505 }), world('STROKE'));
-  assert.deepEqual(up.effects.at(-1), { kind: 'command', id: 'strokes.add', args: { points: [{ x: 500, y: 500 }, { x: 510, y: 505 }] } });
+  assert.deepEqual(up.effects.at(-1), { kind: 'command', id: 'strokes.add', args: { points: [{ x: 500, y: 500 }, { x: 505, y: 502.5 }, { x: 510, y: 505 }] } });
   assert.equal(up.state.gesture, undefined);
   const stroke: Element = { id: 's1', kind: 'STROKE', x: 600, y: 600, width: 20, height: 0, points: [0, 0, 20, 0] };
   const locked: Element = { ...stroke, id: 's2', locked: true };
   const erasing = pointerDown(IDLE, pointer({ x: 610, y: 600 }), world('ERASER', { shown: [stroke, locked] }));
-  assert.deepEqual(erasing.effects.at(-1), { kind: 'command', id: 'strokes.erase', args: { ids: ['s1'] } });
+  assert.deepEqual(erasing.state.gesture, { kind: 'erase', held: ['s1'] }, 'the eraser does not hold the unlocked stroke it touches');
   assert.equal(pointerDown(IDLE, pointer({ x: 610, y: 600 }), world('ERASER', { isWritable: false })).state.gesture?.kind, 'box', 'a reader erases nothing');
+});
+
+test('a stroke takes the browser\'s in-between points, each drawn point the mean of the last three, and ends where the pointer did (§17.1)', () => {
+  const down = pointerDown(IDLE, pointer({ x: 0, y: 0 }), world('STROKE'));
+  const moved = pointerMove(down.state, pointer({ x: 9, y: 0 }, { between: [{ x: 3, y: 0 }, { x: 6, y: 0 }] }), world('STROKE'));
+  const g = moved.state.gesture;
+  assert.deepEqual(g?.kind === 'draw' ? g.points.map((p) => p.x) : [], [0, 1.5, 3, 6], 'the in-between points are not taken, or not smoothed');
+  assert.deepEqual(pointerUp(moved.state, pointer({ x: 9, y: 0 }), world('STROKE')).effects.at(-1), { kind: 'command', id: 'strokes.add', args: { points: [{ x: 0, y: 0 }, { x: 1.5, y: 0 }, { x: 3, y: 0 }, { x: 6, y: 0 }, { x: 9, y: 0 }] } });
+});
+
+test('with Shift the pen and the marker draw the straight line from the stroke\'s first point in steps of 15°; let go, the stroke goes on freehand (UC-CNV-01/30)', () => {
+  const degrees = (a: Point, b: Point) => Math.round((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI);
+  for (const tool of ['STROKE', 'HIGHLIGHTER'] as const) {
+    let s = pointerDown(IDLE, pointer({ x: 0, y: 0 }), world(tool)).state;
+    s = pointerMove(s, pointer({ x: 30, y: 40 }), world(tool)).state;
+    s = pointerMove(s, pointer({ x: 86.6, y: 48 }, { shift: true }), world(tool)).state;
+    const straight = s.gesture?.kind === 'draw' ? s.gesture.points : [];
+    assert.equal(straight.length, 2, `${tool}: the freehand points stay beside the straight line`);
+    assert.equal(degrees(straight[0] as Point, straight[1] as Point), 30, `${tool}: 29° is not drawn at 30°`);
+    const shifted = pointerUp(s, pointer({ x: 86.6, y: 48 }, { shift: true }), world(tool)).effects.at(-1);
+    assert.deepEqual(shifted?.kind === 'command' && shifted.id === 'strokes.add' ? shifted.args.points.length : 0, 2, `${tool}: the straight line does not leave as two points`);
+    s = pointerMove(s, pointer({ x: 120, y: 60 }), world(tool)).state;
+    const freehand = s.gesture?.kind === 'draw' ? s.gesture.points : [];
+    assert.deepEqual(freehand.slice(0, 2), straight, `${tool}: letting Shift go does not go on from the line's end`);
+    assert.equal(freehand.length, 3);
+  }
+});
+
+test('the eraser holds what it crosses, takes it off when the press ends as one command and says how many; a cancel lets it go (UC-CNV-01/31)', () => {
+  const at = (id: string, y: number): Element => ({ id, kind: 'STROKE', x: 600, y, width: 20, height: 0, points: [0, 0, 20, 0] });
+  const shown = [at('s1', 600), at('s2', 700), { ...at('s3', 650), locked: true }];
+  const w = world('ERASER', { shown });
+  const down = pointerDown(IDLE, pointer({ x: 610, y: 600 }), w);
+  assert.deepEqual(ids(down.effects), ['capture'], 'the eraser takes a stroke off at the press');
+  const moved = pointerMove(down.state, pointer({ x: 610, y: 700 }, { between: [{ x: 610, y: 650 }] }), w);
+  assert.deepEqual(moved.effects, [], 'the eraser takes strokes off while it moves');
+  assert.deepEqual(moved.state.gesture, { kind: 'erase', held: ['s1', 's2'] }, 'what the eraser crossed is not held, or a locked stroke is');
+  assert.deepEqual(pointerUp(moved.state, pointer({ x: 610, y: 700 }), w).effects, [
+    { kind: 'release', pointer: 1, isTried: true },
+    { kind: 'command', id: 'strokes.erase', args: { ids: ['s1', 's2'] } },
+    { kind: 'announce', code: 'app.whiteboards.erased', params: { count: '2' } },
+  ]);
+  const cancelled = pointerCancel(moved.state, 1);
+  assert.deepEqual([cancelled.state.gesture, cancelled.effects], [undefined, []], 'a cancelled press takes strokes off');
+  const empty = pointerDown(IDLE, pointer({ x: 100, y: 900 }), w);
+  assert.deepEqual(ids(pointerUp(empty.state, pointer({ x: 100, y: 900 }), w).effects), ['release'], 'a press that held nothing does or says something');
+});
+
+test('a pen\'s eraser end erases whatever tool is chosen, for a writer; a reader\'s does nothing new (UC-CNV-01/31)', () => {
+  const stroke: Element = { id: 's1', kind: 'STROKE', x: 600, y: 600, width: 20, height: 0, points: [0, 0, 20, 0] };
+  const eraserEnd = pointer({ x: 610, y: 600 }, { type: 'pen', buttons: 32 });
+  for (const tool of ['STICKY', 'select', 'HAND', 'CONNECTOR', 'STROKE', 'COMMENT'] as const) {
+    assert.deepEqual(pointerDown(IDLE, eraserEnd, world(tool, { shown: [stroke] })).state.gesture, { kind: 'erase', held: ['s1'] }, `the eraser end does not erase under ${tool}`);
+  }
+  assert.notEqual(pointerDown(IDLE, eraserEnd, world('STICKY', { shown: [stroke], isWritable: false })).state.gesture?.kind, 'erase', 'a reader\'s eraser end erases');
+  assert.equal(pointerDown(IDLE, { ...eraserEnd, type: 'mouse' }, world('select', { shown: [stroke] })).state.gesture?.kind, 'box', 'a mouse with a fifth button erases');
+});
+
+test('a finger is ignored while a pen is down, and only then (§17.1)', () => {
+  const w = world('select');
+  const pen = (at: Point) => pointer(at, { id: 1, type: 'pen' });
+  const finger = (at: Point, id = 2) => pointer(at, { id, type: 'touch' });
+  let s = pointerDown(IDLE, pen({ x: 500, y: 500 }), w).state;
+  const palm = pointerDown(s, finger({ x: 700, y: 520 }), w);
+  assert.deepEqual(palm, { state: s, effects: [] }, 'a palm on the board starts a gesture while the pen draws');
+  s = pointerMove(s, pen({ x: 520, y: 500 }), w).state;
+  assert.deepEqual(pointerMove(s, finger({ x: 720, y: 530 }), w).state, s, 'a palm\'s move draws');
+  assert.deepEqual(pointerUp(s, finger({ x: 720, y: 530 }), w), { state: s, effects: [] }, 'a palm let go ends the pen\'s stroke');
+  assert.deepEqual(pointerCancel(s, 2), { state: s, effects: [] }, 'a palm the browser took back ends the pen\'s stroke');
+  const up = pointerUp(s, pen({ x: 520, y: 500 }), w);
+  assert.equal(ids(up.effects).at(-1), 'strokes.add');
+  assert.equal(pointerDown(up.state, finger({ x: 50, y: 50 }, 3), w).state.gesture?.kind, 'press', 'a finger does not count again once the pen is up');
+  const cancelled = pointerCancel(pointerDown(IDLE, pen({ x: 500, y: 500 }), w).state, 1);
+  assert.equal(pointerDown(cancelled.state, finger({ x: 50, y: 50 }, 3), w).state.gesture?.kind, 'press', 'a finger does not count again once the pen was taken back');
 });
 
 test('the line tool joins the object pressed to the one let go on, draws free ends on the empty board, and is used once (§6.5)', () => {

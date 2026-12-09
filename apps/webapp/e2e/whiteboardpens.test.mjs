@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// The pen and the marker, chosen before drawing (UC-CNV-01 checks 28 and 29): a second press of the
-// chosen pen - its key, a click or Enter - opens its options at the dock; what is chosen there is
-// what the next stroke stores and what this device offers again after a reload; the line in
-// progress is drawn as the stroke it becomes. At 390 the chosen pen stands in the dock after select
-// and its options are a sheet.
+// The pen and the marker (UC-CNV-01 checks 28, 29, 30 and 31): a second press of the chosen pen -
+// its key, a click or Enter - opens its options at the dock; what is chosen there is what the next
+// stroke stores and what this device offers again after a reload; the line in progress is drawn as
+// the stroke it becomes. With Shift a stroke is straight in steps of 15°. The eraser shows its ring,
+// holds what it crosses faint, takes it off at the press's end as one undo step and says how many;
+// a pen's eraser end erases under the note tool. At 390 the chosen pen stands in the dock after
+// select and its options are a sheet.
 //
 // The realtime socket is played by the test: an empty drawing and its state vector, so a writer
 // turns live. Chromium only: what this asserts is the rendered board.
@@ -232,6 +234,107 @@ for (const scheme of ['light', 'dark']) {
     const [red, green] = (await sentStrokes(page, sent, 2)).sort((a, b) => a.y - b.y);
     assert.deepEqual([red.color_token, red.stroke_width, red.stroke_style], ['red', 'THICK', 'DASHED']);
     assert.deepEqual([green.pen, green.color_token], ['HIGHLIGHTER', 'green']);
+    assert.deepEqual(failures, []);
+  });
+}
+
+/** A stroke's first and last point on the board, and the angle between them in degrees. */
+const angleOf = (stroke) => {
+  const [x0, y0] = stroke.points;
+  const [x1, y1] = stroke.points.slice(-2);
+  return Math.round((Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI);
+};
+
+test('chromium: with Shift held the pen and the marker draw a straight line from where the stroke started, at 30° where the pointer went at 29° (UC-CNV-01/30)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures, sent } = await open(browser);
+  t.after(() => context.close());
+  const area = await page.getByRole('application').boundingBox();
+
+  let count = 0;
+  for (const [tool, y] of [[pen, 0.3], [marker, 0.6]]) {
+    await tool(page).click();
+    const from = { x: area.x + area.width * 0.3, y: area.y + area.height * y };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    // A wavy way first, freehand; then Shift, and the pointer ends 29° below the level.
+    await page.mouse.move(from.x + 40, from.y + 30, { steps: 4 });
+    await page.keyboard.down('Shift');
+    await page.mouse.move(from.x + 175, from.y + 97, { steps: 6 });
+    assert.equal(await page.locator('[data-board-baseline]').count(), 1, 'no level is drawn for the straight line');
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+    count += 1;
+    const strokes = await sentStrokes(page, sent, count);
+    const stroke = strokes.find((each) => (each.pen ?? 'PEN') === (tool === pen ? 'PEN' : 'HIGHLIGHTER'));
+    assert.equal(stroke?.points.length, 4, `the ${tool === pen ? 'pen' : 'marker'}'s line is not two points`);
+    assert.equal(angleOf(stroke), 30, `the ${tool === pen ? 'pen' : 'marker'}'s line is not at 30°`);
+    assert.equal(await page.locator('[data-board-baseline]').count(), 0, 'the level stays after the stroke');
+  }
+  assert.deepEqual(failures, []);
+});
+
+for (const scheme of ['light', 'dark']) {
+  test(`chromium, ${scheme}: the eraser shows its ring, holds what it crosses faint, takes both off at the press's end as one undo step and says so; a pen's eraser end erases under the note tool (UC-CNV-01/31)`, async (t) => {
+    const browser = await sharedChromium(t);
+    const { page, context, failures, sent } = await open(browser, { scheme });
+    t.after(() => context.close());
+    const canvas = page.getByRole('application');
+    const area = await canvas.boundingBox();
+    const strokes = canvas.locator('path.stroke');
+    const at = (x, y) => ({ x: area.x + area.width * x, y: area.y + area.height * y });
+
+    // Two strokes, one above the other.
+    await pen(page).click();
+    for (const y of [0.4, 0.55]) {
+      const from = at(0.3, y);
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 300, from.y, { steps: 6 });
+      await page.mouse.up();
+    }
+    await sentStrokes(page, sent, 2);
+    await page.waitForFunction(() => document.querySelectorAll('svg[role=application] path.stroke').length === 2, null, { timeout: 5_000 });
+
+    // The ring stands at the pointer before any press, as wide as the eraser's reach.
+    await page.locator('[data-tool=ERASER]').click();
+    const top = at(0.45, 0.3);
+    await page.mouse.move(top.x, top.y);
+    const ring = page.locator('[data-board-eraser]');
+    await ring.waitFor({ timeout: 5_000 });
+    const drawn = await ring.boundingBox();
+    assert.ok(Math.abs(drawn.x + drawn.width / 2 - top.x) < 2 && Math.abs(drawn.y + drawn.height / 2 - top.y) < 2, 'the ring does not stand at the pointer');
+    assert.ok(drawn.width >= 16 && drawn.width <= 20, `the ring is ${drawn.width} px wide, not the reach of 8 px round the pointer`);
+
+    // Pressed across both, both stay and go faint; let go, both go at once.
+    await page.mouse.down();
+    const bottom = at(0.45, 0.7);
+    await page.mouse.move(bottom.x, bottom.y, { steps: 40 });
+    assert.equal(await strokes.count(), 2, 'a stroke goes before the press ends');
+    assert.deepEqual(await strokes.evaluateAll((all) => all.map((path) => getComputedStyle(path).opacity)), ['0.3', '0.3'], 'the strokes crossed are not faint');
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelectorAll('svg[role=application] path.stroke').length === 0, null, { timeout: 5_000 });
+    assert.equal(sentElements(sent).filter((e) => e.kind === 'STROKE').length, 0, 'the erasure did not leave on the socket');
+    await page.waitForFunction(() => [...document.querySelectorAll('[aria-live=polite]')].some((region) => region.textContent.includes('2 drawings erased')), null, { timeout: 5_000 });
+
+    // One undo brings both back.
+    await page.keyboard.press('ControlOrMeta+z');
+    await page.waitForFunction(() => document.querySelectorAll('svg[role=application] path.stroke').length === 2, null, { timeout: 5_000 });
+    assert.equal((await sentStrokes(page, sent, 2)).length, 2, 'the undo did not leave on the socket');
+
+    // A pen's eraser end, with the note tool chosen, erases the stroke it presses and puts no note.
+    await page.locator('[data-tool=STICKY]').click();
+    const notes = sentElements(sent).filter((e) => e.kind === 'STICKY').length;
+    const on = at(0.45, 0.4);
+    await canvas.evaluate((svg, { x, y }) => {
+      const options = { bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: 'pen', isPrimary: true, clientX: x, clientY: y, button: 0, buttons: 32 };
+      svg.dispatchEvent(new PointerEvent('pointerdown', options));
+      svg.dispatchEvent(new PointerEvent('pointermove', { ...options, clientY: y + 2 }));
+      svg.dispatchEvent(new PointerEvent('pointerup', { ...options, clientY: y + 2, buttons: 0 }));
+    }, on);
+    await page.waitForFunction(() => document.querySelectorAll('svg[role=application] path.stroke').length === 1, null, { timeout: 5_000 });
+    assert.equal(sentElements(sent).filter((e) => e.kind === 'STROKE').length, 1, 'the eraser end\'s erasure did not leave on the socket');
+    assert.equal(sentElements(sent).filter((e) => e.kind === 'STICKY').length, notes, 'the eraser end put a note');
     assert.deepEqual(failures, []);
   });
 }

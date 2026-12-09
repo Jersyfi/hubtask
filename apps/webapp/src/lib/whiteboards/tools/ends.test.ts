@@ -24,7 +24,7 @@ function world(extra: Partial<World> = {}): World {
     hitAt: () => undefined, get: (id) => byId.get(id), all: () => all, carried: (ids) => ids, ...extra,
   };
 }
-const pointer = (at: Point, ctrl = false): PointerInfo => ({ id: 1, type: 'mouse', client: at, screen: at, at, shift: false, ctrl, alt: false, button: 0, time: 0 });
+const pointer = (at: Point, ctrl = false): PointerInfo => ({ id: 1, type: 'mouse', client: at, screen: at, at, shift: false, ctrl, alt: false, button: 0, buttons: 1, time: 0 });
 
 test('an end finds the object within 24 screen px and sets the side within 12 of its middle (§6.5, §6.1)', () => {
   assert.deepEqual(targetAt(world(), { x: 250, y: 350 }, false, []), { target: 'c', side: undefined }, 'inside, away from every side: automatic');

@@ -20,6 +20,8 @@ export interface RenderContext {
   /** The object whose words stand in the editing field: it draws none of its own. */
   readonly editing: string | undefined;
   readonly isWritable: boolean;
+  /** The strokes the eraser holds, drawn faint until its press ends. Absent, none. */
+  readonly erasing?: ReadonlySet<string>;
   /** False in a drawing nobody works in (a page's embed): nothing in it opens or ticks. Absent, true. */
   readonly isInteractive?: boolean;
   /** A note's or a coloured shape's fill, and a stroke's ink, as custom properties. */

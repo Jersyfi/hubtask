@@ -5,7 +5,8 @@
  * Which tool a pointer event goes to (`specification-client.md` §2.5, §5.3): two fingers pinch and
  * move the board whatever the tool, and a two-finger tap undoes when both lift still; the hand,
  * the held space bar and the middle button move the board; the secondary button chooses what it
- * presses for its menu; a pen on a tablet draws with select or the hand; otherwise the tools are
+ * presses for its menu; a pen on a tablet draws with select or the hand, its eraser end erases
+ * under any tool, and while it is down a finger - the palm resting - is ignored; otherwise the tools are
  * asked in turn - connector, pens and eraser, comment, the placing tools - and select takes what
  * none of them takes. A cancelled pointer ends a pan or a move where it stands and drops a stroke,
  * a connector's draft, a box and a pinch.
@@ -33,6 +34,8 @@ export interface RouterState {
   twoFinger: boolean;
   /** Whether the first of two fingers to lift was still: the tap undoes only when both were. */
   tapped?: boolean;
+  /** The pen's pointer while it is down: a finger then is the hand resting on the screen. */
+  pen?: number;
 }
 
 export const IDLE: RouterState = { gesture: undefined, touches: new Map(), twoFinger: false };
@@ -42,7 +45,15 @@ function span(a: Point, b: Point): { distance: number; mid: Point } {
   return { distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
 }
 
-export function pointerDown(s: RouterState, pointer: PointerInfo, world: World): Step<RouterState> {
+/** A finger of the hand resting on the screen while a pen is down. */
+const isPalm = (s: RouterState, pointer: PointerInfo): boolean => s.pen !== undefined && pointer.type === 'touch';
+
+/** A pen's eraser end, by the button bit the platforms give it. */
+const ERASER_END = 32;
+
+export function pointerDown(s0: RouterState, pointer: PointerInfo, world: World): Step<RouterState> {
+  if (isPalm(s0, pointer)) return { state: s0, effects: [] };
+  const s = pointer.type === 'pen' ? { ...s0, pen: pointer.id } : s0;
   let { touches } = s;
   if (pointer.type === 'touch') {
     // A third finger is ignored: the pinch keeps the two it began with.
@@ -67,7 +78,10 @@ export function pointerDown(s: RouterState, pointer: PointerInfo, world: World):
   }
   // A pointer that has already ended cannot be captured; the gesture goes on without it.
   const penDraws = pointer.type === 'pen' && (world.tool === 'select' || world.tool === 'HAND');
-  const step: Step<Gesture | undefined> = (world.tool === 'HAND' && !penDraws) || world.spaceHeld
+  const eraserEnd = pointer.type === 'pen' && (pointer.buttons & ERASER_END) !== 0 && world.isWritable;
+  const step: Step<Gesture | undefined> = eraserEnd
+    ? { state: draw.eraseFrom(pointer.at, world), effects: [] }
+    : (world.tool === 'HAND' && !penDraws) || world.spaceHeld
     ? { state: panFrom(pointer, world.view), effects: [] }
     : connect.down(pointer, world, target)
       ?? draw.down(pointer, world, penDraws)
@@ -78,6 +92,7 @@ export function pointerDown(s: RouterState, pointer: PointerInfo, world: World):
 }
 
 export function pointerMove(s0: RouterState, pointer: PointerInfo, world: World): Step<RouterState> {
+  if (isPalm(s0, pointer)) return { state: s0, effects: [] };
   let s = s0;
   const touch = s.touches.get(pointer.id);
   if (touch) s = { ...s, touches: new Map(s.touches).set(pointer.id, { ...touch, now: pointer.screen }) };
@@ -136,9 +151,11 @@ export function pointerMove(s0: RouterState, pointer: PointerInfo, world: World)
     case 'size':
       return { state: { ...s, gesture: { ...g, to: at } }, effects: [] };
     case 'draw':
-      return { state: { ...s, gesture: draw.drawn(g, at) }, effects: [] };
-    case 'erase':
-      return { state: s, effects: draw.erase(at, world) };
+      return { state: { ...s, gesture: draw.drawn(g, [...pointer.between ?? [], at], pointer.shift) }, effects: [] };
+    case 'erase': {
+      const held = draw.erased(g, [...pointer.between ?? [], at], world);
+      return { state: held === g ? s : { ...s, gesture: held }, effects: [] };
+    }
     case 'connect':
       return { state: { ...s, gesture: connect.moved(g, pointer, world) }, effects: [] };
     case 'end':
@@ -189,15 +206,20 @@ export function doubleClicked(pointer: PointerInfo, world: World): readonly Effe
 
 /** A pointer the browser took back (`pointercancel`, `lostpointercapture`). */
 export function pointerCancel(s: RouterState, pointerId: number): Step<RouterState> {
+  if (s.pen !== undefined && pointerId !== s.pen && !s.touches.has(pointerId)) return { state: s, effects: [] };
   // A finger the pinch does not hold, a third, was ignored when it came and is when it goes.
   if (s.twoFinger && !s.touches.has(pointerId)) return { state: s, effects: [] };
   const touches = new Map(s.touches);
   touches.delete(pointerId);
-  // A cancelled finger of two is no tap; the other starts nothing until it lifts.
+  // A cancelled finger of two is no tap; the other starts nothing until it lifts. The strokes the
+  // eraser held stay: they are taken off only at the press's end.
   return { state: { gesture: undefined, touches, twoFinger: s.twoFinger && touches.size > 0, tapped: s.twoFinger ? false : undefined }, effects: [] };
 }
 
-export function pointerUp(s: RouterState, pointer: PointerInfo, world: World): Step<RouterState> {
+export function pointerUp(s0: RouterState, pointer: PointerInfo, world: World): Step<RouterState> {
+  if (isPalm(s0, pointer)) return { state: s0, effects: [] };
+  const { pen: _, ...rest } = s0;
+  const s: RouterState = s0.pen === pointer.id ? rest : s0;
   const touch = s.touches.get(pointer.id);
   if (s.twoFinger && !touch) return { state: s, effects: [] };
   const touches = new Map(s.touches);
@@ -211,7 +233,8 @@ export function pointerUp(s: RouterState, pointer: PointerInfo, world: World): S
   }
   const g = s.gesture;
   const effects: Effect[] = [{ kind: 'release', pointer: pointer.id, isTried: true }];
-  if (g?.kind === 'draw') effects.push(command('strokes.add', { points: g.points }));
+  if (g?.kind === 'draw') effects.push(command('strokes.add', { points: draw.drawnAtEnd(g) }));
+  else if (g?.kind === 'erase') effects.push(...draw.erasedAtEnd(g));
   else if (g?.kind === 'connect') {
     const still = g.startX !== undefined && Math.hypot(pointer.client.x - g.startX, pointer.client.y - (g.startY ?? 0)) <= select.STILL_REACH;
     effects.push(...connect.up(g, pointer, still));

@@ -69,8 +69,10 @@ export type Gesture =
   | { kind: 'end'; id: string; end: 'from' | 'to'; at: Point; startX: number; startY: number; target?: string; side?: BoardSide; isMoved?: true }
   /** A chosen connector's label handle pressed: a press edits the label, a drag moves a free line. */
   | { kind: 'label'; id: string; at: Point; startX: number; startY: number; isMoved?: true }
-  | { kind: 'draw'; points: Point[] }
-  | { kind: 'erase' };
+  /** A pen's line: the pointer's last points and the line drawn from them; `isStraight` while Shift holds it straight (§17.1). */
+  | { kind: 'draw'; points: readonly Point[]; raw: readonly Point[]; isStraight?: true }
+  /** The strokes the eraser crossed, taken off when the press ends (UC-CNV-01/31). */
+  | { kind: 'erase'; held: readonly string[] };
 
 /** A pointer event as the tools read it: where on the screen and on the board, and by what. */
 export interface PointerInfo {
@@ -88,6 +90,10 @@ export interface PointerInfo {
   alt: boolean;
   /** The button pressed: 0 the main one, 1 the middle, 2 the secondary. */
   button: number;
+  /** The buttons held, as a bit mask: 32 is a pen's eraser end. */
+  buttons: number;
+  /** The board points the browser gathered into this move before `at` (its coalesced events). */
+  between?: readonly Point[];
   /** When, in milliseconds of the page's clock. */
   time: number;
 }
