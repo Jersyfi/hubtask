@@ -64,3 +64,68 @@ func TestCheckParent(t *testing.T) {
 		})
 	}
 }
+
+// UC-CNV-01 check 32: a board's background is one of three, and any other value is refused with
+// its own code.
+func TestParseBackground(t *testing.T) {
+	cases := []struct {
+		raw  string
+		want whiteboard.Background
+		code string
+	}{
+		{"DOTS", whiteboard.BackgroundDots, ""},
+		{"LINES", whiteboard.BackgroundLines, ""},
+		{"NONE", whiteboard.BackgroundNone, ""},
+		{"", "", "whiteboards.background_invalid"},
+		{"dots", "", "whiteboards.background_invalid"},
+		{"GRID", "", "whiteboards.background_invalid"},
+	}
+	for _, c := range cases {
+		t.Run(c.raw, func(t *testing.T) {
+			got, err := whiteboard.ParseBackground(c.raw)
+			if c.code == "" {
+				if err != nil || got != c.want {
+					t.Fatalf("%q: %q, %v", c.raw, got, err)
+				}
+				return
+			}
+			e := shared.AsError(err)
+			if err == nil || e.DetailCode != c.code || len(e.Fields) != 1 || e.Fields[0].Path != "/background" {
+				t.Fatalf("%q: error %v, want %s at /background", c.raw, err, c.code)
+			}
+		})
+	}
+}
+
+// UC-CNV-01 check 32: a change of background answers the field background where it differs and
+// nothing where it is the same; the title and the objects stay.
+func TestChangedSetsTheBackground(t *testing.T) {
+	by, now := shared.ID("0190a5f0-0000-7000-8000-0000000000b1"), time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	scene := whiteboard.Scene{Elements: []whiteboard.Element{{ID: "s1", Kind: whiteboard.KindSticky, Width: 10, Height: 10}}}
+	board := whiteboard.Board{Title: "Retro", Scene: scene, Background: whiteboard.BackgroundDots}
+	lines, dots := whiteboard.BackgroundLines, whiteboard.BackgroundDots
+	cases := []struct {
+		name   string
+		to     *whiteboard.Background
+		want   whiteboard.Background
+		fields []string
+	}{
+		{"a new value", &lines, whiteboard.BackgroundLines, []string{whiteboard.FieldBackground}},
+		{"the same value", &dots, whiteboard.BackgroundDots, []string{}},
+		{"none named", nil, whiteboard.BackgroundDots, []string{}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			next, fields, err := board.Changed(whiteboard.Change{Background: c.to}, by, now, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if next.Background != c.want || len(fields) != len(c.fields) || (len(fields) == 1 && fields[0] != c.fields[0]) {
+				t.Fatalf("background %q, fields %v; want %q, %v", next.Background, fields, c.want, c.fields)
+			}
+			if next.Title != "Retro" || !next.Scene.Equal(scene) {
+				t.Fatalf("the title or the objects changed: %q, %v", next.Title, next.Scene)
+			}
+		})
+	}
+}

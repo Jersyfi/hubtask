@@ -39,6 +39,9 @@ type Board struct {
 	HubID    shared.ID
 	Title    string
 	Scene    Scene
+	// Background is the pattern everyone sees behind the objects (UC-CNV-01 check 32); no picture
+	// of the board draws it.
+	Background Background
 	// ParentPageID is the page the board stands under in its hub's content tree, zero for the top
 	// of the space; OrderKey its place among its siblings, pages and boards in one key space
 	// (UC-CNV-10). A board has no children of its own.
@@ -87,7 +90,7 @@ func NewBoard(in NewBoardInput) (Board, error) {
 		return Board{}, err
 	}
 	return Board{
-		ID: in.ID, TenantID: in.TenantID, HubID: in.HubID, Title: title, Scene: in.Scene,
+		ID: in.ID, TenantID: in.TenantID, HubID: in.HubID, Title: title, Scene: in.Scene, Background: BackgroundDots,
 		CreatedBy: in.CreatedBy, CreatedAt: in.Now, UpdatedBy: in.CreatedBy, UpdatedAt: in.Now, Version: 1,
 	}, nil
 }
@@ -115,17 +118,39 @@ func CheckParent(hubID shared.ID, parent ParentCandidate) error {
 	return nil
 }
 
+// Background is a board's background pattern.
+type Background string
+
+// The three backgrounds; a new board has dots.
+const (
+	BackgroundDots  Background = "DOTS"
+	BackgroundLines Background = "LINES"
+	BackgroundNone  Background = "NONE"
+)
+
+// ParseBackground answers the background a wire value names, and whiteboards.background_invalid
+// for any other: the column carries no check of its own, so this is what holds it to the three.
+func ParseBackground(raw string) (Background, error) {
+	switch background := Background(raw); background {
+	case BackgroundDots, BackgroundLines, BackgroundNone:
+		return background, nil
+	}
+	return "", invalid("/background", "whiteboards.background_invalid")
+}
+
 // The fields a change names, as the trail records them.
 const (
-	FieldTitle = "title"
-	FieldScene = "scene"
-	FieldPlace = "parent_page_id"
+	FieldTitle      = "title"
+	FieldScene      = "scene"
+	FieldPlace      = "parent_page_id"
+	FieldBackground = "background"
 )
 
 // Change is what a write changes; a nil member is left alone.
 type Change struct {
-	Title *string
-	Scene *Scene
+	Title      *string
+	Scene      *Scene
+	Background *Background
 }
 
 // Changed answers the board after the change and the fields it changed. A change that changes
@@ -143,6 +168,9 @@ func (b Board) Changed(change Change, by shared.ID, now time.Time, form text.Nor
 	}
 	if change.Scene != nil && !change.Scene.Equal(b.Scene) {
 		next.Scene, fields = *change.Scene, append(fields, FieldScene)
+	}
+	if change.Background != nil && *change.Background != b.Background {
+		next.Background, fields = *change.Background, append(fields, FieldBackground)
 	}
 	if len(fields) > 0 {
 		next.UpdatedBy, next.UpdatedAt = by, now
