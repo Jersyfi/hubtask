@@ -727,7 +727,10 @@ for one.
   scene of 1 MiB, rising evenly to 10 seconds at 4 MiB, and no change waits longer than 10 seconds;
   a saver whose saves fail twice in a row announces `saves: false`, and the next writer saves. The
   document holds beside the objects the session's state (`facilitation`: the votes, the timer,
-  private mode) and, on an object private mode covers, its maker (`covered`). A board's awareness
+  private mode), the board's background (`board`: `background`, `DOTS`, `LINES` or `NONE`, no undo
+  step) and, on an object private mode covers, its maker (`covered`). The saver saves the
+  background with the scene: what it compares holds it, and its save names it where the document
+  holds one; the board draws the document's background, else the one last read. A board's awareness
   carries, beside the cursor and the selection, `account`, `name`, `writes`, `saves`, the view's
   centre (`view`), *Bring everyone to me* (`summon`), a *Reveal* (`reveal`), a version brought back
   (`restore`), the frame presented (`presenting`) and the presenter's `trail`. The server relays

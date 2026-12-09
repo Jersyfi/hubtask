@@ -172,6 +172,12 @@ light and dark.
    walks `whiteboardbackground`, `whiteboardexport` (extended) and `whiteboardkeys` (extended);
    `make gate-upgrade` at the checkpoint, since the migration and the contract change. Scene:
    `background`.
+   **Done** 2026-12-09: checks 32 and 33 and UC-CNV-03 check 14 proven by `Board_test.go`,
+   `Boards_test.go`, `Copy_test.go`, `whiteboard_repository_test.go`, `BackgroundTool_test.go`,
+   `BoardBackgroundDoor_test.go`, `background.test.ts`, `svg-background.test.ts`, `scene.test.ts`,
+   `data/whiteboards.test.ts`, `pens.test.ts`, `keymap.test.ts` and the walks
+   `whiteboardbackground`, `whiteboardexport` and `whiteboardkeys`; premises KP-37 to KP-45,
+   choices KC-57 to KC-67. K3 is next.
 4. **K3 Focus.** `fullscreen.svelte.ts` with presenting moved onto it; `page.hideFrame` and the
    frame drawn without its bars; `store/focus.svelte.ts`; the button at the end of the top-right
    island; the menu item; the key; `minimize-2` declared (`make icons`); `FocusIsland.svelte` at
@@ -238,6 +244,15 @@ Read at `38aba5cb6`. *Holds* or **false**, and what the specification does with 
 | KP-34 | (K1b) Palm rejection needs only the touch's `pointerdown` ignored | **false**: `pointerMove` and `pointerUp` hand any pointer's event to the running gesture, so a palm's move drew into the pen's stroke and its lift ended it | the palm's move, end and cancel are ignored too (§17.1) |
 | KP-35 | (K1b) §17.1 names everything scene `pens` panel 8 draws | **false in part**: the scene draws a dashed level from the line's start, which §17.1 did not name | §17.1: the level, drawn while Shift holds the line straight |
 | KP-36 | (K1b) The eraser's removals of one press are one undo step | **false**: they merged only within 500 ms (`PKG/scene.ts`, `CAPTURE_MS`) and went at each move | held, removed once between two `stopCapturing` calls |
+| KP-37 | (K2) 0474 adds the column with an inline `CHECK` | **false**: `versioning-release.md` forbids an inline `CHECK` on a released table and `test/architecture/migrationlocks_test.go` refuses it (the specification's review) | no check; `ParseBackground` holds the value (`specification.md` §13.3) |
+| KP-38 | (K2) The MCP door takes the field from the contract | **false**: its tool's schema is the descriptor's `Input` | `UpdateWhiteboard`'s `Input` gains `background`, without an `Enum` (`test/contract`, enums) |
+| KP-39 | (K2) A `background` of 7 answers 422 | **false**: the REST door answers a member of the wrong type 400 `request.body_malformed`, before the use case | §13.7 says 400 |
+| KP-40 | (K2) The queries that answer a board row are the board's own (§13.4) | **false in part**: the initial sync's `SnapshotWhiteboards` (`db/queries/Sync.sql`) turns a row into a board too | it selects `background` |
+| KP-41 | (K2) `device.test.ts` tests snap | **false** as for the pens (KP-26): runes do not load in node's test runner | `snapOf` in `pens.ts`, tested in `pens.test.ts` |
+| KP-42 | (K2) `snapshot` stands at `Boards.go:455` | **false**: it is `History.go:32`, called at `Boards.go:448` | §13.6 corrected |
+| KP-43 | (K2) The walks' answers stay within the contract | **false** once `background` is required: every suite's board answer lacked it | each answers `background: 'DOTS'` (23 suites and `kompassstub.mjs`) |
+| KP-44 | (K2) The design system's menu draws a choice's mark where the scene does | **false**: `Menu` draws a radio's tick and a checkbox at the item's end and tints no checked row (`DS/overlay.ts`, `MenuItem.kind`); the scene draws them at the start, the checked row tinted | stays: a change of `Menu` is a design-system task of its own (`packages/design-system/AGENTS.md`) |
+| KP-45 | (K2) A picture draws no pattern only after K2 | holds before K2 too (KP-14): the export walk's and `svg-background.test.ts`'s picture assertions pass on the code before; they hold it from now on | named under the tests not seen red |
 
 ### Choices made here
 
@@ -301,6 +316,17 @@ Each is the option that changes no rule, gate or use case beyond what the releas
 | KC-54 | (K1b) A straight line ends as last drawn; pressing Shift again later straightens from the first point again | KC-24's one rule, without a mode |
 | KC-55 | (K1b) While a pen is down every finger's event is ignored and the pen's pointer is kept in the router's state; the pen's lift or cancel ends it | KC-27, with KP-34 |
 | KC-56 | (K1b) The webapp's part landed as one commit | the router, the stage and the walk share the gesture's new shape; split, a commit would not build |
+| KC-57 | (K2) One module `PKG/background.ts` holds the map's reader, writer and observer, `drawnBackground` and `patternStep`; one test, `background.test.ts` | `PKG/scene.ts` already holds the class `Board`, and a file `board.ts` would read as it |
+| KC-58 | (K2) The saver's key is the background the board draws and the scene's key (`saveKey`); the key held at opening takes the read's background | a board opened and left saves nothing; a change of background alone differs |
+| KC-59 | (K2) A background chosen before the live document arrived is refused as any change then (D-30) | it is a change of the live document |
+| KC-60 | (K2) Dots are a pattern whose dot is one screen pixel at every zoom; lines one path through the view on the steps, `bw.hairline` without scaling | the scene's dot is one pixel at 25 %, 100 % and 200 %; today's dot grew with the zoom |
+| KC-61 | (K2) The import preview draws no pattern | the preview shows a file's objects, not a board |
+| KC-62 | (K2) Snap's key works while the live document connects, and says on or off; the menu's checkbox shows its state and says nothing | snap is the device's, not a change of the board |
+| KC-63 | (K2) Snap is kept under `hubtask.board.snap` as `true` or `false`, read by `snapOf` in `pens.ts`, beside the pens' memory | KP-41; one place for the board's device preferences |
+| KC-64 | (K2) While a version is looked at, *Background*'s rows wait with the reason the screen's other verbs give; *Snap to the grid* stays | snap changes no board |
+| KC-65 | (K2) The webapp's part landed as one commit | the store, the stage and the menu share the background and snap; split, a commit would not build |
+| KC-66 | (K2) The walk `whiteboardbackground` proves the live change, the reader, the reload, None, snap and presenting; the offline part of §17.6 is not walked | the orchestrator's list names no offline walk; an open board's offline merge is the live document's, walked for objects already (`whiteboardsession`) |
+| KC-67 | (K2) The checked radio and checkbox follow the design system's `Menu` (KP-44) | the scene's look needs a change of `Menu`, a design-system task |
 
 ### For the owner
 

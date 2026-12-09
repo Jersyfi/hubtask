@@ -2822,7 +2822,7 @@ document's rule, not the later one.
 * `DOTS`: today's pattern, a dot of 1 screen pixel radius every 20 units in `border.default` at
   `opacity.pattern`. `LINES`: a square grid of the same step, lines of `bw.hairline` (one screen
   pixel, `vector-effect: non-scaling-stroke`) in `border.subtle`. `NONE`: no pattern.
-* Density (D-52's "thins out"): `patternStep(zoom)` (`PKG/background.ts`, new) answers 20 where
+* Density (D-52's "thins out"): `patternStep(zoom, GRID)` (`PKG/background.ts`, new) answers 20 where
   `20 × zoom ≥ 10` screen pixels, and 100 (every fifth) below. Snapping keeps the 20-unit step.
 * Under `prefers-contrast: more` the dots draw at full opacity and the lines in `border.default`.
   Under `forced-colors: active` no pattern is drawn.
@@ -2837,7 +2837,7 @@ document's rule, not the later one.
 
 **Snap to the grid** (D-54). `store.isGridOn` (`BoardStore.svelte.ts:238`) becomes
 `store.isSnapOn`, read from `device.boardSnap` (`hubtask.board.snap`, `true` or `false`, default
-false) and written by `device.setBoardSnap`. What snaps is today's: placing (`store/placing.ts:24`),
+false, read by `snapOf` in `apps/webapp/src/lib/pens.ts`) and written by `device.setBoardSnap`. What snaps is today's: placing (`store/placing.ts:24`),
 moving (`tools/select.ts:153-158`) and sizing (`select.ts:329-330`), at `GRID` = 20.
 
 **The board menu** (`WB/chrome/TitleIsland.svelte:76-118`). *Show the grid* goes. For whoever may
@@ -2975,13 +2975,13 @@ Each new check is proven by the test that names it; the use cases cite them by c
 | `apps/webapp/src/lib/data/whiteboards.test.ts` (extended) | unit | `sceneChange` carries `background` when given and none otherwise (check 32) |
 | `packages/whiteboard/test/svg-background.test.ts` (new) | unit | an export of a `LINES` board holds no pattern (UC-CNV-03 check 14) |
 | `apps/webapp/src/lib/pens.test.ts` (new, K1a) | unit | the pens' memory read back; a broken value falls back per member (check 28) |
-| `apps/webapp/src/lib/device.test.ts` (new, K2) | unit | snap kept (check 33) |
+| `apps/webapp/src/lib/pens.test.ts` (extended, K2) | unit | snap kept, off by default (`snapOf`, check 33) |
 | `apps/webapp/src/lib/whiteboards/tools/router.test.ts` (extended) | unit | a move's `between` points are each taken and smoothed; Shift draws two points at 30° and letting it go goes on freehand (check 30); a pen's eraser end (`buttons: 32`) erases under the note tool and any other; a touch while a pen is down starts, moves and ends nothing; held strokes go in one command at the end with the count said, none on cancel (check 31) |
 | `apps/webapp/src/lib/whiteboards/keymap.test.ts` (extended) | unit | Ctrl and ⌘ with ' toggle snap with Shift or without, for a writer only; with . toggle Focus (checks 33, 34) |
 | `apps/webapp/src/lib/whiteboards/dock.test.ts` (extended) | unit | the pens' tone and detail; the phone's dock holds the chosen pen after select |
 | `apps/webapp/src/lib/fullscreen.test.ts` (new) | unit | enter answers false where full screen is not enabled; a `fullscreenchange` to none is seen |
 | `apps/webapp/e2e/whiteboardpens.test.mjs` (new) | walk, 1440 and 390 | P twice opens the panel; blue and thick chosen by keys; a drawn stroke reads back `blue` and `THICK`; after a reload the panel shows them (check 28); mid-stroke the draft's stroke, width and opacity equal the stored stroke's (check 29); Shift draws two points at 30° (check 30); the ring shows, a press across two strokes leaves both faint, removes both at the end, one undo brings both back, "2 drawings erased" is said; a pen with buttons 32 erases with the note tool chosen (check 31); at 390 the sheet opens from the dock |
-| `apps/webapp/e2e/whiteboardbackground.test.mjs` (new) | walk, two people | a writer chooses *Lines*; the other person's open board draws lines without a reload; a reader's menu holds neither item and the board draws lines; a reload keeps it; offline the writer chooses *None*, and after the connection is back the reader sees none (check 32); Ctrl ' turns snap on, a note moved lands on the 20-unit step, a reload keeps snap on, *Help and shortcuts* lists the key (check 33); while presenting no pattern is drawn |
+| `apps/webapp/e2e/whiteboardbackground.test.mjs` (new) | walk, two people | a writer chooses *Lines*; the other person's open board draws lines without a reload; a reader's menu holds neither item and the board draws lines; a reload keeps it; *None* leaves both boards bare and makes no undo step (check 32); Ctrl ' turns snap on and says so, a note moved lands on the 20-unit step, a reload keeps snap on (check 33); while presenting no pattern is drawn. *Help and shortcuts* lists the key in `whiteboardkeys` |
 | `apps/webapp/e2e/whiteboardexport.test.mjs` (extended) | walk | the SVG and PNG of a `LINES` board draw no pattern (UC-CNV-03 check 14) |
 | `apps/webapp/e2e/whiteboardfocus.test.mjs` (new) | walk, 1440 and 390 | the button, the menu and Ctrl . each enter: the app bar and the sidebar are gone, the dock and the four islands stay, `document.fullscreenElement` is the page's root; a toast shows in Focus; the button, the key and the end of full screen each leave; a reload and opening another screen end it; *Help and shortcuts* lists the key; at 390 the top bar is gone and the focus island holds *Leave focus*, the title and ⋯ (check 34) |
 | `apps/webapp/e2e/whiteboardkeys.test.mjs` (extended) | walk | the two new rows in the board's part of *Help and shortcuts* |

@@ -1353,7 +1353,10 @@ unique on the board and shaped as a reference's anchor, so `hubtask:whiteboard/<
 a frame. A connector is attached to the objects at its ends (`from`, `to`) and follows them; an end
 attached to nothing is a point. A colour is a label token's name, never a value (rule 15). A card
 names an entry, a page, a board or a frame of one by identifier and draws it as each reader may see
-it (P-19); it is never a copy.
+it (P-19); it is never a copy. A board's `background` is `DOTS` (a new board's), `LINES` or `NONE`,
+the same for everyone and set by whoever may write the board (`whiteboards.background_invalid` for
+another value); a copy keeps it, a change of it alone makes no version, and no picture, file,
+version or template carries it.
 While several people draw, the live document (kind `whiteboard`, §13 of `offline-sync.md`) holds
 their CRDT; the client saves the scene beside it, and the scene is what references
 (`whiteboard_reference`, kept by trigger from the cards and the links in the objects' words, read
