@@ -100,10 +100,11 @@
     <Tooltip text={t('app.whiteboards.history')}>
       <IconButton size="sm" icon="rotate-ccw-clock" tone="subtle" aria-pressed={store.pane === 'history'} label={t('app.whiteboards.history')} data-board-sheet="history" onclick={() => store.togglePane('history')} />
     </Tooltip>
-    <!-- Focus, last, for a reader too (UC-CNV-01/34); a phone has it in the board's menu. -->
+    <!-- Focus, last, for a reader too (UC-CNV-01/34); a phone has it in the board's menu. A toggle
+         keeps its name: pressed says Focus is on, the glyph and the tooltip how to leave it. -->
     <BarSeam />
     <Tooltip text={t(focus.isOn ? 'app.whiteboards.focus_leave' : 'app.whiteboards.focus')} detail={focus.isOn ? (focus.isFullScreen ? t('app.whiteboards.focus_leave_detail') : undefined) : t('app.whiteboards.focus_detail')} keys={focusKeys?.drawn} placement={{ side: 'block-end', align: 'end' }}>
-      <IconButton size="sm" icon={focus.isOn ? 'minimize-2' : 'maximize-2'} tone="subtle" aria-pressed={focus.isOn} aria-keyshortcuts={focusKeys?.aria} label={t(focus.isOn ? 'app.whiteboards.focus_leave' : 'app.whiteboards.focus')} data-board-focus onclick={() => focus.toggle()} />
+      <IconButton size="sm" icon={focus.isOn ? 'minimize-2' : 'maximize-2'} tone="subtle" aria-pressed={focus.isOn} aria-keyshortcuts={focusKeys?.aria} label={t('app.whiteboards.focus')} data-board-focus onclick={() => focus.toggle()} />
     </Tooltip>
   {/if}
 </CanvasIsland>

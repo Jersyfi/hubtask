@@ -2913,9 +2913,10 @@ frame is hidden the palette opens as its dialog, as it does below `expanded`. No
 * *The button.* The last item of the top-right island (`WB/chrome/PeopleIsland.svelte`), after a
   seam: an `IconButton` with the glyph `maximize-2`, named *Focus*, its tooltip
   `app.whiteboards.focus_detail` "Hides the app around the whiteboard." with the key. In Focus it
-  is pressed (`aria-pressed="true"`), named *Leave focus*, with the glyph `minimize-2` and the
-  tooltip `focus_leave_detail` "Esc also leaves the browser's full screen." where full screen was
-  taken. At 1440 and on a tablet alike; for a reader too.
+  is pressed (`aria-pressed="true"`) and keeps its name *Focus*, as a toggle does; its glyph is
+  `minimize-2` and its tooltip says *Leave focus*, with `focus_leave_detail` "Esc also leaves the
+  browser's full screen." where full screen was taken. The title island's back arrow is then the
+  one control named *Leave focus*. At 1440 and on a tablet alike; for a reader too.
 * *The menu.* The board menu's *Focus* / *Leave focus* with its key, after *Snap to the grid* (for
   a reader after *Who can see this*).
 * *The key.* Ctrl or ⌘ with . (`keymap.ts`, `isFocusKey`; free on the board and in the app,

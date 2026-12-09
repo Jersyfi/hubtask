@@ -343,7 +343,7 @@ Each is the option that changes no rule, gate or use case beyond what the releas
 | KC-73 | (K3) In Focus the frames' pager stands under the focus island at 390 | KP-49; the scene's board has no pager |
 | KC-74 | (K3) While the frame is hidden the command palette opens as its dialog at every width | KP-48; leaving the board by the palette in Focus is one of the ways §17.3 names |
 | KC-75 | (K3) Focus left while the browser still decides on full screen leaves full screen once granted | the walk's quick second press left full screen on without Focus |
-| KC-76 | (K3) In Focus the title island's back arrow is named *Leave focus*, so two buttons carry that name at 1440 | `IconButton`'s tooltip is its name; KC-32 |
+| KC-76 | (K3) In Focus the title island's back arrow is named *Leave focus*, the one control so named; the Focus button keeps its name, pressed | `IconButton`'s tooltip is its name; KC-32; a toggle keeps its name (the review of K3) |
 | KC-77 | (K3) Where full screen was refused, *Leave focus*'s tooltip shows its name and key without the line on Esc | the line is true only with full screen (§17.3) |
 | KC-78 | (K3) The keyboard focus moves to the board's surface only where it was left on the page's body or on an element that went | §17.3's rule without naming each part that goes |
 | KC-79 | (K3) The webapp's part, with the glyph, landed as one commit | the frame, the board, the keys and the walk share Focus; split, each commit's tree would not have been checked |

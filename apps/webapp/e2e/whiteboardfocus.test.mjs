@@ -70,9 +70,11 @@ async function inFocus(page, { isWriter = true } = {}) {
     assert.equal(await page.getByRole('group', { name }).isVisible(), true, `the island ${name} stays`);
   }
   assert.equal(await page.getByRole('toolbar', { name: 'Drawing tools' }).isVisible(), true, 'the dock stays');
-  const button = focusButton(page);
+  // A toggle keeps its name: pressed says Focus is on.
+  const button = page.getByRole('group', { name: 'Who is here, and the whiteboard\'s panes' }).getByRole('button', { name: 'Focus', exact: true });
+  assert.equal(await button.count(), 1, 'the pressed toggle is not named Focus');
   assert.equal(await button.getAttribute('aria-pressed'), 'true');
-  assert.equal((await button.textContent()).trim(), 'Leave focus');
+  assert.equal(await page.getByRole('button', { name: 'Leave focus', exact: true }).count(), 1, 'another control than the back arrow is named Leave focus');
 }
 
 /** The frame as it was: the app bar and the sidebar back, the button not pressed, no full screen. */
