@@ -662,6 +662,10 @@ and 390 px too.
 | `embed` | A board in a page | §5.8 |
 | `keys` | The board's part of *Help and shortcuts* | W-12 |
 | `dark` | The surface in the dark theme | — |
+| `pens` | The pen chosen with its options open, the two panels, the line while drawing and let go, Shift and the eraser's ring, the phone's sheet | §18.3 |
+| `penbar` | The bar at a pen's stroke and at a marker's stroke | §18.3 |
+| `background` | Dots, lines and none; three zoom levels; the board menu with *Background*, *Snap to the grid* and *Focus*; a reader's menu | §18.3 |
+| `focus` | The board before Focus and in it, on a phone too | §18.3 |
 
 ## 17. Before the build
 
@@ -671,3 +675,167 @@ the inventory and the captures of today; the foundation (the three repairs, the 
 blocks, the scene's new members on the server, the editor cut apart); then the families of §5 to
 §9, each built whole and reviewed by an agent that did not build it; a coherence pass; the
 presentation to the owner in the app running locally.
+
+## 18. Feedback round 1 — pen and marker, the background, Focus
+
+The owner walked the demo and asked for a concept round on three topics (findings F7, F8 and F9,
+`build-plan.md`, "Feedback round 1"). The proposal with its eighteen choices was released on
+2026-12-09 as proposed: D-44 to D-61 in [`decisions.md`](./decisions.md). The build-ready text is
+`specification.md` §13 (the server's part of the background) and `specification-client.md` §17;
+the steps are K1 to K3 in `build-plan.md`. Every statement below about today was checked in the
+code at `38aba5cb6` (premises KP-1 to KP-24 in `build-plan.md`).
+
+### 18.1 What is there today
+
+* **Pen and marker.** The dock's draw group holds the pen (P), the marker (M) and the eraser (E);
+  all three stay chosen after use. Nothing is chosen before drawing: the pen draws in ink, the
+  marker in amber at 40 % see-through, both at the medium width. Colour, width and the pen's style
+  are changed afterwards, in the bar at the chosen stroke. The marker has no style (D-61).
+* **The line in progress** is a polyline through the raw points, in ink, at the pen's base width,
+  not smoothed. The marker's is see-through but grey-black, and turns amber when let go.
+* **Capture.** One point is read per pointer event; the browser's in-between points are not asked
+  for. A stroke is thinned (tolerance 1.5 board units) and drawn as curves through the midpoints
+  when it is stored; a line of more than 1,000 points becomes several strokes.
+* **The eraser** takes off unlocked strokes in view as soon as it touches them, at each move. Its
+  reach adds half the pen's base width, not the stroke's own width, so a thick line is hard to
+  erase at its edge. Its removals merge into one undo step only when they come less than half a
+  second apart. It says nothing.
+* **Pen devices.** A pen draws while select or the hand is chosen; under another tool it uses that
+  tool. Nothing rejects a palm, and a pen's eraser end does nothing of its own.
+* **The background.** Every board shows dots every 20 board units in the border colour at 60 %.
+  *Show the grid* in the board menu draws them fully and snaps placing, moving and sizing to the
+  20-unit step. It is forgotten at a reload, has no key, and is offered to a reader too. Exports
+  draw no dots; presenting draws them.
+* **The frame.** Presenting asks full screen for the board's element and hides the tools. The
+  sidebar folds to a rail (Ctrl or ⌘ with [); the app bar always stays. On a phone the bottom bar
+  is hidden on a board; the top bar holds the title and the board menu. Nothing else asks for full
+  screen.
+
+### 18.2 The model
+
+* **A pen's options** are colour (ink or one of the ten label colours), width (thin, medium,
+  thick) and, for the pen, style (solid, dashed, dotted). They are a preference of the device, one
+  set per pen, and never reach the server (D-47). A stroke keeps exactly the members it stores
+  today; nothing is added to a stroke, the scene or the native file.
+* **The marker's look** is the deep tone of its colour at one fixed see-through, a design token
+  (D-45).
+* **The board's background** is a member of the board, beside its title: `DOTS` (the default),
+  `LINES` or `NONE` (D-51, D-52). It is the same for everyone. Whoever may write the board changes
+  it; it travels live and offline in the board's live document and is stored with the board
+  (§18.6).
+* **Snap to the grid** is a preference of the person's device, one switch for every board (D-54).
+* **Focus** is a state of one browser tab while one board is open. It is never stored (D-59).
+
+### 18.3 What a person sees
+
+* **Pen and marker.** A second press of the chosen pen opens its options at the pen: *Colour*,
+  *Width* and, for the pen, *Style*. The dock shows each pen's colour as a dot on its button; the
+  tooltip says the colour and width in words and that a second press opens the options. The line
+  in progress is drawn as it will be stored. With Shift held the line is straight, in steps of
+  15°. The eraser shows its reach as a ring; what it touches goes faint and is taken off when the
+  press ends, as one undo step, and the board says how many drawings were erased. A pen's eraser
+  end erases. While a pen touches the screen, fingers are ignored. On a phone the chosen pen
+  stands in the dock beside select, and its options open as a sheet.
+* **The background.** The board menu holds *Background* with *Dots*, *Lines* and *None* for
+  whoever may write the board, and *Snap to the grid* with its key Ctrl or ⌘ with '. Both replace
+  *Show the grid*. A reader sees the pattern and neither item. The pattern thins out far out (only
+  every fifth step is drawn when a step is under 10 screen pixels), follows light and dark, is
+  stronger under more contrast, is not drawn under forced colours, is hidden while presenting and
+  is never exported.
+* **Focus.** A button at the end of the top-right island, the board menu's *Focus* and Ctrl or ⌘
+  with . hide the app bar and the sidebar and ask the browser for full screen. Every tool of the
+  board stays. The same button (*Leave focus*), the key, the menu and the browser's Esc leave it;
+  a reload and leaving the board end it. On a phone Focus hides the top bar, and a small island at
+  the top start holds *Leave focus*, the title and the board menu.
+
+The scenes are `pens`, `penbar`, `background` and `focus` (§16).
+
+### 18.4 Use cases
+
+The owner's release of this proposal decides the new checks; the pull request names each
+`decision #<issue>`, the issue opened at the release.
+
+| Use case | Change | Mark |
+|---|---|---|
+| UC-CNV-01 | New check 28: a pen's options chosen before drawing, kept per pen on the device | decision |
+| UC-CNV-01 | New check 29: the line in progress drawn as it is stored | decision |
+| UC-CNV-01 | New check 30: Shift draws a straight line in steps of 15° | decision |
+| UC-CNV-01 | New check 31: the eraser's ring and reach, one undo step a press, its count said, a pen's eraser end | decision |
+| UC-CNV-01 | New check 32: the board's background, set by whoever may write it, seen by everyone | decision |
+| UC-CNV-01 | New check 33: snap to the grid per person and device, with its key, kept over a reload | decision |
+| UC-CNV-01 | New check 34: Focus, its ways in and out, and its end on reload and on leaving the board | decision |
+| UC-CNV-03 | New check 14: no picture of a board draws its background | decision |
+
+No existing check changes its meaning in this round. Check 16 changed with F6 (D-61). UC-CNV-05
+check 8 (presenting) stays as it is.
+
+### 18.5 Where it ends
+
+* No partial eraser that cuts a line; the eraser takes whole strokes.
+* No variable width from speed or pressure (D-49); it waits for a width per point on a stroke.
+* No laser pointer (D-50); it comes as a tool of presenting.
+* No shape recognition and no lasso.
+* No saved pen presets, no free colour, no opacity slider, no fourth width (D-46).
+* No paper colour (D-53) and no pattern beyond dots, lines and none (D-52); no grid size to type.
+* No second level of Focus that also hides the islands (D-58); Focus is not remembered (D-59).
+* No menu on the empty board (D-55).
+
+### 18.6 Design brief — the board's background
+
+Structural: a migration on an existing table (`whiteboard`) and a contract change to an existing
+operation (`updateWhiteboard`, and the board's read).
+
+1. **What changes for a person.** UC-CNV-01 check 32 becomes true: whoever may write the board
+   sets dots, lines or none; everyone who opens it or has it open sees it; a reader sees it and is
+   not offered the choice; reading the board back answers `background`. UC-CNV-03 check 14 holds
+   that no picture draws it.
+2. **The impact map** (`engineering-guidelines.md` §2).
+   1. touched: the whiteboard context, the aggregate `Board`.
+   2. touched: UC-CNV-01 check 32, UC-CNV-03 check 14.
+   3. touched: `Whiteboard` gains `background` (answered always), `WhiteboardChange` gains an
+      optional `background`; the enumeration `DOTS`, `LINES`, `NONE`; the refusal
+      `whiteboards.background_invalid`. Additive; no ADR.
+   4. touched: the change log's `whiteboard` upsert carries the member; no new event.
+   5. not touched: a change is a write of the board, `WRITE_ITEMS` at the hub, as the title.
+   6. touched: one message code, translated in both locales.
+   7. not touched: a column on a table already under row-level security.
+   8. not touched: no automation reads or sets a background.
+   9. touched: `0474_whiteboard_background.sql`, a column with a constant default and a check,
+      expand only (rule 12).
+   10. touched: the tests of `specification.md` §13.7 and `specification-client.md` §17.6.
+   11. not touched: three known values; no new input reaches SQL text.
+   12. not touched: no new dependency; a refused background save leaves the board as it was.
+   13. not touched: a board setting is no personal data.
+   14. not touched: the board's update is audited as today.
+   15. touched: the live document gains the map `board`; of two changes made at once one wins,
+       the same on every device, as for any member of the live document (`offline-sync.md` §13).
+   16. touched: the web app only; the API and the MCP door get the field through the contract.
+   17. not touched.
+3. **The precedent.** The title: `whiteboard.title`, `updateWhiteboard`, `Board.Changed`
+   (`core/domain/model/whiteboard/Board.go:126-140`). Board state in the live document: the
+   session's map `facilitation` (`packages/whiteboard/src/facilitation.ts:69`).
+4. **The alternative not taken.** The background written by its own request only, as the title is.
+   A title reaches another person's open board only when it is read again
+   (`apps/webapp/src/lib/data/live.ts:122-133`), and a board's request is not queued offline
+   (`apps/webapp/src/lib/data/replica.ts`, `mutationFor`): the background would neither travel live
+   nor be set offline, which the released proposal says it does.
+5. **What is unknown.** Whether an older server instance refuses the client's background save
+   during a rolling update: it does, as `usecase.field_unknown` (`presentation/rest/Door.go`); the
+   save is a request of its own with its own timer, so the objects' save never waits for it.
+   Whether an API caller's change is lost to an open board's older value: the version the server
+   answered is kept beside the saved value, and a newer read wins (`specification-client.md`
+   §17.2). Whether the Fullscreen API answers in the walks' headless Chromium: the first K3 walk
+   finds out before the rest is built on it.
+
+   **What makes this fail**, asked once of a fresh agent. Taken: a saved flag lost a change made
+   while a save was on its way (the saved value is kept instead); a stale read could roll the board
+   back (the version decides, after the live document arrived); a refused save waited for the next
+   change of an object and counted towards the objects' saver's failures (a timer of its own); an
+   older tab as the objects' saver never sent it (every writer's client sends); a background change
+   made a version (it makes none); concurrent changes are not decided by time (worded so). Kept
+   with its reason: a background change makes a rename elsewhere meet a version conflict, as a
+   save of the objects does today; a background not yet saved is not copied, as objects are not.
+6. **The order of the build.** Contract and migration with `make generate`; the domain member and
+   its check; the queries and the repository; the use case's change and the copy; the server's
+   tests; then the client: the live map, the saver, the canvas's patterns, the board menu, snap
+   and its key.
