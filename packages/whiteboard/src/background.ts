@@ -46,7 +46,10 @@ export function drawnBackground(live: Background | undefined, read: unknown): Ba
   return live ?? (isBackground(read) ? read : 'DOTS');
 }
 
-/** Under this many screen pixels a step is too dense to draw, and every fifth is drawn. */
+/**
+ * Under this many screen pixels a step is too dense to draw, and every fifth is drawn. A threshold
+ * read against the zoom, not a drawn size, so no token.
+ */
 const LEAST_STEP_PX = 10;
 const THINNED = 5;
 
