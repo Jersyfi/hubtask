@@ -1963,6 +1963,8 @@ CREATE TABLE whiteboard (
   -- The words on the board and their search document, filled by a trigger (migration 0469).
   search_words    text NOT NULL DEFAULT '',
   search_document tsvector,
+  -- The board's background, DOTS, LINES or NONE (migration 0474).
+  background text NOT NULL DEFAULT 'DOTS',
   UNIQUE (tenant_id, id),
   CONSTRAINT whiteboard_hub_fkey FOREIGN KEY (tenant_id, hub_id)
     REFERENCES container (tenant_id, id) ON DELETE CASCADE

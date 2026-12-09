@@ -2706,9 +2706,11 @@ DELETE FROM realtime_snapshot;
 -- name: ImportWhiteboard :execrows
 -- Where the board points is the trigger's to build.
 INSERT INTO whiteboard (id, tenant_id, hub_id, title, scene, deleted_at, created_by, created_at, updated_by, updated_at, version,
-                        deleted_by_type, deleted_by_id, parent_page_id, order_key)
+                        deleted_by_type, deleted_by_id, parent_page_id, order_key, background)
 SELECT r.id, r.tenant_id, r.hub_id, r.title, r.scene, r.deleted_at, r.created_by, r.created_at, r.updated_by,
-       r.updated_at, r.version, r.deleted_by_type, r.deleted_by_id, r.parent_page_id, r.order_key
+       r.updated_at, r.version, r.deleted_by_type, r.deleted_by_id, r.parent_page_id, r.order_key,
+       -- An archive written before migration 0474 holds dotted boards.
+       COALESCE(r.background, 'DOTS')
 FROM jsonb_populate_record(
   NULL::whiteboard,
   sqlc.arg('payload')::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
@@ -2723,7 +2725,8 @@ ON CONFLICT (id) DO UPDATE SET
   deleted_by_type = EXCLUDED.deleted_by_type,
   deleted_by_id = EXCLUDED.deleted_by_id,
   parent_page_id = EXCLUDED.parent_page_id,
-  order_key = EXCLUDED.order_key
+  order_key = EXCLUDED.order_key,
+  background = EXCLUDED.background
 WHERE sqlc.arg('overwrite')::boolean;
 
 -- name: HoldsWhiteboard :one

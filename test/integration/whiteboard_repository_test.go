@@ -490,3 +490,77 @@ func TestABoardKeepsItsBackground(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// UC-CNV-01 check 32 through the archive (whiteboard specification §13): the export carries a
+// board's background and a restore writes it back, over a board that is there too; an archive
+// written before migration 0474 carries no background and restores dots.
+func TestABoardsBackgroundTravelsThroughTheArchive(t *testing.T) {
+	ctx := context.Background()
+	_, board, _ := seedBoard(ctx, t)
+	repo := postgres.NewWhiteboardRepository()
+	findBackground := func() whiteboard.Background {
+		t.Helper()
+		var got whiteboard.Background
+		if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+			read, err := repo.Find(ctx, board)
+			got = read.Background
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	setBackground := func(background whiteboard.Background) {
+		t.Helper()
+		if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+			read, err := repo.Find(ctx, board)
+			if err != nil {
+				return err
+			}
+			read.Background = background
+			return repo.Update(ctx, read, read.Version)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	restore := func(row map[string]any, overwrite bool) {
+		t.Helper()
+		if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+			_, err := importRepo().Write(ctx, "whiteboard", row, overwrite)
+			return err
+		}); err != nil {
+			t.Fatalf("restoring the board: %v", err)
+		}
+	}
+	dropBoard := func() {
+		t.Helper()
+		if _, err := adminPool(ctx, t).Exec(ctx,
+			`DELETE FROM whiteboard WHERE tenant_id = $1 AND id = $2`, tenantA.String(), board.String()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	setBackground(whiteboard.BackgroundLines)
+	row := exportedRowOf(ctx, t, tenantA, "whiteboard", board)
+	if row["background"] != string(whiteboard.BackgroundLines) {
+		t.Fatalf("the export carries background %#v", row["background"])
+	}
+	dropBoard()
+	restore(row, false)
+	if got := findBackground(); got != whiteboard.BackgroundLines {
+		t.Errorf("a restore into an empty workspace wrote %q, want LINES", got)
+	}
+
+	setBackground(whiteboard.BackgroundNone)
+	restore(row, true)
+	if got := findBackground(); got != whiteboard.BackgroundLines {
+		t.Errorf("a restore over the board wrote %q, want LINES", got)
+	}
+
+	delete(row, "background")
+	dropBoard()
+	restore(row, false)
+	if got := findBackground(); got != whiteboard.BackgroundDots {
+		t.Errorf("an archive without the background restored %q, want DOTS", got)
+	}
+}
