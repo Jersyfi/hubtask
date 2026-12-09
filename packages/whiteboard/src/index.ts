@@ -27,6 +27,7 @@ export { ALIGNS, alignBoxes, distribute, equalGaps, tidyGrid } from './arrange.t
 export type { Align, Gap, GapSnap, Item, Moves } from './arrange.ts';
 export { GridIndex } from './spatial.ts';
 export { dashOf } from './lines.ts';
+export { captureEnd, captureMove, captureStart, straightTo, type Capture } from './capture.ts';
 export { MAX_STROKE_POINTS, PEN_WIDTH, penWidth, simplify, strokeWidthOf, strokePath, strokePoints, strokesOf, touches, type PenOptions } from './draw.ts';
 export { align, fromMinimap, minimap } from './guides.ts';
 export type { Alignment, Guide, Minimap } from './guides.ts';
