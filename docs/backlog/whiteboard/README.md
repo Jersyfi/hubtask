@@ -685,7 +685,9 @@ The owner walked the demo and asked for a concept round on three topics (finding
 the steps are K1 to K3 in `build-plan.md`. Every statement below about today was checked in the
 code at `38aba5cb6` (premises KP-1 to KP-24 in `build-plan.md`).
 
-### 18.1 What is there today
+### 18.1 What was there before the round
+
+The state read at `38aba5cb6`, before the round was built; the build changed each point below.
 
 * **Pen and marker.** The dock's draw group holds the pen (P), the marker (M) and the eraser (E);
   all three stay chosen after use. Nothing is chosen before drawing: the pen draws in ink, the
