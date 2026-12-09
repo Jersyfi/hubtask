@@ -2678,11 +2678,14 @@ every colour, width, radius, duration and see-through is a token (rule 15).
 today, §17.2) and `opacity.erasing` 0.3 (a stroke the eraser holds). `make tokens` writes them
 to `tokens.css` and `tokens.ts`; the CSS names are the ones the build writes for the group. The
 literals they replace go: `stroke-opacity: 0.4` (`WB/stage/BoardSvg.svelte:183`), the string
-`stroke-opacity="0.4"` (`PKG/svg.ts:409`, from `tokens.ts`'s resolved value) and `opacity: 0.6`
+`stroke-opacity="0.4"` (`PKG/svg.ts:409`; the export's options carry the resolved value as
+`markerOpacity`, from `tokens.ts`'s `opacityValues`, as they carry `widths`, so `PKG` imports
+nothing of the design system) and `opacity: 0.6`
 (`BoardSvg.svelte:162`). `design-system.md` names the group in its token section.
 
 **The pen's memory** (D-47). `apps/webapp/src/lib/device.svelte.ts` gains `pens` and
-`setPen(pen, options)`, kept under `hubtask.board.pens` as `{ "PEN": { "color": …, "width": …,
+`setPen(pen, options)`, read by `apps/webapp/src/lib/pens.ts` (a plain module, so that node's test
+runner loads it), kept under `hubtask.board.pens` as `{ "PEN": { "color": …, "width": …,
 "style": … }, "HIGHLIGHTER": { "color": …, "width": … } }`. `color` is `ink` or a label token,
 `width` `THIN`, `MEDIUM` or `THICK`, `style` `SOLID`, `DASHED` or `DOTTED`. A value the device
 cannot read falls back per member to the defaults: the pen ink, medium, solid; the marker amber,
@@ -2690,8 +2693,10 @@ medium. The marker's member has no style (D-61). Storage that throws keeps the d
 tab, as `device` does for the theme.
 
 **A new stroke** takes its pen's options: `strokesOf` (`PKG/draw.ts:59-80`) gains
-`options: { color?: string; width: StrokeWidth; style?: StrokeStyle }`; ink stores no
-`color_token`, as today. The literal `'amber'` at `WB/stage/Stage.svelte:257` goes. An existing
+`options: { color?: string; width?: StrokeWidth; style?: StrokeStyle }` and writes the stroke's
+`color_token`, `stroke_width` and `stroke_style` only where they differ from the stroke's default
+(`MEMBER_DEFAULTS`): ink stores no `color_token`, as today, medium no width, solid no style; a
+marker writes no style. The literal `'amber'` at `WB/stage/Stage.svelte:257` goes. An existing
 stroke is changed in the bar as today.
 
 **The dock** (a change of `DS/Dock.svelte`, named for the owner as D-10 names such changes).
@@ -2707,9 +2712,11 @@ pen (D-44): `onpick` of a tool already chosen, its key again (`keymap.ts`: P whi
 chosen, M while the marker is), or Enter on its pressed button. Closed when a stroke starts, by
 Esc (the focus returns to the dock button), by a press elsewhere and by choosing another tool.
 
-* At 1440 and on a tablet: the design system's `Popover`, anchored to the dock button
-  (`[data-tool]`, `DS/Dock.svelte:90`), above the dock, `isAnchored`. At 390: the same `Popover`
-  turns into a `Sheet` (`DS/Popover.svelte:36-41`), titled with the pen's name.
+* The design system's `Popover`, hung from the dock button by `at` (`[data-tool]`,
+  `DS/Dock.svelte:90`), above the dock, without `isAnchored`: at 1440 and on a tablet it stands
+  at the button; at 390 the same `Popover` is a `Sheet` (`DS/Popover.svelte:36-41`), titled with
+  the pen's name. (`isAnchored` keeps a popover at its trigger on every width, so it never
+  becomes a sheet.)
 * Content, top to bottom: the head, the pen's name and its summary (`app.whiteboards.pen_summary`
   "{colour} · {width} · {style}", `marker_summary` "{colour} · {width}"); *Colour*, a
   `SwatchGroup` of ink and the ten label colours; *Width* and, for the pen only, *Style*, the
@@ -2721,9 +2728,10 @@ Esc (the focus returns to the dock button), by a press elsewhere and by choosing
   `Stage.svelte:659-662`) and ink with `text.primary`; `marker` the same at `opacity.marker`. The
   tick stays readable on each: `text.inverse` on a deep tone. The swatches grow on a coarse
   pointer as today (`DS/SwatchGroup.svelte:101-104`).
-* Keyboard: opened by a key or Enter, the focus moves to the chosen swatch; Tab moves group to
-  group, the arrows walk inside one (one Tab stop each, as `SwatchGroup` does today); Esc closes.
-  Opened by a click, the focus stays on the dock button.
+* Keyboard: however it is opened, the focus moves to the chosen swatch, the `Popover`'s own rule
+  (its first stop takes the focus); Tab moves group to group, the arrows walk inside one (one Tab
+  stop each, as `SwatchGroup` does and `SegmentedControl` does for width and style); Esc closes
+  and gives the focus back to the dock button.
 * Screen reader: the panel is `role="group"` named "Options of the pen" (`pen_options_label`,
   `marker_options_label`); each part is a labelled radio group as today. The dock button's
   description is its `detail`.
@@ -2961,7 +2969,8 @@ Each new check is proven by the test that names it; the use cases cite them by c
 | `apps/webapp/src/lib/whiteboards/store/background.test.ts` (new) | unit | a save answered after another change leaves the map unsaved and sends again; a `usecase.field_unknown` refusal is tried again on its own timer, counts no failure of the objects' saver and shows no save failure; a client that is not the objects' saver sends; the opening rule runs only after the live document arrived (check 32) |
 | `packages/whiteboard/test/background.test.ts` (new) | unit | `patternStep` answers 20 at 50 % and 100 % and 100 at 25 % |
 | `packages/whiteboard/test/svg-background.test.ts` (new) | unit | an export of a `LINES` board holds no pattern (UC-CNV-03 check 14) |
-| `apps/webapp/src/lib/device.test.ts` (new) | unit | the pens' memory read back; a broken value falls back per member; snap kept (checks 28, 33) |
+| `apps/webapp/src/lib/pens.test.ts` (new, K1a) | unit | the pens' memory read back; a broken value falls back per member (check 28) |
+| `apps/webapp/src/lib/device.test.ts` (new, K2) | unit | snap kept (check 33) |
 | `apps/webapp/src/lib/whiteboards/tools/router.test.ts` (extended) | unit | a pen's eraser end erases under the note tool; a touch while a pen is down starts nothing; held strokes go in one step at the end, none on cancel (check 31) |
 | `apps/webapp/src/lib/whiteboards/keymap.test.ts` (extended) | unit | Ctrl and ⌘ with ' toggle snap with Shift or without, for a writer only; with . toggle Focus (checks 33, 34) |
 | `apps/webapp/src/lib/whiteboards/dock.test.ts` (extended) | unit | the pens' tone and detail; the phone's dock holds the chosen pen after select |
