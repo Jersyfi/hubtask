@@ -120,10 +120,10 @@ export function strokePath(e: Element): string {
   return `${d} L ${n(last.x)} ${n(last.y)}`;
 }
 
-/** Whether the eraser at a point, of a radius, touches a stroke. */
+/** Whether the eraser at a point, of a radius, touches a stroke anywhere within its drawn width. */
 export function touches(e: Element, at: Point, radius: number): boolean {
   if (e.kind !== 'STROKE') return false;
-  const reach = radius + penWidth(e.pen) / 2;
+  const reach = radius + strokeWidthOf(e) / 2;
   if (at.x < e.x - reach || at.x > e.x + e.width + reach || at.y < e.y - reach || at.y > e.y + e.height + reach) return false;
   const points = strokePoints(e);
   if (points.length === 1) return Math.hypot(at.x - (points[0] as Point).x, at.y - (points[0] as Point).y) <= reach;

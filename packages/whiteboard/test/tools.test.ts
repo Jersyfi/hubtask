@@ -46,6 +46,15 @@ test('a new stroke stores its pen\'s options, and nothing for a member at its de
   assert.deepEqual([marker.color_token, marker.stroke_width, 'stroke_style' in marker], ['amber', 'THIN', false], 'a marker stores a style');
 });
 
+test('the eraser reaches a stroke within its drawn width: a thick marker where a thin one is not (UC-CNV-01/31)', () => {
+  // A radius of 4 units; the thick marker is 32 units wide, the thin one 8, a medium one 16.
+  const line = (id: string, stroke_width: 'THIN' | 'THICK'): Element => ({ id, kind: 'STROKE', pen: 'HIGHLIGHTER', stroke_width, x: 0, y: 0, width: 100, height: 0, points: [0, 0, 100, 0] });
+  const at = { x: 50, y: 18 };
+  assert.ok(touches(line('thick', 'THICK'), at, 4), 'the eraser misses a thick marker 18 units from its line, within 4 + 16');
+  assert.ok(!touches(line('thin', 'THIN'), at, 4), 'the eraser takes a thin marker 18 units from its line, beyond 4 + 4');
+  assert.ok(touches(line('thin', 'THIN'), { x: 50, y: 8 }, 4));
+});
+
 test('a pen the live document names that this client does not know draws as the pen, never by a key every object has', () => {
   assert.equal(penWidth('HIGHLIGHTER'), 16);
   for (const pen of [undefined, 'PEN', 'constructor', 'toString', '__proto__', 'BRUSH']) assert.equal(penWidth(pen), 3, String(pen));
