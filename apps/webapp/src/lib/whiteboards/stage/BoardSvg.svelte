@@ -94,7 +94,7 @@
     FRAME: Frame, CONNECTOR: Connector, STROKE: Stroke, LINK: Link, IMAGE: Picture, FILE: File, CARD: Card, STICKY: Sticky, SHAPE: Shape, TEXT: Text, TABLE: Table,
   };
 
-  /** The pattern's step: the grid's far out every fifth, so a board never turns grey (D-52). */
+  /** The pattern's step: the grid's far out every fifth, so a board never turns grey (UC-CNV-01/32). */
   const step = $derived(patternStep(view.zoom, GRID));
   /** One screen pixel in board units: a dot's radius at every zoom. */
   const pixel = $derived(1 / view.zoom);
@@ -119,7 +119,7 @@
       </pattern>
     {/if}
   </defs>
-  <!-- The board's background, the same for everyone; snapping does not change it (D-54). -->
+  <!-- The board's background, the same for everyone; snapping does not change it (UC-CNV-01/33). -->
   {#if background === 'DOTS'}
     <rect class="pattern dots" data-board-background="DOTS" x={view.x} y={view.y} width={view.width / view.zoom} height={view.height / view.zoom} fill="url(#wb-dots)" />
   {:else if background === 'LINES'}
@@ -298,7 +298,7 @@
   /* What a drag moves is lifted higher than a resting note, at any zoom, as the scenes draw it:
      only those few objects take the larger filter. */
   .layers :global(.carried > :is(.object, .frame, .card) > path:first-child) { filter: drop-shadow(var(--shadow-lift-near)) drop-shadow(var(--shadow-lift-carried)); }
-  /* The background is a texture, not meaning: stronger where more contrast is asked, gone under forced colours (D-52). */
+  /* The background is a texture, not meaning: stronger where more contrast is asked, gone under forced colours (specification-client.md §17.2). */
   @media (prefers-contrast: more) {
     .layers :global(.dots) { opacity: 1; }
     .layers :global(.lines) { stroke: var(--border-default); }
