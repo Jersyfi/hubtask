@@ -17697,8 +17697,6 @@
   "app.whiteboards.make_entries_confirm": "Create {count, plural, one {# task} other {# tasks}}",
   "app.whiteboards.add_neighbour": "Add the next note",
   "app.whiteboards.pick_confirm": "Apply",
-  "app.whiteboards.grid_on": "Show the grid",
-  "app.whiteboards.grid_off": "Hide the grid",
   "app.whiteboards.background": "Background",
   "app.whiteboards.background_dots": "Dots",
   "app.whiteboards.background_lines": "Lines",

@@ -17697,8 +17697,6 @@
   "app.whiteboards.make_entries_confirm": "{count, plural, one {# Aufgabe} other {# Aufgaben}} anlegen",
   "app.whiteboards.add_neighbour": "Nächste Notiz anfügen",
   "app.whiteboards.pick_confirm": "Übernehmen",
-  "app.whiteboards.grid_on": "Raster zeigen",
-  "app.whiteboards.grid_off": "Raster ausblenden",
   "app.whiteboards.background": "Hintergrund",
   "app.whiteboards.background_dots": "Punkte",
   "app.whiteboards.background_lines": "Linien",
