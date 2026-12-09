@@ -214,6 +214,23 @@ test('chromium: the end of the browser\'s full screen leaves Focus; a reload and
   assert.deepEqual(failures, []);
 });
 
+test('chromium: the palette opened in Focus closes when the end of full screen ends Focus, rather than standing open in the app bar (UC-CNV-01 check 34)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  await focusButton(page).click();
+  await inFocus(page);
+  await page.waitForFunction(() => document.fullscreenElement === document.documentElement, null, { timeout: 5_000 });
+  await page.keyboard.press('Control+k');
+  await page.getByRole('option').first().waitFor({ timeout: 5_000 });
+  // A person's Esc ends the browser's full screen before the page sees it; the walk asks the same.
+  await page.evaluate(() => document.exitFullscreen());
+  await outOfFocus(page);
+  assert.equal(await appBar(page).getByRole('combobox').first().getAttribute('aria-expanded'), 'false', 'the palette stands open in the app bar after Focus ended');
+  assert.equal(await page.getByRole('option').count(), 0, 'the palette\'s list stands after Focus ended');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: at 390 the board menu\'s sheet enters Focus; the phone\'s bar goes and an island holds Leave focus, the title and the board menu (UC-CNV-01 check 34)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser, { width: 390, height: 844, isMobile: true });
