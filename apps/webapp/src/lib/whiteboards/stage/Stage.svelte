@@ -20,6 +20,7 @@
   } from '@hubtask/whiteboard';
 
   import { announcer } from '../../announce.svelte.ts';
+  import { device } from '../../device.svelte.ts';
   import { actor } from '../../data/account.svelte.ts';
   import { initialsOf } from '../../data/grants.ts';
   import { accounts } from '../../data/accounts.svelte.ts';
@@ -60,6 +61,11 @@
   const chosen = $derived(store.chosen);
   const shown = $derived(store.shown(store.view, 200));
   const pen = $derived<Pen>(store.tool === 'HIGHLIGHTER' ? 'HIGHLIGHTER' : 'PEN');
+  /** What the pen in hand draws with, kept on this device (UC-CNV-01/28); ink is no colour of its own. */
+  const penOptions = $derived.by(() => {
+    const { color, ...look } = device.pens[pen];
+    return { ...look, ...(color === 'ink' ? {} : { color }) };
+  });
   const viewBox = $derived(`${store.view.x} ${store.view.y} ${store.view.width / store.view.zoom} ${store.view.height / store.view.zoom}`);
 
   // A board opens showing all it holds, never larger than its own size, once the stage has been
@@ -254,7 +260,7 @@
       case 'drop.menu': store.dropping = effect.args; break;
       case 'connector.end': store.reattach(effect.args.id, effect.args.end, effect.args.to, effect.args.side, effect.args.at); break;
       case 'strokes.add': {
-        const strokes = strokesOf(effect.args.points, pen, () => elementId(), pen === 'HIGHLIGHTER' ? 'amber' : undefined);
+        const strokes = strokesOf(effect.args.points, pen, () => elementId(), penOptions);
         if (!store.model.addAll(strokes, actor.account?.id)) toast.show({ text: store.fullText(), tone: 'danger' });
         break;
       }

@@ -17,7 +17,7 @@ const newId = () => `n${(n += 1)}`;
 
 test('a drawn line becomes strokes in their own boxes, and the eraser touches them (UC-CNV-04 check 1)', () => {
   const line = Array.from({ length: 2500 }, (_, i) => ({ x: 10 + i, y: 20 + (i % 2) * 5 }));
-  const strokes = strokesOf(line, 'PEN', newId, 'blue');
+  const strokes = strokesOf(line, 'PEN', newId, { color: 'blue' });
   assert.ok(strokes.length >= 2, 'a long line is cut into several strokes');
   for (const s of strokes) {
     assert.equal(s.kind, 'STROKE');
@@ -34,6 +34,16 @@ test('a drawn line becomes strokes in their own boxes, and the eraser touches th
   assert.ok(touches(straight, { x: 50, y: 6 }, 2), 'the highlighter is wide');
   assert.ok(!touches(straight, { x: 50, y: 40 }, 2));
   assert.equal(hit([straight], { x: 50, y: 40 }), undefined, 'a stroke is hit on its line, not its box');
+});
+
+test('a new stroke stores its pen\'s options, and nothing for a member at its default (UC-CNV-01/28)', () => {
+  const line = [{ x: 0, y: 0 }, { x: 40, y: 30 }];
+  const pen = strokesOf(line, 'PEN', newId, { color: 'blue', width: 'THICK', style: 'DASHED' })[0] as Element;
+  assert.deepEqual([pen.color_token, pen.stroke_width, pen.stroke_style], ['blue', 'THICK', 'DASHED']);
+  const plain = strokesOf(line, 'PEN', newId, { width: 'MEDIUM', style: 'SOLID' })[0] as Element;
+  assert.deepEqual(['color_token', 'stroke_width', 'stroke_style'].filter((member) => member in plain), [], 'ink, medium and solid are stored, as no stroke stored them before');
+  const marker = strokesOf(line, 'HIGHLIGHTER', newId, { color: 'amber', width: 'THIN', style: 'DOTTED' })[0] as Element;
+  assert.deepEqual([marker.color_token, marker.stroke_width, 'stroke_style' in marker], ['amber', 'THIN', false], 'a marker stores a style');
 });
 
 test('a pen the live document names that this client does not know draws as the pen, never by a key every object has', () => {

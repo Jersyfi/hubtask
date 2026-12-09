@@ -8,7 +8,7 @@
  */
 
 import type { Point } from './geometry.ts';
-import { lineLook, type Element, type Pen } from './scene.ts';
+import { isDefaultMember, lineLook, type Element, type Pen, type StrokeStyle, type StrokeWidth } from './scene.ts';
 
 /** The most points one stroke keeps; a longer line becomes several strokes. */
 export const MAX_STROKE_POINTS = 1000;
@@ -55,10 +55,26 @@ export function simplify(points: readonly Point[], tolerance = 1.5): Point[] {
   return points.filter((_, i) => keep[i] === 1);
 }
 
-/** A drawn line as strokes of the board: simplified, cut into pieces the board keeps, each in its own box. */
-export function strokesOf(line: readonly Point[], pen: Pen, newId: () => string, colour?: string): Element[] {
+/** What a pen draws with: a label colour (ink without one), a width and, for the pen, a style. */
+export interface PenOptions {
+  color?: string;
+  width?: StrokeWidth;
+  style?: StrokeStyle;
+}
+
+/**
+ * A drawn line as strokes of the board: simplified, cut into pieces the board keeps, each in its own
+ * box, with its pen's options. A member at the stroke's default is left out, as the live document
+ * leaves it out, and a marker stores no style.
+ */
+export function strokesOf(line: readonly Point[], pen: Pen, newId: () => string, options: PenOptions = {}): Element[] {
   const points = simplify(line);
   if (points.length === 0) return [];
+  const looks = {
+    ...(options.color ? { color_token: options.color } : {}),
+    ...(options.width && !isDefaultMember('STROKE', 'stroke_width', options.width) ? { stroke_width: options.width } : {}),
+    ...(pen !== 'HIGHLIGHTER' && options.style && !isDefaultMember('STROKE', 'stroke_style', options.style) ? { stroke_style: options.style } : {}),
+  };
   const out: Element[] = [];
   for (let start = 0; start < points.length; start += MAX_STROKE_POINTS - 1) {
     const piece = points.slice(start, start + MAX_STROKE_POINTS);
@@ -73,7 +89,7 @@ export function strokesOf(line: readonly Point[], pen: Pen, newId: () => string,
     out.push({
       id: newId(), kind: 'STROKE', pen, x, y, width: Math.ceil(right) - x, height: Math.ceil(bottom) - y,
       points: piece.flatMap((p) => [round(p.x - x), round(p.y - y)]),
-      ...(colour ? { color_token: colour } : {}),
+      ...looks,
     });
   }
   return out;
