@@ -2863,15 +2863,18 @@ reader places nothing. Nothing of K2 moves.
 
 ### 17.3 Focus (K3)
 
-**One full-screen helper**, `apps/webapp/src/lib/fullscreen.svelte.ts` (new): `enter(element)`
-answers whether the browser took it (`document.fullscreenEnabled` and `requestFullscreen()`
-resolving), `leave()`, and `element`, kept from `fullscreenchange`. Presenting moves onto it
-(`WB/store/presenting.svelte.ts:54-58, 109`) and keeps asking for the board's element.
+**One full-screen helper**, `apps/webapp/src/lib/fullscreen.ts` (new), plain functions over a
+document a test hands in: `enterFullScreen(element)` answers whether the browser took it
+(`document.fullscreenEnabled` and `requestFullscreen()` resolving), `leaveFullScreen()` leaves the
+element on top, and `onFullScreenGone(gone)` is called when the browser leaves full screen
+entirely. Presenting moves onto it and keeps asking for the board's element; Focus keeps whether
+it took full screen itself (`isFullScreen`).
 
 **The frame.** `apps/webapp/src/lib/frame/page.svelte.ts` gains `hideFrame(): () => void` and
 `isFrameHidden`, as `takeScreen` is built (lines 164-181). While it holds, `AppFrame.svelte` draws
-neither the app bar (869), the sidebar or its rail, the phone's bar (857) nor the bottom bar; the
-toasts (1144) and the live region (1140) stay. Nothing animates: layout is never animated
+neither the app bar, the sidebar or its rail, the phone's bar nor the bottom bar; the toasts and
+the live region stay. From `expanded` up the command palette lives in the app bar, so while the
+frame is hidden the palette opens as its dialog, as it does below `expanded`. Nothing animates: layout is never animated
 (`design-system.md`, motion rule 6), in any motion setting.
 
 **Focus**, `WB/store/focus.svelte.ts` (new), one per open board: `isOn`, `enter()`, `leave()`,
@@ -2908,8 +2911,9 @@ toasts (1144) and the live region (1140) stay. Nothing animates: layout is never
   taken. At 1440 and on a tablet alike; for a reader too.
 * *The menu.* The board menu's *Focus* / *Leave focus* with its key, after *Snap to the grid* (for
   a reader after *Who can see this*).
-* *The key.* Ctrl or ⌘ with . (`keymap.ts`, `{ id: 'focus' }`; free on the board and in the app,
-  KP-19). `BOARD_SHORTCUTS` gains `board('focus', 'board', ['⌘ .', 'Ctrl .'], ['Meta+.',
+* *The key.* Ctrl or ⌘ with . (`keymap.ts`, `isFocusKey`; free on the board and in the app,
+  KP-19), read on the board's element rather than by the canvas's `keyAct`, so it acts from an
+  island's button, a field and the canvas alike; presenting keeps its keys. `BOARD_SHORTCUTS` gains `board('focus', 'board', ['⌘ .', 'Ctrl .'], ['Meta+.',
   'Control+.'])`.
 * *The title island's back arrow*, in Focus, leaves Focus first; its tooltip says *Leave focus*.
 * Never F11, the browser's.
@@ -2919,8 +2923,9 @@ and `make icons` writes it from `lucide-static`, which the design system already
 committed `icons/base.ts` changes with it (`icons.test.js` holds it). `maximize-2` is declared.
 
 **The phone** (390, D-60). The board menu's sheet holds *Focus*. In Focus the phone's bar goes; a
-`CanvasIsland` at the top start, `WB/chrome/FocusIsland.svelte` (new), holds *Leave focus*
-(`minimize-2`, a thumb target), the board's title and the board menu's ⋯. Full screen is asked
+`CanvasIsland` at the top start, `WB/chrome/FocusIsland.svelte` (new, drawn by the title island
+with the board menu's items), holds *Leave focus* (`minimize-2`, a thumb target), the board's title
+and the board menu's ⋯; the frames' pager, a top-start island too, stands under it. Full screen is asked
 where the phone's browser offers it.
 
 **Reader, offline, presenting.** Focus is a view: a reader has it, it works offline, and it is

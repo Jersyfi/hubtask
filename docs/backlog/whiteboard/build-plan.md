@@ -178,12 +178,15 @@ light and dark.
    `data/whiteboards.test.ts`, `pens.test.ts`, `keymap.test.ts` and the walks
    `whiteboardbackground`, `whiteboardexport` and `whiteboardkeys`; premises KP-37 to KP-45,
    choices KC-57 to KC-67. K3 is next.
-4. **K3 Focus.** `fullscreen.svelte.ts` with presenting moved onto it; `page.hideFrame` and the
+4. **K3 Focus.** `fullscreen.ts` (`fullscreen.svelte.ts` in the cut, KP-46) with presenting moved onto it; `page.hideFrame` and the
    frame drawn without its bars; `store/focus.svelte.ts`; the button at the end of the top-right
    island; the menu item; the key; `minimize-2` declared (`make icons`); `FocusIsland.svelte` at
    390; the announcements. Check: UC-CNV-01 check 34. Tests: `fullscreen.test.ts`,
    `keymap.test.ts`; walks `whiteboardfocus` and `whiteboardkeys` (extended); the presenting walks
    of `whiteboardsession` unchanged and green. Scene: `focus`.
+   **Done** 2026-12-09: check 34 proven by `fullscreen.test.ts`, `keymap.test.ts` and the walks
+   `whiteboardfocus` and `whiteboardkeys`; the presenting walks of `whiteboardsession` unchanged and
+   green; premises KP-46 to KP-50, choices KC-68 to KC-79. The round's build is complete.
 
 After K3 the use cases' states and `checked_by` move as their tests prove them, and the round's
 checks are named in the pull request's *Use cases* section.
@@ -253,6 +256,11 @@ Read at `38aba5cb6`. *Holds* or **false**, and what the specification does with 
 | KP-43 | (K2) The walks' answers stay within the contract | **false** once `background` is required: every suite's board answer lacked it | each answers `background: 'DOTS'` (23 suites and `kompassstub.mjs`) |
 | KP-44 | (K2) The design system's menu draws a choice's mark where the scene does | **false**: `Menu` draws a radio's tick and a checkbox at the item's end and tints no checked row (`DS/overlay.ts`, `MenuItem.kind`); the scene draws them at the start, the checked row tinted | stays: a change of `Menu` is a design-system task of its own (`packages/design-system/AGENTS.md`) |
 | KP-45 | (K2) A picture draws no pattern only after K2 | holds before K2 too (KP-14): the export walk's and `svg-background.test.ts`'s picture assertions pass on the code before; they hold it from now on | named under the tests not seen red |
+| KP-46 | (K3) `fullscreen.svelte.ts` is tested by `fullscreen.test.ts` | **false**: node's test runner loads no runes (KP-26) | plain functions in `fullscreen.ts`, a document handed in; Focus keeps `isFullScreen` |
+| KP-47 | (K3) `keyAct`'s `{ id: 'focus' }` acts wherever the board has the keys | **false**: the canvas's keydown acts only while the canvas holds the focus (`Stage.svelte`); after a press of the island's button the key did nothing | `isFocusKey`, read on the board's element (§17.3) |
+| KP-48 | (K3) Nothing of the app is lost when the frame hides | **false at `expanded`**: the command palette is drawn in the app bar there (`AppFrame`, `Palette host="bar"`), so Ctrl K opened nothing in Focus | the palette's dialog while the frame is hidden (§17.3) |
+| KP-49 | (K3) At 390 the focus island stands alone at the top start | **false**: the frames' pager is a top-start island on a phone (`FramePager.svelte`) and covered it | the pager under the island in Focus |
+| KP-50 | (K3) The Fullscreen API answers in the walks' headless Chromium | holds: `document.fullscreenEnabled` is true, the page's root is in full screen after the press, `exitFullscreen` ends it with `fullscreenchange`; leaving resolves a moment later, so the walk waits for it | the walk proves the full-screen part itself |
 
 ### Choices made here
 
@@ -327,6 +335,18 @@ Each is the option that changes no rule, gate or use case beyond what the releas
 | KC-65 | (K2) The webapp's part landed as one commit | the store, the stage and the menu share the background and snap; split, a commit would not build |
 | KC-66 | (K2) The walk `whiteboardbackground` proves the live change, the reader, the reload, None, snap and presenting; the offline part of §17.6 is not walked | the orchestrator's list names no offline walk; an open board's offline merge is the live document's, walked for objects already (`whiteboardsession`) |
 | KC-67 | (K2) The checked radio and checkbox follow the design system's `Menu` (KP-44) | the scene's look needs a change of `Menu`, a design-system task |
+| KC-68 | (K3) The helper is `enterFullScreen`, `leaveFullScreen` and `onFullScreenGone` in `apps/webapp/src/lib/fullscreen.ts`; presenting no longer asks an element that offers no request | KP-46; one place for both users |
+| KC-69 | (K3) Ctrl or ⌘ with . is read on the board's element by `isFocusKey`, in a note's words too; presenting swallows it as its other keys | KP-47; a key that works only on the canvas fails right after the button |
+| KC-70 | (K3) The board menu's Focus row has a separator before it and the view rows after it none | scene `background` draws Find right after Fokus |
+| KC-71 | (K3) The key is drawn `⌘ .` first and said so in "Focus on. Press ⌘ . …" | the web build reads no platform (`apps/webapp/AGENTS.md`, no runtime sniffing; `objectacts.ts`, `keys`), as snap's key; the scene draws Strg . |
+| KC-72 | (K3) The phone's focus island is drawn by the title island with its menu items; its title is drawn and hidden from screen readers, the heading being read once; *Leave focus* there is a plain button, not pressed | scene `focus` draws it plain; one menu, not two |
+| KC-73 | (K3) In Focus the frames' pager stands under the focus island at 390 | KP-49; the scene's board has no pager |
+| KC-74 | (K3) While the frame is hidden the command palette opens as its dialog at every width | KP-48; leaving the board by the palette in Focus is one of the ways §17.3 names |
+| KC-75 | (K3) Focus left while the browser still decides on full screen leaves full screen once granted | the walk's quick second press left full screen on without Focus |
+| KC-76 | (K3) In Focus the title island's back arrow is named *Leave focus*, so two buttons carry that name at 1440 | `IconButton`'s tooltip is its name; KC-32 |
+| KC-77 | (K3) Where full screen was refused, *Leave focus*'s tooltip shows its name and key without the line on Esc | the line is true only with full screen (§17.3) |
+| KC-78 | (K3) The keyboard focus moves to the board's surface only where it was left on the page's body or on an element that went | §17.3's rule without naming each part that goes |
+| KC-79 | (K3) The webapp's part, with the glyph, landed as one commit | the frame, the board, the keys and the walk share Focus; split, each commit's tree would not have been checked |
 
 ### For the owner
 
