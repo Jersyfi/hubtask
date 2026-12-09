@@ -2661,3 +2661,318 @@ markers per kind and colour (§6.3); a PDF's 50-page limit (§8.4); no component
 
 **No new third-party dependency** is needed (A-11): pdf.js, TipTap, Yjs and `emojibase-data` are
 already the web app's; zip, CSV, PDF and the router are written here.
+
+## 17. Feedback round 1: pen and marker, the background, Focus
+
+The client's part of the concept round (`README.md` §18, D-44 to D-61). Read at `38aba5cb6`;
+`WB`, `PKG` and `CANVAS` as at the head of this file, `DS` is `packages/design-system/src/`. The
+premises are KP-1 to KP-24 and the choices KC-1 to KC-34 in `build-plan.md`, "Feedback round 1 —
+the concept round". The scenes are `pens`, `penbar`, `background` and `focus`. Widths: 1440 is the
+expanded layout, the tablet (820) the medium, 390 the compact. No new third-party dependency;
+every colour, width, radius, duration and see-through is a token (rule 15).
+
+### 17.1 Pen and marker (K1)
+
+**The tokens.** `tokens.json` gains a primitive group `opacity` (`$type: number`):
+`opacity.marker` 0.4 (the marker's see-through, D-45), `opacity.pattern` 0.6 (the dots' look of
+today, §17.2) and `opacity.erasing` 0.3 (a stroke the eraser holds). `make tokens` writes them
+to `tokens.css` and `tokens.ts`; the CSS names are the ones the build writes for the group. The
+literals they replace go: `stroke-opacity: 0.4` (`WB/stage/BoardSvg.svelte:183`), the string
+`stroke-opacity="0.4"` (`PKG/svg.ts:409`, from `tokens.ts`'s resolved value) and `opacity: 0.6`
+(`BoardSvg.svelte:162`). `design-system.md` names the group in its token section.
+
+**The pen's memory** (D-47). `apps/webapp/src/lib/device.svelte.ts` gains `pens` and
+`setPen(pen, options)`, kept under `hubtask.board.pens` as `{ "PEN": { "color": …, "width": …,
+"style": … }, "HIGHLIGHTER": { "color": …, "width": … } }`. `color` is `ink` or a label token,
+`width` `THIN`, `MEDIUM` or `THICK`, `style` `SOLID`, `DASHED` or `DOTTED`. A value the device
+cannot read falls back per member to the defaults: the pen ink, medium, solid; the marker amber,
+medium. The marker's member has no style (D-61). Storage that throws keeps the defaults for the
+tab, as `device` does for the theme.
+
+**A new stroke** takes its pen's options: `strokesOf` (`PKG/draw.ts:59-80`) gains
+`options: { color?: string; width: StrokeWidth; style?: StrokeStyle }`; ink stores no
+`color_token`, as today. The literal `'amber'` at `WB/stage/Stage.svelte:257` goes. An existing
+stroke is changed in the bar as today.
+
+**The dock** (a change of `DS/Dock.svelte`, named for the owner as D-10 names such changes).
+`DockTool` gains `tone?: { colour: string; isSeeThrough?: boolean }`: a dot of `--sp-100` at the
+button's top inline-end corner, in `colour`, at `opacity.marker` when `isSeeThrough`, ringed in
+`border.default`. The pen and the marker carry `hasFan: true` (the corner mark that says a tool has
+options) and their `detail` names colour and width in words: `app.whiteboards.tool_detail_pen`,
+`tool_detail_marker`. The eraser carries neither. Under forced colours the dot keeps its colour
+(`forced-color-adjust: none`) inside a `CanvasText` ring; the words say it too.
+
+**The options panel**, `WB/chrome/PenOptions.svelte` (new). Opened by a second press of the chosen
+pen (D-44): `onpick` of a tool already chosen, its key again (`keymap.ts`: P while the pen is
+chosen, M while the marker is), or Enter on its pressed button. Closed when a stroke starts, by
+Esc (the focus returns to the dock button), by a press elsewhere and by choosing another tool.
+
+* At 1440 and on a tablet: the design system's `Popover`, anchored to the dock button
+  (`[data-tool]`, `DS/Dock.svelte:90`), above the dock, `isAnchored`. At 390: the same `Popover`
+  turns into a `Sheet` (`DS/Popover.svelte:36-41`), titled with the pen's name.
+* Content, top to bottom: the head, the pen's name and its summary (`app.whiteboards.pen_summary`
+  "{colour} · {width} · {style}", `marker_summary` "{colour} · {width}"); *Colour*, a
+  `SwatchGroup` of ink and the ten label colours; *Width* and, for the pen only, *Style*, the
+  segments the bar's *Line* popover draws (`WB/chrome/SelectionBar.svelte:329-338`), moved into
+  `WB/chrome/LineChoice.svelte` so that both use one part. A choice is kept at once
+  (`device.setPen`); the panel stays open until it is closed.
+* `SwatchGroup` gains `look?: 'fill' | 'line' | 'marker'` (default `fill`, today's): `line` fills a
+  swatch with the label's deep tone (`--label-<x>-fg`, the colour a stroke is drawn in,
+  `Stage.svelte:659-662`) and ink with `text.primary`; `marker` the same at `opacity.marker`. The
+  tick stays readable on each: `text.inverse` on a deep tone. The swatches grow on a coarse
+  pointer as today (`DS/SwatchGroup.svelte:101-104`).
+* Keyboard: opened by a key or Enter, the focus moves to the chosen swatch; Tab moves group to
+  group, the arrows walk inside one (one Tab stop each, as `SwatchGroup` does today); Esc closes.
+  Opened by a click, the focus stays on the dock button.
+* Screen reader: the panel is `role="group"` named "Options of the pen" (`pen_options_label`,
+  `marker_options_label`); each part is a labelled radio group as today. The dock button's
+  description is its `detail`.
+
+**The phone** (390). `phoneDock(writable)` (`WB/dock.ts:33`) takes the chosen tool: while the pen,
+the marker or the eraser is chosen it stands after select, so its colour shows and a second press
+opens its sheet. Choosing another tool takes it out again. The pens stay under *Insert* as today.
+
+**The line in progress** (`WB/stage/render/Overlays.svelte:93`) is drawn by the stroke's own
+renderer: a provisional element built from the captured points and the pen's options, through
+`strokePath` (`PKG/draw.ts:91-105`), with its colour (`inkOf`), width (`strokeWidthOf`), dashes
+(`dashOf`) and, for the marker, `opacity.marker`. The stored line is thinned besides (1.5 units);
+the two differ by at most that tolerance.
+
+**Capture.** `moveTo` (`Stage.svelte:324`) reads `event.getCoalescedEvents()` where the browser
+offers it, and passes every point. `PKG/capture.ts` (new) smooths while drawing: each point after
+the first is the mean of the last three raw points; the last raw point is added when the press
+ends, so the line ends where the pointer did. No frame throttling is added.
+
+**Shift** (the pen's tooltip says it). While Shift is held, a pen's or marker's stroke is the
+straight line from its first point to the pointer, its angle rounded to a step of 15°
+(`PKG/capture.ts`, `straightTo(start, at)`). Let go of Shift mid-stroke, the stroke goes on
+freehand from the line's end.
+
+**The eraser.**
+
+* Its ring: a circle of `ERASER_REACH` (8 screen px, `WB/tools/draw.ts:11`) round the pointer in
+  `Overlays.svelte`, stroked in `border.strong`, drawn while the eraser is chosen and the pointer
+  is over the board (also before a press). Forced colours: `Highlight`.
+* Its reach counts the stroke's own drawn width: `radius + strokeWidthOf(e) / 2` instead of
+  `penWidth(e.pen) / 2` (`PKG/draw.ts:110`).
+* A stroke it touches is held, drawn at `opacity.erasing`, and nothing is removed until the press
+  ends; then every held stroke goes in one `model.remove` between two `stopCapturing` calls, one
+  undo step. A press that ends with nothing held does nothing. A `pointercancel` lets every held
+  stroke go back.
+* The board says once a press, politely, "{count} drawings erased" (`app.whiteboards.erased`,
+  through `announcer`, `apps/webapp/src/lib/announce.svelte.ts`).
+* What it takes stays as today: unlocked strokes in view.
+
+**Pen devices** (`WB/tools/router.ts`).
+
+* A pen's eraser end (`pointerType === 'pen'` and `buttons & 32`) starts an eraser gesture whatever
+  tool is chosen, for a writer. A reader's pen does nothing new.
+* Palm rejection: while a pen is down, a touch's `pointerdown` is not taken into `touches` and
+  starts no gesture (`router.ts:47-77`). Fingers count again once the pen is up.
+* A pen draws under select and the hand as today, with its pen's options.
+
+**Reduced motion, forced colours, offline, a reader.** Nothing of K1 moves; the panel opens as the
+design system's `Popover` does. Forced colours as above. The pen's options are the device's and
+work offline. A reader's dock has no pens, so none of K1 shows to a reader.
+
+### 17.2 The background and snap (K2)
+
+**The live document** (KC-1). The board's live document gains the map `board` with three keys:
+`background` (`DOTS`, `LINES` or `NONE`), `background_saved` (the value last stored on the server)
+and `saved_version` (the board's version the server answered with that save). `PKG/board.ts`
+(new) reads and writes them. `setBackground(doc, value)` writes `background`; the background is
+unsaved while `background` differs from `background_saved`. The undo manager tracks the objects'
+map alone (`PKG/scene.ts:964`), so a change of background is no undo step. Two changes made at
+once on two devices end as one of them, the same on every device; which one is the live
+document's rule, not the later one.
+
+* **What the board draws.** `backgroundOf(doc, read)`: the map's `background` where the map holds
+  one and its `saved_version` is not older than the read's `version`, or where it is unsaved;
+  otherwise the read's `background`; `DOTS` where neither holds one (a read of an older server).
+* **Opening.** After the live document has arrived from the server (`onSynced`,
+  `WB/store/BoardStore.svelte.ts:707-718`), never on the copy kept on the device: where the map's
+  background is saved and the read is newer (`read.version > saved_version`) and names a
+  `background` that differs, a writer writes the read's value into all three keys (an API caller
+  changed it meanwhile). A reader writes nothing and draws by the same rule.
+* **Saving.** Not the objects' saver: every writer's client whose map shows the background unsaved
+  sends `whiteboards.setBackground(board, value)`, a `PATCH` of `{ background }` without
+  `If-Match`. It is the same request from every client, so two sending at once do no harm, and an
+  open tab of an older app, which may be the objects' saver (`PKG/saver.ts:15-51`), never holds it
+  back. On success the client writes `background_saved` and `saved_version` from the answer; the
+  map stays unsaved where `background` changed meanwhile, and it is sent again. A refusal or no
+  connection is tried again on a timer of its own, with the objects' saver's pauses, whatever the
+  objects do; it counts nothing towards the objects' saver's failures
+  (`BoardStore.svelte.ts:964-978`) and shows no save failure. During a rolling update an older
+  server instance refuses the member (`usecase.field_unknown`) until the update is through.
+* **Live and offline.** Others see a change as soon as their live document has it. Offline the
+  writer's change stays in the live document and is merged and sent when the connection is back,
+  as every change of the board.
+
+**The canvas** (`WB/stage/BoardSvg.svelte:98-103`, `.dot` and `.grid` at 161-163).
+
+* `DOTS`: today's pattern, a dot of 1 screen pixel radius every 20 units in `border.default` at
+  `opacity.pattern`. `LINES`: a square grid of the same step, lines of `bw.hairline` (one screen
+  pixel, `vector-effect: non-scaling-stroke`) in `border.subtle`. `NONE`: no pattern.
+* Density (D-52's "thins out"): `patternStep(zoom)` (`PKG/background.ts`, new) answers 20 where
+  `20 × zoom ≥ 10` screen pixels, and 100 (every fifth) below. Snapping keeps the 20-unit step.
+* Under `prefers-contrast: more` the dots draw at full opacity and the lines in `border.default`.
+  Under `forced-colors: active` no pattern is drawn.
+* While presenting the pattern is not drawn. No picture draws it: `PKG/svg.ts` has no pattern
+  today and gains none (UC-CNV-03 check 14). The embed in a page (`BoardView.svelte`) draws the
+  board's background; the import preview and thumbnails stay as they are.
+* The pattern no longer changes with snap.
+
+**Snap to the grid** (D-54). `store.isGridOn` (`BoardStore.svelte.ts:238`) becomes
+`store.isSnapOn`, read from `device.boardSnap` (`hubtask.board.snap`, `true` or `false`, default
+false) and written by `device.setBoardSnap`. What snaps is today's: placing (`store/placing.ts:24`),
+moving (`tools/select.ts:153-158`) and sizing (`select.ts:329-330`), at `GRID` = 20.
+
+**The board menu** (`WB/chrome/TitleIsland.svelte:76-118`). *Show the grid* goes. For whoever may
+write the board, where it stood, after a separator:
+
+1. the heading *Background* (`groupHeading`) with three items of `kind: 'radio'`: *Dots*,
+   *Lines*, *None*, the board's ticked (`checked`);
+2. *Snap to the grid*, `kind: 'checkbox'`, `description` "For you, on this device", `shortcut`
+   Ctrl ' and ⌘ '.
+
+`MenuItem` has no submenu and no switch (`DS/overlay.ts:67-98`), so the scene's *Background*
+stands as a group in the menu. A reader sees neither item; a reader's menu loses *Show the grid*
+and nothing else. While a version is looked at, *Background* is disabled with the reason the other
+writer rows give. At 390 the menu is the phone's sheet with the same items and no key shown.
+
+**The key.** Ctrl or ⌘ with ' toggles snap (`keymap.ts`, `{ id: 'snap' }`), for a writer, with
+Shift ignored, since some keyboards need Shift for the apostrophe. It says "Snap to the grid on."
+or "… off." through `announcer`. `BOARD_SHORTCUTS` gains `board('snap', 'board', ['⌘ \'', 'Ctrl
+\''], ['Meta+\'', 'Control+\''])`, so *Help and shortcuts* lists it.
+
+**Offline, reader, motion.** Snap is the device's and works offline. A reader has no snap: a
+reader places nothing. Nothing of K2 moves.
+
+### 17.3 Focus (K3)
+
+**One full-screen helper**, `apps/webapp/src/lib/fullscreen.svelte.ts` (new): `enter(element)`
+answers whether the browser took it (`document.fullscreenEnabled` and `requestFullscreen()`
+resolving), `leave()`, and `element`, kept from `fullscreenchange`. Presenting moves onto it
+(`WB/store/presenting.svelte.ts:54-58, 109`) and keeps asking for the board's element.
+
+**The frame.** `apps/webapp/src/lib/frame/page.svelte.ts` gains `hideFrame(): () => void` and
+`isFrameHidden`, as `takeScreen` is built (lines 164-181). While it holds, `AppFrame.svelte` draws
+neither the app bar (869), the sidebar or its rail, the phone's bar (857) nor the bottom bar; the
+toasts (1144) and the live region (1140) stay. Nothing animates: layout is never animated
+(`design-system.md`, motion rule 6), in any motion setting.
+
+**Focus**, `WB/store/focus.svelte.ts` (new), one per open board: `isOn`, `enter()`, `leave()`,
+`toggle()`.
+
+* `enter()` holds `page.hideFrame()` and asks `fullscreen.enter(document.documentElement)` where
+  the browser allows it (D-57). The page's root, not the board's element: the toasts and the live
+  region are outside the board's element and not in the top layer (KP-17).
+* Full screen going away while Focus asked for it (the browser's Esc) ends Focus. Where the browser
+  refused or offers no full screen (most phones), Focus hides the frame alone and Esc keeps its
+  board meaning.
+* It ends when the board's view is destroyed (another board, another screen) and on reload (D-59).
+* Presenting started in Focus asks full screen for the board as today; when presenting ends and
+  the browser has left full screen entirely, Focus ends with it, so a person is never half in it.
+* The keyboard focus stays where it was. If it was in something that goes (the board menu), it
+  goes to the board's surface (`store.parts.surface`, as D-38 gives it the focus).
+* It says "Focus on. Press {key} or Leave focus to return." (`app.whiteboards.focus_on`, the key
+  as the platform draws it) and "Focus off." (`focus_off`), politely, through `announcer`.
+
+**Ways in and out.**
+
+* *The button.* The last item of the top-right island (`WB/chrome/PeopleIsland.svelte`), after a
+  seam: an `IconButton` with the glyph `maximize-2`, named *Focus*, its tooltip
+  `app.whiteboards.focus_detail` "Hides the app around the whiteboard." with the key. In Focus it
+  is pressed (`aria-pressed="true"`), named *Leave focus*, with the glyph `minimize-2` and the
+  tooltip `focus_leave_detail` "Esc also leaves the browser's full screen." where full screen was
+  taken. At 1440 and on a tablet alike; for a reader too.
+* *The menu.* The board menu's *Focus* / *Leave focus* with its key, after *Snap to the grid* (for
+  a reader after *Who can see this*).
+* *The key.* Ctrl or ⌘ with . (`keymap.ts`, `{ id: 'focus' }`; free on the board and in the app,
+  KP-19). `BOARD_SHORTCUTS` gains `board('focus', 'board', ['⌘ .', 'Ctrl .'], ['Meta+.',
+  'Control+.'])`.
+* *The title island's back arrow*, in Focus, leaves Focus first; its tooltip says *Leave focus*.
+* Never F11, the browser's.
+
+**The glyph.** `minimize-2` is added to `DECLARED` in `packages/design-system/build/icons.js`,
+and `make icons` writes it from `lucide-static`, which the design system already reads; the
+committed `icons/base.ts` changes with it (`icons.test.js` holds it). `maximize-2` is declared.
+
+**The phone** (390, D-60). The board menu's sheet holds *Focus*. In Focus the phone's bar goes; a
+`CanvasIsland` at the top start, `WB/chrome/FocusIsland.svelte` (new), holds *Leave focus*
+(`minimize-2`, a thumb target), the board's title and the board menu's ⋯. Full screen is asked
+where the phone's browser offers it.
+
+**Reader, offline, presenting.** Focus is a view: a reader has it, it works offline, and it is
+offered while a version is looked at. Presenting keeps its own rules (UC-CNV-05 check 8).
+
+### 17.4 Locales
+
+Every key in `locales/en.json` and `locales/de.json`, the app's two locales.
+
+| Key | English | German |
+|---|---|---|
+| `app.whiteboards.tool_detail_pen` | {colour}, {width}. Shift draws a straight line. Press again for colour and width. | {colour}, {width}. Mit Umschalt eine gerade Linie. Noch einmal drücken für Farbe und Breite. |
+| `app.whiteboards.tool_detail_marker` | {colour}, {width}. Press again for colour and width. | {colour}, {width}. Noch einmal drücken für Farbe und Breite. |
+| `app.whiteboards.pen_options_label` | Options of the pen | Optionen des Stifts |
+| `app.whiteboards.marker_options_label` | Options of the marker | Optionen des Markers |
+| `app.whiteboards.pen_summary` | {colour} · {width} · {style} | {colour} · {width} · {style} |
+| `app.whiteboards.marker_summary` | {colour} · {width} | {colour} · {width} |
+| `app.whiteboards.erased` | {count, plural, one {# drawing erased} other {# drawings erased}} | {count, plural, one {# Zeichnung wegradiert} other {# Zeichnungen wegradiert}} |
+| `app.whiteboards.background` | Background | Hintergrund |
+| `app.whiteboards.background_dots` | Dots | Punkte |
+| `app.whiteboards.background_lines` | Lines | Linien |
+| `app.whiteboards.background_none` | None | Keiner |
+| `app.whiteboards.snap` | Snap to the grid | Am Raster ausrichten |
+| `app.whiteboards.snap_detail` | For you, on this device | Für dich, auf diesem Gerät |
+| `app.whiteboards.snap_on` | Snap to the grid on. | Am Raster ausrichten an. |
+| `app.whiteboards.snap_off` | Snap to the grid off. | Am Raster ausrichten aus. |
+| `app.whiteboards.focus` | Focus | Fokus |
+| `app.whiteboards.focus_leave` | Leave focus | Fokus verlassen |
+| `app.whiteboards.focus_detail` | Hides the app around the whiteboard. | Blendet die App um das Whiteboard aus. |
+| `app.whiteboards.focus_leave_detail` | Esc also leaves the browser's full screen. | Esc beendet auch den Vollbildmodus des Browsers. |
+| `app.whiteboards.focus_on` | Focus on. Press {key} or Leave focus to return. | Fokus an. Mit {key} oder „Fokus verlassen“ zurück. |
+| `app.whiteboards.focus_off` | Focus off. | Fokus aus. |
+| `app.shortcuts.board_snap` | Snap to the grid | Am Raster ausrichten |
+| `app.shortcuts.board_focus` | Focus: hide the app around the whiteboard | Fokus: die App um das Whiteboard ausblenden |
+| `whiteboards.background_invalid` | A whiteboard's background is dots, lines or none. | Der Hintergrund eines Whiteboards ist Punkte, Linien oder keiner. |
+
+`app.whiteboards.grid_on` and `grid_off` go once *Show the grid* is gone. `make locales` holds the
+two files complete.
+
+### 17.5 What a reader, a writer and each width see
+
+| | Writer at 1440 | Tablet (820) | Phone (390) | Reader |
+|---|---|---|---|---|
+| Pen options | panel at the dock | the same, thumb-sized swatches | the chosen pen in the dock, its sheet | no pens |
+| Background | board menu, group | board menu | board menu's sheet | the pattern, no item |
+| Snap | board menu, Ctrl or ⌘ ' | board menu, the key with a keyboard | board menu's sheet | no item |
+| Focus | top-right island, menu, Ctrl or ⌘ . | island, menu, key | menu; in Focus the focus island | as a writer |
+
+### 17.6 Tests and walks
+
+Each new check is proven by the test that names it; the use cases cite them by check.
+
+| Test | Kind | Asserts |
+|---|---|---|
+| `packages/whiteboard/test/capture.test.ts` (new) | unit | the mean of three; the last raw point kept at the end; `straightTo` rounds 29° to 30° and 7° to 0°, keeps the length (check 30) |
+| `packages/whiteboard/test/tools.test.ts` (extended) | unit | the eraser reaches a thick stroke 7 units from its line and not a thin one (check 31); `strokesOf` stores the options given, ink without `color_token` |
+| `packages/whiteboard/test/board.test.ts` (new) | unit | `backgroundOf` falls back to the read and to `DOTS`; a value set is unsaved until `background_saved` equals it; a newer read wins over a saved map and an older one does not; an unsaved map wins over any read; no undo step (check 32) |
+| `apps/webapp/src/lib/whiteboards/store/background.test.ts` (new) | unit | a save answered after another change leaves the map unsaved and sends again; a `usecase.field_unknown` refusal is tried again on its own timer, counts no failure of the objects' saver and shows no save failure; a client that is not the objects' saver sends; the opening rule runs only after the live document arrived (check 32) |
+| `packages/whiteboard/test/background.test.ts` (new) | unit | `patternStep` answers 20 at 50 % and 100 % and 100 at 25 % |
+| `packages/whiteboard/test/svg-background.test.ts` (new) | unit | an export of a `LINES` board holds no pattern (UC-CNV-03 check 14) |
+| `apps/webapp/src/lib/device.test.ts` (new) | unit | the pens' memory read back; a broken value falls back per member; snap kept (checks 28, 33) |
+| `apps/webapp/src/lib/whiteboards/tools/router.test.ts` (extended) | unit | a pen's eraser end erases under the note tool; a touch while a pen is down starts nothing; held strokes go in one step at the end, none on cancel (check 31) |
+| `apps/webapp/src/lib/whiteboards/keymap.test.ts` (extended) | unit | Ctrl and ⌘ with ' toggle snap with Shift or without, for a writer only; with . toggle Focus (checks 33, 34) |
+| `apps/webapp/src/lib/whiteboards/dock.test.ts` (extended) | unit | the pens' tone and detail; the phone's dock holds the chosen pen after select |
+| `apps/webapp/src/lib/fullscreen.test.ts` (new) | unit | enter answers false where full screen is not enabled; a `fullscreenchange` to none is seen |
+| `apps/webapp/e2e/whiteboardpens.test.mjs` (new) | walk, 1440 and 390 | P twice opens the panel; blue and thick chosen by keys; a drawn stroke reads back `blue` and `THICK`; after a reload the panel shows them (check 28); mid-stroke the draft's stroke, width and opacity equal the stored stroke's (check 29); Shift draws two points at 30° (check 30); the ring shows, a press across two strokes leaves both faint, removes both at the end, one undo brings both back, "2 drawings erased" is said; a pen with buttons 32 erases with the note tool chosen (check 31); at 390 the sheet opens from the dock |
+| `apps/webapp/e2e/whiteboardbackground.test.mjs` (new) | walk, two people | a writer chooses *Lines*; the other person's open board draws lines without a reload; a reader's menu holds neither item and the board draws lines; a reload keeps it; offline the writer chooses *None*, and after the connection is back the reader sees none (check 32); Ctrl ' turns snap on, a note moved lands on the 20-unit step, a reload keeps snap on, *Help and shortcuts* lists the key (check 33); while presenting no pattern is drawn |
+| `apps/webapp/e2e/whiteboardexport.test.mjs` (extended) | walk | the SVG and PNG of a `LINES` board draw no pattern (UC-CNV-03 check 14) |
+| `apps/webapp/e2e/whiteboardfocus.test.mjs` (new) | walk, 1440 and 390 | the button, the menu and Ctrl . each enter: the app bar and the sidebar are gone, the dock and the four islands stay, `document.fullscreenElement` is the page's root; a toast shows in Focus; the button, the key and the end of full screen each leave; a reload and opening another screen end it; *Help and shortcuts* lists the key; at 390 the top bar is gone and the focus island holds *Leave focus*, the title and ⋯ (check 34) |
+| `apps/webapp/e2e/whiteboardkeys.test.mjs` (extended) | walk | the two new rows in the board's part of *Help and shortcuts* |
+
+The walks run at 1440 light and dark and at 390 where the table says so, by the keyboard where a
+check says so (`apps/webapp/e2e/AGENTS.md`). A walk that needs full screen runs in Chromium, where
+the Fullscreen API answers in a headless browser; where it does not, the walk asserts the frame
+and says so in its title.

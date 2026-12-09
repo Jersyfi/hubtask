@@ -2807,3 +2807,109 @@ follows it.
 | `whiteboards.scene_version_old` for API scripts — the concept's D-10 | a request that worked before is refused on a board once anybody has stored version-2 content on it — a changed semantic of an existing operation (`api-guidelines.md`, breaking changes). A script of today meets it on any board a person has touched with a new member | yes, as D-10 words it: a clear refusal instead of a silently stripped board. The alternative of §12.2 (carrying members forward) is named there with why it is not proposed |
 | Removing a workspace template deletes it at once — the concept's D-11 | an irrecoverable deletion of a person's work (`AGENTS.md`, "What you do not decide yourself") | yes, as entry templates are removed (§7.1) |
 | No new third-party dependency | — | none is needed: `golang.org/x/net/html` is already a direct dependency |
+
+## 13. Feedback round 1: the board's background
+
+The server's part of the concept round (`README.md` §18, D-51 to D-54). Pen and marker and Focus
+have no server part. Every statement about today's code was read at `38aba5cb6`. The design brief
+is `README.md` §18.6.
+
+### 13.1 What holds today
+
+* A board's own members are the columns of `whiteboard` (`0240_whiteboard.sql`); the title is
+  `title text NOT NULL`, changed through `updateWhiteboard` (PATCH, merge) with
+  `WhiteboardChange.title`, by the use case `UpdateWhiteboard`
+  (`core/application/service/whiteboard/Boards.go:396-513`), which `authorizeWrite` guards
+  (`Studio.go:224-226`).
+* `Board.Changed` takes a `Change{Title, Scene}` and answers the fields it changed
+  (`core/domain/model/whiteboard/Board.go:126-140`).
+* The REST door refuses a member it does not know with `usecase.input_invalid` and the field code
+  `usecase.field_unknown` (`presentation/rest/Door.go:115-150`).
+* The highest migration on this branch is `0473_whiteboard_words_uncovered.sql`.
+* What carries a board's own members: the native file carries the title and the objects
+  (`Boards.go:692`); a copy the title and the objects (`Copy.go:59-65`); a version the title and
+  the objects (`Version.go:27-46`); a template the objects alone (`Template.go:34-36`); the
+  workspace's archive whole rows (`core/application/archive/Record.go:853`).
+
+### 13.2 The member
+
+| Member | Domain | Wire | Default | Who changes it |
+|---|---|---|---|---|
+| `background` | `whiteboard.Background`, a string type with `BackgroundDots`, `BackgroundLines`, `BackgroundNone` | `DOTS`, `LINES`, `NONE` | `DOTS` | whoever may write the board, as the title |
+
+`ParseBackground(string) (Background, error)` answers `whiteboards.background_invalid` for any
+other value (an `invalid` field error on `/background`, as `Scene.go:739` does for a link).
+`Board` gains `Background`; `Change` gains `Background *Background`; `Changed` sets it and
+answers the field `background` when it differs, nothing when it is the same.
+
+### 13.3 `0474_whiteboard_background.sql`
+
+```sql
+-- A board's background (whiteboard concept §18, D-51): the same for everyone, dots by default.
+-- Expand only: an older server's insert takes the default and its update leaves the column alone.
+ALTER TABLE whiteboard
+  ADD COLUMN background text NOT NULL DEFAULT 'DOTS'
+  CONSTRAINT whiteboard_background_known CHECK (background IN ('DOTS', 'LINES', 'NONE'));
+```
+
+A constant default adds the column without rewriting the table. The number is the next after the
+branch's last; if `main` takes 0474 first, the migration takes the next free number before the
+pull request leaves draft, and a database migrated on this branch is rebuilt.
+
+### 13.4 The queries (`db/queries/Whiteboard.sql`)
+
+* `FindWhiteboard`, `FindWhiteboardForUpdate` and every query that answers a row the repository
+  turns into a `Board` select `background`.
+* `InsertWhiteboard` takes `sqlc.arg('background')`; a board made new, from a template or from a
+  file passes `DOTS`, a copy passes its source's.
+* `UpdateWhiteboard` sets `background = sqlc.arg('background')` beside the title.
+
+`make generate` regenerates the code; no hand-written SQL.
+
+### 13.5 The contract (`api/openapi.yaml`, rule 11)
+
+* `Whiteboard` gains `background`, required in the answer, `enum: [DOTS, LINES, NONE]`,
+  described "The board's background pattern, the same for everyone. Pictures never draw it."
+  `WhiteboardRead` inherits it.
+* `WhiteboardChange` gains `background`, optional, the same enum, described "Sets the board's
+  background; only whoever may write the board."
+* `updateWhiteboard` documents the refusal `whiteboards.background_invalid` (422) among its
+  answers.
+* No operation is added and no field renamed or removed. The MCP door and `hubctl` take the field
+  from the contract.
+
+### 13.6 The use case and the copies
+
+* `UpdateWhiteboard` passes `Change.Background` to `Changed`. A change of the background alone
+  writes the board, bumps its version and records the change log's `whiteboard` upsert with the
+  board's output, which carries `background`. Today every change that changes a field makes or
+  folds a version (`snapshot`, `Boards.go:455`; `Version.go:39-50`), a rename too; a change whose
+  only field is `background` skips it, since a version holds the title and the objects alone.
+* A background change bumps the board's version as any save does, so a rename elsewhere that holds
+  an older version is answered `whiteboards.version_conflict`, as after a save of the objects
+  today. Known and kept.
+* `CopyWhiteboard` copies the stored background with the title and the objects; a background not
+  yet saved from the live document is not copied, as objects not yet saved are not. During a
+  rolling update a copy made by an older server instance takes `DOTS`.
+* The native file, its package and the SVG that carries a board do not carry the background: a
+  file is the board's objects (UC-CNV-03 check 1), and a board made from a file opens with dots.
+  A version and a template do not carry it either; restoring a version leaves the background as
+  it is.
+* The workspace's archive carries it, as a column of a whole row.
+
+### 13.7 Tests
+
+| Test | Asserts |
+|---|---|
+| `TestParseBackground` (`core/domain/model/whiteboard/Board_test.go`, table) | the three values parse; `""`, `dots` and `GRID` are refused with `whiteboards.background_invalid` |
+| `TestChangedSetsTheBackground` (same file, table) | a new value answers the field `background`; the same value answers no field; the title and the objects stay |
+| `TestUpdateWhiteboardSetsTheBackground` (`Boards_test.go`) | a writer sets `LINES` and reads it back; a reader of the hub is refused as a reader's rename is, and the board is unchanged; the change log records the upsert |
+| `TestCopyKeepsTheBackground` (`Copy_test.go`) | a copy of a `NONE` board is `NONE` |
+| `TestABackgroundChangeMakesNoVersion` (`Boards_test.go`) | a change of the background alone adds no version and folds none; a change of the title and the background does as today |
+| `whiteboard_repository_test.go`, "background" | the column round-trips; a board made without it reads `DOTS`; another tenant's board is not found by `FindWhiteboard` (cross-tenant negative) |
+| `whiteboard_background_migration_test.go` (integration) | after 0474 an existing board reads `DOTS`; an update to `GRID` is refused by the check |
+| `presentation/rest` door test | a PATCH with `background: "LINES"` answers 200 with the member; `background: 7` answers 422 |
+| `make generate` | leaves no diff |
+
+UC-CNV-01 check 32 is proven with the client's walk (`specification-client.md` §17.6); the server
+tests above name the check in their titles.
