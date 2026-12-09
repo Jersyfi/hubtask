@@ -2793,36 +2793,29 @@ work offline. A reader's dock has no pens, so none of K1 shows to a reader.
 
 ### 17.2 The background and snap (K2)
 
-**The live document** (KC-1). The board's live document gains the map `board` with three keys:
-`background` (`DOTS`, `LINES` or `NONE`), `background_saved` (the value last stored on the server)
-and `saved_version` (the board's version the server answered with that save). `PKG/board.ts`
-(new) reads and writes them. `setBackground(doc, value)` writes `background`; the background is
-unsaved while `background` differs from `background_saved`. The undo manager tracks the objects'
-map alone (`PKG/scene.ts:964`), so a change of background is no undo step. Two changes made at
-once on two devices end as one of them, the same on every device; which one is the live
+**The live document** (KC-1). The board's live document gains the map `board` with one key,
+`background` (`DOTS`, `LINES` or `NONE`). `PKG/background.ts` (new) reads it (`backgroundIn`),
+writes it (`setBackground`) and observes it (`observeBackground`). The undo manager tracks the
+objects' map alone (`PKG/scene.ts:964`), so a change of background is no undo step. Two changes
+made at once on two devices end as one of them, the same on every device; which one is the live
 document's rule, not the later one.
 
-* **What the board draws.** `backgroundOf(doc, read)`: the map's `background` where the map holds
-  one and its `saved_version` is not older than the read's `version`, or where it is unsaved;
-  otherwise the read's `background`; `DOTS` where neither holds one (a read of an older server).
-* **Opening.** After the live document has arrived from the server (`onSynced`,
-  `WB/store/BoardStore.svelte.ts:707-718`), never on the copy kept on the device: where the map's
-  background is saved and the read is newer (`read.version > saved_version`) and names a
-  `background` that differs, a writer writes the read's value into all three keys (an API caller
-  changed it meanwhile). A reader writes nothing and draws by the same rule.
-* **Saving.** Not the objects' saver: every writer's client whose map shows the background unsaved
-  sends `whiteboards.setBackground(board, value)`, a `PATCH` of `{ background }` without
-  `If-Match`. It is the same request from every client, so two sending at once do no harm, and an
-  open tab of an older app, which may be the objects' saver (`PKG/saver.ts:15-51`), never holds it
-  back. On success the client writes `background_saved` and `saved_version` from the answer; the
-  map stays unsaved where `background` changed meanwhile, and it is sent again. A refusal or no
-  connection is tried again on a timer of its own, with the objects' saver's pauses, whatever the
-  objects do; it counts nothing towards the objects' saver's failures
-  (`BoardStore.svelte.ts:964-978`) and shows no save failure. During a rolling update an older
-  server instance refuses the member (`usecase.field_unknown`) until the update is through.
+* **What the board draws.** `drawnBackground(live, read)`: the map's value where it holds one,
+  else the read's `background`, else `DOTS` (a read of an older server). The first draw, before
+  the live document arrives, is the read's.
+* **Saving.** The existing saver saves it (`WB/store/BoardStore.svelte.ts`, `keep`). Its key is
+  the scene's key with the background the board draws (`saveKey`, `WB/scene.ts`), so a change of
+  background alone is unsaved; the store observes the map, and a change of it schedules the save
+  as a change of an object does. The save's body (`sceneChange`, `apps/webapp/src/lib/data/whiteboards.ts`)
+  carries `background` beside the objects when the map holds one, and none otherwise. Nothing else
+  changes in the saver: no request, timer or failure count of its own.
 * **Live and offline.** Others see a change as soon as their live document has it. Offline the
-  writer's change stays in the live document and is merged and sent when the connection is back,
+  writer's change stays in the live document and is merged and saved when the connection is back,
   as every change of the board.
+* **Accepted, and so written.** During a rolling update an older server instance refuses a save
+  that names the member (`usecase.field_unknown`); the saver counts it as any failed save and sends
+  it again at its next tick. A background set through the API while the board is open is
+  overridden by the open live document's value at its next save, as objects are today.
 
 **The canvas** (`WB/stage/BoardSvg.svelte:98-103`, `.dot` and `.grid` at 161-163).
 
@@ -2835,8 +2828,12 @@ document's rule, not the later one.
   Under `forced-colors: active` no pattern is drawn.
 * While presenting the pattern is not drawn. No picture draws it: `PKG/svg.ts` has no pattern
   today and gains none (UC-CNV-03 check 14). The embed in a page (`BoardView.svelte`) draws the
-  board's background; the import preview and thumbnails stay as they are.
-* The pattern no longer changes with snap.
+  board's background, read from its read-only live document's map, else from its read; the import
+  preview draws none; thumbnails stay as they are.
+* The pattern no longer changes with snap. `BoardSvg`'s prop `isGridOn` goes; it gains
+  `background` (`DOTS`, `LINES` or `NONE`). Its three callers pass it: `Stage.svelte` the store's
+  `background` (`NONE` while presenting), `BoardView.svelte` the embed's, `ImportPreview.svelte`
+  `NONE`.
 
 **Snap to the grid** (D-54). `store.isGridOn` (`BoardStore.svelte.ts:238`) becomes
 `store.isSnapOn`, read from `device.boardSnap` (`hubtask.board.snap`, `true` or `false`, default
@@ -2973,9 +2970,9 @@ Each new check is proven by the test that names it; the use cases cite them by c
 |---|---|---|
 | `packages/whiteboard/test/capture.test.ts` (new) | unit | the mean of three; the last raw point kept at the end; `straightTo` rounds 29° to 30° and 7° to 0°, keeps the length (check 30) |
 | `packages/whiteboard/test/tools.test.ts` (extended) | unit | the eraser of radius 4 units reaches a thick marker stroke (32 units wide) 18 units from its line and not a thin one (8 units wide), which today's reach of half the pen's base width (4 + 8) would not (check 31); `strokesOf` stores the options given, ink without `color_token` |
-| `packages/whiteboard/test/board.test.ts` (new) | unit | `backgroundOf` falls back to the read and to `DOTS`; a value set is unsaved until `background_saved` equals it; a newer read wins over a saved map and an older one does not; an unsaved map wins over any read; no undo step (check 32) |
-| `apps/webapp/src/lib/whiteboards/store/background.test.ts` (new) | unit | a save answered after another change leaves the map unsaved and sends again; a `usecase.field_unknown` refusal is tried again on its own timer, counts no failure of the objects' saver and shows no save failure; a client that is not the objects' saver sends; the opening rule runs only after the live document arrived (check 32) |
-| `packages/whiteboard/test/background.test.ts` (new) | unit | `patternStep` answers 20 at 50 % and 100 % and 100 at 25 % |
+| `packages/whiteboard/test/background.test.ts` (new) | unit | `setBackground` and `backgroundIn` round-trip through the map `board` and are no undo step; `drawnBackground` answers the map's value, else the read's, else `DOTS`; `patternStep` answers 20 at 50 % and 100 % and 100 at 25 % (check 32) |
+| `apps/webapp/src/lib/whiteboards/scene.test.ts` (extended) | unit | `saveKey` differs for a change of background alone (check 32) |
+| `apps/webapp/src/lib/data/whiteboards.test.ts` (extended) | unit | `sceneChange` carries `background` when given and none otherwise (check 32) |
 | `packages/whiteboard/test/svg-background.test.ts` (new) | unit | an export of a `LINES` board holds no pattern (UC-CNV-03 check 14) |
 | `apps/webapp/src/lib/pens.test.ts` (new, K1a) | unit | the pens' memory read back; a broken value falls back per member (check 28) |
 | `apps/webapp/src/lib/device.test.ts` (new, K2) | unit | snap kept (check 33) |

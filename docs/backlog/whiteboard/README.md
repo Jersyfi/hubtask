@@ -800,16 +800,18 @@ operation (`updateWhiteboard`, and the board's read).
    6. touched: one message code, translated in both locales.
    7. not touched: a column on a table already under row-level security.
    8. not touched: no automation reads or sets a background.
-   9. touched: `0474_whiteboard_background.sql`, a column with a constant default and a check,
-      expand only (rule 12).
+   9. touched: `0474_whiteboard_background.sql`, a column with a constant default and no check,
+      expand only (rule 12); the domain's `ParseBackground` holds the value to the three.
    10. touched: the tests of `specification.md` §13.7 and `specification-client.md` §17.6.
    11. not touched: three known values; no new input reaches SQL text.
    12. not touched: no new dependency; a refused background save leaves the board as it was.
    13. not touched: a board setting is no personal data.
    14. not touched: the board's update is audited as today.
-   15. touched: the live document gains the map `board`; of two changes made at once one wins,
-       the same on every device, as for any member of the live document (`offline-sync.md` §13).
-   16. touched: the web app only; the API and the MCP door get the field through the contract.
+   15. touched: the live document gains the map `board` with the key `background`; of two changes
+       made at once one wins, the same on every device, as for any member of the live document
+       (`offline-sync.md` §13). The existing saver saves it with the objects.
+   16. touched: the web app; the API gets the field through the contract, the MCP door through the
+       use case's descriptor, whose `Input` gains `background`.
    17. not touched.
 3. **The precedent.** The title: `whiteboard.title`, `updateWhiteboard`, `Board.Changed`
    (`core/domain/model/whiteboard/Board.go:126-140`). Board state in the live document: the
@@ -818,24 +820,22 @@ operation (`updateWhiteboard`, and the board's read).
    A title reaches another person's open board only when it is read again
    (`apps/webapp/src/lib/data/live.ts:122-133`), and a board's request is not queued offline
    (`apps/webapp/src/lib/data/replica.ts`, `mutationFor`): the background would neither travel live
-   nor be set offline, which the released proposal says it does.
-5. **What is unknown.** Whether an older server instance refuses the client's background save
-   during a rolling update: it does, as `usecase.field_unknown` (`presentation/rest/Door.go`); the
-   save is a request of its own with its own timer, so the objects' save never waits for it.
-   Whether an API caller's change is lost to an open board's older value: the version the server
-   answered is kept beside the saved value, and a newer read wins (`specification-client.md`
-   §17.2). Whether the Fullscreen API answers in the walks' headless Chromium: the first K3 walk
-   finds out before the rest is built on it.
-
-   **What makes this fail**, asked once of a fresh agent. Taken: a saved flag lost a change made
-   while a save was on its way (the saved value is kept instead); a stale read could roll the board
-   back (the version decides, after the live document arrived); a refused save waited for the next
-   change of an object and counted towards the objects' saver's failures (a timer of its own); an
-   older tab as the objects' saver never sent it (every writer's client sends); a background change
-   made a version (it makes none); concurrent changes are not decided by time (worded so). Kept
-   with its reason: a background change makes a rename elsewhere meet a version conflict, as a
-   save of the objects does today; a background not yet saved is not copied, as objects are not.
+   nor be set offline, which the released proposal says it does. Not taken either: a save of the
+   background of its own beside the objects' saver, with the saved value and version kept in the
+   map. It answers concurrency that does not occur in practical use, and the owner's word is to
+   build nothing against such problems.
+5. **What is unknown, and what is accepted.** The map `board` holds the key `background` only; the
+   existing saver adds it to its key and to its save's body when the map holds one, and observes
+   the map, so that a change of background alone is saved. The board draws the map's value, else the
+   read's, else `DOTS`. Accepted and so written: during a rolling update an older server instance
+   refuses a save that names the member (`usecase.field_unknown`, `presentation/rest/Door.go`); the
+   saver sends it again at its next tick. A background set through the API while the board is open
+   is overridden by the open live document at its next save, as objects are today. A background
+   change makes a rename elsewhere meet a version conflict, as a save of the objects does today; a
+   background not yet saved is not copied, as objects are not. A background change makes no version
+   (`specification.md` §13.6). Whether the Fullscreen API answers in the walks' headless Chromium:
+   the first K3 walk finds out before the rest is built on it.
 6. **The order of the build.** Contract and migration with `make generate`; the domain member and
-   its check; the queries and the repository; the use case's change and the copy; the server's
-   tests; then the client: the live map, the saver, the canvas's patterns, the board menu, snap
-   and its key.
+   its parse; the queries and the repository; the use case's change, its descriptor and the copy;
+   the server's tests; then the client: the live map, the saver's key and body, the canvas's
+   patterns, the board menu, snap and its key.

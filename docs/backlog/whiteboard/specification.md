@@ -2827,9 +2827,11 @@ is `README.md` §18.6.
   `usecase.field_unknown` (`presentation/rest/Door.go:115-150`).
 * The highest migration on this branch is `0473_whiteboard_words_uncovered.sql`.
 * What carries a board's own members: the native file carries the title and the objects
-  (`Boards.go:692`); a copy the title and the objects (`Copy.go:59-65`); a version the title and
-  the objects (`Version.go:27-46`); a template the objects alone (`Template.go:34-36`); the
-  workspace's archive whole rows (`core/application/archive/Record.go:853`).
+  (`core/application/service/whiteboard/Boards.go:692`); a copy the title and the objects
+  (`core/application/service/whiteboard/Copy.go:59-65`); a version the title and the objects
+  (`core/domain/model/whiteboard/Version.go:27-46`); a template the objects alone
+  (`core/domain/model/whiteboard/Template.go:34-36`); the workspace's archive whole rows
+  (`core/application/archive/Record.go:853`).
 
 ### 13.2 The member
 
@@ -2847,12 +2849,13 @@ answers the field `background` when it differs, nothing when it is the same.
 ```sql
 -- A board's background (whiteboard concept §18, D-51): the same for everyone, dots by default.
 -- Expand only: an older server's insert takes the default and its update leaves the column alone.
-ALTER TABLE whiteboard
-  ADD COLUMN background text NOT NULL DEFAULT 'DOTS'
-  CONSTRAINT whiteboard_background_known CHECK (background IN ('DOTS', 'LINES', 'NONE'));
+ALTER TABLE whiteboard ADD COLUMN background text NOT NULL DEFAULT 'DOTS';
 ```
 
-A constant default adds the column without rewriting the table. The number is the next after the
+A constant default adds the column without rewriting the table. The column carries no `CHECK`: a
+new column on a released table carries none (`versioning-release.md`, the migration rules;
+`test/architecture/migrationlocks_test.go` refuses one), and the value is held to the three by the
+domain's `ParseBackground`, the one way a value reaches the column. The number is the next after the
 branch's last; if `main` takes 0474 first, the migration takes the next free number before the
 pull request leaves draft, and a database migrated on this branch is rebuilt.
 
@@ -2875,15 +2878,19 @@ pull request leaves draft, and a database migrated on this branch is rebuilt.
   background; only whoever may write the board."
 * `updateWhiteboard` documents the refusal `whiteboards.background_invalid` (422) among its
   answers.
-* No operation is added and no field renamed or removed. The MCP door and `hubctl` take the field
-  from the contract.
+* No operation is added and no field renamed or removed. `hubctl` takes the field from the
+  contract. The MCP door does not: its tool's schema is the use case's descriptor's `Input`
+  (`UpdateWhiteboard.Descriptor`, `core/application/service/whiteboard/Boards.go`). The descriptor's
+  `Input` gains `background` (a string, no `Enum`, so the domain's refusal speaks), its handler
+  reads it into `Change.Background`, and `BoardOutput` emits it, which every door answers.
 
 ### 13.6 The use case and the copies
 
 * `UpdateWhiteboard` passes `Change.Background` to `Changed`. A change of the background alone
   writes the board, bumps its version and records the change log's `whiteboard` upsert with the
   board's output, which carries `background`. Today every change that changes a field makes or
-  folds a version (`snapshot`, `Boards.go:455`; `Version.go:39-50`), a rename too; a change whose
+  folds a version (`snapshot`, `core/application/service/whiteboard/History.go:32`, called at
+  `Boards.go:448`; `core/domain/model/whiteboard/Version.go:39-50`), a rename too; a change whose
   only field is `background` skips it, since a version holds the title and the objects alone.
 * A background change bumps the board's version as any save does, so a rename elsewhere that holds
   an older version is answered `whiteboards.version_conflict`, as after a save of the objects
@@ -2906,9 +2913,10 @@ pull request leaves draft, and a database migrated on this branch is rebuilt.
 | `TestUpdateWhiteboardSetsTheBackground` (`Boards_test.go`) | a writer sets `LINES` and reads it back; a reader of the hub is refused as a reader's rename is, and the board is unchanged; the change log records the upsert |
 | `TestCopyKeepsTheBackground` (`Copy_test.go`) | a copy of a `NONE` board is `NONE` |
 | `TestABackgroundChangeMakesNoVersion` (`Boards_test.go`) | a change of the background alone adds no version and folds none; a change of the title and the background does as today |
-| `whiteboard_repository_test.go`, "background" | the column round-trips; a board made without it reads `DOTS`; another tenant's board is not found by `FindWhiteboard` (cross-tenant negative) |
-| `whiteboard_background_migration_test.go` (integration) | after 0474 an existing board reads `DOTS`; an update to `GRID` is refused by the check |
+| `test/integration/whiteboard_repository_test.go`, "background" | the column round-trips through `Update` and `Find`; a row inserted without the column, as an older server's insert, reads `DOTS`; another tenant's board is not found by `Find` and not changed by `Update` (cross-tenant negative) |
 | `presentation/rest` door test | a PATCH with `background: "LINES"` answers 200 with the member; `background: 7` answers 422 |
+| `presentation/mcp/BackgroundTool_test.go` | the `update_whiteboard` tool's input schema holds `background`, as a string without an enumeration |
+| `TestUpdateWhiteboardSetsTheBackground`, through the descriptor's handler | the input `background: LINES` reaches the change, and the output answers `background` |
 | `make generate` | leaves no diff |
 
 UC-CNV-01 check 32 is proven with the client's walk (`specification-client.md` §17.6); the server

@@ -51,4 +51,4 @@ Carla needs the flowchart of the onboarding board in a slide, so she saves its "
 
 ## Today
 
-* Check 14: not met — no test proves that a picture leaves out the background the board gains in step K2 of `docs/backlog/whiteboard/build-plan.md`; tracked there.
+* Check 14: not proven — no test proves that a picture leaves out the background the board gains in step K2 of `docs/backlog/whiteboard/build-plan.md`; tracked there.

@@ -160,15 +160,15 @@ light and dark.
    and 31. Scenes: `pens` panels 8 and 9.
    **Done** 2026-12-09: checks 30 and 31 proven by `capture.test.ts`, `tools.test.ts`, `router.test.ts` and the walk `whiteboardpens`; premises KP-32 to KP-36, choices KC-48 to KC-56.
 3. **K2 The background.** Contract first (`api/openapi.yaml`, `make generate`), migration 0474,
-   the queries, the domain member and its check, `UpdateWhiteboard` without a version for the
-   background alone, the copy; then the live map `board` and its rules, the background's own save,
-   the canvas's three patterns with their density, contrast and forced colours, none while
+   the queries, the domain member and its parse, `UpdateWhiteboard` without a version for the
+   background alone, its descriptor's `background` for the MCP door, the copy; then the live map
+   `board`, the saver's key and body with the background, the canvas's three patterns with their density, contrast and forced colours, none while
    presenting; the board menu's *Background* and *Snap to the grid*; snap on the device with its
    key in `keymap.ts` and `BOARD_SHORTCUTS`; *Show the grid* and its two keys removed. A
    structural step: its brief is `README.md` §18.6, copied into the pull request's description.
    Checks: UC-CNV-01 checks 32 and 33, UC-CNV-03 check 14. Tests: the server tests of
-   `specification.md` §13.7 (the cross-tenant test among them), `board.test.ts`,
-   `background.test.ts`, `store/background.test.ts`, `svg-background.test.ts`, `keymap.test.ts`;
+   `specification.md` §13.7 (the cross-tenant test among them), `background.test.ts`,
+   `scene.test.ts`, `data/whiteboards.test.ts`, `svg-background.test.ts`, `keymap.test.ts`;
    walks `whiteboardbackground`, `whiteboardexport` (extended) and `whiteboardkeys` (extended);
    `make gate-upgrade` at the checkpoint, since the migration and the contract change. Scene:
    `background`.
@@ -245,9 +245,9 @@ Each is the option that changes no rule, gate or use case beyond what the releas
 
 | # | Choice | Why, and the option not taken |
 |---|---|---|
-| KC-1 | The background lives in a column of `whiteboard` and, while people draw, in the live document's map `board`, saved by its own request | it then travels live and offline as the proposal says (KP-16); a request of its own, as the title has, would do neither |
-| KC-2 | The map keeps the saved value and the version the server answered; a newer read wins over a saved value | a flag would lose a change made while a save was on its way, and a stale read could roll the board back (the brief's review) |
-| KC-3 | Every writer's client sends an unsaved background, on a timer of its own, counted apart from the objects' saver | an older tab may be the saver, and a refusal during a rolling update must not silence the objects' saves |
+| KC-1 | The background lives in a column of `whiteboard` and, while people draw, in the live document's map `board`, saved by the objects' saver | it then travels live and offline as the proposal says (KP-16); a request of its own, as the title has, would do neither |
+| KC-2 | The map holds the key `background` only; the board draws the map's value, else the read's, else `DOTS` | replaces a saved value and version kept in the map, with an opening rule: they answered concurrency that does not occur in practical use (the specification's review, the orchestrator's decision of 2026-12-09); a background set through the API while the board is open is overridden by it, as objects are |
+| KC-3 | The existing saver adds the background to its key and to its body when the map holds one, and observes the map | replaces a save of its own on a timer of its own, sent by every writer: during a rolling update an older server refuses one save that names the member, and the saver sends it again at its next tick |
 | KC-4 | `DOTS`, `LINES`, `NONE`, default `DOTS`; migration 0474 expand only; the refusal `whiteboards.background_invalid` | the board's other enumerations are upper case; a constant default needs no rewrite |
 | KC-5 | A change of the background alone makes no version | a version holds the title and the objects, so it would add a copy of the last one |
 | KC-6 | A copy and the archive carry the background; the native file, its package, the SVG, a version and a template do not | a copy is the same board; a file is its objects (UC-CNV-03 check 1); a template's table would need a column nobody asked for |
