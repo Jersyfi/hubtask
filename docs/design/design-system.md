@@ -953,7 +953,9 @@ bar - at `r-lg` on `bg-raised`.
   on a coarse pointer and below `medium`. A `Dock` narrower than its tools scrolls inside its bar,
   so the bar's shadow is never cut. `SwatchGroup` is a choice of one colour: a radio group of round
   swatches, each a 24 px target (`layout.target` on a coarse pointer) with its colour inside as
-  `data-token`, its word under it, the chosen one ringed and ticked. `HandleSet` is the box round
+  `data-token`, its word under it, the chosen one ringed and ticked; its `look` is a fill's pale
+  tone, a line's deep tone (`line`) or that tone at `opacity.marker` (`marker`), the tick readable on
+  each. `HandleSet` is the box round
   what a canvas has chosen, drawn in its SVG at the screen's size: the outline, eight resize
   handles (`layout.handle`), the turn and the quick handles; handles are pointer marks, their
   keyboard way the caller's, and a locked choice draws the box dashed without them. `DrawnIcon` is

@@ -28,9 +28,14 @@
     value: string | undefined;
     options: readonly SwatchOption[];
     onchange: (value: string) => void;
+    /**
+     * What a swatch shows: a fill's pale tone, or the deep tone a line is drawn in (`line`), or that
+     * tone at the marker's see-through (`marker`); ink is the primary text colour in each.
+     */
+    look?: 'fill' | 'line' | 'marker';
   }
 
-  const { label, value, options, onchange }: Props = $props();
+  const { label, value, options, onchange, look = 'fill' }: Props = $props();
 
   let group = $state<HTMLElement | null>(null);
   /** The swatch that holds the tab stop: the chosen one, else the first. */
@@ -54,7 +59,7 @@
   }
 </script>
 
-<div class="swatches" role="radiogroup" aria-label={label} bind:this={group} data-swatch-group>
+<div class="swatches" role="radiogroup" aria-label={label} bind:this={group} data-swatch-group data-look={look}>
   {#each options as each, i (each.value)}
     <button type="button" role="radio" class="swatch" aria-checked={each.value === value} aria-label={each.label} tabindex={i === stop ? 0 : -1}
       data-token={each.token} onclick={() => onchange(each.value)} onkeydown={(event) => key(event, i)}>
@@ -118,4 +123,28 @@
   .swatch[data-token='paper'] { --swatch-bg: var(--bg-raised); --swatch-fg: var(--text-primary); }
   .swatch[data-token='ink'] { --swatch-bg: var(--text-primary); --swatch-fg: var(--text-inverse); }
   .swatch[data-token='none'] { --swatch-bg: var(--bg-surface); --swatch-fg: var(--text-secondary); }
+  /* A line's look: the deep tone a stroke is drawn in, the tick inverse on it. A marker's: that tone
+     at the marker's see-through under the tick, which stays opaque in the primary text colour. */
+  .swatches:not([data-look='fill']) .swatch[data-token='slate'] { --swatch-bg: var(--label-slate-fg); }
+  .swatches:not([data-look='fill']) .swatch[data-token='blue'] { --swatch-bg: var(--label-blue-fg); }
+  .swatches:not([data-look='fill']) .swatch[data-token='teal'] { --swatch-bg: var(--label-teal-fg); }
+  .swatches:not([data-look='fill']) .swatch[data-token='green'] { --swatch-bg: var(--label-green-fg); }
+  .swatches:not([data-look='fill']) .swatch[data-token='lime'] { --swatch-bg: var(--label-lime-fg); }
+  .swatches:not([data-look='fill']) .swatch[data-token='amber'] { --swatch-bg: var(--label-amber-fg); }
+  .swatches:not([data-look='fill']) .swatch[data-token='orange'] { --swatch-bg: var(--label-orange-fg); }
+  .swatches:not([data-look='fill']) .swatch[data-token='red'] { --swatch-bg: var(--label-red-fg); }
+  .swatches:not([data-look='fill']) .swatch[data-token='magenta'] { --swatch-bg: var(--label-magenta-fg); }
+  .swatches:not([data-look='fill']) .swatch[data-token='violet'] { --swatch-bg: var(--label-violet-fg); }
+  .swatches[data-look='line'] .swatch { --swatch-fg: var(--text-inverse); }
+  .swatches[data-look='marker'] .swatch { --swatch-fg: var(--text-primary); }
+  .swatches[data-look='marker'] .fill { position: relative; isolation: isolate; background: none; }
+  .swatches[data-look='marker'] .fill::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--swatch-bg);
+    opacity: var(--opacity-marker);
+  }
 </style>

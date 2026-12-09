@@ -27,3 +27,15 @@ export const ink: Story = {
   about: 'A line\'s colour: ink, its own colour, drawn as the primary text colour, then the ten labels, as the line popover offers them. The tick on ink stands in the inverse text colour.',
   args: { withInk: true },
 };
+
+export const line: Story = {
+  name: 'A pen\'s colours',
+  about: 'look line: each swatch shows the deep tone a stroke is drawn in, ink the primary text colour, the tick inverse on it - as a pen\'s options offer them.',
+  args: { withInk: true, look: 'line' },
+};
+
+export const marker: Story = {
+  name: 'A marker\'s colours',
+  about: 'look marker: the deep tone at the marker\'s see-through (opacity.marker), the tick opaque in the primary text colour - as the marker\'s options offer them.',
+  args: { withInk: true, look: 'marker' },
+};

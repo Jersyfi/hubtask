@@ -4,7 +4,7 @@
   import { untrack } from 'svelte';
   import SwatchGroup, { type SwatchOption } from './SwatchGroup.svelte';
 
-  const { withPaper = false, withInk = false }: { withPaper?: boolean; withInk?: boolean } = $props();
+  const { withPaper = false, withInk = false, look = 'fill' }: { withPaper?: boolean; withInk?: boolean; look?: 'fill' | 'line' | 'marker' } = $props();
   const LABELS: SwatchOption[] = [
     { value: 'amber', label: 'Amber', token: 'amber' }, { value: 'orange', label: 'Orange', token: 'orange' },
     { value: 'red', label: 'Red', token: 'red' }, { value: 'magenta', label: 'Magenta', token: 'magenta' },
@@ -14,11 +14,11 @@
   ];
   const options = $derived(withInk ? [{ value: 'ink', label: 'Ink', token: 'ink' as const }, ...LABELS]
     : withPaper ? [...LABELS, { value: 'paper', label: 'Paper', token: 'paper' as const }, { value: 'none', label: 'None', token: 'none' as const }] : LABELS);
-  let value = $state(untrack(() => (withInk ? 'ink' : 'amber')));
+  let value = $state(untrack(() => (look === 'line' ? 'blue' : withInk ? 'ink' : 'amber')));
 </script>
 
 <div class="frame">
-  <SwatchGroup label="Colour" {value} {options} onchange={(next) => (value = next)} />
+  <SwatchGroup label="Colour" {value} {options} {look} onchange={(next) => (value = next)} />
   <p class="said">Chosen: {value}</p>
 </div>
 
