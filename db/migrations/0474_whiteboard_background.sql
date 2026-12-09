@@ -4,7 +4,8 @@
 -- Additive and safe for a rolling update (rule 12): a constant default is a catalogue change only,
 -- without a rewrite of the table. An older process's insert takes the default and its update
 -- leaves the column alone. No inline CHECK on a released table (versioning-release.md, the
--- migration rules): the domain's ParseBackground is the one way a value reaches the column.
+-- migration rules): every path that sets it takes the value from the domain's ParseBackground or
+-- its constants.
 
 -- +goose Up
 SET lock_timeout = '5s';

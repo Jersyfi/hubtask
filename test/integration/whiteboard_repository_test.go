@@ -27,7 +27,7 @@ func seedBoard(ctx context.Context, t *testing.T) (hub, board, entry shared.ID) 
 			return err
 		}
 		return postgres.NewWhiteboardRepository().Insert(ctx, whiteboard.Board{
-			ID: board, HubID: hub, Title: "Retro", CreatedBy: authorA, CreatedAt: at, UpdatedBy: authorA, UpdatedAt: at, Version: 1,
+			ID: board, HubID: hub, Title: "Retro", Background: whiteboard.BackgroundDots, CreatedBy: authorA, CreatedAt: at, UpdatedBy: authorA, UpdatedAt: at, Version: 1,
 			Scene: whiteboard.Scene{Elements: []whiteboard.Element{
 				{ID: "s1", Kind: whiteboard.KindSticky, Width: 160, Height: 160, Text: "Keep it", Colour: shared.LabelTokenAmber},
 				{ID: "c1", Kind: whiteboard.KindCard, X: 300, Width: 240, Height: 120,
