@@ -306,7 +306,7 @@ Each is the option that changes no rule, gate or use case beyond what the releas
 | KC-36 | (K1a) The CSS names are `--opacity-marker`, `--opacity-pattern`, `--opacity-erasing`; `tokens.ts` hands them out resolved as `opacityValues` | the full word reads at a call site; a narrow export, not every primitive resolved, keeps literal colours off offer |
 | KC-37 | (K1a) The export takes the marker's see-through as `markerOpacity` in its options; without it a marker is drawn opaque | `PKG` imports nothing of the design system (the review of the specification); the colours and widths travel the same way |
 | KC-38 | (K1a) The pens' memory is parsed in `pens.ts` and tested in `pens.test.ts` | KP-26 |
-| KC-39 | (K1a) However the panel opens, the focus moves to the chosen swatch, the `Popover`'s own rule; this replaces KC-20 | the design system's `Popover` stays unchanged (the review of the specification); a sheet is modal anyway |
+| KC-39 | (K1a) However the panel opens, the focus moves to its first swatch, ink, whichever colour is chosen, the `Popover`'s own rule; this replaces KC-20 | the design system's `Popover` stays unchanged (the review of the specification); a sheet is modal anyway |
 | KC-40 | (K1a) `LineChoice` draws width and style as `SegmentedControl`, in the bar too | the design system's one-of-three choice, one Tab stop with the arrows inside (§17.1's keyboard rule) and the look of scene `penbar` |
 | KC-41 | (K1a) A tone's colour is `ink` or a label token and reaches the dot as `data-tone` | the design system allows no inline style |
 | KC-42 | (K1a) A marker's swatch draws its colour under the tick at `opacity.marker`; the tick stays opaque in `text.primary` | an inverse tick on a pale see-through would not be read; the scene draws it so |
@@ -346,7 +346,93 @@ Each is the option that changes no rule, gate or use case beyond what the releas
 | KC-76 | (K3) In Focus the title island's back arrow is named *Leave focus*, the one control so named; the Focus button keeps its name, pressed | `IconButton`'s tooltip is its name; KC-32; a toggle keeps its name (the review of K3) |
 | KC-77 | (K3) Where full screen was refused, *Leave focus*'s tooltip shows its name and key without the line on Esc | the line is true only with full screen (§17.3) |
 | KC-78 | (K3) The keyboard focus moves to the board's surface only where it was left on the page's body or on an element that went | §17.3's rule without naming each part that goes |
-| KC-79 | (K3) The webapp's part, with the glyph, landed as one commit | the frame, the board, the keys and the walk share Focus; split, each commit's tree would not have been checked |
+| KC-79 | (K3) The webapp's part, with the glyph, landed as one commit | the frame, the board, the keys and the walk share Focus; split, each commit's tree would not have been checked. The review of K3 counts three concerns in it; history is not rewritten after the fact, and the merge is a squash |
+
+### Reviews of the concept round
+
+Independent reviewers read K1, K2 and K3; the specification was reviewed before the build. Each
+finding is fixed, by the commit named, or answered.
+
+**K1, the pens.**
+
+1. A palm that lands before the pen: fixed, "a palm that lands before the pen is ignored as one
+   that lands after" (`router.test.ts`, seen red).
+2. The erase's two stops proven by no test: fixed, "an erase is its own undo step, apart from the
+   stroke drawn just after" (`store/erase.test.ts`, seen red).
+3. The group `opacity` claiming every see-through: fixed, "the opacity group names the marks it
+   holds, not every see-through".
+4. `penTool`'s unread `hasFan`: fixed, "penTool answers no options mark nobody reads"; its
+   expectation in `dock.test.ts` went with it.
+5. Choosing a pen hid its tooltip: fixed, "a dock tool's tooltip gives way only to a fan that is
+   drawn" (walk `whiteboardpens`, seen red).
+6. The focus ring after a click: fixed, "the pen's options opened by a click show no focus ring"
+   (walk `whiteboardpens`, seen red). The walk found the first swatch, ink, takes the focus, not the
+   chosen one; §17.1 and KC-39 now say so.
+7. The width's segments on a coarse pointer: answered. Measured in Chromium at 1440 with touch:
+   each segment is 44 px high, `layout.target`; nothing changed.
+8. The eraser tests points, not segments: answered, no case shows a miss.
+9. `ERASER_REACH` in script: fixed, "the eraser's reach is named a pointer's reach, not a drawn
+   size".
+
+**K2, the background.**
+
+1. An API background holds only where the app never chose one: fixed, "a background set through
+   the API holds only where the app never chose one"; open for the owner above.
+2. "Sends it again at its next tick": fixed in the same commit; no retry is scheduled.
+3. The reader's refusal asserted as any error: fixed, "a reader's background is refused by the
+   gate, not by any error".
+4. `svg-background.test.ts` and the export walk never red: answered, KP-45 names them.
+5. `checked_by` short of the tests that name check 32: fixed, "UC-CNV-01 names the tests that
+   prove checks 31 and 32". `Copy_test.go` names no check and stays out.
+6. §18.1 in the present: fixed, "section 18.1 is the state before the round, not today".
+7. `LEAST_STEP_PX` in script: fixed, "the pattern's least step is named a threshold, not a drawn
+   size".
+8. Migration 0474's comment and the seed: fixed, "migration 0474 says every path takes a domain
+   value, and the seed sets one".
+9. What the door answers for `GRID`: fixed, "a background outside the three reaches the use case
+   and answers 422"; 422 `whiteboards.background_invalid`, as §13 says. The offline case is not
+   walked (KC-66).
+
+**K3, Focus.**
+
+1. The toggle renamed when pressed: fixed, "the Focus toggle keeps its name when pressed" (walk
+   `whiteboardfocus`, seen red).
+2. The palette standing open after full screen's end: answered. The walk shows it closed: the
+   palette's dialog is no longer drawn and the Dialog's teardown calls `onClose`. The walk stays,
+   "the palette opened in Focus is closed once full screen's end ends Focus"; never red.
+3. The walk's Escape while presenting in full screen: fixed, "presenting from Focus is walked as a
+   person's Esc ends it". Presenting has no end control of its own besides Esc, so Focus staying is
+   walked where full screen is refused.
+4. The bottom bar's two Focus conditions: fixed, "the bottom bar needs no Focus condition of its
+   own".
+5. §17.3's helper names and the key: fixed, "section 17.3 names the full-screen helper's functions
+   and the key as drawn".
+6. A held key toggling Focus: fixed, "a held Ctrl or Command with . toggles Focus once"
+   (`keymap.test.ts`, seen red).
+7. The keyboard focus at 390: answered. It lands on the board entering and leaving; the walk holds
+   it, "at 390 Focus leaves the keyboard focus on the board, entering and leaving"; never red.
+8. Regression guards: the walk's reload part and `keyAct(Ctrl+.) === undefined` in
+   `keymap.test.ts` cannot fail without the change; they guard it.
+9. The K3 webapp commit holds three concerns: answered beside KC-79.
+
+**The specification's review**, applied in the step-0 corrections and §17 (`eb6b84439`,
+`46de147c3`, `1a3a7c5d8`, `6fb912394`); its list is read back from those commits and the record:
+
+1. `isAnchored` keeps a popover at its trigger: reflected, the panel has none and is a sheet at 390
+   (KP-25).
+2. The panel's focus "on the chosen swatch": not reflected as written; the first swatch takes it
+   (K1 item 6 above).
+3. The export takes the marker's see-through in its options: reflected, `markerOpacity` (KC-37).
+4. A stroke writes its members only where they differ: reflected, `strokesOf` (KC-35).
+5. The eraser's reach test with radius 4 and a thick marker 18 units off: reflected in
+   `tools.test.ts` (KP-32).
+6. `PointerInfo` without `buttons` and `between`: reflected (KP-33).
+7. Palm rejection ignoring a finger's move, end and cancel: reflected (KP-34); a palm landing first
+   was missed until K1 item 1 above.
+8. No inline `CHECK` in 0474: reflected (KP-37).
+9. The MCP door takes the descriptor's input: reflected, without an enumeration (KP-38).
+10. The map `board` holds the background only, saved by the existing saver: reflected (KC-2,
+    KC-3); what it means for an API value was said wrongly until K2 item 1 above.
 
 ### For the owner
 
