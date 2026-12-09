@@ -50,15 +50,15 @@ test('a second press of the chosen pen or marker opens its options; a double cli
   assert.equal(opensOptions('ERASER', 'ERASER', false), false);
 });
 
-test('the pens carry their colour as a tone, the options mark, and their colour and width in words (UC-CNV-01/28)', () => {
+test('the pens carry their colour as a tone and their colour and width in words (UC-CNV-01/28)', () => {
   const t = (code: string, params?: Readonly<Record<string, string>>) => (params ? `${code}${JSON.stringify(params)}` : code.split('.').pop() ?? code);
   const pens = { ...PEN_DEFAULTS, PEN: { color: 'blue', width: 'THICK', style: 'DASHED' } } as const;
   assert.deepEqual(penTool('STROKE', pens, t), {
-    hasFan: true, tone: { colour: 'blue', isSeeThrough: false }, detail: 'app.whiteboards.tool_detail_pen{"colour":"blue","width":"line_width_thick"}',
+    tone: { colour: 'blue', isSeeThrough: false }, detail: 'app.whiteboards.tool_detail_pen{"colour":"blue","width":"line_width_thick"}',
     summary: 'app.whiteboards.pen_summary{"colour":"blue","width":"line_width_thick","style":"line_style_dashed"}',
   });
   assert.deepEqual(penTool('HIGHLIGHTER', pens, t), {
-    hasFan: true, tone: { colour: 'amber', isSeeThrough: true }, detail: 'app.whiteboards.tool_detail_marker{"colour":"amber","width":"line_width_medium"}',
+    tone: { colour: 'amber', isSeeThrough: true }, detail: 'app.whiteboards.tool_detail_marker{"colour":"amber","width":"line_width_medium"}',
     summary: 'app.whiteboards.marker_summary{"colour":"amber","width":"line_width_medium"}',
   });
 });

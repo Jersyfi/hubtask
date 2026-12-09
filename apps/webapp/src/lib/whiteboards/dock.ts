@@ -58,14 +58,13 @@ export function opensOptions(chosen: string, picked: string, hold: boolean): boo
   return !hold && picked === chosen && (picked === 'STROKE' || picked === 'HIGHLIGHTER');
 }
 
-/** A pen's or the marker's look in the dock: its colour as a tone, the options mark, its colour and width in words. */
-export function penTool(tool: 'STROKE' | 'HIGHLIGHTER', pens: Pens, t: (code: string, params?: Readonly<Record<string, string>>) => string): { hasFan: boolean; tone: { colour: PenColour; isSeeThrough: boolean }; detail: string; summary: string } {
+/** A pen's or the marker's look in the dock: its colour as a tone, its colour and width in words. */
+export function penTool(tool: 'STROKE' | 'HIGHLIGHTER', pens: Pens, t: (code: string, params?: Readonly<Record<string, string>>) => string): { tone: { colour: PenColour; isSeeThrough: boolean }; detail: string; summary: string } {
   const isMarker = tool === 'HIGHLIGHTER';
   const choice = isMarker ? pens.HIGHLIGHTER : pens.PEN;
   const colour = t(`app.colour.${choice.color}`);
   const width = t(`app.whiteboards.line_width_${choice.width.toLowerCase()}`);
   return {
-    hasFan: true,
     tone: { colour: choice.color, isSeeThrough: isMarker },
     detail: t(isMarker ? 'app.whiteboards.tool_detail_marker' : 'app.whiteboards.tool_detail_pen', { colour, width: width.toLocaleLowerCase() }),
     summary: isMarker
