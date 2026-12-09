@@ -215,7 +215,7 @@
   $effect(() => () => focus.destroy());
   /** Ctrl or ⌘ with . from anywhere on the board: the canvas, an island, a field. */
   function boardKey(event: KeyboardEvent) {
-    if (!isFocusKey({ key: event.key, shift: event.shiftKey, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey })) return;
+    if (!isFocusKey({ key: event.key, shift: event.shiftKey, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey, repeat: event.repeat })) return;
     event.preventDefault();
     focus.toggle();
   }

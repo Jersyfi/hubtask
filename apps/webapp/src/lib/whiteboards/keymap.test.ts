@@ -266,5 +266,6 @@ test('UC-CNV-01 check 34: Ctrl or ⌘ with . enters and leaves Focus, for a read
   assert.equal(isFocusKey(key('.')), false, 'the full stop alone is a character');
   assert.equal(isFocusKey(key('.', { ctrl: true, alt: true })), false, 'AltGr is a character, not the key');
   assert.equal(isFocusKey(key(',', { ctrl: true })), false);
+  assert.equal(isFocusKey(key('.', { ctrl: true, repeat: true })), false, 'a held key toggles Focus over and over');
   for (const s of [board(), board({ isWritable: false }), board({ isConnecting: true })]) assert.equal(keyAct(key('.', { ctrl: true }), s), undefined, 'the board\'s element takes the key, wherever its focus is');
 });

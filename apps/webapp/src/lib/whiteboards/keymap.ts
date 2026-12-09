@@ -23,7 +23,7 @@ import { tabTarget } from './keys.ts';
 /** How far an arrow moves the choice, in board units; with Shift five times as far. */
 export const NUDGE = 10;
 
-export interface KeyInfo { key: string; shift: boolean; ctrl: boolean; meta: boolean; alt: boolean; code?: string }
+export interface KeyInfo { key: string; shift: boolean; ctrl: boolean; meta: boolean; alt: boolean; code?: string; repeat?: boolean }
 
 /** How far an arrow moves the board with nothing chosen, in screen pixels; with Shift five times as far. */
 export const PAN_STEP = 50;
@@ -100,7 +100,8 @@ const CHANGES: ReadonlySet<KeyAct['id']> = new Set<KeyAct['id']>([
  * board's element takes it rather than the canvas, so it acts from an island's button as well.
  */
 export function isFocusKey(key: KeyInfo): boolean {
-  return (key.ctrl || key.meta) && !key.alt && key.key === '.';
+  // A held key repeats: only its first press toggles.
+  return (key.ctrl || key.meta) && !key.alt && key.key === '.' && !key.repeat;
 }
 
 /** What a key does, and whether the browser's own act for it is kept from happening; undefined: nothing. */
