@@ -61,6 +61,12 @@ async function open(browser, { writable = true, width = 1440, height = 900, sche
 const appBar = (page) => page.getByRole('banner', { name: 'Application bar' });
 const sidebar = (page) => page.locator('aside.sidenav');
 const said = (page) => page.locator('.announcement[role=status]').textContent();
+/** Where the keyboard focus is: the board's surface or a control, never the page's body. */
+const focusedOn = (page) => page.evaluate(() => {
+  const at = document.activeElement;
+  if (!at || at === document.body) return 'body';
+  return at.getAttribute('role') === 'application' ? 'board' : at.matches('button, [role=menuitem], input, a[href]') ? 'control' : at.tagName;
+});
 const focusButton = (page) => page.getByRole('group', { name: 'Who is here, and the whiteboard\'s panes' }).locator('[data-board-focus]');
 
 /** The frame's bars gone, and every island of a writer's board and the dock still there. */
@@ -253,6 +259,8 @@ test('chromium: at 390 the board menu\'s sheet enters Focus; the phone\'s bar go
   await appBar(page).waitFor({ state: 'detached', timeout: 5_000 });
   const island = page.locator('[data-board-island=focus]');
   await island.waitFor({ timeout: 5_000 });
+  // The sheet and the bar that held it are gone: the keyboard focus is not left on the body.
+  assert.notEqual(await focusedOn(page), 'body', 'entering Focus from the sheet left the keyboard focus on the body');
   assert.equal(await island.getByRole('button', { name: 'Leave focus' }).isVisible(), true);
   assert.equal(await island.getByText('Retro Sprint 24', { exact: true }).isVisible(), true, 'the title');
   assert.equal(await island.getByRole('button', { name: 'More on this whiteboard' }).isVisible(), true);
@@ -267,6 +275,7 @@ test('chromium: at 390 the board menu\'s sheet enters Focus; the phone\'s bar go
   await island.getByRole('button', { name: 'Leave focus' }).click();
   await appBar(page).waitFor({ timeout: 5_000 });
   assert.equal(await island.count(), 0);
+  assert.notEqual(await focusedOn(page), 'body', 'leaving Focus by the island left the keyboard focus on the body');
   assert.equal(await said(page), 'Focus off.');
   assert.deepEqual(failures, []);
 });
