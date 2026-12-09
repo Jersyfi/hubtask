@@ -150,6 +150,8 @@ light and dark.
    and 29. Tests: `tools.test.ts` (the options stored), `device.test.ts`, `dock.test.ts`, the
    design system's stories and tests for `Dock` and `SwatchGroup`; walk `whiteboardpens`, its
    parts for checks 28 and 29 and the sheet at 390. Scenes: `pens` panels 1 to 7, `penbar`.
+   **Done** 2026-12-09: checks 28 and 29 proven by `pens.test.ts`, `dock.test.ts`, `tools.test.ts`
+   and the walk `whiteboardpens`; premises KP-25 to KP-31, choices KC-35 to KC-47.
 2. **K1b Pen and marker: capture and the eraser.** Coalesced points and the smoothing of
    `PKG/capture.ts`; Shift's straight line; the eraser's ring, its reach by the stroke's width,
    the held strokes taken off at the press's end in one undo step, and its announcement; a pen's
@@ -223,6 +225,13 @@ Read at `38aba5cb6`. *Holds* or **false**, and what the specification does with 
 | KP-22 | (not said) a change of a board's member | every change makes or folds a version (`Boards.go:455`), a rename too | §13.6: the background alone makes none |
 | KP-23 | (not said) where the migration and the words go | the last migration is 0473; the locales are `en.json` and `de.json` | 0474; §17.4 |
 | KP-24 | UC-CNV-05 check 7 (presenting) stays | **false number**: presenting is check 8 since the merge of `main` renumbered 6 to 10 | `README.md` §18.4 |
+| KP-25 | (K1a) The panel is a `Popover` with `isAnchored` that turns into a sheet at 390 | **false**: `isAnchored` keeps a popover at its trigger on every width (`DS/Popover.svelte:80`) | §17.1: no `isAnchored` |
+| KP-26 | (K1a) `device.test.ts` tests the pens' memory | **not as written**: `device.svelte.ts` uses runes, which node's test runner cannot load | the memory is read in `apps/webapp/src/lib/pens.ts`, tested by `pens.test.ts` |
+| KP-27 | (K1a) `make tokens` writes a new primitive group by itself | **false**: the build stops on a primitive group without a name prefix (`DS/../build/naming.js`) | the prefix `opacity`, `--opacity-*` |
+| KP-28 | (K1a) `tokens.ts` holds the resolved see-through | **false**: `values` holds the semantic layer only | `opacityValues` (KC-36) |
+| KP-29 | (K1a) The bar shows a stroke's colour | **false in part**: its swatch was the label's pale tone, and a pen's stroke in ink showed amber (`SelectionBar.svelte`, `colourNow`) | fixed with scene `penbar` (KC-46) |
+| KP-30 | (K1a) A `Popover` hung by `at` can serve the pen and the marker | **false in part**: it keeps the first button as the one focus goes back to | the panel is keyed by the tool |
+| KP-31 | (K1a) The bar's width and style are one Tab stop each, as the keyboard rule of §17.1 asks | **false**: they were pressed buttons, a stop each | `LineChoice` draws `SegmentedControl`, a radio group each; the connect walk finds radios |
 
 ### Choices made here
 
@@ -264,6 +273,19 @@ Each is the option that changes no rule, gate or use case beyond what the releas
 | KC-32 | In Focus the title island's back arrow leaves Focus first | the proposal's rule; the tooltip says it |
 | KC-33 | The keys are matched by the character; Shift is ignored for ' | some keyboards need Shift for the apostrophe |
 | KC-34 | UC-CNV-01 and UC-CNV-03 move to `partial` with *Today* lines | the new checks are not met; UC-CNV-03 check 14 holds today unproven, and a `built` use case with one more uncited check exceeds the bound of `tools/checkdocs`, which this run does not change |
+| KC-35 | (K1a) A new stroke writes `color_token`, `stroke_width` and `stroke_style` only where they differ from the stroke's default; a marker writes no style | a member absent and a member at its default are the same object, and the live document leaves defaults out; the option not taken, writing every member, would grow each stroke for nothing |
+| KC-36 | (K1a) The CSS names are `--opacity-marker`, `--opacity-pattern`, `--opacity-erasing`; `tokens.ts` hands them out resolved as `opacityValues` | the full word reads at a call site; a narrow export, not every primitive resolved, keeps literal colours off offer |
+| KC-37 | (K1a) The export takes the marker's see-through as `markerOpacity` in its options; without it a marker is drawn opaque | `PKG` imports nothing of the design system (the review of the specification); the colours and widths travel the same way |
+| KC-38 | (K1a) The pens' memory is parsed in `pens.ts` and tested in `pens.test.ts` | KP-26 |
+| KC-39 | (K1a) However the panel opens, the focus moves to the chosen swatch, the `Popover`'s own rule; this replaces KC-20 | the design system's `Popover` stays unchanged (the review of the specification); a sheet is modal anyway |
+| KC-40 | (K1a) `LineChoice` draws width and style as `SegmentedControl`, in the bar too | the design system's one-of-three choice, one Tab stop with the arrows inside (§17.1's keyboard rule) and the look of scene `penbar` |
+| KC-41 | (K1a) A tone's colour is `ink` or a label token and reaches the dot as `data-tone` | the design system allows no inline style |
+| KC-42 | (K1a) A marker's swatch draws its colour under the tick at `opacity.marker`; the tick stays opaque in `text.primary` | an inverse tick on a pale see-through would not be read; the scene draws it so |
+| KC-43 | (K1a) On a phone the pens carry no corner mark | scene `pens` at 390 draws none; the dock has no tooltip there to explain it |
+| KC-44 | (K1a) Only the locale keys K1a draws; `erased` comes with K1b. `tool_detail_pen` names Shift already | an unused key is a key nobody reads; Shift's sentence is the released wording and K1b makes it true on this branch before any pull request |
+| KC-45 | (K1a) The dock's detail writes the width in lower case ("Blue, medium.") | the sentence's second word, as the scene writes it |
+| KC-46 | (K1a) A chosen stroke's swatch in the bar is its line's deep tone, a marker's at `opacity.marker`, ink without a colour; its colour popover offers ink and the labels in that look | scene `penbar` draws it so (KP-29) |
+| KC-47 | (K1a) The tone dot, its ring included, is see-through for the marker | scene `pens` draws it so |
 
 ### For the owner
 
@@ -786,6 +808,10 @@ overrule each; a worker does not add one without a reason a rule gives.
 | `admin` | Each template's *Remove* is the outlined danger button; the scene draws it as quiet danger text | `Button` has four tones - primary, secondary, subtle, danger - and none is quiet danger text; a new tone is a change to the design system |
 | `board` | At 1280 beside the sidebar, where the dock leaves the view's corner no room even without find, the corner stands above the dock's row, as on a tablet; the scene draws it level with the dock | Level with the dock it lay over *Insert* (Z1); raising it is the tablet's rule (`ViewIsland.svelte`) |
 | `select` | *Task from it* opens a dialog titled "Make a task from it" with a sentence under it, its focus on the collection, and no line on how many types there are; the scene titles it "Aufgabe daraus" with "Aus 1 Notiz" under it and focuses the type | Seen by Z1's second review and not changed in Z1: the title, the first field and the line are a step of their own on `TaskDialog.svelte` |
+| `pens` (820, 390) | On a coarse pointer the pens' swatches stand five to a row; the scene draws six with a space step between | `specification-client.md` §17.1: "The swatches grow on a coarse pointer as today", and `SwatchGroup`'s rows are every colour choice's; where a scene and the specification differ, the specification holds |
+| `pens` (1440, 820) | The panel's inner margin is the `Popover`'s two space steps; the scene draws one and a half | The panel is the design system's `Popover` (KC-19, W-15); its padding is the component's |
+| `pens` (390) | The phone's dock keeps its seams between select's group, note and text, and the comment; the scene draws one row without seams | The seams are `Dock`'s groups, as the phone's dock drew them before this round; the round changed which tools stand there, not its groups |
+
 
 ## 9. Use-case wordings corrected during the build
 
