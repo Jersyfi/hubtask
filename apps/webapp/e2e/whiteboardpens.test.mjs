@@ -163,6 +163,15 @@ test('chromium: P twice opens the pen\'s options at the dock; blue and thick cho
   const drawn = await look(canvas.locator('path.stroke').last());
   assert.deepEqual([drawn.stroke, drawn.width], [await resolved(page, '--label-blue-fg'), '6px'], 'the stroke is not drawn blue and thick');
 
+  // Chosen, the stroke's swatch in the bar is the colour it is drawn in (scene penbar).
+  await page.keyboard.press('v');
+  await page.mouse.click(from.x + 70, from.y + 30);
+  const swatch = page.locator('[data-board-bar]').getByRole('button', { name: 'Colour: Blue' });
+  await swatch.waitFor({ timeout: 5_000 });
+  assert.equal(await swatch.locator('i').evaluate((i) => getComputedStyle(i).backgroundColor), await resolved(page, '--label-blue-fg'), 'the bar\'s swatch is not the stroke\'s colour');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('p');
+
   // Enter on the pen's button opens its options too.
   await pen(page).focus();
   await page.keyboard.press('Enter');

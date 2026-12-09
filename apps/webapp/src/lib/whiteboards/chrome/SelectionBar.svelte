@@ -153,8 +153,13 @@
     const text = chosen?.text ?? '';
     return { bold: hasMark(text, 'bold'), italic: hasMark(text, 'italic'), list: hasMark(text, 'list') };
   });
-  /** The swatch shows the choice's colour; a text without one is drawn in ink, the words' own; a frame without one in slate, square, as the scene draws it. */
-  const colourNow = $derived(chosenAll.find((e) => e.color_token)?.color_token ?? (chosenAll.every((e) => e.kind === 'TEXT') ? 'ink' : chosenAll.every((e) => e.kind === 'FRAME') ? 'slate' : 'amber'));
+  /**
+   * The swatch shows the choice's colour; a text or a stroke without one is drawn in ink; a frame
+   * without one in slate, square, as the scene draws it.
+   */
+  const colourNow = $derived(chosenAll.find((e) => e.color_token)?.color_token ?? (chosenAll.every((e) => e.kind === 'TEXT' || e.kind === 'STROKE') ? 'ink' : chosenAll.every((e) => e.kind === 'FRAME') ? 'slate' : 'amber'));
+  /** Strokes show the colour they are drawn in, a marker's see-through (scene penbar). */
+  const strokeLook = $derived(chosenAll.length > 0 && chosenAll.every((e) => e.kind === 'STROKE') ? (chosenAll.every((e) => e.pen === 'HIGHLIGHTER') ? 'marker' : 'line') : undefined);
   const taskWordsNow = $derived.by(() => { void notesToTurn; return taskWords(store); });
   const label = $derived(store.selected.length > 1
     ? t('app.whiteboards.several', { count: String(store.selected.length) })
@@ -274,12 +279,12 @@
     {:else if id === 'colour' || id === 'shape.fill'}
       {#if waits}
         <Tooltip text={waits}>
-          <button type="button" class="swatch" class:square={id === 'shape.fill' || kind === 'FRAME'} class:thumb={isFoot} data-token={colourNow} aria-disabled="true" aria-label={`${t('app.whiteboards.colour')}: ${t(`app.colour.${colourNow}`)}`}><i></i></button>
+          <button type="button" class="swatch" class:square={id === 'shape.fill' || kind === 'FRAME'} class:thumb={isFoot} data-token={colourNow} data-look={strokeLook} aria-disabled="true" aria-label={`${t('app.whiteboards.colour')}: ${t(`app.colour.${colourNow}`)}`}><i></i></button>
         </Tooltip>
       {:else}
       <Popover label={t('app.whiteboards.colour')} bind:isOpen={isColouring} placement={{ side: 'block-start', align: 'start' }}>
         {#snippet trigger(props)}
-          <button type="button" class="swatch" class:square={id === 'shape.fill' || kind === 'FRAME'} class:thumb={isFoot} data-token={colourNow} aria-label={`${t('app.whiteboards.colour')}: ${t(`app.colour.${colourNow}`)}`} {...props}><i></i></button>
+          <button type="button" class="swatch" class:square={id === 'shape.fill' || kind === 'FRAME'} class:thumb={isFoot} data-token={colourNow} data-look={strokeLook} aria-label={`${t('app.whiteboards.colour')}: ${t(`app.colour.${colourNow}`)}`} {...props}><i></i></button>
         {/snippet}
         <div class="colours" data-board-colours>
           <p class="colours-head" aria-hidden="true">{t('app.whiteboards.colour')} <span>{t(`app.colour.${colourNow}`)}</span></p>
@@ -288,6 +293,11 @@
             <SwatchGroup label={t('app.whiteboards.fill')} value={chosen?.fill === 'NONE' ? 'none' : chosen?.color_token ?? 'paper'}
               options={[{ value: 'paper', label: t('app.colour.paper'), token: 'paper' }, { value: 'none', label: t('app.whiteboards.fill_none'), token: 'none' }, ...SWATCH_COLOURS.map((each) => ({ value: each, label: t(`app.colour.${each}`), token: each }))]}
               onchange={(next) => store.restyle(next === 'none' ? { fill: 'NONE' } : { fill: null, color_token: next === 'paper' ? null : next })} />
+          {:else if strokeLook}
+            <!-- A stroke's colour: ink or a label colour, as a pen's options offer them. -->
+            <SwatchGroup label={t('app.whiteboards.colour')} look={strokeLook} value={colourNow}
+              options={[{ value: 'ink', label: t('app.colour.ink'), token: 'ink' }, ...SWATCH_COLOURS.map((each) => ({ value: each, label: t(`app.colour.${each}`), token: each }))]}
+              onchange={(next) => (next === 'ink' ? store.restyle({ color_token: null }) : store.colourAll(chosenAll, next as (typeof SWATCH_COLOURS)[number]))} />
           {:else}
             <SwatchGroup label={t('app.whiteboards.colour')} value={chosen?.color_token ?? undefined}
               options={SWATCH_COLOURS.map((each) => ({ value: each, label: t(`app.colour.${each}`), token: each }))}
@@ -489,6 +499,18 @@
   .swatch { all: unset; display: inline-grid; place-items: center; inline-size: var(--density-control-sm-min); block-size: var(--density-control-sm-min); border-radius: var(--r-md); cursor: pointer; }
   .swatch i { inline-size: var(--fs-300); block-size: var(--fs-300); border-radius: var(--r-full); background: var(--swatch); box-shadow: inset 0 0 0 var(--bw-hairline) var(--border-default); }
   .swatch.square i { border-radius: var(--r-xs); }
+  /* A stroke's swatch is its line's deep tone, a marker's at the marker's see-through. */
+  .swatch[data-look][data-token='slate'] { --swatch: var(--label-slate-fg); }
+  .swatch[data-look][data-token='blue'] { --swatch: var(--label-blue-fg); }
+  .swatch[data-look][data-token='teal'] { --swatch: var(--label-teal-fg); }
+  .swatch[data-look][data-token='green'] { --swatch: var(--label-green-fg); }
+  .swatch[data-look][data-token='lime'] { --swatch: var(--label-lime-fg); }
+  .swatch[data-look][data-token='amber'] { --swatch: var(--label-amber-fg); }
+  .swatch[data-look][data-token='orange'] { --swatch: var(--label-orange-fg); }
+  .swatch[data-look][data-token='red'] { --swatch: var(--label-red-fg); }
+  .swatch[data-look][data-token='magenta'] { --swatch: var(--label-magenta-fg); }
+  .swatch[data-look][data-token='violet'] { --swatch: var(--label-violet-fg); }
+  .swatch[data-look='marker'] i { opacity: var(--opacity-marker); }
   .swatch[aria-disabled='true'] { background: var(--bg-surface-sunken); cursor: not-allowed; }
   .swatch:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
   .swatch[data-token='slate'] { --swatch: var(--label-slate-bg); }
