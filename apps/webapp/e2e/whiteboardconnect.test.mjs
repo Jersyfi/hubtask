@@ -192,7 +192,7 @@ test('chromium: a double click on a connector edits its label in place; the bar 
 
   const widened = saveWhere(page, (elements) => elements.some((e) => e.id === 'c1' && e.stroke_width === 'THICK'));
   await bar.getByRole('button', { name: /^Line: / }).click();
-  await page.locator('[data-board-line]').getByRole('button', { name: 'Thick' }).click();
+  await page.locator('[data-board-line]').getByRole('radio', { name: 'Thick' }).click();
   await widened;
   assert.ok(await canvas.locator('g.connector .line').evaluate((line) => line.classList.contains('width-thick')), 'the line is not drawn thick');
   assert.deepEqual(failures, []);
@@ -551,8 +551,8 @@ test('chromium: a shape, a connector, a stroke and a frame take a line width and
     await bar.getByRole('button', { name: /^Line: / }).click();
     const pop = page.locator('[data-board-line]');
     if (colour) await pop.getByRole('radio', { name: colour }).click();
-    await pop.getByRole('button', { name: width }).click();
-    await pop.getByRole('button', { name: style }).click();
+    await pop.getByRole('radio', { name: width }).click();
+    await pop.getByRole('radio', { name: style }).click();
     await page.keyboard.press('Escape');
     return pick;
   };
@@ -630,16 +630,16 @@ test('chromium: a marker\'s Line offers its width and no style, a marker stored 
   assert.equal(await bar.getByRole('button', { name: 'Line: Medium', exact: true }).count(), 1, 'the marker\'s Line names a style');
   await trigger.click();
   const pop = page.locator('[data-board-line]');
-  await pop.getByRole('group', { name: 'Width' }).waitFor({ timeout: 5_000 });
-  assert.equal(await pop.getByRole('group', { name: 'Style' }).count(), 0, 'the marker\'s Line offers a style');
+  await pop.getByRole('radiogroup', { name: 'Width' }).waitFor({ timeout: 5_000 });
+  assert.equal(await pop.getByRole('radiogroup', { name: 'Style' }).count(), 0, 'the marker\'s Line offers a style');
   // What the marker stored is kept as it was: nothing is rewritten, it is only drawn solid.
   const thick = saveWhere(page, (elements) => elements.some((e) => e.id === 'm1' && e.stroke_width === 'THICK' && e.stroke_style === 'DOTTED'));
-  await pop.getByRole('button', { name: 'Thick' }).click();
+  await pop.getByRole('radio', { name: 'Thick' }).click();
   await thick;
   await page.keyboard.press('Escape');
   await clickAt(page, 100, 310);
   await bar.getByRole('button', { name: /^Line: / }).click();
-  await pop.getByRole('group', { name: 'Style' }).waitFor({ timeout: 5_000 });
+  await pop.getByRole('radiogroup', { name: 'Style' }).waitFor({ timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
 

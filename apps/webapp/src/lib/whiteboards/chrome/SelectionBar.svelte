@@ -22,6 +22,7 @@
   import type { SessionState } from '../store/sessionstate.svelte.ts';
   import TaskDialog from './dialogs/TaskDialog.svelte';
   import HeadPicker, { headPicture } from './HeadPicker.svelte';
+  import LineChoice from './LineChoice.svelte';
   import OutlinePicker from './OutlinePicker.svelte';
   import TextSize from './TextSize.svelte';
   import { ALIGN_GLYPHS } from './textbar.ts';
@@ -59,8 +60,6 @@
   });
   /** Which end's heads stand open. */
   const heading = $state({ start: false, end: false });
-  const LINE_WIDTHS = ['THIN', 'MEDIUM', 'THICK'] as const;
-  const LINE_STYLES = ['SOLID', 'DASHED', 'DOTTED'] as const;
   let isSizing = $state(false);
   /** Align's popover and distribute's: one panel with both, as scene arrange draws it under align. */
   let isAligning = $state(false);
@@ -325,18 +324,8 @@
               options={[{ value: 'ink', label: t('app.colour.ink'), token: 'ink' }, ...SWATCH_COLOURS.map((each) => ({ value: each, label: t(`app.colour.${each}`), token: each }))]}
               onchange={(next) => store.restyle({ [field]: next === 'ink' ? null : next })} />
           {/if}
-          <div class="line-row">
-            <span class="line-name" id="board-line-width">{t('app.whiteboards.line_width')}</span>
-            <div class="segments" role="group" aria-labelledby="board-line-width">
-              {#each LINE_WIDTHS as each (each)}<button type="button" class="segment" aria-pressed={each === width} onclick={() => store.restyle({ stroke_width: each })}>{t(`app.whiteboards.line_width_${each.toLowerCase()}`)}</button>{/each}
-            </div>
-          </div>
-          {#if !isMarker}<div class="line-row">
-            <span class="line-name" id="board-line-style">{t('app.whiteboards.line_style')}</span>
-            <div class="segments" role="group" aria-labelledby="board-line-style">
-              {#each LINE_STYLES as each (each)}<button type="button" class="segment" aria-pressed={each === style} onclick={() => store.restyle({ stroke_style: each })}>{t(`app.whiteboards.line_style_${each.toLowerCase()}`)}</button>{/each}
-            </div>
-          </div>{/if}
+          <LineChoice {width} onwidth={(next) => store.restyle({ stroke_width: next })}
+            style={isMarker ? undefined : style} onstyle={(next) => store.restyle({ stroke_style: next })} />
         </div>
       </Popover>
     {:else if (id === 'connector.head.start' || id === 'connector.head.end') && chosen}
@@ -492,16 +481,6 @@
   .colours-head { margin: 0; font-size: var(--fs-090); font-weight: var(--fw-semibold); }
   .colours-head span { color: var(--text-secondary); font-weight: var(--fw-regular); }
   .line-pop { display: flex; flex-direction: column; gap: var(--sp-150); }
-  /* Width and style as segments in a sunken track, the one that holds raised (scene select's Line). */
-  .line-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-200); }
-  .line-name { color: var(--text-secondary); font-size: var(--fs-075); }
-  .segments { display: inline-flex; padding: var(--sp-025); border-radius: var(--r-md); background: var(--bg-surface-sunken); }
-  .segment {
-    padding: var(--sp-050) var(--sp-150); border: none; border-radius: var(--r-sm); background: transparent;
-    color: var(--text-secondary); font: inherit; font-size: var(--fs-075); cursor: pointer;
-  }
-  .segment[aria-pressed='true'] { background: var(--bg-raised); color: var(--text-primary); font-weight: var(--fw-semibold); box-shadow: var(--shadow-raised); }
-  .segment:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--bw-hairline); }
   .head-glyph { inline-size: var(--fs-200); overflow: visible; }
   .head-glyph.start { transform: scaleX(-1); }
   .head-glyph .stem { fill: none; stroke: currentColor; stroke-width: var(--layout-line-medium); }
