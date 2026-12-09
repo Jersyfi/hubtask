@@ -37,6 +37,7 @@
   import { cellKeyAct, type CellAct } from '../tablekeys.ts';
   import { clipboardValues } from '../tablepaste.ts';
   import { copiedCount } from '../store/cover.ts';
+  import { eraseAsStep } from '../store/erase.ts';
   import { revealed } from '../store/reveal.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import type { Presence } from '../store/presence.svelte.ts';
@@ -285,12 +286,7 @@
         if (!store.model.addAll(strokes, actor.account?.id)) toast.show({ text: store.fullText(), tone: 'danger' });
         break;
       }
-      case 'strokes.erase':
-        // What one press crossed goes as one undo step, apart from what came just before (UC-CNV-01/31).
-        store.history.stopCapturing();
-        store.model.remove(effect.args.ids);
-        store.history.stopCapturing();
-        break;
+      case 'strokes.erase': eraseAsStep(store.model, store.history, effect.args.ids); break;
       case 'comment.place': void store.placeComment(effect.args.at, effect.args.on); break;
       case 'link.ask': store.askLink(effect.args.at); break;
       case 'table.put': store.putTable(effect.args.at, effect.args.box); break;
