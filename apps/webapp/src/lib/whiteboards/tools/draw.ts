@@ -10,7 +10,10 @@ import { captureEnd, captureMove, captureStart, straightTo, touches, type Point 
 
 import { command, type Effect, type Gesture, type PointerInfo, type Step, type World } from './types.ts';
 
-/** How near a stroke the eraser takes it, in screen pixels: the ring drawn round the pointer. */
+/**
+ * How near a stroke the eraser takes it, in screen pixels: a pointer's reach, as `STILL_REACH`, not a
+ * drawn size, so no token. The ring round the pointer draws this reach, so the two never differ.
+ */
 export const ERASER_REACH = 8;
 
 /** `penDraws`: a pen on a tablet draws whatever tool is chosen (§7). */
