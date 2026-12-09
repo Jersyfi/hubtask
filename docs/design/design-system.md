@@ -1100,9 +1100,9 @@ rows on every routed view and dialog.
 `sticky` · `overlay` · `dialog` · `popover` · `tooltip` · `toast`, ten apart so a component may sit
 one above its own layer. A number at a call site is the failure this prevents.
 
-**The see-throughs.** `primitive.opacity` holds every see-through a mark is drawn at: `marker`
-(a marker's line), `pattern` (a board's background) and `erasing` (a stroke the eraser holds),
-`--opacity-*` in CSS. A picture drawn outside the page, an exported board, reads them resolved
+**The see-throughs.** `primitive.opacity` holds the see-throughs of the board's pen marks and
+background: `marker` (a marker's line), `pattern` (a board's background) and `erasing` (a stroke
+the eraser holds), `--opacity-*` in CSS. A picture drawn outside the page, an exported board, reads them resolved
 from `opacityValues` in `tokens.ts`.
 
 **Overlays are positioned by CSS** ([ADR-0039](../adr/ADR-0039-overlay-positioning.md)): anchor

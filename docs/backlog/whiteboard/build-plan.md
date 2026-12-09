@@ -202,7 +202,7 @@ checks are named in the pull request's *Use cases* section.
 | 5 | Decisions | D-44 to D-61 are the owner's; KC-1 to KC-34 below are decided here |
 | 6 | The rules | `design-system.md` (the token group `opacity`, `Dock`'s `tone`, `SwatchGroup`'s `look`), `offline-sync.md` §13 (the live document's map `board`), `domain-model.md` §3.9 (the board's member) change in the steps that build them |
 | 7 | Findings | none taken in |
-| 9 | The standing rules | Rule 11: the contract first in K2. Rule 12: 0474 is expand only. Rule 15: every see-through is a token. Rule 8: the refusal is a code |
+| 9 | The standing rules | Rule 11: the contract first in K2. Rule 12: 0474 is expand only. Rule 15: every see-through the round draws is a token. Rule 8: the refusal is a code |
 | 10 | A look before the build | the four scenes of chapter *Round 1*, rendered and looked at in light and dark |
 
 ### Premises checked
