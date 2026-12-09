@@ -5,8 +5,9 @@
 // Ctrl with . each enter it; the app bar and the sidebar go, every island and the dock stay, the
 // page's root is in the browser's full screen and a toast still shows. The button, the key, the
 // menu and the end of full screen each leave it; a reload and leaving the board end it, with no
-// element left in full screen; presenting from Focus gives Focus back. Said politely on entering and leaving. At 390 the phone's bar goes
-// and an island holds Leave focus, the title and the board menu; a reader has Focus too.
+// element left in full screen; presenting from Focus gives Focus back where full screen was
+// refused. Said politely on entering and leaving. At 390 the phone's bar goes and an island holds
+// Leave focus, the title and the board menu; a reader has Focus too.
 // Chromium, whose headless browser answers the Fullscreen API (the first walk finds out).
 
 import { test } from 'node:test';
@@ -168,16 +169,10 @@ test('chromium: the end of the browser\'s full screen leaves Focus; a reload and
   await page.evaluate(() => document.exitFullscreen());
   await outOfFocus(page);
 
-  // Presenting from Focus asks full screen for the board; its end gives the page's root back and
-  // Focus stays. The browser leaving full screen entirely then ends both.
+  // Presenting from Focus asks full screen for the board. A person's Esc there leaves the browser's
+  // full screen entirely before the page sees it, and so ends both; the walk asks the browser the same.
   await focusButton(page).click();
   await page.waitForFunction(() => document.fullscreenElement === document.documentElement, null, { timeout: 5_000 });
-  await page.getByRole('button', { name: 'Present' }).click();
-  await page.waitForFunction(() => document.fullscreenElement?.matches('[data-board]'), null, { timeout: 5_000 });
-  await page.keyboard.press('Escape');
-  await page.locator('[data-board][data-presenting]').waitFor({ state: 'detached', timeout: 5_000 });
-  await page.waitForFunction(() => document.fullscreenElement === document.documentElement, null, { timeout: 5_000 });
-  await inFocus(page);
   await page.getByRole('button', { name: 'Present' }).click();
   await page.waitForFunction(() => document.fullscreenElement?.matches('[data-board]'), null, { timeout: 5_000 });
   await page.evaluate(async () => { while (document.fullscreenElement) await document.exitFullscreen(); });
@@ -211,6 +206,23 @@ test('chromium: the end of the browser\'s full screen leaves Focus; a reload and
   await page.waitForFunction((id) => !location.pathname.includes(id), BOARD_ID, { timeout: 10_000 });
   await appBar(page).waitFor({ timeout: 5_000 });
   await page.waitForFunction(() => document.fullscreenElement === null, null, { timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: where the browser refuses full screen, Esc ends presenting started in Focus and Focus stays (UC-CNV-01 check 34)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+  // A browser that refuses every request for full screen, as many phones' do.
+  await page.evaluate(() => { Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('refused')); });
+  await focusButton(page).click();
+  await inFocus(page);
+  await page.getByRole('button', { name: 'Present' }).click();
+  await page.locator('[data-board][data-presenting]').waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  await page.locator('[data-board][data-presenting]').waitFor({ state: 'detached', timeout: 5_000 });
+  await inFocus(page);
+  assert.equal(await page.evaluate(() => document.fullscreenElement), null);
   assert.deepEqual(failures, []);
 });
 

@@ -2902,7 +2902,9 @@ frame is hidden the palette opens as its dialog, as it does below `expanded`. No
 * Presenting started in Focus asks full screen for the board as today; when presenting ends and
   the browser has left full screen entirely, Focus ends with it only where Focus itself held full
   screen. A Focus whose full screen the browser refused stays: it hid the frame alone and loses
-  nothing when full screen goes.
+  nothing when full screen goes. A person's Esc while presenting from a Focus that holds full
+  screen reaches the browser, not the page: it leaves full screen entirely, so presenting and Focus
+  end together. Esc ends presenting alone, and Focus stays, only where full screen was refused.
 * The keyboard focus stays where it was. If it was in something that goes (the board menu), it
   goes to the board's surface (`store.parts.surface`, as D-38 gives it the focus).
 * It says "Focus on. Press {key} or Leave focus to return." (`app.whiteboards.focus_on`, the key
