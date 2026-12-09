@@ -121,6 +121,156 @@ Notes for the release:
   UC-CNV-05 (6 to 10) and UC-CNV-09 (8).
 - A database migrated on this branch before the migrations were renumbered (0451–0456 →
   0468–0473) is rebuilt, not upgraded.
+- The description names `UC-CNV-01 — decision #<issue>` for checks 28 to 34 and
+  `UC-CNV-03 — decision #<issue>` for check 14 (the owner's release of the concept round on
+  2026-12-09), and copies the background's brief (`README.md` §18.6) into its design brief.
+
+## Feedback round 1 — the concept round (F7 to F9), released 2026-12-09
+
+The owner released the proposal for F7, F8 and F9 on 2026-12-09: "Release as proposed". Its
+eighteen choices are D-44 to D-61 (`decisions.md`). The concept's part is `README.md` §18 with the
+background's design brief in §18.6; the build-ready text is `specification.md` §13 and
+`specification-client.md` §17; the scenes are `pens`, `penbar`, `background` and `focus`
+([`mockups/index.html`](./mockups/index.html), chapter *Round 1*). The use cases carry the new
+checks: UC-CNV-01 checks 28 to 34 and UC-CNV-03 check 14, both use cases `partial` until K3 is
+done.
+
+### The cut
+
+Three builders, one after another, in this order. Each step ends with `make check`, its tests and
+walks, an independent review and a comparison of the screen with its scenes at 1440, 820 and 390,
+light and dark.
+
+1. **K1a Pen and marker: options before drawing.** The token group `opacity` (`make tokens`); the
+   pen's memory in `device.svelte.ts`; `strokesOf` with the pen's options and the amber literal
+   gone; `Dock`'s `tone` and the pens' `hasFan` and `detail`; `SwatchGroup`'s `look`;
+   `LineChoice.svelte` out of the bar; `PenOptions.svelte` as a `Popover` at the dock, a `Sheet` at
+   390; the phone's dock with the chosen tool; the line in progress drawn by the stroke's
+   renderer; the locale keys of `specification-client.md` §17.4 for K1. Checks: UC-CNV-01 checks 28
+   and 29. Tests: `tools.test.ts` (the options stored), `device.test.ts`, `dock.test.ts`, the
+   design system's stories and tests for `Dock` and `SwatchGroup`; walk `whiteboardpens`, its
+   parts for checks 28 and 29 and the sheet at 390. Scenes: `pens` panels 1 to 7, `penbar`.
+2. **K1b Pen and marker: capture and the eraser.** Coalesced points and the smoothing of
+   `PKG/capture.ts`; Shift's straight line; the eraser's ring, its reach by the stroke's width,
+   the held strokes taken off at the press's end in one undo step, and its announcement; a pen's
+   eraser end; palm rejection. Checks: UC-CNV-01 checks 30 and 31. Tests: `capture.test.ts`,
+   `tools.test.ts` (the reach), `router.test.ts`; walk `whiteboardpens`, its parts for checks 30
+   and 31. Scenes: `pens` panels 8 and 9.
+3. **K2 The background.** Contract first (`api/openapi.yaml`, `make generate`), migration 0474,
+   the queries, the domain member and its check, `UpdateWhiteboard` without a version for the
+   background alone, the copy; then the live map `board` and its rules, the background's own save,
+   the canvas's three patterns with their density, contrast and forced colours, none while
+   presenting; the board menu's *Background* and *Snap to the grid*; snap on the device with its
+   key in `keymap.ts` and `BOARD_SHORTCUTS`; *Show the grid* and its two keys removed. A
+   structural step: its brief is `README.md` §18.6, copied into the pull request's description.
+   Checks: UC-CNV-01 checks 32 and 33, UC-CNV-03 check 14. Tests: the server tests of
+   `specification.md` §13.7 (the cross-tenant test among them), `board.test.ts`,
+   `background.test.ts`, `store/background.test.ts`, `svg-background.test.ts`, `keymap.test.ts`;
+   walks `whiteboardbackground`, `whiteboardexport` (extended) and `whiteboardkeys` (extended);
+   `make gate-upgrade` at the checkpoint, since the migration and the contract change. Scene:
+   `background`.
+4. **K3 Focus.** `fullscreen.svelte.ts` with presenting moved onto it; `page.hideFrame` and the
+   frame drawn without its bars; `store/focus.svelte.ts`; the button at the end of the top-right
+   island; the menu item; the key; `minimize-2` declared (`make icons`); `FocusIsland.svelte` at
+   390; the announcements. Check: UC-CNV-01 check 34. Tests: `fullscreen.test.ts`,
+   `keymap.test.ts`; walks `whiteboardfocus` and `whiteboardkeys` (extended); the presenting walks
+   of `whiteboardsession` unchanged and green. Scene: `focus`.
+
+After K3 the use cases' states and `checked_by` move as their tests prove them, and the round's
+checks are named in the pull request's *Use cases* section.
+
+### The cut checklist
+
+| # | Item | State |
+|---|---|---|
+| 1 | What it delivers | UC-CNV-01 checks 28 to 34 and UC-CNV-03 check 14, in `docs/usecases/` with *Today* lines naming these steps |
+| 2 | Principles | P-05: a reader is offered neither *Background* nor snap, and the server refuses a reader's change. P-08: the background is a field of the contract, so the API and the MCP door set it. UX-16: Focus on every device |
+| 3 | The matrix | No new door and no new role; a reader and a writer are the roles the checks name |
+| 4 | The premise | KP-1 to KP-24 below; the false ones are corrected in the specification |
+| 5 | Decisions | D-44 to D-61 are the owner's; KC-1 to KC-34 below are decided here |
+| 6 | The rules | `design-system.md` (the token group `opacity`, `Dock`'s `tone`, `SwatchGroup`'s `look`), `offline-sync.md` §13 (the live document's map `board`), `domain-model.md` §3.9 (the board's member) change in the steps that build them |
+| 7 | Findings | none taken in |
+| 9 | The standing rules | Rule 11: the contract first in K2. Rule 12: 0474 is expand only. Rule 15: every see-through is a token. Rule 8: the refusal is a code |
+| 10 | A look before the build | the four scenes of chapter *Round 1*, rendered and looked at in light and dark |
+
+### Premises checked
+
+Read at `38aba5cb6`. *Holds* or **false**, and what the specification does with it.
+
+| # | The proposal says | Verdict and what is true | Where it lands |
+|---|---|---|---|
+| KP-1 | The line in progress is ink at the pen's base width, without colour, width or see-through (`Overlays.svelte:93`) | **false in part**: the file is `WB/stage/render/Overlays.svelte`; a marker's draft is already see-through (`BoardSvg.svelte:183`); colour and smoothing are missing as said | `specification-client.md` §17.1 |
+| KP-2 | One point is read per frame | **false**: one point per pointer event, no frame throttling (`Stage.svelte:324`, `router.ts:138`); `getCoalescedEvents` is used nowhere | §17.1, capture |
+| KP-3 | The eraser's reach adds half the pen's base width (`draw.ts:110`) | holds; besides, it removes at each move, its removals merge into one undo step only within 500 ms (`PKG/scene.ts:250`), and it says nothing | §17.1, the eraser |
+| KP-4 | A pen draws whatever tool is chosen | **false**: a pen draws under select and the hand (`router.ts:69`); under another tool it uses that tool. No palm rejection, no eraser end | §17.1, pen devices |
+| KP-5 | Marker amber at 40 % | holds; `'amber'` is a literal (`Stage.svelte:257`), 0.4 is written twice (`BoardSvg.svelte:183`, `PKG/svg.ts:409`) | §17.1, tokens |
+| KP-6 | Nothing is remembered per pen | holds (`BoardStore.svelte.ts:214-215`) | §17.1 |
+| KP-7 | The dock needs a change for a colour dot | holds: `DockTool` has `hasFan` and `isHeld`, no colour (`DS/Dock.svelte:6-20`) | §17.1, the dock |
+| KP-8 | `SwatchGroup` fills a swatch with the pale tone | holds (`DS/SwatchGroup.svelte:107-118`) | §17.1, `look` |
+| KP-9 | The board menu gets *Background ›* and a switch | **false**: `MenuItem` has `kind` radio or checkbox and `checked`, no submenu and no switch (`DS/overlay.ts:67-98`) | §17.2: a group with a heading and a checkbox; scene `background` drawn so |
+| KP-10 | `maximize` is the icon set's own; a `minimize` glyph is added | holds: `maximize-2` is declared; `minimize-2` is not, and `lucide-static` 1.77.0 holds it; it enters through `build/icons.js` and `make icons` | §17.3, the glyph |
+| KP-11 | The token file has no opacity group | holds; the dots' 0.6 is a literal too (`BoardSvg.svelte:162`) | §17.1, tokens |
+| KP-12 | The pens are remembered as the sidebar's width is | holds in effect: the sidebar keeps its width in raw `localStorage` (`AppFrame.svelte:597-667`); the device's helper is `device.svelte.ts` | §17.1, the memory |
+| KP-13 | *Show the grid* draws the dots fully and snaps; forgotten at reload; no key | holds; it is offered to a reader too (`TitleIsland.svelte:98`) | §17.2 |
+| KP-14 | The pattern is never exported | holds (`PKG/svg.ts`); presenting draws it today | §17.2 |
+| KP-15 | The title is a board member updated through the API | holds: `whiteboard.title`, `updateWhiteboard`, `UpdateWhiteboard` (`Boards.go:396-513`) | `specification.md` §13.1 |
+| KP-16 | The background is carried live to others, and set offline it travels with the board's other changes | **false for the title's way**: a title reaches an open board only when read again (`live.ts:122-133`), and a board's request is not queued offline (`replica.ts`, `mutationFor`) | the live document's map `board` (`README.md` §18.6, KC-1) |
+| KP-17 | Where the board's overlays mount was not checked | checked: popovers, menus, tooltips, sheets and dialogs enter the top layer (`DS/anchor.ts:316-337`, `showModal`); toasts and the live region are in `AppFrame` (1140, 1144), outside the board's element; presenting asks full screen for the board's element (`presenting.svelte.ts:58`) | Focus asks it for the page's root (§17.3) |
+| KP-18 | The app frame learns to hide its bars | holds: nothing hides the app bar or the sidebar today; `page.takeScreen` hides a phone's bars only (`page.svelte.ts:164-181`) | §17.3, `hideFrame` |
+| KP-19 | Ctrl with . and with ' are free | holds: bound nowhere in `keymap.ts`, `shortcuts.ts` or `frame/keys.ts` | §17.2, §17.3 |
+| KP-20 | An older server refuses a save that names a member it does not know | holds: `usecase.field_unknown` (`presentation/rest/Door.go:115-150`); the native file's reader skips an unknown member (`infrastructure/boardfile/Json.go:465-491`) | §17.2, saving |
+| KP-21 | The background is one new member of the board, the native file unchanged | holds; what carries a board's members is read in `specification.md` §13.1 | `specification.md` §13.6 |
+| KP-22 | (not said) a change of a board's member | every change makes or folds a version (`Boards.go:455`), a rename too | §13.6: the background alone makes none |
+| KP-23 | (not said) where the migration and the words go | the last migration is 0473; the locales are `en.json` and `de.json` | 0474; §17.4 |
+| KP-24 | UC-CNV-05 check 7 (presenting) stays | **false number**: presenting is check 8 since the merge of `main` renumbered 6 to 10 | `README.md` §18.4 |
+
+### Choices made here
+
+Each is the option that changes no rule, gate or use case beyond what the release decides.
+
+| # | Choice | Why, and the option not taken |
+|---|---|---|
+| KC-1 | The background lives in a column of `whiteboard` and, while people draw, in the live document's map `board`, saved by its own request | it then travels live and offline as the proposal says (KP-16); a request of its own, as the title has, would do neither |
+| KC-2 | The map keeps the saved value and the version the server answered; a newer read wins over a saved value | a flag would lose a change made while a save was on its way, and a stale read could roll the board back (the brief's review) |
+| KC-3 | Every writer's client sends an unsaved background, on a timer of its own, counted apart from the objects' saver | an older tab may be the saver, and a refusal during a rolling update must not silence the objects' saves |
+| KC-4 | `DOTS`, `LINES`, `NONE`, default `DOTS`; migration 0474 expand only; the refusal `whiteboards.background_invalid` | the board's other enumerations are upper case; a constant default needs no rewrite |
+| KC-5 | A change of the background alone makes no version | a version holds the title and the objects, so it would add a copy of the last one |
+| KC-6 | A copy and the archive carry the background; the native file, its package, the SVG, a version and a template do not | a copy is the same board; a file is its objects (UC-CNV-03 check 1); a template's table would need a column nobody asked for |
+| KC-7 | A change of background is no undo step | it is a setting of the board, as the title |
+| KC-8 | *Background* is a group of three radio items with a heading, *Snap to the grid* a checkbox item | the design system has no submenu and no switch in a menu (KP-9) |
+| KC-9 | A reader sees neither item | a reader changes no board and places nothing |
+| KC-10 | Dots keep today's look through the token `opacity.pattern`; lines in `border.subtle` | the default board looks as it does today; lines stay behind the content |
+| KC-11 | Under 10 screen pixels a step, every fifth is drawn | the proposal's rule, with one threshold |
+| KC-12 | Stronger under more contrast, none under forced colours | a decorative texture needs no contrast; forced colours draw only what carries meaning |
+| KC-13 | No pattern while presenting; the embed draws the board's; the preview and thumbnails unchanged | presenting shows the board bare; the embed is the board |
+| KC-14 | One token group `opacity`: `marker` 0.4, `pattern` 0.6, `erasing` 0.3 | rule 15 for every see-through the round draws |
+| KC-15 | The pens' memory under `hubtask.board.pens` in `device.svelte.ts`, read back member by member | the device's own helper; a broken value loses one member, not all |
+| KC-16 | Snap under `hubtask.board.snap`; `isGridOn` becomes `isSnapOn` | the name says what it does now |
+| KC-17 | `Dock` gains `tone`; the pens carry `hasFan` and `detail` | the dock is the design system's (W-15); the corner mark already means "has options" |
+| KC-18 | `SwatchGroup` gains `look` | a line's swatch shows the colour a line is drawn in |
+| KC-19 | The panel is a `Popover` at the dock and a `Sheet` at 390, with `LineChoice.svelte` shared with the bar | the same parts as the bar's popovers, one part for both |
+| KC-20 | Opened by a key or Enter, the focus moves into the panel; opened by a click, it stays | keyboard people reach the options at once; a mouse keeps drawing |
+| KC-21 | At 390 the chosen draw tool stands after select in the dock | its colour shows and a second press reaches the sheet |
+| KC-22 | The line in progress is drawn by the stroke's renderer through `strokePath` | the same function as the stored line; the stored one is thinned besides, within 1.5 units |
+| KC-23 | Coalesced points, a mean of three, the last raw point at the end | a few lines in house; no library (no new dependency) |
+| KC-24 | Shift draws from the stroke's first point; letting Shift go goes on freehand | one rule, with no mode to leave |
+| KC-25 | The eraser holds what it touches and removes it at the press's end in one step; a cancel lets it go; the count is said once | one undo step and a press that can be taken back |
+| KC-26 | A pen's eraser end erases under any tool, for a writer | the platforms' expectation; a reader erases nothing |
+| KC-27 | Fingers are ignored while a pen is down, and only then | no defence beyond what a pen device shows |
+| KC-28 | Focus asks full screen for the page's root; presenting keeps the board's element; one helper for both | toasts and the live region stay visible (KP-17); presenting stays as built |
+| KC-29 | `page.hideFrame`; the frame goes without any animation | layout is never animated (`design-system.md`, motion); the proposal's "without a slide under reduced motion" becomes "never a slide" |
+| KC-30 | Presenting from Focus: when it ends and full screen is gone, Focus ends too | a person is never half in Focus |
+| KC-31 | Focus for a reader, offline and while a version is looked at | it is a view of one person |
+| KC-32 | In Focus the title island's back arrow leaves Focus first | the proposal's rule; the tooltip says it |
+| KC-33 | The keys are matched by the character; Shift is ignored for ' | some keyboards need Shift for the apostrophe |
+| KC-34 | UC-CNV-01 and UC-CNV-03 move to `partial` with *Today* lines | the new checks are not met; UC-CNV-03 check 14 holds today unproven, and a `built` use case with one more uncited check exceeds the bound of `tools/checkdocs`, which this run does not change |
+
+### For the owner
+
+* `Dock`'s `tone` and `SwatchGroup`'s `look` are design-system component changes
+  (`packages/design-system/AGENTS.md`), named as D-10 names the concept's others.
+* No other item of `AGENTS.md`, "What you do not decide yourself": no new dependency (`minimize-2`
+  comes from `lucide-static`, already read), no field renamed or removed, no deletion of data.
 
 ## 1. The cut checklist
 
