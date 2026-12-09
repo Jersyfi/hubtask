@@ -15,13 +15,13 @@ export const GRID = 20;
  * shape of the shape chosen, a frame named; on the grid's step when the grid is on.
  */
 export function placed(
-  kind: ElementKind, at: Point, how: { shape: Shape; isGridOn: boolean; frameName: string }, extra: Partial<Element> = {}, id = elementId(),
+  kind: ElementKind, at: Point, how: { shape: Shape; isSnapOn: boolean; frameName: string }, extra: Partial<Element> = {}, id = elementId(),
 ): Element {
   const size = DEFAULT_SIZE[kind];
   const left = Math.round(at.x - size.width / 2);
   const top = Math.round(at.y - size.height / 2);
   return {
-    id, kind, x: how.isGridOn ? snap(left, GRID) : left, y: how.isGridOn ? snap(top, GRID) : top, ...size,
+    id, kind, x: how.isSnapOn ? snap(left, GRID) : left, y: how.isSnapOn ? snap(top, GRID) : top, ...size,
     ...(kind === 'STICKY' ? { color_token: 'amber', text: '' } : {}),
     ...(kind === 'SHAPE' ? { shape: how.shape, text: '' } : {}),
     ...(kind === 'TEXT' ? { text: '' } : {}),

@@ -21,6 +21,12 @@ test('a save of the scene names version 2, so the server never takes it for a cl
   assert.deepEqual(sceneChange(elements), { elements, scene_version: 2 });
 });
 
+test('UC-CNV-01 check 32: the save carries the background where the live document holds one, and none otherwise', () => {
+  const elements = [{ id: 'a', kind: 'STICKY' as const, x: 0, y: 0, width: 160, height: 160 }];
+  assert.deepEqual(sceneChange(elements, 'LINES'), { elements, scene_version: 2, background: 'LINES' });
+  assert.ok(!('background' in sceneChange(elements, undefined)), 'a save without a background names one');
+});
+
 test('an exported picture is drawn in the design system values, a label by its name (rule 15)', () => {
   const colours = pictureColours();
   assert.ok(colours.label('amber'));

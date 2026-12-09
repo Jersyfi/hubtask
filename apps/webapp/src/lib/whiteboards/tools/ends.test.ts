@@ -20,7 +20,7 @@ const byId = new Map(all.map((e) => [e.id, e]));
 
 function world(extra: Partial<World> = {}): World {
   return {
-    tool: 'select', isWritable: true, spaceHeld: false, isGridOn: false, view: { x: 0, y: 0, zoom: 1, width: 1000, height: 800 }, selected: [], shown: all,
+    tool: 'select', isWritable: true, spaceHeld: false, isSnapOn: false, view: { x: 0, y: 0, zoom: 1, width: 1000, height: 800 }, selected: [], shown: all,
     hitAt: () => undefined, get: (id) => byId.get(id), all: () => all, carried: (ids) => ids, ...extra,
   };
 }

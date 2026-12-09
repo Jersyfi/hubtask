@@ -10,8 +10,9 @@
  * Shift+F10 opens the object's menu; `]` and `[` order the choice, with Shift to the front and the
  * back; Ctrl or ⌘ with G groups, with Shift+G ungroups; Delete takes it off; Enter edits or opens;
  * while a vote runs + and − give and take back a vote on the chosen object; N puts a note, and a
- * tool's letter chooses it, V the select tool at every time (§10.2). A reader's keys only look:
- * choose all, open, the view, and the select and hand tools.
+ * tool's letter chooses it, V the select tool at every time (§10.2); Ctrl or ⌘ with ' switches snap
+ * to the grid (UC-CNV-01/33). A reader's keys only look: choose all, open, the view, and the select
+ * and hand tools.
  */
 
 import type { ElementKind, Order } from '@hubtask/whiteboard';
@@ -83,6 +84,7 @@ export type KeyAct =
   | { id: 'vote.take' }
   | { id: 'note.put' }
   | { id: 'tool.pick'; tool: DockTool }
+  | { id: 'snap' }
   /** A key the board takes from the browser and that does nothing here. */
   | { id: 'none' }
   /** A changing key while the live document has not arrived: the board only says that it waits (D-30). */
@@ -145,6 +147,8 @@ function actOf(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: boolean } 
   }
   if (command('z')) return does({ id: 'history.undo' });
   if (command('z', true) || command('y')) return does({ id: 'history.redo' });
+  // By the character, Shift ignored: some layouts need Shift for the apostrophe.
+  if (mod && !key.alt && key.key === '\'') return does({ id: 'snap' });
   if (command('d') && s.selected.length > 0) return does({ id: 'duplicate' });
   if (command('l', true) && s.selected.length > 0) return does({ id: 'lock' });
   if (command('g') && s.selected.length > 1) return does({ id: 'group' });

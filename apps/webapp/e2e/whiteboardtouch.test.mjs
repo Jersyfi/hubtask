@@ -28,7 +28,7 @@ const ELEMENTS = [
   { id: 'n2', kind: 'STICKY', x: 220, y: 0, width: 160, height: 140, text: 'Dark mode', color_token: 'green' },
 ];
 const board = {
-  id: BOARD_ID, hub_id: HUB.id, title: 'Touch', element_count: ELEMENTS.length, elements: ELEMENTS, writable: true, trashed_at: null,
+  id: BOARD_ID, hub_id: HUB.id, title: 'Touch', background: 'DOTS', element_count: ELEMENTS.length, elements: ELEMENTS, writable: true, trashed_at: null,
   scene_bytes: JSON.stringify(ELEMENTS).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-11-29T09:00:00Z',
   updated_by: OTHER.id, updated_at: '2026-11-29T09:00:00Z', version: 1, scene_version: 2,
 };

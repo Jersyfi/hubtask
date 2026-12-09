@@ -167,7 +167,7 @@
   // Before the live document arrives a writer's press only chooses and moves the view, as a reader's (§3).
   // While connecting the live document is empty and the board draws the saved scene: a press finds its objects there (D-30).
   const world = (): World => ({
-    tool: store.tool, isWritable: store.writable && !store.isConnecting, spaceHeld: store.spaceHeld, isGridOn: store.isGridOn, view: store.view, selected: store.selected, shown,
+    tool: store.tool, isWritable: store.writable && !store.isConnecting, spaceHeld: store.spaceHeld, isSnapOn: store.isSnapOn, view: store.view, selected: store.selected, shown,
     hitAt: (at) => store.hitAt(at), get: (id) => store.model.get(id) ?? (store.isConnecting ? store.byId.get(id) : undefined), all: () => store.elements, carried: (ids) => store.carried(ids),
   });
 
@@ -541,6 +541,10 @@
       case 'vote.take': if (chosen) sessionState.unvote(chosen.id); break;
       case 'note.put': { const id = store.put('STICKY', store.landing(), {}, true); if (id) store.edit(id); break; }
       case 'tool.pick': store.pickTool(act.tool, false); break;
+      case 'snap':
+        device.setBoardSnap(!device.boardSnap);
+        announcer.say(t(device.boardSnap ? 'app.whiteboards.snap_on' : 'app.whiteboards.snap_off'));
+        break;
     }
   }
 
@@ -802,7 +806,7 @@
   <BoardSvg
     view={store.view}
     isLifted={store.view.zoom >= LIFTED_FROM}
-    isGridOn={store.isGridOn}
+    background={presenting.isOn ? 'NONE' : store.background}
     moving={gesture?.kind === 'move' && !gesture.isStill ? { ids: new Set(gesture.ids ?? store.selected), by: gesture.sent ?? { x: 0, y: 0 } } : undefined}
     {shown}
     {ctx}

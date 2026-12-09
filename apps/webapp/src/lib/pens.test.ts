@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { PEN_DEFAULTS, pensOf } from './pens.ts';
+import { PEN_DEFAULTS, pensOf, snapOf } from './pens.ts';
 
 test('the pens are read back as this device kept them (UC-CNV-01/28)', () => {
   const kept = { PEN: { color: 'blue', width: 'THICK', style: 'DASHED' }, HIGHLIGHTER: { color: 'green', width: 'THIN' } };
@@ -24,4 +24,11 @@ test('a member the device cannot read falls back alone, and the marker keeps no 
   const kept = { PEN: { color: 'purple', width: 'THICK', style: 7 }, HIGHLIGHTER: { color: 'teal', width: 'HUGE', style: 'DOTTED' } };
   assert.deepEqual(pensOf(JSON.stringify(kept)), { PEN: { color: 'ink', width: 'THICK', style: 'SOLID' }, HIGHLIGHTER: { color: 'teal', width: 'MEDIUM' } });
   assert.deepEqual(pensOf(JSON.stringify({ PEN: 'blue' })), PEN_DEFAULTS);
+});
+
+test('UC-CNV-01 check 33: snap to the grid is read back as this device kept it, and off by default', () => {
+  assert.equal(snapOf('true'), true);
+  assert.equal(snapOf('false'), false);
+  assert.equal(snapOf(null), false);
+  assert.equal(snapOf('yes'), false);
 });

@@ -7,7 +7,8 @@
 // and shortcuts lists them, a pane takes the focus and gives it back on Escape, the map takes the
 // arrows, a chosen text shows its box, and a reader keeps select and hand. Every family adds its
 // own keys here: the zoom, fit and view keys, Alt+arrows resizing and Shift+F10's menu among
-// them, the order keys and the group keys. Keyboard only; Chromium.
+// them, the order keys and the group keys; snap to the grid's key is listed (UC-CNV-01 check 33).
+// Keyboard only; Chromium.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +30,7 @@ const ELEMENTS = [
   { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 180, height: 150, text: 'Pairing worked', color_token: 'green' },
   { id: 't1', kind: 'TEXT', x: 240, y: 0, width: 220, height: 40, text: 'Sign-in with passkey' },
 ];
-const board = { id: BOARD_ID, hub_id: HUB.id, title: 'Keys', element_count: ELEMENTS.length, elements: ELEMENTS, writable: true, trashed_at: null,
+const board = { id: BOARD_ID, hub_id: HUB.id, title: 'Keys', background: 'DOTS', element_count: ELEMENTS.length, elements: ELEMENTS, writable: true, trashed_at: null,
   scene_version: 2, scene_bytes: JSON.stringify(ELEMENTS).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: OTHER.id, updated_at: '2026-10-30T09:00:00Z', version: 1 };
 
 // A task on the board as a card, which Enter opens.
@@ -506,7 +507,7 @@ for (const writable of [true, false]) {
   });
 }
 
-test('chromium: Help and shortcuts lists the board\'s keys by where they act, from ? and from the corner (W-12)', async (t) => {
+test('chromium: Help and shortcuts lists the board\'s keys by where they act, from ? and from the corner, snap to the grid among them (W-12, UC-CNV-01 check 33)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, context, failures } = await open(browser);
   t.after(() => context.close());
@@ -529,6 +530,7 @@ test('chromium: Help and shortcuts lists the board\'s keys by where they act, fr
     ['Paste', '⌘ V Ctrl V'], ['Duplicate', '⌘ D Ctrl D'], ['Undo', '⌘ Z Ctrl Z'], ['Redo', '⌘ Shift Z Ctrl Shift Z ⌘ Y Ctrl Y'],
     ['Zoom in', '⌘ + Ctrl +'], ['Zoom out', '⌘ − Ctrl −'], ['Zoom to 100 %', '⌘ 0 Ctrl 0'], ['Fit the board', 'Shift 1'], ['Fit the chosen objects', 'Shift 2'],
     ['Find on the whiteboard', '⌘ F Ctrl F'],
+    ['Snap to the grid', '⌘ \' Ctrl \''],
     ['With nothing chosen, move the board by 50 or 250 pixels', '←↑↓→ Shift ←↑↓→'],
     ['Edit the words, open a card or a file, a table\'s first cell', 'Enter'], ['Delete', 'Delete Backspace'], ['Move by 10', '←↑↓→'], ['Move by 50', 'Shift ←↑↓→'],
     ['Resize by 10', 'Alt ←↑↓→'], ['Resize by 50', 'Alt Shift ←↑↓→'], ['Lock or unlock', '⌘ Shift L Ctrl Shift L'], ['The object\'s menu', 'Shift F10 Menu'],

@@ -1,13 +1,13 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
-  // The board's layers inside its SVG (specification-client.md §2.4): the dotted ground, each
+  // The board's layers inside its SVG (specification-client.md §2.4): the background, each
   // object shown by the renderer of its kind with its votes, then what lies over the objects.
   // An object of a kind this client does not know is drawn as its place.
   import type { Component, ComponentProps } from 'svelte';
   import { tokenLength, type HandleId } from '@hubtask/design-system/components';
   import type { WhiteboardComment } from '@hubtask/sync-engine';
-  import { box, outlinePath, turnTransform, type Box, type Element, type ElementKind, type Gap, type Guide, type Point, type Viewport } from '@hubtask/whiteboard';
+  import { box, outlinePath, patternStep, turnTransform, type Background, type Box, type Element, type ElementKind, type Gap, type Guide, type Point, type Viewport } from '@hubtask/whiteboard';
 
   import type { Peer } from '../peers.ts';
   import { GRID } from '../store/placing.ts';
@@ -37,7 +37,8 @@
     view: Viewport;
     /** Notes are drawn lifted, with their shadow: everywhere but far out. */
     isLifted: boolean;
-    isGridOn: boolean;
+    /** The board's background (UC-CNV-01/32); NONE where nothing is drawn behind the objects. */
+    background: Background;
     shown: readonly Element[];
     ctx: RenderContext;
     votes: ReadonlyMap<string, number>;
@@ -86,23 +87,44 @@
   }
 
   const {
-    view, isLifted, isGridOn, moving, shown, ctx, votes, votesOwn = false, ringed, found, voteX, guides, gaps, framing, drafting, baseline, eraserAt, marquee, connecting, handled, isWritable, onhandle, pins, pending, openThread, onpin, peers, trailed = [], edges, spotlight, ownTrail,
+    view, isLifted, background, moving, shown, ctx, votes, votesOwn = false, ringed, found, voteX, guides, gaps, framing, drafting, baseline, eraserAt, marquee, connecting, handled, isWritable, onhandle, pins, pending, openThread, onpin, peers, trailed = [], edges, spotlight, ownTrail,
   }: Props = $props();
 
   const RENDERERS: Record<ElementKind, Component<{ element: Element; ctx: RenderContext }>> = {
     FRAME: Frame, CONNECTOR: Connector, STROKE: Stroke, LINK: Link, IMAGE: Picture, FILE: File, CARD: Card, STICKY: Sticky, SHAPE: Shape, TEXT: Text, TABLE: Table,
   };
+
+  /** The pattern's step: the grid's far out every fifth, so a board never turns grey (D-52). */
+  const step = $derived(patternStep(view.zoom, GRID));
+  /** One screen pixel in board units: a dot's radius at every zoom. */
+  const pixel = $derived(1 / view.zoom);
+  /** The grid's lines through the view, on the steps snapping uses. */
+  const lines = $derived.by(() => {
+    if (background !== 'LINES') return '';
+    const right = view.x + view.width / view.zoom;
+    const bottom = view.y + view.height / view.zoom;
+    let d = '';
+    for (let x = Math.ceil(view.x / step) * step; x <= right; x += step) d += `M${x} ${view.y}V${bottom}`;
+    for (let y = Math.ceil(view.y / step) * step; y <= bottom; y += step) d += `M${view.x} ${y}H${right}`;
+    return d;
+  });
 </script>
 
 <g class="layers" class:lifted={isLifted} class:moving={!!moving}>
   <defs>
     <Heads elements={shown} {ctx} />
-    <pattern id="wb-grid" width={GRID} height={GRID} patternUnits="userSpaceOnUse">
-      <circle cx="1" cy="1" r="1" class="dot" />
-    </pattern>
+    {#if background === 'DOTS'}
+      <pattern id="wb-dots" width={step} height={step} patternUnits="userSpaceOnUse">
+        <circle cx={pixel} cy={pixel} r={pixel} class="dot" />
+      </pattern>
+    {/if}
   </defs>
-  <!-- The dots are the surface's texture; the grid switched on is what objects snap to. -->
-  <rect class="grid" class:on={isGridOn} x={view.x} y={view.y} width={view.width / view.zoom} height={view.height / view.zoom} fill="url(#wb-grid)" />
+  <!-- The board's background, the same for everyone; snapping does not change it (D-54). -->
+  {#if background === 'DOTS'}
+    <rect class="pattern dots" data-board-background="DOTS" x={view.x} y={view.y} width={view.width / view.zoom} height={view.height / view.zoom} fill="url(#wb-dots)" />
+  {:else if background === 'LINES'}
+    <path class="pattern lines" data-board-background="LINES" d={lines} />
+  {/if}
   <!-- The selection box's tint lies under the objects, its line over them (scene arrange). -->
   {#if marquee}
     <rect class="marquee-tint" x={Math.min(marquee.from.x, marquee.to.x)} y={Math.min(marquee.from.y, marquee.to.y)} width={Math.abs(marquee.to.x - marquee.from.x)} height={Math.abs(marquee.to.y - marquee.from.y)} />
@@ -161,8 +183,9 @@
 <style>
   .layers :global {
     .dot { fill: var(--border-default); }
-    .grid { pointer-events: none; opacity: var(--opacity-pattern); }
-    .grid.on { opacity: 1; }
+    .pattern { pointer-events: none; }
+    .dots { opacity: var(--opacity-pattern); }
+    .lines { fill: none; stroke: var(--border-subtle); stroke-width: var(--bw-hairline); vector-effect: non-scaling-stroke; }
     /* A frame is a lighter field the dots still show through (`FRAME_FILL_OPACITY`, the export's too), its edge one hairline. */
     .frame > path { fill: var(--bg-canvas); stroke: var(--border-strong); }
     .frame-name { fill: var(--text-secondary); font-size: var(--fs-100); font-weight: var(--fw-semibold); }
@@ -275,4 +298,12 @@
   /* What a drag moves is lifted higher than a resting note, at any zoom, as the scenes draw it:
      only those few objects take the larger filter. */
   .layers :global(.carried > :is(.object, .frame, .card) > path:first-child) { filter: drop-shadow(var(--shadow-lift-near)) drop-shadow(var(--shadow-lift-carried)); }
+  /* The background is a texture, not meaning: stronger where more contrast is asked, gone under forced colours (D-52). */
+  @media (prefers-contrast: more) {
+    .layers :global(.dots) { opacity: 1; }
+    .layers :global(.lines) { stroke: var(--border-default); }
+  }
+  @media (forced-colors: active) {
+    .layers :global(.pattern) { display: none; }
+  }
 </style>

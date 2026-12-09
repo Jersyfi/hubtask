@@ -150,7 +150,7 @@ export function moved(g: Extract<Gesture, { kind: 'move' }>, at: Point, world: W
   let x = Math.round(g.originX + at.x - g.startX);
   let y = Math.round(g.originY + at.y - g.startY);
   let { guides, gaps } = g;
-  if (world.isGridOn) {
+  if (world.isSnapOn) {
     x = snap(x, GRID);
     y = snap(y, GRID);
     guides = [];
@@ -326,8 +326,8 @@ export function rotated(g: Extract<Gesture, { kind: 'rotate' }>, at: Point, shif
 export function resized(g: Extract<Gesture, { kind: 'resize' }>, at: Point, world: World, free = false): readonly Effect[] {
   if (g.turn !== undefined) return resizedTurned(g, at, free);
   const { area, grip } = g;
-  const step = (v: number) => (world.isGridOn ? snap(v, GRID) : v);
-  const least = world.isGridOn ? Math.max(GRID, LEAST_SIDE) : LEAST_SIDE;
+  const step = (v: number) => (world.isSnapOn ? snap(v, GRID) : v);
+  const least = world.isSnapOn ? Math.max(GRID, LEAST_SIDE) : LEAST_SIDE;
   let { left, top, right, bottom } = area;
   const leastW = Math.max(least, g.least?.width ?? 0);
   const leastH = Math.max(least, g.least?.height ?? 0);

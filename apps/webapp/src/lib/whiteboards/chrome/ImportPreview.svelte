@@ -78,7 +78,7 @@
 </script>
 
 <svg class="preview" viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`} role="img" aria-label={label} data-board-import-preview>
-  <BoardSvg {view} isLifted isGridOn={false} shown={elements} {ctx} votes={NO_VOTES} voteX={() => 0} guides={[]} gaps={[]} moving={undefined} framing={undefined} drafting={undefined}
+  <BoardSvg {view} isLifted background="NONE" shown={elements} {ctx} votes={NO_VOTES} voteX={() => 0} guides={[]} gaps={[]} moving={undefined} framing={undefined} drafting={undefined}
     marquee={undefined} connecting={undefined} handled={undefined} isWritable={false} onhandle={() => {}} pins={[]} openThread={undefined} onpin={() => {}} peers={[]} edges={undefined} />
 </svg>
 

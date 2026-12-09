@@ -103,7 +103,7 @@ export interface World {
   tool: Tool;
   isWritable: boolean;
   spaceHeld: boolean;
-  isGridOn: boolean;
+  isSnapOn: boolean;
   view: Viewport;
   selected: readonly string[];
   /** The objects the viewport shows, in drawing order. */

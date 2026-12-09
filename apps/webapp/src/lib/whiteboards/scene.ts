@@ -40,3 +40,8 @@ export function sceneKey(elements: readonly object[]): string {
 export function isSameScene(drawn: readonly object[], saved: readonly object[]): boolean {
   return sceneKey(drawingOrder(drawn as readonly Element[])) === sceneKey(drawingOrder(saved as readonly Element[]));
 }
+
+/** What the saver compares with what the server holds: the scene's key and the background the board draws. */
+export function saveKey(elements: readonly object[], background: string): string {
+  return `${background}\n${sceneKey(elements)}`;
+}

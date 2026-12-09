@@ -17,10 +17,11 @@ export const liveBoardPath = (boardId: string) => `/realtime/documents/whiteboar
 /**
  * The body of a scene's save: the objects and the version of the scene this client writes, so the
  * server never takes a scene from a client that would drop what it does not know
- * (`whiteboards.scene_version_old`).
+ * (`whiteboards.scene_version_old`); the background where the live document holds one
+ * (UC-CNV-01/32), never otherwise, so a board nobody set keeps what the API set.
  */
-export function sceneChange(elements: NonNullable<WhiteboardChange['elements']>): WhiteboardChange {
-  return { elements, scene_version: SCENE_VERSION };
+export function sceneChange(elements: NonNullable<WhiteboardChange['elements']>, background?: WhiteboardChange['background']): WhiteboardChange {
+  return background === undefined ? { elements, scene_version: SCENE_VERSION } : { elements, scene_version: SCENE_VERSION, background };
 }
 
 /**

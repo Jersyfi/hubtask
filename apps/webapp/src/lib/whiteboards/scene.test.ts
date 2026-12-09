@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { isSameScene, sceneKey } from './scene.ts';
+import { isSameScene, saveKey, sceneKey } from './scene.ts';
 
 const shape = { id: 'a', kind: 'SHAPE', height: 70, locked: false, shape: 'ELLIPSE', text: 'Start', width: 160, x: 0, y: 0, color_token: null };
 const line = { id: 'e', kind: 'CONNECTOR', from: 'a', to: 'b', text: '', x: 0, y: 0, width: 0, height: 0 };
@@ -232,4 +232,10 @@ test('a scene drawn with its frames under the other objects is the scene saved w
   assert.equal(isSameScene([frame, shape], kept), true, 'the order the board draws is taken for a change');
   assert.equal(isSameScene([shape], kept), false);
   assert.equal(isSameScene([{ ...shape, x: 5 }, frame], kept), false);
+});
+
+test('UC-CNV-01 check 32: a change of the background alone changes what the saver compares', () => {
+  const scene = [{ id: 'a', kind: 'STICKY', x: 0, y: 0, width: 160, height: 160 }];
+  assert.equal(saveKey(scene, 'DOTS'), saveKey([...scene], 'DOTS'));
+  assert.notEqual(saveKey(scene, 'DOTS'), saveKey(scene, 'LINES'));
 });

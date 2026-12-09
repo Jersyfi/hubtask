@@ -18,7 +18,7 @@ const byId = new Map([NOTE, NEAR, LINE, FRAME].map((e) => [e.id, e]));
 
 function world(extra: Partial<World> = {}): World {
   return {
-    tool: 'select', isWritable: true, spaceHeld: false, isGridOn: false, view: { x: 0, y: 0, zoom: 1, width: 800, height: 600 }, selected: [], shown: [FRAME, NOTE, NEAR],
+    tool: 'select', isWritable: true, spaceHeld: false, isSnapOn: false, view: { x: 0, y: 0, zoom: 1, width: 800, height: 600 }, selected: [], shown: [FRAME, NOTE, NEAR],
     hitAt: () => undefined, get: (id) => byId.get(id), all: () => [...byId.values()], carried: (ids) => ids, ...extra,
   };
 }
@@ -87,9 +87,9 @@ test('a dragged note lines up with a near one and draws its guide; on the grid i
   const aligned = moved(start, { x: 15, y: 6 }, world({ selected: ['n1'] }));
   assert.deepEqual(aligned.effects, [{ kind: 'command', id: 'move.by', args: { ids: ['n1'], dx: 10, dy: 3 } }], 'the top edge does not line up with the near note');
   assert.ok(aligned.state.kind === 'move' && aligned.state.guides.length > 0, 'no guide is drawn');
-  const gridded = moved(start, { x: 18, y: 16 }, world({ selected: ['n1'], isGridOn: true }));
+  const gridded = moved(start, { x: 18, y: 16 }, world({ selected: ['n1'], isSnapOn: true }));
   assert.deepEqual(gridded.effects, [{ kind: 'command', id: 'move.by', args: { ids: ['n1'], dx: 20, dy: 20 } }]);
-  assert.deepEqual(moved(start, { x: 5, y: 5 }, world({ selected: ['n1'], isGridOn: true })).effects, [], 'a move that lands where it stands writes nothing');
+  assert.deepEqual(moved(start, { x: 5, y: 5 }, world({ selected: ['n1'], isSnapOn: true })).effects, [], 'a move that lands where it stands writes nothing');
 });
 
 test('a resized stroke keeps every point inside its box, as the server asks', () => {
@@ -193,7 +193,7 @@ test('a drag sends the pointer\'s distance since the press, however the pressed 
   const held: Element = { id: 'F', kind: 'FRAME', x: 0, y: 0, width: 800, height: 560 };
   const note: Element = { id: 'n', kind: 'STICKY', x: 100, y: 100, width: 100, height: 100 };
   const byKey = new Map([held, note].map((e) => [e.id, e]));
-  const here = world({ selected: ['F'], shown: [held, note], get: (id) => byKey.get(id), isGridOn: true });
+  const here = world({ selected: ['F'], shown: [held, note], get: (id) => byKey.get(id), isSnapOn: true });
   let g: Extract<ReturnType<typeof moved>['state'], { kind: 'move' }> = { kind: 'move', startX: 10, startY: 10, anchor: 'F', originX: 0, originY: 0, guides: [], ids: ['F', 'n'] };
   const sent: number[] = [];
   for (let i = 1; i <= 5; i += 1) {

@@ -25,6 +25,7 @@ import {
   CONNECTOR_REACH, CONNECTOR_REACH_COARSE, placeOfEnds,
   MAX_COLS, MAX_ROWS, WIDTH_STEP, cellLayout, columnWidth, filled, gridOf, insertCol, insertRow, newTable, nextCell, tableInBox, rangeOf, removeCol, removeRow, stepCell, tableLayout, tableShape, valuesAs,
   isPastReading, valuesCount, valuesFit, widthsOf, withWidth, wordsOfValue, MAX_ELEMENTS, tableText,
+  backgroundIn, drawnBackground, observeBackground, setBackground, type Background,
   type Cell, type Copied, type HistoryStep, type Reshaped, type ValuesAs,
   type Align, type Box, type Chip, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type Side, type TemplateName, type TextAlign, type TextLayout, type TreeDirection, type Viewport,
 } from '@hubtask/whiteboard';
@@ -66,7 +67,8 @@ import { backCode, besideCode, changedCode, isWordKind, offerState, putBackOf, u
 import { kindCode } from '../bars.ts';
 import { AskedReferences, UnresolvedCards, CARD_SIZES, cardKind, cardPath, cardReferences, dependencyRowState, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
 import { isOpenable } from '../openacts.ts';
-import { isSameScene, sceneKey } from '../scene.ts';
+import { device } from '../../device.svelte.ts';
+import { isSameScene, saveKey } from '../scene.ts';
 import type { Start } from '../starts.ts';
 import { scaledPoints, sizedByKey } from '../tools/select.ts';
 import { withEnd } from '../tools/ends.ts';
@@ -237,7 +239,23 @@ export class BoardStore {
   /** The surface or the same board as a list, for the keyboard and screen readers (§3). */
   mode = $state<'surface' | 'list'>('surface');
   pane = $state<Pane | undefined>(undefined);
-  isGridOn = $state(false);
+  /** Placing, moving and sizing snap to the 20-unit step: the person's, on this device (UC-CNV-01/33). */
+  get isSnapOn(): boolean {
+    return device.boardSnap;
+  }
+  /** The background the live document holds, once it holds one (UC-CNV-01/32). */
+  #liveBackground = $state<Background | undefined>(undefined);
+  /** The background the board draws: the live document's, else the read's. */
+  get background(): Background {
+    return drawnBackground(this.#liveBackground, this.board.background);
+  }
+
+  /** Sets the board's background for everyone: a change of the live document, saved with the objects, and no undo step. */
+  chooseBackground(value: Background): void {
+    if (!this.writable) return;
+    if (this.isConnecting) return this.refuseConnecting();
+    setBackground(this.doc, value);
+  }
   /**
    * Whether the board's hub uses Whiteboards' option *Sessions*, votes and the timer: off until the
    * hub's options are read, as nothing an option brings is offered before (`optionGates.ts`).
@@ -496,7 +514,7 @@ export class BoardStore {
    */
   #heldKey: string | undefined;
   get #held(): string {
-    return (this.#heldKey ??= sceneKey(this.#saved));
+    return (this.#heldKey ??= saveKey(this.#saved, drawnBackground(undefined, this.board.background)));
   }
   set #held(key: string) {
     this.#heldKey = key;
@@ -691,6 +709,11 @@ export class BoardStore {
       if (!own && writable) queueMicrotask(() => this.#settleTables(ids));
     });
     const stopHistory = history.observe(() => this.#historyChanged());
+    // A change of background alone is saved as a change of an object is (UC-CNV-01/32).
+    const stopBackground = observeBackground(this.doc, () => {
+      this.#liveBackground = backgroundIn(this.doc);
+      if (this.mayWrite && this.isLive && this.model.seeder === undefined && this.#isSaver()) this.#schedule();
+    });
     const live = new LiveDocument(this.doc, {
       open: () => whiteboards.liveSocket(board.id) as unknown as LiveSocket,
       writable,
@@ -741,6 +764,7 @@ export class BoardStore {
       if (this.isLive && writable && (this.#isSaver() || (this.#connected() && Date.now() - this.#ownAt <= LEAVE_SAVE_MS))) void this.save();
       stop();
       stopHistory();
+      stopBackground();
       live.awareness.off('change', options.onPeers);
       live.awareness.off('change', peersChanged);
       live.destroy();
@@ -870,7 +894,7 @@ export class BoardStore {
     this.#wasSaver = now;
     this.#heldSaverChanged();
     // Only a saver compares: the held scene's key is not taken for a reader.
-    if (now && owesSave({ was, now, reconnected, seeding: this.model.seeder !== undefined }, () => sceneKey(this.model.scene()), this.#held)) this.#schedule();
+    if (now && owesSave({ was, now, reconnected, seeding: this.model.seeder !== undefined }, () => saveKey(this.model.scene(), this.background), this.#held)) this.#schedule();
     this.#seedCheck();
   }
 
@@ -960,13 +984,13 @@ export class BoardStore {
     // A seed whose parts have not all arrived is not the board: saved, it would replace the whole.
     if (this.model.seeder !== undefined) return;
     const scene = this.model.scene();
-    const key = sceneKey(scene);
+    const key = saveKey(scene, this.background);
     if (key === this.#held) { this.#firstUnsaved = undefined; return; }
     this.#firstUnsaved = undefined;
     const asked = this.version;
     let stored: { scene_bytes?: number };
     try {
-      stored = await whiteboards.saveScene(this.board, scene as never);
+      stored = await whiteboards.saveScene(this.board, scene as never, backgroundIn(this.doc));
     } catch (error) {
       this.#failures += 1;
       const held = heldByNewer(error as never, scene);
@@ -1117,7 +1141,7 @@ export class BoardStore {
   put(kind: ElementKind, at: Point, extra: Partial<Element> = {}, aside = false): string | undefined {
     if (this.isConnecting) return undefined;
     const frames = this.elements.filter((e) => e.kind === 'FRAME').length;
-    const element = placed(kind, at, { shape: this.shape, isGridOn: this.isGridOn, frameName: t('app.whiteboards.frame_name', { n: String(frames + 1) }) }, extra);
+    const element = placed(kind, at, { shape: this.shape, isSnapOn: this.isSnapOn, frameName: t('app.whiteboards.frame_name', { n: String(frames + 1) }) }, extra);
     const landed = aside ? this.#aside(box(element), kind === 'FRAME') : undefined;
     element.x += landed?.dx ?? 0;
     element.y += landed?.dy ?? 0;
@@ -2807,7 +2831,7 @@ export class BoardStore {
       ...(of.text_size !== undefined && kind === of.kind ? { text_size: of.text_size } : {}),
     } : {};
     const size = what === 'COPY' ? { width: of.width, height: of.height } : undefined;
-    const next = placed(kind, drop.at, { shape: this.shape, isGridOn: false, frameName: '' }, copyOf);
+    const next = placed(kind, drop.at, { shape: this.shape, isSnapOn: false, frameName: '' }, copyOf);
     if (size) { next.x = Math.round(drop.at.x - size.width / 2); next.y = Math.round(drop.at.y - size.height / 2); }
     if (this.addLine(line, next) === undefined) return;
     this.choose([next.id]);
@@ -3020,7 +3044,7 @@ export class BoardStore {
   putLinks(urls: readonly string[]): void {
     if (urls.length === 0 || this.isConnecting) return;
     const at = this.landing();
-    const made = urls.map((url) => placed('LINK', at, { shape: this.shape, isGridOn: false, frameName: '' }, { url }));
+    const made = urls.map((url) => placed('LINK', at, { shape: this.shape, isSnapOn: false, frameName: '' }, { url }));
     const centres = actGrid(made, at);
     const links = made.map((link, i) => ({ ...link, x: Math.round(centres[i]!.x - link.width / 2), y: Math.round(centres[i]!.y - link.height / 2) }));
     this.putAll(links, t('app.whiteboards.links_pasted', { count: String(links.length) }), true);

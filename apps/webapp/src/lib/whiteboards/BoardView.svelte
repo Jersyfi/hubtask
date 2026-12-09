@@ -11,7 +11,7 @@
   import { Button } from '@hubtask/design-system/components';
   import { LiveDocument, type LiveSocket } from '@hubtask/editor';
   import type { ReferenceTarget, WhiteboardRead } from '@hubtask/sync-engine';
-  import { Board, Doc, SIZED_KINDS, tableText, bounds, drawingOrder, linkHost, plainOf, withinFrame, type Chip, type Element, type Viewport } from '@hubtask/whiteboard';
+  import { Board, Doc, SIZED_KINDS, backgroundIn, drawnBackground, observeBackground, type Background, tableText, bounds, drawingOrder, linkHost, plainOf, withinFrame, type Chip, type Element, type Viewport } from '@hubtask/whiteboard';
 
   import { accounts } from '../data/accounts.svelte.ts';
   import { actor } from '../data/account.svelte.ts';
@@ -55,6 +55,9 @@
   const doc = new Doc();
   const model = new Board(doc);
   let live = $state<Element[] | undefined>(undefined);
+  /** The board's background as its live document holds it, else its read's (UC-CNV-01/32). */
+  let liveBackground = $state<Background | undefined>(undefined);
+  const background = $derived(drawnBackground(liveBackground, board?.background));
   let cards = $state<Map<string, ReferenceTarget>>(new Map());
 
   $effect(() => {
@@ -62,6 +65,7 @@
     if (!id) return;
     return untrack(() => {
       const stop = model.observe(() => (live = model.size > 0 ? model.elements() : undefined));
+      const stopBackground = observeBackground(doc, () => (liveBackground = backgroundIn(doc)));
       const connection = new LiveDocument(doc, {
         open: () => whiteboards.liveSocket(id) as unknown as LiveSocket,
         writable: false,
@@ -69,6 +73,7 @@
       });
       return () => {
         stop();
+        stopBackground();
         connection.destroy();
       };
     });
@@ -231,7 +236,7 @@
     {:else}
       <svg class="picture" {viewBox} role="img" aria-label={t('app.whiteboards.canvas_live', { title: board.title, count: String(elements.length) })} aria-describedby={said.length > 0 ? wordsId : undefined}>
         <!-- The board's own drawing, every kind by its renderer, nothing chosen or overlaid (§8.6, S-14). -->
-        <BoardSvg {view} isLifted isGridOn={false} shown={elements} {ctx} votes={NO_VOTES} voteX={() => 0} guides={[]} gaps={[]} moving={undefined} framing={undefined} drafting={undefined}
+        <BoardSvg {view} isLifted {background} shown={elements} {ctx} votes={NO_VOTES} voteX={() => 0} guides={[]} gaps={[]} moving={undefined} framing={undefined} drafting={undefined}
           marquee={undefined} connecting={undefined} handled={undefined} isWritable={false} onhandle={() => {}} pins={[]} openThread={undefined} onpin={() => {}} peers={[]} edges={undefined} />
       </svg>
       {#if said.length > 0}

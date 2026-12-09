@@ -9,7 +9,7 @@ import type { Element } from '@hubtask/whiteboard';
 import { SHOW_MARGIN } from '../media/place.ts';
 import { GRID, PLACE_GAP, boardRoom, clearOf, landAside, landingPoint, placed, steppedAside } from './placing.ts';
 
-const HOW = { shape: 'ELLIPSE' as const, isGridOn: false, frameName: 'Frame 1' };
+const HOW = { shape: 'ELLIPSE' as const, isSnapOn: false, frameName: 'Frame 1' };
 
 test('a placed object stands centred at the press, at its kind\'s size, on the grid\'s step while the grid is on', () => {
   const note = placed('STICKY', { x: 100, y: 100 }, HOW, {}, 'n');
@@ -18,7 +18,7 @@ test('a placed object stands centred at the press, at its kind\'s size, on the g
   assert.equal(shape.shape, 'ELLIPSE');
   assert.equal(shape.color_token, 'teal');
   assert.equal(placed('FRAME', { x: 0, y: 0 }, HOW, {}, 'f').text, 'Frame 1');
-  const snapped = placed('TEXT', { x: 13, y: 7 }, { ...HOW, isGridOn: true }, {}, 't');
+  const snapped = placed('TEXT', { x: 13, y: 7 }, { ...HOW, isSnapOn: true }, {}, 't');
   assert.ok(snapped.x % GRID === 0 && snapped.y % GRID === 0);
 });
 

@@ -39,7 +39,7 @@ const ELEMENTS = [
     cells: [['Was', 'Wer', 'Bis'], ['UI-Tests in Quarantäne', 'Sven', '4. Dez.'], ['Review eine Stunde früher', 'Jana', '2. Dez.']],
   },
 ];
-const board = { id: BOARD_ID, hub_id: HUB.id, title: 'Retro Sprint 24', element_count: ELEMENTS.length, elements: ELEMENTS, writable: true, trashed_at: null,
+const board = { id: BOARD_ID, hub_id: HUB.id, title: 'Retro Sprint 24', background: 'DOTS', element_count: ELEMENTS.length, elements: ELEMENTS, writable: true, trashed_at: null,
   scene_version: 2, scene_bytes: JSON.stringify(ELEMENTS).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-12-01T09:00:00Z', updated_by: OTHER.id, updated_at: '2026-12-01T09:00:00Z', version: 1 };
 // A comment pinned to the first note, whose words find never reads.
 const COMMENT = {

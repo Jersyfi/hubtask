@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// A board taken out (specification-client.md §9.2-§9.6, §15.2): UC-CNV-03 checks 2, 7, 8, 9 and 12.
+// A board taken out (specification-client.md §9.2-§9.6, §15.2): UC-CNV-03 checks 2, 7, 8, 9, 12 and 14.
 // The export pane's SVG, PNG and PDF carry the board's picture in its own encoding and, opened in
 // a browser that holds no session, show it; a picture or a PDF's first page whose bytes cannot be
 // read is named in the pane and drawn as its place and name; words with characters XML does not
@@ -76,8 +76,8 @@ const NOTE_B = { id: 'nb', kind: 'STICKY', x: 520, y: 20, width: 360, height: 26
 const PICTURE = { id: 'p1', kind: 'IMAGE', x: 0, y: 400, width: 200, height: 200, media_id: RED };
 const ELEMENTS = [FRAME_A, NOTE_A, FRAME_B, NOTE_B, PICTURE];
 
-const boardOf = (elements, writable = true) => ({
-  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', element_count: elements.length, elements, writable, trashed_at: null,
+const boardOf = (elements, writable = true, background = 'DOTS') => ({
+  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', background, element_count: elements.length, elements, writable, trashed_at: null,
   scene_bytes: JSON.stringify(elements).length, file_count: 1, created_by: ACCOUNT.id, created_at: '2026-12-02T09:00:00Z',
   updated_by: OTHER.id, updated_at: '2026-12-02T09:00:00Z', version: 1, scene_version: 2,
 });
@@ -93,7 +93,7 @@ const recordOf = (id, name, size, type = 'image/png') => ({
  * the walk calls `release`; after `refuseSaves` every save is refused as too large. The server's
  * export answers the scene last saved; a file named `GONE` has no record.
  */
-async function open(browser, { elements = ELEMENTS, lost = [], held = [], width = 1440, height = 900, limits = {}, routes, writable = true } = {}) {
+async function open(browser, { elements = ELEMENTS, lost = [], held = [], width = 1440, height = 900, limits = {}, routes, writable = true, background = 'DOTS' } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   const asked = [];
   let refusesSave = false;
@@ -128,9 +128,9 @@ async function open(browser, { elements = ELEMENTS, lost = [], held = [], width 
         }) });
       }
       saved = request.postDataJSON().elements ?? saved;
-      return route.fulfill({ json: boardOf(saved) });
+      return route.fulfill({ json: boardOf(saved, true, background) });
     }
-    if (path === `/whiteboards/${BOARD_ID}`) return route.fulfill({ json: boardOf(elements, writable) });
+    if (path === `/whiteboards/${BOARD_ID}`) return route.fulfill({ json: boardOf(elements, writable, background) });
     if (path === `/whiteboards/${BOARD_ID}/comments`) return route.fulfill({ json: { data: [] } });
     if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, limits: { ...MANIFEST.limits, ...limits }, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(path)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
@@ -468,6 +468,30 @@ test('chromium: a picture whose bytes cannot be read is named in the open pane, 
   assert.deepEqual(scrolled, [], 'nothing in the pane scrolls');
   assert.ok(await exportButton(pane).isVisible());
   assert.deepEqual(failures.filter((f) => !/Failed to fetch|net::/u.test(f)), []);
+});
+
+test('chromium: the SVG and the PNG of a board drawn with lines hold no pattern: the paper between the objects is one colour (UC-CNV-03 check 14)', async (t) => {
+  const browser = await sharedChromium(t);
+  const elements = [{ ...NOTE_A, x: 0, y: 0, width: 200, height: 160 }, { ...NOTE_B, x: 400, y: 300, width: 200, height: 160 }];
+  const { page, failures, canvas } = await open(browser, { elements, background: 'LINES' });
+  t.after(() => page.context().close());
+  await canvas.locator('[data-board-background=LINES]').waitFor({ timeout: 10_000 });
+  const pane = await openPane(page);
+  const svg = await save(page, pane, { what: 'The whole whiteboard', format: 'SVG', scale: '1×', background: 'Light' });
+  const markup = svg.bytes.toString('utf8');
+  assert.doesNotMatch(markup, /<pattern\b|data-board-background/u, 'the SVG draws the board\'s pattern');
+  const png = await save(page, pane, { format: 'PNG' });
+  // The objects span (0…600, 0…460) with a margin of 32; board x 300 to 340 and y 240 to 260 are
+  // paper alone, crossed by the lines at x 300, 320, 340 and y 240, 260 had the pattern been drawn.
+  const [width, height] = [664, 524];
+  const shares = [];
+  for (let x = 300; x <= 340; x += 1) shares.push([(x + 32 + 0.5) / width, (250 + 32 + 0.5) / height]);
+  for (let y = 236; y <= 264; y += 1) shares.push([(310 + 32 + 0.5) / width, (y + 32 + 0.5) / height]);
+  const shown = await pixelOf(browser, 'image/png', png.bytes, shares);
+  assert.deepEqual([shown.width, shown.height], [width, height]);
+  const colours = new Set(shown.at.map((rgba) => rgba.join(',')));
+  assert.equal(colours.size, 1, `the paper between the objects holds ${colours.size} colours: ${[...colours].join(' ')}`);
+  assert.deepEqual(failures, []);
 });
 
 test('chromium: a PDF of every frame has one page per frame, in the frames\' order (UC-CNV-03 check 9)', async (t) => {

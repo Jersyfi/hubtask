@@ -3,13 +3,20 @@
 
 /**
  * What each pen of a board draws with, a preference of this device (UC-CNV-01/28): the pen's
- * colour, width and style, the marker's colour and width. A marker has no style.
+ * colour, width and style, the marker's colour and width. A marker has no style. Snap to the grid
+ * is this device's too (UC-CNV-01/33).
  */
 
 import { labelTokens, type LabelToken } from '@hubtask/design-system';
 import type { StrokeStyle, StrokeWidth } from '@hubtask/whiteboard';
 
 export const PENS_KEY = 'hubtask.board.pens';
+export const SNAP_KEY = 'hubtask.board.snap';
+
+/** Whether placing, moving and sizing snap to the grid on this device: on only where it was kept on. */
+export function snapOf(raw: string | null | undefined): boolean {
+  return raw === 'true';
+}
 
 /** Ink, a line's own colour, or one of the ten labels. */
 export type PenColour = LabelToken | 'ink';

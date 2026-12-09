@@ -71,7 +71,7 @@ function largestBoard(writable = false) {
     });
   }
   return {
-    id: BOARD_ID, hub_id: HUB.id, title: 'Big retro', element_count: elements.length, elements, writable, trashed_at: null,
+    id: BOARD_ID, hub_id: HUB.id, title: 'Big retro', background: 'DOTS', element_count: elements.length, elements, writable, trashed_at: null,
     scene_bytes: JSON.stringify(elements).length, file_count: 0, scene_version: 2,
     created_by: HUB.id, created_at: '2026-10-30T09:00:00Z', updated_by: HUB.id, updated_at: '2026-10-30T09:00:00Z', version: 1,
   };

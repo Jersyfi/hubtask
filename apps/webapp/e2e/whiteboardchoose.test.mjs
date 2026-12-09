@@ -62,7 +62,7 @@ const CARD_TARGET = {
   status_name: 'To do', status_category: 'TODO', start_at: null, due_at: null,
 };
 const boardOf = (elements, writable = true) => ({
-  id: BOARD_ID, hub_id: HUB.id, title: 'Choose', element_count: elements.length, elements, writable, trashed_at: null,
+  id: BOARD_ID, hub_id: HUB.id, title: 'Choose', background: 'DOTS', element_count: elements.length, elements, writable, trashed_at: null,
   scene_bytes: JSON.stringify(elements).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-11-29T09:00:00Z',
   updated_by: OTHER.id, updated_at: '2026-11-29T09:00:00Z', version: 1, scene_version: 2,
 });

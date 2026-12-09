@@ -17,6 +17,8 @@
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { messages, t } from '../../i18n/i18n.svelte.ts';
   import { formatDay } from '../../i18n/datetime.ts';
+  import { BACKGROUNDS, type Background } from '@hubtask/whiteboard';
+  import { device } from '../../device.svelte.ts';
   import type { BoardStore, Pane } from '../store/BoardStore.svelte.ts';
   import { palette } from '../../palette/palette.svelte.ts';
   import { drawnKeysOf } from '../../shortcuts.ts';
@@ -73,6 +75,18 @@
     return viewport.isCompact ? rows : [...rows, { id: 'help', label: t('app.shortcuts.help'), icon: 'circle-help', shortcut: { drawn: drawnKeysOf('help'), aria: 'Shift+?' } }];
   });
 
+  const BACKGROUND_LABELS: Record<Background, string> = { DOTS: 'app.whiteboards.background_dots', LINES: 'app.whiteboards.background_lines', NONE: 'app.whiteboards.background_none' };
+  const backgroundRows = $derived<MenuItem[]>(BACKGROUNDS.map((each, i) => ({
+    id: `background:${each}`, label: t(BACKGROUND_LABELS[each]), kind: 'radio', checked: store.background === each,
+    ...(i === 0 ? { hasSeparatorBefore: true, groupHeading: t('app.whiteboards.background') } : {}),
+    ...(store.looking ? { disabledReason: t('app.whiteboards.looking_menu_reason') } : {}),
+  })));
+  // A phone's sheet draws no keys (scene background).
+  const snapRow = $derived<MenuItem>({
+    id: 'snap', label: t('app.whiteboards.snap'), description: t('app.whiteboards.snap_detail'), kind: 'checkbox', checked: device.boardSnap, hasSeparatorBefore: true,
+    ...(viewport.isCompact ? {} : { shortcut: keys('snap') }),
+  });
+
   const menuItems = $derived<MenuItem[]>([
     // A phone offers no templates on a board (the concept's §6.10), as *Insert* does not there.
     ...(writable && !viewport.isCompact ? [{ id: 'template', label: t('app.whiteboards.template_put_menu'), icon: 'layout-template' as const }] : []),
@@ -95,7 +109,9 @@
         ]
       : []),
     { id: 'who', label: t('app.whiteboards.who_menu'), icon: 'users', hasSeparatorBefore: true },
-    { id: 'grid', label: t(store.isGridOn ? 'app.whiteboards.grid_off' : 'app.whiteboards.grid_on'), icon: 'columns-3', hasSeparatorBefore: true },
+    // The board's background and the person's snap, for whoever may write the board: a reader changes
+    // no board and places nothing (UC-CNV-01 checks 32 and 33, P-05).
+    ...(store.mayWrite ? [...backgroundRows, snapRow] : []),
     ...viewRows,
     // The screen's verbs change the board: while a version is looked at they wait, with their reason.
     ...(boardMenu?.items ?? []).map((item, i) => ({
@@ -109,7 +125,8 @@
     if (id === 'template') store.isTemplating = true;
     else if (id === 'save-template') store.isSavingTemplate = true;
     else if (id === 'who') store.isShowingWho = true;
-    else if (id === 'grid') store.isGridOn = !store.isGridOn;
+    else if (id.startsWith('background:')) store.chooseBackground(id.slice('background:'.length) as Background);
+    else if (id === 'snap') device.setBoardSnap(!device.boardSnap);
     else if (id === 'mode:list' || id === 'mode:surface') store.mode = id === 'mode:list' ? 'list' : 'surface';
     else if (id.startsWith('view.')) command(id).run(store);
     else if (id === 'help') help.open();

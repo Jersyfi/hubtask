@@ -250,3 +250,13 @@ test('Ctrl or ⌘ with F opens find on the board, for a reader as for a writer; 
   assert.equal(act(key('f', { ctrl: true, alt: true })), undefined);
   assert.equal(act(key('f', { ctrl: true }), board({ isEditing: true })), undefined, 'a field\'s own keys');
 });
+
+test('UC-CNV-01 check 33: Ctrl or ⌘ with \' switches snap to the grid, with Shift or without, for a writer only, and while connecting', () => {
+  for (const mods of [{ ctrl: true }, { meta: true }, { ctrl: true, shift: true }, { meta: true, shift: true }]) {
+    assert.deepEqual(keyAct(key('\'', mods), board()), { act: { id: 'snap' }, prevents: true }, JSON.stringify(mods));
+  }
+  assert.deepEqual(act(key('\'', { ctrl: true }), board({ selected: [], isConnecting: true })), { id: 'snap' }, 'snap is the device\'s, not a change of the board');
+  assert.equal(act(key('\'', { ctrl: true }), board({ isWritable: false })), undefined, 'a reader places nothing');
+  assert.notDeepEqual(act(key('\'', { ctrl: true, alt: true })), { id: 'snap' }, 'AltGr is a character, not the key');
+  assert.notDeepEqual(act(key('\'')), { id: 'snap' });
+});

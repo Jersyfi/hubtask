@@ -19,7 +19,7 @@ const ELEMENTS = [FRAME, NOTE, OTHER];
 function world(tool: Tool, extra: Partial<World> = {}): World {
   const byId = new Map(ELEMENTS.map((e) => [e.id, e]));
   return {
-    tool, isWritable: true, spaceHeld: false, isGridOn: false, view: { x: 0, y: 0, zoom: 1, width: 800, height: 600 }, selected: [], shown: ELEMENTS,
+    tool, isWritable: true, spaceHeld: false, isSnapOn: false, view: { x: 0, y: 0, zoom: 1, width: 800, height: 600 }, selected: [], shown: ELEMENTS,
     hitAt: (p) => hit(ELEMENTS, p, byId), get: (id) => byId.get(id), all: () => ELEMENTS, carried: (ids) => ids, ...extra,
   };
 }
@@ -171,7 +171,7 @@ test('a quick handle draws a connector from its side, puts the neighbour when le
   const sizing = handleDown(IDLE, pointer({ x: 100, y: 100 }), 'se', [NOTE]);
   // A corner scales a note and its words by one factor, the larger of the two (§4.4, W-9).
   assert.deepEqual(pointerMove(sizing.state, pointer({ x: 10, y: 133.4 }), world('select')).effects, [{ kind: 'command', id: 'resize.boxes', args: { boxes: [{ id: 'n1', x: 0, y: 0, width: 133, height: 133, text_size: 19 }] } }]);
-  assert.deepEqual(pointerMove(sizing.state, pointer({ x: 131, y: 109 }), world('select', { isGridOn: true })).effects, [{ kind: 'command', id: 'resize.boxes', args: { boxes: [{ id: 'n1', x: 0, y: 0, width: 140, height: 140, text_size: 20 }] } }]);
+  assert.deepEqual(pointerMove(sizing.state, pointer({ x: 131, y: 109 }), world('select', { isSnapOn: true })).effects, [{ kind: 'command', id: 'resize.boxes', args: { boxes: [{ id: 'n1', x: 0, y: 0, width: 140, height: 140, text_size: 20 }] } }]);
   // The top start grip holds the bottom end corner.
   const fromNw = handleDown(IDLE, pointer({ x: 0, y: 0 }), 'nw', [NOTE]);
   assert.deepEqual(pointerMove(fromNw.state, pointer({ x: -50, y: 20 }), world('select')).effects, [{ kind: 'command', id: 'resize.boxes', args: { boxes: [{ id: 'n1', x: -50, y: -50, width: 150, height: 150, text_size: 21 }] } }]);
