@@ -22,3 +22,9 @@ export const reader: Story = {
   about: 'Only what does not write: select and hand, nothing after them.',
   args: { mode: 'reader' },
 };
+
+export const pens: Story = {
+  name: 'The pens\' colours',
+  about: 'A pen and a marker carry their colour as a dot at the button\'s top corner, the marker\'s see-through at opacity.marker, ringed in border.default, and the corner mark that says a second press opens their options. Their tooltip says the colour and the width in words. Under forced colours the dot keeps its colour inside a ring of the text colour.',
+  args: { mode: 'pens' },
+};

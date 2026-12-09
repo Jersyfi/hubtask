@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts" module>
+  import type { LabelToken } from '../dist/tokens.ts';
   import type { IconName } from './icons/index.ts';
 
   export interface DockTool {
@@ -15,8 +16,10 @@
     readonly isPressed?: boolean;
     /** Held by a double click: it stays after one use, and a dot says so. */
     readonly isHeld?: boolean;
-    /** It opens more of its kind above the dock (a fan): a small corner mark says so. */
+    /** It opens more of its kind or its options above the dock: a small corner mark says so. */
     readonly hasFan?: boolean;
+    /** The colour it draws in, as a dot at the button's top corner: see-through as a marker draws. */
+    readonly tone?: { readonly colour: LabelToken | 'ink'; readonly isSeeThrough?: boolean };
   }
 
   export interface DockGroup {
@@ -94,6 +97,7 @@
               {#if tool.key}<kbd class="key" aria-hidden="true">{tool.key}</kbd>{/if}
               {#if tool.isHeld}<span class="held" aria-hidden="true"></span>{/if}
               {#if tool.hasFan}<span class="fan" aria-hidden="true"></span>{/if}
+              {#if tool.tone}<span class="tone" data-tone={tool.tone.colour} data-see-through={tool.tone.isSeeThrough ? '' : undefined} aria-hidden="true"></span>{/if}
             </button>
           </Tooltip>
         {/each}
@@ -170,6 +174,33 @@
     border-inline-start: var(--sp-050) solid transparent;
     border-block-end: var(--sp-050) solid currentColor;
     opacity: 0.6;
+  }
+
+  .tone {
+    position: absolute;
+    inset-block-start: var(--sp-050);
+    inset-inline-end: var(--sp-050);
+    inline-size: var(--sp-100);
+    block-size: var(--sp-100);
+    border-radius: var(--r-full);
+    box-shadow: 0 0 0 var(--bw-hairline) var(--border-default);
+  }
+  .tone[data-see-through] { opacity: var(--opacity-marker); }
+  /* The ink and the ten, written out: a custom property name cannot be built from a value. */
+  .tone[data-tone='ink'] { background: var(--text-primary); }
+  .tone[data-tone='slate'] { background: var(--label-slate-fg); }
+  .tone[data-tone='blue'] { background: var(--label-blue-fg); }
+  .tone[data-tone='teal'] { background: var(--label-teal-fg); }
+  .tone[data-tone='green'] { background: var(--label-green-fg); }
+  .tone[data-tone='lime'] { background: var(--label-lime-fg); }
+  .tone[data-tone='amber'] { background: var(--label-amber-fg); }
+  .tone[data-tone='orange'] { background: var(--label-orange-fg); }
+  .tone[data-tone='red'] { background: var(--label-red-fg); }
+  .tone[data-tone='magenta'] { background: var(--label-magenta-fg); }
+  .tone[data-tone='violet'] { background: var(--label-violet-fg); }
+  /* The colour is what the dot says, so forced colours keep it; its words are the tool's detail. */
+  @media (forced-colors: active) {
+    .tone { forced-color-adjust: none; box-shadow: 0 0 0 var(--bw-hairline) CanvasText; }
   }
 
   /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */

@@ -4,7 +4,7 @@
   import Button from './Button.svelte';
   import Dock, { type DockGroup, type DockPick } from './Dock.svelte';
 
-  const { mode = 'groups' }: { mode?: 'groups' | 'reader' } = $props();
+  const { mode = 'groups' }: { mode?: 'groups' | 'reader' | 'pens' } = $props();
 
   let tool = $state('select');
   let held = $state(false);
@@ -17,11 +17,16 @@
       { id: 'shape', label: 'Shape', icon: 'shapes', key: 'R', hasFan: true },
       { id: 'text', label: 'Text', icon: 'type', key: 'T' },
     ] },
+    { id: 'draw', label: 'Draw', tools: [
+      { id: 'pen', label: 'Pen', icon: 'pencil', key: 'P', detail: 'Blue, medium. Press again for colour and width.', hasFan: true, tone: { colour: 'blue' } },
+      { id: 'marker', label: 'Marker', icon: 'highlighter', key: 'M', detail: 'Amber, medium. Press again for colour and width.', hasFan: true, tone: { colour: 'amber', isSeeThrough: true } },
+      { id: 'eraser', label: 'Eraser', icon: 'eraser', key: 'E' },
+    ] },
     { id: 'talk', label: 'Conversation', tools: [{ id: 'comment', label: 'Comment', icon: 'message-circle', key: 'C' }] },
   ] as const;
 
   const groups = $derived<DockGroup[]>(
-    (mode === 'reader' ? all.slice(0, 1) : all).map((group) => ({
+    (mode === 'reader' ? all.slice(0, 1) : mode === 'pens' ? all.filter((group) => group.id !== 'create') : all.filter((group) => group.id !== 'draw')).map((group) => ({
       ...group,
       tools: group.tools.map((each) => ({ ...each, isPressed: tool === each.id, isHeld: tool === each.id && held })),
     })),

@@ -934,7 +934,9 @@ bar - at `r-lg` on `bg-raised`.
   system's components, so the board styles only what it draws. `Dock` is the tools at the foot on
   `FloatingBar` and `Toolbar`: groups split by seams, one tab stop with the arrows inside, each
   tool its glyph over its key in mono, the pressed look `IconButton`'s tint and edge, a dot for a
-  held tool, a corner mark for a fan; the key is never in the name but in `aria-keyshortcuts` and the tooltip, which names the
+  held tool, a corner mark for a fan or a tool's options, a `tone` for the colour a pen draws in (a
+  dot of `sp-100` at the top inline-end corner, ringed in `border.default`, at `opacity.marker`
+  when see-through, its colour kept under forced colours); the key is never in the name but in `aria-keyshortcuts` and the tooltip, which names the
   tool, says in a few words what it does and shows the key (`Tooltip`'s `keys` and `detail`). Below
   `medium` the tools grow to `layout.target` and lose their keys. `CanvasIsland` is a group of
   controls in a corner of the canvas or at its top centre, named, placed by its corner and raised
