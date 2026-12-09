@@ -37,6 +37,7 @@ const isPrimitive = (t) => t.path[0] === 'primitive';
 const inMode = (mode) => (t) => t.path[0] === 'semantic' && t.path[1] === mode;
 const isMotion = (t) => t.path[0] === 'motion';
 const isLayout = (t) => t.path[0] === 'layout';
+const isOpacity = (t) => t.path[0] === 'primitive' && t.path[1] === 'opacity';
 const isSound = (t) => t.path[0] === 'sound';
 const inDensity = (mode) => (t) => t.path[0] === 'density' && t.path[1] === mode;
 
@@ -138,6 +139,9 @@ export const tsFormat = ({ dictionary }) => {
     '',
     '/** How much air a region carries. Every mode declares one vocabulary; `data-density` chooses. */',
     `export const density = ${literal(nest(all.filter(inDensity(DENSITY_MODES[0])), varOf, 2))} as const;`,
+    '',
+    '/** The see-throughs resolved, for a picture drawn outside the page: an exported board. */',
+    `export const opacityValues = ${literal(nest(all.filter(isOpacity), (t) => String(t.$value), 2))} as const;`,
     '',
     '/** Resolved literals per mode, for the few consumers that cannot use a custom property. */',
     `export const values = ${literal({

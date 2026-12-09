@@ -159,7 +159,7 @@
 <style>
   .layers :global {
     .dot { fill: var(--border-default); }
-    .grid { pointer-events: none; opacity: 0.6; }
+    .grid { pointer-events: none; opacity: var(--opacity-pattern); }
     .grid.on { opacity: 1; }
     /* A frame is a lighter field the dots still show through (`FRAME_FILL_OPACITY`, the export's too), its edge one hairline. */
     .frame > path { fill: var(--bg-canvas); stroke: var(--border-strong); }
@@ -180,7 +180,7 @@
     :is(.frame > path, .stroke).width-medium { stroke-width: var(--layout-line-medium); }
     :is(.frame > path, .stroke).width-thick { stroke-width: var(--layout-line-thick); }
     .stroke { fill: none; stroke: var(--text-primary); stroke-linecap: round; stroke-linejoin: round; }
-    .stroke.highlighter { stroke-opacity: 0.4; }
+    .stroke.highlighter { stroke-opacity: var(--opacity-marker); }
     /* A shape draws its own outline (`render/Shape.svelte`). */
     .object:not(.shape) > path { stroke: none; }
     .words { fill: var(--text-primary); font-size: var(--fs-100); }

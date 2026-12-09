@@ -24,6 +24,7 @@ export const PRIMITIVE_PREFIX = {
   duration: 'dur',
   easing: 'ease',
   breakpoint: 'bp',
+  opacity: 'opacity',
 };
 
 /**

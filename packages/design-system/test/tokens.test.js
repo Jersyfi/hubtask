@@ -75,6 +75,19 @@ test('the TypeScript target hands out custom properties, not colours', () => {
   assert.match(tokensBlock, /var\(--accent-primary-hover\)/);
 });
 
+test('the see-throughs are one primitive group, declared on :root and handed out resolved for a picture', () => {
+  const source = JSON.parse(read(packageRoot, 'tokens', 'tokens.json'));
+  const group = source.primitive.opacity ?? {};
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(group).filter(([name]) => !name.startsWith('$')).map(([name, token]) => [name, [token.$type, token.$value]])),
+    { marker: ['number', 0.4], pattern: ['number', 0.6], erasing: ['number', 0.3] },
+  );
+  const css = read(packageRoot, 'dist', 'tokens.css');
+  assert.match(css, /--opacity-marker: 0\.4;/);
+  const ts = read(packageRoot, 'dist', 'tokens.ts');
+  assert.match(ts, /export const opacityValues = \{\n\s+marker: "0\.4",\n\s+pattern: "0\.6",\n\s+erasing: "0\.3",\n\s+\}/);
+});
+
 // The two motion roots. They are mode-independent of the theme, which is exactly the property
 // worth testing: a role that quietly acquired a light and a dark value would be a role two themes
 // could disagree about, and that is what putting them under `semantic` would have allowed.

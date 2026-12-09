@@ -156,6 +156,8 @@ export interface PictureOptions {
   tick?: { radius: number; stroke: number };
   /** A card's tile's and status's corner as the screen draws them (`r.xs`), read from the tokens. */
   corner?: number;
+  /** The marker's see-through (`opacity.marker`), resolved from the tokens; without it a marker is drawn opaque. */
+  markerOpacity?: string;
   margin?: number;
 }
 
@@ -406,7 +408,7 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
         const pen = e.pen ?? 'PEN';
         // The label's ink, as the screen draws a pen and a marker (L-2).
         const ink = (e.color_token && colours.labelInk?.(e.color_token)) || colours.ink;
-        const opacity = pen === 'HIGHLIGHTER' ? ' stroke-opacity="0.4"' : '';
+        const opacity = pen === 'HIGHLIGHTER' && options.markerOpacity ? ` stroke-opacity="${options.markerOpacity}"` : '';
         const line = lineOf(e, strokeWidthOf(e));
         parts.push(`<path d="${strokePath(e)}" fill="none" stroke="${ink}"${line}${line.includes('stroke-linecap') ? '' : ' stroke-linecap="round"'} stroke-linejoin="round"${opacity}/>`);
         break;

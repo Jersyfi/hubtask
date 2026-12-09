@@ -351,9 +351,9 @@ test('a stroke and a web link are drawn in the picture', () => {
       strokesOf([{ x: 0, y: 0 }, { x: 40, y: 40 }], 'HIGHLIGHTER', newId)[0] as Element,
       { id: 'w', kind: 'LINK', x: 0, y: 80, width: 280, height: 72, url: 'https://example.org/plan?a=1&b=2' },
     ],
-    { widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 }, title: 'x', unavailable: '-', colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined } },
+    { widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 }, markerOpacity: '0.35', title: 'x', unavailable: '-', colours: { paper: 'p', ink: 'i', line: 'l', surface: 's', label: () => undefined } },
   );
-  assert.match(svg, /stroke-opacity="0.4"/);
+  assert.match(svg, /stroke-opacity="0.35"/, 'the marker is not drawn at the see-through handed in');
   assert.match(svg, />example.org</);
   assert.match(svg, /a=1&amp;b=2/);
 });

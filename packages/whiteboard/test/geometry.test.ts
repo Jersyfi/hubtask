@@ -201,12 +201,12 @@ test('the export draws a frame\'s and a stroke\'s width and style, and each kind
   assert.deepEqual([strokeWidthOf(pen), strokeWidthOf(marker)], [1.5, 16], 'a stroke\'s width is its pen\'s, halved or doubled');
   const svg = toSvg([plain, styled, pen, marker], {
     title: 't', colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => undefined }, unavailable: '-', margin: 0,
-    widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
+    widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 }, markerOpacity: '0.35',
   });
   assert.match(svg, /<path d="[^"]+" fill="none" stroke="line" stroke-width="1.5"\/>/u, 'a frame without a width is not drawn thin and solid');
   assert.match(svg, /<path d="[^"]+" fill="none" stroke="line" stroke-width="3" stroke-dasharray="12 9"\/>/u, 'a frame\'s width and style are not drawn');
   assert.match(svg, /stroke="ink" stroke-width="1.5" stroke-dasharray="0 4.5" stroke-linecap="round" stroke-linejoin="round"\/>/u, 'a stroke\'s width and style are not drawn');
-  assert.match(svg, /stroke="ink" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.4"\/>/u, 'a highlighter is not drawn at its pen\'s width');
+  assert.match(svg, /stroke="ink" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.35"\/>/u, 'a highlighter is not drawn at its pen\'s width');
   // A marker has no line style: one stored dotted, by an older client or a file, is drawn solid.
   assert.equal(lineLook({ ...marker, stroke_style: 'DOTTED' }).style, 'SOLID', 'a marker reads a line style');
   const dotted = toSvg([{ ...marker, stroke_style: 'DOTTED' }], { title: 't', colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', label: () => undefined }, unavailable: '-', margin: 0, widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 } });
@@ -246,6 +246,7 @@ test('the export holds what the screen draws (L-2): frames filled and solid unde
   const svg = toSvg([note, frame, marker, file, picture], {
     title: 't', unavailable: '-', margin: 0, widths: { THIN: 1.5, MEDIUM: 1.75, THICK: 3 },
     colours: { paper: 'paper', ink: 'ink', line: 'line', surface: 'surface', canvas: 'canvas', edge: 'edge', border: 'border', recess: 'recess', emphasis: 'emphasis', inverse: 'inverse', label: (token) => `${token}-bg`, labelInk: (token) => `${token}-fg` },
+    markerOpacity: '0.35',
     maker: (e) => (e.id === 'n' ? 'Jana' : ''),
     media: (id) => (id === 'm1' ? { href: 'data:image/jpeg;base64,/9j/' } : { name: 'plan.pdf', page: 'data:image/png;base64,iVBO', mark: 'PDF', line: '3 pages · 1 MB' }),
     glyphs: { frame: { inner: '<rect x="3" y="3" width="18" height="18"/>', side: 14, air: 4, stroke: 2 } },
@@ -254,7 +255,7 @@ test('the export holds what the screen draws (L-2): frames filled and solid unde
   assert.match(svg, /<path d="[^"]+" fill="canvas" fill-opacity="0.6" stroke="edge" stroke-width="1.5"\/>/u, 'a frame filled, its edge solid');
   assert.match(svg, /<svg x="0" y="-19.7" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="line" stroke-width="2"[^>]*><rect/u, 'the frame\'s glyph before its name');
   assert.match(svg, /<text x="18" y="-8" font-size="14" font-weight="600" fill="line" xml:space="preserve">Retro<\/text>/u);
-  assert.match(svg, /stroke="amber-fg" stroke-width="16"[^>]* stroke-opacity="0.4"\/>/u, 'the marker in the label\'s ink at its opacity');
+  assert.match(svg, /stroke="amber-fg" stroke-width="16"[^>]* stroke-opacity="0.35"\/>/u, 'the marker in the label\'s ink at its opacity');
   assert.match(svg, /<text x="32" y="128" font-size="10.5" fill="line">Jana<\/text>/u, 'the maker at the note\'s foot');
   assert.match(svg, /<image href="data:image\/png;base64,iVBO" x=/u, 'a PDF\'s card with its first page, not named as a picture an import takes (specification.md §2.9)');
   assert.doesNotMatch(svg, /data-hubtask-id="p"/u);

@@ -8,7 +8,7 @@
  * frame, the selection or every frame, at a scale and on a background kept on the device.
  */
 
-import { values } from '@hubtask/design-system';
+import { opacityValues, values } from '@hubtask/design-system';
 import { lozengeLook, tokenLength } from '@hubtask/design-system/components';
 import { ICONS } from '@hubtask/design-system/icons';
 import {
@@ -192,6 +192,8 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
     tick: { radius: tokenLength('--r-sm'), stroke: tokenLength('--bw-ring') },
     // A card's tile's and status's corner as the board draws them (`render/Card.svelte`).
     corner: tokenLength('--r-xs'),
+    // The marker's see-through as the board draws it (`opacity.marker`).
+    markerOpacity: opacityValues.marker,
     // A card's title in the lines the board breaks it into, measured as the board measures (`render/Card.svelte`).
     titleLines: (title, width, most, isBold) => titleLines(title, width, most, isBold ? { size: 14, bold: true } : { size: 14 }, measurer),
     // A card as the screen draws it, at the moment of the picture: what it names, with its count, person and status.
