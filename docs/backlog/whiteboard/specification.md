@@ -2914,7 +2914,7 @@ pull request leaves draft, and a database migrated on this branch is rebuilt.
 | `TestCopyKeepsTheBackground` (`Copy_test.go`) | a copy of a `NONE` board is `NONE` |
 | `TestABackgroundChangeMakesNoVersion` (`Boards_test.go`) | a change of the background alone adds no version and folds none; a change of the title and the background does as today |
 | `test/integration/whiteboard_repository_test.go`, "background" | the column round-trips through `Update` and `Find`; a row inserted without the column, as an older server's insert, reads `DOTS`; another tenant's board is not found by `Find` and not changed by `Update` (cross-tenant negative) |
-| `presentation/rest` door test | a PATCH with `background: "LINES"` answers 200 with the member; `background: 7` answers 422 |
+| `presentation/rest/BoardBackgroundDoor_test.go` | a PATCH with `background: "LINES"` reaches `UpdateWhiteboard` and answers 200; `background: 7` is a malformed body, 400 `request.body_malformed`, before the use case |
 | `presentation/mcp/BackgroundTool_test.go` | the `update_whiteboard` tool's input schema holds `background`, as a string without an enumeration |
 | `TestUpdateWhiteboardSetsTheBackground`, through the descriptor's handler | the input `background: LINES` reaches the change, and the output answers `background` |
 | `make generate` | leaves no diff |
