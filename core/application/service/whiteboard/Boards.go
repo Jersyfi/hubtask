@@ -445,8 +445,11 @@ func (h UpdateWhiteboard) Execute(ctx context.Context, actor appshared.ActorCont
 		}
 		next.Version = current.Version + 1
 		board = next
-		if err := h.Studio.snapshot(ctx, next, actor.AccountID); err != nil {
-			return err
+		// A version holds the title and the objects; the background alone would copy the last one.
+		if slices.ContainsFunc(fields, func(field string) bool { return field != domain.FieldBackground }) {
+			if err := h.Studio.snapshot(ctx, next, actor.AccountID); err != nil {
+				return err
+			}
 		}
 		if err := h.Studio.announce(ctx, actor, next); err != nil {
 			return err
@@ -477,6 +480,8 @@ func (h UpdateWhiteboard) Descriptor() usecase.Descriptor {
 		Input: []usecase.Field{
 			{Name: "whiteboard_id", Kind: usecase.KindID, Required: true, Description: "The board."},
 			{Name: "title", Kind: usecase.KindString, Description: "The title, one line."},
+			// No Enum: the domain's whiteboards.background_invalid is the refusal (test/contract, enums).
+			{Name: "background", Kind: usecase.KindString, Description: "The background: DOTS, LINES or NONE; a change of it alone makes no version."},
 			elementsField,
 			sceneVersionField,
 			{Name: "expected_version", Kind: usecase.KindInt, CallerOnly: true, Description: "The version last read; a board changed since is refused."},
@@ -495,9 +500,17 @@ func (h UpdateWhiteboard) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
+			var background *domain.Background
+			if raw := in.OptionalString("background"); raw != nil {
+				parsed, err := domain.ParseBackground(*raw)
+				if err != nil {
+					return nil, err
+				}
+				background = &parsed
+			}
 			board, saved, err := h.Execute(ctx, actor, UpdateWhiteboardCommand{
 				ID: id, ExpectedVersion: in.Int("expected_version"), SceneVersion: version,
-				Change: domain.Change{Title: in.OptionalString("title"), Scene: scene},
+				Change: domain.Change{Title: in.OptionalString("title"), Scene: scene, Background: background},
 			})
 			if err != nil {
 				return nil, err

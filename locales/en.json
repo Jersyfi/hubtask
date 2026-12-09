@@ -12815,6 +12815,7 @@
   "whiteboards.move_same_hub": "The whiteboard is already in that hub.",
   "whiteboards.move_loses_access": "{count, plural, one {# person} other {# people}} would no longer read it.",
   "whiteboards.move_leaves_page": "It leaves the page it stands under and goes to the top of that hub.",
+  "whiteboards.background_invalid": "A whiteboard's background is dots, lines or none.",
   "whiteboards.card_target_malformed": "A card has to name what it shows.",
   "whiteboards.card_target_unsupported": "A card on a whiteboard can show an entry, a page or a whiteboard only.",
   "whiteboards.comment_empty": "A comment needs words.",

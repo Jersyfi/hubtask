@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	changelog "github.com/Jersyfi/hubtask/core/application/repository/sync"
 	repository "github.com/Jersyfi/hubtask/core/application/repository/whiteboard"
 	workrepo "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
@@ -684,5 +685,83 @@ func TestABoardIsNotExportedToAReaderWithoutRead(t *testing.T) {
 		if entry.Action == BoardExportedAction {
 			t.Error("a refused export was recorded as an export")
 		}
+	}
+}
+
+// UC-CNV-01 check 32: whoever may write the board sets its background through the descriptor's
+// input, every door's, and reads it back; the change log carries it; a reader of the hub is refused
+// as a reader's rename is, and the board stays as it was.
+func TestUpdateWhiteboardSetsTheBackground(t *testing.T) {
+	s, boards, _ := studio(gate{reader: true})
+	log := &changeLog{}
+	s.Changes, s.HLC = log, &hlcs{}
+	ctx := context.Background()
+	out, err := CreateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Retro"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out["background"] != "DOTS" {
+		t.Fatalf("a new board's background %v, want DOTS", out["background"])
+	}
+	id := out["id"].(string)
+	update := UpdateWhiteboard{Studio: s}.Descriptor()
+	set, err := update.Handler.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": id, "background": "LINES"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := ReadWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(bert), usecase.Input{"whiteboard_id": id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if set["background"] != "LINES" || read["background"] != "LINES" {
+		t.Fatalf("answered %v, read back %v, want LINES", set["background"], read["background"])
+	}
+	last := log.changes[len(log.changes)-1]
+	if last.Op != changelog.Upsert || last.Payload["background"] != "LINES" {
+		t.Fatalf("the change log recorded %+v", last)
+	}
+	if _, err := update.Handler.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": id, "background": "GRID"}); detail(err) != "whiteboards.background_invalid" {
+		t.Fatalf("GRID: %v", err)
+	}
+	if _, err := update.Handler.Invoke(ctx, actor(bert), usecase.Input{"whiteboard_id": id, "background": "NONE"}); err == nil {
+		t.Fatal("a reader set the background")
+	}
+	if got := boards.boards[shared.MustParseID(id)].Background; got != domain.BackgroundLines {
+		t.Fatalf("after a reader's refusal the board's background is %q", got)
+	}
+}
+
+// A change of the background alone adds no version and folds none: a version holds the title and
+// the objects. A change of the title and the background makes one as today.
+func TestABackgroundChangeMakesNoVersion(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	at := start
+	s.Clock = movingClock{at: &at}
+	ctx := context.Background()
+	out, err := CreateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Retro"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := out["id"].(string)
+	update := UpdateWhiteboard{Studio: s}.Descriptor().Handler
+	if _, err := update.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": id, "elements": sent()[:1]}); err != nil {
+		t.Fatal(err)
+	}
+	before := slices.Clone(boards.versions[shared.MustParseID(id)])
+	// Past a session's gap a change that makes a version adds one; within it, it folds.
+	at = at.Add(domain.SessionGap)
+	if _, err := update.Invoke(ctx, actor(bert), usecase.Input{"whiteboard_id": id, "background": "NONE"}); err != nil {
+		t.Fatal(err)
+	}
+	after := boards.versions[shared.MustParseID(id)]
+	if len(after) != len(before) || after[len(after)-1].AuthorID != before[len(before)-1].AuthorID {
+		t.Fatalf("a background change touched the history: %d versions by %v, before %d by %v",
+			len(after), after[len(after)-1].AuthorID, len(before), before[len(before)-1].AuthorID)
+	}
+	if _, err := update.Invoke(ctx, actor(bert), usecase.Input{"whiteboard_id": id, "title": "Retro 2", "background": "LINES"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(boards.versions[shared.MustParseID(id)]); got != len(before)+1 {
+		t.Fatalf("a rename with a background made %d versions, want %d", got, len(before)+1)
 	}
 }

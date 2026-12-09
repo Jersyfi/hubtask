@@ -210,3 +210,19 @@ func TestACopyKeepsAnOfficeFileOfItsOwn(t *testing.T) {
 		t.Errorf("the source holds %v, want its office file still", boards.media[source.ID])
 	}
 }
+
+// A copy is the same board: it keeps the background.
+func TestCopyKeepsTheBackground(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	s.Products = products{}
+	source := drawn(t, s, boards, hub)
+	source.Background = domain.BackgroundNone
+	boards.boards[source.ID] = source
+	out, err := CopyWhiteboard{Studio: s}.Descriptor().Handler.Invoke(context.Background(), actor(anna), usecase.Input{"whiteboard_id": source.ID.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out["background"] != "NONE" || boards.boards[shared.MustParseID(out.String("id"))].Background != domain.BackgroundNone {
+		t.Fatalf("the copy's background %v", out["background"])
+	}
+}

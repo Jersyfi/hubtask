@@ -324,7 +324,7 @@ func (s Studio) recordWith(
 // leave the scene out and count its objects.
 func BoardOutput(board domain.Board, elements int, withScene bool) usecase.Output {
 	out := usecase.Output{
-		"id": board.ID.String(), "hub_id": board.HubID.String(), "title": board.Title,
+		"id": board.ID.String(), "hub_id": board.HubID.String(), "title": board.Title, "background": string(board.Background),
 		"element_count": elements, "trashed_at": nil,
 		"created_by": board.CreatedBy.String(), "created_at": board.CreatedAt,
 		"updated_by": board.UpdatedBy.String(), "updated_at": board.UpdatedAt, "version": board.Version,
