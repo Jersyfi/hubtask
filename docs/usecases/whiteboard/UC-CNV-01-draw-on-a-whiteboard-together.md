@@ -5,7 +5,7 @@ context: whiteboard
 actors: [PE-member, PE-person]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-01, P-05, P-18, P-19]
-state: built
+state: partial
 tasks: []
 checked_by: [core/domain/model/whiteboard/Scene_test.go, packages/whiteboard/test/tools.test.ts, core/application/service/whiteboard/Boards_test.go, test/integration/whiteboard_repository_test.go, packages/whiteboard/test/scene.test.ts, packages/whiteboard/test/geometry.test.ts, core/application/service/whiteboard/Changes_test.go, core/application/service/sync/InitialSyncWhiteboards_test.go, apps/webapp/src/lib/data/replica.test.ts, apps/webapp/e2e/whiteboardframes.test.mjs, apps/webapp/e2e/whiteboardwork.test.mjs, apps/webapp/e2e/whiteboardscreen.test.mjs, apps/webapp/src/lib/whiteboards/dock.test.ts, apps/webapp/src/lib/whiteboards/list.test.ts, core/application/service/realtime/Documents_test.go, presentation/realtime/Handler_test.go, presentation/rest/BoardSaveBound_test.go, packages/whiteboard/test/fullness.test.ts, core/application/service/meta/GetCapabilities_test.go, infrastructure/postgres/WhiteboardSceneSizer_test.go, core/domain/model/whiteboard/SceneVersion_test.go, core/application/service/whiteboard/SceneVersion_test.go, test/integration/whiteboard_scene_version_test.go, apps/webapp/e2e/whiteboardchoose.test.mjs, apps/webapp/e2e/whiteboardtouch.test.mjs, apps/webapp/src/lib/whiteboards/tools/select.test.ts, apps/webapp/src/lib/whiteboards/tools/router.test.ts, packages/whiteboard/test/rotation.test.ts, packages/whiteboard/test/text.test.ts, apps/webapp/e2e/whiteboardtext.test.mjs, apps/webapp/e2e/whiteboardconnect.test.mjs, infrastructure/postgres/WhiteboardScene_test.go, apps/webapp/e2e/whiteboardtable.test.mjs, packages/whiteboard/test/table.test.ts, apps/webapp/e2e/whiteboardkeys.test.mjs, apps/webapp/e2e/whiteboardnew.test.mjs, apps/webapp/src/lib/whiteboards/keymap.test.ts, apps/webapp/src/lib/whiteboards/find.test.ts, apps/webapp/e2e/whiteboardfind.test.mjs, core/application/service/whiteboard/Found_test.go, test/integration/whiteboard_search_words_test.go, apps/webapp/src/lib/whiteboards/findasked.test.ts, apps/webapp/e2e/whiteboardcards.test.mjs, test/integration/whiteboard_words_test.go, apps/webapp/e2e/whiteboardsession.test.mjs, apps/webapp/src/lib/whiteboards/store/placing.test.ts, apps/webapp/src/lib/whiteboards/store/size.test.ts, packages/whiteboard/test/lines.test.ts]
 ---
@@ -82,6 +82,28 @@ The team's retrospective runs on a board in the team's hub. Anna draws three fra
 27. A save that does not name `scene_version` 2 is refused `whiteboards.scene_version_old` while
     the board's saved objects hold anything of version 2, and they keep every member as the last
     version-2 save wrote them; once nothing of version 2 is left, such a save is accepted again.
+28. On the *Whiteboard* screen, whoever may write the board presses the chosen pen or the marker
+    again (a click, its key or Enter) and chooses its colour (ink or a label colour), its width
+    (thin, medium, thick) and, for the pen, its style; the next stroke of that pen reads back with
+    them, and after a reload on the same device the pen offers them again.
+29. While a stroke is drawn, the line in progress has the colour, width, style and see-through the
+    stroke has once it is let go.
+30. With Shift held, the pen and the marker draw a straight line from where the stroke started,
+    at an angle in steps of 15°.
+31. The eraser shows its reach as a ring; it takes off a stroke it touches anywhere within the
+    stroke's drawn width, takes off everything of one press when the press ends as one undo step,
+    and says how many drawings it erased; a pen's eraser end erases whichever tool is chosen.
+32. Whoever may write the board sets its background to dots, lines or none in the board menu;
+    everyone who opens the board, or has it open, sees it without a reload; a reader of the hub sees
+    it and is not offered the choice; reading the board back answers `background`.
+33. *Snap to the grid* is switched for one person on their device, in the board menu and by Ctrl
+    or ⌘ with '; it stays on over a reload, and while it is on, placing, moving and sizing go in
+    steps of 20 whatever the background; *Help and shortcuts* lists its key.
+34. *Focus* — the button at the end of the top-right island, the board menu, or Ctrl or ⌘ with . —
+    hides the app bar and the sidebar, on a phone the top bar, keeps every tool of the board and
+    asks the browser for full screen where it allows it; the same button, the same key, the board
+    menu and the browser's Esc leave it, and it ends on a reload and when the person leaves the
+    board; *Help and shortcuts* lists its key.
 
 ## Where it ends
 
@@ -90,3 +112,13 @@ The team's retrospective runs on a board in the team's hub. Anna draws three fra
 * Offline, an open board keeps being drawn on and merges when the connection is back; a board read from the copy is read only, and the trash is read online.
 * The limits are 5,000 objects, 4 MiB of objects and 500 files a board; past them nothing is cut,
   the change is refused.
+
+## Today
+
+* Check 28: not met — nothing is chosen before drawing and nothing is kept on the device; tracked in `docs/backlog/whiteboard/build-plan.md`, step K1a.
+* Check 29: not met — the line in progress is drawn in ink at the pen's base width, unsmoothed; tracked in step K1a.
+* Check 30: not met — Shift does nothing to a stroke; tracked in step K1b.
+* Check 31: not met — no ring, the reach counts the pen's base width, strokes go at each move and nothing is said; a pen's eraser end does nothing of its own; tracked in step K1b.
+* Check 32: not met — every board shows dots, and a board has no background; tracked in step K2.
+* Check 33: not met — *Show the grid* is forgotten at a reload and has no key; tracked in step K2.
+* Check 34: not met — there is no Focus; tracked in step K3.
