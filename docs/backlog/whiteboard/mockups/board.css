@@ -187,3 +187,31 @@
 .follow b { position: absolute; inset-block-start: 0; inset-inline-start: 50%; transform: translateX(-50%); background: var(--tf); color: var(--text-inverse); font: var(--fw-semibold) var(--fs-075)/1 var(--font-ui);
   padding: var(--sp-100) var(--sp-150); border-radius: 0 0 var(--r-md) var(--r-md); white-space: nowrap; }
 .timer { font: var(--fw-bold) var(--fs-200)/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* ===== feedback round 1: pen and marker, the background, Focus (scenes-round1.js) ===== */
+.tool .tone { position: absolute; inset-block-start: var(--sp-050); inset-inline-end: var(--sp-050); inline-size: var(--sp-100); block-size: var(--sp-100); border-radius: var(--r-full);
+  background: var(--c); box-shadow: 0 0 0 var(--bw-hairline) var(--border-default); }
+.tool .tone.mk { opacity: .4; }
+.penpop { inline-size: max-content; gap: var(--sp-100); }
+.penpop.static { position: static; }
+.penpop .lab, .pv .lrow > span:first-child { font-size: var(--fs-075); color: var(--text-secondary); }
+.pv .lrow { display: flex; align-items: center; gap: var(--sp-150); }
+.pv .lrow > span:first-child { inline-size: var(--sp-600); flex: none; }
+.penpop.coarse .sw24 > span, .sh .sw24 > span { inline-size: var(--layout-target); block-size: var(--layout-target); }
+.penpop.coarse .swg, .sh .swg { grid-template-columns: repeat(6, var(--layout-target)); gap: var(--sp-100); }
+.sw24 > span i.swl, .swb i.swl { background: var(--c); color: var(--text-inverse); }
+.sw24 > span i.swl.marker, .swb i.swl.marker { background: color-mix(in srgb, var(--c) 40%, var(--bg-canvas)); color: var(--text-primary); }
+.pcur { position: absolute; inline-size: var(--sp-150); block-size: var(--sp-150); border-radius: var(--r-full); border: var(--bw-ring) solid var(--text-primary); transform: translate(-50%, -50%); }
+.toast.said { opacity: .55; border-style: dashed; }
+.cv.lines { background-image: linear-gradient(var(--border-subtle) var(--bw-hairline), transparent var(--bw-hairline)), linear-gradient(90deg, var(--border-subtle) var(--bw-hairline), transparent var(--bw-hairline)); }
+.cv.far { background-size: calc(var(--sp-250) * 1.25) calc(var(--sp-250) * 1.25); }
+.cv.near { background-size: calc(var(--sp-250) * 2) calc(var(--sp-250) * 2); }
+.cbx { display: inline-grid; place-items: center; inline-size: var(--sp-200); block-size: var(--sp-200); border-radius: var(--r-xs); border: var(--bw-hairline) solid var(--border-strong); }
+.cbx.on { background: var(--accent-primary); border-color: var(--accent-primary); color: var(--text-inverse); }
+.mn.static { position: static; box-shadow: none; border: 0; padding: 0; }
+.mk-app.focus { grid-template-rows: minmax(0, 1fr); }
+.fsnote { position: absolute; z-index: 40; inset-block-start: var(--sp-200); inset-inline-start: 50%; transform: translateX(-50%); padding: var(--sp-100) var(--sp-200);
+  border-radius: var(--r-md); background: var(--text-primary); color: var(--bg-canvas); font-size: var(--fs-090); opacity: .85; }
+@media (forced-colors: active) { .cv, .cv.lines { background-image: none; } }
+.sh .lrow { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-050); }
+.sh .lrow > span:first-child, .sh .lab { font-size: var(--fs-075); color: var(--text-secondary); }
