@@ -34,6 +34,8 @@
      * opening the same picker the rail opens (one picker from every door).
      */
     at?: HTMLElement;
+    /** Opened from `at` by a press, not a key: focus moves in without the keyboard's ring, as from a trigger. */
+    isOpenedByPress?: boolean;
     children: Snippet;
     /**
      * Stays at its trigger on every width: the navigation's and the app bar's own. Every other
@@ -58,6 +60,7 @@
     children,
     isAnchored = false,
     at,
+    isOpenedByPress = false,
     sheetActions,
     hasTip = false,
   }: Props = $props();
@@ -140,7 +143,7 @@
     const release = openOverlay({ layer: 'popover', trigger: from, surface, placement, tip: hasTip ? { onLost: lose } : undefined, onDismiss: close });
     // Focus moves into the surface: a popover that opened behind the reader's focus is one they
     // have to hunt for with the Tab key.
-    focusables(surface)[0]?.focus(isPressed ? { focusVisible: false } : undefined);
+    focusables(surface)[0]?.focus(isPressed || isOpenedByPress ? { focusVisible: false } : undefined);
     return release;
   });
 </script>

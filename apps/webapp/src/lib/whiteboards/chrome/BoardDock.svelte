@@ -4,7 +4,7 @@
   // The dock at the foot (W-2): the design system's `Dock` with the tools in their groups, each
   // with its key, and *Insert*; on a phone the way to the selection's bar; the shapes in a fan
   // at their tool, and the chosen pen's options at the pen.
-  import { Button, Dock, FloatingBar, IconButton, Menu, type DockGroup, type MenuItem } from '@hubtask/design-system/components';
+  import { Button, Dock, FloatingBar, IconButton, Menu, type DockGroup, type DockPick, type MenuItem } from '@hubtask/design-system/components';
 
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
@@ -74,6 +74,12 @@
   // The palette is the keyboard's: its table is put at once where things land; the menu's waits for a press or a drag (§2.5).
   $effect(() => (writable ? palette.provide('whiteboard-insert', { rows: (words) => boardRows(menuActs(insertItems, (id) => (id === 'table' ? store.putTable() : insertChose(id))), words, t('app.whiteboards.palette_heading')) }) : undefined));
 
+  function picked(id: string, how: DockPick) {
+    command(toolCommand(id as DockTool)).run(store, how);
+    // A click on the chosen pen opened its options: they open without the keyboard's ring.
+    if (store.isPenOpen) store.isPenPressed = how !== 'keyboard';
+  }
+
   function insertChose(id: string) {
     if (id.startsWith('tool:')) store.pickTool(id.slice(5) as Tool, false);
     else if (id === 'redo') store.redo();
@@ -106,7 +112,7 @@
 
 <div class="dock-at" data-board-tools>
   <!-- A reader's dock ends with hand: no Insert, and no seam before nothing (§11.6). -->
-  <Dock label={t('app.whiteboards.tools')} {groups} bind:element={store.parts.tools} end={writable ? insert : undefined} onpick={(id, how) => command(toolCommand(id as DockTool)).run(store, how)} />
+  <Dock label={t('app.whiteboards.tools')} {groups} bind:element={store.parts.tools} end={writable ? insert : undefined} onpick={picked} />
 </div>
 {#if store.tool === 'STROKE' || store.tool === 'HIGHLIGHTER'}<PenOptions {store} />{/if}
 {#if store.tool === 'SHAPE'}

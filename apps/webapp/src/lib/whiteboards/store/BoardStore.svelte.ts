@@ -219,6 +219,8 @@ export class BoardStore {
   held = $state(false);
   /** The chosen pen's or marker's options stand open (UC-CNV-01/28). */
   isPenOpen = $state(false);
+  /** The pen's options were opened by a press on the dock, not a key: no focus ring in them. */
+  isPenPressed = $state(false);
   /** The held space bar is the hand for as long as it is down. */
   spaceHeld = $state(false);
   /** The gesture a pointer is in on the stage, between its press and its release. */
@@ -2522,6 +2524,7 @@ export class BoardStore {
    * keyboard (a click with no pointer behind it) it acts at once, at the centre of the view.
    */
   pickTool(next: Tool, byKeyboard: boolean, hold = false): void {
+    this.isPenPressed = false;
     if (opensOptions(this.tool, next, hold)) {
       this.isPenOpen = !this.isPenOpen;
       return;

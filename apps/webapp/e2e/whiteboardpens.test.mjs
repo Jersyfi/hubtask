@@ -99,6 +99,8 @@ async function sentStrokes(page, sent, count) {
 const pen = (page) => page.locator('[data-tool=STROKE]');
 const marker = (page) => page.locator('[data-tool=HIGHLIGHTER]');
 const options = (page, name = 'Options of the pen') => page.getByRole('group', { name });
+/** Whether the focused element shows the keyboard's focus ring. */
+const ringed = (page) => page.evaluate(() => document.activeElement?.matches(':focus-visible') ?? false);
 const focusedRadio = (page) => page.evaluate(() => (document.activeElement?.getAttribute('role') === 'radio' ? document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent.trim() : document.activeElement?.getAttribute('data-tool')));
 /** What a drawn line looks like: its ink, width, see-through and dashes, as the engine computes them. */
 const look = (locator) => locator.evaluate((path) => {
@@ -133,6 +135,7 @@ test('chromium: P twice opens the pen\'s options at the dock; blue and thick cho
   assert.ok(panel.y + panel.height <= button.y, 'the options do not stand above the dock');
   assert.ok(panel.x <= button.x + button.width / 2 && panel.x + panel.width >= button.x + button.width / 2, 'the options do not stand at the pen');
   assert.equal(await focusedRadio(page), 'Ink', 'the focus is not on the chosen colour');
+  assert.equal(await ringed(page), true, 'opened by a key, the focused colour shows no focus ring');
 
   // By the keys: the arrows walk the colours to blue, Tab reaches the width, an arrow chooses thick.
   for (let i = 0; i < 6; i += 1) await page.keyboard.press('ArrowRight');
@@ -149,9 +152,12 @@ test('chromium: P twice opens the pen\'s options at the dock; blue and thick cho
   assert.equal(await focusedRadio(page), 'STROKE', 'Esc does not give the focus back to the pen');
   assert.equal(await pen(page).locator('[data-tone]').getAttribute('data-tone'), 'blue');
 
-  // A click on the chosen pen opens the options; a press on the board closes them as the stroke starts.
+  // A click on the chosen pen opens the options, a colour focused without the keyboard's ring; a
+  // press on the board closes them as the stroke starts.
   await pen(page).click();
   await options(page).waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'radio', null, { timeout: 5_000 });
+  assert.equal(await ringed(page), false, 'opened by a click, the focused colour shows the keyboard\'s focus ring');
   const area = await canvas.boundingBox();
   const from = { x: area.x + area.width / 2, y: area.y + area.height / 2 };
   await page.mouse.move(from.x, from.y);

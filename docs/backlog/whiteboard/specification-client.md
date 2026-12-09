@@ -2728,8 +2728,9 @@ Esc (the focus returns to the dock button), by a press elsewhere and by choosing
   `Stage.svelte:659-662`) and ink with `text.primary`; `marker` the same at `opacity.marker`. The
   tick stays readable on each: `text.inverse` on a deep tone. The swatches grow on a coarse
   pointer as today (`DS/SwatchGroup.svelte:101-104`).
-* Keyboard: however it is opened, the focus moves to the chosen swatch, the `Popover`'s own rule
-  (its first stop takes the focus); Tab moves group to group, the arrows walk inside one (one Tab
+* Keyboard: however it is opened, the focus moves to the first swatch, ink, the `Popover`'s own
+  rule (its first button takes the focus, whichever colour is chosen); opened by a press on the
+  dock, without the keyboard's ring (`Popover`'s `isOpenedByPress`). Tab moves group to group, the arrows walk inside one (one Tab
   stop each, as `SwatchGroup` does and `SegmentedControl` does for width and style); Esc closes
   and gives the focus back to the dock button.
 * Screen reader: the panel is `role="group"` named "Options of the pen" (`pen_options_label`,

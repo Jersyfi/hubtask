@@ -31,7 +31,7 @@
 
 {#if at}
   {#key store.tool}
-    <Popover label={name} {at} bind:isOpen={store.isPenOpen} placement={{ side: 'block-start', align: 'center' }}>
+    <Popover label={name} {at} isOpenedByPress={store.isPenPressed} bind:isOpen={store.isPenOpen} placement={{ side: 'block-start', align: 'center' }}>
       <div class="pen-options" role="group" aria-label={t(isMarker ? 'app.whiteboards.marker_options_label' : 'app.whiteboards.pen_options_label')}>
         <!-- A sheet carries the pen's name as its title: the summary alone under it (scene pens). -->
         {#if viewport.isCompact}
