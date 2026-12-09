@@ -158,6 +158,7 @@ light and dark.
    eraser end; palm rejection. Checks: UC-CNV-01 checks 30 and 31. Tests: `capture.test.ts`,
    `tools.test.ts` (the reach), `router.test.ts`; walk `whiteboardpens`, its parts for checks 30
    and 31. Scenes: `pens` panels 8 and 9.
+   **Done** 2026-12-09: checks 30 and 31 proven by `capture.test.ts`, `tools.test.ts`, `router.test.ts` and the walk `whiteboardpens`; premises KP-32 to KP-36, choices KC-48 to KC-56.
 3. **K2 The background.** Contract first (`api/openapi.yaml`, `make generate`), migration 0474,
    the queries, the domain member and its check, `UpdateWhiteboard` without a version for the
    background alone, the copy; then the live map `board` and its rules, the background's own save,
@@ -232,6 +233,11 @@ Read at `38aba5cb6`. *Holds* or **false**, and what the specification does with 
 | KP-29 | (K1a) The bar shows a stroke's colour | **false in part**: its swatch was the label's pale tone, and a pen's stroke in ink showed amber (`SelectionBar.svelte`, `colourNow`) | fixed with scene `penbar` (KC-46) |
 | KP-30 | (K1a) A `Popover` hung by `at` can serve the pen and the marker | **false in part**: it keeps the first button as the one focus goes back to | the panel is keyed by the tool |
 | KP-31 | (K1a) The bar's width and style are one Tab stop each, as the keyboard rule of §17.1 asks | **false**: they were pressed buttons, a stop each | `LineChoice` draws `SegmentedControl`, a radio group each; the connect walk finds radios |
+| KP-32 | (K1b) The reach test "a thick stroke 7 units from its line and not a thin one" fails on the old reach | **false**: it named neither pen nor radius and could pass on the old code (the specification's review) | §17.6: radius 4, a thick marker 18 units off; seen red on the old reach |
+| KP-33 | (K1b) `buttons & 32` can be read from `PointerInfo` | **false**: `PointerInfo` had no `buttons` (`WB/tools/types.ts`) | `buttons` added, set in `pointerOf` |
+| KP-34 | (K1b) Palm rejection needs only the touch's `pointerdown` ignored | **false**: `pointerMove` and `pointerUp` hand any pointer's event to the running gesture, so a palm's move drew into the pen's stroke and its lift ended it | the palm's move, end and cancel are ignored too (§17.1) |
+| KP-35 | (K1b) §17.1 names everything scene `pens` panel 8 draws | **false in part**: the scene draws a dashed level from the line's start, which §17.1 did not name | §17.1: the level, drawn while Shift holds the line straight |
+| KP-36 | (K1b) The eraser's removals of one press are one undo step | **false**: they merged only within 500 ms (`PKG/scene.ts`, `CAPTURE_MS`) and went at each move | held, removed once between two `stopCapturing` calls |
 
 ### Choices made here
 
@@ -286,6 +292,15 @@ Each is the option that changes no rule, gate or use case beyond what the releas
 | KC-45 | (K1a) The dock's detail writes the width in lower case ("Blue, medium.") | the sentence's second word, as the scene writes it |
 | KC-46 | (K1a) A chosen stroke's swatch in the bar is its line's deep tone, a marker's at `opacity.marker`, ink without a colour; its colour popover offers ink and the labels in that look | scene `penbar` draws it so (KP-29) |
 | KC-47 | (K1a) The tone dot, its ring included, is see-through for the marker | scene `pens` draws it so |
+| KC-48 | (K1b) The coalesced points reach the router as board points in `PointerInfo.between`, only while a line or the eraser runs | the router stays a pure function, tested with pointer events; other gestures need one point a move |
+| KC-49 | (K1b) The eraser's gesture holds the ids it crossed (`held`); the stage draws them faint through `RenderContext.erasing`; the end is one `strokes.erase` command, the stage wraps it in `stopCapturing` | one undo step, a cancel that only drops the gesture, and no store state for a press |
+| KC-50 | (K1b) The count said is the number of strokes held | what the person crossed; a stroke another person took off meanwhile is not worth a second count (no case shows it) |
+| KC-51 | (K1b) A held stroke is faint by `opacity: var(--opacity-erasing)` on the whole path, so a marker is at 0.4 × 0.3 | scene `pens` panel 9 draws the marker at 0.12; measured equal in light and dark |
+| KC-52 | (K1b) The ring follows the pointer's place on the stage, shown while the eraser is chosen or an eraser end's press runs, and gone when the pointer leaves the board; stroked `border.strong` at `--bw-thick` | the scene's 1.5 px ring; a stage point keeps it under the pointer when the view moves |
+| KC-53 | (K1b) The level under Shift is as long as the line, a hairline dashed by `--sp-050` in `accent.primary` | scene `pens` panel 8 (KP-35); the scene's level runs a little past its line's end, a length it draws by hand |
+| KC-54 | (K1b) A straight line ends as last drawn; pressing Shift again later straightens from the first point again | KC-24's one rule, without a mode |
+| KC-55 | (K1b) While a pen is down every finger's event is ignored and the pen's pointer is kept in the router's state; the pen's lift or cancel ends it | KC-27, with KP-34 |
+| KC-56 | (K1b) The webapp's part landed as one commit | the router, the stage and the walk share the gesture's new shape; split, a commit would not build |
 
 ### For the owner
 
