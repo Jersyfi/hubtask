@@ -2816,9 +2816,13 @@ document's rule, not the later one.
   writer's change stays in the live document and is merged and saved when the connection is back,
   as every change of the board.
 * **Accepted, and so written.** During a rolling update an older server instance refuses a save
-  that names the member (`usecase.field_unknown`); the saver counts it as any failed save and sends
-  it again at its next tick. A background set through the API while the board is open is
-  overridden by the open live document's value at its next save, as objects are today.
+  that names the member (`usecase.field_unknown`); the saver counts it as any failed save and
+  schedules nothing of its own: the next save comes with the next change, a change of who is on
+  the board, a reconnection, *Try again* or leaving the board, and the objects' save waits along
+  until then. A background set through the API or the MCP door holds only on a board whose live
+  document never had one chosen: the live document is kept on the server, so once anyone chose a
+  background in the app its map keeps it, the board draws the map's value before the read's, and
+  the next writer's save sends the map's value back.
 
 **The canvas** (`WB/stage/BoardSvg.svelte:98-103`, `.dot` and `.grid` at 161-163).
 

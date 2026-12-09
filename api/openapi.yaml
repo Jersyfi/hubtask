@@ -49082,7 +49082,7 @@ components:
       type: object
       properties:
         title: { type: string, minLength: 1, maxLength: 200 }
-        background: { type: string, enum: [DOTS, LINES, NONE], description: "Sets the board's background; only whoever may write the board. Another value is refused with whiteboards.background_invalid." }
+        background: { type: string, enum: [DOTS, LINES, NONE], description: "Sets the board's background; only whoever may write the board. Another value is refused with whiteboards.background_invalid. On a board whose background was once chosen in the app, the app's next save writes that choice back." }
         elements:
           type: array
           maxItems: 5000

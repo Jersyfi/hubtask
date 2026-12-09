@@ -269,8 +269,8 @@ Each is the option that changes no rule, gate or use case beyond what the releas
 | # | Choice | Why, and the option not taken |
 |---|---|---|
 | KC-1 | The background lives in a column of `whiteboard` and, while people draw, in the live document's map `board`, saved by the objects' saver | it then travels live and offline as the proposal says (KP-16); a request of its own, as the title has, would do neither |
-| KC-2 | The map holds the key `background` only; the board draws the map's value, else the read's, else `DOTS` | replaces a saved value and version kept in the map, with an opening rule: they answered concurrency that does not occur in practical use (the specification's review, the orchestrator's decision of 2026-12-09); a background set through the API while the board is open is overridden by it, as objects are |
-| KC-3 | The existing saver adds the background to its key and to its body when the map holds one, and observes the map | replaces a save of its own on a timer of its own, sent by every writer: during a rolling update an older server refuses one save that names the member, and the saver sends it again at its next tick |
+| KC-2 | The map holds the key `background` only; the board draws the map's value, else the read's, else `DOTS` | replaces a saved value and version kept in the map, with an opening rule: they answered concurrency that does not occur in practical use (the specification's review, the orchestrator's decision of 2026-12-09); a background set through the API holds only on a board whose live document never had one chosen in the app (For the owner) |
+| KC-3 | The existing saver adds the background to its key and to its body when the map holds one, and observes the map | replaces a save of its own on a timer of its own, sent by every writer: during a rolling update an older server refuses one save that names the member, and the next save comes with the next change, a change of who is on the board, a reconnection, *Try again* or leaving the board |
 | KC-4 | `DOTS`, `LINES`, `NONE`, default `DOTS`; migration 0474 expand only; the refusal `whiteboards.background_invalid` | the board's other enumerations are upper case; a constant default needs no rewrite |
 | KC-5 | A change of the background alone makes no version | a version holds the title and the objects, so it would add a copy of the last one |
 | KC-6 | A copy and the archive carry the background; the native file, its package, the SVG, a version and a template do not | a copy is the same board; a file is its objects (UC-CNV-03 check 1); a template's table would need a column nobody asked for |
@@ -352,6 +352,12 @@ Each is the option that changes no rule, gate or use case beyond what the releas
 
 * `Dock`'s `tone` and `SwatchGroup`'s `look` are design-system component changes
   (`packages/design-system/AGENTS.md`), named as D-10 names the concept's others.
+* Open: a background set through the API or the MCP door holds only on a board whose live document
+  never had a background chosen in the app. The live document is kept on the server; once anyone
+  chose a background in the app its map keeps it, the board draws the map's value before the
+  read's, and the next writer's save sends it back. Nothing more is built for it (the owner's rule
+  against defences nobody has shown); `specification-client.md` §17.2, `README.md` §18.6 item 5,
+  the contract's field and the MCP descriptor say so.
 * No other item of `AGENTS.md`, "What you do not decide yourself": no new dependency (`minimize-2`
   comes from `lucide-static`, already read), no field renamed or removed, no deletion of data.
 

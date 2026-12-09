@@ -829,8 +829,12 @@ operation (`updateWhiteboard`, and the board's read).
    the map, so that a change of background alone is saved. The board draws the map's value, else the
    read's, else `DOTS`. Accepted and so written: during a rolling update an older server instance
    refuses a save that names the member (`usecase.field_unknown`, `presentation/rest/Door.go`); the
-   saver sends it again at its next tick. A background set through the API while the board is open
-   is overridden by the open live document at its next save, as objects are today. A background
+   saver schedules no retry, so the next save comes with the next change, a change of who is on the
+   board, a reconnection, *Try again* or leaving the board, the objects' save waiting along. A
+   background set through the API or the MCP door holds only on a board whose live document never
+   had one chosen: the live document is kept on the server, its map keeps a background chosen in
+   the app, the board draws the map's value before the read's, and the next writer's save sends it
+   back. A background
    change makes a rename elsewhere meet a version conflict, as a save of the objects does today; a
    background not yet saved is not copied, as objects are not. A background change makes no version
    (`specification.md` §13.6). Whether the Fullscreen API answers in the walks' headless Chromium:

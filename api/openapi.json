@@ -82934,7 +82934,7 @@
               "LINES",
               "NONE"
             ],
-            "description": "Sets the board's background; only whoever may write the board. Another value is refused with whiteboards.background_invalid."
+            "description": "Sets the board's background; only whoever may write the board. Another value is refused with whiteboards.background_invalid. On a board whose background was once chosen in the app, the app's next save writes that choice back."
           },
           "elements": {
             "type": "array",

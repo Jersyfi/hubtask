@@ -29629,7 +29629,7 @@ type WhiteboardBacklinkListDataStrength string
 
 // WhiteboardChange defines model for WhiteboardChange.
 type WhiteboardChange struct {
-	// Background Sets the board's background; only whoever may write the board. Another value is refused with whiteboards.background_invalid.
+	// Background Sets the board's background; only whoever may write the board. Another value is refused with whiteboards.background_invalid. On a board whose background was once chosen in the app, the app's next save writes that choice back.
 	Background *WhiteboardChangeBackground `json:"background,omitempty"`
 
 	// Elements The board's objects, sent whole in drawing order, the last on top.
@@ -29640,7 +29640,7 @@ type WhiteboardChange struct {
 	Title        *string                       `json:"title,omitempty"`
 }
 
-// WhiteboardChangeBackground Sets the board's background; only whoever may write the board. Another value is refused with whiteboards.background_invalid.
+// WhiteboardChangeBackground Sets the board's background; only whoever may write the board. Another value is refused with whiteboards.background_invalid. On a board whose background was once chosen in the app, the app's next save writes that choice back.
 type WhiteboardChangeBackground string
 
 // WhiteboardChangeSceneVersion The version of the scene the client writes; 1 when not sent. A save of objects that does not name version 2 is refused with whiteboards.scene_version_old while the board's saved objects hold tables, the new outlines, heads, lines, rotation, text sizes or page and board cards, since it would drop what it does not know.
