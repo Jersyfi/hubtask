@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { DOCK } from './dock.ts';
-import { NUDGE, PAN_STEP, isModifiedLetter, keyAct, type KeyContext, type KeyInfo } from './keymap.ts';
+import { NUDGE, PAN_STEP, isFocusKey, isModifiedLetter, keyAct, type KeyContext, type KeyInfo } from './keymap.ts';
 import { cellKeyAct } from './tablekeys.ts';
 
 const key = (k: string, extra: Partial<KeyInfo> = {}): KeyInfo => ({ key: k, shift: false, ctrl: false, meta: false, alt: false, ...extra });
@@ -259,4 +259,12 @@ test('UC-CNV-01 check 33: Ctrl or ⌘ with \' switches snap to the grid, with Sh
   assert.equal(act(key('\'', { ctrl: true }), board({ isWritable: false })), undefined, 'a reader places nothing');
   assert.notDeepEqual(act(key('\'', { ctrl: true, alt: true })), { id: 'snap' }, 'AltGr is a character, not the key');
   assert.notDeepEqual(act(key('\'')), { id: 'snap' });
+});
+
+test('UC-CNV-01 check 34: Ctrl or ⌘ with . enters and leaves Focus, for a reader as for a writer; the canvas does nothing else with it', () => {
+  for (const mods of [{ ctrl: true }, { meta: true }]) assert.equal(isFocusKey(key('.', mods)), true, JSON.stringify(mods));
+  assert.equal(isFocusKey(key('.')), false, 'the full stop alone is a character');
+  assert.equal(isFocusKey(key('.', { ctrl: true, alt: true })), false, 'AltGr is a character, not the key');
+  assert.equal(isFocusKey(key(',', { ctrl: true })), false);
+  for (const s of [board(), board({ isWritable: false }), board({ isConnecting: true })]) assert.equal(keyAct(key('.', { ctrl: true }), s), undefined, 'the board\'s element takes the key, wherever its focus is');
 });

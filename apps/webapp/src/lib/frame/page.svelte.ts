@@ -3,7 +3,7 @@
 
 /**
  * What the current page tells the frame about itself: its title and its menu, for the bar on a
- * phone, and whether it draws its own edges.
+ * phone, whether it draws its own edges, and whether the frame stands aside for it.
  *
  * Below `medium` the app bar carries the page's title in place of the wordmark, and the page head
  * asks for its `h1` to be read rather than drawn (`PageHeader`'s `isTitleInBar`), so a screen
@@ -177,6 +177,25 @@ class Page {
     this.#takesScreen = true;
     return () => {
       this.#takesScreen = false;
+    };
+  }
+
+  #hidesFrame = $state(false);
+
+  /**
+   * Whether the frame is drawn without its bars and its sidebar: a board in Focus
+   * (`specification-client.md` §17.3). The toasts and the live region stay. Nothing animates:
+   * layout is never animated (`design-system.md`, motion).
+   */
+  get isFrameHidden(): boolean {
+    return this.#hidesFrame;
+  }
+
+  /** Hides the frame's bars and sidebar until the returned release runs. */
+  hideFrame(): () => void {
+    this.#hidesFrame = true;
+    return () => {
+      this.#hidesFrame = false;
     };
   }
 

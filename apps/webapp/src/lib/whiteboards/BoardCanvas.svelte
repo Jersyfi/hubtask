@@ -31,6 +31,8 @@
   import { viewCentre } from './peers.ts';
   import { Presence } from './store/presence.svelte.ts';
   import { Presenting } from './store/presenting.svelte.ts';
+  import { Focus } from './store/focus.svelte.ts';
+  import { isFocusKey } from './keymap.ts';
   import PresentBar from './chrome/PresentBar.svelte';
   import { SessionState } from './store/sessionstate.svelte.ts';
   import BoardList from './BoardList.svelte';
@@ -208,6 +210,15 @@
   const presenting = new Presenting(store, presence);
   let boardElement = $state<HTMLElement | null>(null);
   $effect(() => () => presenting.end());
+  const focus = new Focus(store);
+  // Never remembered: Focus ends with the board's view (UC-CNV-01/34).
+  $effect(() => () => focus.destroy());
+  /** Ctrl or ⌘ with . from anywhere on the board: the canvas, an island, a field. */
+  function boardKey(event: KeyboardEvent) {
+    if (!isFocusKey({ key: event.key, shift: event.shiftKey, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey })) return;
+    event.preventDefault();
+    focus.toggle();
+  }
   const followed = $derived(presence.followed);
 
   $effect(() => {
@@ -322,7 +333,8 @@
   let menuRoom = $state<HTMLElement | null>(null);
 </script>
 
-<div class="board" data-board data-page-kind="work" data-presenting={presenting.isOn ? '' : undefined} bind:this={boardElement} style:--session-end={sessionEnd > 0 ? `${sessionEnd}px` : undefined} style:--room-start={roomStart > 0 ? `${roomStart}px` : undefined} style:--list-start={listStart > 0 ? `${listStart}px` : undefined} style:--people-width={store.islands.peopleWidth > 0 ? `${store.islands.peopleWidth}px` : undefined}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="board" data-board data-page-kind="work" data-presenting={presenting.isOn ? '' : undefined} data-focus={focus.isOn ? '' : undefined} bind:this={boardElement} onkeydown={boardKey} style:--session-end={sessionEnd > 0 ? `${sessionEnd}px` : undefined} style:--room-start={roomStart > 0 ? `${roomStart}px` : undefined} style:--list-start={listStart > 0 ? `${listStart}px` : undefined} style:--people-width={store.islands.peopleWidth > 0 ? `${store.islands.peopleWidth}px` : undefined}>
   <LookingBand {store} />
   <!-- The drag's events on the whole frame, so a file let go on an island lands on the board (§8.2). -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -363,9 +375,9 @@
     {/if}
 
     <!-- The four islands and the dock (W-1): no head above the board. -->
-    <TitleIsland {store} {heading} {back} {onnavigate} {boardMenu} />
+    <TitleIsland {store} {focus} {heading} {back} {onnavigate} {boardMenu} />
 
-    <PeopleIsland {store} {presence} {sessionState} onpresent={() => void presenting.start(boardElement)} />
+    <PeopleIsland {store} {focus} {presence} {sessionState} onpresent={() => void presenting.start(boardElement)} />
 
     <FollowNote {presence} bind:end={followEnd} isAfterSession={!isSessionLevel && (!!sessionState.remaining || !!sessionState.voting || sessionState.isPrivate)} />
 
@@ -422,6 +434,8 @@
   /* design-system-lint-ignore: `primitive.breakpoint.expanded` (905px) and `medium` (600px); a media query cannot read a custom property. */
   @media (width < 905px), (height < 600px) {
     .board { block-size: calc(100dvh - var(--layout-appbar-height) - var(--bw-hairline)); }
+    /* In Focus no app bar stands above it (UC-CNV-01/34). */
+    .board[data-focus] { block-size: 100dvh; }
   }
   /* Clipped, not hidden: nothing in it - a tall field's caret - scrolls the board's frame away. */
   /* Under the band of a version looked at, the board and its islands stand lower (scene history). */
@@ -462,6 +476,8 @@
     .session-room { inset-inline: var(--sp-100); }
     /* The frames pager ends before the island of who is here; the frame's name is cut first. */
     .board :global(.canvas-island.pager) { max-inline-size: calc(100% - var(--people-width, var(--sp-1600)) - 3 * var(--sp-100)); }
+    /* In Focus the focus island holds the top start; the pager stands under it. */
+    .board[data-focus] :global(.canvas-island.pager) { inset-block-start: calc(2 * var(--sp-100) + var(--density-control-md-min) + 2 * (var(--sp-050) + var(--bw-hairline))); }
     /* A phone's pane is a sheet from the foot: the list keeps its width. */
     .stage[data-sheet] :global([data-board-list]) { padding-inline-end: var(--sp-300); }
     .board :global(.top-left) { max-inline-size: calc(100% - 2 * var(--sp-100) - var(--sp-1600)); }

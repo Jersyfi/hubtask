@@ -62,6 +62,7 @@ export const DECLARED = {
     'panel-left': 'panel-left',
     'panel-right': 'panel-right',
     'maximize-2': 'maximize-2',
+    'minimize-2': 'minimize-2', // leave Focus, where maximize-2 entered it
     'scan': 'scan', // fit what the canvas holds in the view
   },
   'State and feedback': {

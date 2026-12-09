@@ -791,7 +791,7 @@
 
 </script>
 
-<div class="frame" data-density={viewport.isSpacious ? 'spacious' : undefined} data-filled={page.fills ? page.boundFrom : undefined} data-bottombar={session.isSignedIn && (!isPhone || isBottomBarShown) ? '' : undefined}>
+<div class="frame" data-density={viewport.isSpacious ? 'spacious' : undefined} data-filled={page.fills ? page.boundFrom : undefined} data-bottombar={session.isSignedIn && (!isPhone || isBottomBarShown) && !page.isFrameHidden ? '' : undefined}>
   <!-- The first stop on every page (2.4.1): the frame puts many stops between its top and the
        first control of the content, and this is the one that skips them.
        Hidden until it takes focus, so nobody with a pointer ever sees it. The click is handled
@@ -851,8 +851,9 @@
   {/snippet}
   {#if isOutside}
     <PortalFrameBar {route} {isPhone} onnavigate={go} account={outsiderAccount} />
-  {:else if isPhone && page.takesScreen}
-    <!-- A page that is the phone's whole screen draws its own bar: ✕ and its title (`page.svelte.ts`). -->
+  {:else if page.isFrameHidden || (isPhone && page.takesScreen)}
+    <!-- A page that is the phone's whole screen draws its own bar: ✕ and its title (`page.svelte.ts`).
+         A board in Focus has the window without the frame's bars (UC-CNV-01/34). -->
   {:else if isPhone}
     <PhoneBar label={t('app.nav.bar')} title={page.title} back={phoneBack} onback={back} star={phoneStar} menu={page.menu} note={page.note}>
       {#snippet account()}
@@ -926,7 +927,7 @@
          view that rendered it would rebuild it on every navigation. Pinned from `expanded`, where
          the tour's `hubs` step finds it; below that the same tree is in the drawer and the step
          finds the bar's ☰ instead. -->
-    {#if session.isSignedIn && !isOutside}
+    {#if session.isSignedIn && !isOutside && !page.isFrameHidden}
       {#if viewport.isBelowExpanded && !isPhone}
         <NavDrawer bind:isOpen={isDrawerOpen} title={section?.label ?? t('app.nav.title')} dismissLabel={t('app.nav.close')}>
           {#if section}
@@ -1077,7 +1078,7 @@
 
   <!-- The primary destinations where a thumb is, on `compact` only; "You" opens the account group
        as a sheet from the bottom, because there is no avatar in the bar on a phone. -->
-  {#if isPhone && isBottomBarShown && !isOutside}
+  {#if isPhone && isBottomBarShown && !isOutside && !page.isFrameHidden}
     <BottomBar
       label={t('app.nav.label')}
       destinations={phoneDestinations}
@@ -1088,8 +1089,9 @@
       }}
     />
   {/if}
-  <!-- The palette's second drawing, below `medium`: the same field and list, in a dialog. -->
-  {#if session.isSignedIn && !isOutside && viewport.isBelowExpanded && palette.isOpen}
+  <!-- The palette's second drawing, below `medium` and while the bar stands aside for a board in
+       Focus: the same field and list, in a dialog. -->
+  {#if session.isSignedIn && !isOutside && (viewport.isBelowExpanded || page.isFrameHidden) && palette.isOpen}
     <Palette host="dialog" onnavigate={go} onaccount={accountVerb} here={captureHere} />
   {/if}
   <!-- One capture field for the three ways in: `Q`, the bar's button, the bottom bar's ＋. -->

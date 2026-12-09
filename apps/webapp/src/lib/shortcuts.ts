@@ -82,6 +82,7 @@ export const BOARD_SHORTCUTS: readonly Shortcut[] = [
   board('view.fit_chosen', 'board', ['Shift 2'], ['Shift+2']),
   board('view.find', 'board', ['⌘ F', 'Ctrl F'], ['Meta+F', 'Control+F']),
   board('snap', 'board', ['⌘ \'', 'Ctrl \''], ['Meta+\'', 'Control+\'']),
+  board('focus', 'board', ['⌘ .', 'Ctrl .'], ['Meta+.', 'Control+.']),
   board('view.pan', 'board', ['←↑↓→', 'Shift ←↑↓→'], ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', 'Shift+ArrowLeft', 'Shift+ArrowUp', 'Shift+ArrowRight', 'Shift+ArrowDown']),
   board('edit', 'chosen', ['Enter'], ['Enter']),
   board('remove', 'chosen', ['Delete', 'Backspace'], ['Delete', 'Backspace']),

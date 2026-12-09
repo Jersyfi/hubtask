@@ -14,10 +14,13 @@
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
+  import type { Focus } from '../store/focus.svelte.ts';
+  import { keys } from '../objectacts.ts';
   import type { Presence } from '../store/presence.svelte.ts';
   import type { SessionState } from '../store/sessionstate.svelte.ts';
 
-  const { store, presence, sessionState, onpresent }: { store: BoardStore; presence: Presence; sessionState: SessionState; onpresent: () => void } = $props();
+  const { store, focus, presence, sessionState, onpresent }: { store: BoardStore; focus: Focus; presence: Presence; sessionState: SessionState; onpresent: () => void } = $props();
+  const focusKeys = $derived(keys('focus'));
   /** A tablet: the frame's middle widths, where the session's button carries no word. */
   const isTablet = $derived(!viewport.isCompact && viewport.isBelowExpanded);
   let isPeopleOpen = $state(false);
@@ -96,6 +99,11 @@
   {#if !viewport.isCompact}
     <Tooltip text={t('app.whiteboards.history')}>
       <IconButton size="sm" icon="rotate-ccw-clock" tone="subtle" aria-pressed={store.pane === 'history'} label={t('app.whiteboards.history')} data-board-sheet="history" onclick={() => store.togglePane('history')} />
+    </Tooltip>
+    <!-- Focus, last, for a reader too (UC-CNV-01/34); a phone has it in the board's menu. -->
+    <BarSeam />
+    <Tooltip text={t(focus.isOn ? 'app.whiteboards.focus_leave' : 'app.whiteboards.focus')} detail={focus.isOn ? (focus.isFullScreen ? t('app.whiteboards.focus_leave_detail') : undefined) : t('app.whiteboards.focus_detail')} keys={focusKeys?.drawn} placement={{ side: 'block-end', align: 'end' }}>
+      <IconButton size="sm" icon={focus.isOn ? 'minimize-2' : 'maximize-2'} tone="subtle" aria-pressed={focus.isOn} aria-keyshortcuts={focusKeys?.aria} label={t(focus.isOn ? 'app.whiteboards.focus_leave' : 'app.whiteboards.focus')} data-board-focus onclick={() => focus.toggle()} />
     </Tooltip>
   {/if}
 </CanvasIsland>

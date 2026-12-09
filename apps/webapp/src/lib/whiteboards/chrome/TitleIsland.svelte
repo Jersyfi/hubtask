@@ -20,6 +20,8 @@
   import { BACKGROUNDS, type Background } from '@hubtask/whiteboard';
   import { device } from '../../device.svelte.ts';
   import type { BoardStore, Pane } from '../store/BoardStore.svelte.ts';
+  import type { Focus } from '../store/focus.svelte.ts';
+  import FocusIsland from './FocusIsland.svelte';
   import { palette } from '../../palette/palette.svelte.ts';
   import { drawnKeysOf } from '../../shortcuts.ts';
   import { boardRows, command, menuActs } from '../commands.ts';
@@ -27,13 +29,14 @@
 
   interface Props {
     store: BoardStore;
+    focus: Focus;
     heading: Snippet;
     back?: string;
     onnavigate: (path: string) => void;
     boardMenu?: { items: readonly MenuItem[]; onselect: (id: string) => void };
   }
 
-  const { store, heading, back, onnavigate, boardMenu }: Props = $props();
+  const { store, focus, heading, back, onnavigate, boardMenu }: Props = $props();
   const writable = $derived(store.writable);
 
   /**
@@ -66,11 +69,11 @@
    * corner, find on the board, the zoom, *Fit* and the map. The palette has them already, as the board's commands.
    */
   const viewRows = $derived.by<MenuItem[]>(() => {
-    if (!viewport.isBelowExpanded) return store.isFindInCorner ? [] : [{ id: 'view.find', label: t(command('view.find').label), icon: command('view.find').icon, shortcut: keys('view.find'), hasSeparatorBefore: true }];
+    if (!viewport.isBelowExpanded) return store.isFindInCorner ? [] : [{ id: 'view.find', label: t(command('view.find').label), icon: command('view.find').icon, shortcut: keys('view.find') }];
     const ids = viewport.isCompact ? ['view.find', 'view.zoom_in', 'view.zoom_out', 'view.zoom_reset', 'view.fit', 'view.map'] : ['view.find', 'view.zoom_in', 'view.zoom_out', 'view.zoom_reset', 'view.map'];
-    const rows: MenuItem[] = ids.map((id, i) => {
+    const rows: MenuItem[] = ids.map((id) => {
       const it = command(id);
-      return { id, label: t(it.label), icon: it.icon, shortcut: keys(id), hasSeparatorBefore: i === 0 };
+      return { id, label: t(it.label), icon: it.icon, shortcut: keys(id) };
     });
     return viewport.isCompact ? rows : [...rows, { id: 'help', label: t('app.shortcuts.help'), icon: 'circle-help', shortcut: { drawn: drawnKeysOf('help'), aria: 'Shift+?' } }];
   });
@@ -112,6 +115,11 @@
     // The board's background and the person's snap, for whoever may write the board: a reader changes
     // no board and places nothing (UC-CNV-01 checks 32 and 33, P-05).
     ...(store.mayWrite ? [...backgroundRows, snapRow] : []),
+    // Focus is a view of one person: a reader has it, offline and while a version is looked at too (UC-CNV-01/34).
+    {
+      id: 'focus', label: t(focus.isOn ? 'app.whiteboards.focus_leave' : 'app.whiteboards.focus'), icon: focus.isOn ? 'minimize-2' : 'maximize-2', hasSeparatorBefore: true,
+      ...(viewport.isCompact ? {} : { shortcut: keys('focus') }),
+    },
     ...viewRows,
     // The screen's verbs change the board: while a version is looked at they wait, with their reason.
     ...(boardMenu?.items ?? []).map((item, i) => ({
@@ -127,6 +135,7 @@
     else if (id === 'who') store.isShowingWho = true;
     else if (id.startsWith('background:')) store.chooseBackground(id.slice('background:'.length) as Background);
     else if (id === 'snap') device.setBoardSnap(!device.boardSnap);
+    else if (id === 'focus') focus.toggle();
     else if (id === 'mode:list' || id === 'mode:surface') store.mode = id === 'mode:list' ? 'list' : 'surface';
     else if (id.startsWith('view.')) command(id).run(store);
     else if (id === 'help') help.open();
@@ -156,13 +165,16 @@
 {/snippet}
 
 {#if viewport.isCompact}
+  <!-- In Focus the phone's bar is gone: the way out, the title and the board's menu stand in an island. -->
+  {#if focus.isOn}<FocusIsland title={store.title} items={menuItems} onselect={menuChose} onleave={() => focus.leave()} />{/if}
   <div class="phone-heading">
     {@render heading()}
     <VisuallyHidden><span aria-live="polite" data-board-status data-glyph={glyph}>{statusText}</span></VisuallyHidden>
   </div>
 {:else}
   <CanvasIsland corner="top-start" class="island top-left" label={t('app.whiteboards.island_title')} data-board-island="title" bind:element={store.islands.title} bind:width={store.islands.titleWidth}>
-    {#if back}<IconButton size="sm" icon="chevron-left" tone="subtle" label={t('app.whiteboards.back_to_boards')} onclick={() => onnavigate(back)} />{/if}
+    <!-- In Focus the way back leaves Focus first, and says so. -->
+    {#if back}<IconButton size="sm" icon="chevron-left" tone="subtle" label={t(focus.isOn ? 'app.whiteboards.focus_leave' : 'app.whiteboards.back_to_boards')} onclick={() => (focus.isOn ? focus.leave() : onnavigate(back))} />{/if}
     <div class="name">{@render heading()}</div>
     {#if state.detail}
       <Tooltip text={statusText} detail={state.detail} placement={{ side: 'block-end', align: 'start' }}>{@render status()}</Tooltip>

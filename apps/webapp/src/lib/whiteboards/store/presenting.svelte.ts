@@ -12,6 +12,7 @@ import { tick } from 'svelte';
 import { isMotionReduced, parseDuration, parseEasing, tokenLength } from '@hubtask/design-system/components';
 import { box, fit, type Viewport } from '@hubtask/whiteboard';
 
+import { enterFullScreen, leaveFullScreen, onFullScreenGone } from '../../fullscreen.ts';
 import type { BoardStore } from './BoardStore.svelte.ts';
 import { between, passesWhilePresenting, placeKept, presentKey } from './present.ts';
 import type { Presence } from './presence.svelte.ts';
@@ -51,11 +52,10 @@ export class Presenting {
     this.at = Math.max(0, Math.min(store.frames.length - 1, from));
     const keys = (event: KeyboardEvent) => this.#key(event);
     window.addEventListener('keydown', keys, true);
-    const left = () => { if (!document.fullscreenElement && this.isOn) this.end(); };
-    document.addEventListener('fullscreenchange', left);
-    this.#stopKeys = () => { window.removeEventListener('keydown', keys, true); document.removeEventListener('fullscreenchange', left); };
+    const stopGone = onFullScreenGone(() => { if (this.isOn) this.end(); });
+    this.#stopKeys = () => { window.removeEventListener('keydown', keys, true); stopGone(); };
     // A phone's browser without element full screen, or one that refuses it: the board fills the window instead.
-    try { await element?.requestFullscreen?.(); } catch { /* the page's own full window stands */ }
+    if (element) await enterFullScreen(element);
     this.show(this.at, false);
   }
 
@@ -106,7 +106,8 @@ export class Presenting {
     const before = this.#before;
     this.#before = undefined;
     if (before) this.#store.view = { ...this.#store.view, x: before.x, y: before.y, zoom: before.zoom };
-    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    // Over Focus's full screen this gives the page's root back, which stays in full screen.
+    leaveFullScreen();
     // The focus goes back to *Present*, drawn anew with the islands, where presenting was started
     // there; else to the board - the frames' pane that started it is closed (WCAG 2.4.3).
     const isFromPresent = this.#isFromPresent;

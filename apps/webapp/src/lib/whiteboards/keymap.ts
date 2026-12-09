@@ -11,7 +11,7 @@
  * back; Ctrl or ⌘ with G groups, with Shift+G ungroups; Delete takes it off; Enter edits or opens;
  * while a vote runs + and − give and take back a vote on the chosen object; N puts a note, and a
  * tool's letter chooses it, V the select tool at every time (§10.2); Ctrl or ⌘ with ' switches snap
- * to the grid (UC-CNV-01/33). A reader's keys only look: choose all, open, the view, and the select
+ * to the grid (UC-CNV-01/33), with . Focus (UC-CNV-01/34). A reader's keys only look: choose all, open, the view, and the select
  * and hand tools.
  */
 
@@ -94,6 +94,14 @@ export type KeyAct =
 const CHANGES: ReadonlySet<KeyAct['id']> = new Set<KeyAct['id']>([
   'history.undo', 'history.redo', 'duplicate', 'lock', 'order', 'group', 'ungroup', 'move.by', 'resize.by', 'remove', 'edit', 'vote.give', 'vote.take', 'note.put',
 ]);
+
+/**
+ * Ctrl or ⌘ with . enters and leaves Focus (UC-CNV-01/34). By the character, as snap's key; the
+ * board's element takes it rather than the canvas, so it acts from an island's button as well.
+ */
+export function isFocusKey(key: KeyInfo): boolean {
+  return (key.ctrl || key.meta) && !key.alt && key.key === '.';
+}
 
 /** What a key does, and whether the browser's own act for it is kept from happening; undefined: nothing. */
 export function keyAct(key: KeyInfo, s: KeyContext): { act: KeyAct; prevents: boolean } | undefined {
