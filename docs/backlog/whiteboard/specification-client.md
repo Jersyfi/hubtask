@@ -2747,14 +2747,18 @@ renderer: a provisional element built from the captured points and the pen's opt
 the two differ by at most that tolerance.
 
 **Capture.** `moveTo` (`Stage.svelte:324`) reads `event.getCoalescedEvents()` where the browser
-offers it, and passes every point. `PKG/capture.ts` (new) smooths while drawing: each point after
-the first is the mean of the last three raw points; the last raw point is added when the press
-ends, so the line ends where the pointer did. No frame throttling is added.
+offers it, while a line or the eraser runs, and hands the router every point: `PointerInfo`
+(`WB/tools/types.ts`) gains `between`, the board points gathered into the move before `at`.
+`PKG/capture.ts` (new) smooths while drawing: each point after the first is the mean of the last
+three raw points; the last raw point is added when the press ends, so the line ends where the
+pointer did. No frame throttling is added.
 
 **Shift** (the pen's tooltip says it). While Shift is held, a pen's or marker's stroke is the
 straight line from its first point to the pointer, its angle rounded to a step of 15°
 (`PKG/capture.ts`, `straightTo(start, at)`). Let go of Shift mid-stroke, the stroke goes on
-freehand from the line's end.
+freehand from the line's end. While Shift holds it straight, the level its angle counts from is
+drawn from the first point, as long as the line, a dashed hairline in `accent.primary` (scene
+`pens`, panel 8).
 
 **The eraser.**
 
@@ -2774,9 +2778,13 @@ freehand from the line's end.
 **Pen devices** (`WB/tools/router.ts`).
 
 * A pen's eraser end (`pointerType === 'pen'` and `buttons & 32`) starts an eraser gesture whatever
-  tool is chosen, for a writer. A reader's pen does nothing new.
+  tool is chosen, for a writer. A reader's pen does nothing new. `PointerInfo` has no member for
+  the held buttons today; it gains `buttons`, the event's `buttons`, set in `pointerOf`
+  (`Stage.svelte:150`).
 * Palm rejection: while a pen is down, a touch's `pointerdown` is not taken into `touches` and
-  starts no gesture (`router.ts:47-77`). Fingers count again once the pen is up.
+  starts no gesture (`router.ts:47-77`); its move, its end and its cancel are ignored too, since
+  the router hands any pointer's move to the running gesture. The router keeps the pen's pointer
+  as `pen` in its state. Fingers count again once the pen is up or taken back.
 * A pen draws under select and the hand as today, with its pen's options.
 
 **Reduced motion, forced colours, offline, a reader.** Nothing of K1 moves; the panel opens as the
@@ -2964,14 +2972,14 @@ Each new check is proven by the test that names it; the use cases cite them by c
 | Test | Kind | Asserts |
 |---|---|---|
 | `packages/whiteboard/test/capture.test.ts` (new) | unit | the mean of three; the last raw point kept at the end; `straightTo` rounds 29° to 30° and 7° to 0°, keeps the length (check 30) |
-| `packages/whiteboard/test/tools.test.ts` (extended) | unit | the eraser reaches a thick stroke 7 units from its line and not a thin one (check 31); `strokesOf` stores the options given, ink without `color_token` |
+| `packages/whiteboard/test/tools.test.ts` (extended) | unit | the eraser of radius 4 units reaches a thick marker stroke (32 units wide) 18 units from its line and not a thin one (8 units wide), which today's reach of half the pen's base width (4 + 8) would not (check 31); `strokesOf` stores the options given, ink without `color_token` |
 | `packages/whiteboard/test/board.test.ts` (new) | unit | `backgroundOf` falls back to the read and to `DOTS`; a value set is unsaved until `background_saved` equals it; a newer read wins over a saved map and an older one does not; an unsaved map wins over any read; no undo step (check 32) |
 | `apps/webapp/src/lib/whiteboards/store/background.test.ts` (new) | unit | a save answered after another change leaves the map unsaved and sends again; a `usecase.field_unknown` refusal is tried again on its own timer, counts no failure of the objects' saver and shows no save failure; a client that is not the objects' saver sends; the opening rule runs only after the live document arrived (check 32) |
 | `packages/whiteboard/test/background.test.ts` (new) | unit | `patternStep` answers 20 at 50 % and 100 % and 100 at 25 % |
 | `packages/whiteboard/test/svg-background.test.ts` (new) | unit | an export of a `LINES` board holds no pattern (UC-CNV-03 check 14) |
 | `apps/webapp/src/lib/pens.test.ts` (new, K1a) | unit | the pens' memory read back; a broken value falls back per member (check 28) |
 | `apps/webapp/src/lib/device.test.ts` (new, K2) | unit | snap kept (check 33) |
-| `apps/webapp/src/lib/whiteboards/tools/router.test.ts` (extended) | unit | a pen's eraser end erases under the note tool; a touch while a pen is down starts nothing; held strokes go in one step at the end, none on cancel (check 31) |
+| `apps/webapp/src/lib/whiteboards/tools/router.test.ts` (extended) | unit | a move's `between` points are each taken and smoothed; Shift draws two points at 30° and letting it go goes on freehand (check 30); a pen's eraser end (`buttons: 32`) erases under the note tool and any other; a touch while a pen is down starts, moves and ends nothing; held strokes go in one command at the end with the count said, none on cancel (check 31) |
 | `apps/webapp/src/lib/whiteboards/keymap.test.ts` (extended) | unit | Ctrl and ⌘ with ' toggle snap with Shift or without, for a writer only; with . toggle Focus (checks 33, 34) |
 | `apps/webapp/src/lib/whiteboards/dock.test.ts` (extended) | unit | the pens' tone and detail; the phone's dock holds the chosen pen after select |
 | `apps/webapp/src/lib/fullscreen.test.ts` (new) | unit | enter answers false where full screen is not enabled; a `fullscreenchange` to none is seen |
