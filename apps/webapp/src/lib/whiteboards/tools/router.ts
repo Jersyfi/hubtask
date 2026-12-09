@@ -53,7 +53,8 @@ const ERASER_END = 32;
 
 export function pointerDown(s0: RouterState, pointer: PointerInfo, world: World): Step<RouterState> {
   if (isPalm(s0, pointer)) return { state: s0, effects: [] };
-  const s = pointer.type === 'pen' ? { ...s0, pen: pointer.id } : s0;
+  // A finger already down when the pen lands is the palm too: forgotten, its lift and cancel are ignored.
+  const s = pointer.type === 'pen' ? { ...s0, pen: pointer.id, touches: new Map(), twoFinger: false } : s0;
   let { touches } = s;
   if (pointer.type === 'touch') {
     // A third finger is ignored: the pinch keeps the two it began with.

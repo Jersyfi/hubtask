@@ -2784,7 +2784,9 @@ drawn from the first point, as long as the line, a dashed hairline in `accent.pr
 * Palm rejection: while a pen is down, a touch's `pointerdown` is not taken into `touches` and
   starts no gesture (`router.ts:47-77`); its move, its end and its cancel are ignored too, since
   the router hands any pointer's move to the running gesture. The router keeps the pen's pointer
-  as `pen` in its state. Fingers count again once the pen is up or taken back.
+  as `pen` in its state. A touch already down when the pen lands is the palm too: the pen's press
+  drops it from `touches`, so its lift and cancel touch neither the pen's stroke nor a later
+  pinch. Fingers count again once the pen is up or taken back.
 * A pen draws under select and the hand as today, with its pen's options.
 
 **Reduced motion, forced colours, offline, a reader.** Nothing of K1 moves; the panel opens as the

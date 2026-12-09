@@ -135,6 +135,21 @@ test('a finger is ignored while a pen is down, and only then (§17.1)', () => {
   assert.equal(pointerDown(cancelled.state, finger({ x: 50, y: 50 }, 3), w).state.gesture?.kind, 'press', 'a finger does not count again once the pen was taken back');
 });
 
+test('a palm that lands before the pen is a palm too: its cancel keeps the stroke, and after its lift one finger presses (§17.1)', () => {
+  const w = world('select');
+  const pen = (at: Point) => pointer(at, { id: 1, type: 'pen' });
+  const finger = (at: Point, id = 2) => pointer(at, { id, type: 'touch' });
+  let s = pointerDown(IDLE, finger({ x: 700, y: 520 }), w).state;
+  s = pointerDown(s, pen({ x: 500, y: 500 }), w).state;
+  s = pointerMove(s, pen({ x: 520, y: 500 }), w).state;
+  assert.equal(pointerCancel(s, 2).state.gesture?.kind, 'draw', 'a palm the browser took back drops the pen\'s stroke');
+  s = pointerUp(s, finger({ x: 700, y: 520 }), w).state;
+  const up = pointerUp(s, pen({ x: 520, y: 500 }), w);
+  assert.equal(ids(up.effects).at(-1), 'strokes.add');
+  const next = pointerDown(up.state, finger({ x: 50, y: 50 }, 3), w).state;
+  assert.equal(next.gesture?.kind, 'press', 'a finger after the palm\'s lift starts a pinch from the palm\'s place');
+});
+
 test('the line tool joins the object pressed to the one let go on, draws free ends on the empty board, and is used once (§6.5)', () => {
   const down = pointerDown(IDLE, pointer({ x: 50, y: 50 }), world('CONNECTOR'));
   assert.deepEqual(down.state.gesture, { kind: 'connect', from: 'n1', fromAt: { x: 50, y: 50 }, endX: 50, endY: 50, startX: 50, startY: 50 });
