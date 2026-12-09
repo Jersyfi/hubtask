@@ -723,8 +723,9 @@ func TestUpdateWhiteboardSetsTheBackground(t *testing.T) {
 	if _, err := update.Handler.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": id, "background": "GRID"}); detail(err) != "whiteboards.background_invalid" {
 		t.Fatalf("GRID: %v", err)
 	}
-	if _, err := update.Handler.Invoke(ctx, actor(bert), usecase.Input{"whiteboard_id": id, "background": "NONE"}); err == nil {
-		t.Fatal("a reader set the background")
+	if _, err := update.Handler.Invoke(ctx, actor(bert), usecase.Input{"whiteboard_id": id, "background": "NONE"}); !errors.Is(err, shared.ErrNotFound) || detail(err) != "containers.not_found" {
+		// The gate's refusal, as the fake gate answers every refused write.
+		t.Fatalf("a reader's background: %v, want the gate's refusal", err)
 	}
 	if got := boards.boards[shared.MustParseID(id)].Background; got != domain.BackgroundLines {
 		t.Fatalf("after a reader's refusal the board's background is %q", got)
