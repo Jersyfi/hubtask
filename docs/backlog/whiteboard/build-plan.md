@@ -289,7 +289,7 @@ Each is the option that changes no rule, gate or use case beyond what the releas
 | KC-27 | Fingers are ignored while a pen is down, and only then | no defence beyond what a pen device shows |
 | KC-28 | Focus asks full screen for the page's root; presenting keeps the board's element; one helper for both | toasts and the live region stay visible (KP-17); presenting stays as built |
 | KC-29 | `page.hideFrame`; the frame goes without any animation | layout is never animated (`design-system.md`, motion); the proposal's "without a slide under reduced motion" becomes "never a slide" |
-| KC-30 | Presenting from Focus: when it ends and full screen is gone, Focus ends too | a person is never half in Focus |
+| KC-30 | Presenting from Focus: when it ends and full screen is gone, Focus ends too, but only where Focus itself held full screen; a Focus whose full screen was refused stays | a person is never half in Focus; one that never had full screen loses nothing when it goes (the specification's review, the orchestrator's decision of 2026-12-09) |
 | KC-31 | Focus for a reader, offline and while a version is looked at | it is a view of one person |
 | KC-32 | In Focus the title island's back arrow leaves Focus first | the proposal's rule; the tooltip says it |
 | KC-33 | The keys are matched by the character; Shift is ignored for ' | some keyboards need Shift for the apostrophe |

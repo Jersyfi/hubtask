@@ -2884,8 +2884,15 @@ toasts (1144) and the live region (1140) stay. Nothing animates: layout is never
   refused or offers no full screen (most phones), Focus hides the frame alone and Esc keeps its
   board meaning.
 * It ends when the board's view is destroyed (another board, another screen) and on reload (D-59).
+  `leave()` and the destroying of the board's view both release `hideFrame` and, where Focus took
+  full screen, call the helper's `leave()`: a navigation inside the app (the back arrow, the
+  palette, a link) does not end the browser's full screen by itself, nothing in the router or the
+  frame exits it, so the board's view must. The walk asserts `document.fullscreenElement === null`
+  after leaving the board.
 * Presenting started in Focus asks full screen for the board as today; when presenting ends and
-  the browser has left full screen entirely, Focus ends with it, so a person is never half in it.
+  the browser has left full screen entirely, Focus ends with it only where Focus itself held full
+  screen. A Focus whose full screen the browser refused stays: it hid the frame alone and loses
+  nothing when full screen goes.
 * The keyboard focus stays where it was. If it was in something that goes (the board menu), it
   goes to the board's surface (`store.parts.surface`, as D-38 gives it the focus).
 * It says "Focus on. Press {key} or Leave focus to return." (`app.whiteboards.focus_on`, the key
@@ -2983,7 +2990,7 @@ Each new check is proven by the test that names it; the use cases cite them by c
 | `apps/webapp/e2e/whiteboardpens.test.mjs` (new) | walk, 1440 and 390 | P twice opens the panel; blue and thick chosen by keys; a drawn stroke reads back `blue` and `THICK`; after a reload the panel shows them (check 28); mid-stroke the draft's stroke, width and opacity equal the stored stroke's (check 29); Shift draws two points at 30° (check 30); the ring shows, a press across two strokes leaves both faint, removes both at the end, one undo brings both back, "2 drawings erased" is said; a pen with buttons 32 erases with the note tool chosen (check 31); at 390 the sheet opens from the dock |
 | `apps/webapp/e2e/whiteboardbackground.test.mjs` (new) | walk, two people | a writer chooses *Lines*; the other person's open board draws lines without a reload; a reader's menu holds neither item and the board draws lines; a reload keeps it; *None* leaves both boards bare and makes no undo step (check 32); Ctrl ' turns snap on and says so, a note moved lands on the 20-unit step, a reload keeps snap on (check 33); while presenting no pattern is drawn. *Help and shortcuts* lists the key in `whiteboardkeys` |
 | `apps/webapp/e2e/whiteboardexport.test.mjs` (extended) | walk | the SVG and PNG of a `LINES` board draw no pattern (UC-CNV-03 check 14) |
-| `apps/webapp/e2e/whiteboardfocus.test.mjs` (new) | walk, 1440 and 390 | the button, the menu and Ctrl . each enter: the app bar and the sidebar are gone, the dock and the four islands stay, `document.fullscreenElement` is the page's root; a toast shows in Focus; the button, the key and the end of full screen each leave; a reload and opening another screen end it; *Help and shortcuts* lists the key; at 390 the top bar is gone and the focus island holds *Leave focus*, the title and ⋯ (check 34) |
+| `apps/webapp/e2e/whiteboardfocus.test.mjs` (new) | walk, 1440 and 390 | the button, the menu and Ctrl . each enter: the app bar and the sidebar are gone, the dock and the four islands stay, `document.fullscreenElement` is the page's root; a toast shows in Focus; the button, the key and the end of full screen each leave; a reload and opening another screen end it, with `document.fullscreenElement` null afterwards; *Help and shortcuts* lists the key; at 390 the top bar is gone and the focus island holds *Leave focus*, the title and ⋯ (check 34) |
 | `apps/webapp/e2e/whiteboardkeys.test.mjs` (extended) | walk | the two new rows in the board's part of *Help and shortcuts* |
 
 The walks run at 1440 light and dark and at 390 where the table says so, by the keyboard where a
