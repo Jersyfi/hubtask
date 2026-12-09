@@ -30,8 +30,17 @@ holds.
 | J5 Decisions: templates | What a workspace template keeps: its own copies of office files, and no note private mode covers for the person saving | D-42, D-43 |
 | Recorded, nothing to build | What the owner accepted as it stands, with the honest sentence where one was missing | D-10, D-15, D-20 (the risk, written now), D-27, D-31 |
 | Follow-up tasks | Each a task of its own after this concept | D-07, D-08, D-12, D-13, D-14, D-33, D-34; the later parts of D-17 (the two hue boundaries), D-20 (the server's relay rule), D-30 (the live board kept on the device) and D-40 (fewer reads per hub) |
+| K1 to K3 The concept round of feedback round 1 | Pen and marker, the board's background, Focus (`build-plan.md`, "Feedback round 1 — the concept round") | D-44 to D-61 |
 
 The owner asked, with D-10, to be shown the design system's workbench at the presentation.
+
+**The concept round of feedback round 1.** The owner's findings F7, F8 and F9 asked for a concept
+round on the pen and the marker, the board's background and a focus mode. The proposal held
+eighteen choices, N-1 to N-18, each with its recommendation first. On 2026-12-09 the owner
+answered "Release as proposed": every choice takes its first option. D-44 to D-61 record them, one
+section each, in the order N-1 to N-18. The concept's part is [`README.md`](./README.md) §18, the
+build-ready text `specification.md` §13 and `specification-client.md` §17, the steps K1 to K3 in
+`build-plan.md`.
 
 ## D-01 Pictures on a large board load slowly and can block sign-in
 
@@ -4083,3 +4092,180 @@ contract member: templates and private mode are unreleased.
   the board before it posts (`store.keep()`), so after *Reveal* both agree. Whoever may shape the
   workspace but only reads the board cannot save it: their dialog shows the live board, the
   template keeps the board as a writer last saved it, for every object and not only covered ones.
+
+## D-44 (N-1) When the pen's options show
+
+**Decision.** The options of the pen and of the marker open on a second press of the chosen pen:
+a click on its dock button, its key again (P or M) or Enter on the button. They close when a
+stroke starts, on Esc and on a press elsewhere. Decided by the owner on 2026-12-09, "Release as
+proposed".
+
+**Why.** The board stays free while drawing, and the dock shows each pen's colour anyway. The
+option not taken: the options standing whenever the pen is chosen, as the shape tool's outlines
+do; it puts a panel over the board the whole time a person draws.
+
+**Where.** K1a; `specification-client.md` §17.1.
+
+## D-45 (N-2) The marker's colours
+
+**Decision.** The marker draws the deep tone of its colour (the label colour's `fg`, ink's text
+colour) at one fixed see-through. The see-through is a design token, `primitive.opacity.marker`,
+0.4 as today. Decided on 2026-12-09.
+
+**Why.** Measured in the proposal on the light canvas: the deep tone at 40 % stands out at about
+1.9 : 1 and text under it keeps 7.8 : 1; the pale tone stands out at 1.1 : 1 and nearly vanishes.
+The option not taken: the pale tone of each colour.
+
+**Where.** K1a; `specification-client.md` §17.1. **Rules that change.** `design-system.md` gains
+the token group `opacity` (rule 15 keeps the value in `tokens.json`).
+
+## D-46 (N-3) Widths
+
+**Decision.** Three widths, thin, medium and thick, as today: 1.5, 3 and 6 board units for the
+pen, 8, 16 and 32 for the marker. Decided on 2026-12-09.
+
+**Why.** Three match shapes, connectors and frames. The option not taken: four.
+
+## D-47 (N-4) Where each pen's choice is remembered
+
+**Decision.** Each pen keeps its own colour, width and, for the pen, style on the device, as the
+theme and the sidebar's width are kept. No server part. Decided on 2026-12-09.
+
+**Why.** No contract change, and a person's device is where the choice is made. The option not
+taken: the account, which needs a new preference in the contract.
+
+**Where.** K1a; `specification-client.md` §17.1, "The pen's memory".
+
+## D-48 (N-5) The connector after one line
+
+**Decision.** The connector tool (L) springs back to select after one line, a double click holds
+it, and a press that draws nothing keeps the tool. Decided on 2026-12-09. The empty press is
+already built (feedback round 1, F4); nothing more is built.
+
+**Why.** It matches every placing tool and UC-CNV-01 check 11. The option not taken: the
+connector staying chosen like the pens, which changes check 11.
+
+**Where.** Recorded; nothing to build.
+
+## D-49 (N-6) Variable line width
+
+**Decision.** Later. A width per point, from speed or a pen's pressure, needs a new member on a
+stroke and a scene version 3, and is decided with it. Decided on 2026-12-09.
+
+**Why.** A true pressure line needs the member; building it once avoids two looks. The option not
+taken: a width computed from speed now, which every client and the export would have to draw
+exactly alike.
+
+**Where.** `README.md` §18.5, *Where it ends*.
+
+## D-50 (N-7) Laser pointer
+
+**Decision.** Later, as a tool of presenting and of a session. Decided on 2026-12-09.
+
+**Why.** The presenter's trail exists; a laser outside presenting is not expected of a board. The
+option not taken: a laser now, one more tool in the dock.
+
+**Where.** `README.md` §18.5.
+
+## D-51 (N-8) Who the background is for
+
+**Decision.** The background belongs to the board and is the same for everyone. Whoever may write
+the board sets it; a reader sees it and is not offered the choice. Decided on 2026-12-09.
+
+**Why.** A team sees one board. The option not taken: a background per person on their device,
+which needs no server but shows two people two different boards.
+
+**Where.** K2; `specification.md` §13, `specification-client.md` §17.2. A structural change: its
+design brief is `README.md` §18.6.
+
+## D-52 (N-9) Patterns
+
+**Decision.** Three patterns: Dots (today's look and the default of every board), Lines (a
+square grid of the same 20-unit step) and None. Decided on 2026-12-09.
+
+**Why.** The owner named a grid or a clean board. The option not taken: ruled and isometric
+patterns too.
+
+## D-53 (N-10) Paper colour
+
+**Decision.** No paper colour in this round. The canvas follows light and dark as today. Decided
+on 2026-12-09.
+
+**Why.** A tint makes notes of the same colour lose their edge, and forces a bright page on a
+reader in the dark theme. The option not taken: tints from the label colours now.
+
+**Where.** `README.md` §18.5.
+
+## D-54 (N-11) Snap to the grid
+
+**Decision.** Snap to the grid is a switch for each person on their device, kept over a reload,
+with the key Ctrl or ⌘ with '. It snaps whatever the pattern, None included. It replaces *Show
+the grid*; the pattern no longer darkens when snap is on. Decided on 2026-12-09.
+
+**Why.** Snapping is a way of working, not part of the board; today it is lost at every reload.
+The option not taken: snap per board, which makes everyone snap.
+
+**Where.** K2; `specification-client.md` §17.2.
+
+## D-55 (N-12) Where the background is chosen
+
+**Decision.** In the board menu only (⋯ in the title island, on a phone the top bar's ⋯). The
+empty board gets no menu. Decided on 2026-12-09.
+
+**Why.** The empty board has no menu by an earlier decision; one place is enough. The option not
+taken: a menu on a right click on the empty board.
+
+## D-56 (N-13) The focus key
+
+**Decision.** Ctrl with . enters and leaves Focus, ⌘ with . where the keyboard has ⌘. Decided on
+2026-12-09.
+
+**Why.** The key whiteboards use for it, and free on the board and in the app
+(`specification-client.md` §17.3 names the check). The options not taken: Ctrl with \ and no key,
+which breaks W-12.
+
+**Open.** Whether ⌘ with . is taken by a system dialog of one operating system is not verified;
+on the board no dialog of the system is open.
+
+## D-57 (N-14) Browser full screen with Focus
+
+**Decision.** Focus asks the browser for full screen for the whole page, where the browser allows
+it. Decided on 2026-12-09.
+
+**Why.** One act gives the most room; full screen ends on reload anyway. The option not taken:
+only hiding the app's frame.
+
+**Where.** K3; `specification-client.md` §17.3. Full screen is asked for the page's root, not the
+board's element, so the app's messages keep showing (premise KP-17 in `build-plan.md`).
+
+## D-58 (N-15) A second level hiding the islands too
+
+**Decision.** Later. Focus keeps every island and the dock. Decided on 2026-12-09.
+
+**Why.** Presenting already shows the board bare; the tools are what people work with.
+
+**Where.** `README.md` §18.5.
+
+## D-59 (N-16) Remembering Focus
+
+**Decision.** Focus is never remembered. It ends on reload and when the person leaves the board.
+Decided on 2026-12-09.
+
+**Why.** A page that opens without its frame confuses, and full screen ends on reload anyway. The
+option not taken: Focus kept for the tab across boards.
+
+## D-60 (N-17) Focus on a phone
+
+**Decision.** Focus is offered on a phone too: it hides the phone's top bar, and a small island at
+the top start holds *Leave focus*, the title and the board menu. Decided on 2026-12-09.
+
+**Why.** A phone needs the room most, and a function is the same on every device (UX-16). The
+option not taken: no Focus on a phone.
+
+## D-61 (N-18) The marker's line style
+
+**Decision.** The marker has no line style. UC-CNV-01 check 16 says so. Decided on 2026-12-09; the
+owner's finding F6 of feedback round 1 was built before this round and is recorded here.
+
+**Where.** Built (feedback round 1, F6). The pull request names `UC-CNV-01 — decision #<issue>` for
+check 16 (`build-plan.md`, "Notes for the release").
