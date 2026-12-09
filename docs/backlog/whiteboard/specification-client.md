@@ -2887,7 +2887,7 @@ frame is hidden the palette opens as its dialog, as it does below `expanded`. No
 **Focus**, `WB/store/focus.svelte.ts` (new), one per open board: `isOn`, `enter()`, `leave()`,
 `toggle()`.
 
-* `enter()` holds `page.hideFrame()` and asks `fullscreen.enter(document.documentElement)` where
+* `enter()` holds `page.hideFrame()` and asks `enterFullScreen(document.documentElement)` where
   the browser allows it (D-57). The page's root, not the board's element: the toasts and the live
   region are outside the board's element and not in the top layer (KP-17).
 * Full screen going away while Focus asked for it (the browser's Esc) ends Focus. Where the browser
@@ -2895,7 +2895,7 @@ frame is hidden the palette opens as its dialog, as it does below `expanded`. No
   board meaning.
 * It ends when the board's view is destroyed (another board, another screen) and on reload (D-59).
   `leave()` and the destroying of the board's view both release `hideFrame` and, where Focus took
-  full screen, call the helper's `leave()`: a navigation inside the app (the back arrow, the
+  full screen, call `leaveFullScreen()`: a navigation inside the app (the back arrow, the
   palette, a link) does not end the browser's full screen by itself, nothing in the router or the
   frame exits it, so the board's view must. The walk asserts `document.fullscreenElement === null`
   after leaving the board.
@@ -2908,7 +2908,7 @@ frame is hidden the palette opens as its dialog, as it does below `expanded`. No
 * The keyboard focus stays where it was. If it was in something that goes (the board menu), it
   goes to the board's surface (`store.parts.surface`, as D-38 gives it the focus).
 * It says "Focus on. Press {key} or Leave focus to return." (`app.whiteboards.focus_on`, the key
-  as the platform draws it) and "Focus off." (`focus_off`), politely, through `announcer`.
+  drawn `⌘ .` on every platform, as the web build reads no platform) and "Focus off." (`focus_off`), politely, through `announcer`.
 
 **Ways in and out.**
 
