@@ -192,6 +192,26 @@ test('chromium: P twice opens the pen\'s options at the dock; blue and thick cho
   assert.deepEqual(failures, []);
 });
 
+test('chromium: the tooltip of a pen chosen from the dock stays and says to press again; it goes when the options open (UC-CNV-01/28)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, failures } = await open(browser);
+  t.after(() => context.close());
+
+  await pen(page).focus();
+  const tip = page.getByRole('tooltip').filter({ hasText: 'Press again for colour and width.' });
+  await tip.waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Enter');
+  assert.equal(await pen(page).getAttribute('aria-pressed'), 'true');
+  // A tooltip dismissed as the pen is chosen goes in a microtask: the page has its turns first.
+  for (let round = 0; round < 3; round += 1) await page.evaluate(() => 0);
+  assert.equal(await tip.isVisible(), true, 'choosing the pen hid the tooltip that says to press again');
+  await page.keyboard.press('Enter');
+  await options(page).waitFor({ timeout: 5_000 });
+  await tip.waitFor({ state: 'hidden', timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  assert.deepEqual(failures, []);
+});
+
 for (const scheme of ['light', 'dark']) {
   test(`chromium, ${scheme}: while a stroke is drawn, the line in progress has the colour, width, style and see-through the stroke has once it is let go (UC-CNV-01/29)`, async (t) => {
     const browser = await sharedChromium(t);

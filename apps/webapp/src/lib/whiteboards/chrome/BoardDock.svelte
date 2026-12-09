@@ -42,6 +42,8 @@
             isPressed: store.tool === each.tool, isHeld: store.tool === each.tool && store.held,
             // On a phone no corner mark: a second press there opens a sheet (scene pens).
             hasFan: each.tool === 'SHAPE' || (!!pen && !viewport.isCompact), tone: pen?.tone,
+            // The shape's fan is drawn while it is chosen; a pen's options only after a second press.
+            isFanOpen: store.tool === each.tool && (each.tool === 'SHAPE' || (!!pen && store.isPenOpen)),
           };
         }),
     })).filter((group) => group.tools.length > 0),

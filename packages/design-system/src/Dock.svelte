@@ -18,6 +18,8 @@
     readonly isHeld?: boolean;
     /** It opens more of its kind or its options above the dock: a small corner mark says so. */
     readonly hasFan?: boolean;
+    /** Its fan or options are drawn above it now: its tooltip gives way to them. */
+    readonly isFanOpen?: boolean;
     /** The colour it draws in, as a dot at the button's top corner: see-through as a marker draws. */
     readonly tone?: { readonly colour: LabelToken | 'ink'; readonly isSeeThrough?: boolean };
   }
@@ -68,7 +70,7 @@
   let { label, groups, onpick, end, element = $bindable(null) }: Props = $props();
 
   // A tool's fan opens above it, where its tooltip stands: the fan takes the place (scene dock).
-  const isFanOpen = $derived(groups.some((group) => group.tools.some((tool) => tool.hasFan && tool.isPressed)));
+  const isFanOpen = $derived(groups.some((group) => group.tools.some((tool) => tool.isFanOpen)));
   $effect(() => { if (isFanOpen) queueMicrotask(dismissBubble); });
 
   function pick(event: MouseEvent, id: string) {

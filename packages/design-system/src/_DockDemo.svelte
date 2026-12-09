@@ -28,7 +28,7 @@
   const groups = $derived<DockGroup[]>(
     (mode === 'reader' ? all.slice(0, 1) : mode === 'pens' ? all.filter((group) => group.id !== 'create') : all.filter((group) => group.id !== 'draw')).map((group) => ({
       ...group,
-      tools: group.tools.map((each) => ({ ...each, isPressed: tool === each.id, isHeld: tool === each.id && held })),
+      tools: group.tools.map((each) => ({ ...each, isPressed: tool === each.id, isHeld: tool === each.id && held, isFanOpen: tool === each.id && each.id === 'shape' })),
     })),
   );
 
