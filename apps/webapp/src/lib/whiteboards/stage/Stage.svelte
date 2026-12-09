@@ -112,7 +112,18 @@
   const guides = $derived(gesture?.kind === 'move' ? gesture.guides : []);
   const gaps = $derived(gesture?.kind === 'move' ? gesture.gaps ?? [] : []);
   const framing = $derived(gesture?.kind === 'size' ? gesture : undefined);
-  const drafting = $derived(gesture?.kind === 'draw' ? gesture.points : undefined);
+  /**
+   * The line in progress as the stroke it becomes, drawn by the stroke's renderer from the captured
+   * points with the pen's options (UC-CNV-01/29); the stored one is only thinned besides.
+   */
+  const drafting = $derived<Element | undefined>(
+    gesture?.kind === 'draw' && gesture.points.length > 0
+      ? {
+          id: 'drafting', kind: 'STROKE', pen, x: 0, y: 0, width: 0, height: 0, points: gesture.points.flatMap((p) => [p.x, p.y]),
+          ...(penOptions.color ? { color_token: penOptions.color } : {}), stroke_width: penOptions.width, ...('style' in penOptions ? { stroke_style: penOptions.style } : {}),
+        }
+      : undefined,
+  );
   const marquee = $derived(gesture?.kind === 'box' ? gesture : undefined);
   /** The line a gesture draws while it runs, the object it would attach to, and the side (§5.8, §6.5). */
   const connecting = $derived.by(() => {
@@ -784,7 +795,6 @@
     {framing}
     {drafting}
     {marquee}
-    {pen}
     {connecting}
     handled={store.selected.length > 0 && !store.editing && gesture?.kind !== 'move' && gesture?.kind !== 'connect' && gesture?.kind !== 'end' && !store.dropping ? store.selected : undefined}
     isWritable={store.writable && !isDrawing}

@@ -7,7 +7,7 @@
   import type { Component, ComponentProps } from 'svelte';
   import { tokenLength, type HandleId } from '@hubtask/design-system/components';
   import type { WhiteboardComment } from '@hubtask/sync-engine';
-  import { box, outlinePath, turnTransform, type Box, type Element, type ElementKind, type Gap, type Guide, type Pen, type Point, type Viewport } from '@hubtask/whiteboard';
+  import { box, outlinePath, turnTransform, type Box, type Element, type ElementKind, type Gap, type Guide, type Point, type Viewport } from '@hubtask/whiteboard';
 
   import type { Peer } from '../peers.ts';
   import { GRID } from '../store/placing.ts';
@@ -59,10 +59,10 @@
     gaps: readonly Gap[];
     /** A frame being drawn by dragging, its two corners on the board. */
     framing: { from: Point; to: Point } | undefined;
-    drafting: readonly Point[] | undefined;
+    /** The line in progress, as the stroke it becomes. */
+    drafting: Element | undefined;
     /** The selection box being drawn, its two corners on the board. */
     marquee: { from: Point; to: Point } | undefined;
-    pen: Pen;
     /** The line a gesture draws, with the object it leaves and the one it would attach to. */
     connecting: ComponentProps<typeof Overlays>['connecting'];
     /** The chosen objects, whose box and handles are drawn; none while nothing is chosen or they move. */
@@ -84,7 +84,7 @@
   }
 
   const {
-    view, isLifted, isGridOn, moving, shown, ctx, votes, votesOwn = false, ringed, found, voteX, guides, gaps, framing, drafting, marquee, pen, connecting, handled, isWritable, onhandle, pins, pending, openThread, onpin, peers, trailed = [], edges, spotlight, ownTrail,
+    view, isLifted, isGridOn, moving, shown, ctx, votes, votesOwn = false, ringed, found, voteX, guides, gaps, framing, drafting, marquee, connecting, handled, isWritable, onhandle, pins, pending, openThread, onpin, peers, trailed = [], edges, spotlight, ownTrail,
   }: Props = $props();
 
   const RENDERERS: Record<ElementKind, Component<{ element: Element; ctx: RenderContext }>> = {
@@ -144,7 +144,7 @@
   {#if framing}
     <rect class="drafting framing" x={Math.min(framing.from.x, framing.to.x)} y={Math.min(framing.from.y, framing.to.y)} width={Math.abs(framing.to.x - framing.from.x)} height={Math.abs(framing.to.y - framing.from.y)} data-board-framing />
   {/if}
-  <Overlays zoom={view.zoom} {guides} {gaps} {drafting} {marquee} {pen} {connecting} {pins} {pending} {openThread} {onpin} {peers} {trailed} {ownTrail}>
+  <Overlays zoom={view.zoom} {ctx} {guides} {gaps} {drafting} {marquee} {connecting} {pins} {pending} {openThread} {onpin} {peers} {trailed} {ownTrail}>
     {#if handled}
       <Handles chosen={handled.map((id) => ctx.byId.get(id)).filter((e): e is Element => !!e)} byId={ctx.byId} {view} {isWritable} {onhandle} />
     {/if}

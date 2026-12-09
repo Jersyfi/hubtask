@@ -232,7 +232,7 @@
       <svg class="picture" {viewBox} role="img" aria-label={t('app.whiteboards.canvas_live', { title: board.title, count: String(elements.length) })} aria-describedby={said.length > 0 ? wordsId : undefined}>
         <!-- The board's own drawing, every kind by its renderer, nothing chosen or overlaid (§8.6, S-14). -->
         <BoardSvg {view} isLifted isGridOn={false} shown={elements} {ctx} votes={NO_VOTES} voteX={() => 0} guides={[]} gaps={[]} moving={undefined} framing={undefined} drafting={undefined}
-          marquee={undefined} pen="PEN" connecting={undefined} handled={undefined} isWritable={false} onhandle={() => {}} pins={[]} openThread={undefined} onpin={() => {}} peers={[]} edges={undefined} />
+          marquee={undefined} connecting={undefined} handled={undefined} isWritable={false} onhandle={() => {}} pins={[]} openThread={undefined} onpin={() => {}} peers={[]} edges={undefined} />
       </svg>
       {#if said.length > 0}
         <details class="said" id={wordsId} data-board-words>

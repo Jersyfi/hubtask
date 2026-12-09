@@ -7,11 +7,13 @@
   import { tokens } from '@hubtask/design-system';
   import { Icon, tokenLength } from '@hubtask/design-system/components';
   import type { WhiteboardComment } from '@hubtask/sync-engine';
-  import { HEAD_SHAPES, PEN_WIDTH, SIDES, anchorOf, turnTransform, type Element, type Gap, type Guide, type Pen, type Point, type Side } from '@hubtask/whiteboard';
+  import { HEAD_SHAPES, SIDES, anchorOf, turnTransform, type Element, type Gap, type Guide, type Point, type Side } from '@hubtask/whiteboard';
 
   import { peerColour } from '../../../data/whiteboards.svelte.ts';
   import { t } from '../../../i18n/i18n.svelte.ts';
   import type { Peer } from '../../peers.ts';
+  import type { RenderContext } from './context.ts';
+  import Stroke from './Stroke.svelte';
   import Trail from './Trail.svelte';
 
   interface Pin { thread: WhiteboardComment; count: number; at: Point }
@@ -21,10 +23,10 @@
     guides: readonly Guide[];
     /** Equal gaps between three objects, each with its measure (§5.7, scene arrange). */
     gaps: readonly Gap[];
-    /** The stroke being drawn, with the pen drawing it. */
-    drafting: readonly Point[] | undefined;
+    ctx: RenderContext;
+    /** The line in progress, as the stroke it becomes. */
+    drafting: Element | undefined;
     marquee: { from: Point; to: Point } | undefined;
-    pen: Pen;
     /**
      * The line a gesture draws (§5.8, §6.5): its path; the object it leaves and that side; the
      * object it would attach to, ringed, and the side it would keep (scene connect); `set` where it
@@ -50,7 +52,7 @@
   /** The glyph that points the way a side faces. */
   const SIDE_ICON = { TOP: 'arrow-up', RIGHT: 'arrow-right', BOTTOM: 'arrow-down', LEFT: 'arrow-left' } as const;
 
-  const { zoom, guides, gaps, drafting, marquee, pen, connecting, pins, pending, openThread, onpin, peers, trailed, ownTrail, children }: Props = $props();
+  const { zoom, ctx, guides, gaps, drafting, marquee, connecting, pins, pending, openThread, onpin, peers, trailed, ownTrail, children }: Props = $props();
 
   // The marks a line's drawing puts at the screen's size, from the tokens (rule 15): a side's dot as
   // a handle, the side it leaves a ring wider, the side it would keep the turn's knob; the ring a
@@ -89,9 +91,7 @@
     <line class="guide" y1={guide.at} y2={guide.at} x1={guide.from} x2={guide.to} />
   {/if}
 {/each}
-{#if drafting && drafting.length > 0}
-  <polyline class="stroke" class:highlighter={pen === 'HIGHLIGHTER'} points={drafting.map((p) => `${p.x},${p.y}`).join(' ')} style:stroke-width={String(PEN_WIDTH[pen])} />
-{/if}
+{#if drafting}<g data-board-drafting><Stroke element={drafting} {ctx} /></g>{/if}
 {#if connecting}
   <path class="line-draft" class:set={!!connecting.set} d={connecting.d} data-board-draft={connecting.set ? 'set' : ''} />
   {#if connecting.set}
