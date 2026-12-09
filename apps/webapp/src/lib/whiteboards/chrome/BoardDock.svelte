@@ -3,36 +3,45 @@
 <script lang="ts">
   // The dock at the foot (W-2): the design system's `Dock` with the tools in their groups, each
   // with its key, and *Insert*; on a phone the way to the selection's bar; the shapes in a fan
-  // at their tool.
+  // at their tool, and the chosen pen's options at the pen.
   import { Button, Dock, FloatingBar, IconButton, Menu, type DockGroup, type MenuItem } from '@hubtask/design-system/components';
 
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
   import { command, toolCommand } from '../commands.ts';
-  import { DOCK, phoneDock, type DockTool } from '../dock.ts';
+  import { device } from '../../device.svelte.ts';
+  import { DOCK, dockGroups, penTool, phoneDock, type DockTool } from '../dock.ts';
   import type { BoardStore } from '../store/BoardStore.svelte.ts';
   import type { Tool } from '../tools/types.ts';
   import { palette } from '../../palette/palette.svelte.ts';
   import { boardRows, menuActs } from '../commands.ts';
   import OutlinePicker from './OutlinePicker.svelte';
+  import PenOptions from './PenOptions.svelte';
 
   const { store }: { store: BoardStore } = $props();
   const writable = $derived(store.writable);
   /** A tablet: the frame's middle widths, where *Insert* is a plus alone. */
   const isTablet = $derived(!viewport.isCompact && viewport.isBelowExpanded);
 
-  /** The dock as drawn here: what the reader may use (`commands.ts`); on a phone `phoneDock`'s, a writer's rest under ＋. */
+  /**
+   * The dock as drawn here: what the reader may use (`commands.ts`); on a phone `phoneDock`'s, the
+   * chosen drawing tool after select and a writer's rest under ＋. A pen carries its colour and words.
+   */
   const groups = $derived<DockGroup[]>(
-    DOCK.map((group) => ({
+    dockGroups(viewport.isCompact, writable, store.tool).map((group) => ({
       id: group.group,
       label: t(`app.whiteboards.group_${group.group}`),
       tools: group.tools
-        .filter((each) => command(toolCommand(each.tool)).applies(store) && (!viewport.isCompact || phoneDock(writable).includes(each.tool)))
+        .filter((each) => command(toolCommand(each.tool)).applies(store))
         .map((each) => {
           const it = command(toolCommand(each.tool));
+          const pen = each.tool === 'STROKE' || each.tool === 'HIGHLIGHTER' ? penTool(each.tool, device.pens, t) : undefined;
           return {
-            id: each.tool, label: t(it.label), icon: it.icon, key: viewport.isCompact ? undefined : each.key, detail: it.detail ? t(it.detail) : undefined,
-            isPressed: store.tool === each.tool, isHeld: store.tool === each.tool && store.held, hasFan: each.tool === 'SHAPE',
+            id: each.tool, label: t(it.label), icon: it.icon, key: viewport.isCompact ? undefined : each.key,
+            detail: pen ? pen.detail : it.detail ? t(it.detail) : undefined,
+            isPressed: store.tool === each.tool, isHeld: store.tool === each.tool && store.held,
+            // On a phone no corner mark: a second press there opens a sheet (scene pens).
+            hasFan: each.tool === 'SHAPE' || (!!pen && !viewport.isCompact), tone: pen?.tone,
           };
         }),
     })).filter((group) => group.tools.length > 0),
@@ -97,6 +106,7 @@
   <!-- A reader's dock ends with hand: no Insert, and no seam before nothing (§11.6). -->
   <Dock label={t('app.whiteboards.tools')} {groups} bind:element={store.parts.tools} end={writable ? insert : undefined} onpick={(id, how) => command(toolCommand(id as DockTool)).run(store, how)} />
 </div>
+{#if store.tool === 'STROKE' || store.tool === 'HIGHLIGHTER'}<PenOptions {store} />{/if}
 {#if store.tool === 'SHAPE'}
   <!-- The twenty outlines as pictures in a popover at their tool (W-2, L-8; scene dock). -->
   <FloatingBar class="fan" role="group" aria-label={t('app.whiteboards.shape')} data-board-fan>

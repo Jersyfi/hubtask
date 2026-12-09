@@ -59,7 +59,7 @@ import { formatCount } from '../../i18n/number.ts';
 import { renderProblem, type RenderedProblem } from '../../problem.ts';
 import { keyboardTool } from '../keys.ts';
 import { frameOrder, readingOrder } from '../list.ts';
-import { afterUse } from '../dock.ts';
+import { afterUse, opensOptions } from '../dock.ts';
 import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
 import { keepThenReplace, versionWords } from '../restore.ts';
 import { backCode, besideCode, changedCode, isWordKind, offerState, putBackOf, unkeptCode, wordsLeft, type Offer, type OfferState } from '../editgone.ts';
@@ -215,6 +215,8 @@ export class BoardStore {
   shape = $state<Shape>('RECTANGLE');
   /** A double click on a tool holds it; otherwise it springs back to select after one use (W-3). */
   held = $state(false);
+  /** The chosen pen's or marker's options stand open (UC-CNV-01/28). */
+  isPenOpen = $state(false);
   /** The held space bar is the hand for as long as it is down. */
   spaceHeld = $state(false);
   /** The gesture a pointer is in on the stage, between its press and its release. */
@@ -2496,6 +2498,11 @@ export class BoardStore {
    * keyboard (a click with no pointer behind it) it acts at once, at the centre of the view.
    */
   pickTool(next: Tool, byKeyboard: boolean, hold = false): void {
+    if (opensOptions(this.tool, next, hold)) {
+      this.isPenOpen = !this.isPenOpen;
+      return;
+    }
+    this.isPenOpen = false;
     // Another tool gives a pending pin up: it would point at nothing the person is doing.
     if (next !== 'COMMENT') this.dropPendingPin();
     this.held = hold;
