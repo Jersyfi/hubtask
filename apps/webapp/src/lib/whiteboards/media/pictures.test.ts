@@ -49,6 +49,21 @@ test(`at most ${LOADS_AT_ONCE} load at once, and a loaded picture frees its plac
   assert.equal(queue.ask('a', url('a'), true), url('a'), 'a drawn picture is drawn again at once');
 });
 
+test('the queue is quiet only while nothing loads and no refusal holds the pictures back', async () => {
+  const { queue, advance, settle } = queueWith(() => ({ kind: 'refused', retryAfterMs: 2000 }));
+  assert.equal(queue.isQuiet, true, 'an empty queue');
+  fill(queue, ['a', 'b']);
+  assert.equal(queue.isQuiet, false, 'two pictures load');
+  queue.loaded('a');
+  assert.equal(queue.isQuiet, false, 'one still loads');
+  queue.failed('b');
+  await settle();
+  assert.equal(queue.isQuiet, false, 'a refusal holds the pictures back');
+  advance(LONGEST_REST_MS);
+  queue.loaded('a');
+  assert.equal(queue.isQuiet, false, 'one at a time since the refusal');
+});
+
 test('a pause whose timer runs a moment early by the clock still ends', async () => {
   const clock = { now: 0 };
   const timers: (() => void)[] = [];

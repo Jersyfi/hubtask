@@ -21,6 +21,8 @@ class PictureSamples {
   readonly #started = new Set<string>();
   readonly #waiting: string[] = [];
   #running = 0;
+  /** Waiting for the board's pictures to hold no place. */
+  #isAsking = false;
 
   /** A picture's sample, once read; undefined until then and where it cannot be read. */
   sampleOf(mediaId: string | null | undefined): Sample | undefined {
@@ -28,8 +30,9 @@ class PictureSamples {
   }
 
   /**
-   * A picture drew: its reading starts, once per page, behind at most `AT_ONCE` others, so it
-   * never delays a picture. A JPEG and anything else without a see-through area are never read.
+   * A picture drew: its reading starts, once per page, behind at most `AT_ONCE` others and only
+   * while no picture holds a place to load, so it never delays a picture. A JPEG and anything else
+   * without a see-through area are never read.
    */
   drawn(mediaId: string | null | undefined): void {
     if (!mediaId || this.#started.has(mediaId)) return;
@@ -40,15 +43,21 @@ class PictureSamples {
     this.#next();
   }
 
+  /** Reads only while the board's pictures are quiet, so the page keeps to its few downloads at once (FC-29). */
   #next(): void {
-    while (this.#running < AT_ONCE && this.#waiting.length > 0) {
-      const id = this.#waiting.shift() as string;
-      this.#running += 1;
-      void this.#read(id).finally(() => {
-        this.#running -= 1;
-        this.#next();
-      });
-    }
+    if (this.#isAsking || this.#running >= AT_ONCE || this.#waiting.length === 0) return;
+    this.#isAsking = true;
+    media.whenPicturesIdle(() => {
+      this.#isAsking = false;
+      while (this.#running < AT_ONCE && this.#waiting.length > 0) {
+        const id = this.#waiting.shift() as string;
+        this.#running += 1;
+        void this.#read(id).finally(() => {
+          this.#running -= 1;
+          this.#next();
+        });
+      }
+    });
   }
 
   async #read(mediaId: string): Promise<void> {

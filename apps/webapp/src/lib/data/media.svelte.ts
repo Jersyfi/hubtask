@@ -116,6 +116,8 @@ class Media {
   #pace = new ReadPace();
   /** A turn asks every board picture again: a place came free or a rest ended. */
   #turn = $state(0);
+  /** What waits for the board's pictures to hold no place (`whenPicturesIdle`). */
+  #idleWaiting: (() => void)[] = [];
   /** Which board is drawn: a read started for one that was left does not go on. */
   #board = 0;
   #holders = boardHolders(() => this.#left());
@@ -124,7 +126,10 @@ class Media {
     after: (ms, run) => { setTimeout(run, ms); },
     probe: (id, url) => this.#probe(id, url),
     read: (id) => this.#readForPicture(id),
-    changed: () => { this.#turn += 1; },
+    changed: () => {
+      this.#turn += 1;
+      this.#whenIdle();
+    },
     forget: (url) => URL.revokeObjectURL(url),
   });
   /** Asked for while a board's list was read: the queue each goes to if the list does not bring it. */
@@ -219,6 +224,20 @@ class Media {
     const record = this.#records[mediaId];
     if (record && !isOnItsWay(record) && record.status !== 'READY') return true;
     return this.#unknown.has(mediaId) || now < (this.#unreadable.get(mediaId) ?? 0) || this.#pictures.isBroken(mediaId);
+  }
+
+  /**
+   * Runs `run` once no board's picture holds a place - none loading, none whose record is read - and
+   * no refusal holds them back, so a read beside the pictures (a picture's plate) never adds to the
+   * few the board loads at once, nor spends the budget they wait for.
+   */
+  whenPicturesIdle(run: () => void): void {
+    this.#idleWaiting.push(run);
+    this.#whenIdle();
+  }
+
+  #whenIdle(): void {
+    if (this.#pictures.isQuiet) for (const run of this.#idleWaiting.splice(0)) run();
   }
 
   /** A board's picture loaded, failed to, or left the stage; each frees its place for the next. */

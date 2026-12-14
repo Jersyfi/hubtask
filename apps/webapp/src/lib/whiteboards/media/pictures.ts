@@ -135,6 +135,11 @@ export class PictureQueue {
     return this.#places.size;
   }
 
+  /** Whether nothing loads, and no refusal holds the pictures back: a read beside them may go now. */
+  get isQuiet(): boolean {
+    return this.#places.size === 0 && !this.#isCareful && this.#deps.now() >= this.#pausedUntil;
+  }
+
   /** What a drawn picture was drawn from, or undefined. */
   drawnFrom(id: string): string | undefined {
     return this.#drawn.get(id);
