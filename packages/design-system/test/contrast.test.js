@@ -37,6 +37,9 @@ const NON_TEXT = 3;
  * `decorative` carries a reason rather than a bare exemption. An exemption without a reason is how
  * a check shrinks: the next token to fail is the next token to be listed here.
  */
+/** A board's four colours besides Default, which is `bg.canvas` (D-62, D-63). */
+const BOARD_PAPERS = ['amber', 'blue', 'green', 'violet'].map((colour) => `board.paper.${colour}`);
+
 const ROLES = {
   // Backgrounds text is read on.
   'bg.canvas': 'surface',
@@ -144,13 +147,16 @@ const ROLES = {
   // The plate behind a picture that would vanish on the board (D-76): no text stands on it, so it
   // is measured as a graphic against the board's bases, not as a surface under every text.
   'board.picture-plate': 'picture-plate',
+  // A board's colour (D-63) is what the board is drawn on: measured under every text, border and
+  // accent as the canvas is.
+  ...Object.fromEntries(BOARD_PAPERS.map((dotted) => [dotted, 'surface'])),
 };
 
 /**
- * What a whiteboard is drawn on (D-80). Ink (`text.primary`) and the ten pens (the labels' `fg`)
- * are read on it as text, and the plate stands on it as a graphic.
+ * What a whiteboard is drawn on (D-80): the canvas and each board colour. Ink (`text.primary`) and
+ * the ten pens (the labels' `fg`) are read on it as text, and the plate stands on it as a graphic.
  */
-const BOARD_BASES = ['bg.canvas'];
+const BOARD_BASES = ['bg.canvas', ...BOARD_PAPERS];
 const BOARD_INKS = (dotted) => dotted === 'text.primary' || (dotted.startsWith('label.') && dotted.endsWith('.fg'));
 
 // The ten label pairs are generated rather than listed: the point of the check is that it grows
@@ -338,6 +344,11 @@ function pairs(mode) {
     if (role === 'label-fg') {
       const background = flatten(tileOf(dotted));
       out.push([dotted, tileOf(dotted), on(dotted, background), background, BODY_TEXT]);
+    }
+    // The words on a note stand in ink on the note's fill, a label's `bg` (D-80, N-37).
+    if (role === 'label-bg' && dotted.startsWith('label.')) {
+      const fill = flatten(dotted);
+      out.push(['text.primary', `${dotted} (a note)`, on('text.primary', fill), fill, BODY_TEXT]);
     }
     if (role === 'picture-plate') {
       for (const base of BOARD_BASES) out.push([dotted, `${base} (the board)`, on(dotted, flatten(base)), flatten(base), NON_TEXT]);
