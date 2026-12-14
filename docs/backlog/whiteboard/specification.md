@@ -2924,3 +2924,136 @@ pull request leaves draft, and a database migrated on this branch is rebuilt.
 
 UC-CNV-01 check 32 is proven with the client's walk (`specification-client.md` §17.6); the server
 tests above name the check in their titles.
+
+## 14. Feedback round 2: the board's colour
+
+The server's part of feedback round 2 (`README.md` §19, D-62 to D-82). The plate (D-76, D-77)
+has no server part: it is read and drawn on the device, and nothing of it is stored. Every
+statement about today's code was read at `84fa0e14f`. The design brief is `README.md` §19.6. The
+colour follows the background of §13 member by member; where this section says "as §13", the text
+there holds with `background_color` for `background`.
+
+### 14.1 What holds today
+
+* `Board` holds `Background` with `ParseBackground` and the field `background`
+  (`core/domain/model/whiteboard/Board.go:121-175`); `Change` has `Title`, `Scene` and
+  `Background`.
+* Migration `0474_whiteboard_background.sql` adds `background text NOT NULL DEFAULT 'DOTS'`; it is
+  the highest migration on this branch, and `main` ends at 0467. A database that ran 0474 (the
+  demo's) keeps it (D-68).
+* The queries that turn a row into a board select `background`: `db/queries/Whiteboard.sql` (seven
+  places), `SnapshotWhiteboards` in `db/queries/Sync.sql`, and `ImportWhiteboard` in
+  `db/queries/BackupImport.sql`, which writes it with `COALESCE(r.background, 'DOTS')` and sets it
+  over a board that is there. `db/schema.sql` carries the column, so the archive's column-coverage
+  test sees it.
+* `UpdateWhiteboard` skips the version for a change whose only field is `background`
+  (`core/application/service/whiteboard/Boards.go:448-449`); its descriptor's `Input` names
+  `background` as a string without an enumeration (`Boards.go:483-484`), and its handler parses it
+  (`Boards.go:503-513`). `BoardOutput` emits `background` (`Studio.go:325-327`).
+* `CopyWhiteboard` copies the source's background (`Copy.go:108`); the native file, a version and a
+  template carry no background (§13.6).
+* `api/openapi.yaml`: `Whiteboard.background` is required, `enum: [DOTS, LINES, NONE]`;
+  `WhiteboardChange.background` optional; `updateWhiteboard` documents
+  `whiteboards.background_invalid`.
+
+### 14.2 The member
+
+| Member | Domain | Wire | Default | Who changes it |
+|---|---|---|---|---|
+| `background_color` | `whiteboard.BackgroundColor`, a string type with `BackgroundColorDefault`, `BackgroundColorAmber`, `BackgroundColorBlue`, `BackgroundColorGreen`, `BackgroundColorViolet` | `DEFAULT`, `AMBER`, `BLUE`, `GREEN`, `VIOLET` | `DEFAULT` | whoever may write the board, as the background |
+
+`ParseBackgroundColor(string) (BackgroundColor, error)` answers
+`whiteboards.background_color_invalid` for any other value, an `invalid` field error on
+`/background_color`, as `ParseBackground` does. `Board` gains `BackgroundColor`; `NewBoard` sets
+`BackgroundColorDefault`; `Change` gains `BackgroundColor *BackgroundColor`; `Changed` sets it and
+answers the field `background_color` (`FieldBackgroundColor`) when it differs, nothing when it is
+the same.
+
+### 14.3 `0475_whiteboard_background_color.sql`
+
+```sql
+-- A board's colour (UC-CNV-01 check 36; whiteboard specification §14.3): DEFAULT, AMBER, BLUE,
+-- GREEN or VIOLET, the same for everyone, each person seeing its light or dark tone.
+--
+-- Additive and safe for a rolling update (rule 12): a constant default is a catalogue change only.
+-- An older process's insert takes the default and its update leaves the column alone. No inline
+-- CHECK on a released table: every path that sets it takes the value from the domain's
+-- ParseBackgroundColor or its constants.
+
+-- +goose Up
+SET lock_timeout = '5s';
+ALTER TABLE whiteboard ADD COLUMN IF NOT EXISTS background_color text NOT NULL DEFAULT 'DEFAULT';
+RESET lock_timeout;
+```
+
+The forward-only `Down` of 0474 is copied. A new migration and not a change of 0474 (D-68). The
+number is the next after the branch's last; if `main` takes 0475 first, the migration takes the next
+free number before the pull request leaves draft, as §13.3 says for 0474. `db/schema.sql` gains the
+column.
+
+### 14.4 The queries
+
+* Every query of `db/queries/Whiteboard.sql` that selects `background` selects `background_color`
+  beside it; `InsertWhiteboard` takes `sqlc.arg('background_color')` (a board made new, from a
+  template or from a file passes `DEFAULT`, a copy its source's); `UpdateWhiteboard` sets it beside
+  the background.
+* `SnapshotWhiteboards` (`db/queries/Sync.sql`) selects it.
+* `ImportWhiteboard` (`db/queries/BackupImport.sql`) writes `COALESCE(r.background_color,
+  'DEFAULT')` and sets it over a board that is there; an archive written before 0475 restores
+  `DEFAULT`. The export of the archive reads whole rows and needs no change
+  (`db/queries/BackupExport.sql`).
+
+`make generate` regenerates the code and leaves no diff after it.
+
+### 14.5 The contract (`api/openapi.yaml`, rule 11)
+
+* `Whiteboard` gains `background_color`, required in the answer, `enum: [DEFAULT, AMBER, BLUE,
+  GREEN, VIOLET]`, described "The board's colour, the same for everyone; each person sees its
+  light or dark tone. DEFAULT is the canvas of the person's appearance."
+* `WhiteboardChange` gains `background_color`, optional, the same enumeration, described "Sets the
+  board's colour; only whoever may write the board. Another value is refused with
+  whiteboards.background_color_invalid. On a board whose colour was once chosen in the app, the
+  app's next save writes that choice back."
+* `updateWhiteboard`'s description names the colour beside the background, and its answers the
+  refusal `whiteboards.background_color_invalid` (422).
+* No operation is added, no field renamed or removed. `hubctl` and `sdk/` take the field from the
+  contract (`make generate`, `make api-client`). The MCP door takes it from the descriptor: its
+  `Input` gains `background_color`, a string without an `Enum` ("The colour: DEFAULT, AMBER, BLUE,
+  GREEN or VIOLET; a change of it alone makes no version. On a board whose colour was once chosen
+  in the app, the app's next save writes that choice back."), its handler parses it into
+  `Change.BackgroundColor`, and `BoardOutput` emits `background_color`.
+* The message code `whiteboards.background_color_invalid` is translated in `locales/en.json` and
+  `locales/de.json` (`specification-client.md` §18.3).
+
+### 14.6 The use case and the copies
+
+* `UpdateWhiteboard` passes `Change.BackgroundColor` to `Changed`. Authorisation stays where it
+  is: `authorizeWrite` in the application layer (rule 2); a reader of the hub is refused as for
+  the background. A change of the colour writes the board, bumps its version and records the
+  change log's `whiteboard` upsert with the board's output.
+* A change whose fields are only `background` and `background_color` makes no version and folds
+  none: the test at `Boards.go:449` keeps every field but the two out of the version's reason.
+* `CopyWhiteboard` copies the stored colour with the background (`Copy.go:108`). A colour not yet
+  saved from the live document is not copied.
+* The native file, its package, the SVG that carries a board, a version and a template do not carry
+  the colour (D-74); a board made from a template or a file opens on `DEFAULT`; restoring a version
+  leaves the colour as it is. The workspace's archive carries it.
+
+### 14.7 Tests
+
+| Test | Asserts |
+|---|---|
+| `TestParseBackgroundColor` (`core/domain/model/whiteboard/Board_test.go`, table) | the five values parse; `""`, `amber`, `RED` and `PAPER` are refused with `whiteboards.background_color_invalid` on `/background_color` |
+| `TestChangedSetsTheBackgroundColor` (same file, table) | a new value answers the field `background_color`; the same value answers none; the title, the objects and the background stay |
+| `TestUpdateWhiteboardSetsTheBackgroundColor` (`Boards_test.go`) | a writer sets `AMBER` and reads it back; a reader of the hub is refused by the write gate and the board is unchanged; the change log records the upsert with `background_color` (UC-CNV-01 check 36) |
+| `TestABackgroundColorChangeMakesNoVersion` (`Boards_test.go`) | a change of the colour alone, and of the colour and the background, adds no version and folds none; a change of the title and the colour does as today |
+| `TestCopyKeepsTheBackgroundColor` (`Copy_test.go`) | a copy of a `VIOLET` board is `VIOLET` |
+| `TestABoardKeepsItsBackgroundColor` (`test/integration/whiteboard_repository_test.go`) | the column round-trips through `Update` and `Find`; a row inserted without the column reads `DEFAULT`; another tenant's board is not found by `Find` and not changed by `Update` (cross-tenant negative) |
+| `TestABoardsBackgroundColorTravelsThroughTheArchive` (same file) | the export carries `GREEN`; a restore writes it into an empty workspace and over a board set to `BLUE`; a row without the key restores `DEFAULT`; `TestARestoreWritesBackEveryColumnTheSchemaHolds` holds the column |
+| `presentation/rest/BoardBackgroundDoor_test.go` (extended) | a PATCH with `background_color: "AMBER"` reaches `UpdateWhiteboard` and answers 200; `background_color: 7` is 400 `request.body_malformed`; `background_color: "PAPER"` reaches the use case and answers 422 `whiteboards.background_color_invalid` |
+| `presentation/mcp/BackgroundTool_test.go` (extended) | the `update_whiteboard` tool's input schema holds `background_color` as a string without an enumeration; the input `AMBER` reaches the change and the output answers `background_color` |
+| `make generate` | leaves no diff |
+| `make gate-upgrade` | an installation upgraded across 0475 reads its boards `DEFAULT` |
+
+UC-CNV-01 check 36 is proven with the client's walk (`specification-client.md` §18.5); the server
+tests above name the check in their titles' comments.

@@ -3012,3 +3012,275 @@ The walks run at 1440 light and dark and at 390 where the table says so, by the 
 check says so (`apps/webapp/e2e/AGENTS.md`). A walk that needs full screen runs in Chromium, where
 the Fullscreen API answers in a headless browser; where it does not, the walk asserts the frame
 and says so in its title.
+
+## 18. Feedback round 2: pictures in either light, the board's colour
+
+The client's part of feedback round 2 (`README.md` §19, D-62 to D-82). Read at `84fa0e14f`; `WB`,
+`PKG`, `CANVAS` and `DS` as in §17. The premises are FP-1 to FP-20 and the choices FC-1 to FC-24
+in `build-plan.md`, "Feedback round 2". The scenes are `colour` and `plate`. No new third-party
+dependency; every colour, radius and width is a token (rule 15). Package A (§18.1) is built
+before package B (§18.2); §18.1 names where B changes what A built.
+
+### 18.1 The plate (package A)
+
+**The token.** `tokens.json` gains the semantic token `board.picture-plate`: light
+`{primitive.color.neutral.875}` (#242B3E), dark `{primitive.color.neutral.100}` (#E9ECF4); CSS
+`--board-picture-plate`. `make tokens` writes it to `tokens.css` and to `values` in `tokens.ts`;
+`LabelTokens.go` holds the label tokens alone and does not change. In
+`packages/design-system/test/contrast.test.js` it gets a role of its own, `picture-plate`: no text
+is measured on it, and it is measured at 3 : 1 or more (`NON_TEXT`) against `bg.canvas` of its mode
+and, from B1, against every `board.paper.*` of its mode (measured 11.90 or more). The same step
+declares the pairs of D-80: `text.primary` and each label colour's `fg` at 4.5 : 1 or more on
+`bg.canvas` in both modes (measured 6.54 or more in light, 13.10 or more in dark).
+
+**The rule** (pure, `WB/media/plate.ts`, new).
+
+* `sampleOf(pixels: ArrayLike<number>): Sample | undefined` reads a picture's RGBA pixels into
+  `{ luminance, isSeeThrough }`. `luminance` is the average WCAG luminance of what the picture
+  paints, each pixel weighted by its opacity: `paintedLuminance(pixels)`, taken out of
+  `contrastOf` in `apps/webapp/src/lib/workspace/branding.ts`, which then calls it and keeps its
+  behaviour. `isSeeThrough` is true where any pixel's opacity is under 255. A picture that paints
+  nothing answers `undefined`.
+* `needsPlate(sample, baseHex): boolean` is true where the picture is see-through and the ratio of
+  its luminance to the base's stands under 3 (`HARD_BELOW` in `branding.ts`, exported as the one
+  floor for a graphic, WCAG 1.4.11).
+* `platesOf(sample, bases: { light: string; dark: string })` answers `{ light, dark }`, whether
+  the picture needs a plate on each base.
+
+**The reading** (`WB/media/plates.svelte.ts`, new, one instance for the page, as `media` is).
+
+* `plates.sampleOf(mediaId)` answers the sample, reactive, `undefined` until it is read. The first
+  ask starts a read; every later ask, on any board of the page, answers the same sample. An
+  upload's bytes never change (only office files are edited, `core/application/service/media/Wopi.go`),
+  so the sample stays for the page's life.
+* Only a picture whose upload is a PNG, a GIF, a WebP or an SVG is read (its record's
+  `content_type`); a JPEG has no see-through area and is never read.
+* The read starts only after the picture has drawn on the stage (`coverLoaded(id, 'loaded')`), so
+  it never delays a picture, and at most `AT_ONCE` (4, exported from `WB/export/pictures.ts`) run at
+  once.
+* The bytes come as `export/pictures.ts` reads them: `media.downloadUrl(id, now)`, then
+  `engine.receive({ url, timeoutMs: transferTimeoutFor(size) })`. The pixels come from
+  `pixelsOf(blob)` (`apps/webapp/src/lib/workspace/pixels.ts`), which draws the bytes into a canvas
+  of at most 64 pixels on its long side. `pixelsOf` gains one path: where `createImageBitmap`
+  refuses the bytes, as Chromium does for an SVG, it draws them through an image element loaded from
+  an object address of the same bytes, as `export/exports.ts` (`canvasOf`) draws an export. Bytes
+  of the page's own reading never taint the canvas.
+* An animated GIF or WebP is judged by its first frame, which is what the canvas is given. A large
+  picture costs its download and one decode into the small canvas.
+* A read that fails — no answer, the storage refusing to let the page read it (§10.2's case), the
+  workspace's download budget refusing for the moment (D-01), bytes the browser cannot decode —
+  leaves the picture without a plate, as it is drawn today, and is not tried again on that page.
+  Nothing is said: the picture itself is shown.
+* What it costs: one more download of each PNG, GIF, WebP and SVG picture a page draws, once per
+  page. The download address answers `Cache-Control: private, no-store`
+  (`presentation/rest/MediaController.go:172`), so the browser's cache does not serve it, and it
+  counts against the workspace's download budget of D-01 as the picture's own download does.
+
+**Why the device reads the pixels** (FC-2). The stage draws a picture as `<image href>` from its
+signed download address, which may be on the storage's own origin (`presentation/webui/Handler.go`,
+`PolicyFor`); such an element's pixels cannot be read back, and an image fetched again in CORS mode
+would be a second download as well. The export already reads every picture's bytes through the
+engine, the one way the app fetches, and can read them wherever an export can include the
+picture. The options not taken: the client that places a picture computing a tone and storing it
+on the element (a new member on every IMAGE, a scene version, and nothing for pictures already on
+boards or brought in by an import), and the server computing it when the upload is confirmed (a
+member of the media record, a migration in another context, and no SVG, which the server cannot
+draw). Either would be a contract addition; neither is needed while the export's way works.
+
+**Drawing it** (`WB/stage/render/Picture.svelte`).
+
+* `RenderContext` (`WB/stage/render/context.ts`) gains `plate?(mediaId: string): { light: boolean;
+  dark: boolean } | undefined`. The stage, the embed and the import preview give it, each by
+  `platesOf(plates.sampleOf(id), bases)` against what it stands on, the bases' values read from
+  `values.light` and `values.dark` of `@hubtask/design-system` (a measurement, which a custom
+  property cannot reach): the stage `bg.canvas`, the embed `bg.surface-sunken` (`BoardView.svelte`,
+  `.view`), the import preview `bg.canvas`. Package B replaces the stage's and the embed's base by
+  the board's colour where it is not *Default* (§18.2).
+* While the picture is drawn (`href`), a `<rect class="plate">` of the element's box (`e.x`,
+  `e.y`, `e.width`, `e.height`) stands before the `<image>`, inside the same turned group, filled
+  `var(--board-picture-plate)` with the corner `rx: var(--r-sm)`, `aria-hidden`, taking no pointer.
+  It carries `data-in-light` and `data-in-dark` as `plate` answers. Its CSS shows it only in the light
+  it is for — `:global(:root[data-theme='dark']) .plate:not([data-in-dark])` and
+  `:global(:root:not([data-theme='dark'])) .plate:not([data-in-light])` are not displayed — the way
+  `WorkspaceMark.svelte:102-103` follows the theme. The component never reads the theme
+  (`apps/webapp/AGENTS.md`), and a change of the appearance needs no new reading.
+* The place of a picture still loading, and a broken picture, have no plate.
+* A plate appears once its sample is read, without a transition.
+* Under forced colours the plate keeps its token colour (`forced-color-adjust: none` on it), and
+  the picture keeps its own colours as the browser leaves them; the rule is the same as without
+  forced colours (D-73). Under more contrast nothing changes.
+* Presenting draws the same stage: each follower sees the plates of their own light.
+
+**Exports** (D-77, D-81; `WB/export/exports.ts`, `PKG/svg.ts`).
+
+* `svgOf` answers, in `media(id)`, a `plate: { fill, radius }` for a picture that needs one on the
+  export's background: on *Light* against `pictureColours('light').paper`, on *Dark* against
+  `pictureColours('dark').paper`, its fill `board.picture-plate` of that theme and its radius
+  `tokenLength('--r-sm')`, as the tick's radius is read. On *None* (`isPaperless`) no picture gets a
+  plate.
+* The sample is the page's (`plates.sampleOf`) where it was read; otherwise it is read from the
+  blob `pictureBytes` already holds (`sampleOf(await pixelsOf(blob))`), so an export reads no byte
+  twice.
+* `PKG/svg.ts`'s `IMAGE` case draws `<rect x y width height rx fill>` before the `<image>` where
+  `shown.plate` is given. `PKG` imports nothing of the design system: the colour and the radius
+  come in, as the colours and the tick do (KC-37).
+* A PNG, a PDF and *Copy as picture* draw the SVG, so they carry the plate too. A PDF on *None*
+  lays the light paper under its pages as today (`canvasOf(svg, true)`), without a plate.
+
+**States.** Full: each see-through picture that would vanish stands on its plate, in the light it
+is for. Empty: a board without pictures draws nothing of it. Loading: a picture's place, then the
+picture, then, once read, its plate. Refused: a picture whose bytes the page may not read back
+(another origin without the operator's rule) is drawn without a plate; an export names it as
+today. Offline: nothing is read; a picture drawn already keeps the plate it had.
+
+### 18.2 The board's colour (package B)
+
+**The tokens** (D-63). `tokens.json` gains four primitive steps, `amber.1000` #19140A,
+`sky.1000` #0B1724, `mint.1000` #0B1914 and `violet.1000` #161122, and the semantic group `board`
+gains `paper` with `amber`, `blue`, `green` and `violet`: light `{primitive.color.amber.100}`,
+`{primitive.color.sky.100}`, `{primitive.color.mint.100}`, `{primitive.color.violet.100}`; dark
+the four new steps. CSS `--board-paper-amber`, `--board-paper-blue`, `--board-paper-green`,
+`--board-paper-violet`. In `contrast.test.js` each has the role `surface`, so every text, border and
+accent is measured on it as on `bg.canvas`; the pairs of D-80 and the plate's floor extend to each
+(measured: ink 15.20 or more, pens 6.52 or more in light and 12.19 or more in dark, the plate 11.90
+or more).
+
+**`SwatchGroup`** (`DS/SwatchGroup.svelte`) gains `look: 'board'` and the swatch colour `canvas`
+(`bg.canvas`). Under `board` the four label tokens draw `--board-paper-<colour>` (the label `blue`
+draws `--board-paper-blue`), `canvas` draws `--bg-canvas`, and the tick is `text.primary`. The
+design system's stories and `swatchgroup.test.js` cover it; `design-system.md` names the look. A
+design-system component change (`packages/design-system/AGENTS.md`), named to the owner as D-10
+names the concept's others.
+
+**The live document** (D-66). `PKG/background.ts` gains `BackgroundColor` (`'DEFAULT' | 'AMBER' |
+'BLUE' | 'GREEN' | 'VIOLET'`), `BACKGROUND_COLORS`, `isBackgroundColor`,
+`backgroundColorIn(doc)`, `setBackgroundColor(doc, value)` and
+`drawnBackgroundColor(live, read)`: the map's value, else the read's `background_color`, else
+`DEFAULT`. The key is `background_color` in the map `board`, beside `background`;
+`observeBackground` already observes the whole map. A change is no undo step, as the background's.
+
+**Saving.** The saver's key (`saveKey`, `WB/scene.ts`) holds the colour the board draws beside the
+background, so a change of the colour alone is unsaved. `sceneChange`
+(`apps/webapp/src/lib/data/whiteboards.ts:23`) carries `background_color` when the map holds one,
+and none otherwise. Nothing else of the saver changes. What §17.2 accepts for the background holds
+for the colour: an older server refuses one save that names it, and a colour set through the API
+holds only on a board whose live document never had one chosen.
+
+**The store.** `BoardStore` gains `backgroundColor` (the drawn colour) and
+`chooseBackgroundColor(value)`, built as `chooseBackground` (`WB/store/BoardStore.svelte.ts:256`):
+nothing for a reader, `refuseConnecting()` while the live document connects, else the map is set.
+
+**The stage** (`CANVAS`, `WB/stage/Stage.svelte`).
+
+* `.stage` (`CANVAS:442`) carries `data-board-colour` with the drawn colour, and its background
+  is the colour's token: `.stage[data-board-colour='AMBER'] { background: var(--board-paper-amber) }`
+  and likewise for the other three; `DEFAULT` keeps `var(--bg-canvas)`.
+* The board's `<svg>` (`Stage.svelte:779`) carries the same attribute, and on it the colour sets
+  `--bg-canvas` to the colour's token, so the frame's field (`BoardSvg.svelte:190`), a connector's
+  label pill (`render/Connector.svelte:62`) and the veil round a presented frame
+  (`BoardSvg.svelte:278`) take it. The islands, the panes and the dialogs inside `.stage` keep
+  `bg.canvas`: the frames pane's pictures (`FramesPane.svelte:187`) and the import preview
+  (`ImportPreview.svelte:92`) read it and do not take the colour (D-72).
+* Under `forced-colors: active` none of the colour's rules apply: the stage takes the system's
+  colours (D-73). Under `prefers-contrast: more` the colour stays.
+* Presenting keeps the colour; the pattern goes as today (D-72).
+* The plate's base on the stage becomes the colour's token in each light (§18.1).
+
+**The embed** (`WB/BoardView.svelte`). The colour is read from its read-only live document's map,
+else from its read, as the background is (`BoardView.svelte:58-68`). `.view` carries
+`data-board-colour`; a colour other than `DEFAULT` sets its background and its SVG's `--bg-canvas`
+to the colour's token; `DEFAULT` keeps `bg.surface-sunken`. The plate's base follows.
+
+**Unchanged** (D-72): the import preview, thumbnails (`BoardThumbnail.svelte`), the minimap and the
+frames pane.
+
+**The board menu** (`WB/chrome/TitleIsland.svelte:81-136`). The group *Background* with its three
+radio rows goes. For whoever may write the board, where it stood, after a separator: one row,
+*Background …* (`app.whiteboards.background_more`), its `description` the board's colour and
+pattern (`app.whiteboards.background_summary`, "Amber · Lines"). It opens the panel and closes the
+menu. *Snap to the grid* stays after it. A reader's menu has no row. While a version is looked at
+the row is disabled with `app.whiteboards.looking_menu_reason`, as the other writer rows are. At
+390 the row stands in the phone's sheet, without a key.
+
+**The panel** (`WB/chrome/BackgroundOptions.svelte`, new), built as `PenOptions.svelte`.
+
+* The design system's `Popover`, labelled *Background*, hung at the title island's ⋯ button,
+  `placement` block-end and start; at compact width the `Popover` is its `Sheet` with the title
+  *Background*.
+* *Colour*: a `SwatchGroup` labelled *Colour* (`app.whiteboards.colour`), `look="board"`, the
+  five in the order *Default*, *Amber*, *Blue*, *Green*, *Violet*, each named by its word
+  (`app.whiteboards.colour_default`, `app.colour.amber`, `app.colour.blue`, `app.colour.green`,
+  `app.colour.violet`).
+* *Pattern*: a `SegmentedControl` labelled *Pattern* (`app.whiteboards.pattern`) with *Dots*,
+  *Lines* and *None*, the existing words.
+* A choice applies at once, for everyone; there is no button to apply. The row's value in the menu
+  follows.
+* Keyboard (D-70): opening moves the focus to the first swatch, *Default*, as the pen's panel does
+  (KC-39); Tab moves from the swatches (one stop, arrows, Home and End) to the pattern (one stop,
+  arrows); Esc closes the panel and the focus returns to the ⋯ button. Nothing is announced beyond
+  each control's state.
+* The panel closes on Esc, on a press outside, and when the person leaves the board. It stays open
+  while another person changes the colour, showing their choice.
+
+**Exports** (D-71). `pictureColours(theme, colour)` (`apps/webapp/src/lib/data/whiteboards.ts`)
+gains the colour: its `paper` is the colour's token of that theme for the four, `bg.surface` for
+`DEFAULT`; a connector's label pill and the plate's base follow `paper`. `svgOf` passes the board's
+drawn colour. *None* stays transparent; no export draws the pattern.
+
+**States.**
+
+| State | What the person sees |
+|---|---|
+| Full | The board in its colour; the row's value names it; the panel ticks it |
+| Empty | A new board, from a template or from a file: *Default* and *Dots* |
+| Refused: a reader | The board in its colour, no row in the menu |
+| Refused: a version looked at | The row disabled, its reason "Back to now to change the whiteboard." |
+| Refused: still connecting | A choice is not taken, and the board says it is still connecting (`refuseConnecting`, as for the pattern) |
+| Refused: an older server during an update | The title island's failed save with *Try again*, as any save |
+| Offline | The choice shows at once, the title island counts it unsent, and it is saved when the connection is back |
+
+### 18.3 Locales
+
+Every key in `locales/en.json` and `locales/de.json`.
+
+| Key | English | German |
+|---|---|---|
+| `app.whiteboards.background_more` | Background … | Hintergrund … |
+| `app.whiteboards.background_summary` | {colour} · {pattern} | {colour} · {pattern} |
+| `app.whiteboards.pattern` | Pattern | Muster |
+| `app.whiteboards.colour_default` | Default | Standard |
+| `whiteboards.background_color_invalid` | A whiteboard's colour is default, amber, blue, green or violet. | Die Farbe eines Whiteboards ist Standard, Bernstein, Blau, Grün oder Violett. |
+
+`app.whiteboards.background`, `app.whiteboards.colour`, `app.colour.*` and the three pattern words
+exist and are reused. The plate has no words. `make locales` holds the two files complete.
+
+### 18.4 What a reader, a writer and each width see
+
+| | Writer at 1440 | Tablet (820) | Phone (390) | Reader |
+|---|---|---|---|---|
+| The plate | where a picture would vanish in their light | the same | the same | the same |
+| *Background …* | menu row, panel at ⋯ | menu row, panel | the sheet's row, the panel as a sheet | no row |
+| The colour | the stage, presenting, the embed, exports | the same | the same | the same, no choice |
+
+### 18.5 Tests and walks
+
+| Test | Kind | Asserts |
+|---|---|---|
+| `packages/design-system/test/contrast.test.js` (extended, A1 and B1) | unit | `board.picture-plate` at 3 : 1 or more on `bg.canvas` and each `board.paper.*`; `text.primary` and the ten `label.*.fg` at 4.5 : 1 or more on each base, both modes; each `board.paper.*` measured as a surface (D-80) |
+| `apps/webapp/src/lib/whiteboards/media/plate.test.ts` (new, A2) | unit, table | dark line art (#1F1F1F on transparency) needs a plate on the dark canvas and none on the light; light line art (#F5F5F5) the reverse; an opaque dark picture needs none on the dark canvas; a half see-through pixel makes a picture see-through; nothing painted answers no sample (UC-CNV-08 check 9) |
+| `apps/webapp/src/lib/workspace/branding.test.ts` (unchanged) | unit | `contrastOf` answers as before once `paintedLuminance` is taken out |
+| `packages/whiteboard/test/svg-plate.test.ts` (new, A3) | unit | `toSvg` draws a picture's plate as a rect of its box, its radius and fill, before its `<image>` and inside its turn; none without `plate` (UC-CNV-03 check 15) |
+| `apps/webapp/e2e/whiteboardplate.test.mjs` (new, A4) | walk, two contexts, light and dark, 1440 | a board with dark line art, light line art (PNG, see-through) and a photo, their bytes answered at the download address: in light only the light art stands on a plate, its fill the light plate value; in dark only the dark art, its fill the dark value; the photo on none in both; a picture whose bytes answer 404 to the read is drawn without a plate; under emulated forced colours the plate is drawn (UC-CNV-08 check 9). The same board's ink stroke, blue pen stroke and a note's words hold 4.5 : 1 or more against the computed canvas in each context (UC-CNV-01 check 35) |
+| `apps/webapp/e2e/whiteboardexport.test.mjs` (extended, A4 and B5) | walk | the SVG on *Dark* draws a rect of the dark plate's fill before the dark art's `<image>` and none before the light art or the photo; on *Light* the reverse; on *None* none (UC-CNV-03 check 15). An *Amber* board's SVG on *Light* is filled `amber.100`'s value, on *Dark* `amber.1000`'s, on *None* not at all, and no export draws a pattern (UC-CNV-03 check 14) |
+| `apps/webapp/e2e/pagewhiteboard.test.mjs` (extended, A4 and B5) | walk | the embed in dark draws the dark art's plate (A); an *Amber* board's embed draws its colour (B) |
+| `packages/whiteboard/test/background.test.ts` (extended, B3) | unit | `setBackgroundColor` and `backgroundColorIn` round-trip through the map `board` and are no undo step; `drawnBackgroundColor` answers the map's, else the read's, else `DEFAULT` (UC-CNV-01 check 36) |
+| `apps/webapp/src/lib/whiteboards/scene.test.ts` (extended, B3) | unit | `saveKey` differs for a change of the colour alone (check 36) |
+| `apps/webapp/src/lib/data/whiteboards.test.ts` (extended, B3 and B4) | unit | `sceneChange` carries `background_color` when given and none otherwise; `pictureColours('dark', 'AMBER').paper` is `amber.1000`'s value and `'DEFAULT'` keeps `bg.surface` (UC-CNV-03 check 14) |
+| `packages/design-system/test/swatchgroup.test.js` (extended, B1) | unit | `look="board"` draws each colour's paper token and `canvas` as `bg.canvas` |
+| `apps/webapp/e2e/whiteboardcolour.test.mjs` (new, B5) | walk, two people, 1440 and 390 | a writer opens ⋯, *Background …*, chooses *Amber* by the arrow keys; the save's body carries `background_color: "AMBER"` and the stage is `amber.100`'s value; the other person's open board, in dark, turns `amber.1000`'s value without a reload; Esc returns the focus to ⋯; *Lines* chosen in the panel draws lines; a reload keeps both; a reader's menu has no row and the board is amber; while a version is looked at the row is disabled with its reason; offline the choice shows and is saved when the connection is back; presenting keeps the colour; under emulated forced colours the stage has no colour; at 390 the panel is a sheet (UC-CNV-01 check 36) |
+| `apps/webapp/e2e/whiteboardbackground.test.mjs` (changed on purpose, B5) | walk | the pattern is chosen in the panel instead of the menu's radio rows; what it asserts of check 32 is unchanged |
+
+Every walk's answer for a board gains `background_color: 'DEFAULT'` in B5, as each gained
+`background` in K2 (KP-43): the suites and `kompassstub.mjs` that answer a board. The walks run at
+1440 light and dark, at 390 where the table says so, and by the keyboard where a check says so
+(`apps/webapp/e2e/AGENTS.md`).
