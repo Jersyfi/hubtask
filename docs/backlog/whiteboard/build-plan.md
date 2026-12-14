@@ -707,6 +707,20 @@ The reviewer could not confirm on `main` that 0475 is free; nothing was fetched.
 the number is the next after the branch's last, and it takes the next free one before the pull
 request leaves draft if `main` took it first.
 
+### The review of the build of round 2
+
+An independent reviewer read round 2 as built, at `1c40514eb`. Each finding and how it was
+answered:
+
+| # | Finding | Answer |
+|---|---|---|
+| RB1 | After a refusal of the download budget, a board whose last pictures drew through the read stays careful, so no plate is read for the rest of the visit | fixed: since a refusal one read beside the pictures goes once none holds a place and the pause is over, and it takes the pause's turn (`PictureQueue.readsBeside`, `readBeside`; FC-29). Ending the care when the queue empties was not taken: tried, it broke five of the queue's tests, the pace after a refusal among them. `pictures.test.ts` holds the sequence |
+| RB2 | No walk showed plate reads under a refusal | `whiteboardplate` walks six see-through pictures through a refusal for the moment: every plate comes, never more than four downloads at once, and after the refusal one a pause. It failed on the build without RB1's fix |
+| RB3 | `isBackgroundPressed` was never set, so the panel opened from the menu by the pointer moved in with the keyboard's ring | removed: `Menu` calls `onselect` with the item's id alone and cannot say whether a row was clicked or chosen by a key without a new component option. The ring after a pointer open stays as it was |
+| RB4 | Fourteen code comments cited this plan's choices (`FC-…`), which are no stable reference | the four on what a picture stands on cite D-76; the rest keep their reason in words or their check |
+| RB5 | A newer client's unknown colour value has its whole save refused 422, as an unknown pattern's is | no change: the same shape as the pattern's; named in the pull request |
+| RB6 | Commit `86547cf09` holds forty files | not split: history on this branch is not rewritten, and the merge is a squash |
+
 ### For the owner
 
 * The release is read as including the board's colour (D-78); overruling it drops package B and
