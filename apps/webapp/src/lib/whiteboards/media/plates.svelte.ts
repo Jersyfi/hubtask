@@ -5,7 +5,7 @@
  * The samples the plate is decided by (`specification-client.md` §18.1), one reading for the page:
  * a picture's bytes are read once, after it drew, through the engine as an export reads them, and
  * drawn small into a canvas. An upload's bytes never change, so a sample stays for the page's life.
- * A read that fails leaves the picture without a plate and is not tried again (FC-8).
+ * A read that fails leaves the picture without a plate and is not tried again.
  */
 
 import { engine } from '../../data/engine.ts';
@@ -72,7 +72,7 @@ class PictureSamples {
       const sample = pixels ? sampleOf(pixels) : undefined;
       if (sample) this.#samples[mediaId] = sample;
     } catch {
-      // No answer, a storage that does not let the page read it, the download budget: no plate (FC-8).
+      // No answer, a storage that does not let the page read it, the download budget: no plate.
     }
   }
 }

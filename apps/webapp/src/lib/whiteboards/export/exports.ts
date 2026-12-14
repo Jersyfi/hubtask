@@ -153,7 +153,7 @@ function namesOf(store: BoardStore, part: readonly Element[]): Promise<void> {
   );
 }
 
-/** An export reads no picture's pixels the page has read already (FC-13). */
+/** An export reads no picture's pixels the page has read already. */
 const SAMPLED = { isSampled: (id: string) => plates.sampleOf(id) !== undefined };
 
 /** The picture of a part, its pictures and its faces inside; with `carries`, the board it was drawn from in its metadata. */

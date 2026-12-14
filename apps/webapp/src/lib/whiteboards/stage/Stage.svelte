@@ -735,7 +735,7 @@
 
   // One object whose members read the board as it stands.
   const chosenSet = $derived(new Set(store.selected));
-  // What the pictures stand on here, in each light (FC-12).
+  // What the pictures stand on here, in each light (D-76).
   const plateBasesHere = $derived(plateBases('stage', store.backgroundColor));
   const ctx: RenderContext = {
     get byId() { return byId; },
@@ -853,7 +853,7 @@
   .canvas.pens :global(.pin), .canvas.pens :global(.card .tick), .canvas.pens :global(.card a), .canvas.pens :global(.card a *) { pointer-events: none; }
   .canvas:focus { outline: none; }
   /* Inside the board a frame's field, a label's pill and the veil round a presented frame take the
-     board's colour (UC-CNV-01/36, FC-18); forced colours draw the system's (D-73). */
+     board's colour (UC-CNV-01/36); forced colours draw the system's (D-73). */
   @media (forced-colors: none) {
     .canvas[data-board-colour='AMBER'] { --bg-canvas: var(--board-paper-amber); }
     .canvas[data-board-colour='BLUE'] { --bg-canvas: var(--board-paper-blue); }

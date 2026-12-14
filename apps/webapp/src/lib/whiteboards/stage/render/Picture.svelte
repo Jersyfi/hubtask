@@ -13,7 +13,7 @@
   const isInView = $derived(ctx.inView?.(e) ?? true);
   const href = $derived(ctx.cover(e.media_id, isInView));
   const isBroken = $derived(!href && ctx.coverBroken(e.media_id));
-  // Both lights' answers are drawn; the root's theme shows one (FC-9), so a change of appearance reads nothing again.
+  // Both lights' answers are drawn; the root's theme shows one, so a change of appearance reads nothing again.
   const plate = $derived(href ? ctx.plate?.(e.media_id) : undefined);
   // Leaving the stage, or taking another file, frees the place of the file it loaded (`CoverHold`).
   const hold = new CoverHold((id) => ctx.coverLoaded(id, 'left'));
@@ -41,7 +41,7 @@
 </g>
 
 <style>
-  /* The picture keeps its own colours under forced colours, so its plate keeps its token too (FC-11). */
+  /* The picture keeps its own colours under forced colours, so its plate keeps its token too. */
   .plate { fill: var(--board-picture-plate); rx: var(--r-sm); ry: var(--r-sm); pointer-events: none; forced-color-adjust: none; }
   :global(:root[data-theme='dark']) .plate:not([data-in-dark]),
   :global(:root:not([data-theme='dark'])) .plate:not([data-in-light]) { display: none; }

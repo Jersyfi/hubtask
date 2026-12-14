@@ -33,7 +33,7 @@ export interface Plates {
   readonly dark: boolean;
 }
 
-/** The uploads that can have a see-through area; a JPEG has none and is never read (FC-3). */
+/** The uploads that can have a see-through area; a JPEG has none and is never read. */
 export const SEE_THROUGH_TYPES: ReadonlySet<string> = new Set(['image/png', 'image/gif', 'image/webp', 'image/svg+xml']);
 
 const OPAQUE = 255;
@@ -69,7 +69,7 @@ export function platesOf(sample: Sample | undefined, bases: Bases): Plates {
 export type PlatePlace = 'stage' | 'embed' | 'preview' | 'export';
 
 /**
- * What a picture stands on in each light, by where it is drawn (FC-12): the stage and the import
+ * What a picture stands on in each light, by where it is drawn (D-76): the stage and the import
  * preview on `bg.canvas`, the embed on `bg.surface-sunken`, an export on its paper. A board's colour
  * other than Default is the ground of the stage, the embed and an export; the preview takes none
  * (D-72).

@@ -32,7 +32,7 @@ export interface Pictures {
   pagesUnread: readonly string[];
   /** Whether a read failed where the network stood: the storage did not let this page read it. */
   isRefusedByStorage: boolean;
-  /** The samples a plate is decided by, read from the bytes here where the page had none (FC-13). */
+  /** The samples a plate is decided by, read from the bytes here where the page had none. */
   samples: ReadonlyMap<string, Sample>;
 }
 

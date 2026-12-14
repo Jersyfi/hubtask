@@ -155,7 +155,7 @@
   // Two embeds of one board may stand on one page; each names its own markers.
   const instance = $props.id();
   const markerScope = `-${instance}`;
-  // What the pictures stand on here, in each light (FC-12).
+  // What the pictures stand on here, in each light (D-76).
   const plateBasesHere = $derived(plateBases('embed', boardColour));
   const ctx: RenderContext = {
     get byId() { return byId; },
@@ -271,7 +271,7 @@
 <style>
   .view { margin: 0; display: grid; gap: var(--sp-050); padding: var(--sp-100); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); background: var(--bg-surface-sunken); }
   /* A colour other than Default is the embed's ground and its board's canvas (D-72); Default keeps
-     the sunken surface (FC-19). Forced colours draw the system's (D-73). */
+     the sunken surface. Forced colours draw the system's (D-73). */
   @media (forced-colors: none) {
     .view[data-board-colour='AMBER'] { background: var(--board-paper-amber); --bg-canvas: var(--board-paper-amber); }
     .view[data-board-colour='BLUE'] { background: var(--board-paper-blue); --bg-canvas: var(--board-paper-blue); }
