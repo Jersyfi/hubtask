@@ -42,6 +42,9 @@ type Board struct {
 	// Background is the pattern everyone sees behind the objects (UC-CNV-01 check 32); no picture
 	// of the board draws it.
 	Background Background
+	// BackgroundColor is the board's colour, the same for everyone; each person sees its light or
+	// dark tone (UC-CNV-01 check 36).
+	BackgroundColor BackgroundColor
 	// ParentPageID is the page the board stands under in its hub's content tree, zero for the top
 	// of the space; OrderKey its place among its siblings, pages and boards in one key space
 	// (UC-CNV-10). A board has no children of its own.
@@ -90,7 +93,7 @@ func NewBoard(in NewBoardInput) (Board, error) {
 		return Board{}, err
 	}
 	return Board{
-		ID: in.ID, TenantID: in.TenantID, HubID: in.HubID, Title: title, Scene: in.Scene, Background: BackgroundDots,
+		ID: in.ID, TenantID: in.TenantID, HubID: in.HubID, Title: title, Scene: in.Scene, Background: BackgroundDots, BackgroundColor: BackgroundColorDefault,
 		CreatedBy: in.CreatedBy, CreatedAt: in.Now, UpdatedBy: in.CreatedBy, UpdatedAt: in.Now, Version: 1,
 	}, nil
 }
@@ -138,19 +141,43 @@ func ParseBackground(raw string) (Background, error) {
 	return "", invalid("/background", "whiteboards.background_invalid")
 }
 
+// BackgroundColor is a board's colour.
+type BackgroundColor string
+
+// The five colours; a new board has the default, the canvas of each person's appearance.
+const (
+	BackgroundColorDefault BackgroundColor = "DEFAULT"
+	BackgroundColorAmber   BackgroundColor = "AMBER"
+	BackgroundColorBlue    BackgroundColor = "BLUE"
+	BackgroundColorGreen   BackgroundColor = "GREEN"
+	BackgroundColorViolet  BackgroundColor = "VIOLET"
+)
+
+// ParseBackgroundColor answers the colour a wire value names, and
+// whiteboards.background_color_invalid for any other: the column carries no check of its own.
+func ParseBackgroundColor(raw string) (BackgroundColor, error) {
+	switch colour := BackgroundColor(raw); colour {
+	case BackgroundColorDefault, BackgroundColorAmber, BackgroundColorBlue, BackgroundColorGreen, BackgroundColorViolet:
+		return colour, nil
+	}
+	return "", invalid("/background_color", "whiteboards.background_color_invalid")
+}
+
 // The fields a change names, as the trail records them.
 const (
-	FieldTitle      = "title"
-	FieldScene      = "scene"
-	FieldPlace      = "parent_page_id"
-	FieldBackground = "background"
+	FieldTitle           = "title"
+	FieldScene           = "scene"
+	FieldPlace           = "parent_page_id"
+	FieldBackground      = "background"
+	FieldBackgroundColor = "background_color"
 )
 
 // Change is what a write changes; a nil member is left alone.
 type Change struct {
-	Title      *string
-	Scene      *Scene
-	Background *Background
+	Title           *string
+	Scene           *Scene
+	Background      *Background
+	BackgroundColor *BackgroundColor
 }
 
 // Changed answers the board after the change and the fields it changed. A change that changes
@@ -171,6 +198,9 @@ func (b Board) Changed(change Change, by shared.ID, now time.Time, form text.Nor
 	}
 	if change.Background != nil && *change.Background != b.Background {
 		next.Background, fields = *change.Background, append(fields, FieldBackground)
+	}
+	if change.BackgroundColor != nil && *change.BackgroundColor != b.BackgroundColor {
+		next.BackgroundColor, fields = *change.BackgroundColor, append(fields, FieldBackgroundColor)
 	}
 	if len(fields) > 0 {
 		next.UpdatedBy, next.UpdatedAt = by, now

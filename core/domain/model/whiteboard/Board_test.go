@@ -129,3 +129,70 @@ func TestChangedSetsTheBackground(t *testing.T) {
 		})
 	}
 }
+
+// UC-CNV-01 check 36: the five colours parse; anything else is refused at /background_color.
+func TestParseBackgroundColor(t *testing.T) {
+	cases := []struct {
+		raw  string
+		want whiteboard.BackgroundColor
+		code string
+	}{
+		{"DEFAULT", whiteboard.BackgroundColorDefault, ""},
+		{"AMBER", whiteboard.BackgroundColorAmber, ""},
+		{"BLUE", whiteboard.BackgroundColorBlue, ""},
+		{"GREEN", whiteboard.BackgroundColorGreen, ""},
+		{"VIOLET", whiteboard.BackgroundColorViolet, ""},
+		{"", "", "whiteboards.background_color_invalid"},
+		{"amber", "", "whiteboards.background_color_invalid"},
+		{"RED", "", "whiteboards.background_color_invalid"},
+		{"PAPER", "", "whiteboards.background_color_invalid"},
+	}
+	for _, c := range cases {
+		t.Run(c.raw, func(t *testing.T) {
+			got, err := whiteboard.ParseBackgroundColor(c.raw)
+			if c.code == "" {
+				if err != nil || got != c.want {
+					t.Fatalf("%q: %q, %v", c.raw, got, err)
+				}
+				return
+			}
+			e := shared.AsError(err)
+			if err == nil || e.DetailCode != c.code || len(e.Fields) != 1 || e.Fields[0].Path != "/background_color" {
+				t.Fatalf("%q: error %v, want %s at /background_color", c.raw, err, c.code)
+			}
+		})
+	}
+}
+
+// UC-CNV-01 check 36: a change of colour answers the field background_color where it differs and
+// nothing where it is the same; the title, the objects and the background stay.
+func TestChangedSetsTheBackgroundColor(t *testing.T) {
+	by, now := shared.ID("0190a5f0-0000-7000-8000-0000000000b1"), time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
+	scene := whiteboard.Scene{Elements: []whiteboard.Element{{ID: "s1", Kind: whiteboard.KindSticky, Width: 10, Height: 10}}}
+	board := whiteboard.Board{Title: "Retro", Scene: scene, Background: whiteboard.BackgroundLines, BackgroundColor: whiteboard.BackgroundColorDefault}
+	amber, plain := whiteboard.BackgroundColorAmber, whiteboard.BackgroundColorDefault
+	cases := []struct {
+		name   string
+		to     *whiteboard.BackgroundColor
+		want   whiteboard.BackgroundColor
+		fields []string
+	}{
+		{"a new value", &amber, whiteboard.BackgroundColorAmber, []string{whiteboard.FieldBackgroundColor}},
+		{"the same value", &plain, whiteboard.BackgroundColorDefault, []string{}},
+		{"none named", nil, whiteboard.BackgroundColorDefault, []string{}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			next, fields, err := board.Changed(whiteboard.Change{BackgroundColor: c.to}, by, now, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if next.BackgroundColor != c.want || len(fields) != len(c.fields) || (len(fields) == 1 && fields[0] != c.fields[0]) {
+				t.Fatalf("colour %q, fields %v; want %q, %v", next.BackgroundColor, fields, c.want, c.fields)
+			}
+			if next.Title != "Retro" || !next.Scene.Equal(scene) || next.Background != whiteboard.BackgroundLines {
+				t.Fatalf("the title, the objects or the background changed: %q, %v, %q", next.Title, next.Scene, next.Background)
+			}
+		})
+	}
+}
