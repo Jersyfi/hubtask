@@ -140,7 +140,18 @@ const ROLES = {
 
   // A chart's series are graphical objects (SC 1.4.11): 3:1 against every surface they are drawn on.
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((n) => [`chart.categorical.${n}`, 'indicator'])),
+
+  // The plate behind a picture that would vanish on the board (D-76): no text stands on it, so it
+  // is measured as a graphic against the board's bases, not as a surface under every text.
+  'board.picture-plate': 'picture-plate',
 };
+
+/**
+ * What a whiteboard is drawn on (D-80). Ink (`text.primary`) and the ten pens (the labels' `fg`)
+ * are read on it as text, and the plate stands on it as a graphic.
+ */
+const BOARD_BASES = ['bg.canvas'];
+const BOARD_INKS = (dotted) => dotted === 'text.primary' || (dotted.startsWith('label.') && dotted.endsWith('.fg'));
 
 // The ten label pairs are generated rather than listed: the point of the check is that it grows
 // with tokens.json, and an eleventh label must not need an edit here to be measured.
@@ -327,6 +338,12 @@ function pairs(mode) {
     if (role === 'label-fg') {
       const background = flatten(tileOf(dotted));
       out.push([dotted, tileOf(dotted), on(dotted, background), background, BODY_TEXT]);
+    }
+    if (role === 'picture-plate') {
+      for (const base of BOARD_BASES) out.push([dotted, `${base} (the board)`, on(dotted, flatten(base)), flatten(base), NON_TEXT]);
+    }
+    if (BOARD_INKS(dotted)) {
+      for (const base of BOARD_BASES) out.push([dotted, `${base} (the board)`, on(dotted, flatten(base)), flatten(base), BODY_TEXT]);
     }
   }
   return out;

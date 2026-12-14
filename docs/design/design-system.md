@@ -1106,6 +1106,14 @@ background: `marker` (a marker's line), `pattern` (a board's background) and `er
 the eraser holds), `--opacity-*` in CSS. A picture drawn outside the page, an exported board, reads them resolved
 from `opacityValues` in `tokens.ts`.
 
+**The board's tokens.** The semantic group `board` holds what a whiteboard draws besides its
+objects' own colours. `board.picture-plate` (`--board-picture-plate`) is the plate behind a
+see-through picture that would vanish on the board a person sees: `neutral.875` in light,
+`neutral.100` in dark, the other light's tone. The contrast test gives it the role
+`picture-plate`: no text stands on it, and it holds 3:1 against the board's bases. Ink
+(`text.primary`) and the ten pens (the labels' `fg`) hold 4.5:1 on the same bases in both modes.
+An export reads the plate resolved from `values` in `tokens.ts`.
+
 **Overlays are positioned by CSS** ([ADR-0039](../adr/ADR-0039-overlay-positioning.md)): anchor
 positioning (`anchor-name`, `position-area`, `position-try-fallbacks`) through `src/anchor.ts`
 alone. No component measures anything, no positioning library, no offset as an inline style. Every
