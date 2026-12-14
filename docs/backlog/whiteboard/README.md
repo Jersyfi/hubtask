@@ -908,7 +908,9 @@ The state read at `84fa0e14f`, before the round is built.
   sees the colour and has no row. In the dark theme each colour is a dark tone of its hue.
   Presenting keeps the colour; an embedded board draws it; thumbnails, the minimap and the frames
   pane do not. Under forced colours the board takes the system's colours. An export on *Light* or
-  *Dark* is drawn on the colour's tone of that light.
+  *Dark* of a board whose colour is not *Default* is drawn on that colour's tone of that light, and
+  a frame's field in it too; a *Default* board's export is drawn on the light or dark surface, as
+  before the round.
 
 The scenes are `colour` and `plate` (§16).
 
@@ -920,10 +922,10 @@ The owner's choice of 2026-12-14 decides the new and changed checks; the pull re
 | Use case | Change | Mark |
 |---|---|---|
 | UC-CNV-08 | New check 9: a see-through picture that would vanish for a person stands on a plate for that person; a photo stays as placed; no picture's colours change | decision |
-| UC-CNV-01 | New check 35: what one person draws, writes or colours is visible to everyone in either appearance | decision |
+| UC-CNV-01 | New check 35: what one person draws, writes or colours is visible to everyone in either appearance; ink, pen strokes and words are measured at 4.5:1 or more against the board, note fills and the marker are not (they are below that by design) | decision |
 | UC-CNV-01 | New check 36: the board's colour, set by whoever may write it under *Background …*, seen by everyone in their own tone | decision |
-| UC-CNV-03 | Check 14 changed: no picture draws the pattern; one on *Light* or *Dark* is drawn on the board's colour in that tone | decision |
-| UC-CNV-03 | New check 15: an export on *Light* or *Dark* draws each picture on the plate the board draws in that light | decision |
+| UC-CNV-03 | Check 14 changed: no picture draws the pattern; one on *Light* or *Dark* of a board whose colour is not *Default* is drawn on that colour's tone of that light, a *Default* board's on the light or dark surface | decision |
+| UC-CNV-03 | New check 15: an export on *Light* or *Dark* draws a plate behind each picture by the board's rule, measured against the export's background; *None* draws none | decision |
 
 Both drafts named their check of UC-CNV-01 "35"; the plate's study is built first, so its check is
 35 and the colour's 36 (a correction of a number, choice FC-1). UC-CNV-01 check 32 keeps its words:
@@ -947,7 +949,8 @@ operation (`updateWhiteboard`, and the board's read). The plate is not structura
 no contract, no port; its brief is not needed.
 
 1. **What changes for a person.** UC-CNV-01 check 36 becomes true; UC-CNV-03 check 14 changes:
-   an export on *Light* or *Dark* is drawn on the colour's tone of that light.
+   an export on *Light* or *Dark* of a board whose colour is not *Default* is drawn on that colour's
+   tone of that light; a *Default* board's export is drawn on the light or dark surface as before.
 2. **The impact map** (`engineering-guidelines.md` §2).
    1. touched: the whiteboard context, the aggregate `Board`.
    2. touched: UC-CNV-01 check 36, UC-CNV-03 check 14.

@@ -106,8 +106,7 @@ The team's retrospective runs on a board in the team's hub. Anna draws three fra
     board; *Help and shortcuts* lists its key.
 35. On the *Whiteboard* screen, what one person draws, writes or colours is visible to everyone in
     either appearance: ink is dark on a light board and light on a dark board, and each colour
-    keeps its name and hue in the tone of each person's appearance, at 4.5:1 or more against the
-    board that person sees.
+    keeps its name and hue in the tone of each person's appearance.
 36. Whoever may write the board sets its colour — Default, Amber, Blue, Green or Violet — beside
     its pattern under *Background …* in the board menu; everyone who opens the board, or has it
     open, sees it without a reload, in the light or dark tone of their own appearance; a reader of

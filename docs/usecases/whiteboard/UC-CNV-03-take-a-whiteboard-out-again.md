@@ -42,10 +42,12 @@ Carla needs the flowchart of the onboarding board in a slide, so she saves its "
 13. Every export through the API is recorded in the audit trail, and the native export answers
     whenever the reader may read the board (#1920).
 14. No picture the *Whiteboard* screen saves of a board — SVG, PNG, PDF or *Copy as picture* —
-    draws the board's pattern; a picture on the *Light* or *Dark* background is drawn on the
-    board's colour in that tone.
-15. A picture the *Whiteboard* screen saves on the *Light* or *Dark* background draws each picture
-    of the board on the plate the board draws in that light; one on *None* draws no plate.
+    draws the board's pattern; on the *Light* or *Dark* background a board whose colour is not
+    *Default* is drawn on that colour's tone of that light, and a *Default* board on the light or
+    dark surface.
+15. A picture the *Whiteboard* screen saves on the *Light* or *Dark* background draws a plate
+    behind each picture of the board by the board's rule, measured against the export's
+    background; one on *None* draws no plate.
 
 ## Where it ends
 
