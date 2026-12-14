@@ -16,7 +16,7 @@
   const boardSwatches = (on) => `<div class="swg board">${COLOURS.map((c) => `<span class="sw24 ${c === on ? 'on' : ''}"><span><i class="swp pp-${c}">${c === on ? ic('check', 'xs') : ''}</i></span>${NAME[c]}</span>`).join('')}</div>`;
   const panel = (o = {}) => {
     const c = o.colour || 'amber'; const p = o.pattern || 'Linien';
-    return `${o.sheet ? `<div class="small sub" style="margin-block-end:var(--sp-100)">${NAME[c]} · ${p}</div>` : `<div class="pvh">Hintergrund<span class="sub small">${NAME[c]} · ${p}</span></div>`}
+    return `${o.sheet ? '' : '<div class="pvh">Hintergrund</div>'}
       <div class="lab">Farbe</div>${boardSwatches(c)}
       <div class="lrow"><span>Muster</span>${segs(PATTERNS, p, o.touch)}</div>`;
   };
@@ -32,7 +32,7 @@
   const items = (o = {}) => [
     { i: 'template', t: 'Vorlage aufs Whiteboard legen …' }, { i: 'frame', t: 'Rahmen' }, { i: 'link', t: 'Verweist hierher' }, { i: 'download', t: 'Exportieren …' },
     'sep', { i: 'list', t: 'Als Liste zeigen' }, 'sep', { i: 'users', t: 'Wer das sieht' },
-    ...(o.reader ? [] : ['sep', { i: 'grid', t: 'Hintergrund …', s: o.dis ? 'Zurück zu jetzt, um das Whiteboard zu ändern.' : o.value || 'Bernstein · Linien', hov: o.hov, dis: o.dis },
+    ...(o.reader ? [] : ['sep', { raw: '', t: 'Hintergrund …', s: o.dis ? 'Zurück zu jetzt, um das Whiteboard zu ändern.' : o.value || 'Bernstein · Linien', hov: o.hov, dis: o.dis },
       { raw: '<span class="cbx"></span>', t: 'Am Raster ausrichten', s: 'Für dich, auf diesem Gerät', k: ['Strg', '\''] }]),
     'sep', { i: 'expand', t: 'Fokus', k: ['Strg', '.'] }, { i: 'search', t: 'Auf dem Whiteboard finden', k: ['Strg', 'F'] }
   ].filter((x) => !(o.reader && x.i === 'template'));

@@ -547,7 +547,8 @@ B only answers other bases from `plateBases`.
 1. **B1 Tokens and the swatch group.** Files: `tokens.json` (`amber.1000`, `sky.1000`, `mint.1000`,
    `violet.1000`; `board.paper.amber|blue|green|violet` in light and dark);
    `contrast.test.js` (each paper the role `surface`; the pairs of D-80 and the plate's floor on
-   each); `packages/design-system/src/SwatchGroup.svelte` (`look: 'board'`, the swatch colour
+   each; `text.primary` on each `label.*.bg`, the words on a note, N-37);
+   `packages/design-system/src/SwatchGroup.svelte` (`look: 'board'`, the swatch colour
    `canvas`, a column gap under `board` so the words do not touch, as scene `colour` draws it), its
    story and `packages/design-system/test/swatchgroup.test.js`; `design-system.md` (the look). Run
    `make tokens`. Tests: `contrast.test.js` (D-80 on each colour), `swatchgroup.test.js`. Gates:
@@ -556,7 +557,10 @@ B only answers other bases from `plateBases`.
    `WhiteboardChange` gain `background_color`; `updateWhiteboard` names the refusal), `make
    generate`, `make api-client`; `db/migrations/0475_whiteboard_background_color.sql` and
    `db/schema.sql`; `db/queries/Whiteboard.sql`, `Sync.sql` (`SnapshotWhiteboards`),
-   `BackupImport.sql` (`ImportWhiteboard`), `make generate` again; `core/domain/model/whiteboard/Board.go`
+   `BackupImport.sql` (`ImportWhiteboard`), `make generate` again;
+   `infrastructure/postgres/WhiteboardRepository.go` and `SnapshotRepository.go` (every query
+   parameter for the new column set: an unset one inserts an empty string);
+   `core/domain/model/whiteboard/Board.go`
    (`BackgroundColor`, `ParseBackgroundColor`, `Change`, `Changed`, `NewBoard`);
    `core/application/service/whiteboard/Boards.go` (the version's reason, the descriptor's input
    and handler), `Studio.go` (`BoardOutput`), `Copy.go`; `locales/en.json` and `locales/de.json`
@@ -578,10 +582,12 @@ B only answers other bases from `plateBases`.
    (the SVG's attribute and `--bg-canvas`), `WB/BoardView.svelte` (the embed),
    `WB/media/plate.ts` (`plateBases` answers the colour's tones), `WB/chrome/TitleIsland.svelte`
    (the row), `WB/chrome/BackgroundOptions.svelte` (new), `apps/webapp/src/lib/data/whiteboards.ts`
-   (`pictureColours(theme, colour)`), `WB/export/exports.ts`, the locale keys of
+   (`pictureColours(theme, colour)`, its `paper` and the frame's field `canvas`),
+   `WB/export/exports.ts`, the locale keys of
    `specification-client.md` §18.3, and `background_color: 'DEFAULT'` in every walk's answer for a
    board (the suites that answer `background` and `kompassstub.mjs`). Tests:
-   `whiteboards.test.ts` (`pictureColours`, UC-CNV-03 check 14's colours). Gates: `make check`;
+   `whiteboards.test.ts` (`pictureColours`, UC-CNV-03 check 14's colours, the frame's field
+   included; *Default* as before). Gates: `make check`;
    `pnpm -r` as above; `make locales`.
 5. **B5 Walks, and the use cases' states.** Files: `apps/webapp/e2e/whiteboardcolour.test.mjs`
    (new), `whiteboardbackground.test.mjs` (the pattern chosen in the panel, changed on purpose),
@@ -615,7 +621,7 @@ Read at `84fa0e14f`. *Holds* or **false**, and what the specification does with 
 | FP-1 | The device can read a picture's pixels "as the export already fetches them" (study, Not checked) | holds for the export's way: the stage draws `<image href>` from the signed download address (`render/Picture.svelte:22-25`, `data/media.svelte.ts:197-209`), which may be on the storage's origin (`presentation/webui/Handler.go:67-76`), and such an element's pixels cannot be read back; the export reads every picture's bytes through `engine.receive` (`export/pictures.ts:57-90`) wherever the storage lets the page read (§10.2) | `specification-client.md` §18.1, FC-2 |
 | FP-2 | A pixel-contrast reader exists in workspace branding | holds: `pixelsOf` draws a picture into at most 64 px (`workspace/pixels.ts`); `contrastOf` weighs each pixel's luminance by its opacity and calls under 3 : 1 hard (`workspace/branding.ts:170-214`) | reused, §18.1 |
 | FP-3 | (not said) `pixelsOf` reads every picture a board holds | **false**: `createImageBitmap` refuses an SVG's bytes in Chromium 159 ("The source image could not be decoded", measured); an image element loaded from the same bytes draws and reads back untainted (measured). Workspace pictures are never SVG (`branding.ts:18`); board pictures may be (`media/place.ts:12`) | the image element's path, FC-6 |
-| FP-4 | (not said) a second read of a picture costs nothing | **false**: the content door answers `Cache-Control: private, no-store` (`presentation/rest/MediaController.go:172`), so a read is a download, counted against the workspace's download budget (D-01). The headers an object store answers were not read | the cost named in §18.1 |
+| FP-4 | (not said) a second read of a picture costs nothing | **false**: the content door answers `Cache-Control: private, no-store` (`presentation/rest/MediaController.go:172`), so a read is a download; with local storage it counts against the workspace's download budget (D-01); with object storage the signed link goes to the bucket and counts against no budget of this server (`ReadMedia.go`, the download target). The headers an object store answers were not read | the cost named in §18.1 |
 | FP-5 | (not said) a picture's bytes stay the same | holds: only office files are edited in place (`core/application/service/media/Wopi.go:109,154,189`) | one read per upload and page, §18.1 |
 | FP-6 | (not said) the picture knows the viewer's theme | **false as a way**: a component never reads the theme (`apps/webapp/AGENTS.md`); `theme.ts` always sets `data-theme` to light or dark (`lib/theme.ts:36-38`), and `WorkspaceMark.svelte:102-103` follows it in CSS | both answers computed, CSS shows one, FC-9 |
 | FP-7 | The study's recommendation puts every picture on a plate in the dark tone (study §4) | **false against its own choice**: N-33, which the owner released, decides per picture and per light; §4's sentence is the alternative N-33 rejects | D-76 as N-33 |
@@ -648,7 +654,7 @@ Each is the option that changes no rule, gate or use case beyond what the releas
 | FC-5 | The 3 : 1 floor is `branding.ts`'s `HARD_BELOW`, exported | one floor for a graphic in the app |
 | FC-6 | Bytes `createImageBitmap` refuses are drawn through an image element | FP-3, measured; the export draws its own SVG so already |
 | FC-7 | An animated picture is judged by its first frame | what the canvas is given; no case shows another frame matters |
-| FC-8 | A failed read leaves no plate, says nothing and is not tried again on that page | the picture is shown as today; asking again would answer the same (as `mayAskAgain` holds for workspace pictures) |
+| FC-8 | A failed read leaves no plate, says nothing and is not tried again on that page | the picture is shown as today; a refusal "for the moment" (the download budget) could answer differently later, but nobody has shown a picture that stays without its plate because of it, so no retry is built (`AGENTS.md`, Style) |
 | FC-9 | Both lights' answers are computed, and CSS on the root's theme shows one | FP-6; a change of appearance needs no new reading |
 | FC-10 | The plate is the element's box, inside the picture's turned group, corners `r.sm` | the study's "the picture's own box"; a picture is placed in its proportions (UC-CNV-08 check 6) |
 | FC-11 | Under forced colours the plate keeps its token colour | N-30's line in the study: pictures are not forced, so their plate must not be |
@@ -671,6 +677,30 @@ Each is the option that changes no rule, gate or use case beyond what the releas
 | FC-28 | The embed measures every picture against `bg.surface-sunken`, one inside a frame too, which stands on the frame's `bg.canvas` | the two are one step apart in each light, and no picture has been shown whose verdict the step changes; measuring per frame would defend a case nobody has shown |
 | FC-29 | A plate's read waits until the board's pictures are quiet - none holding a place, no refusal holding them back (`media.whenPicturesIdle`, `PictureQueue.isQuiet`) - and then at most `AT_ONCE` run | as §18.1 was written, the plate's four reads ran beside the pictures' four: `whiteboardmedia` measured eight downloads at once and six under a spent budget, where the board's own rule is four (`LOADS_AT_ONCE`); waiting for quiet keeps that rule and the reads still never delay a picture |
 
+### The specification's review of round 2
+
+An independent reviewer read the round-2 specification before package B. Each finding and how it
+was answered, before any code of B:
+
+| # | Finding | Answer |
+|---|---|---|
+| R1 | UC-CNV-01 check 35 added "at 4.5:1 or more against the board" over all a person colours; note fills and the marker are below it by design | the check carries the released words again; the ratio stands only on ink, pen strokes and words, in the walk (`specification-client.md` §18.5) and in D-80 |
+| R2 | UC-CNV-03 check 14, `README.md` §19.3 and §19.6 item 1 did not say that a *Default* board exports as before | check, decision and specification say: a colour other than *Default* is drawn in the export's tone, a *Default* board on the light or dark surface; the walk asserts both |
+| R3 | UC-CNV-03 check 15 was worded unlike D-77 | worded as D-77: by the board's rule, against the export's background |
+| R4 | §18.1 "What it costs", FP-4 and "For the owner" counted the second read against the download budget whatever the storage | said conditionally: with local storage it counts, with object storage the signed link goes to the bucket |
+| R5 | FC-8 gave "would answer the same" as the reason for no retry | the true reason: a refusal for the moment could answer differently, and nobody has shown the case |
+| R6 | the plate's reads ran beside the pictures' own | answered by FC-29, built in A (`f90b669b0`): a plate's read waits until the board's pictures are quiet |
+| R7 | B2 did not name the repositories, and an unset query parameter for the new column inserts an empty string | B2 names `WhiteboardRepository.go` and `SnapshotRepository.go` and every parameter set |
+| R8 | D-80 left out N-37's note words | the contrast test holds `text.primary` on each `label.*.bg` (B1); the existing test measured `label.*.fg` on `label.*.bg` and `text.primary` on `bg.raised`, not the words on a coloured note; D-80 and §18.2 say so |
+| R9 | an export's frame field kept `bg.canvas` on a coloured board | §18.2, "Exports": the frame's field takes the colour's tone on *Light* and *Dark*; built in B4 with `whiteboards.test.ts` and the export walk |
+| R10 | scene `colour` drew a value in the panel's header, a value line in the phone's sheet and an icon on the menu row, which §18.2 did not name | the owner's source (N-26) names one row with its value and a panel of *Colour* and *Pattern*: the scene loses the three, and §18.2 says the panel has no value line and the row no icon |
+| R11 | §18.1 did not name the seam B feeds | §18.1 names `plateBases(place)` in `WB/media/plate.ts`; B gives it the colour |
+| R12 | the colour rests on the orchestrator's reading of "Option 1 as proposed" | stays recorded so (D-78) until the owner says otherwise; nothing changed |
+
+The reviewer could not confirm on `main` that 0475 is free; nothing was fetched. §14.3's rule holds:
+the number is the next after the branch's last, and it takes the next free one before the pull
+request leaves draft if `main` took it first.
+
 ### For the owner
 
 * The release is read as including the board's colour (D-78); overruling it drops package B and
@@ -679,7 +709,8 @@ Each is the option that changes no rule, gate or use case beyond what the releas
   design-system component changes (`packages/design-system/AGENTS.md`), named as D-10 names the
   concept's others.
 * The plate costs one more download of each PNG, GIF, WebP and SVG picture a page draws, once per
-  page, counted against the workspace's download budget (FP-4, FC-2).
+  page; with local storage it counts against the workspace's download budget, with object storage
+  the signed link goes to the bucket and counts against no budget of this server (FP-4, FC-2).
 * In dark the five swatches are near-black discs told apart by their words (FP-22); that is D-64's
   dark tone, and the board itself shows the hue.
 * No other item of `AGENTS.md`, "What you do not decide yourself": no new dependency, no field

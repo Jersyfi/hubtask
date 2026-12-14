@@ -4507,15 +4507,18 @@ the appearance, light, dark), a third place for one setting.
 
 **Decision.** The design system's contrast test holds ink (`text.primary`) and the ten pens (the
 label colours' `fg`) at 4.5 : 1 or more on every board base — `bg.canvas` and each
-`board.paper.*` — in both themes, and the plate at 3 : 1 or more against each of them. There is no
-floor at run time. Decided on 2026-12-14.
+`board.paper.*` — in both themes, the words on a note (`text.primary`) at 4.5 : 1 or more on each
+note fill (the label colours' `bg`; a plain note's `bg.raised` is a surface measured already), and
+the plate at 3 : 1 or more against each base. Note fills and the marker are not held to 4.5 : 1
+against the board: they are below it by design. There is no floor at run time. Decided on
+2026-12-14.
 
 **Why.** No fixed colour exists on the board to re-map: imports map to names. A run-time floor
 would defend against a case nobody has shown. The option not taken: a run-time floor that re-maps
 colours under a threshold.
 
-**Where.** A1 (ink, pens and the plate on `bg.canvas`) and B1 (on each colour);
-`packages/design-system/test/contrast.test.js`.
+**Where.** A1 (ink, pens and the plate on `bg.canvas`) and B1 (on each colour, and the words on
+each note fill); `packages/design-system/test/contrast.test.js`.
 
 ## D-81 (N-38) A transparent export
 
