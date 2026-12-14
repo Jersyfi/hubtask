@@ -16,8 +16,8 @@ const markup = source.slice(source.lastIndexOf('</script>'), source.indexOf('<st
 const style = source.slice(source.indexOf('<style>'));
 const LABELS = ['slate', 'blue', 'teal', 'green', 'lime', 'amber', 'orange', 'red', 'magenta', 'violet'];
 
-test('the look is a fill unless a line or a marker is asked, and reaches the group as a data attribute', () => {
-  assert.match(source, /look\?: 'fill' \| 'line' \| 'marker';/);
+test('the look is a fill unless a line, a marker or a board is asked, and reaches the group as a data attribute', () => {
+  assert.match(source, /look\?: 'fill' \| 'line' \| 'marker' \| 'board';/);
   assert.match(source, /look = 'fill'/);
   assert.match(markup, /data-look=\{look\}/);
 });
@@ -37,4 +37,24 @@ test('the tick stays readable: inverse on a line\'s deep tone, primary over a ma
 test('a marker\'s colour is drawn at the marker\'s see-through under an opaque tick', () => {
   assert.match(style, /\.swatches\[data-look='marker'\] \.fill::before \{[^}]*background: var\(--swatch-bg\);[^}]*opacity: var\(--opacity-marker\);/s);
   assert.match(style, /\.swatches\[data-look='marker'\] \.fill \{[^}]*background: none;/s);
+});
+
+// A board's colour (D-63, D-69): each of the four draws its board paper, canvas the board's Default.
+const PAPERS = { amber: 'amber', blue: 'blue', green: 'green', violet: 'violet' };
+
+test('a board\'s swatch is the board\'s paper of its colour, canvas the canvas', () => {
+  assert.match(source, /export type SwatchColour = LabelToken \| 'paper' \| 'ink' \| 'none' \| 'canvas';/);
+  for (const [token, paper] of Object.entries(PAPERS)) {
+    assert.match(style, new RegExp(`\\.swatches\\[data-look='board'\\] \\.swatch\\[data-token='${token}'\\] \\{ --swatch-bg: var\\(--board-paper-${paper}\\); \\}`), `${token} is not its board paper`);
+  }
+  assert.match(style, /\.swatch\[data-token='canvas'\] \{ --swatch-bg: var\(--bg-canvas\);/);
+  assert.match(style, /\.swatches\[data-look='board'\] \.swatch \{ --swatch-fg: var\(--text-primary\); \}/);
+});
+
+test('a board\'s words stand apart: the board look has a column gap', () => {
+  assert.match(style, /\.swatches\[data-look='board'\] \{ column-gap: var\(--sp-[0-9]+\); \}/);
+});
+
+test('a board\'s rules come after the line\'s, so its paper wins over the deep tone', () => {
+  assert.ok(style.indexOf("[data-look='board'] .swatch[data-token='amber']") > style.indexOf(":not([data-look='fill']) .swatch[data-token='amber']"));
 });

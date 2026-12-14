@@ -3,8 +3,11 @@
 <script lang="ts" module>
   import type { LabelToken } from '../dist/tokens.ts';
 
-  /** A swatch's colour: one of the ten labels, paper (the raised surface), ink (a line's own colour), or none. */
-  export type SwatchColour = LabelToken | 'paper' | 'ink' | 'none';
+  /**
+   * A swatch's colour: one of the ten labels, paper (the raised surface), ink (a line's own colour),
+   * none, or canvas (a board's Default).
+   */
+  export type SwatchColour = LabelToken | 'paper' | 'ink' | 'none' | 'canvas';
 
   export interface SwatchOption {
     readonly value: string;
@@ -30,9 +33,10 @@
     onchange: (value: string) => void;
     /**
      * What a swatch shows: a fill's pale tone, or the deep tone a line is drawn in (`line`), or that
-     * tone at the marker's see-through (`marker`); ink is the primary text colour in each.
+     * tone at the marker's see-through (`marker`), or a board's colour in this light (`board`); ink
+     * is the primary text colour in each.
      */
-    look?: 'fill' | 'line' | 'marker';
+    look?: 'fill' | 'line' | 'marker' | 'board';
   }
 
   const { label, value, options, onchange, look = 'fill' }: Props = $props();
@@ -123,6 +127,7 @@
   .swatch[data-token='paper'] { --swatch-bg: var(--bg-raised); --swatch-fg: var(--text-primary); }
   .swatch[data-token='ink'] { --swatch-bg: var(--text-primary); --swatch-fg: var(--text-inverse); }
   .swatch[data-token='none'] { --swatch-bg: var(--bg-surface); --swatch-fg: var(--text-secondary); }
+  .swatch[data-token='canvas'] { --swatch-bg: var(--bg-canvas); --swatch-fg: var(--text-primary); }
   /* A line's look: the deep tone a stroke is drawn in, the tick inverse on it. A marker's: that tone
      at the marker's see-through under the tick, which stays opaque in the primary text colour. */
   .swatches:not([data-look='fill']) .swatch[data-token='slate'] { --swatch-bg: var(--label-slate-fg); }
@@ -147,4 +152,12 @@
     background: var(--swatch-bg);
     opacity: var(--opacity-marker);
   }
+  /* A board's look: the board's paper of each colour in this light, the tick in ink. After the line's
+     rules, which select these swatches too. The longer words need air between the columns. */
+  .swatches[data-look='board'] { column-gap: var(--sp-100); }
+  .swatches[data-look='board'] .swatch { --swatch-fg: var(--text-primary); }
+  .swatches[data-look='board'] .swatch[data-token='amber'] { --swatch-bg: var(--board-paper-amber); }
+  .swatches[data-look='board'] .swatch[data-token='blue'] { --swatch-bg: var(--board-paper-blue); }
+  .swatches[data-look='board'] .swatch[data-token='green'] { --swatch-bg: var(--board-paper-green); }
+  .swatches[data-look='board'] .swatch[data-token='violet'] { --swatch-bg: var(--board-paper-violet); }
 </style>

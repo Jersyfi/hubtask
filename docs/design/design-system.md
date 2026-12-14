@@ -955,8 +955,9 @@ bar - at `r-lg` on `bg-raised`.
   so the bar's shadow is never cut. `SwatchGroup` is a choice of one colour: a radio group of round
   swatches, each a 24 px target (`layout.target` on a coarse pointer) with its colour inside as
   `data-token`, its word under it, the chosen one ringed and ticked; its `look` is a fill's pale
-  tone, a line's deep tone (`line`) or that tone at `opacity.marker` (`marker`), the tick readable on
-  each. `HandleSet` is the box round
+  tone, a line's deep tone (`line`), that tone at `opacity.marker` (`marker`) or a board's paper of
+  the colour (`board`, its *Default* the colour `canvas`, with air between the columns for the
+  words), the tick readable on each. `HandleSet` is the box round
   what a canvas has chosen, drawn in its SVG at the screen's size: the outline, eight resize
   handles (`layout.handle`), the turn and the quick handles; handles are pointer marks, their
   keyboard way the caller's, and a locked choice draws the box dashed without them. `DrawnIcon` is
@@ -1110,9 +1111,13 @@ from `opacityValues` in `tokens.ts`.
 objects' own colours. `board.picture-plate` (`--board-picture-plate`) is the plate behind a
 see-through picture that would vanish on the board a person sees: `neutral.875` in light,
 `neutral.100` in dark, the other light's tone. The contrast test gives it the role
-`picture-plate`: no text stands on it, and it holds 3:1 against the board's bases. Ink
-(`text.primary`) and the ten pens (the labels' `fg`) hold 4.5:1 on the same bases in both modes.
-An export reads the plate resolved from `values` in `tokens.ts`.
+`picture-plate`: no text stands on it, and it holds 3:1 against the board's bases.
+`board.paper.amber`, `.blue`, `.green` and `.violet` (`--board-paper-*`) are a board's colours: the
+100 step of `amber`, `sky`, `mint` and `violet` in light, their 1000 step in dark; a board's
+*Default* is `bg.canvas` and has no token. Each paper has the role `surface`, and the board's bases
+are `bg.canvas` and the four papers. Ink (`text.primary`) and the ten pens (the labels' `fg`) hold
+4.5:1 on every base in both modes, and the words on a note (`text.primary`) 4.5:1 on each label's
+`bg`. An export reads the plate and the papers resolved from `values` in `tokens.ts`.
 
 **Overlays are positioned by CSS** ([ADR-0039](../adr/ADR-0039-overlay-positioning.md)): anchor
 positioning (`anchor-name`, `position-area`, `position-try-fallbacks`) through `src/anchor.ts`

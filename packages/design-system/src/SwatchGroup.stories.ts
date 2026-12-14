@@ -39,3 +39,9 @@ export const marker: Story = {
   about: 'look marker: the deep tone at the marker\'s see-through (opacity.marker), the tick opaque in the primary text colour - as the marker\'s options offer them.',
   args: { withInk: true, look: 'marker' },
 };
+
+export const board: Story = {
+  name: 'A board\'s colours',
+  about: 'look board: Default (the canvas), then the four board colours, each the board\'s paper in this light, the tick in the primary text colour - as a board\'s background panel offers them. In dark the five are dark tones, told apart by their words.',
+  args: { look: 'board' },
+};

@@ -4,7 +4,7 @@
   import { untrack } from 'svelte';
   import SwatchGroup, { type SwatchOption } from './SwatchGroup.svelte';
 
-  const { withPaper = false, withInk = false, look = 'fill' }: { withPaper?: boolean; withInk?: boolean; look?: 'fill' | 'line' | 'marker' } = $props();
+  const { withPaper = false, withInk = false, look = 'fill' }: { withPaper?: boolean; withInk?: boolean; look?: 'fill' | 'line' | 'marker' | 'board' } = $props();
   const LABELS: SwatchOption[] = [
     { value: 'amber', label: 'Amber', token: 'amber' }, { value: 'orange', label: 'Orange', token: 'orange' },
     { value: 'red', label: 'Red', token: 'red' }, { value: 'magenta', label: 'Magenta', token: 'magenta' },
@@ -12,9 +12,14 @@
     { value: 'teal', label: 'Teal', token: 'teal' }, { value: 'green', label: 'Green', token: 'green' },
     { value: 'lime', label: 'Lime', token: 'lime' }, { value: 'slate', label: 'Slate', token: 'slate' },
   ];
-  const options = $derived(withInk ? [{ value: 'ink', label: 'Ink', token: 'ink' as const }, ...LABELS]
+  const BOARD: SwatchOption[] = [
+    { value: 'DEFAULT', label: 'Default', token: 'canvas' }, { value: 'AMBER', label: 'Amber', token: 'amber' },
+    { value: 'BLUE', label: 'Blue', token: 'blue' }, { value: 'GREEN', label: 'Green', token: 'green' },
+    { value: 'VIOLET', label: 'Violet', token: 'violet' },
+  ];
+  const options = $derived(look === 'board' ? BOARD : withInk ? [{ value: 'ink', label: 'Ink', token: 'ink' as const }, ...LABELS]
     : withPaper ? [...LABELS, { value: 'paper', label: 'Paper', token: 'paper' as const }, { value: 'none', label: 'None', token: 'none' as const }] : LABELS);
-  let value = $state(untrack(() => (look === 'line' ? 'blue' : withInk ? 'ink' : 'amber')));
+  let value = $state(untrack(() => (look === 'board' ? 'AMBER' : look === 'line' ? 'blue' : withInk ? 'ink' : 'amber')));
 </script>
 
 <div class="frame">
