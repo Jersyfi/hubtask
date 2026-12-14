@@ -7,12 +7,16 @@
 // block. A board's address pasted on an empty line becomes the block; pasted inside words it stays
 // a link. The embed draws what the board draws - a picture as itself, a file card - and a reader
 // of the page sees it too; a note private mode covers stays covered in it, as the saved scene says
-// (UC-CNV-05 check 7). Mouse and keyboard; Chromium.
+// (UC-CNV-05 check 7). In dark, the embed stands dark line art on its plate (UC-CNV-08 check 9).
+// Mouse and keyboard; Chromium.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { values } from '@hubtask/design-system';
+
 import { sharedChromium } from './browser.mjs';
+import { plateArt } from './fixture.mjs';
 import { ACCOUNT, ALL, PD, PD_BOARDS, PD_PAGES, open, pageRead, served } from './kompassstub.mjs';
 
 test.after(() => served.close());
@@ -47,10 +51,11 @@ const RETRO_ELEMENTS = [
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
 
 /**
- * The retro board's scene, its pictures' records and their bytes; a page whose body is `body`, where
- * given; with `isMoreRefused`, the hub's boards a page at a time, the next page refused.
+ * The retro board's scene, its pictures' records and their bytes (`picture`, where given, in place of
+ * the one-pixel PNG); a page whose body is `body`, where given; with `isMoreRefused`, the hub's
+ * boards a page at a time, the next page refused.
  */
-function extraFor({ body, isMoreRefused = false, elements = RETRO_ELEMENTS } = {}) {
+function extraFor({ body, isMoreRefused = false, elements = RETRO_ELEMENTS, picture = PNG } = {}) {
   const later = new Date(Date.now() + 10 * 60_000).toISOString();
   const record = (id, name, type, size) => ({
     id, usage: 'ATTACHMENT', status: 'READY', file_name: name, content_type: type, size, ref_count: 1, created_by: ACCOUNT.id, created_at: '2026-12-02T09:00:00Z',
@@ -72,9 +77,9 @@ function extraFor({ body, isMoreRefused = false, elements = RETRO_ELEMENTS } = {
       });
       return true;
     }
-    if (path.endsWith(`/api/v1/media/${PICTURE_ID}`)) { await route.fulfill({ json: record(PICTURE_ID, 'Workshop.png', 'image/png', PNG.length) }); return true; }
+    if (path.endsWith(`/api/v1/media/${PICTURE_ID}`)) { await route.fulfill({ json: record(PICTURE_ID, 'Workshop.png', 'image/png', picture.length) }); return true; }
     if (path.endsWith(`/api/v1/media/${FILE_ID}`)) { await route.fulfill({ json: record(FILE_ID, 'Notes.txt', 'text/plain', 12) }); return true; }
-    if (path.endsWith(`/api/v1/media/${PICTURE_ID}:content`)) { await route.fulfill({ status: 200, contentType: 'image/png', body: PNG }); return true; }
+    if (path.endsWith(`/api/v1/media/${PICTURE_ID}:content`)) { await route.fulfill({ status: 200, contentType: 'image/png', body: picture }); return true; }
     if (body !== undefined && path.endsWith(`/api/v1/pages/${HANDBOOK.id}`) && request.method() === 'GET') {
       await route.fulfill({ json: { ...pageRead(HANDBOOK, false), body } });
       return true;
@@ -83,8 +88,9 @@ function extraFor({ body, isMoreRefused = false, elements = RETRO_ELEMENTS } = {
   };
 }
 
-async function opened(browser, { owner = true, body, isMoreRefused, elements } = {}) {
-  const { page, failures, close } = await open(browser, { modulesOn: ALL, owner, extra: extraFor({ body, isMoreRefused, elements }) });
+async function opened(browser, { owner = true, body, isMoreRefused, elements, picture, scheme } = {}) {
+  const { page, failures, close } = await open(browser, { modulesOn: ALL, owner, extra: extraFor({ body, isMoreRefused, elements, picture }) });
+  if (scheme) await page.emulateMedia({ colorScheme: scheme });
   await page.context().routeWebSocket(/\/realtime\/documents\/(page|whiteboard)\//, (ws) => {
     ws.onMessage(() => {});
     ws.send(EMPTY_DOCUMENT);
@@ -228,6 +234,24 @@ test('chromium: a reader of the page sees the embedded board with its picture (U
   const words = page.locator('[data-board-words]');
   await words.getByText('File: Notes.txt').waitFor({ state: 'attached', timeout: 5_000 });
   assert.equal(await words.getByText(/^Picture/u).count(), 1);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: in dark, the embed stands dark line art on the dark plate, of the picture\'s box (UC-CNV-08 check 9)', async (t) => {
+  const browser = await sharedChromium(t);
+  const art = await plateArt(browser);
+  const body = `Welcome to the team.\n\n![](hubtask:whiteboard/${RETRO.id})\n`;
+  const { page, failures, close } = await opened(browser, { owner: false, body, picture: art.dark, scheme: 'dark' });
+  t.after(close);
+  const drawn = embed(page);
+  await drawn.waitFor({ timeout: 10_000 });
+  const plate = drawn.locator('rect.plate[data-in-dark]');
+  await plate.waitFor({ timeout: 10_000 });
+  const fill = await plate.evaluate((rect) => getComputedStyle(rect).fill);
+  const hex = values.dark.board.picturePlate;
+  assert.equal(fill, `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`);
+  const [box, picture] = await Promise.all([plate.boundingBox(), drawn.locator('image').first().boundingBox()]);
+  assert.deepEqual([box.x, box.y, box.width, box.height].map(Math.round), [picture.x, picture.y, picture.width, picture.height].map(Math.round), 'the plate is not the picture\'s box');
   assert.deepEqual(failures, []);
 });
 

@@ -903,7 +903,9 @@ test('chromium: a board of pictures, a PDF\'s pages and file cards opened and le
 test('chromium: a board of many pictures reads their addresses in one list and them a few at a time, and the list and a picture refused 429 are asked again', async (t) => {
   const store = mediaStore();
   const ids = Array.from({ length: 40 }, (_, i) => `01a0e2e0-0000-7000-8000-0000000c${String(i).padStart(4, '0')}`);
-  for (const [i, id] of ids.entries()) store.objects.set(id, { name: `p${i}.png`, type: 'image/png', size: PNG.length, bytes: PNG, ready: true, placed: true });
+  // Typed as JPEGs, which have no see-through area: the board reads no bytes of them for a plate
+  // (FC-3), so every download counted here is the picture's own.
+  for (const [i, id] of ids.entries()) store.objects.set(id, { name: `p${i}.jpg`, type: 'image/jpeg', size: PNG.length, bytes: PNG, ready: true, placed: true });
   const elements = ids.map((id, i) => ({ id: `p${i}`, kind: 'IMAGE', x: (i % 8) * 120, y: Math.floor(i / 8) * 100, width: 100, height: 80, media_id: id }));
   const bytesRefused = ids[17];
   const asked = { records: new Map(), bytes: new Map(), lists: [] };
@@ -973,7 +975,8 @@ test('chromium: pictures refused by the address\'s budget, which no picture can 
   // so the rests pass without the walk waiting them out.
   const store = mediaStore();
   const ids = Array.from({ length: 40 }, (_, i) => `01a0e2e0-0000-7000-8000-0000000e${String(i).padStart(4, '0')}`);
-  for (const [i, id] of ids.entries()) store.objects.set(id, { name: `q${i}.png`, type: 'image/png', size: PNG.length, bytes: PNG, ready: true, placed: true });
+  // Typed as JPEGs, as above: every download counted here is the picture's own.
+  for (const [i, id] of ids.entries()) store.objects.set(id, { name: `q${i}.jpg`, type: 'image/jpeg', size: PNG.length, bytes: PNG, ready: true, placed: true });
   const elements = ids.map((id, i) => ({ id: `q${i}`, kind: 'IMAGE', x: (i % 10) * 120, y: Math.floor(i / 10) * 100, width: 100, height: 80, media_id: id }));
   const bucket = { tokens: 4, at: undefined, spentUntil: undefined };
   let inFlight = 0;

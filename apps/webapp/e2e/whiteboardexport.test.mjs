@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// A board taken out (specification-client.md §9.2-§9.6, §15.2): UC-CNV-03 checks 2, 7, 8, 9, 12 and 14.
+// A board taken out (specification-client.md §9.2-§9.6, §15.2): UC-CNV-03 checks 2, 7, 8, 9, 12, 14 and 15.
 // The export pane's SVG, PNG and PDF carry the board's picture in its own encoding and, opened in
 // a browser that holds no session, show it; a picture or a PDF's first page whose bytes cannot be
 // read is named in the pane and drawn as its place and name; words with characters XML does not
@@ -13,7 +13,9 @@
 // convertWhiteboardFile, is a later stage and not walked here); the notes as values come from the
 // native export, after the drawing is saved; copy as picture puts a PNG on the clipboard and says
 // when another person's covered note shows without its words (D-24); a bold run is drawn in the
-// board's own face, and without it the picture is saved and says so.
+// board's own face, and without it the picture is saved and says so. An SVG on Light or Dark draws
+// the plate a see-through picture stands on in that light, and one on None draws none
+// (UC-CNV-03 check 15).
 // Mouse; Chromium.
 
 import { test } from 'node:test';
@@ -24,10 +26,12 @@ import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 
+import { values } from '@hubtask/design-system';
+
 import { sharedChromium } from './browser.mjs';
 import { choose, chosenValue, offeredOptions } from './choose.mjs';
 import { serve } from './serve.mjs';
-import { ACCOUNT, HUB, MANIFEST, OTHER, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, HUB, MANIFEST, OTHER, plateArt, signedIn, stub } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -91,9 +95,10 @@ const recordOf = (id, name, size, type = 'image/png') => ({
  * The board open in a writer's tab, a reader's where `writable` is false; `lost` names uploads whose bytes never arrive, as a storage
  * that refuses the page's read (a walk may delete from it); `held` holds an upload's bytes until
  * the walk calls `release`; after `refuseSaves` every save is refused as too large. The server's
- * export answers the scene last saved; a file named `GONE` has no record.
+ * export answers the scene last saved; a file named `GONE` has no record. `files` answers further
+ * uploads, each its name, type and bytes.
  */
-async function open(browser, { elements = ELEMENTS, lost = [], held = [], width = 1440, height = 900, limits = {}, routes, writable = true, background = 'DOTS' } = {}) {
+async function open(browser, { elements = ELEMENTS, lost = [], held = [], width = 1440, height = 900, limits = {}, routes, writable = true, background = 'DOTS', files = {} } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   const asked = [];
   let refusesSave = false;
@@ -134,6 +139,11 @@ async function open(browser, { elements = ELEMENTS, lost = [], held = [], width 
     if (path === `/whiteboards/${BOARD_ID}/comments`) return route.fulfill({ json: { data: [] } });
     if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, limits: { ...MANIFEST.limits, ...limits }, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(path)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+    const own = /^\/media\/([^/:]+)(:content)?$/.exec(path);
+    if (own && files[own[1]]) {
+      const file = files[own[1]];
+      return own[2] ? route.fulfill({ status: 200, contentType: file.type, body: file.bytes }) : route.fulfill({ json: recordOf(own[1], file.name, file.bytes.length, file.type) });
+    }
     if (path === `/media/${RED}`) return route.fulfill({ json: recordOf(RED, 'rot.png', RED_PNG.length) });
     if (path === `/media/${LOST}`) return route.fulfill({ json: recordOf(LOST, 'verloren.png', 64) });
     if (path === `/media/${GONE}`) {
@@ -494,6 +504,36 @@ test('chromium: the SVG and the PNG of a board drawn with lines hold no pattern:
   assert.deepEqual(failures, []);
 });
 
+test('chromium: an SVG on Dark draws the dark plate before the dark line art and none before the light art or the photo; on Light the reverse; on None none (UC-CNV-03 check 15)', async (t) => {
+  const browser = await sharedChromium(t);
+  const art = await plateArt(browser);
+  const [DARK_ART, LIGHT_ART, PHOTO] = ['01a0e2e0-0000-7000-8000-0000000e2011', '01a0e2e0-0000-7000-8000-0000000e2012', '01a0e2e0-0000-7000-8000-0000000e2013'];
+  const elements = [
+    { id: 'da', kind: 'IMAGE', x: 0, y: 0, width: 160, height: 160, media_id: DARK_ART },
+    { id: 'la', kind: 'IMAGE', x: 200, y: 0, width: 160, height: 160, media_id: LIGHT_ART },
+    { id: 'ph', kind: 'IMAGE', x: 400, y: 0, width: 160, height: 160, media_id: PHOTO },
+  ];
+  const files = {
+    [DARK_ART]: { name: 'dark.png', type: 'image/png', bytes: art.dark },
+    [LIGHT_ART]: { name: 'light.png', type: 'image/png', bytes: art.light },
+    [PHOTO]: { name: 'photo.jpg', type: 'image/jpeg', bytes: art.photo },
+  };
+  const { page, failures, canvas } = await open(browser, { elements, files });
+  t.after(() => page.context().close());
+  await canvas.locator(`image[href*="${PHOTO}"]`).waitFor({ timeout: 10_000 });
+  const pane = await openPane(page);
+  for (const [background, plated, theme] of [['Dark', 'da', 'dark'], ['Light', 'la', 'light'], ['None', undefined, undefined]]) {
+    const markup = (await save(page, pane, { what: 'The whole whiteboard', format: 'SVG', scale: '1×', background })).bytes.toString('utf8');
+    // A plate is the rect of the picture's box just before its image.
+    const plates = [...markup.matchAll(/<rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="160" height="160" rx="[\d.]+" fill="([^"]+)"\/><image [^>]*data-hubtask-id="([^"]+)"/gu)]
+      .map((m) => [m[4], m[3], `${m[1]},${m[2]}`]);
+    const box = (id) => { const e = elements.find((each) => each.id === id); return `${e.x},${e.y}`; };
+    assert.deepEqual(plates, plated ? [[plated, values[theme].board.picturePlate, box(plated)]] : [], `the SVG on ${background} draws plates ${JSON.stringify(plates)}`);
+    assert.equal((markup.match(/<image /gu) ?? []).length, 3, `the SVG on ${background} does not draw the three pictures`);
+  }
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a PDF of every frame has one page per frame, in the frames\' order (UC-CNV-03 check 9)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, failures } = await open(browser);
@@ -769,7 +809,10 @@ test('chromium: a bold run inside words keeps the board\'s own bold face in the 
 
 test('chromium: the pane keeps its choices while the board\'s choice changes, and one export runs at a time', async (t) => {
   const browser = await sharedChromium(t);
-  const { page, failures, release, asked } = await open(browser, { held: [RED] });
+  // The picture typed as a JPEG, which has no see-through area: the board reads no bytes of it for
+  // a plate (FC-3), so every read counted here is an export's.
+  const asJpeg = (page) => page.route(`**/api/v1/media/${RED}`, (route) => route.fulfill({ json: recordOf(RED, 'rot.jpg', RED_PNG.length, 'image/jpeg') }));
+  const { page, failures, release, asked } = await open(browser, { held: [RED], routes: asJpeg });
   const pane = await openPane(page);
   await pane.getByRole('radio', { name: 'SVG' }).check();
   await pane.getByRole('radio', { name: '4×', exact: true }).click();

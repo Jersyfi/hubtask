@@ -1719,3 +1719,45 @@ export async function nothingWrittenYet(context, hubId) {
     return route.fallback();
   });
 }
+
+/**
+ * A board's pictures for the plate (UC-CNV-08 check 9), drawn on a canvas in a page of the walk's
+ * own: dark and light line art, each a cross of thick lines on transparency in a near-black and a
+ * near-white grey, as PNGs; and a photo, an opaque JPEG. Each as its bytes.
+ */
+export async function plateArt(browser) {
+  const page = await browser.newPage();
+  try {
+    const drawn = await page.evaluate(async () => {
+      const bytesOf = async (paint, type) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 64;
+        canvas.height = 64;
+        const context = canvas.getContext('2d');
+        paint(context);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, type));
+        return [...new Uint8Array(await blob.arrayBuffer())];
+      };
+      const art = (grey) => (context) => {
+        context.strokeStyle = `rgb(${grey}, ${grey}, ${grey})`;
+        context.lineWidth = 8;
+        context.beginPath();
+        context.moveTo(8, 8); context.lineTo(56, 56); context.moveTo(56, 8); context.lineTo(8, 56);
+        context.stroke();
+      };
+      return {
+        dark: await bytesOf(art(31), 'image/png'),
+        light: await bytesOf(art(245), 'image/png'),
+        photo: await bytesOf((context) => {
+          context.fillStyle = 'rgb(31, 31, 31)';
+          context.fillRect(0, 0, 64, 64);
+          context.fillStyle = 'rgb(200, 120, 40)';
+          context.fillRect(16, 16, 32, 32);
+        }, 'image/jpeg'),
+      };
+    });
+    return { dark: Buffer.from(drawn.dark), light: Buffer.from(drawn.light), photo: Buffer.from(drawn.photo) };
+  } finally {
+    await page.close();
+  }
+}
