@@ -35,6 +35,8 @@ import type { BoardStore } from '../store/BoardStore.svelte.ts';
 import { leftOut } from '../store/cover.ts';
 import { packageLimitsOf, packageRefusal, type PackageRefusal } from './bound.ts';
 import { namedWhileOnline } from './names.ts';
+import { needsPlate, plateBases } from '../media/plate.ts';
+import { plates } from '../media/plates.svelte.ts';
 import { pictureBytes, type Pictures } from './pictures.ts';
 import { isDrawable, smallerScale, type Size } from './size.ts';
 
@@ -151,6 +153,9 @@ function namesOf(store: BoardStore, part: readonly Element[]): Promise<void> {
   );
 }
 
+/** An export reads no picture's pixels the page has read already (FC-13). */
+const SAMPLED = { isSampled: (id: string) => plates.sampleOf(id) !== undefined };
+
 /** The picture of a part, its pictures and its faces inside; with `carries`, the board it was drawn from in its metadata. */
 function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pictures: Pictures, fonts: string | undefined, carries = false): string {
   const weights = faceWeights();
@@ -160,10 +165,18 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
   const drawn = store.looking ? store.elements : store.model.scene();
   const board = carries ? carriedBoard(store.title, new Date().toISOString(), leftOut(drawn.filter((e) => ids.has(e.id)), store.covered)) : undefined;
   const theme = choice.background === 'dark' ? 'dark' : 'light';
+  const isPaperless = choice.background === 'none';
+  // The plate by the board's rule against the export's own paper; none on None (D-77, D-81).
+  const plateOf = (id: string) => {
+    const sample = plates.sampleOf(id) ?? pictures.samples.get(id);
+    return !isPaperless && sample && needsPlate(sample, plateBases('export')[theme])
+      ? { plate: { fill: values[theme].board.picturePlate, radius: tokenLength('--r-sm') } }
+      : {};
+  };
   return toSvg(part, {
     title: store.title,
     colours: pictureColours(theme),
-    isPaperless: choice.background === 'none',
+    isPaperless,
     scale: choice.scale,
     ...(weights ? { weights } : {}),
     // A file is read by others: no "to you".
@@ -173,7 +186,7 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
       const record = media.recordOf(id);
       return {
         href: pictures.hrefs.get(id), name: media.fileNameOf(id), page: pictures.pages.get(id),
-        mark: record ? markOf(record) : undefined, line: store.fileLineOf(id),
+        mark: record ? markOf(record) : undefined, line: store.fileLineOf(id), ...plateOf(id),
       };
     },
     // A covered note is drawn as on this person's screen: without its maker's name (§10.2).
@@ -313,7 +326,7 @@ async function picturesOf(store: BoardStore, choice: Choice): Promise<{ blob: Bl
   if (choice.format === 'pdf') {
     const parts = choice.what === 'frames' ? store.frames.map((frame) => withinFrame(store.elements, frame)) : [partOf(store, choice.what)];
     drawable(parts, choice.scale);
-    const [pictures] = await Promise.all([pictureBytes(parts.flat()), namesOf(store, parts.flat())]);
+    const [pictures] = await Promise.all([pictureBytes(parts.flat(), SAMPLED), namesOf(store, parts.flat())]);
     const fonts = await facesOf(parts.flat());
     const pages: PdfPage[] = [];
     // One page per frame in the frames pane's order (§9.4), each at the chosen scale.
@@ -329,7 +342,7 @@ async function picturesOf(store: BoardStore, choice: Choice): Promise<{ blob: Bl
   const part = partOf(store, choice.what);
   // An SVG is not drawn on a canvas: it knows no such bound.
   if (choice.format !== 'svg') drawable([part], choice.scale);
-  const [pictures] = await Promise.all([pictureBytes(part), namesOf(store, part)]);
+  const [pictures] = await Promise.all([pictureBytes(part, SAMPLED), namesOf(store, part)]);
   if (choice.format === 'svg') {
     const fonts = await facesOf(part);
     const blob = new Blob([svgOf(store, part, choice, pictures, fonts, true)], { type: 'image/svg+xml' });
@@ -514,7 +527,7 @@ export async function copyPicture(store: BoardStore, choice: Choice, onLeft: (le
     toast.show({ text: tooLarge(error as PictureTooLargeError, 'copy', choice.what), tone: 'danger' });
     return;
   }
-  const read = Promise.all([pictureBytes(part), namesOf(store, part)]).then(([pictures]) => pictures);
+  const read = Promise.all([pictureBytes(part, SAMPLED), namesOf(store, part)]).then(([pictures]) => pictures);
   const drawn = read.then((pictures) => pngOf(store, choice, pictures));
   const png = drawn.then(({ blob }) => blob);
   const refused = () => toast.show({

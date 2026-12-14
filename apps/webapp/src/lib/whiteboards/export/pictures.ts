@@ -16,6 +16,8 @@ import { media } from '../../data/media.svelte.ts';
 import { transferTimeoutFor } from '../../data/media.ts';
 import { PREVIEWED_PDF, firstPageOf } from '../../files/firstPage.ts';
 import { viewOf } from '../../files/viewing.ts';
+import { pixelsOf } from '../../workspace/pixels.ts';
+import { SEE_THROUGH_TYPES, sampleOf, type Sample } from '../media/plate.ts';
 
 export interface Pictures {
   /** A picture's bytes by its upload. */
@@ -30,6 +32,8 @@ export interface Pictures {
   pagesUnread: readonly string[];
   /** Whether a read failed where the network stood: the storage did not let this page read it. */
   isRefusedByStorage: boolean;
+  /** The samples a plate is decided by, read from the bytes here where the page had none (FC-13). */
+  samples: ReadonlyMap<string, Sample>;
 }
 
 /** As many reads at once as the board's own placing runs. */
@@ -53,12 +57,14 @@ async function eachAtOnce<T>(items: readonly T[], each: (item: T) => Promise<voi
 
 /**
  * Reads the bytes of the pictures the objects draw and of each PDF card's first page; `withFiles`
- * reads every file's bytes instead of the first pages, which the package does not draw.
+ * reads every file's bytes instead of the first pages, which the package does not draw. A
+ * see-through picture `isSampled` does not know is sampled from the bytes read here.
  */
-export async function pictureBytes(elements: readonly Element[], { withFiles = false } = {}): Promise<Pictures> {
+export async function pictureBytes(elements: readonly Element[], { withFiles = false, isSampled }: { withFiles?: boolean; isSampled?: (id: string) => boolean } = {}): Promise<Pictures> {
   const hrefs = new Map<string, string>();
   const pages = new Map<string, string>();
   const blobs = new Map<string, Blob>();
+  const samples = new Map<string, Sample>();
   const unread: string[] = [];
   const pagesUnread: string[] = [];
   let isRefusedByStorage = false;
@@ -75,6 +81,11 @@ export async function pictureBytes(elements: readonly Element[], { withFiles = f
       const blob = type && type !== received.type ? new Blob([received], { type }) : received;
       blobs.set(id, blob);
       if (pictures.has(id)) hrefs.set(id, await dataUrlOf(blob));
+      if (!withFiles && pictures.has(id) && type && SEE_THROUGH_TYPES.has(type) && !isSampled?.(id)) {
+        const pixels = await pixelsOf(blob);
+        const sample = pixels ? sampleOf(pixels) : undefined;
+        if (sample) samples.set(id, sample);
+      }
     } catch (error) {
       unread.push(id);
       // A read that never reached an answer while the device is online is the storage's refusal
@@ -83,7 +94,7 @@ export async function pictureBytes(elements: readonly Element[], { withFiles = f
     }
   };
   await eachAtOnce([...pictures, ...(withFiles ? [...files].filter((id) => !pictures.has(id)) : [])], read);
-  if (withFiles) return { hrefs, pages, blobs, unread, pagesUnread, isRefusedByStorage };
+  if (withFiles) return { hrefs, pages, blobs, unread, pagesUnread, isRefusedByStorage, samples };
   await eachAtOnce([...files], async (id) => {
     const record = media.recordOf(id) ?? (await media.downloadOf(id, Date.now()).then(() => media.recordOf(id)).catch(() => undefined));
     // A file whose record cannot be read, and a page the screen would draw and the export cannot,
@@ -97,5 +108,5 @@ export async function pictureBytes(elements: readonly Element[], { withFiles = f
     if (page) pages.set(id, await dataUrlOf(page.picture));
     else pagesUnread.push(id);
   });
-  return { hrefs, pages, blobs, unread, pagesUnread, isRefusedByStorage };
+  return { hrefs, pages, blobs, unread, pagesUnread, isRefusedByStorage, samples };
 }
