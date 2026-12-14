@@ -7,6 +7,7 @@
 // download addresses. In light only the light art stands on a plate, in the light plate's value; in
 // dark only the dark art, in the dark value; the photo on none. A picture whose bytes the page's
 // read is refused is drawn without a plate, and under forced colours the plate keeps its colour.
+// After a refusal of the download budget the plates still come, one download a pause.
 // The same board's ink, a blue pen's stroke and a note's words stand 4.5:1 or more against the
 // board each person sees. Mouse; Chromium, 1440.
 
@@ -49,9 +50,10 @@ const boardOf = (elements) => ({
 /**
  * The board open in one appearance, holding `elements` and the uploads of `more` besides the four;
  * `reads` counts the page's reads of each picture's bytes, `flight` how many downloads were on their
- * way at most. Each download is answered two frames late, so those on their way together meet.
+ * way at most and when each left. Each download is answered two frames late, so those on their way
+ * together meet. `refuse(n)` refuses the `n`th download 429, as a spent budget does.
  */
-async function open(browser, scheme, pictures, { elements = ELEMENTS, more = {} } = {}) {
+async function open(browser, scheme, pictures, { elements = ELEMENTS, more = {}, refuse = () => false } = {}) {
   const { page, context, failures } = await signedIn(browser, 1440, 900);
   await page.emulateMedia({ colorScheme: scheme });
   const reads = new Map();
@@ -63,7 +65,7 @@ async function open(browser, scheme, pictures, { elements = ELEMENTS, more = {} 
     [UNREAD]: { name: 'unread.png', type: 'image/png', bytes: pictures.dark },
     ...more,
   };
-  const flight = { now: 0, most: 0 };
+  const flight = { now: 0, most: 0, left: [] };
   const recordOf = (id) => ({
     id, usage: 'ATTACHMENT', status: 'READY', file_name: files[id].name, content_type: files[id].type, size: files[id].bytes.length, ref_count: 1,
     created_by: ACCOUNT.id, created_at: '2026-12-14T09:00:00Z',
@@ -90,8 +92,16 @@ async function open(browser, scheme, pictures, { elements = ELEMENTS, more = {} 
       if (isRead) reads.set(bytes[1], (reads.get(bytes[1]) ?? 0) + 1);
       flight.now += 1;
       flight.most = Math.max(flight.most, flight.now);
+      const isRefused = refuse(flight.left.length + 1);
+      flight.left.push({ at: Date.now(), isRefused });
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))).catch(() => {});
       flight.now -= 1;
+      if (isRefused) {
+        return route.fulfill({
+          status: 429, headers: { 'Retry-After': '1' }, contentType: 'application/problem+json',
+          body: JSON.stringify({ status: 429, code: 'rate_limited', detail_code: 'access.rate_limit_exceeded', params: { level: 'media' } }),
+        });
+      }
       if (isRead && bytes[1] === UNREAD) {
         return route.fulfill({ status: 404, contentType: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title: 'media.not_found', status: 404, code: 'media.not_found', params: {} }) });
       }
@@ -190,5 +200,30 @@ test('chromium: a board of many see-through pictures reads each once more for it
   await canvas.page().waitForFunction((n) => document.querySelectorAll('svg[role=application] rect.plate[data-in-dark]').length === n, ids.length, { timeout: 30_000 });
   assert.ok(flight.most <= 4, `${flight.most} downloads were on their way at once; four at most`);
   assert.deepEqual(ids.map((id) => reads.get(id)), ids.map(() => 1), 'a picture was read for its plate other than once');
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: after the download budget refused for the moment, every see-through picture still gets its plate, one download a pause and never more than four at once (UC-CNV-08 check 9)', async (t) => {
+  const browser = await sharedChromium(t);
+  const pictures = await plateArt(browser);
+  const ids = Array.from({ length: 6 }, (_, i) => `01a0e2e0-0000-7000-8000-0000000a02${String(i).padStart(2, '0')}`);
+  const more = Object.fromEntries(ids.map((id, i) => [id, { name: `art${i}.png`, type: 'image/png', bytes: pictures.dark }]));
+  const elements = ids.map((id, i) => ({ id: `art${i}`, kind: 'IMAGE', x: (i % 3) * 180, y: Math.floor(i / 3) * 180, width: 160, height: 160, media_id: id }));
+  // The budget holds four; the next download is refused, and so is every one for a second after it.
+  let firstRefusal;
+  const refuse = (n) => {
+    if (n <= 4) return false;
+    firstRefusal ??= Date.now();
+    return Date.now() < firstRefusal + 1000;
+  };
+  const { context, failures, canvas, flight } = await open(browser, 'dark', pictures, { elements, more, refuse });
+  t.after(() => context.close());
+  await canvas.page().waitForFunction((n) => document.querySelectorAll('svg[role=application] rect.plate[data-in-dark]').length === n, ids.length, { timeout: 60_000 });
+  assert.ok(flight.left.some((each) => each.isRefused), 'the walk models no refusal');
+  assert.ok(flight.most <= 4, `${flight.most} downloads were on their way at once; four at most`);
+  const last = flight.left.findLastIndex((each) => each.isRefused);
+  const after = flight.left.slice(last).map((each) => each.at);
+  const gaps = after.slice(1).map((at, i) => at - after[i]);
+  assert.ok(gaps.every((gap) => gap >= 800), `after the refusal downloads left ${gaps.join(', ')} ms apart; one a pause of a second`);
   assert.deepEqual(failures, []);
 });
