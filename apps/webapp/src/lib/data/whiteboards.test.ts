@@ -27,6 +27,13 @@ test('UC-CNV-01 check 32: the save carries the background where the live documen
   assert.ok(!('background' in sceneChange(elements, undefined)), 'a save without a background names one');
 });
 
+test('UC-CNV-01 check 36: the save carries the colour where the live document holds one, and none otherwise', () => {
+  const elements = [{ id: 'a', kind: 'STICKY' as const, x: 0, y: 0, width: 160, height: 160 }];
+  assert.deepEqual(sceneChange(elements, undefined, 'AMBER'), { elements, scene_version: 2, background_color: 'AMBER' });
+  assert.deepEqual(sceneChange(elements, 'LINES', 'VIOLET'), { elements, scene_version: 2, background: 'LINES', background_color: 'VIOLET' });
+  assert.ok(!('background_color' in sceneChange(elements, 'LINES', undefined)), 'a save without a colour names one');
+});
+
 test('an exported picture is drawn in the design system values, a label by its name (rule 15)', () => {
   const colours = pictureColours();
   assert.ok(colours.label('amber'));

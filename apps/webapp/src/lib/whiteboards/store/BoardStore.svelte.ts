@@ -25,7 +25,7 @@ import {
   CONNECTOR_REACH, CONNECTOR_REACH_COARSE, placeOfEnds,
   MAX_COLS, MAX_ROWS, WIDTH_STEP, cellLayout, columnWidth, filled, gridOf, insertCol, insertRow, newTable, nextCell, tableInBox, rangeOf, removeCol, removeRow, stepCell, tableLayout, tableShape, valuesAs,
   isPastReading, valuesCount, valuesFit, widthsOf, withWidth, wordsOfValue, MAX_ELEMENTS, tableText,
-  backgroundIn, drawnBackground, observeBackground, setBackground, type Background,
+  backgroundColorIn, backgroundIn, drawnBackground, drawnBackgroundColor, observeBackground, setBackground, setBackgroundColor, type Background, type BackgroundColor,
   type Cell, type Copied, type HistoryStep, type Reshaped, type ValuesAs,
   type Align, type Box, type Chip, type Element, type ElementKind, type Measurer, type Moves, type Order, type Point, type Shape, type Side, type TemplateName, type TextAlign, type TextLayout, type TreeDirection, type Viewport,
 } from '@hubtask/whiteboard';
@@ -257,6 +257,19 @@ export class BoardStore {
     if (!this.writable) return;
     if (this.isConnecting) return this.refuseConnecting();
     setBackground(this.doc, value);
+  }
+  /** The colour the live document holds, once it holds one (UC-CNV-01/36). */
+  #liveBackgroundColor = $state<BackgroundColor | undefined>(undefined);
+  /** The colour the board draws: the live document's, else the read's. */
+  get backgroundColor(): BackgroundColor {
+    return drawnBackgroundColor(this.#liveBackgroundColor, this.board.background_color);
+  }
+
+  /** Sets the board's colour for everyone, as `chooseBackground` sets its pattern. */
+  chooseBackgroundColor(value: BackgroundColor): void {
+    if (!this.writable) return;
+    if (this.isConnecting) return this.refuseConnecting();
+    setBackgroundColor(this.doc, value);
   }
   /**
    * Whether the board's hub uses Whiteboards' option *Sessions*, votes and the timer: off until the
@@ -516,7 +529,7 @@ export class BoardStore {
    */
   #heldKey: string | undefined;
   get #held(): string {
-    return (this.#heldKey ??= saveKey(this.#saved, drawnBackground(undefined, this.board.background)));
+    return (this.#heldKey ??= saveKey(this.#saved, drawnBackground(undefined, this.board.background), drawnBackgroundColor(undefined, this.board.background_color)));
   }
   set #held(key: string) {
     this.#heldKey = key;
@@ -711,9 +724,10 @@ export class BoardStore {
       if (!own && writable) queueMicrotask(() => this.#settleTables(ids));
     });
     const stopHistory = history.observe(() => this.#historyChanged());
-    // A change of background alone is saved as a change of an object is (UC-CNV-01/32).
+    // A change of background or colour alone is saved as a change of an object is (UC-CNV-01/32, 36).
     const stopBackground = observeBackground(this.doc, () => {
       this.#liveBackground = backgroundIn(this.doc);
+      this.#liveBackgroundColor = backgroundColorIn(this.doc);
       if (this.mayWrite && this.isLive && this.model.seeder === undefined && this.#isSaver()) this.#schedule();
     });
     const live = new LiveDocument(this.doc, {
@@ -896,7 +910,7 @@ export class BoardStore {
     this.#wasSaver = now;
     this.#heldSaverChanged();
     // Only a saver compares: the held scene's key is not taken for a reader.
-    if (now && owesSave({ was, now, reconnected, seeding: this.model.seeder !== undefined }, () => saveKey(this.model.scene(), this.background), this.#held)) this.#schedule();
+    if (now && owesSave({ was, now, reconnected, seeding: this.model.seeder !== undefined }, () => saveKey(this.model.scene(), this.background, this.backgroundColor), this.#held)) this.#schedule();
     this.#seedCheck();
   }
 
@@ -986,13 +1000,13 @@ export class BoardStore {
     // A seed whose parts have not all arrived is not the board: saved, it would replace the whole.
     if (this.model.seeder !== undefined) return;
     const scene = this.model.scene();
-    const key = saveKey(scene, this.background);
+    const key = saveKey(scene, this.background, this.backgroundColor);
     if (key === this.#held) { this.#firstUnsaved = undefined; return; }
     this.#firstUnsaved = undefined;
     const asked = this.version;
     let stored: { scene_bytes?: number };
     try {
-      stored = await whiteboards.saveScene(this.board, scene as never, backgroundIn(this.doc));
+      stored = await whiteboards.saveScene(this.board, scene as never, backgroundIn(this.doc), backgroundColorIn(this.doc));
     } catch (error) {
       this.#failures += 1;
       const held = heldByNewer(error as never, scene);

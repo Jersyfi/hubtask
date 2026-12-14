@@ -236,6 +236,11 @@ test('a scene drawn with its frames under the other objects is the scene saved w
 
 test('UC-CNV-01 check 32: a change of the background alone changes what the saver compares', () => {
   const scene = [{ id: 'a', kind: 'STICKY', x: 0, y: 0, width: 160, height: 160 }];
-  assert.equal(saveKey(scene, 'DOTS'), saveKey([...scene], 'DOTS'));
-  assert.notEqual(saveKey(scene, 'DOTS'), saveKey(scene, 'LINES'));
+  assert.equal(saveKey(scene, 'DOTS', 'DEFAULT'), saveKey([...scene], 'DOTS', 'DEFAULT'));
+  assert.notEqual(saveKey(scene, 'DOTS', 'DEFAULT'), saveKey(scene, 'LINES', 'DEFAULT'));
+});
+
+test('UC-CNV-01 check 36: a change of the colour alone changes what the saver compares', () => {
+  const scene = [{ id: 'a', kind: 'STICKY', x: 0, y: 0, width: 160, height: 160 }];
+  assert.notEqual(saveKey(scene, 'DOTS', 'DEFAULT'), saveKey(scene, 'DOTS', 'AMBER'));
 });

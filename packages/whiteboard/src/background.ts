@@ -47,6 +47,35 @@ export function drawnBackground(live: Background | undefined, read: unknown): Ba
 }
 
 /**
+ * A board's colour (UC-CNV-01 check 36): one hue for everyone, each person seeing its light or dark
+ * tone, kept beside the background under its own key and saved with it. No undo step either.
+ */
+export type BackgroundColor = 'DEFAULT' | 'AMBER' | 'BLUE' | 'GREEN' | 'VIOLET';
+
+export const BACKGROUND_COLORS: readonly BackgroundColor[] = ['DEFAULT', 'AMBER', 'BLUE', 'GREEN', 'VIOLET'];
+
+export function isBackgroundColor(value: unknown): value is BackgroundColor {
+  return BACKGROUND_COLORS.includes(value as BackgroundColor);
+}
+
+const COLOR_KEY = 'background_color';
+
+/** The colour the live document holds, or none. */
+export function backgroundColorIn(doc: Y.Doc): BackgroundColor | undefined {
+  const value = boardMap(doc).get(COLOR_KEY);
+  return isBackgroundColor(value) ? value : undefined;
+}
+
+export function setBackgroundColor(doc: Y.Doc, value: BackgroundColor): void {
+  boardMap(doc).set(COLOR_KEY, value);
+}
+
+/** What the board draws: the live document's colour, else the read's, else the default. */
+export function drawnBackgroundColor(live: BackgroundColor | undefined, read: unknown): BackgroundColor {
+  return live ?? (isBackgroundColor(read) ? read : 'DEFAULT');
+}
+
+/**
  * Under this many screen pixels a step is too dense to draw, and every fifth is drawn. A threshold
  * read against the zoom, not a drawn size, so no token.
  */

@@ -58,8 +58,8 @@ class Whiteboards {
    * list only: the board itself is not read again, or the screen would draw a scene over the one
    * being drawn.
    */
-  saveScene(board: Whiteboard, elements: NonNullable<WhiteboardChange['elements']>, background?: WhiteboardChange['background']): Promise<WhiteboardRead> {
-    return engine.mutate<WhiteboardRead>('PATCH', boardPath(board.id), sceneChange(elements, background), {
+  saveScene(board: Whiteboard, elements: NonNullable<WhiteboardChange['elements']>, background?: WhiteboardChange['background'], colour?: WhiteboardChange['background_color']): Promise<WhiteboardRead> {
+    return engine.mutate<WhiteboardRead>('PATCH', boardPath(board.id), sceneChange(elements, background, colour), {
       invalidates: [boardsPath(board.hub_id)],
     }).then((read) => this.#saw(read));
   }
