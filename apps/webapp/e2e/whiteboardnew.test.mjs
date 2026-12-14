@@ -93,7 +93,7 @@ async function as(browser, { path, locale = 'en', workspaceLocale = 'en', module
 }
 
 const board = (elements, title) => ({
-  id: MADE, hub_id: HUB.id, title, background: 'DOTS', element_count: elements.length, elements, writable: true, trashed_at: null,
+  id: MADE, hub_id: HUB.id, title, background: 'DOTS', background_color: 'DEFAULT', element_count: elements.length, elements, writable: true, trashed_at: null,
   scene_version: 2, scene_bytes: JSON.stringify(elements).length, file_count: 0,
   created_by: ACCOUNT.id, created_at: '2026-11-28T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-11-28T09:00:00Z', version: 1,
 });

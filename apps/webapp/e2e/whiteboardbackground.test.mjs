@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 // The board's background and snap (UC-CNV-01 checks 32 and 33): a writer chooses Lines in the board
-// menu and the save names it; another person's open board draws lines without a reload; a reader
+// menu's panel *Background …* and the save names it; another person's open board draws lines without a reload; a reader
 // sees the pattern and is offered neither Background nor Snap to the grid; a reload draws what was
 // saved. Ctrl with ' switches snap on and says so, a note moved lands on the 20-unit step, and snap
 // stays on over a reload. While presenting no pattern is drawn.
@@ -32,8 +32,8 @@ const ELEMENTS = [
   { id: 'f1', kind: 'FRAME', x: 0, y: 0, width: 420, height: 300, text: 'Went well', slide: 1 },
   { id: 's1', kind: 'STICKY', x: 30, y: 50, width: 180, height: 150, text: 'Pairing worked', color_token: 'green' },
 ];
-const boardOf = (writable, elements, background) => ({
-  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', background, element_count: elements.length, elements, writable, trashed_at: null,
+const boardOf = (writable, elements, background, colour = 'DEFAULT') => ({
+  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', background, background_color: colour, element_count: elements.length, elements, writable, trashed_at: null,
   scene_version: 2, scene_bytes: JSON.stringify(elements).length, file_count: 0,
   created_by: ACCOUNT.id, created_at: '2026-12-09T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-12-09T09:00:00Z', version: 1,
 });
@@ -108,6 +108,14 @@ const close = (opened) => Promise.all(opened.map(({ context }) => context.close(
 /** The pattern the board draws behind its objects, or none. */
 const pattern = (page) => page.getByRole('application').locator('[data-board-background]').evaluateAll((all) => all.map((each) => each.getAttribute('data-board-background')));
 const waitForPattern = (page, name) => page.getByRole('application').locator(`[data-board-background=${name}]`).waitFor({ timeout: 10_000 });
+/** The board menu's row *Background …* opens the panel with the colour and the pattern (D-69). */
+async function backgroundPanel(page) {
+  const menu = await boardMenu(page);
+  await menu.getByRole('menuitem', { name: /^Background …/u }).click();
+  const panel = page.getByRole('dialog', { name: 'Background' });
+  await panel.waitFor({ timeout: 5_000 });
+  return panel;
+}
 async function boardMenu(page) {
   await page.locator('[data-board-menu]').click();
   const menu = page.getByRole('menu', { name: 'More on this whiteboard' });
@@ -124,15 +132,18 @@ test('chromium: a writer sets Lines in the board menu, the save names it, and th
   assert.deepEqual(await pattern(reader), ['DOTS']);
 
   const menu = await boardMenu(writer);
-  const radios = menu.getByRole('menuitemradio');
-  assert.deepEqual(await radios.allTextContents().then((all) => all.map((each) => each.trim())), ['Dots', 'Lines', 'None']);
-  assert.equal(await menu.getByRole('menuitemradio', { name: 'Dots' }).getAttribute('aria-checked'), 'true');
-  assert.equal(await menu.getByText('Background', { exact: true }).count(), 1, 'the group has no heading');
+  assert.equal(await menu.getByRole('menuitemradio').count(), 0, 'the pattern\'s radio rows are still in the menu');
+  assert.match(await menu.getByRole('menuitem', { name: /^Background …/u }).textContent(), /Default · Dots/u, 'the row does not say the colour and the pattern');
   const snap = menu.getByRole('menuitemcheckbox', { name: /Snap to the grid/u });
   assert.equal(await snap.getAttribute('aria-checked'), 'false');
   assert.equal(await menu.getByText('Show the grid').count(), 0, 'Show the grid is still offered');
+  await writer.keyboard.press('Escape');
+  const panel = await backgroundPanel(writer);
+  const patterns = panel.getByRole('radiogroup', { name: 'Pattern' }).getByRole('radio');
+  assert.deepEqual(await patterns.allTextContents().then((all) => all.map((each) => each.trim())), ['Dots', 'Lines', 'None']);
+  assert.equal(await panel.getByRole('radio', { name: 'Dots' }).getAttribute('aria-checked'), 'true');
   const saved = writer.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(`/whiteboards/${BOARD_ID}`) && request.postDataJSON()?.background === 'LINES', { timeout: 15_000 });
-  await menu.getByRole('menuitemradio', { name: 'Lines' }).click();
+  await panel.getByRole('radio', { name: 'Lines' }).click();
   await waitForPattern(writer, 'LINES');
   const body = (await saved).postDataJSON();
   assert.equal(body.elements.length, ELEMENTS.length, 'the background is saved with the objects');
@@ -141,7 +152,7 @@ test('chromium: a writer sets Lines in the board menu, the save names it, and th
   await waitForPattern(reader, 'LINES');
   assert.deepEqual(await pattern(reader), ['LINES']);
   const readerMenu = await boardMenu(reader);
-  assert.equal(await readerMenu.getByRole('menuitemradio').count(), 0, 'a reader is offered a background');
+  assert.equal(await readerMenu.getByRole('menuitem', { name: /^Background …/u }).count(), 0, 'a reader is offered a background');
   assert.equal(await readerMenu.getByRole('menuitemcheckbox').count(), 0, 'a reader is offered snap');
   assert.equal(await readerMenu.getByText('Background', { exact: true }).count(), 0);
   await reader.keyboard.press('Escape');
@@ -158,8 +169,8 @@ test('chromium: None leaves the board bare for everyone, and a change of backgro
   const opened = await people(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
   t.after(() => close(opened));
   const [first, second] = opened.map(({ page }) => page);
-  const menu = await boardMenu(first);
-  await menu.getByRole('menuitemradio', { name: 'None' }).click();
+  const panel = await backgroundPanel(first);
+  await panel.getByRole('radio', { name: 'None' }).click();
   await first.getByRole('application').locator('[data-board-background]').waitFor({ state: 'detached', timeout: 10_000 });
   await second.getByRole('application').locator('[data-board-background]').waitFor({ state: 'detached', timeout: 10_000 });
   assert.equal(await first.locator('.island.bottom-left').getByRole('button', { name: 'Undo' }).getAttribute('aria-disabled'), 'true', 'the background is an undo step');

@@ -38,7 +38,7 @@ const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000d0e1';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const NOTE = { id: 'n1', kind: 'STICKY', x: -600, y: -400, width: 160, height: 120, text: 'Loose', color_token: 'amber' };
 const boardOf = (elements, writable = true) => ({
-  id: BOARD_ID, hub_id: HUB.id, title: 'Media', background: 'DOTS', element_count: elements.length, elements, writable, trashed_at: null,
+  id: BOARD_ID, hub_id: HUB.id, title: 'Media', background: 'DOTS', background_color: 'DEFAULT', element_count: elements.length, elements, writable, trashed_at: null,
   scene_bytes: JSON.stringify(elements).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-12-02T09:00:00Z',
   updated_by: OTHER.id, updated_at: '2026-12-02T09:00:00Z', version: 1, scene_version: 2,
 });

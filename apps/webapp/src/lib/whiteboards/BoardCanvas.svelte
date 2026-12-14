@@ -344,6 +344,7 @@
     style:--follow={followed ? tokens.label[peerColour(followed.id)].fg : undefined}
     data-sheet={store.pane ? '' : undefined}
     data-mode={store.mode}
+    data-board-colour={store.backgroundColor}
     bind:clientWidth={store.view.width}
     bind:clientHeight={store.view.height}
     ondragover={(event) => dragOver(store, event)}
@@ -440,6 +441,14 @@
   /* Clipped, not hidden: nothing in it - a tall field's caret - scrolls the board's frame away. */
   /* Under the band of a version looked at, the board and its islands stand lower (scene history). */
   .stage { position: relative; flex: 1 1 0; min-block-size: 0; overflow: clip; background: var(--bg-canvas); }
+  /* The board's colour (UC-CNV-01/36): the stage's own background only - its islands, panes and
+     dialogs keep the canvas. Forced colours draw the system's (D-73). */
+  @media (forced-colors: none) {
+    .stage[data-board-colour='AMBER'] { background: var(--board-paper-amber); }
+    .stage[data-board-colour='BLUE'] { background: var(--board-paper-blue); }
+    .stage[data-board-colour='GREEN'] { background: var(--board-paper-green); }
+    .stage[data-board-colour='VIOLET'] { background: var(--board-paper-violet); }
+  }
   /* Its foot is the dock's top, where the dock's fan stands (BoardDock): the dock is taller than a control. */
   .menu-room {
     position: absolute;

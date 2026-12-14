@@ -11,7 +11,7 @@
   import { Button } from '@hubtask/design-system/components';
   import { LiveDocument, type LiveSocket } from '@hubtask/editor';
   import type { ReferenceTarget, WhiteboardRead } from '@hubtask/sync-engine';
-  import { Board, Doc, SIZED_KINDS, backgroundIn, drawnBackground, observeBackground, type Background, tableText, bounds, drawingOrder, linkHost, plainOf, withinFrame, type Chip, type Element, type Viewport } from '@hubtask/whiteboard';
+  import { Board, Doc, SIZED_KINDS, backgroundColorIn, backgroundIn, drawnBackground, drawnBackgroundColor, observeBackground, type Background, type BackgroundColor, tableText, bounds, drawingOrder, linkHost, plainOf, withinFrame, type Chip, type Element, type Viewport } from '@hubtask/whiteboard';
 
   import { accounts } from '../data/accounts.svelte.ts';
   import { actor } from '../data/account.svelte.ts';
@@ -60,6 +60,9 @@
   /** The board's background as its live document holds it, else its read's (UC-CNV-01/32). */
   let liveBackground = $state<Background | undefined>(undefined);
   const background = $derived(drawnBackground(liveBackground, board?.background));
+  /** Its colour likewise (UC-CNV-01/36, D-72). */
+  let liveColour = $state<BackgroundColor | undefined>(undefined);
+  const boardColour = $derived(drawnBackgroundColor(liveColour, board?.background_color));
   let cards = $state<Map<string, ReferenceTarget>>(new Map());
 
   $effect(() => {
@@ -67,7 +70,10 @@
     if (!id) return;
     return untrack(() => {
       const stop = model.observe(() => (live = model.size > 0 ? model.elements() : undefined));
-      const stopBackground = observeBackground(doc, () => (liveBackground = backgroundIn(doc)));
+      const stopBackground = observeBackground(doc, () => {
+        liveBackground = backgroundIn(doc);
+        liveColour = backgroundColorIn(doc);
+      });
       const connection = new LiveDocument(doc, {
         open: () => whiteboards.liveSocket(id) as unknown as LiveSocket,
         writable: false,
@@ -150,7 +156,7 @@
   const instance = $props.id();
   const markerScope = `-${instance}`;
   // What the pictures stand on here, in each light (FC-12).
-  const PLATE_BASES = plateBases('embed');
+  const plateBasesHere = $derived(plateBases('embed', boardColour));
   const ctx: RenderContext = {
     get byId() { return byId; },
     markerScope,
@@ -178,7 +184,7 @@
       media.pictureLoaded(id, outcome);
       if (outcome === 'loaded') plates.drawn(id);
     },
-    plate: (id) => platesOf(plates.sampleOf(id), PLATE_BASES),
+    plate: (id) => platesOf(plates.sampleOf(id), plateBasesHere),
     coverBroken: (id) => media.isPictureBroken(id, Date.now()),
     record: (id) => media.recordOf(id),
     fileName: (id) => media.fileNameOf(id),
@@ -229,7 +235,7 @@
   const wordsId = $derived(`board-words-${boardId}${frameElement ? `-${frameElement.id}` : ''}`);
 </script>
 
-<figure class="view">
+<figure class="view" data-board-colour={boardColour}>
   {#if refusal}
     <p class="quiet">{refusal}</p>
   {:else if !board}
@@ -264,6 +270,14 @@
 
 <style>
   .view { margin: 0; display: grid; gap: var(--sp-050); padding: var(--sp-100); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-md); background: var(--bg-surface-sunken); }
+  /* A colour other than Default is the embed's ground and its board's canvas (D-72); Default keeps
+     the sunken surface (FC-19). Forced colours draw the system's (D-73). */
+  @media (forced-colors: none) {
+    .view[data-board-colour='AMBER'] { background: var(--board-paper-amber); --bg-canvas: var(--board-paper-amber); }
+    .view[data-board-colour='BLUE'] { background: var(--board-paper-blue); --bg-canvas: var(--board-paper-blue); }
+    .view[data-board-colour='GREEN'] { background: var(--board-paper-green); --bg-canvas: var(--board-paper-green); }
+    .view[data-board-colour='VIOLET'] { background: var(--board-paper-violet); --bg-canvas: var(--board-paper-violet); }
+  }
   .head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-100); }
   .name { font-weight: var(--fw-semibold); }
   .quiet { margin: 0; color: var(--text-secondary); }

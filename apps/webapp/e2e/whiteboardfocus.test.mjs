@@ -29,7 +29,7 @@ const ELEMENTS = [
   { id: 'f2', kind: 'FRAME', x: 460, y: 0, width: 420, height: 300, text: 'To try', slide: 2 },
   { id: 's1', kind: 'STICKY', x: 30, y: 50, width: 180, height: 150, text: 'Pairing worked', color_token: 'green' },
 ];
-const board = { id: BOARD_ID, hub_id: HUB.id, title: 'Retro Sprint 24', background: 'DOTS', element_count: ELEMENTS.length, elements: ELEMENTS, writable: true, trashed_at: null,
+const board = { id: BOARD_ID, hub_id: HUB.id, title: 'Retro Sprint 24', background: 'DOTS', background_color: 'DEFAULT', element_count: ELEMENTS.length, elements: ELEMENTS, writable: true, trashed_at: null,
   scene_version: 2, scene_bytes: JSON.stringify(ELEMENTS).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-12-09T09:00:00Z', updated_by: OTHER.id, updated_at: '2026-12-09T09:00:00Z', version: 1 };
 
 /** The board opened at a width, for a writer or a reader; the realtime socket hands out an empty drawing. */

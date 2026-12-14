@@ -33,7 +33,7 @@ const ELEMENTS = [
   { id: 's2', kind: 'STICKY', x: 0, y: 300, width: 200, height: 200, text: LONG, rotation: 30 },
   { id: 's3', kind: 'STICKY', x: 640, y: 0, width: 240, height: 200, text: HELD },
 ];
-const board = { id: BOARD_ID, hub_id: HUB.id, title: 'Words', background: 'DOTS', element_count: ELEMENTS.length, elements: ELEMENTS, writable: true, trashed_at: null,
+const board = { id: BOARD_ID, hub_id: HUB.id, title: 'Words', background: 'DOTS', background_color: 'DEFAULT', element_count: ELEMENTS.length, elements: ELEMENTS, writable: true, trashed_at: null,
   scene_version: 2, scene_bytes: JSON.stringify(ELEMENTS).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-11-30T09:00:00Z', updated_by: OTHER.id, updated_at: '2026-11-30T09:00:00Z', version: 1 };
 
 async function open(browser) {

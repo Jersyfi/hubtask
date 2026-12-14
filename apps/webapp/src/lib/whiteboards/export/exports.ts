@@ -166,16 +166,18 @@ function svgOf(store: BoardStore, part: readonly Element[], choice: Choice, pict
   const board = carries ? carriedBoard(store.title, new Date().toISOString(), leftOut(drawn.filter((e) => ids.has(e.id)), store.covered)) : undefined;
   const theme = choice.background === 'dark' ? 'dark' : 'light';
   const isPaperless = choice.background === 'none';
+  // On Light or Dark the board's colour in that tone, a Default board's as before; None stays as it is (D-71, D-81).
+  const colour = isPaperless ? 'DEFAULT' : store.backgroundColor;
   // The plate by the board's rule against the export's own paper; none on None (D-77, D-81).
   const plateOf = (id: string) => {
     const sample = plates.sampleOf(id) ?? pictures.samples.get(id);
-    return !isPaperless && sample && needsPlate(sample, plateBases('export')[theme])
+    return !isPaperless && sample && needsPlate(sample, plateBases('export', colour)[theme])
       ? { plate: { fill: values[theme].board.picturePlate, radius: tokenLength('--r-sm') } }
       : {};
   };
   return toSvg(part, {
     title: store.title,
-    colours: pictureColours(theme),
+    colours: pictureColours(theme, colour),
     isPaperless,
     scale: choice.scale,
     ...(weights ? { weights } : {}),

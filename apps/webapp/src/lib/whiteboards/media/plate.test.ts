@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { values } from '@hubtask/design-system';
 
-import { needsPlate, platesOf, sampleOf } from './plate.ts';
+import { needsPlate, plateBases, platesOf, sampleOf } from './plate.ts';
 
 const BASES = { light: values.light.bg.canvas, dark: values.dark.bg.canvas };
 
@@ -58,4 +58,13 @@ test('the floor is 3:1: a base the picture stands at least 3:1 against needs no 
   assert.equal(needsPlate(dark, values.dark.bg.canvas), true, 'dark art on the dark board');
   // A base that is no `#rrggbb` is not measured, and gets no plate.
   assert.equal(needsPlate(dark, 'var(--bg-canvas)'), false);
+});
+
+test('UC-CNV-08 check 9 on a coloured board: the stage, the embed and an export measure against the colour\'s tone; Default keeps their bases', () => {
+  assert.deepEqual(plateBases('stage', 'AMBER'), { light: values.light.board.paper.amber, dark: values.dark.board.paper.amber });
+  assert.deepEqual(plateBases('embed', 'GREEN'), { light: values.light.board.paper.green, dark: values.dark.board.paper.green });
+  assert.deepEqual(plateBases('export', 'BLUE'), { light: values.light.board.paper.blue, dark: values.dark.board.paper.blue });
+  assert.deepEqual(plateBases('stage', 'DEFAULT'), plateBases('stage'));
+  assert.deepEqual(plateBases('embed', 'DEFAULT'), { light: values.light.bg.surfaceSunken, dark: values.dark.bg.surfaceSunken });
+  assert.deepEqual(plateBases('preview', 'VIOLET'), plateBases('preview'), 'the import preview takes no colour (D-72)');
 });

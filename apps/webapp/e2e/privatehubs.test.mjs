@@ -612,7 +612,7 @@ test('chromium: 1280 px - a member who has left the hub still reads the notice, 
 test('chromium: 1280 px - no view moves for a notice: the start view and a whiteboard start where they start without one (UC-ID-16 check 11)', async (t) => {
   const browser = await sharedChromium(t);
   const BOARD = '01a0e2e0-0000-7000-8000-0000000005f1';
-  const board = { id: BOARD, hub_id: HUB.id, title: 'Retro', background: 'DOTS', element_count: 0, elements: [], writable: true, scene_version: 2, scene_bytes: 2, file_count: 0, trashed_at: null, created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-10-30T09:00:00Z', version: 1 };
+  const board = { id: BOARD, hub_id: HUB.id, title: 'Retro', background: 'DOTS', background_color: 'DEFAULT', element_count: 0, elements: [], writable: true, scene_version: 2, scene_bytes: 2, file_count: 0, trashed_at: null, created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-10-30T09:00:00Z', version: 1 };
   const modulesOn = [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'];
   const tops = {};
   for (const withNotice of [false, true]) {

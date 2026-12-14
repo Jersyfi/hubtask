@@ -30,7 +30,7 @@ test.after(() => served.close());
 
 const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000b0c1';
 const BOARD = {
-  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', background: 'DOTS', element_count: 0, elements: [], writable: true, trashed_at: null, scene_version: 2, scene_bytes: 2, file_count: 0,
+  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', background: 'DOTS', background_color: 'DEFAULT', element_count: 0, elements: [], writable: true, trashed_at: null, scene_version: 2, scene_bytes: 2, file_count: 0,
   created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-10-30T09:00:00Z', version: 1,
 };
 

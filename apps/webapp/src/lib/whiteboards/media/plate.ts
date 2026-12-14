@@ -10,7 +10,9 @@
 
 import { values } from '@hubtask/design-system';
 
-import { pictureColours } from '../../data/whiteboards.ts';
+import type { BackgroundColor } from '@hubtask/whiteboard';
+
+import { boardPaper, pictureColours } from '../../data/whiteboards.ts';
 import { HARD_BELOW, luminanceOfHex, paintedLuminance, ratioOf } from '../../workspace/branding.ts';
 
 /** What the rule needs of a picture: the luminance of what it paints, and whether any of it is see-through. */
@@ -68,10 +70,15 @@ export type PlatePlace = 'stage' | 'embed' | 'preview' | 'export';
 
 /**
  * What a picture stands on in each light, by where it is drawn (FC-12): the stage and the import
- * preview on `bg.canvas`, the embed on `bg.surface-sunken`, an export on its paper.
+ * preview on `bg.canvas`, the embed on `bg.surface-sunken`, an export on its paper. A board's colour
+ * other than Default is the ground of the stage, the embed and an export; the preview takes none
+ * (D-72).
  */
-export function plateBases(place: PlatePlace): Bases {
+export function plateBases(place: PlatePlace, colour: BackgroundColor = 'DEFAULT'): Bases {
+  if (place === 'export') return { light: pictureColours('light', colour).paper, dark: pictureColours('dark', colour).paper };
+  const light = place === 'preview' ? undefined : boardPaper('light', colour);
+  const dark = place === 'preview' ? undefined : boardPaper('dark', colour);
+  if (light && dark) return { light, dark };
   if (place === 'embed') return { light: values.light.bg.surfaceSunken, dark: values.dark.bg.surfaceSunken };
-  if (place === 'export') return { light: pictureColours('light').paper, dark: pictureColours('dark').paper };
   return { light: values.light.bg.canvas, dark: values.dark.bg.canvas };
 }

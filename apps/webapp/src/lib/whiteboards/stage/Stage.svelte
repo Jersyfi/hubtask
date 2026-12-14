@@ -736,7 +736,7 @@
   // One object whose members read the board as it stands.
   const chosenSet = $derived(new Set(store.selected));
   // What the pictures stand on here, in each light (FC-12).
-  const PLATE_BASES = plateBases('stage');
+  const plateBasesHere = $derived(plateBases('stage', store.backgroundColor));
   const ctx: RenderContext = {
     get byId() { return byId; },
     get chosen() { return chosenSet; },
@@ -767,7 +767,7 @@
       media.pictureLoaded(id, outcome);
       if (outcome === 'loaded') plates.drawn(id);
     },
-    plate: (id) => platesOf(plates.sampleOf(id), PLATE_BASES),
+    plate: (id) => platesOf(plates.sampleOf(id), plateBasesHere),
     coverBroken: (id) => media.isPictureBroken(id, Date.now()),
     inView: (e) => { const v = visibleBox(store.view); const b = box(e); return b.left <= v.right && b.right >= v.left && b.top <= v.bottom && b.bottom >= v.top; },
     record: (id) => media.recordOf(id),
@@ -790,6 +790,7 @@
   class:drawing={store.tool !== 'select' && store.tool !== 'HAND' && !store.spaceHeld}
   class:panning={store.tool === 'HAND' || store.spaceHeld}
   class:pens={isDrawing}
+  data-board-colour={store.backgroundColor}
   role="application"
   aria-label={t('app.whiteboards.canvas', { title: store.title, count: String(elements.length) })}
   aria-roledescription={t('app.whiteboards.canvas_role')}
@@ -851,5 +852,13 @@
   .canvas.panning { cursor: grab; }
   .canvas.pens :global(.pin), .canvas.pens :global(.card .tick), .canvas.pens :global(.card a), .canvas.pens :global(.card a *) { pointer-events: none; }
   .canvas:focus { outline: none; }
+  /* Inside the board a frame's field, a label's pill and the veil round a presented frame take the
+     board's colour (UC-CNV-01/36, FC-18); forced colours draw the system's (D-73). */
+  @media (forced-colors: none) {
+    .canvas[data-board-colour='AMBER'] { --bg-canvas: var(--board-paper-amber); }
+    .canvas[data-board-colour='BLUE'] { --bg-canvas: var(--board-paper-blue); }
+    .canvas[data-board-colour='GREEN'] { --bg-canvas: var(--board-paper-green); }
+    .canvas[data-board-colour='VIOLET'] { --bg-canvas: var(--board-paper-violet); }
+  }
   .canvas:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: calc(-1 * var(--bw-ring)); }
 </style>

@@ -34,7 +34,7 @@ const TABLE = {
 };
 const ELEMENTS = [TABLE, { id: 'n1', kind: 'STICKY', x: 0, y: 400, width: 160, height: 120, text: 'Loose', color_token: 'amber' }];
 const boardOf = (elements, writable = true) => ({
-  id: BOARD_ID, hub_id: HUB.id, title: 'Tables', background: 'DOTS', element_count: elements.length, elements, writable, trashed_at: null,
+  id: BOARD_ID, hub_id: HUB.id, title: 'Tables', background: 'DOTS', background_color: 'DEFAULT', element_count: elements.length, elements, writable, trashed_at: null,
   scene_bytes: JSON.stringify(elements).length, file_count: 0, created_by: ACCOUNT.id, created_at: '2026-11-30T09:00:00Z',
   updated_by: OTHER.id, updated_at: '2026-11-30T09:00:00Z', version: 1, scene_version: 2,
 });

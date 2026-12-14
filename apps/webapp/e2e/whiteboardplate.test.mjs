@@ -41,7 +41,7 @@ const ELEMENTS = [
   { id: 'note', kind: 'STICKY', x: 480, y: 200, width: 180, height: 140, text: 'Pairing worked', color_token: 'green' },
 ];
 const boardOf = (elements) => ({
-  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', background: 'DOTS', element_count: elements.length, elements, writable: true, trashed_at: null,
+  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', background: 'DOTS', background_color: 'DEFAULT', element_count: elements.length, elements, writable: true, trashed_at: null,
   scene_version: 2, scene_bytes: JSON.stringify(elements).length, file_count: elements.filter((e) => e.media_id).length,
   created_by: ACCOUNT.id, created_at: '2026-12-14T09:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-12-14T09:00:00Z', version: 1,
 });

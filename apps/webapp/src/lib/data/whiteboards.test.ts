@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
+import { values } from '@hubtask/design-system';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -43,6 +44,16 @@ test('an exported picture is drawn in the design system values, a label by its n
   assert.notEqual(dark.paper, colours.paper, 'a dark background draws in the dark theme\'s values (UC-CNV-03 check 8)');
   assert.notEqual(dark.label('amber'), colours.label('amber'));
   assert.ok(colours.canvas && colours.edge && colours.recess, 'a frame\'s field and edge and a file card\'s field as the screen draws them');
+});
+
+test('UC-CNV-03 check 14: an export of a coloured board is drawn on that colour\'s tone, its frames\' field too; Default as before', () => {
+  assert.equal(pictureColours('light', 'AMBER').paper, values.light.board.paper.amber);
+  assert.equal(pictureColours('dark', 'AMBER').paper, values.dark.board.paper.amber);
+  assert.equal(pictureColours('dark', 'AMBER').canvas, values.dark.board.paper.amber, 'a frame\'s field takes the colour');
+  assert.equal(pictureColours('light', 'VIOLET').canvas, values.light.board.paper.violet);
+  assert.equal(pictureColours('dark', 'DEFAULT').paper, values.dark.bg.surface);
+  assert.equal(pictureColours('dark', 'DEFAULT').canvas, values.dark.bg.canvas);
+  assert.deepEqual({ ...pictureColours('light', 'DEFAULT'), label: 0, labelInk: 0, product: 0 }, { ...pictureColours('light'), label: 0, labelInk: 0, product: 0 });
 });
 
 test('an export is saved under the board title, and a native document is read back (UC-CNV-03 check 1)', () => {

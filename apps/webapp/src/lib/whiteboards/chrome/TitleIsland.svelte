@@ -17,10 +17,11 @@
   import { viewport } from '../../frame/viewport.svelte.ts';
   import { messages, t } from '../../i18n/i18n.svelte.ts';
   import { formatDay } from '../../i18n/datetime.ts';
-  import { BACKGROUNDS, type Background } from '@hubtask/whiteboard';
   import { device } from '../../device.svelte.ts';
   import type { BoardStore, Pane } from '../store/BoardStore.svelte.ts';
   import type { Focus } from '../store/focus.svelte.ts';
+  import BackgroundOptions from './BackgroundOptions.svelte';
+  import { BACKGROUND_LABELS, COLOUR_LABELS } from './background.ts';
   import FocusIsland from './FocusIsland.svelte';
   import { palette } from '../../palette/palette.svelte.ts';
   import { drawnKeysOf } from '../../shortcuts.ts';
@@ -78,15 +79,15 @@
     return viewport.isCompact ? rows : [...rows, { id: 'help', label: t('app.shortcuts.help'), icon: 'circle-help', shortcut: { drawn: drawnKeysOf('help'), aria: 'Shift+?' } }];
   });
 
-  const BACKGROUND_LABELS: Record<Background, string> = { DOTS: 'app.whiteboards.background_dots', LINES: 'app.whiteboards.background_lines', NONE: 'app.whiteboards.background_none' };
-  const backgroundRows = $derived<MenuItem[]>(BACKGROUNDS.map((each, i) => ({
-    id: `background:${each}`, label: t(BACKGROUND_LABELS[each]), kind: 'radio', checked: store.background === each,
-    ...(i === 0 ? { hasSeparatorBefore: true, groupHeading: t('app.whiteboards.background') } : {}),
+  // One row opens the board's background panel; its value is the colour and the pattern (D-69).
+  const backgroundRow = $derived<MenuItem>({
+    id: 'background', label: t('app.whiteboards.background_more'), hasSeparatorBefore: true,
+    description: t('app.whiteboards.background_summary', { colour: t(COLOUR_LABELS[store.backgroundColor]), pattern: t(BACKGROUND_LABELS[store.background]) }),
     ...(store.looking ? { disabledReason: t('app.whiteboards.looking_menu_reason') } : {}),
-  })));
+  });
   // A phone's sheet draws no keys (scene background).
   const snapRow = $derived<MenuItem>({
-    id: 'snap', label: t('app.whiteboards.snap'), description: t('app.whiteboards.snap_detail'), kind: 'checkbox', checked: device.boardSnap, hasSeparatorBefore: true,
+    id: 'snap', label: t('app.whiteboards.snap'), description: t('app.whiteboards.snap_detail'), kind: 'checkbox', checked: device.boardSnap,
     ...(viewport.isCompact ? {} : { shortcut: keys('snap') }),
   });
 
@@ -114,7 +115,7 @@
     { id: 'who', label: t('app.whiteboards.who_menu'), icon: 'users', hasSeparatorBefore: true },
     // The board's background and the person's snap, for whoever may write the board: a reader changes
     // no board and places nothing (UC-CNV-01 checks 32 and 33, P-05).
-    ...(store.mayWrite ? [...backgroundRows, snapRow] : []),
+    ...(store.mayWrite ? [backgroundRow, snapRow] : []),
     // Focus is a view of one person: a reader has it, offline and while a version is looked at too (UC-CNV-01/34).
     {
       id: 'focus', label: t(focus.isOn ? 'app.whiteboards.focus_leave' : 'app.whiteboards.focus'), icon: focus.isOn ? 'minimize-2' : 'maximize-2', hasSeparatorBefore: true,
@@ -133,7 +134,8 @@
     if (id === 'template') store.isTemplating = true;
     else if (id === 'save-template') store.isSavingTemplate = true;
     else if (id === 'who') store.isShowingWho = true;
-    else if (id.startsWith('background:')) store.chooseBackground(id.slice('background:'.length) as Background);
+    // After the menu has closed and given the focus back to ⋯, so the panel takes it from there.
+    else if (id === 'background') queueMicrotask(() => (store.isBackgroundOpen = true));
     else if (id === 'snap') device.setBoardSnap(!device.boardSnap);
     else if (id === 'focus') focus.toggle();
     else if (id === 'mode:list' || id === 'mode:surface') store.mode = id === 'mode:list' ? 'list' : 'surface';
@@ -189,6 +191,9 @@
     </Menu>
   </CanvasIsland>
 {/if}
+
+
+{#if store.mayWrite}<BackgroundOptions {store} />{/if}
 
 <style>
   .name { min-inline-size: 0; flex: 0 1 auto; padding-inline: var(--sp-050); }

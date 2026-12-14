@@ -10,7 +10,7 @@
 
 import { values } from '@hubtask/design-system';
 import type { WhiteboardChange } from '@hubtask/sync-engine';
-import { SCENE_VERSION, box, withinFrame, type Chip, type Colours, type Element } from '@hubtask/whiteboard';
+import { SCENE_VERSION, box, withinFrame, type BackgroundColor, type Chip, type Colours, type Element } from '@hubtask/whiteboard';
 
 export const liveBoardPath = (boardId: string) => `/realtime/documents/whiteboard/${encodeURIComponent(boardId)}`;
 
@@ -60,17 +60,30 @@ type LabelName = (typeof BOARD_COLOURS)[number];
 /** The same ten as the colour popover lays them out, warm to cool and slate last (scene select). */
 export const SWATCH_COLOURS: readonly LabelName[] = ['amber', 'orange', 'red', 'magenta', 'violet', 'blue', 'teal', 'green', 'lime', 'slate'];
 
-/** The colours of an exported picture, in the light theme's values or the dark's (`specification-client.md` §9.3). */
-export function pictureColours(theme: 'light' | 'dark' = 'light'): Colours {
+/**
+ * The paper a board's colour draws in a theme (D-63), or none for Default, which keeps each place's
+ * own ground.
+ */
+export function boardPaper(theme: 'light' | 'dark', colour: BackgroundColor): string | undefined {
+  const paper = values[theme].board.paper;
+  return { DEFAULT: undefined, AMBER: paper.amber, BLUE: paper.blue, GREEN: paper.green, VIOLET: paper.violet }[colour];
+}
+
+/**
+ * The colours of an exported picture, in the light theme's values or the dark's (`specification-client.md`
+ * §9.3); a board's colour other than Default is its paper and its frames' field (D-71, §18.2).
+ */
+export function pictureColours(theme: 'light' | 'dark' = 'light', colour: BackgroundColor = 'DEFAULT'): Colours {
   const mode = values[theme];
+  const paper = boardPaper(theme, colour);
   return {
-    paper: mode.bg.surface,
+    paper: paper ?? mode.bg.surface,
     ink: mode.text.primary,
     link: mode.text.brand,
     line: mode.text.secondary,
     surface: mode.bg.raised,
     sunken: mode.bg.surfaceSunken,
-    canvas: mode.bg.canvas,
+    canvas: paper ?? mode.bg.canvas,
     edge: mode.border.strong,
     border: mode.border.default,
     recess: mode.bg.recess,
