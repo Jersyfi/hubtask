@@ -675,7 +675,7 @@ Each is the option that changes no rule, gate or use case beyond what the releas
 | FC-26 | `pictureBytes` takes `isSampled`, and an export passes the page's samples to it; `plates.svelte.ts` imports `AT_ONCE` from `export/pictures.ts` | the export reads no pixels the page read (FC-13) without `pictures.ts` importing the page's reading, which imports it back |
 | FC-27 | The walks' line art and photo are drawn by `plateArt` in `e2e/fixture.mjs` | three suites answer the same pictures (`apps/webapp/e2e/AGENTS.md`: no private copy of an answer several suites need) |
 | FC-28 | The embed measures every picture against `bg.surface-sunken`, one inside a frame too, which stands on the frame's `bg.canvas` | the two are one step apart in each light, and no picture has been shown whose verdict the step changes; measuring per frame would defend a case nobody has shown |
-| FC-29 | A plate's read waits until the board's pictures are quiet - none holding a place, no pause holding them back (`media.whenPicturesIdle`, `PictureQueue.readsBeside`) - and then at most `AT_ONCE` run, since a refusal one per pause | as §18.1 was written, the plate's four reads ran beside the pictures' four: `whiteboardmedia` measured eight downloads at once and six under a spent budget, where the board's own rule is four (`LOADS_AT_ONCE`); waiting for quiet keeps that rule and the reads still never delay a picture |
+| FC-29 | A plate's read waits until the board's pictures are quiet - none holding a place, no pause holding them back (`media.whenPicturesIdle`, `PictureQueue.readsBeside`) - and then at most `AT_ONCE` start, since a refusal one, which takes the pause's turn | as §18.1 was written, the plate's four reads ran beside the pictures' four: `whiteboardmedia` measured eight downloads at once and six under a spent budget, where the board's own rule is four (`LOADS_AT_ONCE`); waiting for quiet keeps the reads from delaying a picture. A read beside holds no place, so pictures asked while reads beside run are not counted against the four, and after a refusal a read that outlasts the pause can overlap the next picture's download (RR1) |
 | FC-30 | (B4) `plateBases(place, colour)` answers the colour's paper for the stage, the embed and an export, and keeps the bases of FC-12 for *Default* and for the import preview | the one seam of §18.1; the preview takes no colour (D-72) |
 | FC-31 | (B4) An export on *None* is drawn as for a *Default* board: no ground, its frames' field the light `bg.canvas` | D-81: *None* stays as it is |
 | FC-32 | (B4) The colour's rules on the stage, its SVG and the embed stand under `@media (forced-colors: none)` | D-73 says forced colours draw no colour; the custom property `--bg-canvas` the SVG takes is not a colour the browser forces, so the rule says it where the code sets it; `whiteboardcolour` walks it |
@@ -717,9 +717,25 @@ answered:
 | RB1 | After a refusal of the download budget, a board whose last pictures drew through the read stays careful, so no plate is read for the rest of the visit | fixed: since a refusal one read beside the pictures goes once none holds a place and the pause is over, and it takes the pause's turn (`PictureQueue.readsBeside`, `readBeside`; FC-29). Ending the care when the queue empties was not taken: tried, it broke five of the queue's tests, the pace after a refusal among them. `pictures.test.ts` holds the sequence |
 | RB2 | No walk showed plate reads under a refusal | `whiteboardplate` walks six see-through pictures through a refusal for the moment: every plate comes, never more than four downloads at once, and after the refusal one a pause. It failed on the build without RB1's fix |
 | RB3 | `isBackgroundPressed` was never set, so the panel opened from the menu by the pointer moved in with the keyboard's ring | removed: `Menu` calls `onselect` with the item's id alone and cannot say whether a row was clicked or chosen by a key without a new component option. The ring after a pointer open stays as it was |
-| RB4 | Fourteen code comments cited this plan's choices (`FC-…`), which are no stable reference | the four on what a picture stands on cite D-76; the rest keep their reason in words or their check |
+| RB4 | Fourteen code comments cited this plan's choices (`FC-…`), which are no stable reference | the four on what a picture stands on by place cite `specification-client.md` §18.1; the rest keep their reason in words or their check |
 | RB5 | A newer client's unknown colour value has its whole save refused 422, as an unknown pattern's is | no change: the same shape as the pattern's; named in the pull request |
 | RB6 | Commit `86547cf09` holds forty files | not split: history on this branch is not rewritten, and the merge is a squash |
+
+A fresh reviewer read RB1's fix again (the re-review). Its findings and their answers:
+
+| # | Finding | Answer |
+|---|---|---|
+| RR1 | A read beside the pictures holds no place: after a refusal, a read slower than the pause overlaps the next picture's download, and where that download is refused the plate is lost | not built |
+| RR2 | The callback that waits for quiet spends a turn without starting a read | not built |
+| RR3 | A callback still waiting when a board is left fires on the next board | not built; it was so before this change |
+| RR4 | Four comments cited D-76 for what a picture stands on by place; D-76 decides the plate itself | they cite `specification-client.md` §18.1 |
+| RR5 | Three walk comments still cited `FC-…` | each says its reason in words |
+| RR6 | `specification-client.md` §18.1 and FC-29 said a read runs alone since a refusal and the page keeps to its four | both say what holds: a read beside takes the pause's turn and holds no place, so pictures asked meanwhile are not counted against the four, and after a refusal a read that outlasts the pause can overlap the next picture's download |
+
+RR1 to RR3 each need a download slower than the pause on a spent budget, or a board left while a
+read waits. Nobody has shown one, and the owner ordered that no concurrency problem be built
+against that does not occur in practice. If one happens, a picture stands without its plate until
+the page is opened again, or one download is refused, which the board's own rules already handle.
 
 ### For the owner
 
