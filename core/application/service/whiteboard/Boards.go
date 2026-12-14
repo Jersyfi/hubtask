@@ -445,8 +445,11 @@ func (h UpdateWhiteboard) Execute(ctx context.Context, actor appshared.ActorCont
 		}
 		next.Version = current.Version + 1
 		board = next
-		// A version holds the title and the objects; the background alone would copy the last one.
-		if slices.ContainsFunc(fields, func(field string) bool { return field != domain.FieldBackground }) {
+		// A version holds the title and the objects; the background or the colour alone would copy
+		// the last one.
+		if slices.ContainsFunc(fields, func(field string) bool {
+			return field != domain.FieldBackground && field != domain.FieldBackgroundColor
+		}) {
 			if err := h.Studio.snapshot(ctx, next, actor.AccountID); err != nil {
 				return err
 			}
@@ -482,6 +485,7 @@ func (h UpdateWhiteboard) Descriptor() usecase.Descriptor {
 			{Name: "title", Kind: usecase.KindString, Description: "The title, one line."},
 			// No Enum: the domain's whiteboards.background_invalid is the refusal (test/contract, enums).
 			{Name: "background", Kind: usecase.KindString, Description: "The background: DOTS, LINES or NONE; a change of it alone makes no version. On a board whose background was once chosen in the app, the app's next save writes that choice back."},
+			{Name: "background_color", Kind: usecase.KindString, Description: "The colour: DEFAULT, AMBER, BLUE, GREEN or VIOLET; a change of it alone makes no version. On a board whose colour was once chosen in the app, the app's next save writes that choice back."},
 			elementsField,
 			sceneVersionField,
 			{Name: "expected_version", Kind: usecase.KindInt, CallerOnly: true, Description: "The version last read; a board changed since is refused."},
@@ -508,9 +512,17 @@ func (h UpdateWhiteboard) Descriptor() usecase.Descriptor {
 				}
 				background = &parsed
 			}
+			var colour *domain.BackgroundColor
+			if raw := in.OptionalString("background_color"); raw != nil {
+				parsed, err := domain.ParseBackgroundColor(*raw)
+				if err != nil {
+					return nil, err
+				}
+				colour = &parsed
+			}
 			board, saved, err := h.Execute(ctx, actor, UpdateWhiteboardCommand{
 				ID: id, ExpectedVersion: in.Int("expected_version"), SceneVersion: version,
-				Change: domain.Change{Title: in.OptionalString("title"), Scene: scene, Background: background},
+				Change: domain.Change{Title: in.OptionalString("title"), Scene: scene, Background: background, BackgroundColor: colour},
 			})
 			if err != nil {
 				return nil, err

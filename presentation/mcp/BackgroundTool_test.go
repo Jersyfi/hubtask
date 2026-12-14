@@ -27,3 +27,19 @@ func TestAnAgentSetsABoardsBackground(t *testing.T) {
 		t.Fatalf("background is %v, want a string without an enumeration", background)
 	}
 }
+
+// UC-CNV-01 check 36, MCP: the same tool takes the board's colour as a string without an
+// enumeration, so the domain's whiteboards.background_color_invalid is what refuses another. That
+// AMBER reaches the change and the output answers it is the handler's, held by
+// TestUpdateWhiteboardSetsTheBackgroundColor, which calls the handler this tool calls.
+func TestAnAgentSetsABoardsBackgroundColor(t *testing.T) {
+	tools := ToolsOf([]usecase.Descriptor{whiteboard.UpdateWhiteboard{}.Descriptor()})
+	properties, _ := tools[0].InputSchema["properties"].(map[string]any)
+	colour, ok := properties["background_color"].(map[string]any)
+	if !ok {
+		t.Fatalf("the tool does not take background_color: %v", properties)
+	}
+	if colour["type"] != "string" || colour["enum"] != nil {
+		t.Fatalf("background_color is %v, want a string without an enumeration", colour)
+	}
+}

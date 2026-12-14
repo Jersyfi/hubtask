@@ -226,3 +226,19 @@ func TestCopyKeepsTheBackground(t *testing.T) {
 		t.Fatalf("the copy's background %v", out["background"])
 	}
 }
+
+// A copy is the same board: it keeps the colour.
+func TestCopyKeepsTheBackgroundColor(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	s.Products = products{}
+	source := drawn(t, s, boards, hub)
+	source.BackgroundColor = domain.BackgroundColorViolet
+	boards.boards[source.ID] = source
+	out, err := CopyWhiteboard{Studio: s}.Descriptor().Handler.Invoke(context.Background(), actor(anna), usecase.Input{"whiteboard_id": source.ID.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out["background_color"] != "VIOLET" || boards.boards[shared.MustParseID(out.String("id"))].BackgroundColor != domain.BackgroundColorViolet {
+		t.Fatalf("the copy's colour %v", out["background_color"])
+	}
+}

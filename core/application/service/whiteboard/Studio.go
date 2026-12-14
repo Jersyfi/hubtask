@@ -325,7 +325,8 @@ func (s Studio) recordWith(
 func BoardOutput(board domain.Board, elements int, withScene bool) usecase.Output {
 	out := usecase.Output{
 		"id": board.ID.String(), "hub_id": board.HubID.String(), "title": board.Title, "background": string(board.Background),
-		"element_count": elements, "trashed_at": nil,
+		"background_color": string(board.BackgroundColor),
+		"element_count":    elements, "trashed_at": nil,
 		"created_by": board.CreatedBy.String(), "created_at": board.CreatedAt,
 		"updated_by": board.UpdatedBy.String(), "updated_at": board.UpdatedAt, "version": board.Version,
 		"parent_page_id": nil, "order_key": nilIfEmpty(board.OrderKey),

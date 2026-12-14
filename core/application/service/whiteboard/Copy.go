@@ -106,6 +106,7 @@ func (h CopyWhiteboard) Execute(ctx context.Context, actor appshared.ActorContex
 			return err
 		}
 		board.ParentPageID, board.OrderKey, board.Background = parent, key, source.Background
+		board.BackgroundColor = source.BackgroundColor
 		if err := h.Studio.Boards.Insert(ctx, board); err != nil {
 			return err
 		}

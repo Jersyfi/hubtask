@@ -1356,7 +1356,10 @@ names an entry, a page, a board or a frame of one by identifier and draws it as 
 it (P-19); it is never a copy. A board's `background` is `DOTS` (a new board's), `LINES` or `NONE`,
 the same for everyone and set by whoever may write the board (`whiteboards.background_invalid` for
 another value); a copy keeps it, a change of it alone makes no version, and no picture, file,
-version or template carries it.
+version or template carries it. A board's `background_color` is `DEFAULT` (a new board's, the
+canvas of each person's appearance), `AMBER`, `BLUE`, `GREEN` or `VIOLET`, the same hue for
+everyone in each person's light or dark tone, and follows the background's rules
+(`whiteboards.background_color_invalid` for another value); the workspace's archive carries both.
 While several people draw, the live document (kind `whiteboard`, §13 of `offline-sync.md`) holds
 their CRDT; the client saves the scene beside it, and the scene is what references
 (`whiteboard_reference`, kept by trigger from the cards and the links in the objects' words, read
