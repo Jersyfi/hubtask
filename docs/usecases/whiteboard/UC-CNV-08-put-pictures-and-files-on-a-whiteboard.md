@@ -5,7 +5,7 @@ context: whiteboard
 actors: [PE-member]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-19]
-state: built
+state: partial
 tasks: []
 checked_by: [apps/webapp/e2e/fileviewer.test.mjs, apps/webapp/e2e/whiteboardmedia.test.mjs, apps/webapp/src/lib/whiteboards/media/place.test.ts, core/domain/model/whiteboard/Scene_test.go, core/application/service/whiteboard/Files_test.go, core/application/service/media/ReadMedia_test.go, test/integration/whiteboard_repository_test.go, packages/whiteboard/test/geometry.test.ts, packages/whiteboard/test/scene.test.ts, test/integration/whiteboard_save_files_test.go, test/integration/erasure_shown_pictures_test.go]
 ---
@@ -32,6 +32,10 @@ Emil drops the photo of last week's whiteboard and the PDF of the brief onto the
 7. A PDF is placed as its card or as its pages, each page a picture in a frame of its own, in a row.
 8. A save of the board places the files of the saver's own that its objects name, and answers the
    others it names that are not placed (`unplaced_media`).
+9. On the *Whiteboard* screen a picture with see-through areas stays visible to everyone in either
+   appearance: where its drawn pixels would stand under 3:1 against the board a person sees, it
+   stands for that person on a plate of its own box in the other light; a photo and a picture that
+   stands out stay as placed, and no picture's colours change.
 
 ## Where it ends
 
@@ -39,3 +43,7 @@ Emil drops the photo of last week's whiteboard and the PDF of the brief onto the
 * A file stays with the board as long as the board exists, even after its object is taken off - a version brought back draws it again.
 * A picture whose bytes the page may not read back — a storage of another origin that does not
   allow it — is named in the export's message.
+
+## Today
+
+* Check 9: not met — a see-through picture is drawn with nothing behind it; tracked in `docs/backlog/whiteboard/build-plan.md`, steps A2 and A3.

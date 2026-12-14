@@ -5,7 +5,7 @@ context: whiteboard
 actors: [PE-member, PE-person]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-18]
-state: built
+state: partial
 tasks: []
 checked_by: [core/application/service/whiteboard/Boards_test.go, apps/webapp/e2e/pagewhiteboard.test.mjs, apps/webapp/e2e/whiteboardexport.test.mjs, packages/whiteboard/test/tools.test.ts, packages/whiteboard/test/geometry.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, core/application/archive/Carried_test.go, test/integration/whiteboard_export_test.go, core/application/service/whiteboard/SceneVersion_test.go, test/integration/whiteboard_scene_version_test.go, infrastructure/boardfile/Converter_test.go, packages/whiteboard/test/boardfile.test.ts, test/integration/whiteboard_convert_test.go, cmd/hubctl/WhiteboardPackage_test.go, packages/whiteboard/test/svg-background.test.ts]
 ---
@@ -42,9 +42,17 @@ Carla needs the flowchart of the onboarding board in a slide, so she saves its "
 13. Every export through the API is recorded in the audit trail, and the native export answers
     whenever the reader may read the board (#1920).
 14. No picture the *Whiteboard* screen saves of a board — SVG, PNG, PDF or *Copy as picture* —
-    draws the board's background.
+    draws the board's pattern; a picture on the *Light* or *Dark* background is drawn on the
+    board's colour in that tone.
+15. A picture the *Whiteboard* screen saves on the *Light* or *Dark* background draws each picture
+    of the board on the plate the board draws in that light; one on *None* draws no plate.
 
 ## Where it ends
 
 * A PDF's pages are pictures, not selectable words.
 * A card exports the identifier of the entry it names, not the entry's words.
+
+## Today
+
+* Check 14: not met — a picture is drawn on the light or dark surface whatever the board's colour; tracked in `docs/backlog/whiteboard/build-plan.md`, step B4.
+* Check 15: not met — no picture stands on a plate in an export; tracked in `docs/backlog/whiteboard/build-plan.md`, step A3.
