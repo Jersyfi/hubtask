@@ -106,8 +106,10 @@ export interface PictureOptions {
   /**
    * A picture's or a file's upload as the reader has it: the picture's address, the file's name,
    * a PDF's first page, its kind's mark and its line (pages and size), as the screen draws a card.
+   * `plate` is the plate a see-through picture stands on in the picture's light (D-77): its fill
+   * and corner radius, given by the caller, as this package knows no design token.
    */
-  media?: (mediaId: string) => { href?: string; name?: string; page?: string; mark?: string; line?: string } | undefined;
+  media?: (mediaId: string) => { href?: string; name?: string; page?: string; mark?: string; line?: string; plate?: { fill: string; radius: number } } | undefined;
   /** The first name of a note's maker, drawn at its foot as the screen draws it; none where it is not given. */
   maker?: (e: Element) => string;
   /**
@@ -422,6 +424,7 @@ export function toSvg(elements: readonly Element[], options: PictureOptions): st
       case 'IMAGE': {
         const shown = e.media_id ? options.media?.(e.media_id) : undefined;
         if (shown?.href) {
+          if (shown.plate) parts.push(`<rect x="${e.x}" y="${e.y}" width="${e.width}" height="${e.height}" rx="${n1(shown.plate.radius)}" fill="${escape(shown.plate.fill)}"/>`);
           parts.push(`<image href="${escape(shown.href)}" data-hubtask-id="${escape(e.id)}" x="${e.x}" y="${e.y}" width="${e.width}" height="${e.height}" preserveAspectRatio="xMidYMid meet"/>`);
         } else {
           parts.push(`<path d="${outlinePath(e)}" fill="${colours.surface}" stroke="${colours.line}" stroke-dasharray="4 4"/>`);
