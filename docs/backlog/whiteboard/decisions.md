@@ -31,6 +31,7 @@ holds.
 | Recorded, nothing to build | What the owner accepted as it stands, with the honest sentence where one was missing | D-10, D-15, D-20 (the risk, written now), D-27, D-31 |
 | Follow-up tasks | Each a task of its own after this concept | D-07, D-08, D-12, D-13, D-14, D-33, D-34; the later parts of D-17 (the two hue boundaries), D-20 (the server's relay rule), D-30 (the live board kept on the device) and D-40 (fewer reads per hub) |
 | K1 to K3 The concept round of feedback round 1 | Pen and marker, the board's background, Focus (`build-plan.md`, "Feedback round 1 — the concept round") | D-44 to D-61 |
+| A1 to A4, B1 to B5 Feedback round 2 | Pictures in either light (the plate) and the board's colour (`build-plan.md`, "Feedback round 2") | D-62 to D-82 |
 
 The owner asked, with D-10, to be shown the design system's workbench at the presentation.
 
@@ -41,6 +42,21 @@ answered "Release as proposed": every choice takes its first option. D-44 to D-6
 section each, in the order N-1 to N-18. The concept's part is [`README.md`](./README.md) §18, the
 build-ready text `specification.md` §13 and `specification-client.md` §17, the steps K1 to K3 in
 `build-plan.md`.
+
+**Feedback round 2.** The owner asked where the board's colour is changed (finding F11) and, on the
+proposal for it, for a study of one board seen by people in light and in dark (F12). The proposal
+for F11 held thirteen choices, N-19 to N-31; the study for F12 eight, N-32 to N-39, and it named
+the board's colour as its choice N-35. On 2026-12-14 the owner answered "Option 1 as proposed.
+Option 2 and Option 3 can be deleted." Option 1 is the study's first model: colours stay names
+that each person sees in their own light or dark tone, and a see-through picture gets a plate where
+it would vanish for that person. Every choice takes its recommended option. D-62 to D-82 record
+them, one section each, in the order N-19 to N-39.
+
+The orchestrator reads "as proposed" as including the board's colour, because the study presented
+option 1 with N-35 recommending it. That reading is recorded here and in D-78; **the owner may
+overrule it**, and then D-62 to D-74 and package B fall away, D-53 stands again, and package A is
+built alone. The concept's part is [`README.md`](./README.md) §19, the build-ready text
+`specification.md` §14 and `specification-client.md` §18, the packages A and B in `build-plan.md`.
 
 ## D-01 Pictures on a large board load slowly and can block sign-in
 
@@ -4189,7 +4205,7 @@ patterns too.
 ## D-53 (N-10) Paper colour
 
 **Decision.** No paper colour in this round. The canvas follows light and dark as today. Decided
-on 2026-12-09.
+on 2026-12-09. Replaced on 2026-12-14 by D-78 (N-35) with D-62 to D-74: a board has a colour.
 
 **Why.** A tint makes notes of the same colour lose their edge, and forces a bright page on a
 reader in the dark theme. The option not taken: tints from the label colours now.
@@ -4269,3 +4285,253 @@ owner's finding F6 of feedback round 1 was built before this round and is record
 
 **Where.** Built (feedback round 1, F6). The pull request names `UC-CNV-01 — decision #<issue>` for
 check 16 (`build-plan.md`, "Notes for the release").
+
+## D-62 (N-19) The board's colours
+
+**Decision.** A board has one of five colours: *Default*, *Amber*, *Blue*, *Green* and *Violet*,
+one row of the swatch group. *Default* is the canvas of today. Decided by the owner on
+2026-12-14, "Option 1 as proposed", as the orchestrator reads it (the section above).
+
+**Why.** Five keep boards calm, fit the swatch group's five columns, and every pair they carry is
+measured. The option not taken: a free colour picker, under which no pair can be measured and no
+dark tone derived.
+
+**Where.** B1 to B4; `specification.md` §14, `specification-client.md` §18.2.
+
+## D-63 (N-20) Where the colours come from
+
+**Decision.** In light the colours are the existing steps `amber.100`, `sky.100`, `mint.100` and
+`violet.100`, the step the neutral ramp gives `bg.canvas`. In dark they are four new primitive
+steps: `amber.1000` #19140A, `sky.1000` #0B1724, `mint.1000` #0B1914 and `violet.1000` #161122.
+The semantic tokens are `board.paper.amber`, `board.paper.blue`, `board.paper.green` and
+`board.paper.violet` in light and dark (CSS `--board-paper-*`), with the role `surface` in the
+design system's contrast test. *Default* is `bg.canvas` and gains no token. Decided on 2026-12-14.
+
+**Why.** The 100 steps stand as far from white notes and from the note colours as today's canvas
+does. The existing 950 steps do not: a plain note on them measures 1.04 to 1.10 in dark against
+1.38 on today's dark canvas. The option not taken: the label colours' pale tone (`label.*.bg`),
+which is the note fill itself, so a note of the board's colour vanishes (ΔE 0).
+
+**Where.** B1. **Rules that change.** `design-system.md` names the board's tokens; rule 15 keeps
+every value in `tokens.json`.
+
+## D-64 (N-21) The colour in the dark theme
+
+**Decision.** Each colour keeps its hue in a dark tone; *Default* follows the theme as today. A
+person in the dark theme sees a dark board of the chosen hue. Decided on 2026-12-14.
+
+**Why.** Nothing forces a bright page on a reader in the dark theme. The option not taken: one
+bright page for everyone, which gives every dark-theme reader a bright board.
+
+## D-65 (N-22) A note of the board's own colour
+
+**Decision.** Nothing extra is drawn round a note whose colour matches the board; the lift shadow
+stays as today. Decided on 2026-12-14.
+
+**Why.** Measured from `tokens.json` (OKLab distance × 100): the closest pair on the new colours,
+a violet note on *Violet*, is 3.2 apart, a blue note on *Blue* 3.4; today's closest, a slate note
+on the light canvas, is 2.8. The option not taken: a hairline round such notes, a defence against a
+problem the measurement does not show.
+
+## D-66 (N-23) The model of the colour
+
+**Decision.** A second member of the board, `background_color`, beside `background`: per board,
+the same for everyone. Whoever may write the board sets it; a reader sees it (D-51). It travels in
+the live document's map `board` beside `background` and is saved by the same saver. Decided on
+2026-12-14.
+
+**Why.** Additive: no field is renamed or removed, and an older client ignores the key and the
+field. The option not taken: new values of `background` (`AMBER_DOTS` and fourteen more), which an
+older client's enumeration does not hold.
+
+**Where.** B2 to B4. A structural change: its design brief is `README.md` §19.6.
+
+## D-67 (N-24) The colour's name
+
+**Decision.** `background_color` in the API, the live document and the database; *Colour*
+(*Farbe*) under *Background* on the screen. Decided on 2026-12-14.
+
+**Why.** "Paper" already names a note's plain fill (`SwatchColour` `paper`, `bg.raised`) and an
+export's fill (`Colours.paper`, `bg.surface`), and the API spells "color" (`color_token`). The
+option not taken: `paper`, which clashes with both meanings.
+
+## D-68 (N-25) The migration
+
+**Decision.** A new migration, `0475_whiteboard_background_color.sql`: a column `text NOT NULL
+DEFAULT 'DEFAULT'`, expand only, without a check; the domain's parse holds the values. Decided on
+2026-12-14.
+
+**Why.** Rule 12 lets an unmerged migration change, but a database that already ran 0474 — the
+demo's — would never get the column. The option not taken: the column added to 0474.
+
+**Where.** B2; `specification.md` §14.3.
+
+## D-69 (N-26) Where the colour and the pattern are chosen
+
+**Decision.** The board menu's group *Background* with its three radio rows becomes one row,
+*Background …*, that shows the board's colour and pattern and opens a panel at the menu's button:
+the design system's `Popover`, a `Sheet` at phone width. The panel holds *Colour*, a `SwatchGroup`
+of the five, and *Pattern*, a `SegmentedControl` of *Dots*, *Lines* and *None*. Decided on
+2026-12-14.
+
+**Why.** The pen's options are the precedent (`PenOptions.svelte`); the menu grows two rows
+shorter instead of six rows longer. The option not taken: five more radio rows in the menu, each
+with a colour mark, which `MenuItem` cannot draw today.
+
+**Where.** B4; `specification-client.md` §18.2. UC-CNV-01 check 32's "in the board menu" stays
+true through the row; the walk that pressed the radio rows changes on purpose.
+
+## D-70 (N-27) Keyboard and screen reader in the panel
+
+**Decision.** The `SwatchGroup` as it is: one tab stop, the arrows walk and choose, Home and End
+jump; each swatch is named by its word, the chosen one ringed and ticked; the group is named
+*Colour*, the panel *Background*. Esc closes the panel and returns the focus to the menu's button.
+Nothing is announced beyond the radio's state, as for the pattern today. Decided on 2026-12-14.
+
+**Why.** The same behaviour as the pen's colours; colour is never the only sign. The option not
+taken: an announcement "Background: Amber, for everyone", more speech for what the radio says.
+
+## D-71 (N-28) The colour in exports
+
+**Decision.** An export on the *Light* or *Dark* background is drawn on the board's colour in that
+tone, in place of `bg.surface`; *Default* keeps today's `bg.surface`; *None* stays transparent; no
+export draws the pattern. UC-CNV-03 check 14 changes accordingly. Decided on 2026-12-14.
+
+**Why.** What a person chose is what they send; the export's own choice still decides light or
+dark. The option not taken: exports ignoring the colour, which leaves check 14 as it is and
+exports an *Amber* board white.
+
+**Where.** B4; `specification-client.md` §18.2, "Exports". The pull request names UC-CNV-03 —
+decision for check 14.
+
+## D-72 (N-29) Present, the embed, the minimap and thumbnails
+
+**Decision.** Presenting keeps the colour (the pattern still goes); a board embedded in a page
+draws it as it draws the pattern; the minimap, the frames pane and thumbnails stay as they are.
+Decided on 2026-12-14.
+
+**Why.** The board looks the same wherever it is shown whole; small pictures are decoration. The
+option not taken: the colour on thumbnails too, which needs it in the list's read; nobody asked.
+
+## D-73 (N-30) More contrast and forced colours
+
+**Decision.** Under more contrast the colour stays and the pattern strengthens as today. Under
+forced colours the board draws no colour, as it draws no pattern. Decided on 2026-12-14.
+
+**Why.** Measured: no pair the colour carries falls under its floor (ink 15.20 or more, every pen
+6.52 or more); forced colours means the system's colours. The option not taken: *Default* under
+more contrast, which removes a choice without a measured reason.
+
+## D-74 (N-31) Copies, the archive, templates, versions and files
+
+**Decision.** As the pattern: a copy and the workspace's archive carry the colour; a template, a
+version and the native file do not; a board made from a template or a file opens on *Default*; a
+change of the colour alone makes no version. Decided on 2026-12-14.
+
+**Why.** One rule for both members of the background (`specification.md` §13.6). The option not
+taken: a template carrying its colour, a contract change of its own.
+
+## D-75 (N-32) One board, two lights: the model
+
+**Decision.** Every colour on the board stays a name that each person sees in their own light or
+dark tone, as built. The board stores no colour value and never its creator's appearance. The
+appearance stays the device's: System, Light or Dark. Decided by the owner on 2026-12-14, "Option 1
+as proposed".
+
+**Why.** It is the only model in which nothing drawn vanishes for anyone and nobody is forced onto
+a bright or a dark board. Read in the code: ink stores no colour and is drawn in each person's
+`text.primary`; pens, notes, shapes, connectors and frames store a label name; the importer maps
+every colour to a name or to ink (`infrastructure/boardfile/Colour.go`). Only pictures keep their
+own pixels. The options not taken: one light document for everyone (a dark-theme reader gets a
+bright board) and a light or dark appearance per board (a light-theme reader gets a dark one, and
+it costs a member, a migration and a menu).
+
+**Where.** Built; UC-CNV-01 check 35 holds it with a test (A4).
+
+## D-76 (N-33) A picture that would vanish gets a plate
+
+**Decision.** A picture with see-through areas whose drawn pixels, averaged, stand under 3:1
+against the board a person sees stands, for that person, on a plate of its own box in the other
+light: the semantic token `board.picture-plate`, `neutral.875` (#242B3E) in light and
+`neutral.100` (#E9ECF4) in dark, its corners `r.sm`. A photo and a picture that stands out get
+none. No pixel of the picture is changed and nothing is stored: the device reads each picture's
+pixels once, from a small copy. Decided on 2026-12-14.
+
+**Why.** Each person gets the plate exactly where they would lose the picture: dark line art on
+the dark board 1.18 : 1, on the plate 13.95 : 1; light line art on the light board 1.08 : 1, on the
+plate 12.93 : 1. 3:1 is WCAG 1.4.11's floor for graphics. The option not taken: a light plate
+under every picture in dark only, which hides light line art that shows today (17.80 : 1 on the
+dark board, 1.08 : 1 on the plate) and leaves light line art lost in light.
+
+**Where.** A1 to A3; `specification-client.md` §18.1, where the way the pixels are read is
+decided (premise FP-1 in `build-plan.md`).
+
+## D-77 (N-34) The plate in exports
+
+**Decision.** An export draws the plate by the same rule against its own background: an export on
+*Light* as the light board shows it, on *Dark* as the dark board, on *None* no plate. Decided on
+2026-12-14.
+
+**Why.** A file shows what the board shows in that light. The option not taken: no plate in
+exports, which keeps today's invisible line art in a dark export.
+
+**Where.** A3; UC-CNV-03 check 15.
+
+## D-78 (N-35) The board's colour, kept
+
+**Decision.** The board has a colour, as D-62 to D-74 describe: one hue per board for everyone,
+shown in each person's light or dark tone, chosen with the pattern in one panel *Background …*.
+This replaces D-53. Decided on 2026-12-14: the owner released "Option 1 as proposed", and the
+orchestrator reads that as including the colour, which the study recommended with option 1. The
+owner may overrule this reading; then D-62 to D-74 fall away, D-53 stands, and package B is not
+built.
+
+**Why.** A colour that kept one value for everyone would be a fixed appearance per board, with its
+failures for the other light; the tones keep every pen at 6.52 : 1 or more on every colour. The
+option not taken: no board colour, the pattern staying the only shared look.
+
+**Where.** Package B in `build-plan.md`.
+
+## D-79 (N-36) No personal light or dark per board
+
+**Decision.** No switch "show this board light or dark for me". The appearance stays the device's
+(ADR-0043); a person who wants a dark board sets Dark or System. Decided on 2026-12-14.
+
+**Why.** Platform guidance warns against an app's own appearance setting, and nobody asked for a
+board that differs from the app. The option not taken: a device switch in the board menu (follow
+the appearance, light, dark), a third place for one setting.
+
+**Where.** `README.md` §19.5.
+
+## D-80 (N-37) The contrast guard
+
+**Decision.** The design system's contrast test holds ink (`text.primary`) and the ten pens (the
+label colours' `fg`) at 4.5 : 1 or more on every board base — `bg.canvas` and each
+`board.paper.*` — in both themes, and the plate at 3 : 1 or more against each of them. There is no
+floor at run time. Decided on 2026-12-14.
+
+**Why.** No fixed colour exists on the board to re-map: imports map to names. A run-time floor
+would defend against a case nobody has shown. The option not taken: a run-time floor that re-maps
+colours under a threshold.
+
+**Where.** A1 (ink, pens and the plate on `bg.canvas`) and B1 (on each colour);
+`packages/design-system/test/contrast.test.js`.
+
+## D-81 (N-38) A transparent export
+
+**Decision.** An export on *None* stays as it is: the light values, no fill, no plate. Decided on
+2026-12-14.
+
+**Why.** An export names its own look; nobody asked to change it. The option not taken: *None*
+following the device's appearance, under which a file would differ by who saved it.
+
+## D-82 (N-39) No plate choice per picture
+
+**Decision.** The plate is decided by the pixels alone; a person cannot choose it for one
+picture. Decided on 2026-12-14.
+
+**Why.** A picture of dark and light parts, or one meant to blend into the board, is the only case
+left, and nobody has shown it. The option not taken: a choice per picture (automatic, light, dark,
+none) for everyone, a new member on every picture, a contract change and a control in its bar.
+
+**Where.** `README.md` §19.5.
