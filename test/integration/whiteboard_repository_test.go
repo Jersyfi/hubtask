@@ -564,3 +564,140 @@ func TestABoardsBackgroundTravelsThroughTheArchive(t *testing.T) {
 		t.Errorf("an archive without the background restored %q, want DOTS", got)
 	}
 }
+
+// UC-CNV-01 check 36, against the database: a board's colour is written and read back, a row an
+// older server inserts without it reads DEFAULT (migration 0475), and the workspace next door
+// neither finds the board nor changes its colour.
+func TestABoardKeepsItsBackgroundColor(t *testing.T) {
+	ctx := context.Background()
+	hub, board, _ := seedBoard(ctx, t)
+	older := freshID(t)
+	if _, err := adminPool(ctx, t).Exec(ctx, `INSERT INTO whiteboard (id, tenant_id, hub_id, title, scene, created_by, created_at, updated_by, updated_at, version)
+		VALUES ($1, $2, $3, 'Older', '[]', $4, now(), $4, now(), 1)`,
+		older.String(), tenantA.String(), hub.String(), authorA.String()); err != nil {
+		t.Fatalf("a board without its colour: %v", err)
+	}
+	repo := postgres.NewWhiteboardRepository()
+	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		read, err := repo.Find(ctx, board)
+		if err != nil {
+			return err
+		}
+		read.BackgroundColor, read.UpdatedBy, read.UpdatedAt = whiteboard.BackgroundColorAmber, authorA, at
+		if err := repo.Update(ctx, read, read.Version); err != nil {
+			return err
+		}
+		if again, err := repo.Find(ctx, board); err != nil || again.BackgroundColor != whiteboard.BackgroundColorAmber {
+			t.Errorf("read back %q, %v, want the colour", again.BackgroundColor, err)
+		}
+		if list, err := repo.List(ctx, hub, false, "", 10); err != nil || len(list) != 2 {
+			t.Errorf("list %+v, %v", list, err)
+		} else {
+			for _, each := range list {
+				if want := map[shared.ID]whiteboard.BackgroundColor{board: whiteboard.BackgroundColorAmber, older: whiteboard.BackgroundColorDefault}[each.Board.ID]; each.Board.BackgroundColor != want {
+					t.Errorf("listed %s with %q, want %q", each.Board.Title, each.Board.BackgroundColor, want)
+				}
+			}
+		}
+		if made, err := repo.Find(ctx, older); err != nil || made.BackgroundColor != whiteboard.BackgroundColorDefault {
+			t.Errorf("a board an older server made reads %q, %v, want DEFAULT", made.BackgroundColor, err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := write(ctx, t, tenantB, func(ctx context.Context) error {
+		if _, err := repo.Find(ctx, board); err == nil {
+			t.Error("the workspace next door found the board")
+		}
+		if err := repo.Update(ctx, whiteboard.Board{ID: board, Title: "Retro", BackgroundColor: whiteboard.BackgroundColorBlue, UpdatedBy: authorB, UpdatedAt: at}, 2); err == nil {
+			t.Error("the workspace next door set the colour")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		if read, err := repo.Find(ctx, board); err != nil || read.BackgroundColor != whiteboard.BackgroundColorAmber {
+			t.Errorf("after the workspace next door the colour is %q, %v", read.BackgroundColor, err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// UC-CNV-01 check 36 through the archive (whiteboard specification §14): the export carries a
+// board's colour and a restore writes it back, over a board that is there too; an archive written
+// before migration 0475 carries no colour and restores DEFAULT.
+func TestABoardsBackgroundColorTravelsThroughTheArchive(t *testing.T) {
+	ctx := context.Background()
+	_, board, _ := seedBoard(ctx, t)
+	repo := postgres.NewWhiteboardRepository()
+	findColour := func() whiteboard.BackgroundColor {
+		t.Helper()
+		var got whiteboard.BackgroundColor
+		if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+			read, err := repo.Find(ctx, board)
+			got = read.BackgroundColor
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	setColour := func(colour whiteboard.BackgroundColor) {
+		t.Helper()
+		if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+			read, err := repo.Find(ctx, board)
+			if err != nil {
+				return err
+			}
+			read.BackgroundColor = colour
+			return repo.Update(ctx, read, read.Version)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	restore := func(row map[string]any, overwrite bool) {
+		t.Helper()
+		if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+			_, err := importRepo().Write(ctx, "whiteboard", row, overwrite)
+			return err
+		}); err != nil {
+			t.Fatalf("restoring the board: %v", err)
+		}
+	}
+	dropBoard := func() {
+		t.Helper()
+		if _, err := adminPool(ctx, t).Exec(ctx,
+			`DELETE FROM whiteboard WHERE tenant_id = $1 AND id = $2`, tenantA.String(), board.String()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	setColour(whiteboard.BackgroundColorGreen)
+	row := exportedRowOf(ctx, t, tenantA, "whiteboard", board)
+	if row["background_color"] != string(whiteboard.BackgroundColorGreen) {
+		t.Fatalf("the export carries background_color %#v", row["background_color"])
+	}
+	dropBoard()
+	restore(row, false)
+	if got := findColour(); got != whiteboard.BackgroundColorGreen {
+		t.Errorf("a restore into an empty workspace wrote %q, want the colour", got)
+	}
+
+	setColour(whiteboard.BackgroundColorBlue)
+	restore(row, true)
+	if got := findColour(); got != whiteboard.BackgroundColorGreen {
+		t.Errorf("a restore over the board wrote %q, want the colour", got)
+	}
+
+	delete(row, "background_color")
+	dropBoard()
+	restore(row, false)
+	if got := findColour(); got != whiteboard.BackgroundColorDefault {
+		t.Errorf("an archive without the colour restored %q, want DEFAULT", got)
+	}
+}

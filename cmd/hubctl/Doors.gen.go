@@ -3808,6 +3808,7 @@ var generatedCommands = []door{
 		},
 		Body: []doorParam{
 			{Name: "background", Kind: "string", Help: "Sets the board's background; only whoever may write the board", Required: false},
+			{Name: "background_color", Kind: "string", Help: "Sets the board's colour; only whoever may write the board", Required: false},
 			{Name: "elements", Kind: "json", Help: "The board's objects, sent whole in drawing order, the last on top", Required: false},
 			{Name: "scene_version", Kind: "integer", Help: "The version of the scene the client writes; 1 when not sent", Required: false},
 			{Name: "title", Kind: "string", Help: "", Required: false},

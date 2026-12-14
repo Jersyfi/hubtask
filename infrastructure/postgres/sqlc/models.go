@@ -3653,24 +3653,25 @@ type WebhookSubscription struct {
 }
 
 type Whiteboard struct {
-	ID             pgtype.UUID
-	TenantID       pgtype.UUID
-	HubID          pgtype.UUID
-	Title          string
-	Scene          []byte
-	DeletedAt      pgtype.Timestamptz
-	CreatedBy      pgtype.UUID
-	CreatedAt      pgtype.Timestamptz
-	UpdatedBy      pgtype.UUID
-	UpdatedAt      pgtype.Timestamptz
-	Version        int32
-	DeletedByType  *string
-	DeletedByID    pgtype.UUID
-	ParentPageID   pgtype.UUID
-	OrderKey       *string
-	SearchWords    string
-	SearchDocument interface{}
-	Background     string
+	ID              pgtype.UUID
+	TenantID        pgtype.UUID
+	HubID           pgtype.UUID
+	Title           string
+	Scene           []byte
+	DeletedAt       pgtype.Timestamptz
+	CreatedBy       pgtype.UUID
+	CreatedAt       pgtype.Timestamptz
+	UpdatedBy       pgtype.UUID
+	UpdatedAt       pgtype.Timestamptz
+	Version         int32
+	DeletedByType   *string
+	DeletedByID     pgtype.UUID
+	ParentPageID    pgtype.UUID
+	OrderKey        *string
+	SearchWords     string
+	SearchDocument  interface{}
+	Background      string
+	BackgroundColor string
 }
 
 type WhiteboardComment struct {

@@ -1965,6 +1965,8 @@ CREATE TABLE whiteboard (
   search_document tsvector,
   -- The board's background, DOTS, LINES or NONE (migration 0474).
   background text NOT NULL DEFAULT 'DOTS',
+  -- The board's colour, DEFAULT, AMBER, BLUE, GREEN or VIOLET (migration 0475).
+  background_color text NOT NULL DEFAULT 'DEFAULT',
   UNIQUE (tenant_id, id),
   CONSTRAINT whiteboard_hub_fkey FOREIGN KEY (tenant_id, hub_id)
     REFERENCES container (tenant_id, id) ON DELETE CASCADE

@@ -39344,7 +39344,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "whiteboard set",
         "summary": "Rename a whiteboard or save its objects",
-        "description": "Writes the title, the background, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422); a change of the background alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -77810,6 +77810,7 @@
           "hub_id",
           "title",
           "background",
+          "background_color",
           "element_count",
           "trashed_at",
           "created_by",
@@ -77840,6 +77841,17 @@
               "NONE"
             ],
             "description": "The board's background pattern, the same for everyone. Pictures never draw it."
+          },
+          "background_color": {
+            "type": "string",
+            "enum": [
+              "DEFAULT",
+              "AMBER",
+              "BLUE",
+              "GREEN",
+              "VIOLET"
+            ],
+            "description": "The board's colour, the same for everyone; each person sees its light or dark tone. DEFAULT is the canvas of the person's appearance."
           },
           "element_count": {
             "type": "integer",
@@ -82935,6 +82947,17 @@
               "NONE"
             ],
             "description": "Sets the board's background; only whoever may write the board. Another value is refused with whiteboards.background_invalid. On a board whose background was once chosen in the app, the app's next save writes that choice back."
+          },
+          "background_color": {
+            "type": "string",
+            "enum": [
+              "DEFAULT",
+              "AMBER",
+              "BLUE",
+              "GREEN",
+              "VIOLET"
+            ],
+            "description": "Sets the board's colour; only whoever may write the board. Another value is refused with whiteboards.background_color_invalid. On a board whose colour was once chosen in the app, the app's next save writes that choice back."
           },
           "elements": {
             "type": "array",
