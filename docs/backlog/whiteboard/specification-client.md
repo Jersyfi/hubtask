@@ -692,7 +692,9 @@ member ship in stage F2 (`build-plan.md` §4), before any stage writes a version
   (size − 1 MiB) / 3 MiB`. It saves **at the latest 10 seconds after the first unsaved change**,
   at every size, so a drawing that never rests is still saved and no change waits longer than
   10 seconds. `specification.md` §11.2 counts what this writes. Only a scene whose `sceneKey`
-  differs from the last one the server holds is sent (`WB/scene.ts`).
+  differs from the last one the server holds is sent (`WB/scene.ts`). A save asked for the scene
+  whose save is under way - the pause's and an export's save first (§9.5) - is not sent again: it
+  waits for that save's answer (`store/onesave.ts`).
 * **The size it knows:** the store keeps each object's length in compact JSON in a `Map` from id
   to bytes, and their sum plus the array's commas and brackets. The flush (§2.3) re-measures only
   the objects that changed, by `JSON.stringify` of that one object; the whole scene is never

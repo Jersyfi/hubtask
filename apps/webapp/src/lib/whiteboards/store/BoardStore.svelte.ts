@@ -78,6 +78,7 @@ import { beforeLive, coveredFor, coveredForOthers, savedCovers, type Covers } fr
 import { fitShown, revealed } from './reveal.ts';
 import { findOnBoard, type FindHit } from '../find.ts';
 import { heldByNewer } from './heldbynewer.ts';
+import { OneSave } from './onesave.ts';
 import { WaitSign } from './waitsign.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
 import { LiveScene } from './livescene.ts';
@@ -530,6 +531,8 @@ export class BoardStore {
    * write nothing. Taken from the saved scene when a save first asks, so a reader never pays for it.
    */
   #heldKey: string | undefined;
+  /** The save under way, which a second save of the same scene waits for. */
+  readonly #saves = new OneSave();
   get #held(): string {
     return (this.#heldKey ??= saveKey(this.#saved, drawnBackground(undefined, this.board.background), drawnBackgroundColor(undefined, this.board.background_color)));
   }
@@ -1005,6 +1008,11 @@ export class BoardStore {
     const key = saveKey(scene, this.background, this.backgroundColor);
     if (key === this.#held) { this.#firstUnsaved = undefined; return; }
     this.#firstUnsaved = undefined;
+    return this.#saves.run(key, () => this.#send(scene, key));
+  }
+
+  /** Sends the scene of `key` to the server, and takes its answer as what the server holds. */
+  async #send(scene: readonly Element[], key: string): Promise<void> {
     const asked = this.version;
     let stored: { scene_bytes?: number };
     try {
