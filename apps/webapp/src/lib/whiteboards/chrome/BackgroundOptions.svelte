@@ -21,7 +21,7 @@
 </script>
 
 {#if at}
-  <Popover label={t('app.whiteboards.background')} {at} isOpenedByPress={store.isBackgroundPressed} bind:isOpen={store.isBackgroundOpen} placement={{ side: 'block-end', align: 'start' }}>
+  <Popover label={t('app.whiteboards.background')} {at} bind:isOpen={store.isBackgroundOpen} placement={{ side: 'block-end', align: 'start' }}>
     <div class="background-options" data-background-options>
       <p class="name" aria-hidden="true">{t('app.whiteboards.colour')}</p>
       <SwatchGroup label={t('app.whiteboards.colour')} look="board" value={store.backgroundColor} options={colours}

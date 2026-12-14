@@ -223,8 +223,6 @@ export class BoardStore {
   isPenPressed = $state(false);
   /** The board's background panel stands open: its colour and pattern (UC-CNV-01/36). */
   isBackgroundOpen = $state(false);
-  /** The panel was opened by a press on the menu, not a key: no focus ring in it. */
-  isBackgroundPressed = $state(false);
   /** The held space bar is the hand for as long as it is down. */
   spaceHeld = $state(false);
   /** The gesture a pointer is in on the stage, between its press and its release. */
