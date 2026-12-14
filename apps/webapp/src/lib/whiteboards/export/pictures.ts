@@ -33,7 +33,7 @@ export interface Pictures {
 }
 
 /** As many reads at once as the board's own placing runs. */
-const AT_ONCE = 4;
+export const AT_ONCE = 4;
 
 function dataUrlOf(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
