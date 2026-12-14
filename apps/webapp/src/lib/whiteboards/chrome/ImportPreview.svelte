@@ -10,6 +10,8 @@
 
   import { accounts } from '../../data/accounts.svelte.ts';
   import { media } from '../../data/media.svelte.ts';
+  import { plateBases, platesOf } from '../media/plate.ts';
+  import { plates } from '../media/plates.svelte.ts';
   import { BOARD_COLOURS, chipLabel } from '../../data/whiteboards.svelte.ts';
   import { t } from '../../i18n/i18n.svelte.ts';
   import { Layouts } from '../stage/measure.ts';
@@ -44,6 +46,8 @@
   const colour = (e: Element, part: 'bg' | 'fg') =>
     e.color_token && (BOARD_COLOURS as readonly string[]).includes(e.color_token) ? tokens.label[e.color_token as (typeof BOARD_COLOURS)[number]][part] : undefined;
   const instance = $props.id();
+  // What the pictures stand on here, in each light (FC-12).
+  const PLATE_BASES = plateBases('preview');
   const ctx: RenderContext = {
     get byId() { return byId; },
     markerScope: `-${instance}`,
@@ -65,7 +69,11 @@
     personName: (account) => accounts.nameOf(account) ?? '',
     isInteractive: false,
     cover: (id) => media.pictureUrl(id, Date.now()),
-    coverLoaded: (id, outcome) => media.pictureLoaded(id, outcome),
+    coverLoaded: (id, outcome) => {
+      media.pictureLoaded(id, outcome);
+      if (outcome === 'loaded') plates.drawn(id);
+    },
+    plate: (id) => platesOf(plates.sampleOf(id), PLATE_BASES),
     coverBroken: (id) => media.isPictureBroken(id, Date.now()),
     record: (id) => media.recordOf(id),
     fileName: (id) => media.fileNameOf(id),

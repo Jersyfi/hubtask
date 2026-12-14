@@ -16,6 +16,8 @@
   import { accounts } from '../data/accounts.svelte.ts';
   import { actor } from '../data/account.svelte.ts';
   import { media } from '../data/media.svelte.ts';
+  import { plateBases, platesOf } from './media/plate.ts';
+  import { plates } from './media/plates.svelte.ts';
   import { firstPageOf, type FirstPage } from '../files/firstPage.ts';
   import { viewOf as fileViewOf } from '../files/viewing.ts';
   import { formatFileSize } from '../i18n/bytes.ts';
@@ -147,6 +149,8 @@
   // Two embeds of one board may stand on one page; each names its own markers.
   const instance = $props.id();
   const markerScope = `-${instance}`;
+  // What the pictures stand on here, in each light (FC-12).
+  const PLATE_BASES = plateBases('embed');
   const ctx: RenderContext = {
     get byId() { return byId; },
     markerScope,
@@ -170,7 +174,11 @@
     personName: (account) => accounts.nameOf(account) ?? '',
     isInteractive: false,
     cover: (id) => media.pictureUrl(id, Date.now()),
-    coverLoaded: (id, outcome) => media.pictureLoaded(id, outcome),
+    coverLoaded: (id, outcome) => {
+      media.pictureLoaded(id, outcome);
+      if (outcome === 'loaded') plates.drawn(id);
+    },
+    plate: (id) => platesOf(plates.sampleOf(id), PLATE_BASES),
     coverBroken: (id) => media.isPictureBroken(id, Date.now()),
     record: (id) => media.recordOf(id),
     fileName: (id) => media.fileNameOf(id),

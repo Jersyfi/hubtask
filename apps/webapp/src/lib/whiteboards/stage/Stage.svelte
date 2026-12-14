@@ -25,6 +25,8 @@
   import { initialsOf } from '../../data/grants.ts';
   import { accounts } from '../../data/accounts.svelte.ts';
   import { media } from '../../data/media.svelte.ts';
+  import { plateBases, platesOf } from '../media/plate.ts';
+  import { plates } from '../media/plates.svelte.ts';
   import { peerColour } from '../../data/whiteboards.svelte.ts';
   import { BOARD_COLOURS, placeCarried, whiteboards } from '../../data/whiteboards.svelte.ts';
   import { isTextField } from '../../frame/keytarget.ts';
@@ -733,6 +735,8 @@
 
   // One object whose members read the board as it stands.
   const chosenSet = $derived(new Set(store.selected));
+  // What the pictures stand on here, in each light (FC-12).
+  const PLATE_BASES = plateBases('stage');
   const ctx: RenderContext = {
     get byId() { return byId; },
     get chosen() { return chosenSet; },
@@ -759,7 +763,11 @@
     fontEpoch: () => fontEpoch,
     personName: (account) => accounts.nameOf(account) ?? '',
     cover: (id, isInView) => media.pictureUrl(id, Date.now(), isInView),
-    coverLoaded: (id, outcome) => media.pictureLoaded(id, outcome),
+    coverLoaded: (id, outcome) => {
+      media.pictureLoaded(id, outcome);
+      if (outcome === 'loaded') plates.drawn(id);
+    },
+    plate: (id) => platesOf(plates.sampleOf(id), PLATE_BASES),
     coverBroken: (id) => media.isPictureBroken(id, Date.now()),
     inView: (e) => { const v = visibleBox(store.view); const b = box(e); return b.left <= v.right && b.right >= v.left && b.top <= v.bottom && b.bottom >= v.top; },
     record: (id) => media.recordOf(id),

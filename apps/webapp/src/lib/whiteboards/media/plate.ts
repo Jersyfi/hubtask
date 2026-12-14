@@ -8,6 +8,9 @@
  * browser; `plates.svelte.ts` reads the pixels.
  */
 
+import { values } from '@hubtask/design-system';
+
+import { pictureColours } from '../../data/whiteboards.ts';
 import { HARD_BELOW, luminanceOfHex, paintedLuminance, ratioOf } from '../../workspace/branding.ts';
 
 /** What the rule needs of a picture: the luminance of what it paints, and whether any of it is see-through. */
@@ -58,4 +61,17 @@ export function needsPlate(sample: Sample, baseHex: string): boolean {
 export function platesOf(sample: Sample | undefined, bases: Bases): Plates {
   if (!sample) return { light: false, dark: false };
   return { light: needsPlate(sample, bases.light), dark: needsPlate(sample, bases.dark) };
+}
+
+/** Where a picture is drawn: the stage, a page's embed, the import's preview, or an export. */
+export type PlatePlace = 'stage' | 'embed' | 'preview' | 'export';
+
+/**
+ * What a picture stands on in each light, by where it is drawn (FC-12): the stage and the import
+ * preview on `bg.canvas`, the embed on `bg.surface-sunken`, an export on its paper.
+ */
+export function plateBases(place: PlatePlace): Bases {
+  if (place === 'embed') return { light: values.light.bg.surfaceSunken, dark: values.dark.bg.surfaceSunken };
+  if (place === 'export') return { light: pictureColours('light').paper, dark: pictureColours('dark').paper };
+  return { light: values.light.bg.canvas, dark: values.dark.bg.canvas };
 }

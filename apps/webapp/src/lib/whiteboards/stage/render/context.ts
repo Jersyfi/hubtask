@@ -11,6 +11,7 @@ import type { MediaObject, ReferenceTarget } from '@hubtask/sync-engine';
 import { textSizeOf, type Box, type Cell, type Element, type TableLayout, type TextLayout } from '@hubtask/whiteboard';
 
 import type { FirstPage } from '../../../files/firstPage.ts';
+import type { Plates } from '../../media/plate.ts';
 
 export interface RenderContext {
   readonly byId: ReadonlyMap<string, Element>;
@@ -56,6 +57,8 @@ export interface RenderContext {
   cover(mediaId: string | undefined, isInView?: boolean): string | undefined;
   /** A picture drawn from `cover` loaded, failed to, or left the stage. */
   coverLoaded(mediaId: string | undefined, outcome: 'loaded' | 'failed' | 'left'): void;
+  /** Whether a picture stands on a plate in each light (D-76); absent or undefined, on none. */
+  plate?(mediaId: string | undefined): Plates | undefined;
   /** Whether a picture cannot be shown: its place says so instead of waiting without end. */
   coverBroken(mediaId: string | undefined): boolean;
   /** Whether an object meets the view itself, not its margin. Absent where everything is drawn. */
