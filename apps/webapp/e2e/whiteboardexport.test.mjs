@@ -80,8 +80,8 @@ const NOTE_B = { id: 'nb', kind: 'STICKY', x: 520, y: 20, width: 360, height: 26
 const PICTURE = { id: 'p1', kind: 'IMAGE', x: 0, y: 400, width: 200, height: 200, media_id: RED };
 const ELEMENTS = [FRAME_A, NOTE_A, FRAME_B, NOTE_B, PICTURE];
 
-const boardOf = (elements, writable = true, background = 'DOTS') => ({
-  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', background, element_count: elements.length, elements, writable, trashed_at: null,
+const boardOf = (elements, writable = true, background = 'DOTS', colour = 'DEFAULT') => ({
+  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', background, background_color: colour, element_count: elements.length, elements, writable, trashed_at: null,
   scene_bytes: JSON.stringify(elements).length, file_count: 1, created_by: ACCOUNT.id, created_at: '2026-12-02T09:00:00Z',
   updated_by: OTHER.id, updated_at: '2026-12-02T09:00:00Z', version: 1, scene_version: 2,
 });
@@ -98,7 +98,7 @@ const recordOf = (id, name, size, type = 'image/png') => ({
  * export answers the scene last saved; a file named `GONE` has no record. `files` answers further
  * uploads, each its name, type and bytes.
  */
-async function open(browser, { elements = ELEMENTS, lost = [], held = [], width = 1440, height = 900, limits = {}, routes, writable = true, background = 'DOTS', files = {} } = {}) {
+async function open(browser, { elements = ELEMENTS, lost = [], held = [], width = 1440, height = 900, limits = {}, routes, writable = true, background = 'DOTS', colour = 'DEFAULT', files = {} } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   const asked = [];
   let refusesSave = false;
@@ -133,9 +133,9 @@ async function open(browser, { elements = ELEMENTS, lost = [], held = [], width 
         }) });
       }
       saved = request.postDataJSON().elements ?? saved;
-      return route.fulfill({ json: boardOf(saved, true, background) });
+      return route.fulfill({ json: boardOf(saved, true, background, colour) });
     }
-    if (path === `/whiteboards/${BOARD_ID}`) return route.fulfill({ json: boardOf(elements, writable, background) });
+    if (path === `/whiteboards/${BOARD_ID}`) return route.fulfill({ json: boardOf(elements, writable, background, colour) });
     if (path === `/whiteboards/${BOARD_ID}/comments`) return route.fulfill({ json: { data: [] } });
     if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, limits: { ...MANIFEST.limits, ...limits }, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
     if (/\/containers\/[^/]+\/modules$/.test(path)) return route.fulfill({ json: { modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
@@ -502,6 +502,36 @@ test('chromium: the SVG and the PNG of a board drawn with lines hold no pattern:
   const colours = new Set(shown.at.map((rgba) => rgba.join(',')));
   assert.equal(colours.size, 1, `the paper between the objects holds ${colours.size} colours: ${[...colours].join(' ')}`);
   assert.deepEqual(failures, []);
+});
+
+test('chromium: an Amber board\'s SVG on Light is drawn on amber.100, its frame\'s field too, on Dark on amber.1000, on None on nothing; a Default board\'s on the surface (UC-CNV-03 check 14)', async (t) => {
+  const browser = await sharedChromium(t);
+  const elements = [FRAME_A, NOTE_A];
+  const ground = (markup) => /<\/defs><rect x="[^"]+" y="[^"]+" width="[^"]+" height="[^"]+" fill="([^"]+)"\/>/u.exec(markup)?.[1];
+  const field = (markup) => /<path [^>]*fill="([^"]+)" fill-opacity="[^"]+"/u.exec(markup)?.[1];
+  const amber = await open(browser, { elements, colour: 'AMBER' });
+  t.after(() => amber.page.context().close());
+  const pane = await openPane(amber.page);
+  const light = (await save(amber.page, pane, { what: 'The whole whiteboard', format: 'SVG', scale: '1×', background: 'Light' })).bytes.toString('utf8');
+  assert.equal(ground(light)?.toLowerCase(), values.light.board.paper.amber.toLowerCase(), 'the light export is not on Amber\'s light tone');
+  assert.equal(field(light)?.toLowerCase(), values.light.board.paper.amber.toLowerCase(), 'the frame\'s field is not the board\'s colour');
+  const dark = (await save(amber.page, pane, { background: 'Dark' })).bytes.toString('utf8');
+  assert.equal(ground(dark)?.toLowerCase(), values.dark.board.paper.amber.toLowerCase(), 'the dark export is not on Amber\'s dark tone');
+  assert.equal(field(dark)?.toLowerCase(), values.dark.board.paper.amber.toLowerCase());
+  const none = (await save(amber.page, pane, { background: 'None' })).bytes.toString('utf8');
+  assert.equal(ground(none), undefined, 'None draws a ground');
+  assert.equal(field(none)?.toLowerCase(), values.light.bg.canvas.toLowerCase(), 'None\'s frame field is not as before');
+  for (const markup of [light, dark, none]) assert.doesNotMatch(markup, /<pattern\b|data-board-background/u);
+  assert.deepEqual(amber.failures, []);
+
+  const plain = await open(browser, { elements });
+  t.after(() => plain.page.context().close());
+  const paneOfPlain = await openPane(plain.page);
+  const plainLight = (await save(plain.page, paneOfPlain, { what: 'The whole whiteboard', format: 'SVG', scale: '1×', background: 'Light' })).bytes.toString('utf8');
+  assert.equal(ground(plainLight)?.toLowerCase(), values.light.bg.surface.toLowerCase(), 'a Default board\'s light export left the surface');
+  const plainDark = (await save(plain.page, paneOfPlain, { background: 'Dark' })).bytes.toString('utf8');
+  assert.equal(ground(plainDark)?.toLowerCase(), values.dark.bg.surface.toLowerCase(), 'a Default board\'s dark export left the surface');
+  assert.deepEqual(plain.failures, []);
 });
 
 test('chromium: an SVG on Dark draws the dark plate before the dark line art and none before the light art or the photo; on Light the reverse; on None none (UC-CNV-03 check 15)', async (t) => {

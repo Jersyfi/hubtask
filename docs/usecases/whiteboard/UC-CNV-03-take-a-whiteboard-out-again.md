@@ -5,9 +5,9 @@ context: whiteboard
 actors: [PE-member, PE-person]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-18]
-state: partial
+state: built
 tasks: []
-checked_by: [core/application/service/whiteboard/Boards_test.go, apps/webapp/e2e/pagewhiteboard.test.mjs, apps/webapp/e2e/whiteboardexport.test.mjs, packages/whiteboard/test/tools.test.ts, packages/whiteboard/test/geometry.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, core/application/archive/Carried_test.go, test/integration/whiteboard_export_test.go, core/application/service/whiteboard/SceneVersion_test.go, test/integration/whiteboard_scene_version_test.go, infrastructure/boardfile/Converter_test.go, packages/whiteboard/test/boardfile.test.ts, test/integration/whiteboard_convert_test.go, cmd/hubctl/WhiteboardPackage_test.go, packages/whiteboard/test/svg-background.test.ts, packages/whiteboard/test/svg-plate.test.ts]
+checked_by: [core/application/service/whiteboard/Boards_test.go, apps/webapp/e2e/pagewhiteboard.test.mjs, apps/webapp/e2e/whiteboardexport.test.mjs, packages/whiteboard/test/tools.test.ts, packages/whiteboard/test/geometry.test.ts, apps/webapp/src/lib/data/whiteboards.test.ts, core/application/archive/Carried_test.go, test/integration/whiteboard_export_test.go, core/application/service/whiteboard/SceneVersion_test.go, test/integration/whiteboard_scene_version_test.go, infrastructure/boardfile/Converter_test.go, packages/whiteboard/test/boardfile.test.ts, test/integration/whiteboard_convert_test.go, cmd/hubctl/WhiteboardPackage_test.go, packages/whiteboard/test/svg-background.test.ts, packages/whiteboard/test/svg-plate.test.ts, apps/webapp/src/lib/whiteboards/media/plate.test.ts]
 ---
 
 # Take a whiteboard out again
@@ -53,7 +53,3 @@ Carla needs the flowchart of the onboarding board in a slide, so she saves its "
 
 * A PDF's pages are pictures, not selectable words.
 * A card exports the identifier of the entry it names, not the entry's words.
-
-## Today
-
-* Check 14: not met — a picture is drawn on the light or dark surface whatever the board's colour; tracked in `docs/backlog/whiteboard/build-plan.md`, step B4.

@@ -606,7 +606,7 @@ B only answers other bases from `plateBases`.
 | 2 | Principles | P-05: a reader is not offered *Background …*, and the server refuses a reader's change. P-08: the colour is a field of the contract, so the API, `hubctl` and the MCP door set it. UX-16: the panel on every device, a sheet on a phone |
 | 3 | The matrix | No new door and no new role; a reader and a writer are the roles the checks name |
 | 4 | The premise | FP-1 to FP-22 below; the false ones are corrected in the specification |
-| 5 | Decisions | D-62 to D-82 are the owner's; FC-1 to FC-24 below are decided here |
+| 5 | Decisions | D-62 to D-82 are the owner's; FC-1 to FC-35 below are decided here |
 | 6 | The rules | `design-system.md` (the board's tokens, `SwatchGroup`'s `look: 'board'`), `offline-sync.md` §13 (the map's key), `domain-model.md` §3.9 (the board's member) change in the steps that build them |
 | 7 | Findings | none taken in |
 | 9 | The standing rules | Rule 11: the contract first in B2. Rule 12: 0475 is expand only. Rule 15: every colour and radius is a token. Rule 8: the refusal is a code. Rule 2: the write gate stays in `UpdateWhiteboard` |
@@ -676,6 +676,12 @@ Each is the option that changes no rule, gate or use case beyond what the releas
 | FC-27 | The walks' line art and photo are drawn by `plateArt` in `e2e/fixture.mjs` | three suites answer the same pictures (`apps/webapp/e2e/AGENTS.md`: no private copy of an answer several suites need) |
 | FC-28 | The embed measures every picture against `bg.surface-sunken`, one inside a frame too, which stands on the frame's `bg.canvas` | the two are one step apart in each light, and no picture has been shown whose verdict the step changes; measuring per frame would defend a case nobody has shown |
 | FC-29 | A plate's read waits until the board's pictures are quiet - none holding a place, no refusal holding them back (`media.whenPicturesIdle`, `PictureQueue.isQuiet`) - and then at most `AT_ONCE` run | as §18.1 was written, the plate's four reads ran beside the pictures' four: `whiteboardmedia` measured eight downloads at once and six under a spent budget, where the board's own rule is four (`LOADS_AT_ONCE`); waiting for quiet keeps that rule and the reads still never delay a picture |
+| FC-30 | (B4) `plateBases(place, colour)` answers the colour's paper for the stage, the embed and an export, and keeps the bases of FC-12 for *Default* and for the import preview | the one seam of §18.1; the preview takes no colour (D-72) |
+| FC-31 | (B4) An export on *None* is drawn as for a *Default* board: no ground, its frames' field the light `bg.canvas` | D-81: *None* stays as it is |
+| FC-32 | (B4) The colour's rules on the stage, its SVG and the embed stand under `@media (forced-colors: none)` | D-73 says forced colours draw no colour; the custom property `--bg-canvas` the SVG takes is not a colour the browser forces, so the rule says it where the code sets it; `whiteboardcolour` walks it |
+| FC-33 | (B4) The row *Background …* opens the panel after the menu has closed and given the focus back to ⋯ | the `Popover` then takes the focus from ⋯ and gives it back there on Esc (D-70) |
+| FC-34 | (B2) The MCP test holds the tool's schema; that `AMBER` reaches the change and the output answers it is held by `TestUpdateWhiteboardSetsTheBackgroundColor`, which calls the handler the tool calls | the MCP door has no handler of its own (P-08) |
+| FC-35 | (B5) `whiteboardcolour` walks the writer, the reader in dark, Esc, the pattern, a reload, presenting, forced colours, offline and the phone's sheet; the row disabled while a version is looked at is not walked | the row takes the reason the other writer rows take (`looking_menu_reason`), as the scene draws it; a walk of a version needs the history's answers, which this suite does not hold |
 
 ### The specification's review of round 2
 

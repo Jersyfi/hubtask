@@ -7,7 +7,8 @@
 // block. A board's address pasted on an empty line becomes the block; pasted inside words it stays
 // a link. The embed draws what the board draws - a picture as itself, a file card - and a reader
 // of the page sees it too; a note private mode covers stays covered in it, as the saved scene says
-// (UC-CNV-05 check 7). In dark, the embed stands dark line art on its plate (UC-CNV-08 check 9).
+// (UC-CNV-05 check 7). In dark, the embed stands dark line art on its plate (UC-CNV-08 check 9);
+// an Amber board's embed draws its colour (UC-CNV-01 check 36).
 // Mouse and keyboard; Chromium.
 
 import { test } from 'node:test';
@@ -55,7 +56,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
  * the one-pixel PNG); a page whose body is `body`, where given; with `isMoreRefused`, the hub's
  * boards a page at a time, the next page refused.
  */
-function extraFor({ body, isMoreRefused = false, elements = RETRO_ELEMENTS, picture = PNG } = {}) {
+function extraFor({ body, isMoreRefused = false, elements = RETRO_ELEMENTS, picture = PNG, colour = 'DEFAULT' } = {}) {
   const later = new Date(Date.now() + 10 * 60_000).toISOString();
   const record = (id, name, type, size) => ({
     id, usage: 'ATTACHMENT', status: 'READY', file_name: name, content_type: type, size, ref_count: 1, created_by: ACCOUNT.id, created_at: '2026-12-02T09:00:00Z',
@@ -71,7 +72,7 @@ function extraFor({ body, isMoreRefused = false, elements = RETRO_ELEMENTS, pict
     if (path.endsWith(`/api/v1/whiteboards/${RETRO.id}`) && request.method() === 'GET') {
       await route.fulfill({
         json: {
-          ...RETRO, background: 'DOTS', elements, element_count: elements.length, scene_version: 2, scene_bytes: JSON.stringify(elements).length, file_count: 2, trashed_at: null,
+          ...RETRO, background: 'DOTS', background_color: colour, elements, element_count: elements.length, scene_version: 2, scene_bytes: JSON.stringify(elements).length, file_count: 2, trashed_at: null,
           created_by: ACCOUNT.id, created_at: '2026-11-01T08:00:00Z', updated_by: ACCOUNT.id, updated_at: '2026-11-06T10:00:00Z', writable: false,
         },
       });
@@ -88,8 +89,8 @@ function extraFor({ body, isMoreRefused = false, elements = RETRO_ELEMENTS, pict
   };
 }
 
-async function opened(browser, { owner = true, body, isMoreRefused, elements, picture, scheme } = {}) {
-  const { page, failures, close } = await open(browser, { modulesOn: ALL, owner, extra: extraFor({ body, isMoreRefused, elements, picture }) });
+async function opened(browser, { owner = true, body, isMoreRefused, elements, picture, scheme, colour } = {}) {
+  const { page, failures, close } = await open(browser, { modulesOn: ALL, owner, extra: extraFor({ body, isMoreRefused, elements, picture, colour }) });
   if (scheme) await page.emulateMedia({ colorScheme: scheme });
   await page.context().routeWebSocket(/\/realtime\/documents\/(page|whiteboard)\//, (ws) => {
     ws.onMessage(() => {});
@@ -253,6 +254,21 @@ test('chromium: in dark, the embed stands dark line art on the dark plate, of th
   const [box, picture] = await Promise.all([plate.boundingBox(), drawn.locator('image').first().boundingBox()]);
   assert.deepEqual([box.x, box.y, box.width, box.height].map(Math.round), [picture.x, picture.y, picture.width, picture.height].map(Math.round), 'the plate is not the picture\'s box');
   assert.deepEqual(failures, []);
+});
+
+test('chromium: an Amber board\'s embed draws its colour in the reader\'s tone, light and dark (UC-CNV-01 check 36)', async (t) => {
+  const browser = await sharedChromium(t);
+  const body = `Welcome to the team.\n\n![](hubtask:whiteboard/${RETRO.id})\n`;
+  const rgb = (hex) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
+  for (const scheme of ['light', 'dark']) {
+    const { page, failures, close } = await opened(browser, { owner: false, body, scheme, colour: 'AMBER' });
+    t.after(close);
+    const drawn = embed(page);
+    await drawn.waitFor({ timeout: 10_000 });
+    const ground = await drawn.evaluate((svg) => getComputedStyle(svg.closest('figure')).backgroundColor);
+    assert.equal(ground, rgb(values[scheme].board.paper.amber), `the embed in ${scheme} is not Amber's tone`);
+    assert.deepEqual(failures, []);
+  }
 });
 
 test('chromium: a note private mode covers is covered in the embed and in its words for whoever did not write it, before any live document (UC-CNV-05 check 7)', async (t) => {
