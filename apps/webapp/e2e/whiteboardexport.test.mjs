@@ -840,7 +840,7 @@ test('chromium: a bold run inside words keeps the board\'s own bold face in the 
 test('chromium: the pane keeps its choices while the board\'s choice changes, and one export runs at a time', async (t) => {
   const browser = await sharedChromium(t);
   // The picture typed as a JPEG, which has no see-through area: the board reads no bytes of it for
-  // a plate (FC-3), so every read counted here is an export's.
+  // a plate, so every read counted here is an export's.
   const asJpeg = (page) => page.route(`**/api/v1/media/${RED}`, (route) => route.fulfill({ json: recordOf(RED, 'rot.jpg', RED_PNG.length, 'image/jpeg') }));
   const { page, failures, release, asked } = await open(browser, { held: [RED], routes: asJpeg });
   const pane = await openPane(page);

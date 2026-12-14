@@ -164,7 +164,7 @@ for (const [scheme, onPlate, offPlate] of [['light', 'light', 'dark'], ['dark', 
     assert.equal(reads.get(PHOTO), undefined, 'a JPEG was read for its plate');
     assert.equal(reads.get(DARK_ART), 1, 'a picture was read more than once');
 
-    // Under forced colours the plate keeps the token's colour (FC-11).
+    // Under forced colours the plate keeps the token's colour: the picture is not forced either.
     await page.emulateMedia({ colorScheme: scheme, forcedColors: 'active' });
     assert.deepEqual(await shownPlates(canvas), { [onPlate]: fill }, 'forced colours changed the plate');
     assert.deepEqual(failures, []);

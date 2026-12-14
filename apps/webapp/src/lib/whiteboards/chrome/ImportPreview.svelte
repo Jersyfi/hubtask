@@ -46,7 +46,7 @@
   const colour = (e: Element, part: 'bg' | 'fg') =>
     e.color_token && (BOARD_COLOURS as readonly string[]).includes(e.color_token) ? tokens.label[e.color_token as (typeof BOARD_COLOURS)[number]][part] : undefined;
   const instance = $props.id();
-  // What the pictures stand on here, in each light (D-76).
+  // What the pictures stand on here, in each light (`specification-client.md` §18.1).
   const PLATE_BASES = plateBases('preview');
   const ctx: RenderContext = {
     get byId() { return byId; },

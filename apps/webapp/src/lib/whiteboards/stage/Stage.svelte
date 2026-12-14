@@ -735,7 +735,7 @@
 
   // One object whose members read the board as it stands.
   const chosenSet = $derived(new Set(store.selected));
-  // What the pictures stand on here, in each light (D-76).
+  // What the pictures stand on here, in each light (`specification-client.md` §18.1).
   const plateBasesHere = $derived(plateBases('stage', store.backgroundColor));
   const ctx: RenderContext = {
     get byId() { return byId; },

@@ -155,7 +155,7 @@
   // Two embeds of one board may stand on one page; each names its own markers.
   const instance = $props.id();
   const markerScope = `-${instance}`;
-  // What the pictures stand on here, in each light (D-76).
+  // What the pictures stand on here, in each light (`specification-client.md` §18.1).
   const plateBasesHere = $derived(plateBases('embed', boardColour));
   const ctx: RenderContext = {
     get byId() { return byId; },

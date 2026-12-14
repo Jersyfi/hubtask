@@ -69,10 +69,10 @@ export function platesOf(sample: Sample | undefined, bases: Bases): Plates {
 export type PlatePlace = 'stage' | 'embed' | 'preview' | 'export';
 
 /**
- * What a picture stands on in each light, by where it is drawn (D-76): the stage and the import
- * preview on `bg.canvas`, the embed on `bg.surface-sunken`, an export on its paper. A board's colour
- * other than Default is the ground of the stage, the embed and an export; the preview takes none
- * (D-72).
+ * What a picture stands on in each light, by where it is drawn (`specification-client.md` §18.1):
+ * the stage and the import preview on `bg.canvas`, the embed on `bg.surface-sunken`, an export on
+ * its paper. A board's colour other than Default is the ground of the stage, the embed and an
+ * export; the preview takes none (D-72).
  */
 export function plateBases(place: PlatePlace, colour: BackgroundColor = 'DEFAULT'): Bases {
   if (place === 'export') return { light: pictureColours('light', colour).paper, dark: pictureColours('dark', colour).paper };
