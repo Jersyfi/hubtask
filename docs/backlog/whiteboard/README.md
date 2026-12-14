@@ -666,6 +666,8 @@ and 390 px too.
 | `penbar` | The bar at a pen's stroke and at a marker's stroke | §18.3 |
 | `background` | Dots, lines and none; three zoom levels; the board menu with *Background*, *Snap to the grid* and *Focus*; a reader's menu | §18.3 |
 | `focus` | The board before Focus and in it, on a phone too | §18.3 |
+| `colour` | The menu's row *Background …* and its panel with *Colour* and *Pattern*; each colour in light and in dark; a reader; the row while a version is looked at, while the board connects and offline; the phone's sheet | §19.3 |
+| `plate` | Dark line art in dark and light line art in light, each on its plate, a photo untouched, the same pictures in the other light without a plate; an export on *Dark* and on *None*; a coloured board | §19.3 |
 
 ## 17. Before the build
 
@@ -778,7 +780,8 @@ check 8 (presenting) stays as it is.
 * No laser pointer (D-50); it comes as a tool of presenting.
 * No shape recognition and no lasso.
 * No saved pen presets, no free colour, no opacity slider, no fourth width (D-46).
-* No paper colour (D-53) and no pattern beyond dots, lines and none (D-52); no grid size to type.
+* No pattern beyond dots, lines and none (D-52); no grid size to type. The board's colour is §19
+  (D-78 replaces D-53).
 * No second level of Focus that also hides the islands (D-58); Focus is not remembered (D-59).
 * No menu on the empty board (D-55).
 
@@ -845,3 +848,148 @@ operation (`updateWhiteboard`, and the board's read).
    its parse; the queries and the repository; the use case's change, its descriptor and the copy;
    the server's tests; then the client: the live map, the saver's key and body, the canvas's
    patterns, the board menu, snap and its key.
+
+## 19. Feedback round 2 — the board's colour and pictures in either light
+
+The owner asked where the board's colour is changed (finding F11), and then for a study of one
+board that people see in light and in dark (F12). On 2026-12-14 the owner chose the study's first
+option "as proposed": D-62 to D-82 in [`decisions.md`](./decisions.md), with the orchestrator's
+reading that the colour is part of it, which the owner may overrule. The build-ready text is
+`specification.md` §14 (the server's part of the colour) and `specification-client.md` §18; the
+packages are A (the plate) and B (the colour) in `build-plan.md`, "Feedback round 2". Every
+statement below about today was checked in the code at `84fa0e14f` (premises FP-1 to FP-20 in
+`build-plan.md`).
+
+### 19.1 What was there before the round
+
+The state read at `84fa0e14f`, before the round is built.
+
+* **Colours on the board are names.** Ink stores no colour and is drawn in each person's
+  `text.primary`; pens, notes, shapes, connectors and frames store one of ten label names, drawn in
+  the light or dark value of each person's appearance. The importer maps every colour to a name or
+  to ink (`infrastructure/boardfile/Colour.go`). Nobody's appearance is stored.
+* **Pictures keep their own pixels.** A PNG, GIF, WebP or SVG with see-through areas is drawn as
+  it is, with nothing behind it (`render/Picture.svelte`). Dark line art on the dark board measures
+  1.18 : 1, light line art on the light board 1.08 : 1. An imported board brings its pictures as
+  pictures.
+* **The canvas** is `bg.canvas` in both themes (`BoardCanvas.svelte`, `.stage`). Three things on
+  the board are painted in it too: a frame's field, a connector's label pill and the veil round a
+  presented frame. The pattern is chosen in the board menu's group *Background* with three radio
+  rows (D-55); there is no colour (D-53).
+* **Exports** draw on `bg.surface` of the light or dark values, or on nothing (*None*); pictures
+  as they are; never the pattern.
+
+### 19.2 The model
+
+* **Colours stay names** that each person sees in their own light or dark tone (D-75). The
+  appearance stays the device's: System, Light or Dark (D-79).
+* **The plate** is drawn, for one person, behind a picture with see-through areas whose drawn
+  pixels average under 3:1 against the board that person sees: a rectangle of the picture's box
+  in the other light, the token `board.picture-plate` (D-76). It is decided per picture and per
+  person, from the picture's pixels read once on the device, and stored nowhere. An export draws it
+  by the same rule against its own background (D-77); a transparent export draws none (D-81).
+* **The board's colour** is a member of the board beside its background: `background_color`,
+  `DEFAULT` (the default), `AMBER`, `BLUE`, `GREEN` or `VIOLET` (D-62, D-66, D-67). It is the same
+  for everyone; each person sees its light or dark tone (D-63, D-64). Whoever may write the board
+  changes it; it travels live and offline in the live document's map `board` and is stored with
+  the board (§19.6).
+
+### 19.3 What a person sees
+
+* **The plate.** On the dark board, dark line art stands on a light plate of its own box; on the
+  light board, light line art stands on a dark one. Each person sees the plate only where they
+  would otherwise lose the picture: the same picture has no plate for a person in the other light.
+  A photo, an opaque picture and a picture that stands out stay as placed. A picture that has not
+  loaded, or whose pixels cannot be read, has no plate and looks as it does today.
+* **The board's colour.** The board menu holds one row, *Background …*, for whoever may write the
+  board, with the board's colour and pattern as its value (*Amber, lines*). It opens a panel at the
+  menu's button — on a phone a sheet — with *Colour* (five swatches, each named) and *Pattern*
+  (*Dots*, *Lines*, *None*). A choice shows at once for everyone who has the board open. A reader
+  sees the colour and has no row. In the dark theme each colour is a dark tone of its hue.
+  Presenting keeps the colour; an embedded board draws it; thumbnails, the minimap and the frames
+  pane do not. Under forced colours the board takes the system's colours. An export on *Light* or
+  *Dark* is drawn on the colour's tone of that light.
+
+The scenes are `colour` and `plate` (§16).
+
+### 19.4 Use cases
+
+The owner's choice of 2026-12-14 decides the new and changed checks; the pull request names each
+`decision #<issue>`, the issue opened at the release.
+
+| Use case | Change | Mark |
+|---|---|---|
+| UC-CNV-08 | New check 9: a see-through picture that would vanish for a person stands on a plate for that person; a photo stays as placed; no picture's colours change | decision |
+| UC-CNV-01 | New check 35: what one person draws, writes or colours is visible to everyone in either appearance | decision |
+| UC-CNV-01 | New check 36: the board's colour, set by whoever may write it under *Background …*, seen by everyone in their own tone | decision |
+| UC-CNV-03 | Check 14 changed: no picture draws the pattern; one on *Light* or *Dark* is drawn on the board's colour in that tone | decision |
+| UC-CNV-03 | New check 15: an export on *Light* or *Dark* draws each picture on the plate the board draws in that light | decision |
+
+Both drafts named their check of UC-CNV-01 "35"; the plate's study is built first, so its check is
+35 and the colour's 36 (a correction of a number, choice FC-1). UC-CNV-01 check 32 keeps its words:
+*Background …* is in the board menu.
+
+### 19.5 Where it ends
+
+* No free colour, no white or black board, no brand colour (D-62); no colour per person or device
+  (D-51, D-66).
+* No personal light or dark per board (D-79) and no appearance chosen per board.
+* No plate choice per picture (D-82); no picture's pixels changed, inverted or dimmed.
+* The colour is not drawn on thumbnails, the minimap or the frames pane (D-72), and not carried by
+  a template, a version or the native file (D-74).
+* No outline round a note of the board's colour (D-65).
+* No floor that re-maps colours at run time (D-80); an export on *None* stays as it is (D-81).
+
+### 19.6 Design brief — the board's colour
+
+Structural: a migration on an existing table (`whiteboard`) and a contract change to an existing
+operation (`updateWhiteboard`, and the board's read). The plate is not structural: no migration,
+no contract, no port; its brief is not needed.
+
+1. **What changes for a person.** UC-CNV-01 check 36 becomes true; UC-CNV-03 check 14 changes:
+   an export on *Light* or *Dark* is drawn on the colour's tone of that light.
+2. **The impact map** (`engineering-guidelines.md` §2).
+   1. touched: the whiteboard context, the aggregate `Board`.
+   2. touched: UC-CNV-01 check 36, UC-CNV-03 check 14.
+   3. touched: `Whiteboard` gains `background_color` (answered always), `WhiteboardChange` gains an
+      optional `background_color`; the enumeration `DEFAULT`, `AMBER`, `BLUE`, `GREEN`, `VIOLET`;
+      the refusal `whiteboards.background_color_invalid`. Additive; no ADR.
+   4. touched: the change log's `whiteboard` upsert carries the member; no new event.
+   5. not touched: a change is a write of the board, `WRITE_ITEMS` at the hub, as the background.
+   6. touched: one message code, in both locales.
+   7. not touched: a column on a table already under row-level security.
+   8. not touched: no automation reads or sets the colour.
+   9. touched: `0475_whiteboard_background_color.sql`, a column with a constant default and no
+      check, expand only (rule 12); the domain's `ParseBackgroundColor` holds the five values.
+   10. touched: the tests of `specification.md` §14.7 and `specification-client.md` §18.5.
+   11. not touched: five known values; no new input reaches SQL text.
+   12. not touched: no new dependency; a refused save leaves the board as it was.
+   13. not touched: a board setting is no personal data.
+   14. not touched: the board's update is audited as today.
+   15. touched: the live document's map `board` gains the key `background_color`; of two changes
+       made at once one wins, the same on every device (`offline-sync.md` §13). The existing saver
+       saves it with the objects and the background.
+   16. touched: the web app; the API gets the field through the contract, `hubctl` from the
+       contract, the MCP door through the use case's descriptor, whose `Input` gains
+       `background_color`.
+   17. not touched.
+3. **The precedent.** The background of feedback round 1: `whiteboard.background`, migration
+   0474, `ParseBackground` and `Change.Background` (`core/domain/model/whiteboard/Board.go:121-175`),
+   the descriptor's input (`core/application/service/whiteboard/Boards.go:483-513`), the map `board`
+   (`packages/whiteboard/src/background.ts`), the saver's key and body
+   (`apps/webapp/src/lib/data/whiteboards.ts:23`).
+4. **The alternative not taken.** New values of `background` that carry the colour (D-66): fifteen
+   values, and an older client meets values its enumeration does not hold. Not taken either: the
+   column added to migration 0474 (D-68), which a database that ran 0474 never gets.
+5. **What is unknown, and what is accepted.** As for the background (§18.6 item 5): during a
+   rolling update an older server instance refuses a save that names `background_color`
+   (`usecase.field_unknown`), and the next save comes with the next change; a colour set through the
+   API or the MCP door holds only on a board whose live document never had one chosen in the app.
+   Whether anything inside the stage other than the frame's field, the label pill and the veil
+   reads `--bg-canvas` was checked: the frames pane's pictures and the import preview read it, and
+   neither may take the colour, so the colour is set on the board's SVG and the stage's own
+   background, not on the stage's whole subtree (`specification-client.md` §18.2).
+6. **The order of the build.** Tokens; contract and migration with `make generate`; the domain
+   member and its parse; the queries and the repository; the use case's change, its descriptor and
+   the copy; the server's tests; then the client: the live map's key, the saver's key and body, the
+   stage, the panel, the embed and the exports.
