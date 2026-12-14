@@ -902,7 +902,7 @@ The state read at `84fa0e14f`, before the round is built.
   A photo, an opaque picture and a picture that stands out stay as placed. A picture that has not
   loaded, or whose pixels cannot be read, has no plate and looks as it does today.
 * **The board's colour.** The board menu holds one row, *Background …*, for whoever may write the
-  board, with the board's colour and pattern as its value (*Amber, lines*). It opens a panel at the
+  board, with the board's colour and pattern as its value (*Amber · Lines*). It opens a panel at the
   menu's button — on a phone a sheet — with *Colour* (five swatches, each named) and *Pattern*
   (*Dots*, *Lines*, *None*). A choice shows at once for everyone who has the board open. A reader
   sees the colour and has no row. In the dark theme each colour is a dark tone of its hue.
