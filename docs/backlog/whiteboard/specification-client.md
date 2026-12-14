@@ -3016,7 +3016,7 @@ and says so in its title.
 ## 18. Feedback round 2: pictures in either light, the board's colour
 
 The client's part of feedback round 2 (`README.md` §19, D-62 to D-82). Read at `84fa0e14f`; `WB`,
-`PKG`, `CANVAS` and `DS` as in §17. The premises are FP-1 to FP-20 and the choices FC-1 to FC-24
+`PKG`, `CANVAS` and `DS` as in §17. The premises are FP-1 to FP-22 and the choices FC-1 to FC-24
 in `build-plan.md`, "Feedback round 2". The scenes are `colour` and `plate`. No new third-party
 dependency; every colour, radius and width is a token (rule 15). Package A (§18.1) is built
 before package B (§18.2); §18.1 names where B changes what A built.

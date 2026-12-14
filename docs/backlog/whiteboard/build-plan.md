@@ -451,6 +451,229 @@ finding is fixed, by the commit named, or answered.
 * No other item of `AGENTS.md`, "What you do not decide yourself": no new dependency (`minimize-2`
   comes from `lucide-static`, already read), no field renamed or removed, no deletion of data.
 
+## Feedback round 2 — the board's colour and pictures in either light, released 2026-12-14
+
+The owner's findings on the concept round's demo. F11 (2026-12-10): "Where can I change the
+background colour?" and, told that the released round has no paper colour (D-53), "The background
+is needed, work it out." F12 (2026-12-10), on the proposal for F11: several people use one board;
+dark lines drawn in light must not vanish for someone in dark, and someone who starts a white
+board meets someone who does not want a white board; a study of that case, with the best solution
+and a well-decided trade-off. Two later study rounds (F13, F14) were deleted by the owner's choice.
+
+On 2026-12-14 the owner answered: "Option 1 as proposed. Option 2 and Option 3 can be deleted."
+Its choices are D-62 to D-82 (`decisions.md`), N-19 to N-31 of the colour's proposal and N-32 to
+N-39 of the study; the orchestrator's reading that the colour is part of option 1 is recorded
+there and may be overruled, in which case package B is not built and package A stands alone. The
+concept's part is `README.md` §19 with the colour's design brief in §19.6; the build-ready text is
+`specification.md` §14 and `specification-client.md` §18; the scenes are `colour` and `plate`
+([`mockups/index.html`](./mockups/index.html), chapter *Round 2*). The use cases carry the new and
+changed checks: UC-CNV-01 checks 35 and 36, UC-CNV-03 checks 14 (changed) and 15, UC-CNV-08 check
+9; the three use cases are `partial` until their steps are done.
+
+Notes for the release:
+
+- The pull request's description names `UC-CNV-01 — decision #<issue>` for checks 35 and 36,
+  `UC-CNV-03 — decision #<issue>` for check 14 (changed) and check 15, and
+  `UC-CNV-08 — decision #<issue>` for check 9 (the owner's choice of 2026-12-14; the issue is opened
+  at the release), and copies the colour's brief (`README.md` §19.6) into its design brief.
+- The test of the pattern's walk that pressed the menu's radio rows changes on purpose (B5) and is
+  named in the description with its reason, D-69.
+
+### The cut
+
+Two packages, built one after the other by one worker at a time: **A, the plate, first; then B,
+the colour.** A has no migration, no contract change and no port; B is the structural part. A goes
+first because it is smaller, holds without B if the owner overrules D-78, and gives B the one place
+B feeds: the bases the plate is measured against (`plateBases`, step A3).
+
+Every step ends with `make check` green on its own line, its tests and walks, an independent
+review by a fresh agent (`review-change`), and a comparison of the screen with its scene at 1440,
+820 and 390, light and dark. A walk runs as `apps/webapp/e2e/AGENTS.md`, "How to run a walk", says
+(`make e2e SUITES="…"`, with `RECORD=1` before the step closes, then `make gate-walks`). Anything in
+`apps/` or `packages/` also runs `.tools/pnpm -r build`, `lint`, `typecheck` and `test`, each on its
+own line.
+
+**What A does not touch of B:** no migration, no `api/openapi.yaml`, nothing of
+`PKG/background.ts`, the saver, the board menu or the stage's colour. **What B does not touch of
+A:** not the rule (`plate.ts`), the reading (`plates.svelte.ts`, `pixelsOf`) or the plate's drawing;
+B only answers other bases from `plateBases`.
+
+**Package A — the plate** (D-75 to D-77, D-80 to D-82).
+
+1. **A1 The token and the contrast guard.** Files: `packages/design-system/tokens/tokens.json`
+   (`board.picture-plate`, light `neutral.875`, dark `neutral.100`);
+   `packages/design-system/test/contrast.test.js` (the role `picture-plate`, 3 : 1 on `bg.canvas`;
+   `text.primary` and the ten `label.*.fg` at 4.5 : 1 on `bg.canvas`, both modes);
+   `docs/design/design-system.md` (the board's tokens, beside the paragraph on the board's
+   see-throughs). Run `make tokens`; `LabelTokens.go` shows no diff. Tests: `contrast.test.js`
+   (D-80). Gates: `make check`; the design system's `test`.
+2. **A2 The rule and the reading.** Files: `apps/webapp/src/lib/workspace/branding.ts`
+   (`paintedLuminance` taken out of `contrastOf`, `HARD_BELOW` exported);
+   `apps/webapp/src/lib/workspace/pixels.ts` (the image element's path for bytes
+   `createImageBitmap` refuses); `apps/webapp/src/lib/whiteboards/media/plate.ts` and
+   `plate.test.ts` (new); `apps/webapp/src/lib/whiteboards/media/plates.svelte.ts` (new);
+   `apps/webapp/src/lib/whiteboards/export/pictures.ts` (`AT_ONCE` exported). Tests: `plate.test.ts`
+   proves the rule of UC-CNV-08 check 9, seen red before `plate.ts` exists; `branding.test.ts`
+   stays green unchanged. Gates: `make check`; the web app's `build`, `lint`, `typecheck`, `test`.
+3. **A3 Drawing it, on the board and in exports.** Files: `WB/stage/render/context.ts` (`plate`),
+   `WB/stage/render/Picture.svelte` (the rect, its CSS by the root's theme, `forced-color-adjust`),
+   `WB/media/plate.ts` (`plateBases(place)` answering the light and dark base of the stage, the
+   embed, the import preview and an export), `WB/stage/Stage.svelte`, `WB/BoardView.svelte`,
+   `WB/chrome/ImportPreview.svelte` (each gives `plate`), `WB/export/exports.ts` (`media(id).plate`),
+   `packages/whiteboard/src/svg.ts` (the rect before the `<image>`),
+   `packages/whiteboard/test/svg-plate.test.ts` (new). Tests: `svg-plate.test.ts` proves the
+   export's half of UC-CNV-03 check 15. Gates: `make check`; `pnpm -r` as above.
+4. **A4 Walks, and the use cases' states.** Files: `apps/webapp/e2e/whiteboardplate.test.mjs`
+   (new: two contexts, light and dark; the two line-art PNGs and the photo drawn in the walk's page
+   on a canvas and answered at their download addresses by `page.route`; forced colours emulated);
+   `apps/webapp/e2e/whiteboardexport.test.mjs` (the plate on *Dark*, *Light* and *None*);
+   `apps/webapp/e2e/pagewhiteboard.test.mjs` (the embed's plate in dark). Then
+   `docs/usecases/whiteboard/UC-CNV-08-…md` (check 9's *Today* line goes, `checked_by` gains
+   `plate.test.ts` and `whiteboardplate.test.mjs`, the state goes back to `built`), UC-CNV-01
+   (check 35's line goes, `checked_by` gains the walk; `partial` stays for check 36), UC-CNV-03
+   (check 15's line goes; `partial` stays for check 14). Tests: `whiteboardplate` proves UC-CNV-08
+   check 9 and UC-CNV-01 check 35; `whiteboardexport` UC-CNV-03 check 15. Gates: `make check`,
+   `make gate-docs`, the walks with `RECORD=1`, `make gate-walks`. Scene: `plate`.
+
+**Package B — the board's colour** (D-62 to D-74, D-78). A structural package: its brief is
+`README.md` §19.6, copied into the pull request's description.
+
+1. **B1 Tokens and the swatch group.** Files: `tokens.json` (`amber.1000`, `sky.1000`, `mint.1000`,
+   `violet.1000`; `board.paper.amber|blue|green|violet` in light and dark);
+   `contrast.test.js` (each paper the role `surface`; the pairs of D-80 and the plate's floor on
+   each); `packages/design-system/src/SwatchGroup.svelte` (`look: 'board'`, the swatch colour
+   `canvas`, a column gap under `board` so the words do not touch, as scene `colour` draws it), its
+   story and `packages/design-system/test/swatchgroup.test.js`; `design-system.md` (the look). Run
+   `make tokens`. Tests: `contrast.test.js` (D-80 on each colour), `swatchgroup.test.js`. Gates:
+   `make check`; the design system's `build`, `lint`, `test`.
+2. **B2 The contract and the server.** In this order: `api/openapi.yaml` (`Whiteboard` and
+   `WhiteboardChange` gain `background_color`; `updateWhiteboard` names the refusal), `make
+   generate`, `make api-client`; `db/migrations/0475_whiteboard_background_color.sql` and
+   `db/schema.sql`; `db/queries/Whiteboard.sql`, `Sync.sql` (`SnapshotWhiteboards`),
+   `BackupImport.sql` (`ImportWhiteboard`), `make generate` again; `core/domain/model/whiteboard/Board.go`
+   (`BackgroundColor`, `ParseBackgroundColor`, `Change`, `Changed`, `NewBoard`);
+   `core/application/service/whiteboard/Boards.go` (the version's reason, the descriptor's input
+   and handler), `Studio.go` (`BoardOutput`), `Copy.go`; `locales/en.json` and `locales/de.json`
+   (`whiteboards.background_color_invalid`); `docs/architecture/domain-model.md` §3.9. Tests: those
+   of `specification.md` §14.7, the cross-tenant negative test among them; each test file beside
+   its code in the same commit. Gates, each on its own line: `make generate` leaves no diff, `make
+   check`, `make gate-architecture`, `make gate-security`, `make gate-docs`, the Go unit tests of
+   `./core/... ./presentation/...`, the integration tests matching `Whiteboard`, `make gate-upgrade`
+   (the migration and the contract change). Commits by concern: the contract with the migration and
+   the queries; the domain; the use case and its doors.
+3. **B3 The live document and the saver.** Files: `packages/whiteboard/src/background.ts` and
+   `packages/whiteboard/test/background.test.ts`; `WB/scene.ts` (`saveKey`) and `scene.test.ts`;
+   `apps/webapp/src/lib/data/whiteboards.ts` (`sceneChange`) and `whiteboards.test.ts`;
+   `WB/store/BoardStore.svelte.ts` (`backgroundColor`, `chooseBackgroundColor`);
+   `docs/architecture/offline-sync.md` §13 (the map's key). Tests: `background.test.ts`,
+   `scene.test.ts`, `whiteboards.test.ts` (UC-CNV-01 check 36's half on the device). Gates: `make
+   check`; `pnpm -r` as above.
+4. **B4 The web app.** Files: `CANVAS` (`.stage`'s attribute and rules), `WB/stage/Stage.svelte`
+   (the SVG's attribute and `--bg-canvas`), `WB/BoardView.svelte` (the embed),
+   `WB/media/plate.ts` (`plateBases` answers the colour's tones), `WB/chrome/TitleIsland.svelte`
+   (the row), `WB/chrome/BackgroundOptions.svelte` (new), `apps/webapp/src/lib/data/whiteboards.ts`
+   (`pictureColours(theme, colour)`), `WB/export/exports.ts`, the locale keys of
+   `specification-client.md` §18.3, and `background_color: 'DEFAULT'` in every walk's answer for a
+   board (the suites that answer `background` and `kompassstub.mjs`). Tests:
+   `whiteboards.test.ts` (`pictureColours`, UC-CNV-03 check 14's colours). Gates: `make check`;
+   `pnpm -r` as above; `make locales`.
+5. **B5 Walks, and the use cases' states.** Files: `apps/webapp/e2e/whiteboardcolour.test.mjs`
+   (new), `whiteboardbackground.test.mjs` (the pattern chosen in the panel, changed on purpose),
+   `whiteboardexport.test.mjs` (the colour on *Light*, *Dark* and *None*), `pagewhiteboard.test.mjs`
+   (the embed's colour). Then UC-CNV-01 (check 36's line goes, `checked_by` gains the walks and the
+   server tests, the state goes back to `built`) and UC-CNV-03 (check 14's line goes, `built`).
+   Tests: `whiteboardcolour` proves UC-CNV-01 check 36 with the server tests of §14.7;
+   `whiteboardexport` UC-CNV-03 check 14. Gates: `make check`, `make gate-docs`, the walks with
+   `RECORD=1`, `make gate-walks`, `make gate-upgrade` at the checkpoint. Scene: `colour`.
+
+### The cut checklist
+
+| # | Item | State |
+|---|---|---|
+| 1 | What it delivers | UC-CNV-01 checks 35 and 36, UC-CNV-03 checks 14 (changed) and 15, UC-CNV-08 check 9, in `docs/usecases/` with *Today* lines naming these steps |
+| 2 | Principles | P-05: a reader is not offered *Background …*, and the server refuses a reader's change. P-08: the colour is a field of the contract, so the API, `hubctl` and the MCP door set it. UX-16: the panel on every device, a sheet on a phone |
+| 3 | The matrix | No new door and no new role; a reader and a writer are the roles the checks name |
+| 4 | The premise | FP-1 to FP-22 below; the false ones are corrected in the specification |
+| 5 | Decisions | D-62 to D-82 are the owner's; FC-1 to FC-24 below are decided here |
+| 6 | The rules | `design-system.md` (the board's tokens, `SwatchGroup`'s `look: 'board'`), `offline-sync.md` §13 (the map's key), `domain-model.md` §3.9 (the board's member) change in the steps that build them |
+| 7 | Findings | none taken in |
+| 9 | The standing rules | Rule 11: the contract first in B2. Rule 12: 0475 is expand only. Rule 15: every colour and radius is a token. Rule 8: the refusal is a code. Rule 2: the write gate stays in `UpdateWhiteboard` |
+| 10 | A look before the build | the two scenes of chapter *Round 2*, rendered at 1440 and 390 in light and dark |
+
+### Premises checked
+
+Read at `84fa0e14f`. *Holds* or **false**, and what the specification does with it.
+
+| # | The sources say | Verdict and what is true | Where it lands |
+|---|---|---|---|
+| FP-1 | The device can read a picture's pixels "as the export already fetches them" (study, Not checked) | holds for the export's way: the stage draws `<image href>` from the signed download address (`render/Picture.svelte:22-25`, `data/media.svelte.ts:197-209`), which may be on the storage's origin (`presentation/webui/Handler.go:67-76`), and such an element's pixels cannot be read back; the export reads every picture's bytes through `engine.receive` (`export/pictures.ts:57-90`) wherever the storage lets the page read (§10.2) | `specification-client.md` §18.1, FC-2 |
+| FP-2 | A pixel-contrast reader exists in workspace branding | holds: `pixelsOf` draws a picture into at most 64 px (`workspace/pixels.ts`); `contrastOf` weighs each pixel's luminance by its opacity and calls under 3 : 1 hard (`workspace/branding.ts:170-214`) | reused, §18.1 |
+| FP-3 | (not said) `pixelsOf` reads every picture a board holds | **false**: `createImageBitmap` refuses an SVG's bytes in Chromium 159 ("The source image could not be decoded", measured); an image element loaded from the same bytes draws and reads back untainted (measured). Workspace pictures are never SVG (`branding.ts:18`); board pictures may be (`media/place.ts:12`) | the image element's path, FC-6 |
+| FP-4 | (not said) a second read of a picture costs nothing | **false**: the content door answers `Cache-Control: private, no-store` (`presentation/rest/MediaController.go:172`), so a read is a download, counted against the workspace's download budget (D-01). The headers an object store answers were not read | the cost named in §18.1 |
+| FP-5 | (not said) a picture's bytes stay the same | holds: only office files are edited in place (`core/application/service/media/Wopi.go:109,154,189`) | one read per upload and page, §18.1 |
+| FP-6 | (not said) the picture knows the viewer's theme | **false as a way**: a component never reads the theme (`apps/webapp/AGENTS.md`); `theme.ts` always sets `data-theme` to light or dark (`lib/theme.ts:36-38`), and `WorkspaceMark.svelte:102-103` follows it in CSS | both answers computed, CSS shows one, FC-9 |
+| FP-7 | The study's recommendation puts every picture on a plate in the dark tone (study §4) | **false against its own choice**: N-33, which the owner released, decides per picture and per light; §4's sentence is the alternative N-33 rejects | D-76 as N-33 |
+| FP-8 | Exports draw Light and Dark on `bg.surface`, None on nothing | holds (`data/whiteboards.ts:58`, `export/exports.ts:162-166`, `PKG/svg.ts:499`); besides, a PDF lays the light paper under every page, *None* included (`exports.ts:224-243, 322`) | §18.1, exports |
+| FP-9 | Pictures in exports are drawn as they are | holds: the `IMAGE` case draws an `<image>` alone (`PKG/svg.ts:422-430`) | the rect before it, A3 |
+| FP-10 | The stage sets `--bg-canvas` to the colour "inside the board" (colour proposal, cost 5) | **false in part**: `.stage` holds the islands, panes and dialogs (`BoardCanvas.svelte:337-410`); the frames pane's pictures (`FramesPane.svelte:187`) and the import preview (`ImportPreview.svelte:92`) read `--bg-canvas` and must not take the colour | the stage's background and the SVG's `--bg-canvas` only, FC-18 |
+| FP-11 | (not said) where pictures are drawn | the stage, the embed (`BoardView.svelte:172`) and the import preview (`ImportPreview.svelte:67`) draw them through `Picture.svelte`; the embed stands on `bg.surface-sunken` (`BoardView.svelte:258`) | three bases, FC-12 |
+| FP-12 | Thumbnails stay as they are | holds, and they draw no pictures (`BoardThumb.svelte` draws no `IMAGE`), so no plate either | §18.1 |
+| FP-13 | A new migration, not a change of 0474 | holds: 0474 is the branch's last and `main` ends at 0467; the record shows unmerged migrations renumbered (`beb9ad3a6`) and 0474's comment changed (`bd817ef17`), never a schema a database had already run | 0475, D-68 |
+| FP-14 | The background is settable through the MCP door | holds: the descriptor's `Input` names it without an enumeration (`Boards.go:483-513`) | the colour likewise, §14.5 |
+| FP-15 | A copy and the archive carry the background; a version, a template and the native file do not | holds (`Copy.go:108`; `Version.go`, `Template.go` and the native file's writer `packages/whiteboard/src/boardfile.ts` name none; `BackupImport.sql:2709-2729`) | §14.6 |
+| FP-16 | (not said) the archive's import takes a new column by itself | **false**: `ImportWhiteboard` names its columns and `db/schema.sql` must carry it for the coverage test (K2's review, item 10) | both in B2 |
+| FP-17 | (not said) the walks' answers stay within the contract | **false** once `background_color` is required: the suites answering `background: 'DOTS'` and `kompassstub.mjs` lack it (KP-43) | B4 |
+| FP-18 | Four dark steps and the semantic `board-paper.*` and `board.picture-plate` are new; the light steps exist | holds: `amber.100`, `sky.100`, `mint.100`, `violet.100`, `neutral.875`, `neutral.100` exist; those four families end at 950; no semantic group `board` exists; `make tokens` writes `dist/tokens.css` and `dist/tokens.ts` (not committed) and `LabelTokens.go` (label tokens only) | one group `board`, FC-15 |
+| FP-19 | The measured ratios | holds, recomputed from `tokens.json`: ink 15.20 or more, pens 6.52 or more in light and 12.19 or more in dark, the plate 11.90 or more on every base; line art 1.18 → 13.95 and 1.08 → 12.93 | D-63, D-76, D-80 |
+| FP-20 | Both drafts add UC-CNV-01 check 35 | **false as numbers**: they cannot both be 35 | 35 and 36, FC-1 |
+| FP-21 | `SwatchGroup` can show the board's colours | **false**: its looks are `fill`, `line` and `marker`, its colours the labels, `paper`, `ink` and `none` (`DS/SwatchGroup.svelte:7,35`) | `look: 'board'` and `canvas`, FC-17 |
+| FP-22 | (not said) the five swatches read apart in dark | **false by sight**: in dark the four colours and *Default* are near-black discs (scene `colour`, panel 1 in dark); each is named by its word under it, and the chosen one is ringed and ticked | kept (D-64, D-70); For the owner |
+
+### Choices made here
+
+Each is the option that changes no rule, gate or use case beyond what the release decides.
+
+| # | Choice | Why, and the option not taken |
+|---|---|---|
+| FC-1 | The plate's check of UC-CNV-01 is 35, the colour's 36 | A is built first; a correction of a number (FP-20) |
+| FC-2 | The device reads a picture's pixels through the engine, once per upload and page, after the picture drew | the export's proven way, no contract; not taken: a tone stored on the element by the placing client, or on the media record by the server — each a contract addition, neither covering pictures already on boards, and the server cannot draw an SVG |
+| FC-3 | Only PNG, GIF, WebP and SVG are read; a JPEG never | a JPEG has no see-through area, so no plate and no download |
+| FC-4 | A picture is see-through where any sampled pixel's opacity is under 255; its luminance is weighed by opacity | the simplest reading of "transparent areas"; the weighing is `contrastOf`'s, reused; a fraction threshold would defend a case nobody has shown |
+| FC-5 | The 3 : 1 floor is `branding.ts`'s `HARD_BELOW`, exported | one floor for a graphic in the app |
+| FC-6 | Bytes `createImageBitmap` refuses are drawn through an image element | FP-3, measured; the export draws its own SVG so already |
+| FC-7 | An animated picture is judged by its first frame | what the canvas is given; no case shows another frame matters |
+| FC-8 | A failed read leaves no plate, says nothing and is not tried again on that page | the picture is shown as today; asking again would answer the same (as `mayAskAgain` holds for workspace pictures) |
+| FC-9 | Both lights' answers are computed, and CSS on the root's theme shows one | FP-6; a change of appearance needs no new reading |
+| FC-10 | The plate is the element's box, inside the picture's turned group, corners `r.sm` | the study's "the picture's own box"; a picture is placed in its proportions (UC-CNV-08 check 6) |
+| FC-11 | Under forced colours the plate keeps its token colour | N-30's line in the study: pictures are not forced, so their plate must not be |
+| FC-12 | The bases: the stage `bg.canvas`, the embed `bg.surface-sunken`, the import preview `bg.canvas`, an export its paper; B replaces the stage's and the embed's by the colour's tone | the plate measures against what the picture stands on |
+| FC-13 | An export takes the page's sample, else reads it from the bytes it holds | no byte read twice for an export |
+| FC-14 | `PKG/svg.ts` takes the plate's fill and radius in the media answer | `PKG` imports nothing of the design system (KC-37) |
+| FC-15 | One semantic group `board` holds `paper.*` and `picture-plate` | the sources named `board-paper.*` and `board.picture-plate`; one group gives the same CSS names, `--board-paper-*` and `--board-picture-plate` |
+| FC-16 | The contrast test gives the plate a role of its own, `picture-plate`, measured at 3 : 1 against the bases and carrying no text | as a `surface` it would be measured under every text, which never stands on it |
+| FC-17 | `SwatchGroup` gains `look: 'board'` and the colour `canvas`, not `paper` | D-67: "paper" already names a note's fill |
+| FC-18 | The colour is the stage's background and the SVG's `--bg-canvas`, not the stage's whole subtree | FP-10 |
+| FC-19 | The embed keeps `bg.surface-sunken` for *Default* | D-72 draws the colour where the pattern is drawn; *Default* changes nothing anywhere |
+| FC-20 | The menu row *Background …* carries the colour and pattern as its `description`; *Snap to the grid* stays after it | the row says what the board has before it is opened, as snap's row says its scope |
+| FC-21 | Opening the panel moves the focus to the first swatch; Esc returns it to ⋯ | the `Popover`'s own rule, as the pen's panel (KC-39) |
+| FC-22 | The live map's key is `background_color`; `observeBackground` keeps observing the whole map | one word in the API, the live document and the database (D-67) |
+| FC-23 | A choice in the panel applies at once, without a button | as the pattern's rows and the pen's options do |
+| FC-24 | The offline state is walked in `whiteboardcolour` | this round specifies the offline state of the panel; K2 left the pattern's offline case unwalked (KC-66) |
+
+### For the owner
+
+* The release is read as including the board's colour (D-78); overruling it drops package B and
+  restores D-53.
+* `SwatchGroup`'s `look: 'board'`, its colour `canvas` and the column gap under it are
+  design-system component changes (`packages/design-system/AGENTS.md`), named as D-10 names the
+  concept's others.
+* The plate costs one more download of each PNG, GIF, WebP and SVG picture a page draws, once per
+  page, counted against the workspace's download budget (FP-4, FC-2).
+* In dark the five swatches are near-black discs told apart by their words (FP-22); that is D-64's
+  dark tone, and the board itself shows the hue.
+* No other item of `AGENTS.md`, "What you do not decide yourself": no new dependency, no field
+  renamed or removed (the contract gains `background_color`), no deletion of data.
+
 ## 1. The cut checklist
 
 Items 1–7, 9 and 10 of `docs/backlog/README.md`, "Cutting a milestone".

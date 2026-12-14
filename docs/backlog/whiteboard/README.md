@@ -857,7 +857,7 @@ option "as proposed": D-62 to D-82 in [`decisions.md`](./decisions.md), with the
 reading that the colour is part of it, which the owner may overrule. The build-ready text is
 `specification.md` §14 (the server's part of the colour) and `specification-client.md` §18; the
 packages are A (the plate) and B (the colour) in `build-plan.md`, "Feedback round 2". Every
-statement below about today was checked in the code at `84fa0e14f` (premises FP-1 to FP-20 in
+statement below about today was checked in the code at `84fa0e14f` (premises FP-1 to FP-22 in
 `build-plan.md`).
 
 ### 19.1 What was there before the round
