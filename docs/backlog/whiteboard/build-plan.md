@@ -478,6 +478,12 @@ Notes for the release:
   at the release), and copies the colour's brief (`README.md` §19.6) into its design brief.
 - The test of the pattern's walk that pressed the menu's radio rows changes on purpose (B5) and is
   named in the description with its reason, D-69.
+- Three walks type their pictures as JPEGs (A4), because they count the downloads of a picture's
+  bytes and the board now reads a PNG once more for its plate (FP-4, FC-3): in `whiteboardexport`
+  "the pane keeps its choices … one export runs at a time", in `whiteboardmedia` "a board of many
+  pictures reads their addresses in one list …" and "pictures refused by the address's budget …".
+  What each asserts is unchanged; the description names them. That the plate's reads keep the four
+  at once is walked in `whiteboardplate` (FC-29).
 
 ### The cut
 
@@ -659,6 +665,11 @@ Each is the option that changes no rule, gate or use case beyond what the releas
 | FC-22 | The live map's key is `background_color`; `observeBackground` keeps observing the whole map | one word in the API, the live document and the database (D-67) |
 | FC-23 | A choice in the panel applies at once, without a button | as the pattern's rows and the pen's options do |
 | FC-24 | The offline state is walked in `whiteboardcolour` | this round specifies the offline state of the panel; K2 left the pattern's offline case unwalked (KC-66) |
+| FC-25 | A picture's reading starts when it first draws (`plates.drawn`, called from each drawing's `coverLoaded(id, 'loaded')`); `plates.sampleOf` only answers | every picture that draws is asked for its plate, so "the first ask after it drew" and "when it drew" start the same one read; a reading started by an answer would be a side effect inside a render |
+| FC-26 | `pictureBytes` takes `isSampled`, and an export passes the page's samples to it; `plates.svelte.ts` imports `AT_ONCE` from `export/pictures.ts` | the export reads no pixels the page read (FC-13) without `pictures.ts` importing the page's reading, which imports it back |
+| FC-27 | The walks' line art and photo are drawn by `plateArt` in `e2e/fixture.mjs` | three suites answer the same pictures (`apps/webapp/e2e/AGENTS.md`: no private copy of an answer several suites need) |
+| FC-28 | The embed measures every picture against `bg.surface-sunken`, one inside a frame too, which stands on the frame's `bg.canvas` | the two are one step apart in each light, and no picture has been shown whose verdict the step changes; measuring per frame would defend a case nobody has shown |
+| FC-29 | A plate's read waits until the board's pictures are quiet - none holding a place, no refusal holding them back (`media.whenPicturesIdle`, `PictureQueue.isQuiet`) - and then at most `AT_ONCE` run | as §18.1 was written, the plate's four reads ran beside the pictures' four: `whiteboardmedia` measured eight downloads at once and six under a spent budget, where the board's own rule is four (`LOADS_AT_ONCE`); waiting for quiet keeps that rule and the reads still never delay a picture |
 
 ### For the owner
 

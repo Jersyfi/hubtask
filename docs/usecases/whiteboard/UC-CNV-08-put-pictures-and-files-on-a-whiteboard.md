@@ -5,9 +5,9 @@ context: whiteboard
 actors: [PE-member]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-19]
-state: partial
+state: built
 tasks: []
-checked_by: [apps/webapp/e2e/fileviewer.test.mjs, apps/webapp/e2e/whiteboardmedia.test.mjs, apps/webapp/src/lib/whiteboards/media/place.test.ts, core/domain/model/whiteboard/Scene_test.go, core/application/service/whiteboard/Files_test.go, core/application/service/media/ReadMedia_test.go, test/integration/whiteboard_repository_test.go, packages/whiteboard/test/geometry.test.ts, packages/whiteboard/test/scene.test.ts, test/integration/whiteboard_save_files_test.go, test/integration/erasure_shown_pictures_test.go]
+checked_by: [apps/webapp/e2e/fileviewer.test.mjs, apps/webapp/e2e/whiteboardmedia.test.mjs, apps/webapp/src/lib/whiteboards/media/place.test.ts, core/domain/model/whiteboard/Scene_test.go, core/application/service/whiteboard/Files_test.go, core/application/service/media/ReadMedia_test.go, test/integration/whiteboard_repository_test.go, packages/whiteboard/test/geometry.test.ts, packages/whiteboard/test/scene.test.ts, test/integration/whiteboard_save_files_test.go, test/integration/erasure_shown_pictures_test.go, apps/webapp/src/lib/whiteboards/media/plate.test.ts, apps/webapp/e2e/whiteboardplate.test.mjs]
 ---
 
 # Put pictures and files on a whiteboard
@@ -43,7 +43,3 @@ Emil drops the photo of last week's whiteboard and the PDF of the brief onto the
 * A file stays with the board as long as the board exists, even after its object is taken off - a version brought back draws it again.
 * A picture whose bytes the page may not read back — a storage of another origin that does not
   allow it — is named in the export's message.
-
-## Today
-
-* Check 9: not met — a see-through picture is drawn with nothing behind it; tracked in `docs/backlog/whiteboard/build-plan.md`, steps A2 and A3.

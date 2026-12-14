@@ -3049,15 +3049,18 @@ declares the pairs of D-80: `text.primary` and each label colour's `fg` at 4.5 :
 
 **The reading** (`WB/media/plates.svelte.ts`, new, one instance for the page, as `media` is).
 
-* `plates.sampleOf(mediaId)` answers the sample, reactive, `undefined` until it is read. The first
-  ask starts a read; every later ask, on any board of the page, answers the same sample. An
+* `plates.sampleOf(mediaId)` answers the sample, reactive, `undefined` until it is read. The read
+  starts when the picture first draws (FC-25); every later ask, on any board of the page, answers
+  the same sample. An
   upload's bytes never change (only office files are edited, `core/application/service/media/Wopi.go`),
   so the sample stays for the page's life.
 * Only a picture whose upload is a PNG, a GIF, a WebP or an SVG is read (its record's
   `content_type`); a JPEG has no see-through area and is never read.
-* The read starts only after the picture has drawn on the stage (`coverLoaded(id, 'loaded')`), so
-  it never delays a picture, and at most `AT_ONCE` (4, exported from `WB/export/pictures.ts`) run at
-  once.
+* The read starts only after the picture has drawn (`coverLoaded(id, 'loaded')` calls
+  `plates.drawn(id)` on the stage, the embed and the import preview), and only while the board's
+  pictures are quiet - none holding a place to load, no refusal holding them back
+  (`media.whenPicturesIdle`, FC-29) - so it never delays a picture and the page keeps to its four
+  downloads at once; at most `AT_ONCE` (4, exported from `WB/export/pictures.ts`) run at once.
 * The bytes come as `export/pictures.ts` reads them: `media.downloadUrl(id, now)`, then
   `engine.receive({ url, timeoutMs: transferTimeoutFor(size) })`. The pixels come from
   `pixelsOf(blob)` (`apps/webapp/src/lib/workspace/pixels.ts`), which draws the bytes into a canvas
@@ -3118,9 +3121,9 @@ draw). Either would be a contract addition; neither is needed while the export's
   `pictureColours('dark').paper`, its fill `board.picture-plate` of that theme and its radius
   `tokenLength('--r-sm')`, as the tick's radius is read. On *None* (`isPaperless`) no picture gets a
   plate.
-* The sample is the page's (`plates.sampleOf`) where it was read; otherwise it is read from the
-  blob `pictureBytes` already holds (`sampleOf(await pixelsOf(blob))`), so an export reads no byte
-  twice.
+* The sample is the page's (`plates.sampleOf`) where it was read; otherwise `pictureBytes` reads
+  it from the blob it already holds (`sampleOf(await pixelsOf(blob))`, its option `isSampled`
+  naming the page's, FC-26), so an export reads no byte twice.
 * `PKG/svg.ts`'s `IMAGE` case draws `<rect x y width height rx fill>` before the `<image>` where
   `shown.plate` is given. `PKG` imports nothing of the design system: the colour and the radius
   come in, as the colours and the tick do (KC-37).
@@ -3270,7 +3273,7 @@ exist and are reused. The plate has no words. `make locales` holds the two files
 | `apps/webapp/src/lib/whiteboards/media/plate.test.ts` (new, A2) | unit, table | dark line art (#1F1F1F on transparency) needs a plate on the dark canvas and none on the light; light line art (#F5F5F5) the reverse; an opaque dark picture needs none on the dark canvas; a half see-through pixel makes a picture see-through; nothing painted answers no sample (UC-CNV-08 check 9) |
 | `apps/webapp/src/lib/workspace/branding.test.ts` (unchanged) | unit | `contrastOf` answers as before once `paintedLuminance` is taken out |
 | `packages/whiteboard/test/svg-plate.test.ts` (new, A3) | unit | `toSvg` draws a picture's plate as a rect of its box, its radius and fill, before its `<image>` and inside its turn; none without `plate` (UC-CNV-03 check 15) |
-| `apps/webapp/e2e/whiteboardplate.test.mjs` (new, A4) | walk, two contexts, light and dark, 1440 | a board with dark line art, light line art (PNG, see-through) and a photo, their bytes answered at the download address: in light only the light art stands on a plate, its fill the light plate value; in dark only the dark art, its fill the dark value; the photo on none in both; a picture whose bytes answer 404 to the read is drawn without a plate; under emulated forced colours the plate is drawn (UC-CNV-08 check 9). The same board's ink stroke, blue pen stroke and a note's words hold 4.5 : 1 or more against the computed canvas in each context (UC-CNV-01 check 35) |
+| `apps/webapp/e2e/whiteboardplate.test.mjs` (new, A4) | walk, two contexts, light and dark, 1440 | a board with dark line art, light line art (PNG, see-through) and a photo, their bytes answered at the download address: in light only the light art stands on a plate, its fill the light plate value; in dark only the dark art, its fill the dark value; the photo on none in both; a picture whose bytes answer 404 to the read is drawn without a plate; under emulated forced colours the plate is drawn; twelve see-through pictures are each read once more for their plates and never more than four downloads run at once (UC-CNV-08 check 9). The same board's ink stroke, blue pen stroke and a note's words hold 4.5 : 1 or more against the computed canvas in each context (UC-CNV-01 check 35) |
 | `apps/webapp/e2e/whiteboardexport.test.mjs` (extended, A4 and B5) | walk | the SVG on *Dark* draws a rect of the dark plate's fill before the dark art's `<image>` and none before the light art or the photo; on *Light* the reverse; on *None* none (UC-CNV-03 check 15). An *Amber* board's SVG on *Light* is filled `amber.100`'s value, on *Dark* `amber.1000`'s, on *None* not at all, and no export draws a pattern (UC-CNV-03 check 14) |
 | `apps/webapp/e2e/pagewhiteboard.test.mjs` (extended, A4 and B5) | walk | the embed in dark draws the dark art's plate (A); an *Amber* board's embed draws its colour (B) |
 | `packages/whiteboard/test/background.test.ts` (extended, B3) | unit | `setBackgroundColor` and `backgroundColorIn` round-trip through the map `board` and are no undo step; `drawnBackgroundColor` answers the map's, else the read's, else `DEFAULT` (UC-CNV-01 check 36) |
