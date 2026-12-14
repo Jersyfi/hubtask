@@ -215,3 +215,31 @@
 @media (forced-colors: active) { .cv, .cv.lines { background-image: none; } }
 .sh .lrow { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-050); }
 .sh .lrow > span:first-child, .sh .lab { font-size: var(--fs-075); color: var(--text-secondary); }
+
+/* ---------- feedback round 2: the board's colour and the picture plate (concept §19) ----------
+   The colours are the semantic tokens board.paper.* (step B1) and the plate board.picture-plate
+   (step A1). Until `make tokens` writes them, each scene falls back to a stand-in declared on the
+   element that carries the theme, so a panel drawn dark inside a light page takes the dark one: the
+   light colours are the existing 100 steps; the four dark steps D-63 adds are stood in for by the
+   950 step mixed into neutral.1000, near their values. */
+[data-theme="light"] { --mk-paper-amber: var(--amber-100); --mk-paper-blue: var(--sky-100); --mk-paper-green: var(--mint-100); --mk-paper-violet: var(--violet-100); --mk-plate: var(--n-875); }
+[data-theme="dark"] { --mk-paper-amber: color-mix(in srgb, var(--amber-950) 45%, var(--n-1000)); --mk-paper-blue: color-mix(in srgb, var(--sky-950) 45%, var(--n-1000));
+  --mk-paper-green: color-mix(in srgb, var(--mint-950) 45%, var(--n-1000)); --mk-paper-violet: color-mix(in srgb, var(--violet-950) 45%, var(--n-1000)); --mk-plate: var(--n-100); }
+.pp-amber { --pp: var(--board-paper-amber, var(--mk-paper-amber)); }
+.pp-blue { --pp: var(--board-paper-blue, var(--mk-paper-blue)); }
+.pp-green { --pp: var(--board-paper-green, var(--mk-paper-green)); }
+.pp-violet { --pp: var(--board-paper-violet, var(--mk-paper-violet)); }
+.pp-default { --pp: var(--bg-canvas); }
+.cv.pp-amber, .cv.pp-blue, .cv.pp-green, .cv.pp-violet { background-color: var(--pp); }
+.swg.board { column-gap: var(--sp-100); }
+.sw24 > span i.swp { background: var(--pp); color: var(--text-primary); }
+.plate { fill: var(--board-picture-plate, var(--mk-plate)); rx: var(--r-sm); }
+/* A picture's own pixels: fixed values that do not follow the theme, as a file's do not. */
+.art-dark { fill: none; stroke: var(--n-925); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.art-light { fill: none; stroke: var(--n-25); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.photo-sky { fill: var(--sky-600); } .photo-hill { fill: var(--mint-700); } .photo-sun { fill: var(--amber-300); }
+.cv.see-through { background-color: var(--n-0); background-image: repeating-conic-gradient(var(--n-150) 0 25%, var(--n-0) 0 50%); background-size: var(--sp-200) var(--sp-200); }
+.cv.exp-light { background-color: var(--n-0); background-image: none; }
+.cv[data-theme="dark"].exp-dark { background-color: var(--bg-surface); background-image: none; }
+.pv .bgrow { display: flex; flex-direction: column; gap: var(--sp-050); }
+@media (forced-colors: active) { .cv.pp-amber, .cv.pp-blue, .cv.pp-green, .cv.pp-violet { background-color: Canvas; } }

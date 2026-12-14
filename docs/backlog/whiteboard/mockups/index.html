@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!--
-  Mockups of docs/backlog/whiteboard/README.md: the 30 scenes of concept §16, drawn after the change,
+  Mockups of docs/backlog/whiteboard/README.md: the 32 scenes of concept §16, drawn after the change,
   at desktop 1440 and, where the arrangement changes, tablet 820 and phone 390. Draws the generated
   token sheet only (rule 15), so serve it from the checkout's root (python3 -m http.server) after
   `make tokens` and open /docs/backlog/whiteboard/mockups/ — or open the file directly. The labels inside
@@ -77,11 +77,11 @@
   <div class="eyebrow">Concept · draft shown to the owner on 2026-11-28 · drawn against main 4ef5b1b9a</div>
   <h1 class="title">The whiteboard, grown up</h1>
   <p class="lede">Every screen of the whiteboard concept, after the change: a board whose basics hold, whose objects say more, that takes boards in from files and other tools, runs sessions well, and looks and behaves like the rest of Hubtask.</p>
-  <div class="metaline"><span>30 scenes · after the change</span><span>Desktop 1440 · Tablet 820 · Phone 390</span><span>Drawn with the Hubtask tokens only</span><span>The concept: <a href="../README.md">README.md</a></span></div>
+  <div class="metaline"><span>32 scenes · after the change</span><span>Desktop 1440 · Tablet 820 · Phone 390</span><span>Drawn with the Hubtask tokens only</span><span>The concept: <a href="../README.md">README.md</a></span></div>
 </header>
 
 <div class="cx"><nav class="chapters" aria-label="Chapters">
-  <a href="#rules">Rules</a><a href="#surface">Surface</a><a href="#objects">Objects</a><a href="#inout">In and out</a><a href="#together">Together</a><a href="#manage">Make and manage</a><a href="#reach">States and reach</a><a href="#round1">Round 1</a>
+  <a href="#rules">Rules</a><a href="#surface">Surface</a><a href="#objects">Objects</a><a href="#inout">In and out</a><a href="#together">Together</a><a href="#manage">Make and manage</a><a href="#reach">States and reach</a><a href="#round1">Round 1</a><a href="#round2">Round 2</a>
   <label class="tog"><input type="checkbox" id="pins" checked> Numbers</label><label class="tog"><input type="checkbox" id="dark"> Dark</label>
 </nav></div>
 
@@ -97,6 +97,7 @@
 <section class="chap" id="manage"><div class="cx"><h2 class="ch"><small>Make and manage</small>One way to make a board, templates, administration</h2></div><div class="wide" id="sc-manage"></div></section>
 <section class="chap" id="reach"><div class="cx"><h2 class="ch"><small>States and reach</small>Read only, locked, offline, full, embedded, every key, dark</h2></div><div class="wide" id="sc-reach"></div></section>
 <section class="chap" id="round1"><div class="cx"><h2 class="ch"><small>Feedback round 1 · released 2026-12-09</small>Pen and marker, the background, Focus</h2><p>The concept round of findings F7 to F9 (concept §18, D-44 to D-61): options chosen before drawing, the line drawn as it is stored, the eraser's ring; a background for the board and snap for the person; Focus without the app around the board.</p></div><div class="wide" id="sc-round1"></div></section>
+<section class="chap" id="round2"><div class="cx"><h2 class="ch"><small>Feedback round 2 · released 2026-12-14</small>The board's colour, pictures in either light</h2><p>Findings F11 and F12 (concept §19, D-62 to D-82): colours stay names each person sees in their own light; a see-through picture that would vanish for a person stands on a plate for that person; the board has one colour for everyone, chosen with the pattern in one panel. The colours and the plate draw the tokens board.paper.* and board.picture-plate once <span class="code">make tokens</span> writes them, and a stand-in until then (board.css).</p></div><div class="wide" id="sc-round2"></div></section>
 <footer class="end cx">The whiteboard, grown up · the drawn screens use the demo workspace's hub "Produktentwicklung" and invented content.</footer>
 </div>
 <div id="solo"></div>
@@ -110,6 +111,7 @@
 <script src="scenes-manage.js"></script>
 <script src="scenes-reach.js"></script>
 <script src="scenes-round1.js"></script>
+<script src="scenes-round2.js"></script>
 <script src="index.js"></script>
 </body>
 </html>
