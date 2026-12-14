@@ -3058,9 +3058,12 @@ declares the pairs of D-80: `text.primary` and each label colour's `fg` at 4.5 :
   `content_type`); a JPEG has no see-through area and is never read.
 * The read starts only after the picture has drawn (`coverLoaded(id, 'loaded')` calls
   `plates.drawn(id)` on the stage, the embed and the import preview), and only while the board's
-  pictures are quiet - none holding a place to load, no refusal holding them back
+  pictures are quiet - none holding a place to load, no pause holding them back
   (`media.whenPicturesIdle`, FC-29) - so it never delays a picture and the page keeps to its four
   downloads at once; at most `AT_ONCE` (4, exported from `WB/export/pictures.ts`) run at once.
+  Since a refusal one runs at a time, and it takes the pause's turn as a picture drawn through the
+  read does (`PictureQueue.readsBeside`, `readBeside`). The board's last picture may have drawn
+  that way, and nothing else ends the care that began with the refusal.
 * The bytes come as `export/pictures.ts` reads them: `media.downloadUrl(id, now)`, then
   `engine.receive({ url, timeoutMs: transferTimeoutFor(size) })`. The pixels come from
   `pixelsOf(blob)` (`apps/webapp/src/lib/workspace/pixels.ts`), which draws the bytes into a canvas

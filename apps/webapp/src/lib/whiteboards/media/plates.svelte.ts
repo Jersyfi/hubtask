@@ -43,13 +43,13 @@ class PictureSamples {
     this.#next();
   }
 
-  /** Reads only while the board's pictures are quiet, so the page keeps to its few downloads at once (FC-29). */
+  /** Reads only while the board's pictures hold no place, as many as they leave room for. */
   #next(): void {
     if (this.#isAsking || this.#running >= AT_ONCE || this.#waiting.length === 0) return;
     this.#isAsking = true;
-    media.whenPicturesIdle(() => {
+    media.whenPicturesIdle((atOnce) => {
       this.#isAsking = false;
-      while (this.#running < AT_ONCE && this.#waiting.length > 0) {
+      while (this.#running < Math.min(AT_ONCE, atOnce) && this.#waiting.length > 0) {
         const id = this.#waiting.shift() as string;
         this.#running += 1;
         void this.#read(id).finally(() => {

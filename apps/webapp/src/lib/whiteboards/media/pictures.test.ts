@@ -49,19 +49,49 @@ test(`at most ${LOADS_AT_ONCE} load at once, and a loaded picture frees its plac
   assert.equal(queue.ask('a', url('a'), true), url('a'), 'a drawn picture is drawn again at once');
 });
 
-test('the queue is quiet only while nothing loads and no refusal holds the pictures back', async () => {
+test('reads beside the pictures go only while nothing loads and no pause runs; since a refusal one at a time', async () => {
   const { queue, advance, settle } = queueWith(() => ({ kind: 'refused', retryAfterMs: 2000 }));
-  assert.equal(queue.isQuiet, true, 'an empty queue');
+  assert.equal(queue.readsBeside, LOADS_AT_ONCE, 'an empty queue');
   fill(queue, ['a', 'b']);
-  assert.equal(queue.isQuiet, false, 'two pictures load');
+  assert.equal(queue.readsBeside, 0, 'two pictures load');
   queue.loaded('a');
-  assert.equal(queue.isQuiet, false, 'one still loads');
+  assert.equal(queue.readsBeside, 0, 'one still loads');
   queue.failed('b');
   await settle();
-  assert.equal(queue.isQuiet, false, 'a refusal holds the pictures back');
+  assert.equal(queue.readsBeside, 0, 'a refusal holds the pictures back');
   advance(LONGEST_REST_MS);
   queue.loaded('a');
-  assert.equal(queue.isQuiet, false, 'one at a time since the refusal');
+  assert.equal(queue.readsBeside, 1, 'one at a time since the refusal');
+});
+
+test('after a refusal, the last picture drawn through the read leaves room for one read beside the pictures a pace', async () => {
+  let refused = true;
+  const { queue, advance, settle } = queueWith(() => (refused ? { kind: 'refused', retryAfterMs: 2000 } : { kind: 'bytes', url: 'blob:b' }));
+  fill(queue, ['a', 'b']);
+  queue.loaded('a');
+  queue.failed('b');
+  await settle();
+  refused = false;
+  advance(2000);
+  assert.equal(queue.ask('b', url('b'), true), undefined, 'it loads through the read');
+  await settle();
+  assert.equal(queue.ask('b', url('b'), true), 'blob:b');
+  queue.loaded('b');
+  assert.equal(queue.readsBeside, 0, 'the pace after a picture drawn through the read runs');
+  advance(2000);
+  assert.equal(queue.readsBeside, 1, 'nothing holds a place and the pace is over: one read beside goes');
+  queue.readBeside();
+  assert.equal(queue.readsBeside, 0, 'it took the pause\'s one turn');
+  assert.equal(queue.ask('c', url('c'), true), undefined, 'a picture waits the pace too');
+  advance(2000);
+  assert.equal(queue.readsBeside, 1, 'the next goes a pace later');
+});
+
+test('a read beside the pictures before any refusal takes no turn', () => {
+  const { queue } = queueWith(() => ({ kind: 'failed' }));
+  queue.readBeside();
+  assert.equal(queue.readsBeside, LOADS_AT_ONCE);
+  assert.equal(queue.ask('a', url('a'), true), url('a'));
 });
 
 test('a pause whose timer runs a moment early by the clock still ends', async () => {

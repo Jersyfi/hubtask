@@ -135,9 +135,19 @@ export class PictureQueue {
     return this.#places.size;
   }
 
-  /** Whether nothing loads, and no refusal holds the pictures back: a read beside them may go now. */
-  get isQuiet(): boolean {
-    return this.#places.size === 0 && !this.#isCareful && this.#deps.now() >= this.#pausedUntil;
+  /**
+   * How many reads beside the pictures may go now: none while one holds a place or a pause runs.
+   * Since a refusal one, which takes the pause's turn (`readBeside`): the last picture drawn through
+   * the read may be the board's last, and nothing else would end the care.
+   */
+  get readsBeside(): number {
+    if (this.#places.size > 0 || this.#deps.now() < this.#pausedUntil) return 0;
+    return this.#isCareful ? 1 : this.#most;
+  }
+
+  /** A read beside the pictures left; since a refusal it spends the pause's one download. */
+  readBeside(): void {
+    if (this.#isCareful) this.#waitFor(this.#pace);
   }
 
   /** What a drawn picture was drawn from, or undefined. */

@@ -117,7 +117,7 @@ class Media {
   /** A turn asks every board picture again: a place came free or a rest ended. */
   #turn = $state(0);
   /** What waits for the board's pictures to hold no place (`whenPicturesIdle`). */
-  #idleWaiting: (() => void)[] = [];
+  #idleWaiting: ((atOnce: number) => void)[] = [];
   /** Which board is drawn: a read started for one that was left does not go on. */
   #board = 0;
   #holders = boardHolders(() => this.#left());
@@ -228,16 +228,23 @@ class Media {
 
   /**
    * Runs `run` once no board's picture holds a place - none loading, none whose record is read - and
-   * no refusal holds them back, so a read beside the pictures (a picture's plate) never adds to the
-   * few the board loads at once, nor spends the budget they wait for.
+   * no pause holds them back, so a read beside the pictures (a picture's plate) never adds to the
+   * few the board loads at once, nor spends the budget they wait for. `atOnce` is how many such
+   * reads may go: since a refusal one, and that one takes the pause's turn.
    */
-  whenPicturesIdle(run: () => void): void {
+  whenPicturesIdle(run: (atOnce: number) => void): void {
     this.#idleWaiting.push(run);
     this.#whenIdle();
   }
 
   #whenIdle(): void {
-    if (this.#pictures.isQuiet) for (const run of this.#idleWaiting.splice(0)) run();
+    while (this.#idleWaiting.length > 0) {
+      const atOnce = this.#pictures.readsBeside;
+      if (atOnce === 0) return;
+      const run = this.#idleWaiting.shift() as (atOnce: number) => void;
+      this.#pictures.readBeside();
+      run(atOnce);
+    }
   }
 
   /** A board's picture loaded, failed to, or left the stage; each frees its place for the next. */
