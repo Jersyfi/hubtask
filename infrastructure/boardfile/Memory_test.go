@@ -400,7 +400,8 @@ func atEveryBound(n int, kind string) []byte {
 // smaller is held to the same multiple of the bytes beyond it, so that a reader growing per byte
 // faster than the bound fails however much the fixed allowance leaves room at one size. The larger
 // is four times the smaller, so that a buffer grown by doubling stands at the same share of each;
-// a shape whose fixed part is longer than the larger size is read a second time as much longer.
+// where the larger would add fewer bytes read than the sizes differ by, as when a shape's fixed part
+// is longer than the smaller size, the second read is that difference past the first.
 // Sizes are compared by the bytes read, an archive's and what it yields together.
 // Each shape is measured in a process of its own (alone).
 func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
