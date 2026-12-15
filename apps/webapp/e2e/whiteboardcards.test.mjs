@@ -131,12 +131,15 @@ async function open(browser, { elements, writable = true, width = 1280, height =
     if (nameless.some((id) => at.endsWith(`/accounts/${id}`))) return route.abort('internetdisconnected');
     return stub(route);
   });
+  /** Every request whose answer the page has read whole, by its URL, from the first. */
+  const finished = [];
+  page.on('requestfinished', (request) => finished.push(new URL(request.url())));
   await page.goto(`${served.origin}${path}`);
   const canvas = page.getByRole('application');
   await canvas.locator('[data-id]').first().waitFor({ timeout: 20_000 });
   // Before its live document arrives a writer's board takes no change: a person acts once it says it is saved.
   if (writable && !connecting) await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
-  return { page, context, failures, canvas, asked, comments, requested, resolved };
+  return { page, context, failures, canvas, asked, comments, requested, resolved, finished };
 }
 
 /** Where a board point is on the screen, read from the canvas's viewBox. */
@@ -783,14 +786,22 @@ test('chromium: a connector between two entry cards makes a dependency and undoe
 
 test('chromium: a board writer who may not change the start entry - a viewer of its private hub, whatever the workspace grants - is offered no dependency (UC-CNV-02 check 13)', async (t) => {
   const browser = await sharedChromium(t);
-  const { page, context, failures, canvas } = await open(browser, { elements: JOINED, privateHub: true });
+  const { page, context, failures, canvas, finished } = await open(browser, { elements: JOINED, privateHub: true });
   t.after(() => context.close());
   await canvas.getByRole('link', { name: 'Open “Move the UI tests to quarantine”' }).waitFor({ timeout: 10_000 });
   const between = await screenOf(page, 380, 56);
   // Chosen first, so its role is known before the menu opens: a menu opened while it is read keeps the row, refused (the walk after).
-  const read = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/memberships'), { timeout: 10_000 });
+  // The role is known once the hub's standing and the memberships of the hub and of the collection
+  // have arrived, in whatever order: the board's own reads of the hub may still be out when the
+  // connector is chosen.
+  const reads = [
+    (url) => url.pathname.endsWith('/containers') && url.searchParams.get('type') === 'HUB',
+    (url) => url.pathname.endsWith('/memberships') && url.searchParams.get('scope_type') === 'HUB',
+    (url) => url.pathname.endsWith('/memberships') && url.searchParams.get('scope_type') === 'COLLECTION',
+  ];
+  const known = Promise.all(reads.map((read) => (finished.some(read) ? undefined : page.waitForEvent('requestfinished', { predicate: (request) => read(new URL(request.url())), timeout: 10_000 }))));
   await page.mouse.click(between.x, between.y);
-  await read;
+  await known;
   await page.mouse.click(between.x, between.y, { button: 'right' });
   await page.getByRole('menuitem', { name: /Swap ends/u }).waitFor({ timeout: 5_000 });
   assert.equal(await page.getByRole('menuitem', { name: /Make it a dependency/u }).count(), 0, 'a viewer of the start entry\'s private hub is offered a dependency');
