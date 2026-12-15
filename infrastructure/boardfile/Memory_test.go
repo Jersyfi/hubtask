@@ -418,6 +418,11 @@ func jsonShapes(t *testing.T, large int) []shape {
 	sized := func(head, member, tail string) func(int) []byte {
 		return func(size int) []byte { return many(head, member, tail, size) }
 	}
+	// A head of n units, megabytes for a list at the totals, is built only when the shape is read:
+	// what every shape held would raise the heap each measurement starts from.
+	pastTotals := func(head, unit string, n int, member, tail string) func(int) []byte {
+		return func(size int) []byte { return many(head+strings.Repeat(unit, n), member, tail, size) }
+	}
 	fixed := func(content func() []byte) func(int) []byte { return func(int) []byte { return content() } }
 	tooMany, tooLarge, malformed := "whiteboards.convert_too_many_elements", "whiteboards.convert_too_large", "whiteboards.convert_file_malformed"
 	const excalidraw = `{"type":"excalidraw",`
@@ -505,18 +510,18 @@ func jsonShapes(t *testing.T, large int) []shape {
 		shape{"Excalidraw: a freedraw's points within the totals", alone(fixed(func() []byte {
 			return []byte(excalidraw + `"elements":[{"type":"freedraw","points":[` + strings.Repeat("[1,1],", mostNumbers/2-1) + `[1,1]]}]}`)
 		})), ""},
-		shape{"Excalidraw: a freedraw's points past the totals", alone(sized(excalidraw+`"elements":[{"type":"freedraw","points":[`+
-			strings.Repeat("[1,1],", mostNumbers/2), `[1,1]`, `]}]}`)), tooLarge},
-		shape{"Excalidraw: a pair's members past the totals", alone(sized(excalidraw+`"elements":[{"type":"freedraw","points":[[`+
-			strings.Repeat("1,", mostNumbers), `1`, `]]}]}`)), tooLarge},
+		shape{"Excalidraw: a freedraw's points past the totals", alone(pastTotals(excalidraw+`"elements":[{"type":"freedraw","points":[`,
+			"[1,1],", mostNumbers/2, `[1,1]`, `]}]}`)), tooLarge},
+		shape{"Excalidraw: a pair's members past the totals", alone(pastTotals(excalidraw+`"elements":[{"type":"freedraw","points":[[`,
+			"1,", mostNumbers, `1`, `]]}]}`)), tooLarge},
 		// An empty pair is a point all the same, so it costs the numbers of one.
 		shape{"Excalidraw: a freedraw's empty pairs within the totals", alone(fixed(func() []byte {
 			return []byte(excalidraw + `"elements":[{"type":"freedraw","points":[` + strings.Repeat("[],", mostNumbers/2-1) + `[]]}]}`)
 		})), ""},
-		shape{"Excalidraw: a freedraw's empty pairs past the totals", alone(sized(excalidraw+`"elements":[{"type":"freedraw","points":[`+
-			strings.Repeat("[],", mostNumbers/2), `[]`, `]}]}`)), tooLarge},
-		shape{"Excalidraw: freedraws of empty pairs", alone(sized(excalidraw+`"elements":[`+
-			strings.Repeat(`{"type":"freedraw","points":[`+strings.Repeat("[],", 999)+`[]]},`, mostNumbers/2000+1),
+		shape{"Excalidraw: a freedraw's empty pairs past the totals", alone(pastTotals(excalidraw+`"elements":[{"type":"freedraw","points":[`,
+			"[],", mostNumbers/2, `[]`, `]}]}`)), tooLarge},
+		shape{"Excalidraw: freedraws of empty pairs", alone(pastTotals(excalidraw+`"elements":[`,
+			`{"type":"freedraw","points":[`+strings.Repeat("[],", 999)+`[]]},`, mostNumbers/2000+1,
 			`{"type":"freedraw","points":[[]]}`, `]}`)), tooLarge},
 		shape{"Excalidraw: group names", alone(sized(excalidraw+`"elements":[{"type":"rectangle","groupIds":[`, `"g"`, `]}]}`)), ""},
 		shape{"Excalidraw: a file's name given again", alone(sized(excalidraw+`"elements":[],"files":{`, `"f":{"dataURL":"x"}`, `}}`)), ""},
@@ -528,8 +533,8 @@ func jsonShapes(t *testing.T, large int) []shape {
 		shape{"tldraw: shapes", alone(sized(tldraw, `{"typeName":"shape","type":"geo"}`, `]}`)), tooMany},
 		shape{"tldraw: cameras", alone(sized(tldraw, `{"typeName":"camera"}`, `]}`)), ""},
 		shape{"tldraw: shapes of the wrong kinds", alone(sized(tldraw, `{"typeName":1,"x":"a","props":{"w":"b"}}`, `]}`)), ""},
-		shape{"tldraw: a drawing's points past the totals", alone(sized(tldraw+`{"typeName":"shape","type":"draw","props":{"segments":[{"points":[`+
-			strings.Repeat(`{"x":1},`, mostNumbers/2), `{"x":1}`, `]}]}}]}`)), tooLarge},
+		shape{"tldraw: a drawing's points past the totals", alone(pastTotals(tldraw+`{"typeName":"shape","type":"draw","props":{"segments":[{"points":[`,
+			`{"x":1},`, mostNumbers/2, `{"x":1}`, `]}]}}]}`)), tooLarge},
 		shape{"tldraw: a drawing's empty points within the totals", alone(fixed(func() []byte {
 			return []byte(tldraw + `{"typeName":"shape","parentId":"page:a","type":"draw","props":{"segments":[{"points":[` +
 				strings.Repeat("{},", mostNumbers/2-1) + `{}]}]}}]}`)
@@ -537,8 +542,8 @@ func jsonShapes(t *testing.T, large int) []shape {
 		shape{"tldraw: a line's empty points by id within the totals", alone(fixed(func() []byte {
 			return numberedJSON(tldraw+`{"typeName":"shape","parentId":"page:a","type":"line","props":{"points":{`, `"%d":{}`, `}}}]}`)(3 << 20)
 		})), ""},
-		shape{"tldraw: a line's points by id past the totals", alone(sized(tldraw+`{"typeName":"shape","type":"line","props":{"points":{`+
-			strings.Repeat(`"a":{"x":1},`, mostNumbers/2), `"a":{"x":1}`, `}}}]}`)), tooLarge},
+		shape{"tldraw: a line's points by id past the totals", alone(pastTotals(tldraw+`{"typeName":"shape","type":"line","props":{"points":{`,
+			`"a":{"x":1},`, mostNumbers/2, `"a":{"x":1}`, `}}}]}`)), tooLarge},
 		shape{"tldraw: rich text of many nodes", alone(sized(tldraw+`{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":{"type":"doc","content":[`,
 			`{}`, `]}}}]}`)), ""},
 		shape{"tldraw: rich text of many words", alone(sized(tldraw+`{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":{"type":"doc","content":[{"type":"paragraph","content":[`,
