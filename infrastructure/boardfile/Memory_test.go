@@ -12,11 +12,13 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -232,23 +234,67 @@ func measure(s repository.ConvertSource) (total, peak uint64, refusal *shared.Er
 // isolated names, in a process started by alone, the one test it is to run.
 const isolated = "BOARDFILE_MEMORY_TEST"
 
-// side bounds the processes alone runs at once to the processors, and to twelve: each holds what
-// the race build keeps beside the heap, several times the heap. The tests that measure in such
-// processes run in parallel with each other, after the tests that run alone, so that their
-// processes share the processors.
+// side bounds the processes alone runs at once to the processors, and to twelve. The tests that
+// measure in such processes run in parallel with each other, after the tests that run alone, so
+// that their processes share the processors.
 var side = make(chan struct{}, min(12, runtime.GOMAXPROCS(0)))
 
-// alone runs a test in a test process of its own and answers true in that process; in the one that
-// started it, it judges the process's outcome and answers false. What a conversion allocates and
-// holds is read from the process's own totals, so a measurement needs a process to itself; in
-// processes of their own, measurements run side by side, which the race build, converting some
-// fifteen times slower, needs to stay within the package's time.
+// plainDir holds the test binary plain builds, removed when the tests end (TestMain).
+var plainDir string
+
+// plain answers the test binary a measurement runs in: this one when it is built as a server is,
+// else this package's tests built so, once. The race detector and coverage counters change what
+// a conversion allocates and slow it some twenty-five times (known-traps.md, "A memory test green
+// without -race"); the server runs neither, and gate-unit builds with both.
+var plain = sync.OnceValues(func() (string, error) {
+	instrumented := testing.CoverMode() != ""
+	if info, ok := debug.ReadBuildInfo(); ok {
+		for _, setting := range info.Settings {
+			if setting.Key == "-race" && setting.Value == "true" {
+				instrumented = true
+			}
+		}
+	}
+	if !instrumented {
+		return os.Args[0], nil
+	}
+	dir, err := os.MkdirTemp("", "boardfile-memory-")
+	if err != nil {
+		return "", err
+	}
+	plainDir = dir
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	binary := filepath.Join(dir, "boardfile.test")
+	build := exec.CommandContext(ctx, "go", "test", "-c", "-race=false", "-cover=false", "-o", binary, ".")
+	if out, err := build.CombinedOutput(); err != nil {
+		return "", fmt.Errorf("building the tests without instrumentation: %w\n%s", err, out)
+	}
+	return binary, nil
+})
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if plainDir != "" {
+		_ = os.RemoveAll(plainDir)
+	}
+	os.Exit(code)
+}
+
+// alone runs a test in a test process of its own, built as plain answers, and answers true in that
+// process; in the one that started it, it judges the process's outcome and answers false. What a
+// conversion allocates and holds is read from the process's own totals, so a measurement needs a
+// process to itself.
 func alone(t *testing.T) bool {
 	t.Helper()
 	if os.Getenv(isolated) == t.Name() {
 		return true
 	}
 	t.Parallel()
+	binary, err := plain()
+	if err != nil {
+		t.Fatal(err)
+	}
 	side <- struct{}{}
 	defer func() { <-side }()
 	path := strings.Split(t.Name(), "/")
@@ -257,9 +303,8 @@ func alone(t *testing.T) bool {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	run := exec.CommandContext(ctx, os.Args[0], "-test.run="+strings.Join(path, "/"), "-test.count=1", "-test.v")
-	// The race build sleeps a second before it exits (atexit_sleep_ms), once for each shape here.
-	run.Env = append(os.Environ(), isolated+"="+t.Name(), "GORACE="+strings.TrimSpace(os.Getenv("GORACE")+" atexit_sleep_ms=0"))
+	run := exec.CommandContext(ctx, binary, "-test.run="+strings.Join(path, "/"), "-test.count=1", "-test.v")
+	run.Env = append(os.Environ(), isolated+"="+t.Name())
 	out, err := run.CombinedOutput()
 	if err != nil || !bytes.Contains(out, []byte("--- PASS: "+t.Name())) {
 		t.Errorf("in a process of its own: %v\n%s", err, out)
