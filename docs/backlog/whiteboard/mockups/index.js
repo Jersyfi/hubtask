@@ -17,16 +17,29 @@
     ['W-15', 'The board\'s chrome is the design system\'s', 'Dock, islands, bars, panes, menus and tooltips are components of packages/design-system; the board styles only what is drawn on it.']
   ];
   const params = new URLSearchParams(location.search);
-  const theme = () => params.get('theme') || (document.getElementById('dark').checked ? 'dark' : 'light');
-  const cache = {};
-  const draw = (id, d) => { cache[id] = cache[id] || S[id](); return cache[id][d]; };
+  // The address only chooses among known scenes, widths and themes; it never names a property or markup.
+  const asked = params.get('theme');
+  const theme = () => (asked === 'light' || asked === 'dark' ? asked : document.getElementById('dark').checked ? 'dark' : 'light');
+  const scenes = new Map(Object.entries(S));
+  const drawings = new Map();
+  const draw = (id, d) => {
+    if (!scenes.has(id) || !Object.hasOwn(W, d)) return undefined;
+    if (!drawings.has(id)) drawings.set(id, scenes.get(id)());
+    return drawings.get(id)[d];
+  };
 
   if (params.get('scene')) {
     document.body.classList.add('solo');
     document.documentElement.dataset.theme = theme();
     const id = params.get('scene'); const d = params.get('w') || 'd';
-    const html = draw(id, d) || `<p>No ${d} for ${id}</p>`;
-    document.getElementById('solo').innerHTML = `<div class="stage" data-theme="${theme()}" style="inline-size:${W[d]}px">${html}</div>`;
+    const stage = document.createElement('div');
+    stage.className = 'stage';
+    stage.dataset.theme = theme();
+    if (Object.hasOwn(W, d)) stage.setAttribute('style', `inline-size:${W[d]}px`);
+    const html = draw(id, d);
+    if (html) stage.innerHTML = html;
+    else { const none = document.createElement('p'); none.textContent = `No ${d} for ${id}`; stage.append(none); }
+    document.getElementById('solo').replaceChildren(stage);
     if (params.get('pins') === '0') document.querySelectorAll('#solo .mk').forEach((x) => x.classList.add('nopins'));
     return;
   }

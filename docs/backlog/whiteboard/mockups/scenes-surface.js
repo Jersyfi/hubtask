@@ -15,7 +15,7 @@
     [208, 322, 'red', 'Flaky UI-Tests kosten uns einen halben Tag', 'SR'],
     [360, 322, 'orange', 'Zu viele Meetings am Mittwoch', 'AH']
   ];
-  const retroNotes = (o = {}) => RETRO.map(([x, y, c, t, a, r], k) => note(x, y, 140, 118, c, o.cover && o.cover(k) ? `<span class="covered">${t.replace(/<[^>]+>/g, '').replace(/\S/g, '█')}</span>` : t, { by: a, rot: r })).join('');
+  const retroNotes = (o = {}) => RETRO.map(([x, y, c, t, a, r], k) => note(x, y, 140, 118, c, o.cover && o.cover(k) ? WB.covered(t) : t, { by: a, rot: r })).join('');
   const FLOW = () => [
     text(560, 78, 380, 'Anmeldung mit Passkey', { size: 'L', bold: 1, h: 30 }),
     shape(585, 122, 130, 40, 'terminal', 'Start', { fill: 'paper' }),
@@ -189,7 +189,7 @@
     const tb = WB.teamBoard({ cursors: false, pins: false });
     const selT = layer(selBox(208, 322, 140, 118, { sides: 1 }));
     const t = tab(canvas(tb + selT + bar(150, 372, [{ sw: 'red' }, { t: 'M', i: 'textsz', caret: 1 }, 'sep', { i: 'bold' }, { i: 'italic' }, { i: 'list' }, 'sep', { i: 'aleft' }, 'sep', { i: 'comment' }, { i: 'lock' }, { t: 'Aufgabe daraus', i: 'entry' }, { i: 'more' }]),
-      chrome({ right: { compact: 1 }, dock: { tablet: 1 }, zoom: { tablet: 1 } }), { x: 12, y: 110, z: 1 }).replace('<div class="world"', '<div class="world"'));
+      chrome({ right: { compact: 1 }, dock: { tablet: 1 }, zoom: { tablet: 1 } }), { x: 12, y: 110, z: 1 }));
     // phone: the bar stands at the foot above the dock (specification-client.md §11.2), 44 px targets
     const m = phone(WB.phoneTop(), canvas(WB.teamBoard({ cursors: false, pins: false, noTitle: 1 }) + layer(selBox(208, 322, 140, 118, {})), WB.phoneIsl() +
       `<div class="fb" style="left:50%;transform:translateX(-50%);inset-block-end:76px;gap:0">${[{ sw: 'red' }, { i: 'textsz' }, { i: 'bold' }, { i: 'comment' }, { i: 'lock' }, { i: 'entry' }, { i: 'more' }].map((x) => x.sw ? `<span class="swb ib touch" data-p="red"><i></i></span>` : `<span class="ib touch">${ic(x.i)}</span>`).join('')}</div>` + dock({ phone: 1 }) + pin(1, 6, 640), { x: -6, y: -150, z: 0.9 }));

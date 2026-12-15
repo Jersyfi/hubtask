@@ -160,7 +160,7 @@
   // ================= frames =================
   const frameRows = [['Lief gut', 'retro', 3], ['Lief nicht gut', 'mad', 3], ['Nächstes Mal', 'kanban', 4], ['Anmeldung mit Passkey', 'flow', 7]];
   S.frames = () => {
-    const tb = WB.teamBoard({ cursors: false, pins: false, noStroke: true }).replace(/<svg class="ob note-o" data-p="(green|lime|orange|red)"/g, '$&');
+    const tb = WB.teamBoard({ cursors: false, pins: false, noStroke: true });
     // the retro frame carried 60 px right and 30 down: drawn at its new place, its old place dashed
     const ghost = L(`<rect x="40" y="170" width="470" height="290" rx="8" style="fill:none;stroke:var(--border-strong);stroke-dasharray:6 5"/>`);
     const moved = WB.teamBoard({ cursors: false, pins: false, noStroke: true });
@@ -211,7 +211,7 @@
     const pages = [0, 1, 2, 3].map((k) => frame(30 + k * 170, 60, 150, 200, `Seite ${k + 1}`, { icon: true }) + pic(40 + k * 170, 70, 130, 180, 'page')).join('') + `<span class="cap sub" style="position:absolute;left:710px;top:150px">… 12</span>`;
     const panels = [P(2, 'Placed side by side at the drop: two pictures in proportion, a file card, one uploading, one failed', 300, placed), P(3, 'A PDF: the small menu, as its card or as its pages', 0, pdfDlg, '', { raw: 1 }),
       P(4, 'The pages laid out in frames, in a row', 300, pages, 'drawn in the browser with the file viewer\'s reader', { span: 2 })];
-    return { d: `<div class="mk">${d1.replace('<div class="mk mk-app"', '<div class="mk mk-app"') + `<div style="position:relative">${pin(1, 300, -880)}</div>`}${spec(2, panels)}</div>` };
+    return { d: `<div class="mk">${d1 + `<div style="position:relative">${pin(1, 300, -880)}</div>`}${spec(2, panels)}</div>` };
   };
   const svgWrap = (x, y, w, h, inner) => `<svg class="ob" width="${w}" height="${h}" style="left:${x}px;top:${y}px">${inner}</svg>`;
   E.push({ chap: 'objects', id: 'media', title: 'Pictures, files and a PDF\'s pages', where: 'Four files dropped on the board · placed · a PDF as its pages',

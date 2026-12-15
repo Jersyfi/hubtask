@@ -213,8 +213,14 @@
   // spec sheets: numbered panels of canvas crops, captions in English (they annotate, they are not product text)
   const P = (n, t, h, inner, extra = '', o = {}) => `<div class="panel" style="${o.span ? `grid-column:span ${o.span};` : ''}"><div class="pcap">${n ? `<span class="pin">${n}</span>` : ''}<b>${t}</b>${extra ? `<span>${extra}</span>` : ''}</div><div class="box">${o.raw ? inner : `<div class="cv ${o.cls || ''}" style="block-size:${h}px">${inner}</div>`}</div></div>`;
   const spec = (cols, panels, o = {}) => `<div class="spec" style="grid-template-columns:repeat(${cols},minmax(0,1fr));${o.style || ''}">${panels.join('')}</div>`;
+  // a note's words covered: each character a block, read from the words as text so no markup is left
+  const covered = (html) => {
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    return `<span class="covered">${t.content.textContent.replace(/\S/g, '█')}</span>`;
+  };
   const caret = '<span style="display:inline-block;inline-size:var(--bw-ring);block-size:1.1em;background:var(--text-primary);vertical-align:text-bottom;margin-inline:1px"></span>';
-  window.WB = { P, spec, caret, S: {}, E: [], I, ic, tile, htile, key, loz, av, avs, chip, kbd, keys, btn, ib, pin, COLORS, CNAME, NAMES, PEOPLE, nr, sideHub, appbar, desk, tab, ptop, phone, phoneNav,
+  window.WB = { P, spec, caret, covered, S: {}, E: [], I, ic, tile, htile, key, loz, av, avs, chip, kbd, keys, btn, ib, pin, COLORS, CNAME, NAMES, PEOPLE, nr, sideHub, appbar, desk, tab, ptop, phone, phoneNav,
     canvas, FS, svgBox, fo, note, shape, OUT, OUTLINES, outlineIcon, text, frame, card, entryCard, pageCard, boardCard, pic, tableObj, conn, clabel, layer, strokeP, cursor, cpin, lockmark, selBox, marqueeBox, head,
     seam, islTitle, islRight, tool, dock, islUndo, islZoom, chrome, bar, tip, tipIn, menu, mi, pop, swatches, pane, sheet, toast, dialog, thumb, THUMBS };
 })();
