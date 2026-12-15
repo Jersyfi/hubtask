@@ -5,7 +5,7 @@
   import InContext from './_InContext.svelte';
   import Inline from './Inline.svelte';
 
-  const { mode = 'toolbar' }: { mode?: 'toolbar' | 'unavailable' | 'row' | 'table' | 'busy' } = $props();
+  const { mode = 'toolbar' }: { mode?: 'toolbar' | 'unavailable' | 'row' | 'table' | 'busy' | 'count' } = $props();
 </script>
 
 {#if mode === 'row' || mode === 'table'}
@@ -22,7 +22,12 @@
   </InContext>
 {:else}
 
-{#if mode === 'unavailable'}
+{#if mode === 'count'}
+  <Inline gap="200" align="center">
+    <IconButton size="sm" icon="message-circle" label="3 open comments" count={3} />
+    <IconButton icon="message-circle" label="12 open comments" count={12} />
+  </Inline>
+{:else if mode === 'unavailable'}
   <Inline gap="100" align="center">
     <IconButton icon="pencil" label="Rename this task" disabledReason="You may read this collection but not change it." />
     <IconButton icon="trash" tone="danger" label="Delete this task" disabledReason="Deleting needs the workspace owner's permission." />

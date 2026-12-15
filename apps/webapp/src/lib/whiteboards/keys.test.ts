@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { keyboardTool, sizeOf, tabTarget } from './keys.ts';
+import { keyboardTool, tabTarget } from './keys.ts';
 
 const order = ['a', 'b', 'c'];
 
@@ -29,15 +29,4 @@ test('every tool but the path-following pen and eraser works without a pointer (
   assert.equal(keyboardTool('STROKE'), 'pointer');
   assert.equal(keyboardTool('ERASER'), 'pointer');
   assert.equal(keyboardTool('select'), 'none');
-});
-
-test('a size typed in the side panel is whole and never below the handle', () => {
-  assert.equal(sizeOf('240.4'), 240);
-  assert.equal(sizeOf('3'), 24);
-  assert.equal(sizeOf(''), undefined);
-  assert.equal(sizeOf('wide'), undefined);
-  // Past the board's largest size the scene would be refused (`whiteboards.element_size_invalid`)
-  // and no later save of the board would land.
-  assert.equal(sizeOf('250000'), 100_000);
-  assert.equal(sizeOf('1e400'), undefined);
 });

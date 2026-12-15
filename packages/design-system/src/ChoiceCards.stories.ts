@@ -30,6 +30,13 @@ export const gated: Story = {
   args: { mode: 'gated' },
 };
 
+export const small: Story = {
+  name: 'Small rows in a pane',
+  about:
+    '`size="sm"` for a pane beside a canvas, where the whole question stands at once: rows close together without an edge until chosen or pointed at, a small dot, the title in the body\'s small size and the line in the caption\'s. Chosen, a row is tinted with its edge and its dot filled.',
+  args: { mode: 'small' },
+};
+
 export const tiles: Story = {
   name: 'Tiles of a gallery that is a choice',
   about:
@@ -61,6 +68,13 @@ export const headed: Story = {
   about:
     'Where a heading above a search and a filter already asks the question, `isLabelHidden` keeps the legend as the group’s name for a reader and draws it nowhere; the first family’s heading then opens the tiles.',
   args: { mode: 'headed' },
+};
+
+export const pictures: Story = {
+  name: 'A gallery of board templates, told apart by their drawings',
+  about:
+    'With `picture`, a tile of the grid draws what it puts at its top. The drawing is decoration: the tile\'s name and its summary carry it for a reader. Choosing a tile lands nothing; the dialog\'s own act does.',
+  args: { mode: 'pictures' },
 };
 
 export const ladders: Story = {

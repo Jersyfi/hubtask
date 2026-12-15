@@ -16,3 +16,9 @@ export const selection: Story = {
   about: 'The writing bar stands above the selection, centred on it, and flips below where the top has no room (S-1).',
   args: { mode: 'selection' },
 };
+
+export const room: Story = {
+  name: 'Inside a room, with overflow',
+  about: 'A canvas\'s bar stays inside the room between its islands and its dock: near the room\'s top it flips below the chosen box and shifts inside the room\'s sides, never over the bands. The room is narrower than the row: what does not fit folds, in order, under ⋯, which also holds the bar\'s own acts.',
+  args: { mode: 'room' },
+};

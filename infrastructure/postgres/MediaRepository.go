@@ -345,6 +345,41 @@ func (r MediaRepository) ReferencingItems(
 	return refs, nil
 }
 
+// FindMany answers the objects of these identifiers that the workspace holds; an identifier of
+// another workspace, or of none, is left out.
+func (r MediaRepository) FindMany(ctx context.Context, ids []shared.ID) ([]media.Object, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	keys, err := uuidsOf(ids)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.FindMediaObjects(ctx, keys)
+	if err != nil {
+		return nil, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("reading %d media objects: %w", len(ids), err))
+	}
+	out := make([]media.Object, 0, len(rows))
+	for _, row := range rows {
+		object, err := mediaObjectFrom(
+			row.ID, row.TenantID, row.StorageKey, row.FileName, row.MimeType, row.ByteSize,
+			row.Checksum, row.Usage, row.Status, row.RefCount, row.CreatedBy, row.CreatedAt,
+			row.DeletedAt,
+		)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, object)
+	}
+	return out, nil
+}
+
 // ReferencingBoards returns the hubs of the boards that draw the object.
 func (r MediaRepository) ReferencingBoards(ctx context.Context, mediaID shared.ID) ([]shared.ID, error) {
 	queries, err := queriesFrom(ctx)

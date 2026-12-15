@@ -122,7 +122,7 @@ func serveLimited(t *testing.T, limited Limited, r *http.Request) (*httptest.Res
 func TestTheBudgetIsReportedOnEveryAnswer(t *testing.T) {
 	limited := Limited{
 		Limiter: NewRateLimiter(), Level: "credential",
-		Bucket: CredentialBucket(60, 600, 10),
+		Bucket: CredentialBucket(60, 600, 10, 10, nil),
 		Clock:  func() time.Time { return start },
 	}
 
@@ -144,7 +144,7 @@ func TestTheBudgetIsReportedOnEveryAnswer(t *testing.T) {
 func TestACredentialGetsTheTokenBudget(t *testing.T) {
 	limited := Limited{
 		Limiter: NewRateLimiter(), Level: "credential",
-		Bucket: CredentialBucket(60, 600, 10),
+		Bucket: CredentialBucket(60, 600, 10, 10, nil),
 		Clock:  func() time.Time { return start },
 	}
 
@@ -162,7 +162,7 @@ func TestAnExhaustedBudgetIs429WithRetryAfter(t *testing.T) {
 	limiter := NewRateLimiter()
 	limited := Limited{
 		Limiter: limiter, Level: "credential",
-		Bucket: CredentialBucket(60, 600, 2),
+		Bucket: CredentialBucket(60, 600, 2, 2, nil),
 		Clock:  func() time.Time { return start },
 	}
 	newRequest := func() *http.Request {
@@ -201,7 +201,7 @@ func TestBudgetsAreSeparatedByCredentialAndAddress(t *testing.T) {
 	limiter := NewRateLimiter()
 	limited := Limited{
 		Limiter: limiter, Level: "credential",
-		Bucket: CredentialBucket(60, 600, 1),
+		Bucket: CredentialBucket(60, 600, 1, 1, nil),
 		Clock:  func() time.Time { return start },
 	}
 
@@ -297,7 +297,7 @@ func TestTheCredentialIsNotItsOwnBucketKey(t *testing.T) {
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, APIBasePath+"/containers", nil)
 	r.Header.Set("Authorization", "Bearer "+credential)
 
-	key := CredentialBucket(60, 600, 10)(r).Key
+	key := CredentialBucket(60, 600, 10, 10, nil)(r).Key
 	if key == "" {
 		t.Fatal("no bucket for a presented credential")
 	}
@@ -309,7 +309,7 @@ func TestTheCredentialIsNotItsOwnBucketKey(t *testing.T) {
 // The workspace's own per-token ceiling: it engages only where one is configured, keys
 // per credential, and a workspace without one leaves the level inert.
 func TestTheOverrideBucketEngagesOnlyWhereConfigured(t *testing.T) {
-	bucket := OverrideBucket(5)
+	bucket := OverrideBucket(func(int) int { return 5 })
 
 	r := request(t, "/containers")
 	if b := bucket(r); b.Key != "" {
@@ -351,6 +351,33 @@ func TestTheOverrideBucketEngagesOnlyWhereConfigured(t *testing.T) {
 	}
 }
 
+// A workspace's lower ceiling is as deep as its own rule makes it, not as the default token: 60 a
+// minute passes 60 at once and refuses the 61st; a ceiling above the default is no deeper than the
+// default token's bucket.
+func TestALowerCeilingIsShallowerToo(t *testing.T) {
+	limits := environment.RateLimitConfig{AnonymousPerMinute: 60, TokenPerMinute: 600, TenantPerMinute: 3000, Burst: 60}
+	bucket := OverrideBucket(limits.OverrideDepth)
+	actor := authenticatedActor()
+	actor.TokenID = shared.ID("018f2a1b-0000-7000-8000-0000000000ef")
+	actor.RateLimitPerMinute = 60
+	r := request(t, "/containers")
+	b := bucket(r.WithContext(appshared.ContextWithActor(r.Context(), actor)))
+	limiter := NewRateLimiter()
+	moment := time.Now()
+	for i := range 60 {
+		if d := limiter.Allow("token:"+b.Key, b.Limit, b.Burst, moment); !d.Allowed {
+			t.Fatalf("request %d of a ceiling of 60 refused", i)
+		}
+	}
+	if d := limiter.Allow("token:"+b.Key, b.Limit, b.Burst, moment); d.Allowed {
+		t.Errorf("the 61st request at once passed a ceiling of 60 (depth %d)", b.Burst)
+	}
+	actor.RateLimitPerMinute = 6000
+	if b := bucket(r.WithContext(appshared.ContextWithActor(r.Context(), actor))); b.Burst != limits.TokenDepth() {
+		t.Errorf("a ceiling of 6,000 is %d deep, want the default token's %d", b.Burst, limits.TokenDepth())
+	}
+}
+
 // An agent token spends the same budget as any other, and spends it at the same endpoint
 // (ai-first.md §1.3: "rate limits and quotas apply to agents just like to any other token").
 //
@@ -361,7 +388,7 @@ func TestAnAgentSpendsTheSameBudgetAtTheAgentEndpoint(t *testing.T) {
 	limiter := NewRateLimiter()
 	limited := Limited{
 		Limiter: limiter, Level: "credential",
-		Bucket: CredentialBucket(60, 2, 2),
+		Bucket: CredentialBucket(60, 2, 2, 2, nil),
 		Clock:  func() time.Time { return start },
 	}
 
@@ -420,10 +447,10 @@ func TestAnAgentCountsAgainstItsWorkspacesBudget(t *testing.T) {
 	}
 }
 
-// Fifty people of one workspace open a cold page at the same moment, 24 requests each: with the
-// workspace's default depth none is answered 429. Each person's own bucket holds 60, so the
-// workspace's is the level that decides.
-func TestFiftyColdPagesAtOnceFitTheWorkspacesBucket(t *testing.T) {
+// About fifteen people of one workspace open a page at the same moment, 95 requests each (a page
+// load at 13 hubs): with the workspace's default depth none is answered 429. Each person's own
+// bucket holds a page load, so the workspace's is the level that decides.
+func TestFifteenPageLoadsAtOnceFitTheWorkspacesBucket(t *testing.T) {
 	depth := environment.RateLimitConfig{TenantPerMinute: 3000, Burst: 60}.TenantDepth()
 	limited := Limited{
 		Limiter: NewRateLimiter(), Level: "tenant",
@@ -433,24 +460,80 @@ func TestFiftyColdPagesAtOnceFitTheWorkspacesBucket(t *testing.T) {
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, APIBasePath+"/containers", nil)
 	actor := appshared.ActorContext{Kind: appshared.ActorUser, TenantID: shared.ID("018f2a1b-0000-7000-8000-0000000000ab")}
 	r = r.WithContext(appshared.ContextWithActor(r.Context(), actor))
-	for request := range 50 * 24 {
+	for request := range 15 * 95 {
 		if response, reached := serveLimited(t, limited, r); !reached {
-			t.Fatalf("request %d of 1200 was answered %d", request, response.Code)
+			t.Fatalf("request %d of 1425 was answered %d", request, response.Code)
 		}
 	}
-	// One person's depth, shared by the workspace, refused the third page already.
+	// One person's depth, shared by the workspace, refused the first page already.
 	shallow := Limited{
 		Limiter: NewRateLimiter(), Level: "tenant",
 		Bucket: TenantBucket(3000, 60),
 		Clock:  func() time.Time { return start },
 	}
 	refused := 0
-	for range 3 * 24 {
+	for range 95 {
 		if _, reached := serveLimited(t, shallow, r); !reached {
 			refused++
 		}
 	}
 	if refused == 0 {
-		t.Error("the shared depth of 60 let three cold pages through; the case this test guards is gone")
+		t.Error("the shared depth of 60 let a page load through; the case this test guards is gone")
+	}
+}
+
+// A signed-in page load (up to 104 requests at 13 hubs) passes at once at the token's default
+// depth, and the next request past it is refused with Retry-After: 1; an address and the sign-in
+// route keep the shallow burst (D-40).
+func TestATokenTakesAPageLoadAtOnceAndTheSignInDoesNot(t *testing.T) {
+	limits := environment.RateLimitConfig{AnonymousPerMinute: 60, TokenPerMinute: 600, AuthPerMinute: 10, Burst: 60}
+	limiter := NewRateLimiter()
+	credentialLevel := Limited{
+		Limiter: limiter, Level: "credential",
+		Bucket: CredentialBucket(limits.AnonymousPerMinute, limits.TokenPerMinute, limits.Burst, limits.TokenDepth(), nil),
+		Clock:  func() time.Time { return start },
+	}
+	signedIn := func() *http.Request {
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, APIBasePath+"/containers", nil)
+		r.Header.Set("Authorization", "Bearer "+credential)
+		return r
+	}
+	for request := range limits.TokenDepth() {
+		if response, reached := serveLimited(t, credentialLevel, signedIn()); !reached {
+			t.Fatalf("signed-in request %d of %d was answered %d", request, limits.TokenDepth(), response.Code)
+		}
+	}
+	response, reached := serveLimited(t, credentialLevel, signedIn())
+	if reached || response.Header().Get("Retry-After") != "1" {
+		t.Errorf("past the token's depth: reached %v, Retry-After %q, want refused with 1", reached, response.Header().Get("Retry-After"))
+	}
+
+	anonymous := func() *http.Request {
+		return httptest.NewRequestWithContext(t.Context(), http.MethodGet, APIBasePath+"/meta/capabilities", nil)
+	}
+	passed := 0
+	for range limits.TokenDepth() {
+		if _, reached := serveLimited(t, credentialLevel, anonymous()); reached {
+			passed++
+		}
+	}
+	if passed != limits.Burst {
+		t.Errorf("an address passed %d at once, want the burst %d", passed, limits.Burst)
+	}
+
+	authLevel := Limited{
+		Limiter: NewRateLimiter(), Level: "auth",
+		Bucket: AuthBucket(limits.AuthPerMinute, limits.Burst),
+		Clock:  func() time.Time { return start },
+	}
+	passed = 0
+	for range limits.TokenDepth() {
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, APIBasePath+"/auth/sessions", nil)
+		if _, reached := serveLimited(t, authLevel, r); reached {
+			passed++
+		}
+	}
+	if passed != limits.Burst {
+		t.Errorf("the sign-in passed %d at once, want the burst %d", passed, limits.Burst)
 	}
 }

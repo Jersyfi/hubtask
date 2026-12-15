@@ -1827,6 +1827,30 @@ func (q *Queries) ClearWhiteboardMedia(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const clearWhiteboardTemplate = `-- name: ClearWhiteboardTemplate :execrows
+DELETE FROM whiteboard_template
+`
+
+func (q *Queries) ClearWhiteboardTemplate(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, clearWhiteboardTemplate)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const clearWhiteboardTemplateMedia = `-- name: ClearWhiteboardTemplateMedia :execrows
+DELETE FROM whiteboard_template_media
+`
+
+func (q *Queries) ClearWhiteboardTemplateMedia(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, clearWhiteboardTemplateMedia)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const clearWhiteboardVersion = `-- name: ClearWhiteboardVersion :execrows
 DELETE FROM whiteboard_version
 `
@@ -3695,6 +3719,32 @@ SELECT EXISTS (
 
 func (q *Queries) HoldsWhiteboardMedia(ctx context.Context, payload []byte) (bool, error) {
 	row := q.db.QueryRow(ctx, holdsWhiteboardMedia, payload)
+	var held bool
+	err := row.Scan(&held)
+	return held, err
+}
+
+const holdsWhiteboardTemplate = `-- name: HoldsWhiteboardTemplate :one
+SELECT EXISTS (SELECT 1 FROM whiteboard_template WHERE id = ($1::jsonb->>'id')::uuid) AS held
+`
+
+func (q *Queries) HoldsWhiteboardTemplate(ctx context.Context, payload []byte) (bool, error) {
+	row := q.db.QueryRow(ctx, holdsWhiteboardTemplate, payload)
+	var held bool
+	err := row.Scan(&held)
+	return held, err
+}
+
+const holdsWhiteboardTemplateMedia = `-- name: HoldsWhiteboardTemplateMedia :one
+SELECT EXISTS (
+  SELECT 1 FROM whiteboard_template_media
+  WHERE template_id = ($1::jsonb->>'template_id')::uuid
+    AND media_id = ($1::jsonb->>'media_id')::uuid
+) AS held
+`
+
+func (q *Queries) HoldsWhiteboardTemplateMedia(ctx context.Context, payload []byte) (bool, error) {
+	row := q.db.QueryRow(ctx, holdsWhiteboardTemplateMedia, payload)
 	var held bool
 	err := row.Scan(&held)
 	return held, err
@@ -8910,9 +8960,13 @@ func (q *Queries) ImportWebhookSubscription(ctx context.Context, arg ImportWebho
 
 const importWhiteboard = `-- name: ImportWhiteboard :execrows
 INSERT INTO whiteboard (id, tenant_id, hub_id, title, scene, deleted_at, created_by, created_at, updated_by, updated_at, version,
-                        deleted_by_type, deleted_by_id, parent_page_id, order_key)
+                        deleted_by_type, deleted_by_id, parent_page_id, order_key, background, background_color)
 SELECT r.id, r.tenant_id, r.hub_id, r.title, r.scene, r.deleted_at, r.created_by, r.created_at, r.updated_by,
-       r.updated_at, r.version, r.deleted_by_type, r.deleted_by_id, r.parent_page_id, r.order_key
+       r.updated_at, r.version, r.deleted_by_type, r.deleted_by_id, r.parent_page_id, r.order_key,
+       -- An archive written before migration 0474 holds dotted boards.
+       COALESCE(r.background, 'DOTS'),
+       -- One written before migration 0475 holds boards of the Default colour.
+       COALESCE(r.background_color, 'DEFAULT')
 FROM jsonb_populate_record(
   NULL::whiteboard,
   $1::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
@@ -8927,7 +8981,9 @@ ON CONFLICT (id) DO UPDATE SET
   deleted_by_type = EXCLUDED.deleted_by_type,
   deleted_by_id = EXCLUDED.deleted_by_id,
   parent_page_id = EXCLUDED.parent_page_id,
-  order_key = EXCLUDED.order_key
+  order_key = EXCLUDED.order_key,
+  background = EXCLUDED.background,
+  background_color = EXCLUDED.background_color
 WHERE $2::boolean
 `
 
@@ -8992,6 +9048,57 @@ ON CONFLICT (tenant_id, whiteboard_id, media_id) DO NOTHING
 
 func (q *Queries) ImportWhiteboardMedia(ctx context.Context, payload []byte) (int64, error) {
 	result, err := q.db.Exec(ctx, importWhiteboardMedia, payload)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const importWhiteboardTemplate = `-- name: ImportWhiteboardTemplate :execrows
+INSERT INTO whiteboard_template (id, tenant_id, name, description, scene, created_by, created_at, updated_by, updated_at,
+                                 deleted_at, version)
+SELECT r.id, r.tenant_id, r.name, r.description, r.scene, r.created_by, r.created_at, r.updated_by, r.updated_at,
+       r.deleted_at, r.version
+FROM jsonb_populate_record(
+  NULL::whiteboard_template,
+  $1::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
+) r
+ON CONFLICT (id) DO UPDATE SET
+  name = EXCLUDED.name,
+  description = EXCLUDED.description,
+  scene = EXCLUDED.scene,
+  updated_by = EXCLUDED.updated_by,
+  updated_at = EXCLUDED.updated_at,
+  deleted_at = EXCLUDED.deleted_at,
+  version = EXCLUDED.version
+WHERE $2::boolean
+`
+
+type ImportWhiteboardTemplateParams struct {
+	Payload   []byte
+	Overwrite bool
+}
+
+func (q *Queries) ImportWhiteboardTemplate(ctx context.Context, arg ImportWhiteboardTemplateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, importWhiteboardTemplate, arg.Payload, arg.Overwrite)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const importWhiteboardTemplateMedia = `-- name: ImportWhiteboardTemplateMedia :execrows
+INSERT INTO whiteboard_template_media (tenant_id, template_id, media_id)
+SELECT r.tenant_id, r.template_id, r.media_id
+FROM jsonb_populate_record(
+  NULL::whiteboard_template_media,
+  $1::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
+) r
+ON CONFLICT (tenant_id, template_id, media_id) DO NOTHING
+`
+
+func (q *Queries) ImportWhiteboardTemplateMedia(ctx context.Context, payload []byte) (int64, error) {
+	result, err := q.db.Exec(ctx, importWhiteboardTemplateMedia, payload)
 	if err != nil {
 		return 0, err
 	}

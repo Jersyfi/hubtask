@@ -37,7 +37,7 @@ async function answering(page, answers) {
 
 const boardMenu = async (page) => {
   await page.locator('[data-board-menu]').click();
-  return page.getByRole('menu', { name: 'More on this board' });
+  return page.getByRole('menu', { name: 'More on this whiteboard' });
 };
 
 test('a board moves to another hub after the pre-check, which says what changes (UC-WRK-50 check 18)', async (t) => {
@@ -46,7 +46,7 @@ test('a board moves to another hub after the pre-check, which says what changes 
   t.after(close);
   const seen = await answering(page, {
     [`/whiteboards/${MAP.id}:move-to-hub-preview`]: { json: { movable: true, obstacles: [], consequences: [] } },
-    [`/whiteboards/${MAP.id}:move-to-hub`]: { json: (({ writable: _w, ...board }) => board)(boardRead({ ...MAP, hub_id: PD.id, version: 2 })) },
+    [`/whiteboards/${MAP.id}:move-to-hub`]: { json: (({ writable: _w, scene_version: _v, scene_bytes: _b, file_count: _f, ...board }) => board)(boardRead({ ...MAP, hub_id: PD.id, version: 2 })) },
   });
   await (await boardMenu(page)).getByRole('menuitem', { name: 'Move to another hub' }).click();
   const dialog = page.getByRole('dialog', { name: `Move “${MAP.title}”` });

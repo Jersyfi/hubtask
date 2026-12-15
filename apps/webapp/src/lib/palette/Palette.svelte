@@ -30,7 +30,7 @@
 
   import { palette } from './palette.svelte.ts';
   import { commands } from './commands.svelte.ts';
-  import { groupOf, indexOfKey, keyOf, rank, rowId, step, type Candidate, type Group, type Row } from './rows.ts';
+  import { groupOf, indexOfKey, keyOf, rank, rowId, step, type Candidate, type Row } from './rows.ts';
   import { collectionOffers, containerOffers, goToIcon, goToOffers, placeTabOffers, placeOffers, type Offer, type Placed, type Reach, type Target } from './sources.ts';
   import { frameActionOffers, recentOffers, settingOffers } from './registry.ts';
   import { partOffers } from './partoffers.ts';
@@ -61,11 +61,13 @@
   import { people } from '../data/people.svelte.ts';
   import { privateHubs } from '../data/privatehubs.svelte.ts';
   import { search } from '../data/search.svelte.ts';
+  import { HANDLE, mint } from '../data/searchhandle.ts';
   import { searchAll } from '../data/everything.ts';
+  import { askFind } from '../whiteboards/findhit.ts';
   import { content, parse, structural } from '../data/searchquery.ts';
   import { compactLine } from '../search/queryline.ts';
   import { views } from '../data/views.svelte.ts';
-  import { BAR_KINDS, arrange, keyIn, kindsOn, markWords, wikiIn, wordKind, pathOf as hitPath, personLine, requestOf, saysItsKind, scopesOf, tileOf, type Answer, type Hit, type Scope } from '../search/everything.ts';
+  import { BAR_KINDS, PALETTE_ASKED, arrange, hitCount, keyIn, kindsOn, markWords, wikiIn, wordKind, pathOf as hitPath, personLine, requestOf, saysItsKind, scopesOf, tileOf, type Answer, type Hit, type Scope } from '../search/everything.ts';
   import { workspace } from '../data/workspace.svelte.ts';
   import { viewport } from '../frame/viewport.svelte.ts';
   import { DRAWABLE } from '../entries/layouts.ts';
@@ -347,6 +349,7 @@
   // ------------------------------------------------------------------------------------------
 
   const kinds = $derived(kindsOn(BAR_KINDS, manifest.value?.modules_on as readonly string[] | undefined));
+  const asked = $derived(kindsOn(PALETTE_ASKED, manifest.value?.modules_on as readonly string[] | undefined));
   const wikiOn = $derived(wikiIn(manifest.value?.modules_on as readonly string[] | undefined));
   const scopes = $derived(scopesOf(answer.facets, kinds, hereHub !== undefined));
   const arranged = $derived(isCommandsOnly ? { best: [], more: [] } : arrange(answer.data, kinds, scope === 'ALL' || scope === 'HERE' ? undefined : scope));
@@ -394,7 +397,12 @@
   const allRow = $derived(rows.find((row) => row.kind === 'all'));
   const makeRow = $derived(rows.find((row) => row.kind === 'make'));
   const jumpRow = $derived(rows.find((row) => row.kind === 'jump'));
-  const total = $derived(scopes[0]?.count ?? 0);
+  const total = $derived(hitCount(answer.facets, asked));
+  /**
+   * The foot's words: the hits it opens, counted as the search page lists them, comments too, and
+   * named as the search's - *All* counts only the kinds the palette draws; with none, the search itself.
+   */
+  const allLabel = $derived(words === '' || total === 0 ? t('app.searchmenu.open') : t('app.palette.all_hits', { count: total }));
   /** A phone draws *Filter* and *Show all* as a foot under the hits, as thumbs reach them (palette m 4). */
   const hasPhoneFoot = $derived(host === 'dialog' && viewport.isCompact && words !== '' && !isCommandsOnly && allRow !== undefined);
   const scopeName = (each: Scope) => (each.id === 'HERE' ? t('app.palette.scope_here', { name: hereHub?.name ?? '' }) : t('app.palette.scope', { kind: wordKind(each.id, wikiOn) }));
@@ -425,7 +433,7 @@
    */
   let generation = 0;
   $effect(() => {
-    const body = isOpen && !isCommandsOnly ? requestOf(words, kinds, { size: 8, hubId: scope === 'HERE' ? hereHub?.id : undefined }) : undefined;
+    const body = isOpen && !isCommandsOnly ? requestOf(words, asked, { size: 8, hubId: scope === 'HERE' ? hereHub?.id : undefined }) : undefined;
     if (!body) {
       answer = { data: [], facets: [] };
       searching = false;
@@ -483,6 +491,11 @@
     if (node && !node.contains(document.activeElement)) node.querySelector('input')?.focus();
   });
 
+  $effect(() => {
+    const input = host === 'bar' ? form?.querySelector('input') : null;
+    return input ? palette.hold(input) : undefined;
+  });
+
   // Summoned again, the words left from the last question are selected: typing replaces them.
   $effect(() => {
     if (palette.summons === 0 || !isOpen) return;
@@ -495,9 +508,16 @@
 
   /** Hands the words over and goes to the search screen, optionally narrowed or with the filter open. */
   function goSearch(narrowing: string, options: { handOver: boolean; openEditor?: boolean }) {
-    if (options.handOver && words !== '') search.handOver(words);
+    const isHanded = options.handOver && words !== '';
+    if (isHanded) search.handOver(words);
+    // Also kept under a handle of this tab's own (`searchhandle.ts`): a navigation that loads a
+    // newer release in full (`release.ts`) loses what was handed over, and the address names the
+    // handle, never the words.
+    const handle = isHanded ? mint((bytes) => crypto.getRandomValues(bytes)) : undefined;
+    if (handle) search.remember(handle, words);
     const carried = new URLSearchParams({
       ...(narrowing === '' ? {} : { f: narrowing }),
+      ...(handle ? { [HANDLE]: handle } : {}),
       ...(options.openEditor ? { edit: '1' } : {}),
     }).toString();
     finish(() => onnavigate(carried === '' ? '/search' : `/search?${carried}`));
@@ -590,6 +610,7 @@
         return finish(() => onnavigate('/search'));
       }
       const path = hitPath(hit);
+      if (path) askFind(hit);
       if (path) finish(() => onnavigate(path));
       return;
     }
@@ -661,7 +682,7 @@
 
   function iconOf(row: Row): IconName {
     if (row.kind === 'container') return containers.find(row.id)?.type === 'HUB' ? 'hub' : 'collection';
-    if (row.kind === 'source') return 'sparkles';
+    if (row.kind === 'source') return sourcedByKey.get(row.id)?.icon ?? 'sparkles';
     if (row.kind === 'place') return row.id.startsWith('page:') ? 'file-text' : 'arrow-right';
     if (row.kind === 'setting') return 'settings';
     if (row.kind === 'recent') return 'clock';
@@ -686,12 +707,13 @@
 
   /** The match rows under their headings, in the order `rank` put them - which is the arrows' order. */
   const groups = $derived.by(() => {
-    const drawn: { id: Group | 'source'; rows: Row[] }[] = [];
+    const drawn: { id: string; heading?: string; rows: Row[] }[] = [];
     for (const row of matchRows) {
-      const id = row.kind === 'source' ? 'source' : groupOf(row.kind as Candidate['kind']);
+      const own = row.kind === 'source' ? sourcedByKey.get(row.id)?.group : undefined;
+      const id = own ? `source-${own.id}` : row.kind === 'source' ? 'source' : groupOf(row.kind as Candidate['kind']);
       const last = drawn.at(-1);
       if (last?.id === id) last.rows.push(row);
-      else drawn.push({ id, rows: [row] });
+      else drawn.push({ id, heading: own?.heading, rows: [row] });
     }
     return drawn;
   });
@@ -750,7 +772,7 @@
     role="option"
     id={rowId(row)}
     aria-selected={keyOf(row) === activeKey}
-    aria-keyshortcuts={shortcut ? ariaKeysOf(shortcut).join(' ') : undefined}
+    aria-keyshortcuts={shortcut ? ariaKeysOf(shortcut).join(' ') : row.kind === 'source' ? sourcedByKey.get(row.id)?.aria : undefined}
     class="row"
     data-active={keyOf(row) === activeKey ? '' : undefined}
     onmouseenter={() => (activeKey = keyOf(row))}
@@ -767,7 +789,8 @@
     {#if context}<span class="context">{context}</span>{/if}
     <!-- What a row is, said to a reader; the group's heading already says it to the eye. -->
     <VisuallyHidden>{kindOf(row)}</VisuallyHidden>
-    {#if shortcut}<span class="key" aria-hidden="true"><Kbd size="sm">{drawnKeysOf(shortcut)[0]}</Kbd></span>{/if}
+    {#if shortcut}<span class="key" aria-hidden="true"><Kbd size="sm">{drawnKeysOf(shortcut)[0]}</Kbd></span>
+    {:else if row.kind === 'source' && sourcedByKey.get(row.id)?.keys?.[0]}<span class="key" aria-hidden="true"><Kbd size="sm">{sourcedByKey.get(row.id)?.keys?.[0]}</Kbd></span>{/if}
   </button>
 {/snippet}
 
@@ -862,7 +885,7 @@
 
     {#each groups as group (group.id)}
       <div role="group" aria-labelledby={`${host}-palette-${group.id}`}>
-        <p class="head" id={`${host}-palette-${group.id}`}>{t(words === '' ? 'app.palette.quick_head' : 'app.palette.group', { group: group.id })}</p>
+        <p class="head" id={`${host}-palette-${group.id}`}>{group.heading ?? t(words === '' ? 'app.palette.quick_head' : 'app.palette.group', { group: group.id })}</p>
         {#each group.rows as row (keyOf(row))}
           {@render option(row)}
         {/each}
@@ -896,7 +919,7 @@
           onclick={() => pick(allRow)}
         >
           <Icon name="search" />
-          <span class="title">{words === '' ? t('app.searchmenu.open') : t('app.palette.all_hits', { count: total })}</span>
+          <span class="title">{allLabel}</span>
           <span class="key" aria-hidden="true"><Kbd size="sm">{words === '' ? '↵' : '⌘↵'}</Kbd></span>
           <VisuallyHidden><span id={enterHintId}>{t('app.palette.enter_hint')}</span></VisuallyHidden>
         </button>
@@ -961,7 +984,7 @@
       {#if hasPhoneFoot && allRow}
         <div class="phone-foot">
           {#if scopes.length > 1}<Button tone="secondary" icon="funnel" onclick={() => (isFilterOpen = true)}>{t('app.palette.filter')}</Button>{/if}
-          <Button tone="primary" onclick={() => pick(allRow)}>{t('app.palette.all_hits', { count: total })}</Button>
+          <Button tone="primary" onclick={() => pick(allRow)}>{allLabel}</Button>
         </div>
       {/if}
     </form>

@@ -1,0 +1,7 @@
+{"format":"hubtask.whiteboard","version":1,"title":"Retro\nsecond line","exported_at":"2026-01-10T09:00:00Z",
+ "elements":[
+  {"id":"n1","kind":"STICKY","x":10,"y":20,"width":160,"height":160,"text":"Went well","color_token":"amber","locked":false},
+  {"id":"s1","kind":"SHAPE","x":300,"y":20,"width":120,"height":80,"text":"Box","color_token":null,"shape":"DIAMOND"},
+  {"id":"c1","kind":"CONNECTOR","x":170,"y":100,"width":130,"height":0,"text":"","from":"n1","to":"s1","route":"ELBOW","start":"NONE","end":"ARROW"},
+  {"id":"p1","kind":"IMAGE","x":0,"y":300,"width":200,"height":100,"text":"","media_id":"0192f000-0000-7000-8000-0000000000aa"}
+ ]}

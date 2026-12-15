@@ -8,13 +8,26 @@
  */
 
 import type { Point } from './geometry.ts';
-import type { Element, Pen } from './scene.ts';
+import { isDefaultMember, lineLook, type Element, type Pen, type StrokeStyle, type StrokeWidth } from './scene.ts';
 
 /** The most points one stroke keeps; a longer line becomes several strokes. */
 export const MAX_STROKE_POINTS = 1000;
 
 /** How wide each pen draws, in board units. */
 export const PEN_WIDTH: Record<Pen, number> = { PEN: 3, HIGHLIGHTER: 16 };
+
+/** How wide a stroke draws: a pen this client does not know - the live document's word - draws as the pen. */
+export function penWidth(pen: string | undefined): number {
+  return pen === 'HIGHLIGHTER' ? PEN_WIDTH.HIGHLIGHTER : PEN_WIDTH.PEN;
+}
+
+/** A stroke's width is its pen's, halved or doubled (`specification.md` §2.1: MEDIUM is the pen's own). */
+const WIDTH_SHARE = { THIN: 0.5, MEDIUM: 1, THICK: 2 } as const;
+
+/** How wide a stroke draws, its pen's width by its own `stroke_width`. */
+export function strokeWidthOf(e: Pick<Element, 'kind' | 'pen' | 'stroke_width' | 'stroke_style'>): number {
+  return penWidth(e.pen) * WIDTH_SHARE[lineLook(e).width];
+}
 
 /** Drops the points that bend a line by less than a tolerance (Ramer-Douglas-Peucker). */
 export function simplify(points: readonly Point[], tolerance = 1.5): Point[] {
@@ -42,10 +55,26 @@ export function simplify(points: readonly Point[], tolerance = 1.5): Point[] {
   return points.filter((_, i) => keep[i] === 1);
 }
 
-/** A drawn line as strokes of the board: simplified, cut into pieces the board keeps, each in its own box. */
-export function strokesOf(line: readonly Point[], pen: Pen, newId: () => string, colour?: string): Element[] {
+/** What a pen draws with: a label colour (ink without one), a width and, for the pen, a style. */
+export interface PenOptions {
+  color?: string;
+  width?: StrokeWidth;
+  style?: StrokeStyle;
+}
+
+/**
+ * A drawn line as strokes of the board: simplified, cut into pieces the board keeps, each in its own
+ * box, with its pen's options. A member at the stroke's default is left out, as the live document
+ * leaves it out, and a marker stores no style.
+ */
+export function strokesOf(line: readonly Point[], pen: Pen, newId: () => string, options: PenOptions = {}): Element[] {
   const points = simplify(line);
   if (points.length === 0) return [];
+  const looks = {
+    ...(options.color ? { color_token: options.color } : {}),
+    ...(options.width && !isDefaultMember('STROKE', 'stroke_width', options.width) ? { stroke_width: options.width } : {}),
+    ...(pen !== 'HIGHLIGHTER' && options.style && !isDefaultMember('STROKE', 'stroke_style', options.style) ? { stroke_style: options.style } : {}),
+  };
   const out: Element[] = [];
   for (let start = 0; start < points.length; start += MAX_STROKE_POINTS - 1) {
     const piece = points.slice(start, start + MAX_STROKE_POINTS);
@@ -60,7 +89,7 @@ export function strokesOf(line: readonly Point[], pen: Pen, newId: () => string,
     out.push({
       id: newId(), kind: 'STROKE', pen, x, y, width: Math.ceil(right) - x, height: Math.ceil(bottom) - y,
       points: piece.flatMap((p) => [round(p.x - x), round(p.y - y)]),
-      ...(colour ? { color_token: colour } : {}),
+      ...looks,
     });
   }
   return out;
@@ -91,10 +120,10 @@ export function strokePath(e: Element): string {
   return `${d} L ${n(last.x)} ${n(last.y)}`;
 }
 
-/** Whether the eraser at a point, of a radius, touches a stroke. */
+/** Whether the eraser at a point, of a radius, touches a stroke anywhere within its drawn width. */
 export function touches(e: Element, at: Point, radius: number): boolean {
   if (e.kind !== 'STROKE') return false;
-  const reach = radius + PEN_WIDTH[e.pen ?? 'PEN'] / 2;
+  const reach = radius + strokeWidthOf(e) / 2;
   if (at.x < e.x - reach || at.x > e.x + e.width + reach || at.y < e.y - reach || at.y > e.y + e.height + reach) return false;
   const points = strokePoints(e);
   if (points.length === 1) return Math.hypot(at.x - (points[0] as Point).x, at.y - (points[0] as Point).y) <= reach;

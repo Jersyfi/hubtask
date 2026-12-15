@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	changelog "github.com/Jersyfi/hubtask/core/application/repository/sync"
 	repository "github.com/Jersyfi/hubtask/core/application/repository/whiteboard"
 	workrepo "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
@@ -296,23 +297,23 @@ func TestABoardIsDrawnAndReadBack(t *testing.T) {
 // it; a member of another hub does not find a private hub's board.
 func TestABoardKeepsItsHubsMemberships(t *testing.T) {
 	s, _, _ := studio(gate{reader: true})
-	board, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Plan"})
+	board, _, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Plan"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, writable, err := ReadWhiteboard{Studio: s}.Execute(context.Background(), actor(bert), board.ID)
+	_, writable, _, err := ReadWhiteboard{Studio: s}.Execute(context.Background(), actor(bert), board.ID)
 	if err != nil || writable {
 		t.Fatalf("a reader: writable %v, err %v", writable, err)
 	}
 	title := "Mine"
-	if _, err := (UpdateWhiteboard{Studio: s}).Execute(context.Background(), actor(bert), UpdateWhiteboardCommand{ID: board.ID, Change: domain.Change{Title: &title}}); err == nil {
+	if _, _, err := (UpdateWhiteboard{Studio: s}).Execute(context.Background(), actor(bert), UpdateWhiteboardCommand{ID: board.ID, Change: domain.Change{Title: &title}}); err == nil {
 		t.Fatal("a reader drew on the board")
 	}
-	secret, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: private, Title: "Secret"})
+	secret, _, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: private, Title: "Secret"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := (ReadWhiteboard{Studio: s}).Execute(context.Background(), actor(bert), secret.ID); err == nil {
+	if _, _, _, err := (ReadWhiteboard{Studio: s}).Execute(context.Background(), actor(bert), secret.ID); err == nil {
 		t.Fatal("a private hub's board was read by another person")
 	}
 	place, err := (Locator{Studio: s}).Locate(context.Background(), actor(anna), secret.ID)
@@ -328,7 +329,7 @@ func TestABoardKeepsItsHubsMemberships(t *testing.T) {
 // A scene that is not well-formed is refused whole, by its code, and nothing is written.
 func TestAMalformedSceneIsRefused(t *testing.T) {
 	s, boards, _ := studio(gate{})
-	board, _ := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Plan"})
+	board, _, _ := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Plan"})
 	for _, tc := range []struct {
 		name     string
 		elements any
@@ -358,7 +359,7 @@ func TestABoardIsExportedAndReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	board, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Retro", Scene: scene})
+	board, _, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Retro", Scene: scene})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -416,11 +417,11 @@ func TestABoardIsExportedAndReadBack(t *testing.T) {
 func TestABoardGoesToTheTrashAndComesBack(t *testing.T) {
 	s, _, _ := studio(gate{})
 	scene, _ := s.sceneOf(usecase.Input{"elements": sent()})
-	board, _ := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Retro", Scene: scene})
+	board, _, _ := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Retro", Scene: scene})
 	if _, err := (TrashWhiteboard{Studio: s}).Execute(context.Background(), actor(anna), board.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := (ReadWhiteboard{Studio: s}).Execute(context.Background(), actor(anna), board.ID); detail(err) != "whiteboards.not_found" {
+	if _, _, _, err := (ReadWhiteboard{Studio: s}).Execute(context.Background(), actor(anna), board.ID); detail(err) != "whiteboards.not_found" {
 		t.Fatalf("a trashed board was read: %v", err)
 	}
 	if list, _, _ := (ListWhiteboards{Studio: s}).Execute(context.Background(), actor(anna), hub, false, "", 0, false); len(list) != 0 {
@@ -440,7 +441,7 @@ func TestABoardGoesToTheTrashAndComesBack(t *testing.T) {
 func TestABoardComesBackOnlyIntoAHubWithRoom(t *testing.T) {
 	s, boards, _ := studio(gate{})
 	ctx := context.Background()
-	board, _ := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Retro"})
+	board, _, _ := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Retro"})
 	if _, err := (TrashWhiteboard{Studio: s}).Execute(ctx, actor(anna), board.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -536,6 +537,16 @@ func TestABoardKeepsItsHistory(t *testing.T) {
 	if got := len(boards.versions[shared.MustParseID(id)]); got != 3 {
 		t.Fatalf("a save after a named version folded into it: %d versions", got)
 	}
+	// An empty name takes the name away, as the contract says; the input's check lets it through.
+	naming := NameWhiteboardVersion{Studio: s}.Descriptor()
+	cleared := usecase.Input{"whiteboard_id": id, "seq": 2, "name": ""}
+	if err := naming.ValidateInput(cleared); err != nil {
+		t.Fatalf("an empty name was refused: %v", err)
+	}
+	unnamed, err := naming.Handler.Invoke(context.Background(), actor(anna), cleared)
+	if err != nil || unnamed["name"] != nil || boards.versions[shared.MustParseID(id)][1].Name != "" {
+		t.Fatalf("unnamed %+v, %v, %+v", unnamed, err, boards.versions[shared.MustParseID(id)])
+	}
 	readOnly := s
 	readOnly.Authorizer = gate{reader: true}
 	if _, err := (NameWhiteboardVersion{Studio: readOnly}).Descriptor().Handler.Invoke(context.Background(), actor(bert), usecase.Input{"whiteboard_id": id, "seq": 1, "name": "x"}); err == nil {
@@ -557,8 +568,20 @@ func (s *store) HoldsMedia(_ context.Context, boardID, mediaID shared.ID) (bool,
 	return slices.Contains(s.media[boardID], mediaID), nil
 }
 
+func (s *store) PlacedMedia(_ context.Context, boardID shared.ID) ([]shared.ID, error) {
+	return slices.Clone(s.media[boardID]), nil
+}
+
 func (s *store) CountMedia(_ context.Context, boardID shared.ID) (int, error) {
 	return len(s.media[boardID]), nil
+}
+
+func (s *store) Files(_ context.Context, boardID shared.ID) ([]repository.BoardFile, error) {
+	out := make([]repository.BoardFile, 0, len(s.media[boardID]))
+	for _, id := range s.media[boardID] {
+		out = append(out, repository.BoardFile{MediaID: id, Name: "file-" + id.String(), ContentType: "image/png", ByteSize: 10})
+	}
+	return out, nil
 }
 
 // A trash holding more than a page answers the next page's cursor, and none on the last.
@@ -578,11 +601,78 @@ func TestATrashBeyondAPageNamesTheNextPage(t *testing.T) {
 	}
 }
 
+// sizer measures every object as so many bytes, and the array's brackets.
+type sizer struct{ each int }
+
+func (s sizer) Bytes(scene domain.Scene) (int, error) { return 2 + s.each*len(scene.Elements), nil }
+
+// UC-CNV-01 check 24: a save whose objects are over 4 MiB as stored is refused with
+// whiteboards.scene_too_large, both sizes named, and nothing is written; a make is refused alike.
+func TestASceneOverFourMebibytesIsRefused(t *testing.T) {
+	s, boards, sink := studio(gate{})
+	each := domain.MaxSceneBytes/len(sent()) + 1
+	s.Sizer = sizer{each: each}
+	registry, err := usecase.NewRegistry(nil, CreateWhiteboard{Studio: s}.Descriptor(), UpdateWhiteboard{Studio: s}.Descriptor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	_, err = registry.Invoke(ctx, CreateWhiteboardName, actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Big", "elements": sent()})
+	if detail(err) != "whiteboards.scene_too_large" {
+		t.Fatalf("making a board over the limit answered %v", err)
+	}
+	out, err := registry.Invoke(ctx, CreateWhiteboardName, actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Big"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := len(sink.entries)
+	_, err = registry.Invoke(ctx, UpdateWhiteboardName, actor(anna), usecase.Input{"whiteboard_id": out["id"], "elements": sent()})
+	coded := shared.AsError(err)
+	if detail(err) != "whiteboards.scene_too_large" || coded.Params["maximum"] != "4194304" ||
+		coded.Params["size"] != fmt.Sprint(2+each*len(sent())) {
+		t.Fatalf("a save over the limit answered %v", err)
+	}
+	if board := boards.boards[shared.ID(out["id"].(string))]; len(board.Scene.Elements) != 0 || board.Version != 1 || len(sink.entries) != entries {
+		t.Errorf("a refused save wrote: %d objects, version %d, %d audit entries more", len(board.Scene.Elements), board.Version, len(sink.entries)-entries)
+	}
+}
+
+// UC-CNV-01 check 24: making, reading and saving a board answer how full it is - its objects'
+// stored size and the files placed on it - and a rename measures the scene that stands.
+func TestEveryAnswerWithTheSceneSaysHowFullTheBoardIs(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	s.Sizer = sizer{each: 100}
+	ctx := context.Background()
+	made, err := CreateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Plan", "elements": sent()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if made["scene_bytes"] != 502 || made["file_count"] != 0 {
+		t.Errorf("making answered %v bytes and %v files, want 502 and 0", made["scene_bytes"], made["file_count"])
+	}
+	id := shared.ID(made["id"].(string))
+	if err := boards.AttachMedia(ctx, id, annasPicture); err != nil {
+		t.Fatal(err)
+	}
+	read, err := ReadWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(bert), usecase.Input{"whiteboard_id": id.String()})
+	if err != nil || read["scene_bytes"] != 502 || read["file_count"] != 1 {
+		t.Errorf("reading answered %v bytes and %v files, %v; want 502 and 1", read["scene_bytes"], read["file_count"], err)
+	}
+	saved, err := UpdateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": id.String(), "elements": sent()[:2]})
+	if err != nil || saved["scene_bytes"] != 202 || saved["file_count"] != 1 {
+		t.Errorf("saving answered %v bytes and %v files, %v; want 202 and 1", saved["scene_bytes"], saved["file_count"], err)
+	}
+	renamed, err := UpdateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": id.String(), "title": "Plan B"})
+	if err != nil || renamed["scene_bytes"] != 202 {
+		t.Errorf("renaming answered %v bytes, %v; want the standing scene's 202", renamed["scene_bytes"], err)
+	}
+}
+
 // UC-WRK-50 check 18: a board is exported within the reader's rights - one who may not read its hub
 // gets it as not found, and nothing is recorded as an export.
 func TestABoardIsNotExportedToAReaderWithoutRead(t *testing.T) {
 	s, _, sink := studio(gate{})
-	board, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: private, Title: "Mine"})
+	board, _, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: private, Title: "Mine"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -595,5 +685,166 @@ func TestABoardIsNotExportedToAReaderWithoutRead(t *testing.T) {
 		if entry.Action == BoardExportedAction {
 			t.Error("a refused export was recorded as an export")
 		}
+	}
+}
+
+// UC-CNV-01 check 32: whoever may write the board sets its background through the descriptor's
+// input, every door's, and reads it back; the change log carries it; a reader of the hub is refused
+// as a reader's rename is, and the board stays as it was.
+func TestUpdateWhiteboardSetsTheBackground(t *testing.T) {
+	s, boards, _ := studio(gate{reader: true})
+	log := &changeLog{}
+	s.Changes, s.HLC = log, &hlcs{}
+	ctx := context.Background()
+	out, err := CreateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Retro"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out["background"] != "DOTS" {
+		t.Fatalf("a new board's background %v, want DOTS", out["background"])
+	}
+	id := out["id"].(string)
+	update := UpdateWhiteboard{Studio: s}.Descriptor()
+	set, err := update.Handler.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": id, "background": "LINES"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := ReadWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(bert), usecase.Input{"whiteboard_id": id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if set["background"] != "LINES" || read["background"] != "LINES" {
+		t.Fatalf("answered %v, read back %v, want LINES", set["background"], read["background"])
+	}
+	last := log.changes[len(log.changes)-1]
+	if last.Op != changelog.Upsert || last.Payload["background"] != "LINES" {
+		t.Fatalf("the change log recorded %+v", last)
+	}
+	if _, err := update.Handler.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": id, "background": "GRID"}); detail(err) != "whiteboards.background_invalid" {
+		t.Fatalf("GRID: %v", err)
+	}
+	if _, err := update.Handler.Invoke(ctx, actor(bert), usecase.Input{"whiteboard_id": id, "background": "NONE"}); !errors.Is(err, shared.ErrNotFound) || detail(err) != "containers.not_found" {
+		// The gate's refusal, as the fake gate answers every refused write.
+		t.Fatalf("a reader's background: %v, want the gate's refusal", err)
+	}
+	if got := boards.boards[shared.MustParseID(id)].Background; got != domain.BackgroundLines {
+		t.Fatalf("after a reader's refusal the board's background is %q", got)
+	}
+}
+
+// A change of the background alone adds no version and folds none: a version holds the title and
+// the objects. A change of the title and the background makes one as today.
+func TestABackgroundChangeMakesNoVersion(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	at := start
+	s.Clock = movingClock{at: &at}
+	ctx := context.Background()
+	out, err := CreateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Retro"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := out["id"].(string)
+	update := UpdateWhiteboard{Studio: s}.Descriptor().Handler
+	if _, err := update.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": id, "elements": sent()[:1]}); err != nil {
+		t.Fatal(err)
+	}
+	before := slices.Clone(boards.versions[shared.MustParseID(id)])
+	// Past a session's gap a change that makes a version adds one; within it, it folds.
+	at = at.Add(domain.SessionGap)
+	if _, err := update.Invoke(ctx, actor(bert), usecase.Input{"whiteboard_id": id, "background": "NONE"}); err != nil {
+		t.Fatal(err)
+	}
+	after := boards.versions[shared.MustParseID(id)]
+	if len(after) != len(before) || after[len(after)-1].AuthorID != before[len(before)-1].AuthorID {
+		t.Fatalf("a background change touched the history: %d versions by %v, before %d by %v",
+			len(after), after[len(after)-1].AuthorID, len(before), before[len(before)-1].AuthorID)
+	}
+	if _, err := update.Invoke(ctx, actor(bert), usecase.Input{"whiteboard_id": id, "title": "Retro 2", "background": "LINES"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(boards.versions[shared.MustParseID(id)]); got != len(before)+1 {
+		t.Fatalf("a rename with a background made %d versions, want %d", got, len(before)+1)
+	}
+}
+
+// UC-CNV-01 check 36: whoever may write the board sets its colour through the descriptor's input,
+// every door's, and reads it back; the change log carries it; a reader of the hub is refused by the
+// write gate, and the board stays as it was.
+func TestUpdateWhiteboardSetsTheBackgroundColor(t *testing.T) {
+	s, boards, _ := studio(gate{reader: true})
+	log := &changeLog{}
+	s.Changes, s.HLC = log, &hlcs{}
+	ctx := context.Background()
+	out, err := CreateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Retro"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out["background_color"] != "DEFAULT" {
+		t.Fatalf("a new board's colour %v, want DEFAULT", out["background_color"])
+	}
+	id := out["id"].(string)
+	update := UpdateWhiteboard{Studio: s}.Descriptor()
+	set, err := update.Handler.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": id, "background_color": "AMBER"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := ReadWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(bert), usecase.Input{"whiteboard_id": id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if set["background_color"] != "AMBER" || read["background_color"] != "AMBER" {
+		t.Fatalf("answered %v, read back %v, want AMBER", set["background_color"], read["background_color"])
+	}
+	last := log.changes[len(log.changes)-1]
+	if last.Op != changelog.Upsert || last.Payload["background_color"] != "AMBER" {
+		t.Fatalf("the change log recorded %+v", last)
+	}
+	if _, err := update.Handler.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": id, "background_color": "PAPER"}); detail(err) != "whiteboards.background_color_invalid" {
+		t.Fatalf("PAPER: %v", err)
+	}
+	if _, err := update.Handler.Invoke(ctx, actor(bert), usecase.Input{"whiteboard_id": id, "background_color": "VIOLET"}); !errors.Is(err, shared.ErrNotFound) || detail(err) != "containers.not_found" {
+		t.Fatalf("a reader's colour: %v, want the gate's refusal", err)
+	}
+	if got := boards.boards[shared.MustParseID(id)].BackgroundColor; got != domain.BackgroundColorAmber {
+		t.Fatalf("after a reader's refusal the board's colour is %q", got)
+	}
+}
+
+// A change of the colour alone, or of the colour and the background, adds no version and folds
+// none; a change of the title and the colour makes one as today.
+func TestABackgroundColorChangeMakesNoVersion(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	at := start
+	s.Clock = movingClock{at: &at}
+	ctx := context.Background()
+	out, err := CreateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Retro"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := out["id"].(string)
+	update := UpdateWhiteboard{Studio: s}.Descriptor().Handler
+	if _, err := update.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": id, "elements": sent()[:1]}); err != nil {
+		t.Fatal(err)
+	}
+	before := slices.Clone(boards.versions[shared.MustParseID(id)])
+	at = at.Add(domain.SessionGap)
+	for _, in := range []usecase.Input{
+		{"whiteboard_id": id, "background_color": "BLUE"},
+		{"whiteboard_id": id, "background_color": "GREEN", "background": "LINES"},
+	} {
+		if _, err := update.Invoke(ctx, actor(bert), in); err != nil {
+			t.Fatal(err)
+		}
+		after := boards.versions[shared.MustParseID(id)]
+		if len(after) != len(before) || after[len(after)-1].AuthorID != before[len(before)-1].AuthorID {
+			t.Fatalf("%v touched the history: %d versions by %v, before %d by %v",
+				in, len(after), after[len(after)-1].AuthorID, len(before), before[len(before)-1].AuthorID)
+		}
+	}
+	if _, err := update.Invoke(ctx, actor(bert), usecase.Input{"whiteboard_id": id, "title": "Retro 2", "background_color": "VIOLET"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(boards.versions[shared.MustParseID(id)]); got != len(before)+1 {
+		t.Fatalf("a rename with a colour made %d versions, want %d", got, len(before)+1)
 	}
 }

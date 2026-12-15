@@ -136,6 +136,8 @@ function prefixes(selector) {
 }
 
 const isBackground = (property) => property === 'background' || property === 'background-color';
+// In SVG a group's or a shape's fill is the surface the words drawn over it stand on.
+const isFill = (property) => property === 'fill';
 
 /** findViolations returns every status told by colour alone in one file's source. */
 export function findViolations(file, source) {
@@ -163,8 +165,8 @@ export function findViolations(file, source) {
   const surfaces = new Map();
   for (const rule of all) {
     for (const { property, value } of rule.declarations) {
-      if (!isBackground(property)) continue;
-      const tones = reach(value, locals).status.filter((s) => s.role === 'surface' || s.role === 'accent').map((s) => s.tone);
+      if (!isBackground(property) && !isFill(property)) continue;
+      const tones = reach(value, locals).status.filter((s) => s.role === 'surface' || (s.role === 'accent' && !isFill(property))).map((s) => s.tone);
       for (const selector of rule.selectors) {
         const known = surfaces.get(selector) ?? new Set();
         tones.forEach((t) => known.add(t));

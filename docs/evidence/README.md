@@ -47,9 +47,9 @@ a real server, because the fixture agrees with whatever the client sends.
    start; `HUBTASK_SETUP_CODE=… scripts/dev-workspace.sh --bootstrap` spends it (or the *Set up
    Hubtask* card does), then `scripts/dev-workspace.sh` provisions more — through the product's own
    operations, password included.
-3. Raise `HUBTASK_RATE_LIMIT_BURST` for the walk (600 is enough): a cold entry page is a burst of
-   two dozen requests, and a scripted walk is many cold pages. `compose.yaml` does not forward it;
-   pass it through an override file.
+3. Keep the production limits. A signed-in token takes a page load at once (a third of its
+   minute, 200 in multi mode), so a walk needs no raise, and a raise would hide a page load that
+   outgrows it.
 4. Sign in through the page or `POST /auth/sessions`. A personal access token is refused by the
    snapshot and the stream, so a walk on one never fills the local copy.
 5. End the onboarding tour (`PATCH /accounts/{id}/preferences` with `onboarding_completed_at`), or it
@@ -98,7 +98,6 @@ export HUBTASK_BASE_URL=http://localhost:8080 HUBTASK_HTTP_ADDR=127.0.0.1:8080 H
 export HUBTASK_TENANCY_MODE=multi HUBTASK_ROLES=api,worker,scheduler,automation HUBTASK_LOG_FORMAT=json
 export HUBTASK_STORAGE_KIND=local HUBTASK_STORAGE_LOCAL_PATH=$DEMO/storage HUBTASK_BACKUP_LOCAL_PATH=$DEMO/backups
 export HUBTASK_RESTORE_DRILL_RECORD_FILE=$DEMO/state/last_success_unix
-export HUBTASK_RATE_LIMIT_BURST=600 HUBTASK_RATE_LIMIT_TENANT_BURST=2000
 export HUBTASK_DEMO_PASSWORD=$(openssl rand -base64 30 | tr -dc 'A-Za-z0-9' | cut -c1-18)
 EOF
 . "$DEMO/env.sh"

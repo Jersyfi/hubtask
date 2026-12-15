@@ -15,7 +15,10 @@
  * offers something stays `--dur-dwell-offering`, which is at least eight seconds - long enough to
  * read, decide and reach *Undo* by keyboard. Both are tokens, handed in by the caller. And it does
  * not run out while somebody is with it (WCAG 2.2.1): while the pointer is over a message or focus
- * is in it, it is held, and its time starts again when they leave.
+ * is in it, it is held, and its time starts again when they leave. One kind has no time at all
+ * (`isLasting`): a message that holds a person's unsaved words, which would be lost with it - and
+ * nothing else, as a message that never leaves crowds out the ones that do. It goes when it is
+ * used or dismissed, or when its caller takes it away.
  *
  * **What it says is said once, by the application's announcer** (`announce.svelte.ts`); the
  * drawing has no live region of its own. `Escape` does not reach it: a message is not a layer that
@@ -46,6 +49,19 @@ export interface ToastSpec {
    * sends nothing. Not done at sign-out, which keeps what was held back.
    */
   readonly onleave?: () => void;
+  /**
+   * Done when the person closes the message with its *Dismiss*, and only then: not when its act
+   * runs, it runs out or its caller takes it away. A message that held a person's words says
+   * through it that they are gone.
+   */
+  readonly ondismiss?: () => void;
+  /**
+   * Shown and not said: a message raised again beside a sentence that is the news. The announcer
+   * keeps only the last sentence said in one tick, so saying both would lose one of them.
+   */
+  readonly isUnsaid?: boolean;
+  /** Without an end of its own: only for a message that carries a person's unsaved words (P-03). */
+  readonly isLasting?: boolean;
 }
 
 export interface ToastEntry extends ToastSpec {
@@ -150,6 +166,7 @@ export class ToastModel {
   }
 
   #until(spec: ToastSpec, now: number): number | undefined {
+    if (spec.isLasting) return undefined;
     const dwell = this.#dwell(isOffering(spec));
     return dwell === undefined ? undefined : now + dwell;
   }

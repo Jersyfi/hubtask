@@ -111,7 +111,7 @@ test('a file card says one page and several pages', async () => {
 test('the palette\'s foot says one hit and several hits', async () => {
   const { readFileSync } = await import('node:fs');
   const german = JSON.parse(readFileSync(new URL('../../../../../locales/de.json', import.meta.url), 'utf8'));
-  for (const [locale, catalogues, one, many] of [['en', [SOURCE], 'Show the 1 hit', 'Show all 4 hits'], ['de', [german, SOURCE], 'Den 1 Treffer zeigen', 'Alle 4 Treffer zeigen']] as const) {
+  for (const [locale, catalogues, one, many] of [['en', [SOURCE], 'Show the 1 hit in search', 'Show all 4 hits in search'], ['de', [german, SOURCE], 'Den 1 Treffer in der Suche zeigen', 'Alle 4 Treffer in der Suche zeigen']] as const) {
     const messages = createMessages({ locale, catalogues: [...catalogues] });
     assert.equal(messages.t('app.palette.all_hits', { count: 1 }), one);
     assert.equal(messages.t('app.palette.all_hits', { count: 4 }), many);

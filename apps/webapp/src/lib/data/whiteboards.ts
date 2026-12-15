@@ -9,38 +9,109 @@
  */
 
 import { values } from '@hubtask/design-system';
-import { box, withinFrame, type Colours, type Element } from '@hubtask/whiteboard';
+import type { WhiteboardChange } from '@hubtask/sync-engine';
+import { SCENE_VERSION, box, withinFrame, type BackgroundColor, type Chip, type Colours, type Element } from '@hubtask/whiteboard';
 
 export const liveBoardPath = (boardId: string) => `/realtime/documents/whiteboard/${encodeURIComponent(boardId)}`;
+
+/**
+ * The body of a scene's save: the objects and the version of the scene this client writes, so the
+ * server never takes a scene from a client that would drop what it does not know
+ * (`whiteboards.scene_version_old`); the background where the live document holds one
+ * (UC-CNV-01/32), and the colour likewise (UC-CNV-01/36), never otherwise, so a board nobody set
+ * keeps what the API set.
+ */
+export function sceneChange(
+  elements: NonNullable<WhiteboardChange['elements']>,
+  background?: WhiteboardChange['background'],
+  colour?: WhiteboardChange['background_color'],
+): WhiteboardChange {
+  return {
+    elements, scene_version: SCENE_VERSION,
+    ...(background === undefined ? {} : { background }),
+    ...(colour === undefined ? {} : { background_color: colour }),
+  };
+}
+
+/**
+ * The version a write of the board names in `If-Match`: the newest of the one read and those its
+ * own saves answered. A saved scene counts the board's version up, and the screen does not read the
+ * board again after a save, so the version it read is stale after the first change.
+ */
+export class BoardVersions {
+  readonly #seen = new Map<string, number>();
+
+  /** Notes the version an answer carries. */
+  saw(board: { readonly id: string; readonly version: number }): void {
+    if (board.version > (this.#seen.get(board.id) ?? 0)) this.#seen.set(board.id, board.version);
+  }
+
+  /** The newest version known of the board. */
+  of(board: { readonly id: string; readonly version: number }): number {
+    return Math.max(board.version, this.#seen.get(board.id) ?? 0);
+  }
+}
 
 /** The ten label colours a sticky note or shape may take, in the design system's order. */
 export const BOARD_COLOURS = ['amber', 'lime', 'green', 'teal', 'blue', 'violet', 'magenta', 'red', 'orange', 'slate'] as const;
 
 type LabelName = (typeof BOARD_COLOURS)[number];
 
-/** The colours of an exported picture. */
-export function pictureColours(): Colours {
-  const light = values.light;
+/** The same ten as the colour popover lays them out, warm to cool and slate last (scene select). */
+export const SWATCH_COLOURS: readonly LabelName[] = ['amber', 'orange', 'red', 'magenta', 'violet', 'blue', 'teal', 'green', 'lime', 'slate'];
+
+/**
+ * The paper a board's colour draws in a theme (D-63), or none for Default, which keeps each place's
+ * own ground.
+ */
+export function boardPaper(theme: 'light' | 'dark', colour: BackgroundColor): string | undefined {
+  const paper = values[theme].board.paper;
+  return { DEFAULT: undefined, AMBER: paper.amber, BLUE: paper.blue, GREEN: paper.green, VIOLET: paper.violet }[colour];
+}
+
+/**
+ * The colours of an exported picture, in the light theme's values or the dark's (`specification-client.md`
+ * §9.3); a board's colour other than Default is its paper and its frames' field (D-71, §18.2).
+ */
+export function pictureColours(theme: 'light' | 'dark' = 'light', colour: BackgroundColor = 'DEFAULT'): Colours {
+  const mode = values[theme];
+  const paper = boardPaper(theme, colour);
   return {
-    paper: light.bg.surface,
-    ink: light.text.primary,
-    line: light.text.secondary,
-    surface: light.bg.raised,
-    label: (token) => (BOARD_COLOURS as readonly string[]).includes(token) ? light.label[token as LabelName].bg : undefined,
+    paper: paper ?? mode.bg.surface,
+    ink: mode.text.primary,
+    link: mode.text.brand,
+    line: mode.text.secondary,
+    surface: mode.bg.raised,
+    sunken: mode.bg.surfaceSunken,
+    canvas: paper ?? mode.bg.canvas,
+    edge: mode.border.strong,
+    border: mode.border.default,
+    recess: mode.bg.recess,
+    emphasis: mode.bg.emphasis,
+    inverse: mode.text.inverse,
+    subtle: mode.text.subtle,
+    accent: mode.accent.primary,
+    person: { surface: mode.accent.primarySubtle, ink: mode.text.brand },
+    product: (kind) => (kind === 'PAGE' ? mode.product.pages : mode.product.whiteboards),
+    label: (token) => (BOARD_COLOURS as readonly string[]).includes(token) ? mode.label[token as LabelName].bg : undefined,
+    labelInk: (token) => (BOARD_COLOURS as readonly string[]).includes(token) ? mode.label[token as LabelName].fg : undefined,
   };
 }
 
 /** The name an export is saved under: the board's title made a file name. */
-export function boardFileName(title: string, extension: 'svg' | 'png' | 'pdf' | 'json'): string {
+export function boardFileName(title: string, extension: 'svg' | 'png' | 'pdf' | 'json' | 'csv' | 'whiteboard.zip'): string {
   const base = title.normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/gu, '').slice(0, 80) || 'whiteboard';
   return `${base}.${extension}`;
 }
 
-/** What a native document holds: the title and the objects, or nothing for a file that is not one. */
+/**
+ * What a native document holds: the title and the objects, or nothing for a file that is not one.
+ * Version 1 and version 2 are read; version 2's objects keep the members this client does not know.
+ */
 export function readNative(text: string): { title: string; elements: Element[] } | undefined {
   try {
     const parsed = JSON.parse(text) as { format?: unknown; version?: unknown; title?: unknown; elements?: unknown };
-    if (parsed.format !== 'hubtask.whiteboard' || parsed.version !== 1 || !Array.isArray(parsed.elements)) return undefined;
+    if (parsed.format !== 'hubtask.whiteboard' || (parsed.version !== 1 && parsed.version !== 2) || !Array.isArray(parsed.elements)) return undefined;
     return { title: typeof parsed.title === 'string' ? parsed.title : '', elements: parsed.elements as Element[] };
   } catch {
     return undefined;
@@ -59,6 +130,31 @@ export async function placeCarried(elements: readonly Element[], place: (mediaId
   return ids.filter((_, i) => outcomes[i]?.status === 'rejected');
 }
 
+/**
+ * Places the uploads a workspace template's objects draw and answers the objects as the board then
+ * holds them: an office file a template keeps is placed as the board's own copy, which the server
+ * names in `placed_media_id` (`specification.md` §7.1). Answers the uploads that could not be
+ * placed too; those draw as a placeholder.
+ */
+export async function placeTemplateFiles(
+  elements: readonly Element[],
+  place: (mediaId: string) => Promise<{ placed_media_id?: string }>,
+): Promise<{ elements: Element[]; failed: string[] }> {
+  const ids = [...new Set(elements.flatMap((e) => ((e.kind === 'IMAGE' || e.kind === 'FILE') && e.media_id ? [e.media_id] : [])))];
+  const outcomes = await Promise.allSettled(ids.map((id) => place(id)));
+  const held = new Map<string, string>();
+  const failed: string[] = [];
+  ids.forEach((id, i) => {
+    const outcome = outcomes[i];
+    if (outcome?.status === 'fulfilled') held.set(id, outcome.value.placed_media_id ?? id);
+    else failed.push(id);
+  });
+  return {
+    elements: elements.map((e) => (e.media_id && held.has(e.media_id) ? { ...e, media_id: held.get(e.media_id) } : e)),
+    failed,
+  };
+}
+
 /** The longest web address a link keeps (`whiteboards.link_url_invalid`). */
 const MAX_URL_LENGTH = 2048;
 
@@ -68,8 +164,12 @@ const MAX_URL_LENGTH = 2048;
  * the server refuses would stop every later save of the board.
  */
 export function linkAddress(typed: string): string | undefined {
+  const text = typed.trim();
+  // A host without a scheme, `example.org/plan`, is taken as an https address; a word without a dot is no address.
+  const hasScheme = /^[a-z][a-z0-9+.-]*:/iu.test(text);
+  if (!hasScheme && (/\s/u.test(text) || !/^[^/]+\.[^/.]+/u.test(text))) return undefined;
   try {
-    const url = new URL(typed.trim());
+    const url = new URL(hasScheme ? text : `https://${text}`);
     if ((url.protocol !== 'https:' && url.protocol !== 'http:') || !url.host) return undefined;
     return url.href.length <= MAX_URL_LENGTH ? url.href : undefined;
   } catch {
@@ -77,9 +177,28 @@ export function linkAddress(typed: string): string | undefined {
   }
 }
 
-/** The entries a board's cards draw, once each. */
-export function cardEntries(elements: readonly Element[]): string[] {
-  return [...new Set(elements.flatMap((e) => (e.kind === 'CARD' && e.target ? [e.target.id] : [])))];
+/**
+ * A chip's name (`specification-client.md` §4.3): a person's, else the mention's own label; an
+ * entry's key or title as the reader may see it, else the words for one out of reach. The board,
+ * its read-only view and what a screen reader hears name a chip so.
+ */
+export function chipLabel(ref: Chip, entry: (id: string) => { available?: boolean; key?: string | null; title?: string | null } | undefined, personName: (id: string) => string | undefined, unavailable: string): string {
+  if (ref.kind === 'person') {
+    const name = personName(ref.id);
+    if (name) return `@${name}`;
+    if (ref.label?.startsWith('@')) return ref.label;
+  }
+  const target = entry(ref.id.toLowerCase());
+  if (target?.available) return target.key ?? target.title ?? '';
+  return unavailable;
+}
+
+/** A reference to an entry inside a board's words, drawn as its chip (`specification.md` §2.4). */
+const ENTRY_REFERENCE = /\(hubtask:entry\/([0-9a-fA-F-]{36})(?:#[A-Za-z0-9_-]{1,64})?\)/gu;
+
+/** The entries an object's words name as chips, lower-case. */
+export function chipEntries(e: Element): string[] {
+  return e.text?.includes('hubtask:entry/') ? [...e.text.matchAll(ENTRY_REFERENCE)].map((match) => (match[1] ?? '').toLowerCase()) : [];
 }
 
 /**
@@ -146,8 +265,14 @@ export function entryOfNote(collectionId: string, words: string, kind?: { key: s
   return { type: 'TASK', collection_id: collectionId, title, ...(kind && !kind.system ? { entry_type: kind.key } : {}) };
 }
 
-/** A timer's time left as minutes and seconds. */
+/** A timer's time left as minutes and seconds, each two figures as a clock shows them (scene session). */
 export function clockOf(ms: number): string {
+  const seconds = Math.ceil(Math.max(0, ms) / 1000);
+  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/** A timer's length as the pane says it, "of 5:00": the minutes without a leading zero. */
+export function lengthOf(ms: number): string {
   const seconds = Math.ceil(Math.max(0, ms) / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
@@ -197,7 +322,9 @@ export function threadsOf<C extends Pinned>(comments: readonly C[], withResolved
 /** The address a comment names a person by, and the words it is drawn as. */
 export const mentionOf = (accountId: string, name: string) => `[@${name.replace(/[[\]]/gu, '')}](hubtask:person/${accountId})`;
 
-const MENTION = /\[@([^\]]*)\]\(hubtask:person\/([0-9a-fA-F-]{36})\)/gu;
+// The server's shape exactly (Comment.go): any other address is text, and never reaches the batch
+// read of names, which refuses a whole list for one malformed identifier.
+const MENTION = /\[@([^\]]*)\]\(hubtask:person\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\)/gu;
 
 /** A comment's words cut into text and the people it names, so a person is drawn as their name. */
 export function commentParts(body: string): ({ text: string } | { person: string; name: string })[] {
@@ -211,6 +338,84 @@ export function commentParts(body: string): ({ text: string } | { person: string
   }
   if (last < body.length) out.push({ text: body.slice(last) });
   return out;
+}
+
+/** A person named in a field: the word the field shows, and the name the comment stores (empty where the writer's device knew none; the shown word where not given). */
+export interface Named {
+  readonly person: string;
+  readonly name: string;
+  readonly stored?: string;
+}
+
+/** How a mention is worded for this reader: the stored name as it stands, unless the app knows better. */
+export type WordFor = (person: string, stored: string) => string;
+
+const asStored: WordFor = (_person, stored) => stored;
+
+/**
+ * How every screen words a stored mention: the reader's own name for the person first, else the
+ * name the comment stores, else the reader's word for somebody unnamed.
+ */
+export const mentionWord = (nameOf: (person: string) => string | undefined, unnamed: string): WordFor => (person, stored) => nameOf(person) ?? (stored || unnamed);
+
+/**
+ * A comment's words as its author rewrites them in a plain field: each person it names as
+ * `@<word>`, and the people so named, so `mentionsBack` writes each back as its address.
+ */
+export function rewritable(body: string, wordFor: WordFor = asStored): { words: string; named: Named[] } {
+  const named: Named[] = [];
+  const words = commentParts(body).map((part) => {
+    if (!('person' in part)) return part.text;
+    const known = named.find((each) => each.person === part.person);
+    if (known) return `@${known.name}`;
+    const shown = { person: part.person, name: wordFor(part.person, part.name), stored: part.name };
+    named.push(shown);
+    return `@${shown.name}`;
+  }).join('');
+  return { words, named };
+}
+
+const WORD_CHARACTER = /[\p{L}\p{N}_]/u;
+
+/**
+ * The rewritten words with every `@<word>` of a person the comment named as that person's address
+ * again, under the name it stores - empty for a person the writer's device could not name, so each
+ * reader's app words that mention itself. A word counts only whole - "@Ann Leeds" is not Ann Lee -
+ * and people shown by one word are found in the order they were chosen.
+ */
+export function mentionsBack(words: string, named: readonly Named[]): string {
+  // The longest word first, so "@Ann Lee" is not taken for "@Ann"; the sort keeps the order of choice.
+  const byLength = named.filter((each) => each.name !== '').sort((a, b) => b.name.length - a.name.length);
+  const used = new Map<string, number>();
+  const whole = (name: string, at: number) => words.startsWith(`@${name}`, at) && !WORD_CHARACTER.test(words[at + name.length + 1] ?? '');
+  let out = '';
+  let at = 0;
+  while (at < words.length) {
+    const first = words[at] === '@' ? byLength.find((each) => whole(each.name, at)) : undefined;
+    if (first) {
+      const same = byLength.filter((each) => each.name === first.name);
+      const nth = used.get(first.name) ?? 0;
+      used.set(first.name, nth + 1);
+      const found = same[Math.min(nth, same.length - 1)] ?? first;
+      out += mentionOf(found.person, found.stored ?? found.name);
+      at += found.name.length + 1;
+    } else {
+      out += words[at];
+      at += 1;
+    }
+  }
+  return out;
+}
+
+/** The people the comments name, each once: a screen asks their names with the authors', so its reader's app words a mention stored as `@` alone. */
+export function peopleNamed(comments: readonly { readonly body: string }[]): string[] {
+  return [...new Set(comments.flatMap((comment) => commentParts(comment.body).flatMap((part) => ('person' in part ? [part.person] : []))))];
+}
+
+/** Whether a thread names this person in one of its comments that is not taken back: the pane's "only to me". */
+export function namesMe(comments: readonly { readonly body: string; readonly deleted: boolean }[], me: string): boolean {
+  const mine = me.toLowerCase();
+  return comments.some((comment) => !comment.deleted && commentParts(comment.body).some((part) => 'person' in part && part.person === mine));
 }
 
 /** A comment as the whiteboards' home lists it: the words that name the reader, plain. */
@@ -229,6 +434,7 @@ export interface ToYou<C> {
 export function openToYou<C extends Pinned & { readonly author_id: string | null; readonly body: string; readonly created_at: string }>(
   comments: readonly C[],
   me: string,
+  wordFor: WordFor = asStored,
 ): ToYou<C>[] {
   const mine = me.toLowerCase();
   const names = (comment: C) =>
@@ -236,7 +442,7 @@ export function openToYou<C extends Pinned & { readonly author_id: string | null
   return threadsOf(comments, false)
     .flatMap(({ thread, replies }) => {
       const said = [thread, ...replies].filter(names).at(-1);
-      return said ? [{ thread, said, words: commentParts(said.body).map((part) => ('person' in part ? `@${part.name}` : part.text)).join('').trim() }] : [];
+      return said ? [{ thread, said, words: commentParts(said.body).map((part) => ('person' in part ? `@${wordFor(part.person, part.name)}` : part.text)).join('').trim() }] : [];
     })
     .sort((a, b) => (a.said.created_at < b.said.created_at ? 1 : a.said.created_at > b.said.created_at ? -1 : 0));
 }

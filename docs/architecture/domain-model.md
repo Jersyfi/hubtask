@@ -1339,25 +1339,55 @@ entry (rule 10).
 
 A hub holds `Board`s (at most 1,000 outside the trash), judged at the hub as its pages are: READ to
 read, WRITE_ITEMS to draw. A board's `Scene` is its objects in drawing order, at most 5,000:
-`STICKY` notes, `SHAPE`s (rectangle, rounded, ellipse, diamond, parallelogram, triangle - the basic
-and the flowchart set), `TEXT`, `CONNECTOR`s, `FRAME`s, `CARD`s, freehand `STROKE`s (pen or highlighter, at most 1,000
+`STICKY` notes, `SHAPE`s (twenty outlines in the basic and the flowchart set), `TEXT`,
+`CONNECTOR`s, `FRAME`s, `CARD`s, freehand `STROKE`s (pen or highlighter, at most 1,000
 points relative to the stroke's box), web `LINK`s (an http or https address drawn as its card,
-never loaded), `IMAGE`s and `FILE`s (an upload, drawn as itself or as its card). An upload is
+never loaded), `IMAGE`s and `FILE`s (an upload, drawn as itself or as its card), and `TABLE`s (at
+most 100 rows and 20 columns, each cell holding words as a note does). A board's saved scene is at
+most 4 MiB as stored (`whiteboards.scene_too_large`) and places at most 500 files; the request that
+saves it may carry 8 MiB, since a request carries members the stored form leaves out. An upload is
 placed on a board before an object draws it (`whiteboard_media`): placing is what lets the board's
 readers read it, so it is judged at the board - the writer's own upload, or one a board they may
 read holds - and kept as long as the board, whatever the scene does with it. Any object may carry a `group`, chosen, moved and copied with the others of it. Each object has an identifier
 unique on the board and shaped as a reference's anchor, so `hubtask:whiteboard/<id>#<frame>` names
 a frame. A connector is attached to the objects at its ends (`from`, `to`) and follows them; an end
 attached to nothing is a point. A colour is a label token's name, never a value (rule 15). A card
-names an entry by identifier and draws it as each reader may see it (P-19); it is never a copy.
+names an entry, a page, a board or a frame of one by identifier and draws it as each reader may see
+it (P-19); it is never a copy. A board's `background` is `DOTS` (a new board's), `LINES` or `NONE`,
+the same for everyone and set by whoever may write the board (`whiteboards.background_invalid` for
+another value); a copy keeps it, a change of it alone makes no version, and no picture, file,
+version or template carries it. A board's `background_color` is `DEFAULT` (a new board's, the
+canvas of each person's appearance), `AMBER`, `BLUE`, `GREEN` or `VIOLET`, the same hue for
+everyone in each person's light or dark tone, and follows the background's rules
+(`whiteboards.background_color_invalid` for another value); the workspace's archive carries both.
 While several people draw, the live document (kind `whiteboard`, §13 of `offline-sync.md`) holds
 their CRDT; the client saves the scene beside it, and the scene is what references
 (`whiteboard_reference`, kept by trigger from the cards and the links in the objects' words, read
 by an entry's `whiteboard_backlinks`), export and the archive read. A sticky note becomes an entry
 through the ordinary creation of an entry, held to the type's form, and is then replaced by the
-entry's card. Export writes the native document (`hubtask.whiteboard`, version 1) that making a
-board reads back; pictures are drawn by the client, which holds the colours. Trash keeps a board
-whole and brings it back; nothing removes one but its hub's or its workspace's deletion.
+entry's card. Export writes the native document (`hubtask.whiteboard`, version 2, with the files
+it names) that making a board reads back; pictures are drawn by the client, which holds the
+colours. Trash keeps a board whole and brings it back; nothing removes one but its hub's or its
+workspace's deletion.
+
+A scene is of version 1 or 2. Version 2 adds members - rotation, fill, a line's colour, width and
+style, the words' size (12 to 144) and alignment, a table's cells, a frame's place among the
+slides - and is derived from what the scene holds, never stored (`Scene.Version`); `covered_by`
+does not make a scene of version 2. A
+save names the version its client knows (`scene_version`); one that does not name 2 is refused
+(`whiteboards.scene_version_old`, 409) while the board's saved scene is of version 2, so an older
+client never drops what it does not know. A save places the saver's own uploads its objects name
+and answers those it could not place (`unplaced_media`). A board is made from another tool's file
+by `ConvertWhiteboardFile`: the server reads the file into objects and a report, at once and
+within bounds, and fetches nothing from elsewhere; `dry_run` stores nothing. Search finds a board
+by its title and by the words on its objects. A workspace keeps up to 200 whiteboard templates of
+its own (`whiteboard_template`): keeping, renaming and removing one asks STRUCTURE at the
+workspace, any member reads them, and a template keeps its pictures and its own copy of each office
+file. `covered_by` marks a note private mode covers; it is a courtesy of the screen, never a
+permission. On the server only two things leave covered objects out. The words search reads leave
+out every covered object's words, for its maker too, until it is revealed (`whiteboard_words_of`).
+A template leaves out the objects another person covers, with the connectors attached to them, and
+keeps, without their cover, the objects the person keeping it covers (`Scene.Uncovered`).
 
 A board's history is `Version`s (`whiteboard_version`): every save of the scene or the title leaves
 one, folded into the last within a drawing session (`SessionGap`, ten minutes, whoever saved - a

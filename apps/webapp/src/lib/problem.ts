@@ -19,12 +19,15 @@
  * **A field error belongs under its field.** The server sends a `path`; a form that showed the
  * five sentences in one list at the top would make the reader match them to twelve inputs by hand.
  *
- * **An internal error carries its reference.** Without it a support thread cannot be traced, and
- * the reader is the only person who has the number.
+ * **The sentence carries the reference only where the reader may need to quote it**: a server
+ * fault or no answer, a 403 (the administrator finds it in the audit log), a code this build
+ * cannot word. A refusal the app words says what to do next and nothing else; its reference is
+ * handed beside it for a fold (user-experience.md §5.8) and kept for *Help › Copy details*.
  */
 
 import type { TransportError } from '@hubtask/sync-engine';
 
+import { formatFileSize } from './i18n/bytes.ts';
 import { formatDateTime, formatRelative } from './i18n/datetime.ts';
 import type { MessageParams } from './i18n/format.ts';
 import type { Messages } from './i18n/messages.ts';
@@ -69,9 +72,40 @@ const KIND_CODES = {
   malformed: 'app.answer_unreadable',
 } as const;
 
+/**
+ * Refusals whose parameters are sizes in bytes: the server's sentence names the unit, so the web
+ * app says them in its own words, the sizes written as a file's size is.
+ */
+const IN_BYTES: Readonly<Record<string, { code: string; params: readonly string[]; over?: readonly [size: string, maximum: string] }>> = {
+  // The two sizes lie a few kilobytes apart and read alike at one decimal: the sentence says the
+  // limit and the excess, `over`.
+  'whiteboards.scene_too_large': { code: 'app.whiteboards.scene_too_large', params: ['maximum', 'size', 'over'], over: ['size', 'maximum'] },
+  'media.too_large': { code: 'app.media.too_large', params: ['limit_bytes'] },
+  'whiteboards.convert_file_too_large': { code: 'app.whiteboards.convert_file_too_large', params: ['maximum'] },
+  'whiteboards.convert_too_large': { code: 'app.whiteboards.convert_too_large', params: ['maximum'] },
+};
+
+/** Refusals whose parameters are counts: written as the reader's locale writes numbers (7,412; 7.412). */
+const IN_COUNTS: Readonly<Record<string, readonly string[]>> = {
+  'whiteboards.convert_too_many_elements': ['found', 'room', 'maximum'],
+  'whiteboards.convert_too_many_files': ['found', 'maximum'],
+  'whiteboards.convert_too_many_parts': ['maximum'],
+  'whiteboards.convert_table_too_large': ['rows', 'cols', 'max_rows', 'max_cols'],
+};
+
+/** The refusal's parameters with its excess, `over`, where its entry names one. */
+function withExcess(params: Readonly<Record<string, string>> | undefined, detailCode: string | undefined): Readonly<Record<string, string>> | undefined {
+  const over = detailCode ? IN_BYTES[detailCode]?.over : undefined;
+  if (!over || !params) return params;
+  const excess = Number(params[over[0]]) - Number(params[over[1]]);
+  return Number.isFinite(excess) && excess > 0 ? { ...params, over: String(excess) } : params;
+}
+
 /** The codes to try, most specific first. */
 function candidates(error: TransportError): string[] {
   const out: string[] = [];
+  const own = error.detailCode ? IN_BYTES[error.detailCode] : undefined;
+  if (own) out.push(own.code);
   if (error.detailCode) out.push(error.detailCode);
   if (error.code) {
     // The contract's codes are bare - `validation_failed` - and the catalogue keys them under
@@ -95,10 +129,12 @@ function candidates(error: TransportError): string[] {
  * as the products' settings name it; a key this build has
  * no name for stays as it arrived, which is still truer than nothing.
  */
-function readable(params: Readonly<Record<string, string>> | undefined, messages: Messages): MessageParams {
-  const out: Record<string, string> = {};
+function readable(params: Readonly<Record<string, string>> | undefined, messages: Messages, bytes: readonly string[] = [], counts: readonly string[] = []): MessageParams {
+  const out: Record<string, string | number> = {};
   for (const [name, value] of Object.entries(params ?? {})) {
-    out[name] = name.endsWith('_at') ? formatDateTime(value, messages.locale)
+    out[name] = bytes.includes(name) && Number.isFinite(Number(value)) ? formatFileSize(Number(value), messages.locale, (code, p) => messages.t(code, p))
+      : counts.includes(name) && value.trim() !== '' && Number.isFinite(Number(value)) ? Number(value)
+      : name.endsWith('_at') ? formatDateTime(value, messages.locale)
       : name === 'permission' ? named(messages, `app.permissions.name.${value.toLowerCase()}`, value)
       : name === 'level' ? named(messages, `app.limit_level.${value}`, value)
       : name === 'option' && params?.['module'] ? named(messages, `app.products.${params['module'].toLowerCase()}.${value}`, value)
@@ -107,22 +143,36 @@ function readable(params: Readonly<Record<string, string>> | undefined, messages
   return out;
 }
 
+/** A conversion's `format` (`DRAWIO`, `XMIND_8`) said by its name, as the import dialog names it. */
+function formatNamed(error: TransportError, messages: Messages): { format?: string } {
+  const format = error.params?.format;
+  if (!format || !error.detailCode?.startsWith('whiteboards.convert_')) return {};
+  const code = `app.whiteboards.import_format_${format.toLowerCase()}`;
+  return messages.has(code) ? { format: messages.t(code) } : {};
+}
+
 function named(messages: Messages, code: string, fallback: string): string {
   return messages.has(code) ? messages.t(code) : fallback;
 }
 
 /**
- * When to try again, from `Retry-After`: "in 2 minutes", or "in a moment" when the server said
- * nothing - a sentence that asks the reader to wait carries `{retry_at}` and must never show it.
+ * When to try again, from `Retry-After`: "in 2 minutes", or "in a moment" for a wait under a minute
+ * or none named - a sentence that asks the reader to wait carries `{retry_at}` and must never show it.
  */
 function retryAt(error: TransportError, messages: Messages, now: number): string {
-  if (error.retryAfterMs === undefined) return messages.t('app.retry_soon');
-  return formatRelative(new Date(now + Math.max(error.retryAfterMs, 60_000)).toISOString(), messages.locale, now);
+  if (error.retryAfterMs === undefined || error.retryAfterMs < 60_000) return messages.t('app.retry_soon');
+  return formatRelative(new Date(now + error.retryAfterMs).toISOString(), messages.locale, now);
 }
 
-/** The statuses whose answer is worth quoting: a refusal (audited as denied), a conflict or quota, a server fault. */
-function quotable(status: number | undefined): boolean {
-  return status === 403 || (status ?? 0) >= 409;
+/**
+ * Whether the reference belongs in the sentence: a refusal audited as denied (403), a server fault
+ * or no answer, or a code this build cannot word - the floor, or the category for a detail code
+ * the catalogue does not know.
+ */
+function quotable(error: TransportError, code: string): boolean {
+  if (error.status === 403 || (error.status ?? 0) >= 500 || error.kind !== 'problem') return true;
+  if (code === 'errors.internal' || code === 'app.something_went_wrong') return true;
+  return error.detailCode !== undefined && error.code !== undefined && code === (error.code.includes('.') ? error.code : `errors.${error.code}`);
 }
 
 export function renderProblem(error: TransportError, messages: Messages, now: number = Date.now()): RenderedProblem {
@@ -136,18 +186,18 @@ export function renderProblem(error: TransportError, messages: Messages, now: nu
   // inside its own sentence. Where it does, showing it again beneath would say it twice.
   const params: MessageParams = {
     retry_at: retryAt(error, messages, now),
-    ...readable(error.params, messages),
+    ...readable(withExcess(error.params, error.detailCode), messages, (error.detailCode ? IN_BYTES[error.detailCode]?.params : undefined) ?? [], (error.detailCode ? IN_COUNTS[error.detailCode] : undefined) ?? []),
     ...(error.requestId ? { request_id: error.requestId } : {}),
+    ...formatNamed(error, messages),
   };
 
   const code = candidates(error).find((candidate) => messages.has(candidate)) ?? 'errors.internal';
   let message = messages.t(code, params);
   // `errors.internal` says its reference inside its own sentence; the fold says it instead.
   const sentence = code === 'errors.internal' ? messages.t('app.something_went_wrong') : message;
-  // A refusal or a failure the person may take to an administrator carries its reference in the
-  // sentence, so every screen shows it whether or not it renders `reference`: the administrator
-  // finds the request's entries by it (`GET /audit?request_id=`). A 404 or a plain 400 is not one.
-  if (error.requestId && quotable(error.status) && !message.includes(error.requestId)) {
+  // Where the reader may need to quote it, the reference is in the sentence, so a screen that
+  // cannot fold - a toast - shows it too; elsewhere it is handed beside it as `reference`.
+  if (error.requestId && quotable(error, code) && !message.includes(error.requestId)) {
     message = messages.t('app.problem_with_reference', { message, request_id: error.requestId });
   }
 

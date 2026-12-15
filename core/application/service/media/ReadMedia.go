@@ -79,14 +79,23 @@ type GetMedia struct {
 	// serves no page's pictures beyond their uploader.
 	Pages PageReader
 	// CiFiles answers the hubs of the inventory objects holding an object (UC-AST-01); nil holds none.
-	CiFiles    CiHolders
-	Transfers  storage.TransferIssuer
-	Reader     Reader
+	CiFiles   CiHolders
+	Transfers storage.TransferIssuer
+	Reader    Reader
+	// Members answers whether the reader is a member of the workspace, who reads a file a template
+	// holds (UC-CNV-12); nil reads it for nobody beyond the file's other holders.
+	Members    Members
 	UnitOfWork persistence.UnitOfWork
 	Clock      clock.Clock
 	// Editing answers whether the reader may open the file in the document server; nil answers
 	// no (UC-MED-06).
 	Editing Editability
+}
+
+// Members is the access service's answer for a read of the workspace's own (access.Request.AnyMember),
+// recording nothing, as a read that falls back to other holders refuses nobody yet.
+type Members interface {
+	Permits(ctx context.Context, actor appshared.ActorContext, request access.Request) (bool, error)
 }
 
 // Editability is the WOPI host's answer to whether a reader may edit a file (WopiHost.Editable).
@@ -155,6 +164,9 @@ func (h GetMedia) Execute(
 type reach struct {
 	paths    [][]identity.Scope
 	portrait bool
+	// template is a file a living template of the workspace holds: read by every member, edited by
+	// nobody (specification §7.1).
+	template bool
 	// desks are the paths of the collections showing the object as their logo.
 	desks [][]identity.Scope
 	// pages are the live pages holding the object.
@@ -237,6 +249,11 @@ func (h GetMedia) read(
 				served.paths = append(served.paths, []identity.Scope{identity.TenantScope(), identity.HubScope(hub)})
 			}
 		}
+		// A workspace template's picture or file is read by every member, as the template is
+		// (UC-CNV-12): a board made from it draws it in any hub.
+		if served.template, err = h.Objects.HeldByWhiteboardTemplate(ctx, mediaID); err != nil {
+			return err
+		}
 		if h.Pages != nil {
 			served.pages, err = h.Objects.ReferencingPages(ctx, mediaID)
 		}
@@ -302,6 +319,15 @@ func (h GetMedia) ensureReadable(
 ) error {
 	if object.CreatedBy == actor.AccountID || served.portrait {
 		return nil
+	}
+	if served.template && h.Members != nil {
+		// A member of the workspace, as the template is read; a requester is not one.
+		member, err := h.Members.Permits(ctx, actor, access.Request{
+			AnyMember: true, Action: MediaReadAction, TokenScope: mediaRead, TargetType: mediaTarget, TargetID: object.ID,
+		})
+		if err != nil || member {
+			return err
+		}
 	}
 	if len(served.desks) > 0 {
 		return h.ensureRequests(ctx, actor, object, served.desks)
@@ -401,6 +427,17 @@ func viewedOutput(viewed ViewedMedia) usecase.Output {
 	out["editable"] = viewed.Editable
 	if viewed.Download.URL != "" {
 		out["download"] = transferOutput(viewed.Download)
+	}
+	return out
+}
+
+// ListedOutput is a file as a list of a board's files answers it: GetMedia's projection with its
+// download target where one was minted, and without whether the reader may edit it, which a list
+// does not ask.
+func ListedOutput(object media.Object, download storage.Transfer) usecase.Output {
+	out := mediaOutput(object)
+	if download.URL != "" {
+		out["download"] = transferOutput(download)
 	}
 	return out
 }

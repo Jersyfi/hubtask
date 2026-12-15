@@ -2706,9 +2706,13 @@ DELETE FROM realtime_snapshot;
 -- name: ImportWhiteboard :execrows
 -- Where the board points is the trigger's to build.
 INSERT INTO whiteboard (id, tenant_id, hub_id, title, scene, deleted_at, created_by, created_at, updated_by, updated_at, version,
-                        deleted_by_type, deleted_by_id, parent_page_id, order_key)
+                        deleted_by_type, deleted_by_id, parent_page_id, order_key, background, background_color)
 SELECT r.id, r.tenant_id, r.hub_id, r.title, r.scene, r.deleted_at, r.created_by, r.created_at, r.updated_by,
-       r.updated_at, r.version, r.deleted_by_type, r.deleted_by_id, r.parent_page_id, r.order_key
+       r.updated_at, r.version, r.deleted_by_type, r.deleted_by_id, r.parent_page_id, r.order_key,
+       -- An archive written before migration 0474 holds dotted boards.
+       COALESCE(r.background, 'DOTS'),
+       -- One written before migration 0475 holds boards of the Default colour.
+       COALESCE(r.background_color, 'DEFAULT')
 FROM jsonb_populate_record(
   NULL::whiteboard,
   sqlc.arg('payload')::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
@@ -2723,7 +2727,9 @@ ON CONFLICT (id) DO UPDATE SET
   deleted_by_type = EXCLUDED.deleted_by_type,
   deleted_by_id = EXCLUDED.deleted_by_id,
   parent_page_id = EXCLUDED.parent_page_id,
-  order_key = EXCLUDED.order_key
+  order_key = EXCLUDED.order_key,
+  background = EXCLUDED.background,
+  background_color = EXCLUDED.background_color
 WHERE sqlc.arg('overwrite')::boolean;
 
 -- name: HoldsWhiteboard :one
@@ -2774,6 +2780,50 @@ SELECT EXISTS (
 
 -- name: ClearWhiteboardMedia :execrows
 DELETE FROM whiteboard_media;
+
+-- name: ImportWhiteboardTemplate :execrows
+INSERT INTO whiteboard_template (id, tenant_id, name, description, scene, created_by, created_at, updated_by, updated_at,
+                                 deleted_at, version)
+SELECT r.id, r.tenant_id, r.name, r.description, r.scene, r.created_by, r.created_at, r.updated_by, r.updated_at,
+       r.deleted_at, r.version
+FROM jsonb_populate_record(
+  NULL::whiteboard_template,
+  sqlc.arg('payload')::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
+) r
+ON CONFLICT (id) DO UPDATE SET
+  name = EXCLUDED.name,
+  description = EXCLUDED.description,
+  scene = EXCLUDED.scene,
+  updated_by = EXCLUDED.updated_by,
+  updated_at = EXCLUDED.updated_at,
+  deleted_at = EXCLUDED.deleted_at,
+  version = EXCLUDED.version
+WHERE sqlc.arg('overwrite')::boolean;
+
+-- name: HoldsWhiteboardTemplate :one
+SELECT EXISTS (SELECT 1 FROM whiteboard_template WHERE id = (sqlc.arg('payload')::jsonb->>'id')::uuid) AS held;
+
+-- name: ClearWhiteboardTemplate :execrows
+DELETE FROM whiteboard_template;
+
+-- name: ImportWhiteboardTemplateMedia :execrows
+INSERT INTO whiteboard_template_media (tenant_id, template_id, media_id)
+SELECT r.tenant_id, r.template_id, r.media_id
+FROM jsonb_populate_record(
+  NULL::whiteboard_template_media,
+  sqlc.arg('payload')::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
+) r
+ON CONFLICT (tenant_id, template_id, media_id) DO NOTHING;
+
+-- name: HoldsWhiteboardTemplateMedia :one
+SELECT EXISTS (
+  SELECT 1 FROM whiteboard_template_media
+  WHERE template_id = (sqlc.arg('payload')::jsonb->>'template_id')::uuid
+    AND media_id = (sqlc.arg('payload')::jsonb->>'media_id')::uuid
+) AS held;
+
+-- name: ClearWhiteboardTemplateMedia :execrows
+DELETE FROM whiteboard_template_media;
 
 
 -- name: ImportCmdbClass :execrows

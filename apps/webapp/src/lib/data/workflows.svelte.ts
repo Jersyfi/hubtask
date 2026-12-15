@@ -71,7 +71,7 @@ class Workflows {
 
   /** What publishing would do, changing nothing (UC-FLW-05 check 2). */
   previewPublish(key: string, mapping: Record<string, string>): Promise<WorkflowPreview> {
-    return engine.mutate<WorkflowPreview>('POST', `${PATH}/${encodeURIComponent(key)}:preview-publish`, { mapping }, { invalidates: [] });
+    return engine.mutate<WorkflowPreview>('POST', `${PATH}/${encodeURIComponent(key)}:preview-publish`, { mapping }, { read: true });
   }
 
   publish(workflow: Pick<Workflow, 'key' | 'version'>, mapping: Record<string, string>): Promise<Workflow> {
@@ -87,7 +87,7 @@ class Workflows {
 
   /** What using a workflow in a hub or collection would do (UC-FLW-02 check 4). */
   previewScheme(change: WorkflowSchemeChange): Promise<WorkflowPreview> {
-    return engine.mutate<WorkflowPreview>('POST', `${SCHEME}:preview`, change, { invalidates: [] });
+    return engine.mutate<WorkflowPreview>('POST', `${SCHEME}:preview`, change, { read: true });
   }
 
   setScheme(change: WorkflowSchemeChange): Promise<WorkflowSchemeResult> {
@@ -100,7 +100,7 @@ class Workflows {
   tryStep(key: string, step: string, itemId: string, draft: boolean): Promise<StepVerdict> {
     return engine.mutate<StepVerdict>('POST', `${PATH}/${encodeURIComponent(key)}/steps/${encodeURIComponent(step)}:try`, {
       item_id: itemId, draft,
-    }, { invalidates: [] });
+    }, { read: true });
   }
 
   /** Reads an entry's status and the steps the reader may take; follows every change of it. */

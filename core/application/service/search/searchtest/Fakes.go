@@ -7,6 +7,7 @@ package searchtest
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -22,8 +23,12 @@ import (
 // answers a ticket key by its word and number, "sa-12".
 type Names struct {
 	Rows []searchrepo.Row
-	Asks *[]searchrepo.Ask
-	Keys map[string]searchrepo.Row
+	// Words answers a board's words, apart from the names; Passed, where set, keeps the boards
+	// a passage was asked for.
+	Words  []searchrepo.Row
+	Passed *[]shared.ID
+	Asks   *[]searchrepo.Ask
+	Keys   map[string]searchrepo.Row
 }
 
 // EntryByKey answers the row Keys holds for the key, lowered.
@@ -45,6 +50,28 @@ func (n Names) all(_ context.Context, ask searchrepo.Ask) ([]searchrepo.Row, err
 // Whiteboards answers the candidates.
 func (n Names) Whiteboards(ctx context.Context, a searchrepo.Ask) ([]searchrepo.Row, error) {
 	return n.all(ctx, a)
+}
+
+// WhiteboardWords answers Words.
+func (n Names) WhiteboardWords(_ context.Context, a searchrepo.Ask) ([]searchrepo.Row, error) {
+	if n.Asks != nil {
+		*n.Asks = append(*n.Asks, a)
+	}
+	return n.Words, nil
+}
+
+// WhiteboardPassages answers the Text of the Words rows named.
+func (n Names) WhiteboardPassages(_ context.Context, boards []shared.ID, _ []string) (map[shared.ID]string, error) {
+	if n.Passed != nil {
+		*n.Passed = append(*n.Passed, boards...)
+	}
+	out := map[shared.ID]string{}
+	for _, row := range n.Words {
+		if slices.Contains(boards, row.ID) {
+			out[row.ID] = row.Text
+		}
+	}
+	return out, nil
 }
 
 // Goals answers the candidates.

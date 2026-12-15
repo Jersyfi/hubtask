@@ -39,7 +39,7 @@ func (f OnBoards) Find(ctx context.Context, actor appshared.ActorContext, q sear
 	for i, row := range rows {
 		hubs[i] = row.HubID
 	}
-	readable, err := f.Studio.readableHubs(ctx, actor, hubs)
+	readable, err := f.Studio.searchable(ctx, actor, q, hubs)
 	if err != nil {
 		return search.Found{}, err
 	}

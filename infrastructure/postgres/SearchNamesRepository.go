@@ -126,6 +126,54 @@ func (SearchNamesRepository) Whiteboards(ctx context.Context, ask repository.Ask
 	})
 }
 
+// WhiteboardWords answers the living boards by their words.
+func (SearchNamesRepository) WhiteboardWords(ctx context.Context, ask repository.Ask) ([]repository.Row, error) {
+	queries, hub, batch, err := searchArgs(ctx, ask)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.SearchWhiteboardWords(ctx, sqlc.SearchWhiteboardWordsParams{HubID: hub, Terms: terms(ask.Terms), Batch: batch})
+	if err != nil {
+		return nil, searchFailed("whiteboard words", err)
+	}
+	return mapRows(rows, func(r sqlc.SearchWhiteboardWordsRow) (repository.Row, error) {
+		id, place, err := hitIDs(r.ID, r.HubID)
+		if err != nil {
+			return repository.Row{}, err
+		}
+		return repository.Row{ID: id, HubID: place[0], Title: r.Title, UpdatedAt: optionalTime(r.UpdatedAt)}, nil
+	})
+}
+
+// WhiteboardPassages answers the passage round the words on each living board named.
+func (SearchNamesRepository) WhiteboardPassages(ctx context.Context, boards []shared.ID, words []string) (map[shared.ID]string, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]pgtype.UUID, 0, len(boards))
+	for _, board := range boards {
+		id, err := optionalUUID(board)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	rows, err := queries.WhiteboardWordPassages(ctx, sqlc.WhiteboardWordPassagesParams{Terms: terms(words), Ids: ids})
+	if err != nil {
+		return nil, searchFailed("whiteboard passages", err)
+	}
+	out := make(map[shared.ID]string, len(rows))
+	for _, r := range rows {
+		id, err := idFrom(r.ID)
+		if err != nil {
+			return nil, err
+		}
+		out[id] = r.Excerpt
+	}
+	return out, nil
+}
+
 // Goals answers the goals by their titles.
 func (SearchNamesRepository) Goals(ctx context.Context, ask repository.Ask) ([]repository.Row, error) {
 	queries, hub, batch, err := searchArgs(ctx, ask)

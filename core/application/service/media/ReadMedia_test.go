@@ -630,6 +630,50 @@ func TestAPictureOnABoardIsReadByTheBoardsReaders(t *testing.T) {
 	}
 }
 
+// UC-CNV-12 check 2: a picture a template of the workspace holds is read by every member, though
+// no hub of theirs holds it: a board made from the template draws it in any hub.
+func TestAPictureATemplateHoldsIsReadByEveryMember(t *testing.T) {
+	handler, records, permission, _ := readingHarness()
+	membership := &members{member: true}
+	handler.Members = membership
+	records.stored[mintedID] = ready(strangerA)
+	permission.allow = false
+	if _, err := handler.Execute(t.Context(), actor(mediaRead), MediaQuery{MediaID: mintedID}); !errors.Is(err, shared.ErrNotFound) {
+		t.Fatalf("a picture nothing holds was read: %v", err)
+	}
+	records.templates = map[shared.ID]bool{mintedID: true}
+	if _, err := handler.Execute(t.Context(), actor(mediaRead), MediaQuery{MediaID: mintedID}); err != nil {
+		t.Fatalf("a member was refused a template's picture: %v", err)
+	}
+	if len(membership.asked) != 1 || !membership.asked[0].AnyMember {
+		t.Fatalf("asked %+v, want whether the reader is a member", membership.asked)
+	}
+}
+
+// specification §8.1: a file a template holds is read by a member of the workspace, not by
+// anyone whose token may read files - a requester is none, and is told it does not exist.
+func TestATemplatesFileIsNotReadByWhoIsNoMember(t *testing.T) {
+	handler, records, permission, _ := readingHarness()
+	handler.Members = &members{}
+	records.stored[mintedID] = ready(strangerA)
+	records.templates = map[shared.ID]bool{mintedID: true}
+	permission.allow = false
+	if _, err := handler.Execute(t.Context(), actor(mediaRead), MediaQuery{MediaID: mintedID}); !errors.Is(err, shared.ErrNotFound) {
+		t.Fatalf("somebody who is no member read a template's file: %v", err)
+	}
+}
+
+// members answers whether the reader is a member of the workspace, and records what was asked.
+type members struct {
+	member bool
+	asked  []access.Request
+}
+
+func (m *members) Permits(_ context.Context, _ appshared.ActorContext, request access.Request) (bool, error) {
+	m.asked = append(m.asked, request)
+	return m.member, nil
+}
+
 // ciHolders answers the hubs of the inventory objects holding each upload.
 type ciHolders map[shared.ID][]shared.ID
 

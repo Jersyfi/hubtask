@@ -55,12 +55,13 @@ test('an object\'s relation link presses a target tall at a phone\'s width, its 
   assert.match(read('./assets/CiRelations.svelte'), /@media \(pointer: coarse\), \(width < \d+px\) \{\s*\.row-what a \{ position: relative; \}\s*\.row-what a::after \{ content: ''; position: absolute; inset-block: min\(0%, calc\(\(100% - var\(--layout-target\)\) \/ 2\)\);/u);
 });
 
-test('the whiteboard\'s plus presses a circle of layout.target under the edge handles (N20)', () => {
-  const canvas = read('./whiteboards/BoardCanvas.svelte');
-  assert.match(canvas, /@media \(pointer: coarse\), \(width < \d+px\) \{\s*\.plus \.plus-hit \{ r: calc\(var\(--layout-target\) \/ 2\); \}/u);
-  const plus = canvas.indexOf('data-board-plus>');
-  assert.ok(plus > 0 && plus < canvas.indexOf('class="dot-handle"') && plus < canvas.indexOf('class="handle"'), 'the plus is drawn before the handles');
-  assert.ok(canvas.slice(plus, canvas.indexOf('</g>', plus)).includes('class="plus-hit"'));
+test('the whiteboard\'s quick handles press a circle of layout.target under the grips (N20)', () => {
+  // The selection's box is the design system's HandleSet; the quick handles stand where the plus stood.
+  const set = read('../../../../packages/design-system/src/HandleSet.svelte');
+  assert.match(set, /@media \(pointer: coarse\), \(width < \d+px\) \{[^}]*\}\s*\.turn \.hit, \.quick \.hit \{ r: calc\(var\(--layout-target\) \/ 2\); \}/u);
+  const quick = set.indexOf('class="quick"');
+  assert.ok(quick > 0 && quick < set.indexOf('class="grip"'), 'the quick handles are drawn after the grips, over them');
+  assert.ok(set.slice(quick, set.indexOf('</g>', quick)).includes('class="hit"'));
 });
 
 test('a description\'s task box keeps its whole press inside a folded section and its item at a phone\'s width (N20)', () => {

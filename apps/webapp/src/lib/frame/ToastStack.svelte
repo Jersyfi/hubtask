@@ -2,7 +2,8 @@
      Copyright (c) 2026 Jérôme Bastian Winkel -->
 <script lang="ts">
   // Where the frame's passing messages appear: the block end of the window, above the phone's
-  // bottom bar and above an open save bar, on the `toast` layer that nothing covers.
+  // bottom bar and above an open save bar, on a board above its dock, on the `toast` layer that
+  // nothing covers.
   //
   // **Drawn, not announced** (`Toast`'s `isAnnounced`): `toasts.svelte.ts` says each message
   // through the application's one live region, and a second region here would say it twice.
@@ -85,7 +86,7 @@
 
 <svelte:window onkeydown={undoByKey} />
 
-<div class="stack" data-above-bar={isAboveBottomBar ? '' : undefined}>
+<div class="stack" data-above-bar={isAboveBottomBar ? '' : undefined} data-toast-stack>
   {#each toast.entries as entry (entry.id)}
     <div
       class="slot"
@@ -102,7 +103,10 @@
         tone={entry.tone ?? 'success'}
         isAnnounced={false}
         dismissLabel={t('app.dismiss')}
-        onDismiss={() => close(entry, elements.get(entry.id) ?? null)}
+        onDismiss={() => {
+          close(entry, elements.get(entry.id) ?? null);
+          entry.ondismiss?.();
+        }}
       >
         {#snippet action()}
           {#if entry.link}
@@ -154,6 +158,24 @@
 
   :global(html:has([data-save-bar][data-open])) .stack[data-above-bar] {
     inset-block-end: calc(var(--sp-200) + 2 * var(--layout-bottombar-height));
+  }
+
+  /* On a board, centred above its dock as scene board draws it: never over the dock or an island. */
+  :global(html:has([data-board-tools])) .stack {
+    inset-block-end: calc(2 * var(--sp-200) + var(--layout-bottombar-height));
+    inset-inline: 0;
+    align-items: center;
+    max-inline-size: none;
+    margin-inline: auto;
+    padding-inline: var(--sp-200);
+  }
+
+  /* design-system-lint-ignore: `primitive.breakpoint.medium` (600px); a media query cannot read a custom property. */
+  @media (width < 600px) {
+    /* A board's pane is a sheet from a phone's foot: a message stands under the app bar and the top islands, never over the sheet's rows. */
+    :global(html:has([data-board-tools]):has([data-board-side])) .stack {
+      inset-block: calc(var(--layout-appbar-height) + 2 * var(--sp-100) + var(--density-control-md-min) + var(--sp-200)) auto;
+    }
   }
 
   .link { font-size: var(--fs-075); font-weight: var(--fw-medium); color: var(--text-brand); }

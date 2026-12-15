@@ -14,7 +14,7 @@
   import { isStarred } from '../data/stars.ts';
   import { stars } from '../data/stars.svelte.ts';
   import { t } from '../i18n/i18n.svelte.ts';
-  import type { PageMenu } from './page.svelte.ts';
+  import type { PageMenu, PageNote } from './page.svelte.ts';
 
   interface Props {
     label: string;
@@ -25,6 +25,8 @@
     /** The place's ☆, where it has one. */
     star?: { readonly kind: Star['kind']; readonly id: string; readonly name: string };
     menu?: PageMenu;
+    /** Under the title: the page's state, a glyph and a word (a board's saving state). */
+    note?: PageNote;
     /** On a root: the avatar before the title. */
     account?: Snippet;
     /** On a root: the marks after it. */
@@ -33,7 +35,7 @@
     connection?: Snippet;
   }
 
-  const { label, title, back, onback, star, menu, account, marks, connection }: Props = $props();
+  const { label, title, back, onback, star, menu, note, account, marks, connection }: Props = $props();
   const starred = $derived(star ? isStarred(stars.all, star.kind, star.id) : false);
 </script>
 
@@ -49,7 +51,12 @@
     {/if}
   </div>
   <!-- Named only once the screen has named itself, so that "the bar's title" is never empty. -->
-  {#if title}<span class="title" data-bar="title">{title}</span>{:else}<span class="title"></span>{/if}
+  {#if title && note}
+    <span class="titled">
+      <span class="title" data-bar="title">{title}</span>
+      <span class="note" data-bar="note">{#if note.icon}<Icon name={note.icon} size="sm" />{/if}{note.text}</span>
+    </span>
+  {:else if title}<span class="title" data-bar="title">{title}</span>{:else}<span class="title"></span>{/if}
   <div class="end">
     {#if back}
       {#if connection}{@render connection()}{/if}
@@ -109,6 +116,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  /* A title with its state under it: both centred, the state quieter and smaller. */
+  .titled { display: grid; justify-items: center; min-inline-size: 0; }
+  .titled .title { max-inline-size: 100%; }
+  .note { display: inline-flex; align-items: center; gap: var(--sp-050); max-inline-size: 100%; overflow: hidden; color: var(--text-secondary); font-size: var(--fs-075); white-space: nowrap; text-overflow: ellipsis; }
+  .note :global(.icon) { flex: none; }
 
   /* The way up: as tall as a thumb needs, its words giving way first. */
   .back {

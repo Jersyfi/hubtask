@@ -3688,6 +3688,21 @@ var generatedCommands = []door{
 			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "version"}},
+	{Group: "whiteboard", Verb: "convert", OperationID: "convertWhiteboardFile", Method: "POST", Path: "/hubs/{hubId}/whiteboards:convert", Summary: "Read a file as whiteboard objects",
+		PathParams: []doorParam{
+			{Name: "hubId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "at", Kind: "json", Help: "Where the objects' top left lands; (0, 0) when not sent", Required: false},
+			{Name: "content", Kind: "string", Help: "The file's text, UTF-8 - a clipboard's", Required: false},
+			{Name: "dry_run", Kind: "boolean", Help: "Answer the objects and the report and store nothing: pictures are counted, not stored, and their …", Required: false},
+			{Name: "format", Kind: "string", Help: "The kinds of file a conversion reads; an import format carries its name", Required: false},
+			{Name: "head_row", Kind: "boolean", Help: "Whether the values' first row is a head; true when not sent", Required: false},
+			{Name: "media_id", Kind: "uuid", Help: "An upload of the caller's own, confirmed, staged as an import or an attachment", Required: false},
+			{Name: "values_as", Kind: "string", Help: "What values (CSV, TSV) become; TABLE when not sent", Required: false},
+			{Name: "whiteboard_id", Kind: "uuid", Help: "The board of this hub the objects are for: its pictures are placed there and its room is judged", Required: false},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"title"}},
 	{Group: "whiteboard", Verb: "copy", OperationID: "copyWhiteboard", Method: "POST", Path: "/whiteboards/{whiteboardId}:copy", Summary: "Copy a whiteboard",
 		PathParams: []doorParam{
 			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},
@@ -3706,6 +3721,8 @@ var generatedCommands = []door{
 			{Name: "elements", Kind: "json", Help: "", Required: false},
 			{Name: "id", Kind: "uuid", Help: "An identifier the client minted", Required: false},
 			{Name: "parent_page_id", Kind: "uuid", Help: "The page of the same hub the board stands under; absent or null for the top of the space", Required: false},
+			{Name: "scene_version", Kind: "integer", Help: "The version of the scene the client writes (the whiteboard's scene, version 2, adds tables, …", Required: false},
+			{Name: "template_id", Kind: "uuid", Help: "A workspace template to start from: its objects become the board's when elements is not sent, its …", Required: false},
 			{Name: "title", Kind: "string", Help: "", Required: true},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{}},
@@ -3717,6 +3734,15 @@ var generatedCommands = []door{
 			{Name: "frame", Kind: "string", Help: "The identifier of one frame, to export the objects inside it alone", Required: false},
 		},
 		HasBody: true, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"title", "version"}},
+	{Group: "whiteboard", Verb: "files", OperationID: "listWhiteboardMedia", Method: "GET", Path: "/whiteboards/{whiteboardId}/media", Summary: "A whiteboard's files with their download targets",
+		PathParams: []doorParam{
+			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},
+		},
+		Query: []doorParam{
+			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "size", Kind: "integer", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "status"}},
 	{Group: "whiteboard", Verb: "get", OperationID: "readWhiteboard", Method: "GET", Path: "/whiteboards/{whiteboardId}", Summary: "Read a whiteboard",
 		PathParams: []doorParam{
 			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},
@@ -3765,7 +3791,7 @@ var generatedCommands = []door{
 		Body: []doorParam{
 			{Name: "media_id", Kind: "uuid", Help: "A confirmed upload", Required: true},
 		},
-		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"media_id"}},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"media_id", "placed_media_id"}},
 	{Group: "whiteboard", Verb: "restore", OperationID: "restoreWhiteboard", Method: "POST", Path: "/whiteboards/{whiteboardId}:restore", Summary: "Bring a whiteboard back from the trash",
 		PathParams: []doorParam{
 			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},
@@ -3781,10 +3807,48 @@ var generatedCommands = []door{
 			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},
 		},
 		Body: []doorParam{
+			{Name: "background", Kind: "string", Help: "Sets the board's background; only whoever may write the board", Required: false},
+			{Name: "background_color", Kind: "string", Help: "Sets the board's colour; only whoever may write the board", Required: false},
 			{Name: "elements", Kind: "json", Help: "The board's objects, sent whole in drawing order, the last on top", Required: false},
+			{Name: "scene_version", Kind: "integer", Help: "The version of the scene the client writes; 1 when not sent", Required: false},
 			{Name: "title", Kind: "string", Help: "", Required: false},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{}},
+	{Group: "whiteboard", Verb: "template", OperationID: "readWhiteboardTemplate", Method: "GET", Path: "/whiteboard-templates/{whiteboardTemplateId}", Summary: "Read a whiteboard template with its objects",
+		PathParams: []doorParam{
+			{Name: "whiteboardTemplateId", Kind: "uuid", Help: "", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{}},
+	{Group: "whiteboard", Verb: "template-add", OperationID: "createWhiteboardTemplate", Method: "POST", Path: "/whiteboard-templates", Summary: "Keep a board or a frame as a template of the workspace",
+		Body: []doorParam{
+			{Name: "description", Kind: "string", Help: "", Required: false},
+			{Name: "elements", Kind: "json", Help: "", Required: false},
+			{Name: "frame", Kind: "string", Help: "With whiteboard_id: one frame's objects only", Required: false},
+			{Name: "name", Kind: "string", Help: "", Required: true},
+			{Name: "scene_version", Kind: "integer", Help: "", Required: false},
+			{Name: "whiteboard_id", Kind: "uuid", Help: "The board whose objects are kept", Required: false},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{}},
+	{Group: "whiteboard", Verb: "template-rm", OperationID: "removeWhiteboardTemplate", Method: "DELETE", Path: "/whiteboard-templates/{whiteboardTemplateId}", Summary: "Remove a whiteboard template",
+		PathParams: []doorParam{
+			{Name: "whiteboardTemplateId", Kind: "uuid", Help: "", Required: true},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: true, StepUp: false, List: false, Columns: []string(nil)},
+	{Group: "whiteboard", Verb: "template-set", OperationID: "changeWhiteboardTemplate", Method: "PATCH", Path: "/whiteboard-templates/{whiteboardTemplateId}", Summary: "Rename or describe a whiteboard template",
+		PathParams: []doorParam{
+			{Name: "whiteboardTemplateId", Kind: "uuid", Help: "", Required: true},
+		},
+		Body: []doorParam{
+			{Name: "description", Kind: "string", Help: "", Required: false},
+			{Name: "name", Kind: "string", Help: "", Required: false},
+		},
+		HasBody: true, BodyRequired: true, IfMatch: true, StepUp: false, List: false, Columns: []string{"id", "name", "version"}},
+	{Group: "whiteboard", Verb: "templates", OperationID: "listWhiteboardTemplates", Method: "GET", Path: "/whiteboard-templates", Summary: "The workspace's whiteboard templates",
+		Query: []doorParam{
+			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "size", Kind: "integer", Help: "", Required: false},
+		},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: true, Columns: []string{"id", "name", "version"}},
 	{Group: "whiteboard", Verb: "version", OperationID: "readWhiteboardVersion", Method: "GET", Path: "/whiteboards/{whiteboardId}/versions/{seq}", Summary: "Read one version of a whiteboard",
 		PathParams: []doorParam{
 			{Name: "whiteboardId", Kind: "uuid", Help: "", Required: true},

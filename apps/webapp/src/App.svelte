@@ -48,6 +48,7 @@
   import { connectorReturnOf } from './lib/data/connectorreturn.ts';
   import { engine } from './lib/data/engine.ts';
   import { forwardTo } from './lib/data/oidc.ts';
+  import { routeChanged } from './lib/whiteboards/findasked.ts';
   import SignInCard from './lib/signin/SignInCard.svelte';
   import { deviceList } from './lib/data/devicelist.svelte.ts';
   import YourWorkspacesView from './views/YourWorkspacesView.svelte';
@@ -196,6 +197,7 @@
     let entry = router.entry;
     let shown: Resolution | undefined;
     const unsubscribe = router.subscribe((resolution) => {
+      routeChanged(resolution);
       const landing = landingOf(shown, resolution, router.move);
       const left = entry;
       entry = router.entry;
@@ -512,7 +514,7 @@
   {:else if reach === false}
     {@render nothingHere()}
   {:else if offModule}
-    <LazyView load={views.ModuleOff} props={{ module: offModule, isProduct: route.name !== null && isProductHome(route.name), onnavigate: (path: string) => router.navigate(path), hubId: route.name?.startsWith('hub-') ? route.params.id : undefined }} />
+    <LazyView load={views.ModuleOff} props={{ module: offModule, isProduct: route.name !== null && isProductHome(route.name), onnavigate: (path: string) => router.navigate(path), hubId: route.name?.startsWith('hub-') ? route.params.id : undefined, boardId: route.name === 'whiteboard' ? route.params.id : undefined }} />
   {:else if route.name === 'home'}
     <LazyView load={views.TodayView} props={{ onnavigate: (path: string) => router.navigate(path) }} />
   {:else if route.name === 'installation'}
@@ -625,7 +627,7 @@
       <LazyView load={views.AgentView} props={{ id: route.params.id ?? '', base: '/agents', onnavigate: (path: string) => router.navigate(path) }} />
     {/key}
   {:else if route.name && PRODUCT_HOMES[route.name]}
-    <LazyView load={views.ProductHomeView} props={{ module: PRODUCT_HOMES[route.name], tab: route.query['tab'], onnavigate: (path: string) => router.navigate(path) }} />
+    <LazyView load={views.ProductHomeView} props={{ module: PRODUCT_HOMES[route.name], tab: route.query['tab'], isMakeAsked: route.query['new'] === '1', startAsked: route.query['start'], onnavigate: (path: string) => router.navigate(path), onreplace: (path: string) => router.replace(path) }} />
   {:else if route.name === 'portal'}
     {#key route.path}
       <LazyView load={views.PortalView} props={{ collectionId: route.params.id ?? '', onnavigate: (path: string) => router.navigate(path) }} />
@@ -682,8 +684,11 @@
         props={{
           boardId: route.params.id,
           isNew: route.query['new'] === '1',
+          isAskedNaming: route.query['new'] === 'name',
+          isImportAsked: route.query['new'] === 'import',
           thread: route.query['comment'],
           onnavigate: (path: string) => router.navigate(path),
+          onreplace: (path: string) => router.replace(path),
         }}
       />
     {/key}

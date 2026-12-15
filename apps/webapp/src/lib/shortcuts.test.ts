@@ -4,7 +4,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { SHORTCUTS, ariaKeysOf, drawnKeysOf, intentOf, type Press, type Where } from './shortcuts.ts';
+import english from '../../../../locales/en.json' with { type: 'json' };
+import german from '../../../../locales/de.json' with { type: 'json' };
+
+import { BOARD_SHORTCUTS, SHORTCUTS, ariaKeysOf, drawnKeysOf, intentOf, keyNameCode, type Press, type Where } from './shortcuts.ts';
 
 const press = (key: string, extra: Partial<Press> = {}): Press => ({ key, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...extra });
 const altGraph = (key: string, extra: Partial<Press> = {}): Press =>
@@ -85,4 +88,39 @@ test('C and Q both open Erstellen, never inside a field (C-5)', () => {
   assert.equal(intentOf(press('c'), where), 'capture');
   assert.equal(intentOf(press('q'), where), 'capture');
   assert.equal(intentOf(press('c'), { ...where, isTextField: true }), null);
+});
+
+test('the board\'s keys are listed under the board\'s scope, the comment tool on C among them (§11.4)', () => {
+  const board = SHORTCUTS.filter((each) => each.scope === 'board');
+  assert.ok(board.length > 0);
+  assert.deepEqual(drawnKeysOf('board.tool.comment'), ['C']);
+  // Ctrl/⌘ Y redoes, as §11.4's table says; each key of a combination is drawn on its own.
+  assert.deepEqual(ariaKeysOf('board.history.redo'), ['Meta+Shift+Z', 'Control+Shift+Z', 'Meta+Y', 'Control+Y']);
+  assert.deepEqual(drawnKeysOf('board.history.redo'), ['⌘ Shift Z', 'Ctrl Shift Z', '⌘ Y', 'Ctrl Y']);
+  for (const each of board) {
+    // The four arrows are drawn as one way.
+    const ways = each.drawn.reduce((n, way) => n + (way.includes('←↑↓→') ? 4 : 1), 0);
+    assert.equal(ways, each.aria.length, `${each.id}: a way drawn without its keys`);
+    for (const way of each.drawn) assert.doesNotMatch(way, /^(⌘|Ctrl)\S/u, `${each.id}: ${way} joins two keys in one`);
+  }
+});
+
+test('on a board C is the comment tool: the canvas takes the press, and capture leaves it (§11.4)', () => {
+  assert.equal(intentOf(press('c', { defaultPrevented: true }), PAGE), null);
+});
+
+test('a key whose name is a word is drawn in the reader\'s language; aria-keyshortcuts keeps the standard name', () => {
+  const en = english as Record<string, string>;
+  const de = german as Record<string, string>;
+  const words = BOARD_SHORTCUTS.flatMap((each) => each.drawn.flatMap((way) => way.split(' '))).filter((key) => keyNameCode(key));
+  assert.deepEqual([...new Set(words)].sort(), ['Backspace', 'Delete', 'End', 'Home', 'Menu', 'PageDown', 'PageUp', 'Space']);
+  assert.equal(de[keyNameCode('Space') ?? ''], 'Leertaste');
+  assert.equal(de[keyNameCode('Home') ?? ''], 'Pos1', 'presenting\'s Home is drawn as a German keyboard names it (scene keys)');
+  assert.equal(de[keyNameCode('Delete') ?? ''], 'Entf');
+  assert.equal(en[keyNameCode('Space') ?? ''], 'Space');
+  for (const key of words) assert.ok(en[keyNameCode(key) ?? ''] && de[keyNameCode(key) ?? ''], `${key} has no name in a language`);
+  assert.equal(keyNameCode('Esc'), undefined, 'Esc is drawn as it stands');
+  assert.equal(keyNameCode('A'), undefined);
+  assert.deepEqual(ariaKeysOf('board.hand.hold'), ['Space']);
+  assert.deepEqual(ariaKeysOf('board.remove'), ['Delete', 'Backspace']);
 });

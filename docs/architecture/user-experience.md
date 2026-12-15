@@ -740,7 +740,9 @@ section order per level.
   parameter through `app.permissions.name.<key>`, a `level` parameter through a small label set,
   and passes `retry_at` from `Retry-After` (*Try again in 2 minutes*); `access.not_permitted`
   names the place and who may grant it, or links the explain view. A reference (`Reference:
-  <hex>`) is behind *Details*, with *Copy*, never in the sentence.
+  <hex>`) is behind *Details*, with *Copy*, never in the sentence. A passing message cannot fold,
+  so a toast says the reference only for a server fault, a refusal the audit keeps (403) or a code
+  the build cannot word; *Help › Copy details* holds the last five.
 * **One shape for a failure.** A refused act is `FailureNote` (a danger banner; what else the
   refusal holds, such as its field sentences, comes inside it); a screen or list that could not be
   read is `FailureState` (`ErrorState` with *Try again*). Both fold the reference and the code behind
@@ -921,22 +923,30 @@ new board opens at once with its templates as a sheet.
 
 As built: the board takes the
 content region whole (`page.fill`) and has no head above it; its controls are islands in the four
-corners and a dock at the foot. Top left: back to the boards, the title with its product tile
-and star, the connection's state (a tick once everything is saved; a longer state gives way before
-the title), *Surface | List* and the board's menu (put a template, frames, *Pointing here*, export,
-rename, the trash last). Top right: who else is here as faces (a press lists them, each with
-*Follow*; following draws a coloured frame round the board and ends when the reader moves it),
-*Moderate*, *Comments* with the open threads' count and *History*. Bottom left undo and redo; bottom
-right the frames, zoom and the map on request. The dock is grouped — move · create · draw ·
-conversation · insert — each tool showing its key (V, H, N, R, T, L, F, P, M, E, C), the shapes in a
-fan at their tool; a tool springs back to select after one use, a double click holds it, the held
-space bar is the hand and Esc leads back. *Insert* holds the tools used less, a picture
-or file (the platform's chooser, no control of its own), an entry and a template. A selection
-carries a bar above it in a fixed order — colour, size, arrow, comment, lock, *Task from it*, ⋯ —
-instead of a form; a task card shows its key, the person it is on, its status and a tick,
-live. A running timer or vote is one bar at the top centre for everyone, level with the top
-islands where it clears them and just below them where it would touch one; *Moderate* opens
-the sheet that sets them up. One sheet is open at a time and lies over the canvas: comments as
+corners and a dock at the foot, all of them the design system's (`CanvasIsland`, `Dock`,
+`CanvasPane`). Top left: back to the boards, the title with its product tile and star, the
+connection's state in a glyph and a word (a tick and *Saved* once everything is saved; a longer
+state gives way before the title) and the board's menu (put a template, frames, *Pointing here*,
+*Who can see this*, export, *Save as template* for whoever may shape the workspace, *Show as a
+list* or *Show as a surface*, *Help and shortcuts*, rename, the trash last). Top right: who else is
+here as faces, the presenter first (a press lists them, each with *Follow*; following draws a
+coloured frame round the board and ends when the reader moves it), *Present*, *Moderate*,
+*Comments* with the open threads' count and *History*. Bottom left undo and redo, their
+keys in their tooltips; bottom right the frames, the zoom with its menu (in, out, 100 %, fit),
+*Fit*, the map on request, which the arrow keys move once it has the focus, and *Help and
+shortcuts*, which lists the board's keys. The dock is grouped — move · create · draw · conversation
+· insert — one stop in the tab order with the arrows inside, each tool showing its key under its
+glyph and in its tooltip (V, H, N, R, T, L, F, P, M, E, C), a reader's dock only select and hand,
+the shapes in a fan at their tool; a placing tool springs back to select after one use, a double
+click holds it, the hand, the pens and the eraser stay, the held space bar is the hand and Esc leads
+back. *Insert* holds the tools used less: a table, a picture or file (the platform's chooser, no
+control of its own), a web link, entries, a page's or a board's card, an emoji, a template (not on
+a phone) and *Import…*. A selection carries a bar above it instead of a form, a row of its kind's
+acts in a fixed order with comment, lock and ⋯ last (`bars.ts`); a right click, a long press or
+Shift+F10 opens the same acts as a menu. A task card shows its key, the person it is on, its
+status and a tick, live. A running timer, vote, private mode or presentation is one bar at the top
+centre for everyone, level with the top islands where it clears them and just below them where it
+would touch one; *Moderate* opens the pane that sets them up, *Bring everyone to me* included. One sheet is open at a time and lies over the canvas: comments as
 thread cards with the composer at their foot, history as a log, frames as numbered rows at the
 corner. On a phone the frames are paged at the top and the sheets wait under ⋯; a finger moves the
 board and a pen draws on a tablet. A board opens showing everything it holds, never above its own
@@ -944,7 +954,8 @@ size.
 
 A **new board opens at once** (scene `wnew`): every *New whiteboard* — the Create menu, the home,
 a hub's *Whiteboards* — makes a blank board and opens it with *How do you start?* as a sheet of the
-eight templates (the three retrospectives each a card), *Leave it empty* and the first-use keys; a
+workspace's templates and then the fifteen shipped ones, *Import…*, *Leave it empty* and the
+first-use keys; a
 template chosen names an untitled board after it. The contents dialog stays only for a board under
 a page and for an import.
 
@@ -952,14 +963,16 @@ The **whiteboards' home** (scene `whome`) is a band (*n whiteboards · n changed
 comments*) over *For you*: *Recently opened* — the boards opened on this device, per account, by
 identifier alone and forgotten at sign-out; the last changed where none was — as drawings of their
 objects with who made and last changed them (`BoardThumbnail`, also on search hits), a row of
-five templates each starting a board in one press, and the open comments naming the reader, each
+templates, each opening the new board's sheet with it chosen, and the open comments naming the reader, each
 opening its board at the thread. *All* lists every board as cards, the last changed first.
 
 The hub's *Whiteboards* lists the boards as preview cards, recent first, each drawing its objects
 once on the screen (up to 1,500 objects; a larger or empty board shows its mark); an empty hub
-offers the gallery, one press each. The gallery is Blank, Retrospective (start-stop-continue, the
-four Ls, mad-sad-glad), Brainstorm, User story map, Kanban sketch and Flowchart, each with a drawing
-of what it puts; an exported board is a folded alternative to a template. On an open board a
+offers the gallery, one press each. The gallery is the workspace's own templates first, then
+Blank and the fifteen shipped: three retrospectives (start-stop-continue, the four Ls,
+mad-sad-glad), Kanban, Brainstorm, Flowchart, User story map, Mind map, SWOT, Lean canvas, Impact
+and effort, Customer journey, Weekly plan, Team agreement and Icebreaker, each with a drawing of
+what it puts; an exported board is a folded alternative to a template. On an open board a
 template is chosen in the same gallery and put by the dialog's own button.
 
 ### 7.3 Inventory: objects and their relations

@@ -144,12 +144,20 @@
     isOpen = false;
   }
 
+  /** This instance closed the element: the close event that follows is its echo (as `Dialog`). */
+  let isClosedHere = false;
+  function shut(element: HTMLDialogElement) {
+    if (!element.open) return;
+    isClosedHere = true;
+    element.close();
+  }
+
   $effect(() => {
     const drawer = node;
     if (!drawer) return;
 
     if (!isOpen) {
-      if (drawer.open) drawer.close();
+      shut(drawer);
       return;
     }
 
@@ -165,7 +173,7 @@
     return () => {
       document.removeEventListener('keydown', onKeydown);
       handle.release();
-      if (drawer.open) drawer.close();
+      shut(drawer);
       // Back to what opened it, for the reason `Dialog` asks: the one case the browser cannot
       // answer is a trigger removed by the action the drawer performed.
       focusReturn(opener);
@@ -184,9 +192,10 @@
   aria-labelledby={titleId}
   oncancel={(event) => event.preventDefault()}
   onclose={(event) => {
-    // Queued as a task after the element closes: it can arrive after the drawer was opened again
-    // within that task, and only an element still closed means it was closed.
-    if (!event.currentTarget.open) close();
+    // A task after the element closed: the echo of this drawer's own close is ignored; any other
+    // counts only while the element is still closed, as it may have opened again in between.
+    if (isClosedHere) isClosedHere = false;
+    else if (!event.currentTarget.open) close();
   }}
   onclick={(event) => {
     if (event.target === node) close();

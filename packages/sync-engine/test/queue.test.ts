@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SyncEngine } from '../src/SyncEngine.ts';
+import { PUSH_BATCH, SyncEngine } from '../src/SyncEngine.ts';
 import { TransportError } from '../src/errors.ts';
 import { MemoryStorage } from '../src/storage/MemoryStorage.ts';
 import { SqliteStorage, copyNameFor } from '../src/storage/SqliteStorage.ts';
@@ -62,13 +62,15 @@ const mutationFor = async (method: string, path: string, body: unknown, helpers:
 /**
  * A transport whose `/sync:push` is the server's: it applies each mutation once per op_id and
  * answers a result per mutation, and it can be told to go away, or to drop the answer to the
- * next push after applying it - the network failing on the way back.
+ * next push after applying it - the network failing on the way back. A push whose answer is
+ * `held` is answered once that settles.
  */
 class PushingTransport extends FakeTransport {
   readonly applied = new Map<string, SyncMutation>();
   readonly pushes: unknown[] = [];
   down = false;
   dropNextAnswer = false;
+  held: Promise<void> | undefined;
   results: (mutation: SyncMutation) => SyncMutationResult = (mutation) => ({
     op_id: mutation.op_id, result: 'APPLIED', entity_id: mutation.item_id,
     server_state: { id: mutation.item_id, title: 'from the server', version: 4 },
@@ -78,7 +80,7 @@ class PushingTransport extends FakeTransport {
     if (this.down) throw new TransportError('offline');
     if (path !== '/sync:push') return super.send<T>(method, path, body, options);
     this.pushes.push(body);
-    await Promise.resolve();
+    await (this.held ?? Promise.resolve());
     const request = body as { mutations: SyncMutation[] };
     const results = request.mutations.map((mutation) => {
       const seen = this.applied.get(String(mutation.op_id));
@@ -103,11 +105,11 @@ const STORES: readonly (readonly [string, () => Storage])[] = [
   ['the shells\' SQLite', () => new SqliteStorage(copyNameFor('https://hubtask.example', 'account-1'), new FakeShell().call)],
 ];
 
-async function synced(storage: Storage = new MemoryStorage(), clock = new FixedClock(1_700_000_000_000)) {
+async function synced(storage: Storage = new MemoryStorage(), clock = new FixedClock(1_700_000_000_000), options: Partial<ConstructorParameters<typeof SyncEngine>[0]> = {}) {
   const transport = new PushingTransport().snapshotSessions({ records: WORKSPACE, cursor: 'c-1' }).streamSessions({ open: true });
   transport.answer('/sync:pull', { changes: [], cursor: 'c-1', has_more: false });
   transport.answer(`/items/${ITEM}`, { id: ITEM, title: 'Buy milk', version: 3 });
-  const engine = new SyncEngine({ transport, clock, mutationFor });
+  const engine = new SyncEngine({ transport, clock, mutationFor, ...options });
   await engine.attach(storage, { platform: 'web', displayName: 'test' });
   const stop = engine.listen({ pathsFor });
   await settle();
@@ -125,6 +127,148 @@ test('online with an empty queue, a write goes straight to the server', async ()
   assert.equal(transport.pushes.length, 0, 'nothing was pushed');
   assert.equal((await storage.all(QUEUE)).length, 0);
   assert.equal(engine.queueState.count, 0);
+});
+
+test('a direct write the limiter refused is sent again directly and never queued', async () => {
+  const waits: number[] = [];
+  const { transport, engine, storage } = await synced(undefined, undefined, { token: () => 'access-1', wait: async (ms) => void waits.push(ms), random: () => 0 });
+  const limited = new TransportError('problem', {
+    status: 429, code: 'rate_limited', detailCode: 'access.rate_limit_exceeded', params: { level: 'credential' }, retryAfterMs: 1_000,
+  });
+  transport.failOnce(`/items/${ITEM}`, limited).answer(`/items/${ITEM}`, { id: ITEM, title: 'Renamed', version: 4 });
+
+  const answer = await engine.mutate<{ title: string }>('PATCH', `/items/${ITEM}`, { title: 'Renamed' }, { invalidates: ['/items'] });
+
+  assert.equal(answer.title, 'Renamed');
+  assert.deepEqual(waits, [1_000]);
+  assert.equal(transport.calls.filter((c) => c.method === 'PATCH').length, 2);
+  assert.equal(transport.pushes.length, 0, 'something was pushed');
+  assert.equal((await storage.all(QUEUE)).length, 0, 'the write was queued');
+  assert.equal(engine.queueState.count, 0);
+});
+
+test('a direct write waiting after the limiter\'s refusal at sign-out is neither sent again nor queued', { timeout: 2_000 }, async () => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  const { transport, engine } = await synced(undefined, undefined, { token: () => 'access-1', wait: () => held, random: () => 0 });
+  const limited = new TransportError('problem', {
+    status: 429, code: 'rate_limited', detailCode: 'access.rate_limit_exceeded', params: { level: 'credential' }, retryAfterMs: 1_000,
+  });
+  transport.failOnce(`/items/${ITEM}`, limited).answer(`/items/${ITEM}`, { id: ITEM, title: 'Renamed', version: 4 });
+
+  const write = engine.mutate('PATCH', `/items/${ITEM}`, { title: 'Renamed' }, { invalidates: ['/items'] });
+  await settle();
+  void engine.reset();
+
+  await assert.rejects(write, (error: TransportError) => error instanceof TransportError && error.kind === 'timeout');
+  release();
+  await settle();
+  assert.equal(transport.calls.filter((c) => c.method === 'PATCH').length, 1, 'the write was sent again');
+  assert.equal(transport.pushes.length, 0, 'the write was queued and pushed');
+});
+
+test('a direct write on its way at sign-out that then fails to reach the server is not queued for the next person', { timeout: 2_000 }, async () => {
+  const session = { token: 'alice' };
+  const { transport, engine } = await synced(undefined, undefined, { token: () => session.token });
+  transport.hold(`/items/${ITEM}`).fail(`/items/${ITEM}`, new TransportError('offline'));
+
+  const write = engine.mutate('PATCH', `/items/${ITEM}`, { title: 'alice wrote' });
+  await settle();
+  await engine.reset();
+  session.token = 'bob';
+  await engine.attach(new MemoryStorage(), { platform: 'web', displayName: 'bob' });
+  transport.release(`/items/${ITEM}`);
+
+  await assert.rejects(write, (error: TransportError) => error instanceof TransportError);
+  await settle();
+  assert.equal(JSON.stringify(transport.pushes).includes('alice wrote'), false, 'Alice\'s write was pushed under Bob');
+});
+
+test('a push on its way when the session ends sends no further batch under the next token', { timeout: 10_000 }, async () => {
+  const session = { token: 'alice' };
+  const { transport, engine } = await synced(undefined, undefined, { token: () => session.token });
+  transport.down = true;
+  for (let i = 0; i <= PUSH_BATCH; i += 1) await engine.mutate('PATCH', `/items/${ITEM}`, { title: `alice ${i}` });
+  assert.equal(engine.queueState.count, PUSH_BATCH + 1, 'two batches queued');
+
+  transport.down = false;
+  let answer = () => {};
+  transport.held = new Promise<void>((resolve) => { answer = resolve; });
+  const pushing = engine.push();
+  await settle();
+  assert.equal(transport.pushes.length, 1, 'the first batch is on its way');
+
+  // The queue is kept for the same account's next sign-in; the next person signs in meanwhile.
+  assert.equal(await engine.release(), PUSH_BATCH + 1);
+  session.token = 'bob';
+  await engine.attach(new MemoryStorage(), { platform: 'web', displayName: 'bob' });
+  answer();
+  await pushing;
+  await settle();
+  assert.equal(transport.pushes.length, 1, 'a batch of the last session went out under the next token');
+});
+
+/** A memory store that holds its next read of the refused changes until `gate` settles. */
+class GatedStorage extends MemoryStorage {
+  gate: Promise<void> | undefined;
+  onGate: (() => void) | undefined;
+  override async all<T>(collection: string): Promise<readonly T[]> {
+    const gate = collection === REJECTED ? this.gate : undefined;
+    if (gate) {
+      this.gate = undefined;
+      this.onGate?.();
+      await gate;
+    }
+    return super.all<T>(collection);
+  }
+}
+
+test('a session ending while its push publishes that it is pushing leaves no push shown, then or for the next account', { timeout: 5_000 }, async () => {
+  const session = { token: 'alice' };
+  const storage = new GatedStorage();
+  const { transport, engine } = await synced(storage, undefined, { token: () => session.token });
+  transport.down = true;
+  await engine.mutate('PATCH', `/items/${ITEM}`, { title: 'alice 1' });
+  transport.down = false;
+  const seen: boolean[] = [];
+  engine.queue((state) => seen.push(state.pushing));
+
+  let open = () => {};
+  let released: Promise<number> | undefined;
+  storage.gate = new Promise<void>((resolve) => { open = resolve; });
+  storage.onGate = () => { released = engine.release(); };
+  const pushing = engine.push();
+  await settle();
+  open();
+  await pushing;
+  assert.equal(await released, 1);
+  assert.equal(engine.queueState.pushing, false, 'a push is shown after the session ended');
+  assert.equal(seen.at(-1), false, 'the last state published shows a push');
+
+  session.token = 'bob';
+  await engine.attach(new MemoryStorage(), { platform: 'web', displayName: 'bob' });
+  assert.equal(engine.queueState.pushing, false, 'the next account is shown the last one\'s push');
+});
+
+test('a push answer landing after the session ended holds no cursor in the kept store', { timeout: 5_000 }, async () => {
+  const session = { token: 'alice' };
+  const storage = new MemoryStorage();
+  const { transport, engine } = await synced(storage, undefined, { token: () => session.token });
+  transport.down = true;
+  await engine.mutate('PATCH', `/items/${ITEM}`, { title: 'alice 1' });
+  transport.down = false;
+  let answer = () => {};
+  transport.held = new Promise<void>((resolve) => { answer = resolve; });
+  const pushing = engine.push();
+  await settle();
+  assert.equal(transport.pushes.length, 1, 'the push is on its way');
+
+  assert.equal(await engine.release(), 1);
+  answer();
+  await pushing;
+  await settle();
+  // A cursor without the copy would make the same account's next sign-in pull only a delta.
+  assert.equal(await storage.get('meta', 'position'), undefined, 'a cursor was held in the emptied store');
 });
 
 test('§9.5: a write while the transport is down is queued, shown pending, pushed on reconnect and overwritten by the server', async () => {
@@ -161,6 +305,44 @@ test('§9.5: a write while the transport is down is queued, shown pending, pushe
   assert.equal(engine.queueState.count, 0);
   assert.ok(seen.includes('1:false') && seen.includes('0:false'), `the queue's subscribers saw ${seen.join(' ')}`);
   assert.equal((await storage.get<{ cursor: string }>('meta', 'position'))?.cursor, 'c-after-push', 'the push\'s cursor advanced the store\'s');
+});
+
+test('a write made offline is sent when the network returns, though the stream last asked to be come back to in an hour', async () => {
+  const { transport, engine, storage } = await synced();
+  // The server closed the stream with its word on when to come back; the loop waits it out.
+  transport.streamSessions({ events: [{ data: '', retryMs: 3_600_000 }] });
+  const waits: number[] = [];
+  const stop = engine.listen({ pathsFor, random: () => 0.5, wait: (ms) => {
+    waits.push(ms);
+    return new Promise<void>(() => {});
+  } });
+  await settle(20);
+  assert.deepEqual(waits, [3_600_000], 'the loop waits the server\'s hour');
+
+  transport.down = true;
+  await engine.mutate('PATCH', `/items/${ITEM}`, { title: 'Buy oat milk' }, { invalidates: ['/items'] });
+  assert.equal(engine.queueState.count, 1);
+
+  transport.down = false;
+  const streams = transport.streams.length;
+  engine.reconnect();
+  await settle(20);
+  stop();
+  assert.equal(transport.pushes.length, 1, 'the waiting write was sent at once');
+  assert.equal(engine.queueState.count, 0);
+  assert.equal((await item(storage))?.document.title, 'from the server');
+  assert.equal(transport.streams.length, streams + 1, 'and the stream was opened again at once');
+});
+
+test('the network returning sends the queue with no stream to reconnect', async () => {
+  const { transport, engine } = await synced();
+  transport.down = true;
+  await engine.mutate('PATCH', `/items/${ITEM}`, { title: 'Buy oat milk' }, { invalidates: ['/items'] });
+  transport.down = false;
+  engine.reconnect();
+  await settle(20);
+  assert.equal(transport.pushes.length, 1);
+  assert.equal(engine.queueState.count, 0);
 });
 
 test('§9.2: the same push sent twice - the transport drops the first answer - applies once', async () => {

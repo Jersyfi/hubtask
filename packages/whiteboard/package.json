@@ -19,6 +19,7 @@
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {
+    "@hubtask/editor": "workspace:*",
     "yjs": "^13.6.33"
   },
   "devDependencies": {

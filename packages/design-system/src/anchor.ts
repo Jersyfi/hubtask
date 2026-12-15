@@ -128,6 +128,11 @@ export interface AnchorOptions {
   readonly standalone?: boolean;
   /** An overlay already in the top layer - a modal dialog - is tied, not raised a second time. */
   readonly isInTopLayer?: boolean;
+  /**
+   * An overlay kept inside its containing block - a canvas's bar inside the room between its
+   * islands: not raised, positioned in that block, so the flips and the shift stay inside it.
+   */
+  readonly isContained?: boolean;
   /** A surface with a tip pointing at its anchor: placed by `placeWithTip`, not by the engine. */
   readonly tip?: TipOptions;
 }
@@ -336,7 +341,18 @@ export function raiseToTopLayer(overlay: HTMLElement): () => void {
  * Ties an overlay to its trigger and returns the function that unties it: two declarations and no
  * listeners, the flip done by the engine during layout rather than a frame after it.
  */
-export function anchorTo(trigger: HTMLElement, overlay: HTMLElement, { placement, standalone = false, isInTopLayer = false, tip }: AnchorOptions): () => void {
+const reconsiderers = new WeakMap<HTMLElement, () => void>();
+
+/**
+ * An overlay whose anchor moved to another place - a canvas's bar under the next chosen object -
+ * stands again on the side it asks for where that side has room. The browser otherwise keeps the
+ * fallback it last took for as long as that still fits, so a bar sent below once stays below.
+ */
+export function reconsider(overlay: HTMLElement): void {
+  reconsiderers.get(overlay)?.();
+}
+
+export function anchorTo(trigger: HTMLElement, overlay: HTMLElement, { placement, standalone = false, isInTopLayer = false, isContained = false, tip }: AnchorOptions): () => void {
   if (tip) return tipTo(trigger, overlay, placement, tip, isInTopLayer);
   const id = `hbt-anchor-${++sequence}`;
   trigger.dataset.hbtAnchor = id;
@@ -345,7 +361,8 @@ export function anchorTo(trigger: HTMLElement, overlay: HTMLElement, { placement
   const target = stylesheet();
   const anchorRule = ruleFor(target, `[data-hbt-anchor='${id}']`);
   const overlayRule = ruleFor(target, `[data-hbt-anchored='${id}']`);
-  const lower = isInTopLayer ? () => {} : raiseToTopLayer(overlay);
+  const lower = isInTopLayer || isContained ? () => {} : raiseToTopLayer(overlay);
+  if (isContained) overlayRule.style.setProperty('position', 'absolute');
 
   // The user agent gives a `[popover]` element `inset: 0` and centres it with `margin: auto`; the
   // rule below says where the overlay goes, so it has to say that it means it.
@@ -354,9 +371,25 @@ export function anchorTo(trigger: HTMLElement, overlay: HTMLElement, { placement
   overlayRule.style.setProperty('position-anchor', `--${id}`);
   overlayRule.style.setProperty('position-area', positionArea(placement));
   // `flip-block` and `flip-inline` are the two the sides above can need; the shrunk one comes last.
-  overlayRule.style.setProperty('position-try-fallbacks', standalone ? STANDALONE : FALLBACKS);
+  const fallbacks = standalone ? STANDALONE : FALLBACKS;
+  overlayRule.style.setProperty('position-try-fallbacks', fallbacks);
+  // The same list spelled the other way for one frame: a change of the value the browser draws with
+  // is what makes it forget the fallback it last used and try the asked-for side first (`reconsider`).
+  // Asked again within that frame, it stays respelled: spelled back at once, nothing would change.
+  let isRespelled = false;
+  reconsiderers.set(overlay, () => {
+    if (isRespelled) return;
+    isRespelled = true;
+    overlayRule.style.setProperty('position-try-fallbacks', fallbacks.replace('flip-block flip-inline', 'flip-inline flip-block'));
+    // The next frame's callbacks run before that frame is drawn: spelled back only in the one after.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      isRespelled = false;
+      overlayRule.style.setProperty('position-try-fallbacks', fallbacks);
+    }));
+  });
 
   return () => {
+    reconsiderers.delete(overlay);
     lower();
     drop(target, anchorRule);
     drop(target, overlayRule);
@@ -532,6 +565,40 @@ export function boxWithin(box: Box, frame: Frame, dir: 'ltr' | 'rtl' = 'ltr'): P
   return { blockStart, inlineStart, inlineSize: box.width, blockSize: box.height };
 }
 
+/**
+ * Where a menu opened at a point inside a room - a canvas's room between its islands - opens so its
+ * box stays in the room: at the point where it fits below and after it, else moved up and back
+ * until it meets the room's foot and end edge, never past the room's top and start. A menu taller
+ * than the room opens at the room's top, its block size held to the room (`holdBlockSize`).
+ */
+export function pointWithin(
+  point: { x: number; y: number },
+  size: { width: number; height: number },
+  room: { top: number; left: number; right: number; bottom: number },
+  dir: 'ltr' | 'rtl',
+): { x: number; y: number } {
+  const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
+  const y = clamp(point.y, room.top, Math.max(room.top, room.bottom - size.height));
+  const x = dir === 'rtl'
+    ? clamp(point.x, Math.min(room.right, room.left + size.width), room.right)
+    : clamp(point.x, room.left, Math.max(room.left, room.right - size.width));
+  return { x, y };
+}
+
+/** Holds an overlay's block size to at most a length, so it scrolls inside past it; answers the release. */
+export function holdBlockSize(overlay: HTMLElement, size: number): () => void {
+  const id = `hbt-held-${++sequence}`;
+  overlay.dataset.hbtHeld = id;
+  const target = stylesheet();
+  const rule = ruleFor(target, `[data-hbt-held='${id}']`);
+  // Above the surface's own cap, which a component's stylesheet sets for the viewport.
+  rule.style.setProperty('max-block-size', `${Math.max(0, size)}px`, 'important');
+  return () => {
+    drop(target, rule);
+    delete overlay.dataset.hbtHeld;
+  };
+}
+
 export interface RectAnchor {
   /** The element an overlay is anchored to with `anchorTo`. */
   readonly element: HTMLElement;
@@ -556,7 +623,7 @@ let hosting: WeakMap<HTMLElement, number> | undefined;
  * rather than hidden: an overlay whose anchor has `visibility: hidden` is not drawn
  * (`position-visibility: anchors-visible`, the engines' default).
  */
-export function rectAnchor(container: HTMLElement): RectAnchor {
+export function rectAnchor(container: HTMLElement, { isFirst = false }: { isFirst?: boolean } = {}): RectAnchor {
   const id = `hbt-rect-${++sequence}`;
   const target = stylesheet();
   const boxRule = ruleFor(target, `[data-hbt-rect='${id}']`);
@@ -576,7 +643,9 @@ export function rectAnchor(container: HTMLElement): RectAnchor {
   phantom.setAttribute('aria-hidden', 'true');
   phantom.dataset.hbtRect = id;
   container.dataset.hbtRectHost = '';
-  container.append(phantom);
+  // An overlay positioned in the same block accepts only an anchor before it in the tree.
+  if (isFirst) container.prepend(phantom);
+  else container.append(phantom);
 
   return {
     element: phantom,

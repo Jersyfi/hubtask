@@ -27,6 +27,14 @@ test('the Go artefact carries no colour value', () => {
   assert.equal(go.match(/\brgba?\(/g), null, 'an rgb() value reached the core');
 });
 
+test('the label hues carry a hue, a chroma and the paper\'s chroma and share per label colour and no colour value', () => {
+  const hues = read(repositoryRoot, 'infrastructure', 'boardfile', 'LabelHues.gen.go');
+  assert.equal(hues.match(/#[0-9a-fA-F]{3,8}\b/g), null, 'a hex value reached the server');
+  assert.match(hues, /^\/\/ Code generated .* DO NOT EDIT\.$/m);
+  const named = [...hues.matchAll(/\{"([a-z]+)", ([0-9.]+), ([0-9.]+), ([0-9.]+), ([0-9.]+)\}/g)].map((m) => m[1]);
+  assert.deepEqual(named, Object.keys(source.semantic.light.label));
+});
+
 test('the Go artefact is marked as generated', () => {
   assert.match(read(goFile), /^\/\/ Code generated .* DO NOT EDIT\.$/m);
 });
@@ -65,6 +73,19 @@ test('the TypeScript target hands out custom properties, not colours', () => {
   const tokensBlock = ts.slice(ts.indexOf('export const tokens'), ts.indexOf('export const primitive'));
   assert.equal(tokensBlock.match(/#[0-9a-fA-F]{6}\b/g), null, 'a literal colour is on offer to components');
   assert.match(tokensBlock, /var\(--accent-primary-hover\)/);
+});
+
+test('the see-throughs are one primitive group, declared on :root and handed out resolved for a picture', () => {
+  const source = JSON.parse(read(packageRoot, 'tokens', 'tokens.json'));
+  const group = source.primitive.opacity ?? {};
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(group).filter(([name]) => !name.startsWith('$')).map(([name, token]) => [name, [token.$type, token.$value]])),
+    { marker: ['number', 0.4], pattern: ['number', 0.6], erasing: ['number', 0.3] },
+  );
+  const css = read(packageRoot, 'dist', 'tokens.css');
+  assert.match(css, /--opacity-marker: 0\.4;/);
+  const ts = read(packageRoot, 'dist', 'tokens.ts');
+  assert.match(ts, /export const opacityValues = \{\n\s+marker: "0\.4",\n\s+pattern: "0\.6",\n\s+erasing: "0\.3",\n\s+\}/);
 });
 
 // The two motion roots. They are mode-independent of the theme, which is exactly the property
@@ -175,6 +196,18 @@ test('every layout token is a dimension declared on :root', () => {
     }
   };
   walk(source.layout, []);
+});
+
+// A sound's lengths (the whiteboard's timer): durations in milliseconds on `:root`, read by the
+// caller at run time, so a tone's length lives here and nowhere else (rule 15).
+test('every sound token is a duration in milliseconds declared on :root', () => {
+  const css = read(packageRoot, 'dist', 'tokens.css');
+  const root = css.slice(css.indexOf(':root {'), css.indexOf('\n}', css.indexOf(':root {')));
+  for (const [name, value] of Object.entries(source.sound.tone)) {
+    if (name.startsWith('$')) continue;
+    assert.equal(value.$type, 'duration', `sound.tone.${name} is not a duration`);
+    assert.match(root, new RegExp(`--sound-tone-${name}: \\d+ms;`), `:root declares --sound-tone-${name} in milliseconds`);
+  }
 });
 
 test('the small capitals take their letter spacing from a token declared on :root', () => {

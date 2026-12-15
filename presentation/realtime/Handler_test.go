@@ -6,6 +6,7 @@ package realtime
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -18,6 +19,7 @@ import (
 
 	realtimeservice "github.com/Jersyfi/hubtask/core/application/service/realtime"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
@@ -34,7 +36,9 @@ type documents struct {
 	writable bool
 	updates  []domain.Update
 	ended    bool
-	asked    int
+	// off answers the catch-up as the service does once the document's module is switched off.
+	off   bool
+	asked int
 	// refusing answers every update as a log at its ceiling would (domain.MaxUncompacted).
 	refusing bool
 	// due answers every append as one that makes compaction due; compacted is each stored
@@ -62,6 +66,9 @@ func (d *documents) Since(_ context.Context, _ appshared.ActorContext, _ domain.
 	d.asked++
 	if d.ended {
 		return nil, shared.ErrForbidden.WithDetail("realtime.access_ended")
+	}
+	if d.off {
+		return nil, module.Set{}.Require(module.Whiteboard)
 	}
 	var out []domain.Update
 	for _, u := range d.updates {
@@ -227,6 +234,28 @@ func TestAccessEndedWhileConnectedClosesTheConnection(t *testing.T) {
 	_, _, err := conn.Read(ctx)
 	if websocket.CloseStatus(err) != closeForbidden {
 		t.Errorf("closed with %v, want %d once access ended", err, closeForbidden)
+	}
+}
+
+// UC-CNV-01 check 26: the whiteboard module switched off while a board is open closes its
+// connection at the next catch-up with 4403, the reason module.off.
+func TestAModuleSwitchedOffClosesWith4403(t *testing.T) {
+	docs := &documents{writable: true}
+	server, _ := serving(t, docs)
+	conn := dial(t, server)
+	next(t, conn)
+	next(t, conn)
+
+	docs.mu.Lock()
+	docs.off = true
+	docs.mu.Unlock()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	_, _, err := conn.Read(ctx)
+	var closed websocket.CloseError
+	if !errors.As(err, &closed) || closed.Code != closeForbidden || closed.Reason != module.OffCode {
+		t.Errorf("closed with %v, want %d and %s once the module is off", err, closeForbidden, module.OffCode)
 	}
 }
 

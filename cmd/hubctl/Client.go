@@ -343,6 +343,31 @@ func (c *Client) Upload(ctx context.Context, method, target string, data []byte)
 	return nil
 }
 
+// FetchFile reads a file's bytes from the download address its record names - a capability URL,
+// called without a second credential as Upload's is - and refuses a file past limit bytes.
+func (c *Client) FetchFile(ctx context.Context, target string, limit int64) ([]byte, error) {
+	response, err := c.transport.Stream(ctx, port.Request{
+		Method: http.MethodGet, URL: target, TargetClass: "hubtask-media",
+		Header: map[string][]string{"User-Agent": {"hubctl/" + version}},
+	})
+	if err != nil {
+		return nil, c.transportError(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	if response.Status >= http.StatusBadRequest {
+		document, _ := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+		return nil, c.problem(port.Response{Status: response.Status, Header: response.Header, Body: document})
+	}
+	data, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, errorString(fmt.Sprintf("a file is larger than the %d bytes its record names", limit))
+	}
+	return data, nil
+}
+
 // Delete removes, with the version the caller read as a precondition (ADR-0025). An empty
 // version sends no If-Match, which the API answers with a precondition failure where it needs
 // one - the refusal belongs to the server, not to a guess made here.

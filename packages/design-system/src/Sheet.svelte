@@ -79,6 +79,14 @@
     isOpen = false;
   }
 
+  /** This instance closed the element: the close event that follows is its echo (as `Dialog`). */
+  let isClosedHere = false;
+  function shut(element: HTMLDialogElement) {
+    if (!element.open) return;
+    isClosedHere = true;
+    element.close();
+  }
+
   function grab(event: PointerEvent) {
     pullFrom = event.clientY;
     pulled = 0;
@@ -114,7 +122,7 @@
     const sheet = node;
     if (!sheet) return;
     if (!isOpen) {
-      if (sheet.open) sheet.close();
+      shut(sheet);
       return;
     }
     opener = document.activeElement;
@@ -131,7 +139,7 @@
     return () => {
       document.removeEventListener('keydown', onKeydown);
       handle.release();
-      if (sheet.open) sheet.close();
+      shut(sheet);
       focusReturn(opener);
       onClose?.();
     };
@@ -161,7 +169,7 @@
       aria-checked={item.kind ? item.checked === true : undefined}
       class="item"
       data-destructive={item.isDestructive ? '' : undefined}
-      data-separated={item.hasSeparatorBefore ? '' : undefined}
+      data-separated={item.hasSeparatorBefore && !item.groupHeading ? '' : undefined}
       aria-disabled={locked ? 'true' : undefined}
       aria-describedby={[locked ? `${titleId}-${item.id}` : undefined, item.description ? `${titleId}-${item.id}-description` : undefined].filter(Boolean).join(' ') || undefined}
       onclick={() => choose(item)}
@@ -188,7 +196,10 @@
   aria-labelledby={titleId}
   oncancel={(event) => event.preventDefault()}
   onclose={(event) => {
-    if (!event.currentTarget.open) close();
+    // A task after the element closed: the echo of this sheet's own close is ignored; any other
+    // counts only while the element is still closed, as it may have opened again in between.
+    if (isClosedHere) isClosedHere = false;
+    else if (!event.currentTarget.open) close();
   }}
   onclick={(event) => {
     if (event.target === node) close();
@@ -227,9 +238,18 @@
              arrows move between them as in the anchored menu (WAI-ARIA menu pattern). -->
         <div class="frame items-frame">
         <ul class="items" role="menu" aria-labelledby={titleId} onkeydown={moveAmongItems} {@attach scrollEdges}>
+          <!-- A named run is a group labelled by its heading, and a set of radio items among plain
+               ones a group of its own, as in the anchored menu. -->
           {#each menuRuns(items) as run (run.items[0]?.item.id)}
-            {#if run.isGroup}
-              <!-- A set of radio items among plain ones is a group of its own, as in the anchored menu. -->
+            {#if run.heading}
+              {@const headId = `${titleId}-${run.items[0]?.item.id}-group`}
+              <li role="none" class="group">
+                <ul role="group" class="group" aria-labelledby={headId}>
+                  <li role="none"><span class="group-heading" id={headId} data-separated={run.hasSeparatorBefore ? '' : undefined} aria-hidden="true">{run.heading}</span></li>
+                  {#each run.items as { item } (item.id)}{@render itemRow(item)}{/each}
+                </ul>
+              </li>
+            {:else if run.isGroup}
               <li role="none">
                 <ul role="group" class="run">
                   {#each run.items as { item } (item.id)}{@render itemRow(item)}{/each}
@@ -411,6 +431,21 @@
   }
 
   .item[data-separated] { border-block-start-color: var(--border-default); }
+  /* A named run stands in the list as its rows do: the group is for a screen reader alone. */
+  .group { display: contents; }
+  /* A group's name above its first row, set as a section's head: small, spaced capitals. */
+  /* The group's divider stands above its name, not between the name and its first row. */
+  .group-heading[data-separated] { border-block-start: var(--bw-hairline) solid var(--border-default); }
+  .group-heading {
+    display: block;
+    padding: var(--sp-150) var(--sp-100) var(--sp-050);
+    color: var(--text-subtle);
+    font-size: var(--fs-065);
+    font-weight: var(--fw-semibold);
+    /* design-system-lint-ignore: tracking in em follows the type step it spaces */
+    letter-spacing: var(--ls-caps);
+    text-transform: uppercase;
+  }
   .item[data-destructive] { color: var(--text-danger); }
   .item[aria-disabled='true'] { color: var(--text-subtle); cursor: not-allowed; }
   .item-text { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--sp-025); min-inline-size: 0; overflow-wrap: anywhere; }

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"text/tabwriter"
 	"time"
+	"unicode"
 
 	openapitypes "github.com/oapi-codegen/runtime/types"
 )
@@ -52,9 +53,53 @@ func (cli *CLI) emitTable(table Table) {
 	tabbed := tabwriter.NewWriter(cli.Out, 0, 0, 3, ' ', 0)
 	printf(tabbed, "%s\n", strings.Join(upper(table.Columns), "\t"))
 	for _, row := range table.Rows {
-		printf(tabbed, "%s\n", strings.Join(row, "\t"))
+		cells := make([]string, len(row))
+		for i, cell := range row {
+			cells[i] = escaped(cell)
+		}
+		printf(tabbed, "%s\n", strings.Join(cells, "\t"))
 	}
 	_ = tabbed.Flush()
+}
+
+// escaped writes a cell's control characters as escapes: a cell holds what people wrote, which
+// may carry one, and a terminal would take it as a command, or a row would break at it. A
+// bidirectional mark, override or isolate and a character of no width are escaped too, since they
+// make words read other than they are stored, and a backslash, so that a cell holding the text of
+// an escape reads apart from the character.
+func escaped(cell string) string {
+	if !strings.ContainsFunc(cell, unseen) && !strings.ContainsRune(cell, '\\') {
+		return cell
+	}
+	var out strings.Builder
+	for _, r := range cell {
+		switch {
+		case r == '\\':
+			out.WriteString(`\\`)
+		case !unseen(r):
+			out.WriteRune(r)
+		case r == '\t':
+			out.WriteString(`\t`)
+		case r == '\n':
+			out.WriteString(`\n`)
+		case r == '\r':
+			out.WriteString(`\r`)
+		case r < 0x80:
+			fmt.Fprintf(&out, `\x%02x`, r)
+		case r <= 0xffff:
+			fmt.Fprintf(&out, `\u%04x`, r)
+		default:
+			fmt.Fprintf(&out, `\U%08x`, r)
+		}
+	}
+	return out.String()
+}
+
+// unseen reports a control character, a format character (Cf: a bidirectional mark, a character of
+// no width, a tag), which changes how the words around it read without being seen, and the line
+// and paragraph separators U+2028 and U+2029.
+func unseen(r rune) bool {
+	return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == 0x2028 || r == 0x2029
 }
 
 func upper(columns []string) []string {

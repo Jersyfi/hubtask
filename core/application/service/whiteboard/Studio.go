@@ -11,6 +11,7 @@ package whiteboard
 
 import (
 	"context"
+	"math"
 	"strconv"
 
 	changelog "github.com/Jersyfi/hubtask/core/application/repository/sync"
@@ -90,12 +91,101 @@ type Studio struct {
 	// that it can be read without the server (UC-CNV-01 check 9). A nil Changes records nothing.
 	Changes changelog.ChangeLog
 	HLC     clock.HLCSource
+	// Sizer measures a scene as it is stored, for its limit and for how full a board is (W-14); a
+	// nil Sizer measures nothing and holds no limit of size.
+	Sizer SceneSizer
+	// Templates reads the workspace's templates a board is made from (UC-CNV-12); nil finds none.
+	Templates repository.Templates
+	// Copier gives a template, and a board made from one, office files of their own
+	// (specification §7.1); nil copies none and shares every file.
+	Copier FileCopier
 	// Products answers whether Whiteboard is in use at a hub the input does not locate: a copy's
 	// target. Nil refuses every such hub.
 	Products ProductsInUse
 	// Reaching answers the people who may reach a hub, whom a move's preview asks whether they
 	// read the board at the target; nil names nobody.
 	Reaching Reaching
+}
+
+// FileCopier copies the ready office files among some uploads as the actor's own and answers each
+// copied file's copy; a picture or another file is not copied and not named.
+type FileCopier interface {
+	CopyOfficeFiles(ctx context.Context, actor appshared.ActorContext, ids []shared.ID) (map[shared.ID]shared.ID, error)
+}
+
+// copyOffice answers the scene and the files with each office file among files replaced by a copy
+// of its own: an edit rewrites an office file in place, so a template keeps its files as they were
+// kept and a board's edit reaches no other board (UC-MED-06, specification §7.1). Copied outside
+// any transaction, as storage is (observability-reliability.md §8).
+func (s Studio) copyOffice(ctx context.Context, actor appshared.ActorContext, scene domain.Scene, files []shared.ID) (domain.Scene, []shared.ID, error) {
+	if s.Copier == nil || len(files) == 0 {
+		return scene, files, nil
+	}
+	copies, err := s.Copier.CopyOfficeFiles(ctx, actor, files)
+	if err != nil || len(copies) == 0 {
+		return scene, files, err
+	}
+	out := make([]shared.ID, len(files))
+	for i, id := range files {
+		out[i] = id
+		if copied, ok := copies[id]; ok {
+			out[i] = copied
+		}
+	}
+	return scene.WithMedia(copies), out, nil
+}
+
+// SceneSizer measures a scene in bytes exactly as the store writes it, so the limit is held on
+// what is stored and not on what a request happened to carry.
+type SceneSizer interface {
+	Bytes(scene domain.Scene) (int, error)
+}
+
+// Fullness is how full a board stands against its limits: its objects' stored size and the files
+// placed on it. A client says "nearly full" from it; the words are the client's (rule 8).
+type Fullness struct {
+	SceneBytes int
+	Files      int
+}
+
+// Saved is what a make or a save answers beside the board: how full it is, and the files its
+// objects name that are not placed on it and were not the saver's to place.
+type Saved struct {
+	Fullness
+	Unplaced []shared.ID
+}
+
+// sceneBytes measures a scene as stored; zero without a Sizer.
+func (s Studio) sceneBytes(scene domain.Scene) (int, error) {
+	if s.Sizer == nil {
+		return 0, nil
+	}
+	return s.Sizer.Bytes(scene)
+}
+
+// checkSize measures a scene a door sent and refuses one over the limit, before any transaction
+// opens.
+func (s Studio) checkSize(scene *domain.Scene) (int, error) {
+	if scene == nil {
+		return 0, nil
+	}
+	size, err := s.sceneBytes(*scene)
+	if err != nil {
+		return 0, err
+	}
+	return size, domain.CheckSceneSize(size)
+}
+
+// savedOutput adds how full the board is and what it could not place to a make's or a save's
+// answer.
+func savedOutput(out usecase.Output, saved Saved) usecase.Output {
+	return unplacedOutput(withFullness(out, saved.Fullness), saved.Unplaced)
+}
+
+// withFullness adds how full the board is to an answer that carries its scene.
+func withFullness(out usecase.Output, full Fullness) usecase.Output {
+	out["scene_bytes"], out["file_count"] = full.SceneBytes, full.Files
+	return out
 }
 
 // ProductsInUse is the module gate's question for a place the gate cannot read from the input.
@@ -234,8 +324,9 @@ func (s Studio) recordWith(
 // leave the scene out and count its objects.
 func BoardOutput(board domain.Board, elements int, withScene bool) usecase.Output {
 	out := usecase.Output{
-		"id": board.ID.String(), "hub_id": board.HubID.String(), "title": board.Title,
-		"element_count": elements, "trashed_at": nil,
+		"id": board.ID.String(), "hub_id": board.HubID.String(), "title": board.Title, "background": string(board.Background),
+		"background_color": string(board.BackgroundColor),
+		"element_count":    elements, "trashed_at": nil,
 		"created_by": board.CreatedBy.String(), "created_at": board.CreatedAt,
 		"updated_by": board.UpdatedBy.String(), "updated_at": board.UpdatedAt, "version": board.Version,
 		"parent_page_id": nil, "order_key": nilIfEmpty(board.OrderKey),
@@ -248,11 +339,16 @@ func BoardOutput(board domain.Board, elements int, withScene bool) usecase.Outpu
 	}
 	if withScene {
 		out["elements"] = ElementsOutput(board.Scene)
+		out["scene_version"] = board.Scene.Version()
 	}
 	return out
 }
 
-// ElementsOutput is a scene as the contract carries it (schema WhiteboardElement).
+// ElementsOutput is a scene as the contract carries it (schema WhiteboardElement): every member
+// of the object's kind, an absent one with the value it stands for, so that a client which writes
+// back what it read keeps everything. A connector's sides, a frame's slide, a cover and a table's column
+// widths stand for something no value names - automatic, reading order, shared evenly - and are
+// written only when set.
 func ElementsOutput(scene domain.Scene) []usecase.Output {
 	out := make([]usecase.Output, len(scene.Elements))
 	for i, e := range scene.Elements {
@@ -263,24 +359,74 @@ func ElementsOutput(scene domain.Scene) []usecase.Output {
 		if e.Group != "" {
 			element["group"] = e.Group
 		}
+		if !e.CoveredBy.IsZero() {
+			element["covered_by"] = e.CoveredBy.String()
+		}
 		switch e.Kind {
+		case domain.KindSticky, domain.KindText:
+			element["rotation"], element["text_size"], element["text_align"] = e.Rotation, e.TextSizeOf(), string(e.TextAlignOf())
 		case domain.KindShape:
-			element["shape"] = string(e.Shape)
+			element["shape"], element["stroke_token"], element["fill"] = string(e.Shape), nilIfEmpty(string(e.StrokeColour)), string(fillOf(e))
+			element["rotation"], element["text_size"], element["text_align"] = e.Rotation, e.TextSizeOf(), string(e.TextAlignOf())
+			lineOutput(element, e)
 		case domain.KindConnector:
 			element["from"], element["to"] = nilIfEmpty(e.From), nilIfEmpty(e.To)
 			element["route"], element["start"], element["end"] = string(e.Route), string(e.Start), string(e.End)
+			element["text_size"] = e.TextSizeOf()
+			if e.FromSide != "" {
+				element["from_side"] = string(e.FromSide)
+			}
+			if e.ToSide != "" {
+				element["to_side"] = string(e.ToSide)
+			}
+			lineOutput(element, e)
+		case domain.KindFrame:
+			element["text_size"] = e.TextSizeOf()
+			if e.Slide != 0 {
+				element["slide"] = e.Slide
+			}
+			lineOutput(element, e)
 		case domain.KindCard:
-			element["target"] = usecase.Output{"kind": string(e.Target.Kind), "id": e.Target.ID.String()}
+			target := usecase.Output{"kind": string(e.Target.Kind), "id": e.Target.ID.String()}
+			if e.Target.Anchor != "" {
+				target["anchor"] = e.Target.Anchor
+			}
+			element["target"] = target
 		case domain.KindStroke:
 			element["pen"], element["points"] = string(e.Pen), FlatPoints(e.Points)
+			lineOutput(element, e)
 		case domain.KindLink:
 			element["url"] = e.URL
-		case domain.KindImage, domain.KindFile:
+		case domain.KindImage:
+			element["media_id"], element["rotation"] = e.Media.String(), e.Rotation
+		case domain.KindFile:
 			element["media_id"] = e.Media.String()
+		case domain.KindTable:
+			element["text_size"], element["text_align"] = e.TextSizeOf(), string(e.TextAlignOf())
+			element["rows"], element["cols"], element["cells"], element["head"] = e.Rows, e.Cols, e.Cells, !e.NoHead
+			if e.ColWidths != nil {
+				element["col_widths"] = e.ColWidths
+			}
 		}
 		out[i] = element
 	}
 	return out
+}
+
+// lineOutput writes the line of a shape, a connector, a stroke and a frame.
+func lineOutput(element usecase.Output, e domain.Element) {
+	style := e.StrokeStyle
+	if style == "" {
+		style = domain.StrokeSolid
+	}
+	element["stroke_width"], element["stroke_style"] = string(e.StrokeWidthOf()), string(style)
+}
+
+func fillOf(e domain.Element) domain.Fill {
+	if e.Fill == "" {
+		return domain.FillSolid
+	}
+	return e.Fill
 }
 
 // FlatPoints are a stroke's points as the contract carries them: x and y after each other.
@@ -355,14 +501,31 @@ func elementOf(raw any, path string) (domain.Element, error) {
 		From: text("from"), To: text("to"), Route: domain.Route(text("route")),
 		Start: domain.Head(text("start")), End: domain.Head(text("end")),
 		Pen: domain.Pen(text("pen")), URL: text("url"), Group: text("group"),
+		StrokeColour: shared.LabelToken(text("stroke_token")), StrokeWidth: domain.StrokeWidth(text("stroke_width")),
+		StrokeStyle: domain.StrokeStyle(text("stroke_style")), Fill: domain.Fill(text("fill")),
+		TextAlign: domain.Align(text("text_align")), FromSide: domain.Side(text("from_side")), ToSide: domain.Side(text("to_side")),
 	}
 	element.Locked, _ = fields["locked"].(bool)
+	// A table has a head row unless it says it has none.
+	if head, ok := fields["head"].(bool); ok && !head {
+		element.NoHead = true
+	}
+	if err := secondMembersOf(fields, path, &element); err != nil {
+		return domain.Element{}, err
+	}
 	if raw := text("media_id"); raw != "" {
 		id, err := shared.ParseID(raw)
 		if err != nil {
 			return domain.Element{}, malformed(path + "/media_id")
 		}
 		element.Media = id
+	}
+	if raw := text("covered_by"); raw != "" {
+		id, err := shared.ParseID(raw)
+		if err != nil {
+			return domain.Element{}, malformed(path + "/covered_by")
+		}
+		element.CoveredBy = id
 	}
 	if raw, present := fields["points"]; present && raw != nil {
 		list, ok := raw.([]any)
@@ -383,7 +546,7 @@ func elementOf(raw any, path string) (domain.Element, error) {
 	for _, member := range []struct {
 		name string
 		into *float64
-	}{{"x", &element.X}, {"y", &element.Y}, {"width", &element.Width}, {"height", &element.Height}} {
+	}{{"x", &element.X}, {"y", &element.Y}, {"width", &element.Width}, {"height", &element.Height}, {"rotation", &element.Rotation}} {
 		if *member.into, err = number(member.name); err != nil {
 			return domain.Element{}, err
 		}
@@ -396,9 +559,69 @@ func elementOf(raw any, path string) (domain.Element, error) {
 			return domain.Element{}, shared.ErrValidation.WithDetail("whiteboards.card_target_malformed").
 				WithFields(shared.FieldError{Path: path + "/target", Code: "whiteboards.card_target_malformed"})
 		}
-		element.Target = reference.Reference{Kind: reference.Kind(kind), ID: id}
+		anchor, _ := target["anchor"].(string)
+		element.Target = reference.Reference{Kind: reference.Kind(kind), ID: id, Anchor: anchor}
 	}
 	return element, nil
+}
+
+// secondMembersOf reads the whole numbers and the grid of version 2. On a kind that carries the
+// member, a number that is not whole, or a zero where zero is not absent, is refused as the domain
+// refuses it, at the member's path; on any other kind it is not read, so it is cleared (§2.3).
+func secondMembersOf(fields map[string]any, path string, element *domain.Element) error {
+	for _, member := range []struct {
+		name    string
+		into    *int
+		refuse  func(string) *shared.Error
+		carried bool
+	}{
+		{"text_size", &element.TextSize, domain.TextSizeInvalid, element.Kind.CarriesTextSize()},
+		{"slide", &element.Slide, domain.SlideInvalid, element.Kind == domain.KindFrame},
+		{"rows", &element.Rows, domain.TableShapeInvalid, element.Kind == domain.KindTable},
+		{"cols", &element.Cols, domain.TableShapeInvalid, element.Kind == domain.KindTable},
+	} {
+		raw, present := fields[member.name]
+		if !member.carried || !present || raw == nil {
+			continue
+		}
+		value, ok := asNumber(raw)
+		if !ok || value != math.Trunc(value) || value < 1 || value > math.MaxInt32 {
+			return member.refuse(path + "/" + member.name)
+		}
+		*member.into = int(value)
+	}
+	if raw, present := fields["cells"]; present && raw != nil {
+		rows, ok := raw.([]any)
+		if !ok {
+			return malformed(path + "/cells")
+		}
+		element.Cells = make([][]string, len(rows))
+		for r, row := range rows {
+			cells, ok := row.([]any)
+			if !ok {
+				return malformed(path + "/cells")
+			}
+			element.Cells[r] = make([]string, len(cells))
+			for c, cell := range cells {
+				if element.Cells[r][c], ok = cell.(string); !ok {
+					return malformed(path + "/cells")
+				}
+			}
+		}
+	}
+	if raw, present := fields["col_widths"]; present && raw != nil {
+		widths, ok := raw.([]any)
+		if !ok {
+			return malformed(path + "/col_widths")
+		}
+		element.ColWidths = make([]float64, len(widths))
+		for i, width := range widths {
+			if element.ColWidths[i], ok = asNumber(width); !ok {
+				return malformed(path + "/col_widths")
+			}
+		}
+	}
+	return nil
 }
 
 func asNumber(raw any) (float64, bool) {
@@ -422,7 +645,28 @@ func malformed(path string) error {
 var elementsField = usecase.Field{
 	Name: "elements", Kind: usecase.KindList,
 	Description: "The board's objects in drawing order, the last on top: sticky notes, shapes, text, " +
-		"connectors, frames, cards of entries, freehand strokes and web links (schema WhiteboardElement). Sent whole; at most 5000.",
+		"connectors, frames, cards of entries, pages and boards, freehand strokes, web links, pictures, files and " +
+		"tables (schema WhiteboardElement). Sent whole; at most 5000, and at most 4 MiB as stored.",
+}
+
+// sceneVersionField declares the version of the scene a door writes.
+var sceneVersionField = usecase.Field{
+	Name: "scene_version", Kind: usecase.KindInt,
+	Description: "The version of the scene the client writes, 1 or 2; 1 when not sent. Version 2 adds tables, " +
+		"outlines, heads, lines, rotation, text sizes and cards of pages and boards.",
+}
+
+// sceneVersionOf reads the version a door names: 1 when absent, and only 1 or 2.
+func sceneVersionOf(in usecase.Input) (int, error) {
+	switch version := in.Int("scene_version"); version {
+	case 0, 1:
+		return 1, nil
+	case 2:
+		return 2, nil
+	}
+	return 0, shared.ErrValidation.WithDetail("usecase.field_not_in_enum").WithFields(shared.FieldError{
+		Path: "/scene_version", Code: "usecase.field_not_in_enum", Params: map[string]string{"allowed": "1, 2"},
+	})
 }
 
 // exportDescriptor is descriptor for the export: exporting is the base's, so no product refuses

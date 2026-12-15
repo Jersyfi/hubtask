@@ -260,18 +260,15 @@
     { id: 'kept', label: t('app.trash.column_kept'), priority: 3 },
   ]);
 
-  /** Delete for good is destructive, so it lives in the row's ⋯ only (PS-6). */
-  function rowMenu(row: TrashEntry): DataRowMenu {
+  /**
+   * Delete permanently is destructive, so it lives in the row's ⋯ only (PS-6). A row that is deleted
+   * permanently only with the trash or its retention offers no menu: its one act could never run.
+   */
+  function rowMenu(row: TrashEntry): DataRowMenu | undefined {
+    if (!isPurgeableAlone(row.kind)) return undefined;
     return {
       label: t('app.page.more_for', { name: row.title }),
-      items: [
-        {
-          id: 'purge',
-          label: t('app.trash.purge'),
-          isDestructive: true,
-          disabledReason: isPurgeableAlone(row.kind) ? undefined : t(isContainer(row.kind) ? 'app.trash.purge_container' : row.kind === 'PAGE' || row.kind === 'WHITEBOARD' ? 'app.trash.purge_document' : 'app.trash.purge_object'),
-        },
-      ],
+      items: [{ id: 'purge', label: t('app.trash.purge'), isDestructive: true }],
     };
   }
 </script>
@@ -365,7 +362,11 @@
             {#if whoDeleted(row)}· {whoDeleted(row)}{/if}
           </span>
         {:else}
-          <span class="detail">{window(row)}</span>
+          <!-- A row with no menu says here why it cannot be deleted permanently alone; a held one is not deleted then. -->
+          <span class="detail">
+            {window(row)}
+            {#if !isPurgeableAlone(row.kind) && !row.held}{t(isContainer(row.kind) ? 'app.trash.purge_container' : row.kind === 'PAGE' || row.kind === 'WHITEBOARD' ? 'app.trash.purge_document' : 'app.trash.purge_object')}{/if}
+          </span>
         {/if}
       {/snippet}
       {#snippet verb(row: TrashEntry)}

@@ -224,7 +224,8 @@ func (h AddWhiteboardComment) Descriptor() usecase.Descriptor {
 		Option: module.WhiteboardComments,
 		Summary: "Writes a comment on a whiteboard: a thread pinned at a place (`x`, `y`) and, when it is " +
 			"about an object, at that object (`element_id`), or a reply to a thread's first comment. A " +
-			"person named as `[@Name](hubtask:person/<id>)` who reads the board is told.",
+			"person named as `[@Name](hubtask:person/<id>)` who reads the board is told; the name may be empty " +
+			"(`[@](hubtask:person/<id>)`), and each reader's app then words the person itself.",
 		SideEffects: "Writes the comment, a notification to each person it names who reads the board, and an audit entry.",
 		TokenScope:  boardsWrite,
 		Input: []usecase.Field{

@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import type { EntryLink, EntryLinks, LinkType, ReferenceTarget } from '@hubtask/sync-engine';
 
 import {
-  dependenciesAmong, drawableTypes, groupLinks, inserted, referenceState, referenceText, referencesIn, sideName, targetLabel,
+  dependenciesAmong, drawableTypes, groupLinks, inChunks, inserted, MAX_LABEL_LENGTH, referenceState, referenceText, referencesIn, sideName, targetLabel,
 } from './links.ts';
 
 const t = (code: string) => `<${code}>`;
@@ -110,6 +110,57 @@ test('a reference out of sight reads as nothing - never a title (check 4)', () =
   assert.equal(targetLabel(undefined), undefined);
 });
 
+test('an escaped bracket neither starts nor ends a reference, as the server reads it (specification.md §2.4)', () => {
+  const id = '00000000-0000-0000-0000-0000000000b1';
+  const other = '00000000-0000-0000-0000-0000000000b2';
+  const found = (text: string) => referencesIn(text).map(({ reference, strength }) => `${reference.kind}/${reference.id}#${reference.anchor ?? ''}/${strength}`);
+  assert.deepEqual(found(`[](hubtask:entry/${id})`), [`ENTRY/${id}#/MENTION`]);
+  assert.deepEqual(found(`![](hubtask:view/${id})`), [`VIEW/${id}#/EMBED`]);
+  assert.deepEqual(found(`[\\](hubtask:entry/${id})`), []);
+  assert.deepEqual(found(`\\[](hubtask:entry/${id})`), []);
+  assert.deepEqual(found(`\\[\\](hubtask:entry/${id})`), []);
+  assert.deepEqual(found(`\\\\[](hubtask:entry/${id})`), [`ENTRY/${id}#/MENTION`]);
+  assert.deepEqual(found(`[](hubtask:entry/${id})[](hubtask:view/${other})`), [`ENTRY/${id}#/MENTION`, `VIEW/${other}#/MENTION`]);
+  assert.deepEqual(found(`[a\\]b](hubtask:page/${id}#intro)`), [`PAGE/${id}#intro/MENTION`]);
+  assert.deepEqual(found(`[x\\](hubtask:entry/${id})`), []);
+  for (const end of ['\n', '\r', '\u2028', '\u2029']) assert.deepEqual(found(`[a\\${end}b](hubtask:entry/${id})`), [`ENTRY/${id}#/MENTION`]);
+});
+
+test('a label past its bound makes no reference, a shorter one inside it does, as the server reads it', () => {
+  const id = '00000000-0000-0000-0000-0000000000b1';
+  const address = `](hubtask:entry/${id})`;
+  const at = 'a'.repeat(MAX_LABEL_LENGTH);
+  const count = (text: string) => referencesIn(text).length;
+  assert.equal(count(`[${at}${address}`), 1);
+  assert.equal(count(`[${at}b${address}`), 0);
+  assert.equal(count(`[${'\\x'.repeat(MAX_LABEL_LENGTH)}${address}`), 1);
+  assert.equal(count(`[${'😀'.repeat(MAX_LABEL_LENGTH)}${address}`), 1);
+  assert.equal(count(`[${'😀'.repeat(MAX_LABEL_LENGTH + 1)}${address}`), 0);
+  assert.equal(count(`[${at}[bbb${address}`), 1);
+  assert.equal(count(`[${at}\\[bbb${address}`), 0);
+  assert.equal(count(`${'['.repeat(3 * MAX_LABEL_LENGTH)}${address}`), 1);
+});
+
+// The unbounded grammar took 1.4 s for 40,000 `[` here, as every bracket read to the text's end,
+// so eight times the brackets take sixty-four times as long; bounded, eight times takes about eight.
+// The process's own CPU time is measured, not the clock, so that other processes on a loaded machine
+// do not count; each size is judged by its best of seven runs, taken in turn, and the bar of
+// twenty-four leaves three times the room either way.
+test('a text of brackets is read in linear time', () => {
+  const took = (brackets: number) => {
+    const started = process.cpuUsage().user;
+    referencesIn(`${'['.repeat(brackets)}](hubtask:`);
+    return (process.cpuUsage().user - started) / 1000;
+  };
+  let small = Number.POSITIVE_INFINITY;
+  let large = Number.POSITIVE_INFINITY;
+  for (let run = 0; run < 7; run += 1) {
+    small = Math.min(small, took(10_000));
+    large = Math.min(large, took(80_000));
+  }
+  assert.ok(large < 24 * small, `80,000 brackets took ${large} ms of CPU, 10,000 took ${small} ms`);
+});
+
 test('a whiteboard drawn in place is a live view, as the server reads it (reference.Kind.Viewable)', () => {
   const id = '00000000-0000-0000-0000-0000000000b1';
   assert.deepEqual(referencesIn(`![](hubtask:whiteboard/${id})`), [{ reference: { kind: 'WHITEBOARD', id }, strength: 'EMBED' }]);
@@ -120,4 +171,12 @@ test('a linked entry reads its status by its workflow\'s name, else its category
   assert.deepEqual(referenceState({ completed: false, status_name: null, status_category: 'BACKLOG' }, t), { label: '<workflows.category.backlog>', state: 'todo' });
   assert.deepEqual(referenceState({ completed: true }, t), { label: '<workflows.category.done>', state: 'done' });
   assert.deepEqual(referenceState({ completed: false, status_category: null }, t), { label: '<workflows.category.todo>', state: 'todo' });
+});
+
+test('references past what one resolve takes are asked in chunks of a hundred, in their order', () => {
+  const refs = Array.from({ length: 212 }, (_, at) => at);
+  const chunks = inChunks(refs);
+  assert.deepEqual(chunks.map((chunk) => chunk.length), [100, 100, 12]);
+  assert.deepEqual(chunks.flat(), refs);
+  assert.deepEqual(inChunks([]), []);
 });

@@ -24,6 +24,10 @@ const mediaTokenInfo = "hubtask/media-content/v1"
 // mediaTokenTagLength truncates the tag to 128 bits, with cursorTagLength's justification.
 const mediaTokenTagLength = 16
 
+// mediaTokenMaxLength is the longest a token Issue writes can be: the tag, the expiry and a
+// tenant's identifier, encoded. A longer one is refused before it is decoded or signed again.
+var mediaTokenMaxLength = base64.RawURLEncoding.EncodedLen(mediaTokenTagLength + 8 + len("00000000-0000-0000-0000-000000000000"))
+
 // MediaTokenPurpose separates the two directions: a token minted for an upload must not open a
 // download, and the purpose is signed so it cannot be flipped.
 type MediaTokenPurpose string
@@ -82,6 +86,9 @@ func (i MediaTokenIssuer) Issue(
 func (i MediaTokenIssuer) Validate(
 	token string, purpose MediaTokenPurpose, mediaID shared.ID, now time.Time,
 ) (shared.ID, error) {
+	if len(token) > mediaTokenMaxLength {
+		return "", errMediaTokenInvalid()
+	}
 	raw, err := base64.RawURLEncoding.DecodeString(token)
 	if err != nil || len(raw) <= mediaTokenTagLength+8 {
 		return "", errMediaTokenInvalid()

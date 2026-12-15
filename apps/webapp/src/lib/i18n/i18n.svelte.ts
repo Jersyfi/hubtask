@@ -200,6 +200,11 @@ class NamingWords {
   t(code: string, params?: MessageParams): string {
     return (this.#messages ?? messages).t(code, params);
   }
+
+  /** The language a stored name is written in, for what a message's words leave to formatting (a day). */
+  get locale(): string {
+    return this.#messages ? (this.#locale ?? messages.locale) : messages.locale;
+  }
 }
 
 export const naming = new NamingWords();

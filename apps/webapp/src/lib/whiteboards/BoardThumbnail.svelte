@@ -54,7 +54,7 @@
   {#if elements && elements.length > 0}
     <BoardThumb {elements} />
   {:else}
-    <span class="mark"><Icon name="layout-template" size={size === 'row' ? 'sm' : 'md'} /></span>
+    <span class="mark"><Icon name="frame" size={size === 'row' ? 'sm' : 'md'} /></span>
   {/if}
 </span>
 

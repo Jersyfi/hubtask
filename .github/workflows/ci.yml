@@ -30,7 +30,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 env:
-  GO_VERSION: "1.27.4"
+  GO_VERSION: "1.27.5"
 
 jobs:
   # Which parts of the tree a pull request touches, and therefore which jobs have anything to say
@@ -1349,14 +1349,16 @@ jobs:
       # is a diff rather than a rendering bug found by a user (ADR-0029). This is the check that
       # says so. tokens.css and tokens.ts are regenerated too, but they are not committed - what
       # matters is that generating them succeeded.
-      - name: The committed LabelTokens.go must match the source
+      - name: The committed LabelTokens.go and LabelHues.gen.go must match the source
         run: |
-          if ! git diff --quiet -- core/domain/model/shared/LabelTokens.go; then
-            echo "::error file=core/domain/model/shared/LabelTokens.go::regenerating the design tokens changes this file - run 'make tokens' and commit the result"
-            git --no-pager diff -- core/domain/model/shared/LabelTokens.go
-            exit 1
-          fi
-          echo "the committed label tokens match packages/design-system/tokens/tokens.json"
+          for generated in core/domain/model/shared/LabelTokens.go infrastructure/boardfile/LabelHues.gen.go; do
+            if ! git diff --quiet -- "$generated"; then
+              echo "::error file=$generated::regenerating the design tokens changes this file - run 'make tokens' and commit the result"
+              git --no-pager diff -- "$generated"
+              exit 1
+            fi
+          done
+          echo "the committed label tokens and hues match packages/design-system/tokens/tokens.json"
 
   api-client-drift:
     name: The API client still generates from the contract

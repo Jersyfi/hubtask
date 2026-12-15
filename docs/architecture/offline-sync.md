@@ -50,7 +50,23 @@ conflicts nobody can resolve.
 read that failed to reach the server (a network failure, not a status), marked as of its last
 synchronisation. A path the replica cannot answer (`/items:query`, `/search`, an activity history,
 anything administrative) fails with `sync.needs_connection`. The replica is never consulted while
-the server answers: two sources of truth on one screen is how a stale row survives.
+the server answers: two sources of truth on one screen is how a stale row survives. A read the
+limiter refused (`429`) is asked again by the engine only while a screen listens or a caller awaits
+it, and only when the server names a wait of at most 5 s (at least 1 s, none named counts as 1 s),
+spread up to twice that; six refusals in a row, or a longer wait, publish the failure. A screen
+that opens on a refusal nobody saw is handed `loading` while the read is asked again. A read is
+so reported failed after at most five waits of up to 10 s each, about 50 s, besides the time its
+six asks take. A screen closed during the wait leaves the read to the next one, and so does a refusal within those limits
+that lands after its screen closed, which is published at once. A read sent as a `POST` is
+declared one (a `POST` only) and asked again by the same rule while its caller awaits it, and its
+caller's signal ends a wait at once: the web app declares the searches (`/search`,
+`/search:all`), a query line's count (`/items:aggregate`), an entry form's evaluation
+(`form:evaluate`), the previews of a structure, a policy, a workflow's publishing and the workflow
+scheme, a step tried (`:try`) and the instance settings' plan (`settings:plan`). None of these passes
+a signal today, so a search overtaken by a newer one is still asked again until it is answered or
+fails, and its answer is then dropped. A request to the
+AI provider (`/query:ask`, `/items:duplicates`) is not declared: like a write, it is sent again only
+after the limiter's own refusal, which reached no provider.
 
 **How a first-party client writes.** Directly to the route (with `Idempotency-Key` and `If-Match`)
 while the queue is empty and the server answers. Otherwise — server unreachable, or something
@@ -58,6 +74,22 @@ already queued, which keeps the device's ordering (§3.2) — a write the push f
 queued as a pending prediction and pushed in order later; one it cannot carry is refused with
 `sync.needs_connection` where the person made it. Never both, and never rolled back: a rejected
 mutation stays visible with its code until dismissed (§9 rule 5).
+
+A direct write the rate limiter refused - `429` with the detail code `access.rate_limit_exceeded` at
+the level `credential`, `token` or `tenant`, for a request that carried a bearer - is sent again
+unchanged, its `Idempotency-Key` and `If-Match` included, by the read's rule while its caller awaits
+it and its signal has not stopped it. The limiter answers before anything reads or stores the
+request, the idempotency guard included, so the write never ran (RFC 9110 §9.2.2). A write made
+while one waits is sent after it, so writes reach the server in the order they were made; one
+already on its way when an earlier one is refused is not held back. The writes held behind one
+share its budget: when one is thrown for the limiter's refusal, those behind it are thrown with it
+at once, so they end within one bound of about 50 s. Every other `429` - a use case's own code, the
+limit of a sign-in or a public form - and every other failure reach the caller at once. A queued
+write is not sent again so: a refused push stays queued until the next trigger. Sign-out and an
+ended session (§9.6) end every write and read still waiting after the limiter's refusal at once:
+none is sent under the next session's token. A reload on its way asks no further page then, a push
+on its way sends no further batch, and a write on its way that fails to reach the server is not
+queued for the next account.
 
 **The browser offers offline exactly what the push frame carries** (§3.2): entries created, edited,
 completed, moved, sorted and trashed; labels, members and attachments added or removed (bytes
@@ -635,8 +667,10 @@ for one.
   real editors' updates (`Coverage_test.go`, fixtures from `packages/editor/scripts/coverage-fixtures.mjs`).
 * **Authorisation** is the realtime service's (`core/application/service/realtime`): a document's
   kind names the place it sits at (a `Locator`), and reading needs READ there, writing WRITE_ITEMS,
-  with the token scopes `items:read` and `items:write`. Asked when the connection opens and again,
-  without a record, before every catch-up: access ended while connected closes it with `4403`. The
+  with the token scopes `items:read` and `items:write`. A document whose kind's module is off at its
+  hub is refused (`module.off`) as the module's operations are. Asked when the connection opens and
+  again, without a record, before every catch-up: access ended or the module switched off while
+  connected closes it with `4403`. The
   credential the connection was admitted with is asked again every thirty seconds: a session
   revoked, signed out or expired since, a disabled account, or a credential that now names another
   person closes it with `4401` and the code of the refusal - the client renews its pair then, as
@@ -684,9 +718,26 @@ for one.
   objects (`packages/whiteboard`): each object a map of its own, keyed by its identifier, ordered
   by a number per object, and naming the account that put it there (`by`; never in the saved
   scene, so an object seeded from one names nobody). A writer seeds an empty document from the
-  board's saved scene and saves the scene beside the document a moment after the drawing stops,
-  without `If-Match`; a reader is connected read-only and, before the document holds anything,
-  draws the scene as last saved.
+  board's saved scene, a large one in parts of at most 256 KiB under a `seeding` mark; a reader is
+  connected read-only and, before the document holds anything, draws the scene as last saved. One
+  writer saves the scene beside the document, without `If-Match` (`packages/whiteboard`
+  `saver.ts`): among the writers present, one that announces the highest scene version it writes
+  (`writes`), and among those the one with the lowest client identifier of the document. The others
+  save only when they leave with unsaved changes. The saver waits for a pause of 1.2 seconds up to a
+  scene of 1 MiB, rising evenly to 10 seconds at 4 MiB, and no change waits longer than 10 seconds;
+  a saver whose saves fail twice in a row announces `saves: false`, and the next writer saves. The
+  document holds beside the objects the session's state (`facilitation`: the votes, the timer,
+  private mode), the board's background (`board`: `background`, `DOTS`, `LINES` or `NONE`, and
+  `background_color`, `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET`; no undo step; of two changes
+  of one key made at once one wins, the same on every device) and, on an object private mode covers,
+  its maker (`covered`). The saver saves the background and the colour with the scene: what it
+  compares holds them, and its save names each where the document holds it; the board draws the
+  document's, else the one last read. A board's awareness
+  carries, beside the cursor and the selection, `account`, `name`, `writes`, `saves`, the view's
+  centre (`view`), *Bring everyone to me* (`summon`), a *Reveal* (`reveal`), a version brought back
+  (`restore`), the frame presented (`presenting`) and the presenter's `trail`. The server relays
+  awareness as it arrives and judges none of it, so what a board reads from it - who saves, who
+  calls everyone, who revealed - is the clients' word.
   Offline, an open board keeps being drawn on and merges when the connection is back.
 * **Unsent words are kept on the device.** A writer's local changes of a page or a board that no
   answered connection carried yet are merged into one update and kept in the account's own store

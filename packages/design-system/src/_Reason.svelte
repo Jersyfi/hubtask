@@ -18,7 +18,10 @@
   //
   // **It shows** on a mouse resting on the control for `--dur-intent` - a pointer passing over a
   // menu opens nothing - or over the bubble itself (SC 1.4.13, *hoverable*: the reader can move
-  // onto it), at once on focus, and on a click or a tap of the control - the guard's `onTried`.
+  // onto it), at once on focus, and on a click or a tap of the control - the guard's `onTried`. A
+  // mouse's press of a control that works is its act, not a question: it closes the bubble, and
+  // the focus it brings does not open it, or the bubble would stand over what the person turns to
+  // next (a board's dock, `design-system.md` §4 tier E).
   // **It hides** when the pointer has left both for the `attach` role's duration, on blur, on
   // `Escape`, on a press anywhere else, and when what the control stands in scrolls - unless focus
   // is on it: focus moved there, and the list scrolled to show it. A finger's
@@ -29,8 +32,9 @@
   // stands"): as wide as its words up to `layout.tooltip.max`, so on a side too narrow it overflows
   // and turns rather than squeezing into a column of broken words, with a tip at what it describes.
 
+  import Kbd from './Kbd.svelte';
   import { anchorTo, type Placement } from './anchor.ts';
-  import { claimBubble, graceOf, guard, intentOf, isWarm, releaseBubble, type GuardOptions } from './reason.ts';
+  import { claimBubble, graceOf, guard, intentOf, isWarm, releaseBubble, takesFocus, type GuardOptions } from './reason.ts';
 
   interface Props {
     /** The id the control's `aria-describedby` names. */
@@ -41,7 +45,7 @@
      * The control it describes: what is hovered, focused and tried. For a composite that states one
      * reason for its parts, the composite itself - its parts' events reach it.
      */
-    control: HTMLElement | null;
+    control: HTMLElement | SVGElement | null;
     /** What the bubble is drawn from, when that is not the control: a composite's mark. */
     anchor?: HTMLElement | null;
     /** What else forwards a click to the control - its `label` - and is guarded with it. */
@@ -57,6 +61,10 @@
     aim?: HTMLElement | null;
     /** Whether it spans the window less its edges: a sheet's row on a phone. */
     isFullWidth?: boolean;
+    /** A tooltip's keys, drawn after its words; the control says them in `aria-keyshortcuts`. */
+    keys?: readonly string[];
+    /** A tooltip's few words on what the control does, a quieter line under its name. */
+    detail?: string;
   }
 
   const {
@@ -70,6 +78,8 @@
     placement = { side: 'block-start', align: 'start' },
     aim,
     isFullWidth = false,
+    keys = [],
+    detail,
   }: Props = $props();
 
   let bubble = $state<HTMLElement | null>(null);
@@ -130,7 +140,8 @@
   };
 
   $effect(() => {
-    const node = control;
+    // The events both kinds of control share, one overload for either.
+    const node: (Element & GlobalEventHandlers) | null = control;
     if (!node) return;
     // A composite's parts pass focus among themselves: leaving one for the next is not leaving.
     // Asked once focus has settled rather than from `relatedTarget`: WebKit moves focus between a
@@ -147,21 +158,39 @@
       // (layers.ts).
       event.preventDefault();
     };
+    let isPressed = false;
+    const onRelease = () => { isPressed = false; };
+    const onPress = (event: PointerEvent) => {
+      if (isGuarding || event.pointerType !== 'mouse') return;
+      isPressed = true;
+      document.addEventListener('pointerup', onRelease, { capture: true, once: true });
+      hide();
+    };
+    const onFocus = () => {
+      if (!isPressed) show();
+    };
     node.addEventListener('pointerenter', onEnter);
     node.addEventListener('pointerleave', onLeave);
     // `focus` and `blur` caught on the way down rather than `focusin`: WebKit sends no `focusin` for
     // a date field.
-    node.addEventListener('focus', show, { capture: true });
-    node.addEventListener('blur', onFocusout, { capture: true });
-    node.addEventListener('keydown', onKeydown);
-    const lift = isGuarding ? guard([node, ...forwarders], show, guardOptions) : () => {};
+    const isFocusable = takesFocus(node);
+    if (isFocusable) {
+      node.addEventListener('pointerdown', onPress, { capture: true });
+      node.addEventListener('focus', onFocus, { capture: true });
+      node.addEventListener('blur', onFocusout, { capture: true });
+      node.addEventListener('keydown', onKeydown);
+    }
+    const lift = isGuarding && node instanceof HTMLElement ? guard([node, ...forwarders], show, guardOptions) : () => {};
     return () => {
       clearTimeout(leaving);
       clearTimeout(resting);
       lift();
       node.removeEventListener('pointerenter', onEnter);
       node.removeEventListener('pointerleave', onLeave);
-      node.removeEventListener('focus', show, { capture: true });
+      document.removeEventListener('pointerup', onRelease, { capture: true });
+      if (!isFocusable) return;
+      node.removeEventListener('pointerdown', onPress, { capture: true });
+      node.removeEventListener('focus', onFocus, { capture: true });
       node.removeEventListener('blur', onFocusout, { capture: true });
       node.removeEventListener('keydown', onKeydown);
     };
@@ -207,7 +236,7 @@
   });
 
   $effect(() => {
-    const from = anchor ?? control;
+    const from = anchor ?? (control instanceof HTMLElement ? control : null);
     if (!isShowing || !from || !bubble) return;
     // Beside a menu, it stands clear of the menu rather than of its row.
     const within = from.parentElement?.closest<HTMLElement>('[data-hbt-anchored]') ?? null;
@@ -217,7 +246,7 @@
 
 <!-- The bubble is left-to-right and only its text follows the control's direction: where it stands,
      and which edge it lines up with, is anchor.ts's, decided in the window's own terms. -->
-<span {id} class="bubble" role="tooltip" dir="ltr" data-full-width={isFullWidth ? '' : undefined} hidden={!isShowing} bind:this={bubble}><span class="text" dir={direction}>{text}</span></span>
+<span {id} class="bubble" role="tooltip" dir="ltr" data-full-width={isFullWidth ? '' : undefined} hidden={!isShowing} bind:this={bubble}><span class="text" dir={direction} data-named={detail ? '' : undefined}>{text}{#if keys.length > 0}<span class="keys" aria-hidden="true">{#each keys as key (key)}<Kbd size="sm" isOnFill>{key}</Kbd>{/each}</span>{/if}</span>{#if detail}<span class="detail" dir={direction}>{detail}</span>{/if}</span>
 
 <style>
   .bubble {
@@ -261,6 +290,14 @@
   }
 
   .bubble[hidden] { display: none; }
+
+  /* A tooltip with keys or a detail: the name and its keys on one line, the detail quieter under it. */
+  .text:has(> .keys), .text[data-named] { display: flex; align-items: center; gap: var(--sp-100); }
+  .text:has(> .keys), .text[data-named] { font-weight: var(--fw-semibold); }
+  /* Keys at the bubble's end, apart from the name, however short the name (scene text). */
+  .text:has(> .keys) { min-inline-size: var(--layout-tooltip-keyed); }
+  .keys { display: inline-flex; gap: var(--sp-025); margin-inline-start: auto; }
+  .detail { display: block; margin-block-start: var(--sp-025); opacity: 0.85; }
 
   /* The tip: a square turned a quarter of the way, in the bubble's colour, its centre on the edge
      where anchor.ts put it. Under the words, which it may reach. */

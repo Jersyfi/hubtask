@@ -397,7 +397,7 @@ export const FOLLOW_ATTEMPTS = 10;
 
 /** What a reader of the listing looks like - the one method of the engine the follow needs. */
 export interface ListingReader {
-  refresh<T>(request: { readonly path: string; readonly timeoutMs?: number }): Promise<
+  refresh<T>(request: { readonly path: string; readonly timeoutMs?: number }, options?: { readonly paced?: boolean }): Promise<
     { readonly status: 'ready'; readonly data: T } | { readonly status: string; readonly error?: unknown }
   >;
 }
@@ -531,7 +531,8 @@ async function hasArrived(reader: ListingReader, targetId: string, askedAt: stri
  */
 async function jobOf(reader: ListingReader, jobId: string): Promise<JobRead | 'unreadable' | undefined> {
   try {
-    const read = await reader.refresh<JobRead>({ path: `/jobs/${jobId}`, timeoutMs: FOLLOW_READ_TIMEOUT_MS });
+    // Paced: a refusal is asked again in the follow's next round, not first by the engine.
+    const read = await reader.refresh<JobRead>({ path: `/jobs/${jobId}`, timeoutMs: FOLLOW_READ_TIMEOUT_MS }, { paced: true });
     if (read.status === 'ready') return (read as { data: JobRead }).data;
     if (read.status === 'failed' && 'error' in read && !worthRetrying(read.error)) return 'unreadable';
     return undefined;

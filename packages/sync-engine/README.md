@@ -27,6 +27,30 @@ const stop = engine.subscribe<Account>({ path: '/accounts/me' }, (state) => {
   publishing it while the next answer is on its way: `loading` is published for the first read and
   for a retry after a failure, never over `ready`, so a reload neither collapses a list to its
   skeleton nor takes the keyboard focus with it.
+* **A read the limiter refused** (`429`) is asked again after `Retry-After`, at least a second,
+  spread up to twice that, while a screen listens or a `refresh` awaits it: up to six refusals in a
+  row before the screen is told, so at most five waits of up to 10 s each, about 50 s besides the
+  asks themselves, before a read is reported failed. Meanwhile the screen keeps `loading` or its
+  data. A refusal that names a wait longer than five seconds fails at once, so the screen can say
+  the time. Such a refusal, or the sixth, is published even when nobody listens: the next screen
+  shows it and does not ask by itself. Any other refusal nobody listens to - a `refresh` whose
+  caller paces itself (`{ paced: true }`, as the board's pictures do), or a read whose screen closed
+  while it was on its way - is published at once and asked again by the next screen; one whose
+  screen closed during the wait publishes nothing and is asked again by the next screen, which finds
+  `idle` or the data it had. A screen that subscribes to a refusal nobody saw is handed `loading`,
+  never the refusal, and the read is asked again. Any other failure is published in the turn it
+  arrives.
+* **A read sent as a `POST`** goes through `mutate` with `read: true` - in the web app the searches,
+  a query line's count, an entry form's evaluation, the previews of a structure, a policy, a
+  workflow's publishing and the workflow scheme, a step tried and the instance settings' plan, and
+  no request to the AI provider. Another method with `read: true` is refused before it is sent. Such
+  a read is never queued, makes nothing stale, and a `429` is asked again by the same rule while its
+  caller awaits it and its `signal` has not stopped it - a stop ends a wait at once, thrown as a
+  stopped request is (`timeout`); the sixth refusal or a longer wait is thrown. No such read of the
+  web app passes a `signal` today: a search overtaken by a newer one is asked again until answered or
+  failed, and its answer dropped. Anything else sent through `mutate` is a write, sent again only
+  after the limiter's own refusal ("Writing"). `SyncEngineOptions.wait` and `random` let a test
+  hold the wait.
 * **`If-Match`.** The engine holds the `ETag` each read carried and hands it to the caller as
   `state.etag`; the caller passes it back through `mutate`'s `ifMatch`. It is not applied behind
   the caller's back, because a write's path and a read's path are only usually the same. A stale
@@ -106,14 +130,45 @@ direct write fails to reach the server — the application's `mutationFor` — t
 `:push` takes, or answers nothing for a write the frame cannot carry. A queued mutation gets an
 `op_id` (UUIDv7, once per intent, §9.2) and a clock per field, is written to the store's `queue` in
 order, and its **prediction** is applied to the replica marked `pending`. `push()` sends batches of
-at most 500 in order, on every reconnect and at once when something is queued while the server
-answers, and applies each result as the server's word: `APPLIED` and `MERGED` write `server_state`
-over the prediction, `CONFLICT` writes the server's state and keeps both values in `conflicts`,
+at most 500 in order, on every reconnect, at `reconnect()` and at once when something is queued
+while the server answers, and applies each result as the server's word: `APPLIED` and `MERGED`
+write `server_state` over the prediction, `CONFLICT` writes the server's state and keeps both values in `conflicts`,
 `REJECTED` keeps the mutation with its code in `rejected` until dismissed. A push that does not
 reach the server leaves the queue as it was; `sync.device_revoked` empties the copy, forgets the
 device and keeps what the queue held as refused. `queue()` publishes the count, the oldest moment,
 the rejected and the conflicts — what the `SyncStatus` component renders. `ordering.ts` mints the
 order keys a reorder needs offline, with the server's cases as its test.
+
+**A direct write the limiter refused** is sent again by the read's rule while its caller awaits
+it and its `signal` has not stopped it: after `Retry-After`, at least a second and at most five,
+spread up to twice that, up to six refusals in a row; a longer wait or the sixth refusal is thrown.
+It is sent unchanged, its body, `Idempotency-Key` and `If-Match` included. Only the limiter's own
+refusal of a signed-in caller counts: a 429 with the detail code `access.rate_limit_exceeded` at
+the level `credential`, `token` or `tenant`, for a request that carried a bearer. The limiter
+answers it before anything reads or stores the request, the idempotency guard included, so the
+write never ran. Every other 429 - a use case's own code, a sign-in's or a public form's limit,
+which spend the address's budget against guessing - and every other failure are thrown at once.
+While one write waits, a direct write made after it waits for it to be answered or thrown, so
+changes reach the server in the order they were made; one whose caller stops it meanwhile ends at
+once and still holds the writes after it behind the first. A write already on its way when an
+earlier one is refused is not held back: the two left within one round trip, and a caller whose
+writes depend on each other awaits the first. The writes held so form a chain and spend one
+budget: when a write of the chain is thrown for the limiter's refusal - the sixth, or a wait over
+five seconds - the writes held behind it are thrown at once with the same refusal, so a chain behind
+a bucket that keeps refusing ends within one bound of about 50 s. A write answered lets the next go
+out as usual, and a write made after the chain ended starts afresh. A queued write is not sent again
+by this rule: a push the limiter refused stays queued, as after any failed push, until the next
+trigger.
+
+**A session's waiting requests end with it.** The token is asked for on every send, and after
+`reset` or `release` it may be the next person's. Both end the session: a write or a declared read
+waiting after the limiter's refusal, every write held behind one, and a resource read waiting to be
+asked again fail at once as a stopped request does (`timeout`). None is sent again or queued, and a
+resource read answers the caller still awaiting it with that failure, never with the next session's
+data or copy. A write on its way that then fails to reach the server is thrown, not queued into the
+next account's store. A reload of several pages asks no further page, and fails so too. A push
+sends no further batch of the queue it started with; `release` keeps that queue for the same
+account's next sign-in.
 
 The kinds beyond the entry (a reminder, a series, a container, a label, a bucket) predict into
 their own collections under the identifier the application minted — whole on creation, the moved
@@ -135,7 +190,10 @@ browser, whose store is not encrypted — `capture` is refused with `sync.needs_
   silence between chunks. `401` ends the session through the one hook, the two cursor refusals
   recover as above, and a `503` waits the `Retry-After` the server named; a stream refused at the server's cap
   (`sync.stream_unavailable`) waits at least that, growing and spread with each refusal, and
-  `onConnection` says `'refused'` so the client can say "live updates paused".
+  `onConnection` says `'refused'` so the client can say "live updates paused". A stream the
+  server closed is opened again after the `retry` it suggested. `reconnect()` is the client
+  telling the engine its network returned: the queue is pushed at once, and a loop waiting out a
+  `retry` or a backoff opens the stream now; a wait the server named in `Retry-After` is kept.
 * **`Transport.transfer`** is the middle step of the three-step upload (arc42 §8.4): the bytes go
   to a presigned URL with no bearer and `credentials: 'omit'`, under a deadline sized by the bytes,
   with progress reported as they leave. `engine.transfer` invalidates only what the caller names.

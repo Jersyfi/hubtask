@@ -14,11 +14,12 @@
 import { untrack } from 'svelte';
 
 import type {
-  EntryLink, EntryLinkList, LinkType, LinkTypeChange, LinkTypeCreate, LinkTypeList, Reference, ReferenceTarget, ResourceState,
+  EntryLink, EntryLinkList, LinkType, LinkTypeChange, LinkTypeCreate, LinkTypeList, Reference, ReferenceTarget, ResourceState, TransportError,
 } from '@hubtask/sync-engine';
 
 import { engine } from './engine.ts';
 import { etagFor } from './etag.ts';
+import { inChunks, RESOLVE_MAX } from './links.ts';
 
 export * from './links.ts';
 
@@ -33,15 +34,31 @@ export const LINKS_AMONG = '/links:query';
 /** The read that resolves references for the reader, a `POST` keyed on its document. */
 export const RESOLVE = '/references:resolve';
 
-/** The most references one resolve asks for, as the contract bounds it. */
-export const RESOLVE_MAX = 100;
-
 /** The most entries one `/links:query` names, as the contract bounds it. */
 export const AMONG_MAX = 500;
 
 /** The request a set of references is resolved with, in a stable order so equal sets share a read. */
 export function resolveRequest(references: readonly Reference[]) {
   return { path: RESOLVE, body: { references: references.slice(0, RESOLVE_MAX) } };
+}
+
+/**
+ * Resolves any number of references, a request of at most `RESOLVE_MAX` after the other; each
+ * answer is handed on as it arrives, so the first chunk is drawn before the last is read. Stops
+ * once `isStale` says a newer resolve took over.
+ */
+export async function resolveAll(
+  references: readonly Reference[],
+  onTargets: (targets: readonly ReferenceTarget[]) => void,
+  isStale: () => boolean = () => false,
+  onFailed?: (chunk: readonly Reference[], error: TransportError) => void,
+): Promise<void> {
+  for (const chunk of inChunks(references)) {
+    const state = await engine.refresh<{ data: ReferenceTarget[] }>(resolveRequest(chunk));
+    if (isStale()) return;
+    if (state.status === 'ready') onTargets(state.data.data);
+    else if (state.status === 'failed') onFailed?.(chunk, state.error);
+  }
 }
 
 /** The request a view's dependencies are read with; the ids sorted so the same rows share a read. */

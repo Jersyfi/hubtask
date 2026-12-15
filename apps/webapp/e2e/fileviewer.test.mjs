@@ -282,7 +282,8 @@ test('chromium: on a board a picture is drawn as itself, a file as a card, and a
     { id: 'd1', kind: 'FILE', x: 260, y: 0, width: 220, height: 180, media_id: BIN_ID },
   ];
   const board = {
-    id: BOARD_ID, hub_id: HUB.id, title: 'Site plan', element_count: elements.length, elements, writable: true, trashed_at: null,
+    id: BOARD_ID, hub_id: HUB.id, title: 'Site plan', background: 'DOTS', background_color: 'DEFAULT', element_count: elements.length, elements, writable: true, trashed_at: null,
+    scene_version: 2, scene_bytes: JSON.stringify(elements).length, file_count: 2,
     created_by: ACCOUNT.id, created_at: AT, updated_by: ACCOUNT.id, updated_at: AT, version: 1,
   };
   await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
@@ -328,6 +329,18 @@ test('chromium: on a board a picture is drawn as itself, a file as a card, and a
   assert.ok(await card.getByRole('button', { name: 'Download' }).isVisible());
   // Every file of the board stands at the foot, the picture among them.
   assert.deepEqual((await viewer.locator('[data-viewer-strip] .tile-name').allInnerTexts()).map((each) => each.trim()), ['site.png', 'survey.dwg']);
+  // The card's open mark opens it with one click, as its name says.
+  await page.keyboard.press('Escape');
+  await viewer.waitFor({ state: 'hidden', timeout: 5_000 });
+  await canvas.getByRole('button', { name: 'Open survey.dwg' }).click();
+  await viewer.getByRole('heading', { level: 2, name: 'survey.dwg' }).waitFor({ timeout: 5_000 });
+  // With Shift the mark is the card's: the press adds the card to the choice and opens nothing.
+  await page.keyboard.press('Escape');
+  await viewer.waitFor({ state: 'hidden', timeout: 5_000 });
+  await page.mouse.click(area.x + ((100 - vx) / vw) * area.width, area.y + ((80 - vy) / vh) * area.height);
+  await canvas.getByRole('button', { name: 'Open survey.dwg' }).click({ modifiers: ['Shift'] });
+  await page.getByRole('toolbar', { name: 'Several chosen · 2' }).waitFor({ timeout: 5_000 });
+  assert.equal(await viewer.count(), 0, 'Shift and a click on the open mark opened the file');
   assert.deepEqual(failures, []);
 });
 

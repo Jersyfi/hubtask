@@ -110,6 +110,10 @@ type Objects interface {
 	// bounded, for the authorisation question (UC-CNV-08).
 	ReferencingBoards(ctx context.Context, mediaID shared.ID) ([]shared.ID, error)
 
+	// HeldByWhiteboardTemplate answers whether a living whiteboard template of the workspace holds
+	// the object, which makes it readable by every member, as the template is (UC-CNV-12).
+	HeldByWhiteboardTemplate(ctx context.Context, mediaID shared.ID) (bool, error)
+
 	// ReferencingPages returns the pages that hold the object and are not trashed, bounded, for
 	// the authorisation question the Knowledge context answers (UC-DOC-14).
 	ReferencingPages(ctx context.Context, mediaID shared.ID) ([]shared.ID, error)
@@ -154,6 +158,12 @@ type Attachments interface {
 	// Elements returns every tag of one item's attachment set: what a merge compares a client's
 	// tags against.
 	Elements(ctx context.Context, itemID shared.ID) ([]work.SetElement, error)
+}
+
+// BoardFiles is the files placed on a whiteboard, read a page at a time.
+type BoardFiles interface {
+	// ListForBoard returns one page of a board's files that are not deleted, by their id.
+	ListForBoard(ctx context.Context, boardID shared.ID, page repository.Page) (ObjectPage, error)
 }
 
 // CiFiles is the files an inventory object holds (migration 0434). An object's files are a plain

@@ -1,0 +1,3 @@
+Here is the config I mentioned:
+{"type": "excalidraw", "elements": []}
+Please check.

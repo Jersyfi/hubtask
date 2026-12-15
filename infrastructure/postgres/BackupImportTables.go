@@ -1382,6 +1382,28 @@ var importers = map[string]importer{
 			return queries.ClearWhiteboard(ctx)
 		},
 	},
+	"whiteboard_template": {
+		write: func(ctx context.Context, queries *sqlc.Queries, payload []byte, overwrite bool) (int64, error) {
+			return queries.ImportWhiteboardTemplate(ctx, sqlc.ImportWhiteboardTemplateParams{Payload: payload, Overwrite: overwrite})
+		},
+		holds: func(ctx context.Context, queries *sqlc.Queries, payload []byte) (bool, error) {
+			return queries.HoldsWhiteboardTemplate(ctx, payload)
+		},
+		clear: func(ctx context.Context, queries *sqlc.Queries) (int64, error) {
+			return queries.ClearWhiteboardTemplate(ctx)
+		},
+	},
+	"whiteboard_template_media": {
+		write: func(ctx context.Context, queries *sqlc.Queries, payload []byte, _ bool) (int64, error) {
+			return queries.ImportWhiteboardTemplateMedia(ctx, payload)
+		},
+		holds: func(ctx context.Context, queries *sqlc.Queries, payload []byte) (bool, error) {
+			return queries.HoldsWhiteboardTemplateMedia(ctx, payload)
+		},
+		clear: func(ctx context.Context, queries *sqlc.Queries) (int64, error) {
+			return queries.ClearWhiteboardTemplateMedia(ctx)
+		},
+	},
 	"realtime_document": {
 		write: func(ctx context.Context, queries *sqlc.Queries, payload []byte, overwrite bool) (int64, error) {
 			return queries.ImportRealtimeDocument(ctx, sqlc.ImportRealtimeDocumentParams{Payload: payload, Overwrite: overwrite})

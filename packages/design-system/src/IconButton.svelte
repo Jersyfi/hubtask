@@ -26,6 +26,11 @@
     tone?: ButtonTone;
     size?: ControlSize;
     /**
+     * A count worth seeing before pressing it, drawn as a mark at the glyph's end corner (a
+     * board's open comments). It is not read out: the label says it.
+     */
+    count?: number;
+    /**
      * Where it leads: drawn as a link with the same face - a product's settings behind a gear. A
      * place to go is a link, so it can be opened in a new tab and a screen reader announces it as one.
      */
@@ -40,6 +45,7 @@
     isBusy = false,
     disabledReason,
     type = 'button',
+    count,
     href,
     class: extra, ...rest
   }: Props = $props();
@@ -82,6 +88,7 @@
   {:else}
     <Icon name={icon} size={size === 'sm' ? 'sm' : 'md'} />
   {/if}
+  {#if count}<span class="count" aria-hidden="true">{count}</span>{/if}
   <VisuallyHidden>{label}</VisuallyHidden>
 </svelte:element>
 {#if unavailable && reasonId && !groupReasonId}
@@ -90,6 +97,7 @@
 
 <style>
   .icon-button {
+    position: relative;
     /* A button's own sizing, which a link does not have: the square includes its edge. */
     box-sizing: border-box;
     display: inline-flex;
@@ -148,6 +156,23 @@
     color: var(--text-brand);
   }
   .icon-button[aria-pressed='true']:hover:not([aria-disabled='true']) { background: var(--accent-primary-subtle); color: var(--text-brand); }
+
+  .count {
+    position: absolute;
+    inset-block-start: calc(-1 * var(--sp-050));
+    inset-inline-end: calc(-1 * var(--sp-050));
+    box-sizing: border-box;
+    min-inline-size: var(--sp-200);
+    block-size: var(--sp-200);
+    padding-inline: var(--sp-050);
+    border-radius: var(--r-full);
+    background: var(--accent-primary);
+    color: var(--text-inverse);
+    font-size: var(--fs-050);
+    font-weight: var(--fw-bold);
+    line-height: var(--sp-200);
+    text-align: center;
+  }
 
   .icon-button[aria-disabled='true'] {
     background: var(--bg-surface-sunken);

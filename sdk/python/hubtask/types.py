@@ -6754,6 +6754,7 @@ class WhiteboardCommentChange(TypedDict, total=False):
 
 class WhiteboardMediaPlacement(TypedDict, total=False):
     media_id: Required[str]
+    placed_media_id: str
 
 class WhiteboardBacklinkList(TypedDict, total=False):
     data: Required[list[dict[str, Any]]]
@@ -6790,6 +6791,8 @@ class Whiteboard(TypedDict, total=False):
     id: Required[str]
     hub_id: Required[str]
     title: Required[str]
+    background: Required[Literal["DOTS", "LINES", "NONE"]]
+    background_color: Required[Literal["DEFAULT", "AMBER", "BLUE", "GREEN", "VIOLET"]]
     element_count: Required[int]
     elements: list["WhiteboardElement"]
     trashed_at: Required[str | None]
@@ -6802,10 +6805,12 @@ class Whiteboard(TypedDict, total=False):
     order_key: str | None
 
 class WhiteboardRead(TypedDict, total=False):
-    """A board with its objects and whether the reader may draw on it."""
+    """A board with its objects, how full it is and whether the reader may draw on it."""
     id: Required[str]
     hub_id: Required[str]
     title: Required[str]
+    background: Required[Literal["DOTS", "LINES", "NONE"]]
+    background_color: Required[Literal["DEFAULT", "AMBER", "BLUE", "GREEN", "VIOLET"]]
     element_count: Required[int]
     elements: Required[list["WhiteboardElement"]]
     trashed_at: Required[str | None]
@@ -6817,6 +6822,10 @@ class WhiteboardRead(TypedDict, total=False):
     parent_page_id: str | None
     order_key: str | None
     writable: Required[bool]
+    scene_version: Required[int]
+    scene_bytes: Required[int]
+    file_count: Required[int]
+    unplaced_media: list[str]
 
 class CiAttribute(TypedDict, total=False):
     key: Required[str]
@@ -7636,19 +7645,28 @@ class WhiteboardList(TypedDict, total=False):
 
 WhiteboardElement = TypedDict("WhiteboardElement", {
     "id": Required[str],
-    "kind": Required[Literal["STICKY", "SHAPE", "TEXT", "CONNECTOR", "FRAME", "CARD", "STROKE", "LINK", "IMAGE", "FILE"]],
+    "kind": Required[Literal["STICKY", "SHAPE", "TEXT", "CONNECTOR", "FRAME", "CARD", "STROKE", "LINK", "IMAGE", "FILE", "TABLE"]],
     "x": float,
     "y": float,
     "width": float,
     "height": float,
     "text": str,
     "color_token": str | None,
-    "shape": Literal["RECTANGLE", "ROUNDED", "ELLIPSE", "DIAMOND", "PARALLELOGRAM", "TRIANGLE"],
+    "stroke_token": str | None,
+    "stroke_width": Literal["THIN", "MEDIUM", "THICK"],
+    "stroke_style": Literal["SOLID", "DASHED", "DOTTED"],
+    "fill": Literal["SOLID", "NONE"],
+    "rotation": float,
+    "text_size": int,
+    "text_align": Literal["LEFT", "CENTER", "RIGHT"],
+    "shape": Literal["RECTANGLE", "ROUNDED", "ELLIPSE", "TRIANGLE", "DIAMOND", "PENTAGON", "HEXAGON", "OCTAGON", "STAR", "CROSS", "ARROW_RIGHT", "ARROW_LEFT", "SPEECH_BUBBLE", "CLOUD", "PILL", "PARALLELOGRAM", "DOCUMENT", "CYLINDER", "TRAPEZOID", "SUBPROCESS"],
     "from": str | None,
     "to": str | None,
+    "from_side": Literal["TOP", "RIGHT", "BOTTOM", "LEFT"],
+    "to_side": Literal["TOP", "RIGHT", "BOTTOM", "LEFT"],
     "route": Literal["STRAIGHT", "ELBOW", "CURVED"],
-    "start": Literal["NONE", "ARROW"],
-    "end": Literal["NONE", "ARROW"],
+    "start": Literal["NONE", "ARROW", "TRIANGLE", "CIRCLE", "DIAMOND", "BAR"],
+    "end": Literal["NONE", "ARROW", "TRIANGLE", "CIRCLE", "DIAMOND", "BAR"],
     "target": dict[str, Any],
     "locked": bool,
     "pen": Literal["PEN", "HIGHLIGHTER"],
@@ -7656,7 +7674,54 @@ WhiteboardElement = TypedDict("WhiteboardElement", {
     "url": str,
     "group": str,
     "media_id": str,
+    "rows": int,
+    "cols": int,
+    "cells": list[list[str]],
+    "col_widths": list[float],
+    "head": bool,
+    "slide": int,
+    "covered_by": str,
 }, total=False)
+
+class WhiteboardTemplate(TypedDict, total=False):
+    id: Required[str]
+    name: Required[str]
+    description: Required[str]
+    element_count: Required[int]
+    created_by: Required[str | None]
+    created_at: Required[str]
+    updated_by: Required[str | None]
+    updated_at: Required[str]
+    version: Required[int]
+
+class WhiteboardTemplateRead(TypedDict, total=False):
+    id: Required[str]
+    name: Required[str]
+    description: Required[str]
+    element_count: Required[int]
+    created_by: Required[str | None]
+    created_at: Required[str]
+    updated_by: Required[str | None]
+    updated_at: Required[str]
+    version: Required[int]
+    elements: Required[list["WhiteboardElement"]]
+    scene_version: Required[int]
+
+class WhiteboardTemplateList(TypedDict, total=False):
+    data: Required[list["WhiteboardTemplate"]]
+    page: Required["PageInfo"]
+
+class WhiteboardTemplateCreate(TypedDict, total=False):
+    name: Required[str]
+    description: str
+    whiteboard_id: str
+    frame: str
+    elements: list["WhiteboardElement"]
+    scene_version: int
+
+class WhiteboardTemplateChange(TypedDict, total=False):
+    name: str
+    description: str
 
 class WhiteboardCreate(TypedDict, total=False):
     title: Required[str]
@@ -7664,6 +7729,8 @@ class WhiteboardCreate(TypedDict, total=False):
     id: str
     parent_page_id: str | None
     after_id: str | None
+    scene_version: int
+    template_id: str
 
 class WhiteboardMove(TypedDict, total=False):
     parent_page_id: str | None
@@ -7671,7 +7738,10 @@ class WhiteboardMove(TypedDict, total=False):
 
 class WhiteboardChange(TypedDict, total=False):
     title: str
+    background: Literal["DOTS", "LINES", "NONE"]
+    background_color: Literal["DEFAULT", "AMBER", "BLUE", "GREEN", "VIOLET"]
     elements: list["WhiteboardElement"]
+    scene_version: int
 
 class WhiteboardVersion(TypedDict, total=False):
     seq: Required[int]
@@ -7702,3 +7772,37 @@ class WhiteboardExport(TypedDict, total=False):
     title: Required[str]
     exported_at: Required[str]
     elements: Required[list["WhiteboardElement"]]
+    files: list[dict[str, Any]]
+
+WhiteboardConvertFormat = Literal["NATIVE", "NATIVE_PACKAGE", "NATIVE_SVG", "EXCALIDRAW", "EXCALIDRAW_CLIPBOARD", "DRAWIO", "TLDRAW", "JSON_CANVAS", "MARKDOWN", "OPML", "FREEMIND", "XMIND", "CSV", "TSV", "PLAIN_TEXT", "PICTURE", "PDF"]
+
+class WhiteboardConvertRequest(TypedDict, total=False):
+    media_id: str
+    content: str
+    format: "WhiteboardConvertFormat"
+    values_as: Literal["TABLE", "NOTE_PER_ROW", "NOTE_PER_CELL"]
+    head_row: bool
+    whiteboard_id: str
+    at: dict[str, Any]
+    dry_run: bool
+
+class WhiteboardConversion(TypedDict, total=False):
+    format: Required["WhiteboardConvertFormat"]
+    title: Required[str | None]
+    elements: Required[list["WhiteboardElement"]]
+    files: Required[list[dict[str, Any]]]
+    counts: Required[list[dict[str, Any]]]
+    report: Required["WhiteboardConversionReport"]
+    width: Required[float]
+    height: Required[float]
+
+class WhiteboardConversionReport(TypedDict, total=False):
+    """What the file held that the board does not hold as it was. `counts` is what was brought in."""
+    approximated: Required[list["WhiteboardReportRow"]]
+    left_out: Required[list["WhiteboardReportRow"]]
+
+class WhiteboardReportRow(TypedDict, total=False):
+    code: Required[Literal["outline_replaced", "colour_nearest", "font_dropped", "hand_drawn_dropped", "fill_style_solid", "opacity_dropped", "stroke_width_nearest", "text_size_clamped", "text_shortened", "rich_text_plain", "route_points_dropped", "head_replaced", "rotation_dropped", "group_flattened", "line_as_stroke", "stroke_split", "pressure_dropped", "crop_dropped", "position_moved", "size_clamped", "container_as_frame", "page_as_frame", "layer_flattened", "layout_redone", "depth_flattened", "picture_held_for_scan", "file_not_carried", "embed_left_out", "remote_picture_left_out", "vault_file_left_out", "picture_unreadable", "picture_infected", "file_damaged", "package_entry_left_out", "link_on_object_left_out", "icon_left_out", "node_note_left_out", "unknown_element_left_out", "data_left_out", "pdf_pages_left_out"]]
+    count: Required[int]
+    sources: list[str]
+    element_ids: list[str]

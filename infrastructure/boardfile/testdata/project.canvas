@@ -1,0 +1,15 @@
+{
+  "nodes": [
+    {"id": "g1", "type": "group", "label": "Ideas", "x": -50, "y": -50, "width": 800, "height": 300, "background": "pics/bg.png", "backgroundStyle": "cover", "color": "5"},
+    {"id": "n1", "type": "text", "text": "# Plan\n**Bold** words", "x": 0, "y": 0, "width": 250, "height": 120, "color": "1"},
+    {"id": "n2", "type": "text", "text": "Next", "x": 400, "y": 0, "width": 250, "height": 60, "color": "#8a2be2"},
+    {"id": "l1", "type": "link", "url": "https://example.invalid/page", "x": 0, "y": 300, "width": 400, "height": 300},
+    {"id": "l2", "type": "link", "url": "file:///etc/passwd", "x": 500, "y": 300, "width": 100, "height": 100},
+    {"id": "f1", "type": "file", "file": "notes/a.md", "subpath": "#Part", "x": 800, "y": 0, "width": 200, "height": 200},
+    {"id": "w1", "type": "widget", "x": 0, "y": 0, "width": 1, "height": 1}
+  ],
+  "edges": [
+    {"id": "e1", "fromNode": "n1", "fromSide": "right", "toNode": "n2", "toSide": "left", "label": "then", "color": "4"},
+    {"id": "e2", "fromNode": "n2", "fromSide": "bottom", "fromEnd": "arrow", "toNode": "f1", "toEnd": "none"}
+  ]
+}

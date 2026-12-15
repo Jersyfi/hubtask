@@ -80,6 +80,13 @@ type Names interface {
 	// WhiteboardFiles and WhiteboardComments are on living boards, OnID the board.
 	WhiteboardFiles(ctx context.Context, ask Ask) ([]Row, error)
 	WhiteboardComments(ctx context.Context, ask Ask) ([]Row, error)
+	// WhiteboardWords are the living boards whose words hold every word asked, by prefix, the
+	// last changed first.
+	WhiteboardWords(ctx context.Context, ask Ask) ([]Row, error)
+	// WhiteboardPassages is the passage round the words asked on each living board named, never
+	// the board's words whole; asked for the boards a page shows alone, since each reads all of
+	// a board's words.
+	WhiteboardPassages(ctx context.Context, boards []shared.ID, terms []string) (map[shared.ID]string, error)
 	// EntryByKey is the living entry a ticket key names, at most one, in the hub where one is
 	// given; Tile is its level, State OPEN or DONE.
 	EntryByKey(ctx context.Context, key Key, hubID shared.ID) ([]Row, error)

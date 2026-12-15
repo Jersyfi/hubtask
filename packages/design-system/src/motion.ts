@@ -84,7 +84,7 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number): Eas
 
 /** A duration as a computed custom property spells it, in milliseconds or seconds; 0 where it is none. */
 export function parseDuration(value: string): number {
-  const match = /^\s*(\d*\.?\d+)(ms|s)\s*$/.exec(value);
+  const match = /^\s*(\d+(?:\.\d+)?|\.\d+)(ms|s)\s*$/.exec(value);
   if (!match) return 0;
   const amount = Number(match[1] ?? '');
   return match[2] === 's' ? amount * 1000 : amount;
@@ -92,7 +92,7 @@ export function parseDuration(value: string): number {
 
 /** A length in pixels as a computed custom property spells it; 0 where it is none. */
 export function parseLength(value: string): number {
-  const match = /^\s*(-?\d*\.?\d+)px\s*$/.exec(value);
+  const match = /^\s*(-?(?:\d+(?:\.\d+)?|\.\d+))px\s*$/.exec(value);
   return match ? Number(match[1]) : 0;
 }
 

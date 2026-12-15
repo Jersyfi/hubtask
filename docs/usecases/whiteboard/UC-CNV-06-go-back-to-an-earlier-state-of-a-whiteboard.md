@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-05, P-18]
 state: verified
 tasks: []
-checked_by: [core/domain/model/whiteboard/Version_test.go, core/domain/model/lifecycle/Rule_test.go, core/application/service/lifecycle/DocumentRetention_test.go, test/integration/document_retention_test.go, core/application/service/whiteboard/Boards_test.go, test/integration/whiteboard_repository_test.go, packages/whiteboard/test/tools.test.ts, packages/whiteboard/test/scene.test.ts, apps/webapp/src/lib/whiteboards/restore.test.ts]
+checked_by: [core/domain/model/whiteboard/Version_test.go, core/domain/model/lifecycle/Rule_test.go, core/application/service/lifecycle/DocumentRetention_test.go, test/integration/document_retention_test.go, core/application/service/whiteboard/Boards_test.go, test/integration/whiteboard_repository_test.go, packages/whiteboard/test/tools.test.ts, packages/whiteboard/test/scene.test.ts, apps/webapp/src/lib/whiteboards/restore.test.ts, apps/webapp/e2e/whiteboardcards.test.mjs]
 ---
 
 # Go back to an earlier state of a whiteboard
@@ -31,6 +31,9 @@ After the workshop the board is crowded. Carla names the version from the mornin
    day (UTC); a thread resolved before the period goes with its replies only under that rule. A
    rule that only announces or is switched off removes nothing, and a named version, an open
    thread and whatever a hold or a restricted author covers stay.
+6. A reader of the hub looks at a version on the *Whiteboard* screen — the board drawn read-only as
+   it stood, with *Bring this back* for whoever may write and *Back to now* — before anything is
+   brought back.
 
 ## Where it ends
 

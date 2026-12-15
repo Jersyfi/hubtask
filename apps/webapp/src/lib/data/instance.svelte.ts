@@ -634,7 +634,7 @@ class Instance {
    */
   /** What a save of this level would change, key by key; writes nothing (UC-INS-09 check 9). */
   planSettings(settings: InstanceSettings): Promise<InstanceSettingsPlan> {
-    return engine.mutate<InstanceSettingsPlan>('POST', `${SETTINGS}:plan`, settings, { invalidates: [] });
+    return engine.mutate<InstanceSettingsPlan>('POST', `${SETTINGS}:plan`, settings, { read: true });
   }
 
   async writeSettings(settings: InstanceSettings): Promise<InstanceSettings> {

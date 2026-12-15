@@ -4,12 +4,15 @@
 /**
  * The preferences that belong to this device rather than to the account (ADR-0043): the theme,
  * reduced motion, how an entry opens from a list and how wide its panel is (design-system.md
- * §11.8, §11.10). One store, so that the profile shows them side by side and `main.ts` starts them
+ * §11.8, §11.10), what a board's pens draw with (UC-CNV-01/28) and whether it snaps to the grid
+ * (UC-CNV-01/33). One store, so that the profile
+ * shows them side by side and `main.ts` starts them
  * with one call; each attribute is still set by its own module.
  */
 
 import { applyMotion, readMotionChoice, storeMotionChoice, type MotionChoice } from './motion.ts';
 import { ROWS_PER_PAGE, rowsPerPageOf, type RowsPerPage } from './page/list.ts';
+import { PEN_DEFAULTS, PENS_KEY, SNAP_KEY, pensOf, snapOf, type Pens } from './pens.ts';
 import { readThemeChoice, startTheme, storeThemeChoice, type ThemeChoice } from './theme.ts';
 
 /** `localStorage` where it can be reached; nothing where it cannot (a sandbox, a test). */
@@ -47,6 +50,8 @@ class Device {
   #panelWidth = $state<number | undefined>(undefined);
   #rowsPerPage = $state<RowsPerPage>(ROWS_PER_PAGE[0]);
   #sections = $state<Record<string, boolean>>({});
+  #pens = $state<Pens>(PEN_DEFAULTS);
+  #boardSnap = $state(false);
   #stopTheme: (() => void) | undefined;
 
   get theme(): ThemeChoice {
@@ -79,6 +84,34 @@ class Device {
     return this.#sections[key] ?? fallback;
   }
 
+  /** What each pen of a board draws with on this device. */
+  get pens(): Pens {
+    return this.#pens;
+  }
+
+  setPen<P extends keyof Pens>(pen: P, choice: Pens[P]): void {
+    this.#pens = { ...this.#pens, [pen]: choice };
+    try {
+      storage()?.setItem(PENS_KEY, JSON.stringify(this.#pens));
+    } catch {
+      // Kept for as long as the page is open.
+    }
+  }
+
+  /** Whether placing, moving and sizing on a board snap to the grid on this device (UC-CNV-01/33). */
+  get boardSnap(): boolean {
+    return this.#boardSnap;
+  }
+
+  setBoardSnap(isOn: boolean): void {
+    this.#boardSnap = isOn;
+    try {
+      storage()?.setItem(SNAP_KEY, String(isOn));
+    } catch {
+      // Kept for as long as the page is open.
+    }
+  }
+
   setSectionOpen(key: string, isOpen: boolean): void {
     this.#sections = { ...this.#sections, [key]: isOpen };
     try {
@@ -98,6 +131,8 @@ class Device {
       this.#panelWidth = Number.isFinite(width) && width > 0 ? width : undefined;
       this.#rowsPerPage = rowsPerPageOf(storage()?.getItem(ROWS_KEY));
       this.#sections = sectionsOf(storage()?.getItem(SECTIONS_KEY));
+      this.#pens = pensOf(storage()?.getItem(PENS_KEY));
+      this.#boardSnap = snapOf(storage()?.getItem(SNAP_KEY));
     } catch {
       // A browser that refuses storage opens entries in the panel at its first width.
     }

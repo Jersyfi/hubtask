@@ -91,7 +91,8 @@ test('an outsider starts in a portal and gets its frame; access starts on the da
   for (const route of ['portal', 'portal-requests', 'portal-approvals', 'portal-knowledge', 'portal-article', 'portal-request', 'profile', 'item']) {
     assert.equal(isOutsiderRoute(route), true, route);
   }
-  for (const route of ['home', 'search', 'hub', 'collection', 'approvals', 'portal-directory', null]) {
+  // A board is never an outsider's: its address leads to the portal, so the portal's bar never frames one.
+  for (const route of ['home', 'search', 'hub', 'collection', 'approvals', 'portal-directory', 'whiteboard', 'hub-whiteboards', 'whiteboards-home', null]) {
     assert.equal(isOutsiderRoute(route), false, String(route));
   }
 });

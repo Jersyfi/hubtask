@@ -116,6 +116,7 @@ import (
 	auditadapter "github.com/Jersyfi/hubtask/infrastructure/audit"
 	"github.com/Jersyfi/hubtask/infrastructure/automation"
 	"github.com/Jersyfi/hubtask/infrastructure/backupstorage"
+	"github.com/Jersyfi/hubtask/infrastructure/boardfile"
 	calendarpushadapter "github.com/Jersyfi/hubtask/infrastructure/calendarpush"
 	chatbotadapter "github.com/Jersyfi/hubtask/infrastructure/chatbot"
 	"github.com/Jersyfi/hubtask/infrastructure/clamd"
@@ -346,6 +347,8 @@ func run() error {
 	// answers are one decision: a bucket signs its own transfers, and a local installation lets
 	// this server's content routes stand in for it with a token (arc42 §8.4).
 	mediaTokens := security.NewMediaTokenIssuer(cfg.SecretKey)
+	// The limiter verifies a download's signed link before any lookup (rest.MediaCapability).
+	mediaCapability := rest.MediaCapability(mediaTokens, clockadapter.System{}.Now)
 	mediaStore, mediaTransfers, err := buildObjectStore(cfg, mediaTokens, registry, metrics)
 	if err != nil {
 		return fmt.Errorf("object storage: %w", err)
@@ -2180,7 +2183,13 @@ func run() error {
 		Containers: containers, Authorizer: authorizer,
 		Audit: auditSink, UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, Text: forms,
 		Texts: pageSpace.Pages, Entries: entryLinks, Reader: authorizer, Media: mediaObjects,
-		Changes: changes, HLC: hybrid,
+		Changes: changes, HLC: hybrid, Sizer: postgres.WhiteboardSceneSizer{},
+		Templates: postgres.NewWhiteboardTemplateRepository(cursors),
+		// A template, and a board made from one, keeps office files of its own (specification §7.1).
+		Copier: mediaservice.CopyFiles{
+			Objects: mediaObjects, Store: mediaStore, Quota: quotaGuard, Jobs: jobs,
+			UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids,
+		},
 		// The people a comment names who read the board are told (UC-CNV-09).
 		People: authorizer,
 		// A copy's target hub, which the gate does not read from the input, is judged here.
@@ -2194,6 +2203,11 @@ func run() error {
 	}
 	// The boards stand among the pages in one content tree (UC-CNV-10).
 	pageSpace.Boards = whiteboardservice.PageSide{Studio: boardStudio}
+	// A workspace's own templates (UC-CNV-12), removed as an entry template is (data-retention.md §4).
+	boardTemplates := whiteboardservice.Templates{
+		Studio: boardStudio, Holds: lifecycleStore, Removals: lifecycleStore,
+		TombstoneWindow: cfg.Retention.TombstoneWindow,
+	}
 	// The service desk's calendars and SLA policies (M5); the clocks run on the durable timers.
 	// Every approval, SLA record and rating written reaches the change log through its store, so
 	// that a device reads them while the server is away (offline-sync.md §3.1).
@@ -2556,7 +2570,7 @@ func run() error {
 	// address, server to server, with a token that names the workspace.
 	mediaRead := mediaservice.GetMedia{
 		Objects: mediaObjects, Containers: containers, Transfers: mediaTransfers,
-		Reader: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+		Reader: authorizer, Members: authorizer, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 		Pages: knowledgeservice.PageMediaReach{Space: pageSpace}, CiFiles: mediaObjects,
 	}
 	// The document server the administration entered may sit on a private network where the
@@ -2718,6 +2732,15 @@ func run() error {
 		whiteboardservice.MoveWhiteboardToHub{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.PreviewWhiteboardMoveToHub{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.ExportWhiteboard{Studio: boardStudio}.Descriptor(),
+		whiteboardservice.ConvertWhiteboardFile{
+			Studio: boardStudio, Converter: boardfile.New(), Store: mediaStore, MaxUploadBytes: cfg.Request.MaxUploadBytes,
+			Slots: whiteboardservice.NewConvertSlots(), Quota: quotaGuard,
+			Ingest: mediaservice.IngestMedia{
+				Objects: mediaObjects, Store: mediaStore, Guard: mediaGuard, Jobs: jobs,
+				UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids, Config: cfg,
+				Text: forms, Scanner: mediaScanner,
+			},
+		}.Descriptor(),
 		whiteboardservice.ListWhiteboardVersions{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.ReadWhiteboardVersion{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.NameWhiteboardVersion{Studio: boardStudio}.Descriptor(),
@@ -2727,6 +2750,12 @@ func run() error {
 		whiteboardservice.DeleteWhiteboardComment{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.ListWhiteboardBacklinks{Studio: boardStudio}.Descriptor(),
 		whiteboardservice.AttachWhiteboardMedia{Studio: boardStudio}.Descriptor(),
+		whiteboardservice.ListWhiteboardMedia{Studio: boardStudio, Files: mediaObjects, Transfers: mediaTransfers}.Descriptor(),
+		whiteboardservice.ListWhiteboardTemplates{Templates: boardTemplates}.Descriptor(),
+		whiteboardservice.ReadWhiteboardTemplate{Templates: boardTemplates}.Descriptor(),
+		whiteboardservice.CreateWhiteboardTemplate{Templates: boardTemplates}.Descriptor(),
+		whiteboardservice.ChangeWhiteboardTemplate{Templates: boardTemplates}.Descriptor(),
+		whiteboardservice.RemoveWhiteboardTemplate{Templates: boardTemplates}.Descriptor(),
 		servicedeskservice.ListBusinessCalendars{Desk: serviceDesk}.Descriptor(),
 		servicedeskservice.DefineBusinessCalendar{Desk: serviceDesk}.Descriptor(),
 		servicedeskservice.DeleteBusinessCalendar{Desk: serviceDesk}.Descriptor(),
@@ -4838,13 +4867,17 @@ func run() error {
 							// route reads one whole.
 							MaxMailBytes: cfg.Request.MaxMailBytes,
 							Timeout:      cfg.Request.Timeout,
-							Next: rest.Limited{
+							// A download's signed link is verified once for the three levels
+							// that ask for it.
+							Next: rest.VerifiedOnce{Capability: mediaCapability, Next: rest.Limited{
 								Limiter: limiter, Signals: metrics,
 								Level: "credential",
 								Bucket: rest.CredentialBucket(
 									cfg.RateLimit.AnonymousPerMinute,
 									cfg.RateLimit.TokenPerMinute,
-									cfg.RateLimit.Burst),
+									cfg.RateLimit.Burst,
+									cfg.RateLimit.TokenDepth(),
+									mediaCapability),
 								// The auth bucket (T-02): stricter than the anonymous budget, on the
 								// three routes where a credential is guessed rather than presented.
 								// In front of the ledger and the Argon2id work, so a fast guesser is
@@ -4879,32 +4912,45 @@ func run() error {
 												Level: "public_network",
 												Bucket: rest.PublicFormNetworkBucket(
 													cfg.RateLimit.AuthPerMinute, cfg.RateLimit.Burst),
-												Next: rest.Localised{
-													Locale: cfg.Locale,
-													// The catalogues present decide what a header lands
-													// on; the renderer is the matcher.
-													Negotiator: renderer,
-													Next: rest.Authenticated{
-														Routes:        apiRoutes,
-														Authenticator: authenticate,
-														Locale:        cfg.Locale,
-														Next: rest.Limited{
-															// The workspace's own per-token ceiling,
-															// engaging only where one is configured.
-															Limiter: limiter, Signals: metrics,
-															Level:  "token",
-															Bucket: rest.OverrideBucket(cfg.RateLimit.Burst),
-															Next: rest.Limited{
-																Limiter: limiter, Signals: metrics,
-																Level: "tenant",
-																Bucket: rest.TenantBucket(
-																	cfg.RateLimit.TenantPerMinute, cfg.RateLimit.TenantDepth()),
-																Next: rest.TenantShedding{
-																	Routes: apiRoutes, Admit: admitTenant, Signals: metrics,
-																	Next: rest.Idempotent{
-																		Guard:  idempotency.Guard{Store: postgres.NewIdempotencyStore(), UnitOfWork: unitOfWork},
-																		Routes: apiRoutes,
-																		Next:   apiRoutes,
+												// A download whose signed link verifies counts per link, at the anonymous
+												// rate, and per workspace, apart from its API budget (security.md §9); the
+												// credential level let it pass the address. Every other request passes both.
+												Next: rest.Limited{
+													Limiter: limiter, Signals: metrics,
+													Level:  "capability",
+													Bucket: rest.CapabilityBucket(mediaCapability, cfg.RateLimit.AnonymousPerMinute, cfg.RateLimit.Burst),
+													Next: rest.Limited{
+														Limiter: limiter, Signals: metrics,
+														Level:  "media",
+														Bucket: rest.MediaBucket(mediaCapability, cfg.RateLimit.TenantPerMinute, cfg.RateLimit.TenantDepth()),
+														Next: rest.Localised{
+															Locale: cfg.Locale,
+															// The catalogues present decide what a header lands
+															// on; the renderer is the matcher.
+															Negotiator: renderer,
+															Next: rest.Authenticated{
+																Routes:        apiRoutes,
+																Authenticator: authenticate,
+																Locale:        cfg.Locale,
+																Next: rest.Limited{
+																	// The workspace's own per-token ceiling,
+																	// engaging only where one is configured.
+																	Limiter: limiter, Signals: metrics,
+																	Level:  "token",
+																	Bucket: rest.OverrideBucket(cfg.RateLimit.OverrideDepth),
+																	Next: rest.Limited{
+																		Limiter: limiter, Signals: metrics,
+																		Level: "tenant",
+																		Bucket: rest.TenantBucket(
+																			cfg.RateLimit.TenantPerMinute, cfg.RateLimit.TenantDepth()),
+																		Next: rest.TenantShedding{
+																			Routes: apiRoutes, Admit: admitTenant, Signals: metrics,
+																			Next: rest.Idempotent{
+																				Guard:  idempotency.Guard{Store: postgres.NewIdempotencyStore(), UnitOfWork: unitOfWork},
+																				Routes: apiRoutes,
+																				Next:   apiRoutes,
+																			},
+																		},
 																	},
 																},
 															},
@@ -4915,7 +4961,7 @@ func run() error {
 										},
 									},
 								},
-							},
+							}},
 						}}}},
 				},
 				Metrics: metrics,
@@ -5354,8 +5400,9 @@ func run() error {
 			Orphans:    lastMember,
 			// The templates a legal hold kept after their deletion, removed once none does
 			// (data-retention.md §4).
-			DeletedTemplates: postgres.DeletedTemplateRepository{},
-			History:          notifications,
+			DeletedTemplates:           postgres.DeletedTemplateRepository{},
+			DeletedWhiteboardTemplates: postgres.DeletedWhiteboardTemplateRepository{},
+			History:                    notifications,
 			// The outbox's own rows: ADR-0007's second countermeasure, for a table that would
 			// otherwise only ever grow.
 			Events: postgres.NewDispatchedEvents(),

@@ -22,6 +22,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/notification"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/view"
+	"github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	aiprovider "github.com/Jersyfi/hubtask/core/port/ai"
@@ -586,6 +587,16 @@ func (g GetCapabilities) Execute(ctx context.Context, actor appshared.ActorConte
 			// What one :export answers at most. A client that offers "download this view"
 			// reads it here rather than discovering the bound from a truncated file.
 			"max_export_rows": int64(view.MaxExportRows),
+			// A whiteboard's limits (W-14): a board says how full it is from four fifths of
+			// each, before the limit refuses a save.
+			"max_board_elements":    int64(whiteboard.MaxElements),
+			"max_board_scene_bytes": int64(whiteboard.MaxSceneBytes),
+			"max_board_files":       int64(whiteboard.MaxFiles),
+			// What a conversion reads (specification.md §4.3, §2.9): a text given inline, and a
+			// native package, which a client refuses to write past these before it is saved.
+			"max_convert_content": int64(whiteboard.MaxConvertContent),
+			"max_package_entries": int64(whiteboard.MaxPackageEntries),
+			"max_package_bytes":   int64(whiteboard.MaxArchiveYield),
 			// How many entries a change of a board's level places in the structure write itself;
 			// above it the write answers 202 with the job (contract.md §4).
 			"max_relevel_sync": int64(work.MaxRelevelSync),

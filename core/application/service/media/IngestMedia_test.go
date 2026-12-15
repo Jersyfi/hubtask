@@ -264,3 +264,24 @@ func TestEveryAttachmentBecomesItsOwnObject(t *testing.T) {
 		t.Errorf("%d distinct keys for three files", len(keys))
 	}
 }
+
+// A converted board's picture is stored under the identifier its objects already name, recorded
+// as uploaded by the person who brought the file in (specification.md §5.5, §6.6).
+func TestAnIngestKeepsTheIdentifierAndTheUploaderGiven(t *testing.T) {
+	handler, records, _, _, _, _ := ingestHarness()
+	const minted = shared.ID("0192f000-0000-7000-8000-0000000000c1")
+	const person = shared.ID("0192f000-0000-7000-8000-0000000000c2")
+
+	stored, err := handler.IngestOne(t.Context(), tenantID, IngestedFile{
+		ID: minted, UploadedBy: person, FileName: "week.png", ClaimedType: "application/pdf", Content: []byte("%PDF-1.4"),
+	})
+	if err != nil {
+		t.Fatalf("the ingest failed: %v", err)
+	}
+	if stored.ID != minted || stored.Held {
+		t.Fatalf("stored %+v", stored)
+	}
+	if object := records.stored[minted]; object.CreatedBy != person || object.Status != domain.StatusReady {
+		t.Fatalf("object %+v", object)
+	}
+}

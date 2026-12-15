@@ -44,6 +44,8 @@ export function settingsOf(module: string, holds: (permission: string) => boolea
   if (module === 'TIME') {
     return ['STRUCTURE', 'APPROVE_TIME', 'MANAGE_COSTS', 'MANAGE_MEMBERS'].some(holds) ? '/time/settings' : undefined;
   }
+  // The page any member of the administration may read; its acts are offered by permission there.
+  if (module === 'WHITEBOARD') return '/administration/whiteboards';
   if (module === 'AGENTS') return holds('MANAGE_MEMBERS') ? '/agents/settings' : undefined;
   return undefined;
 }

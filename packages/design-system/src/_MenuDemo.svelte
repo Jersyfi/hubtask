@@ -12,7 +12,7 @@
   import type { MenuItem } from './overlay.ts';
   import { scrollEdges } from './scrollEdges.ts';
 
-  const { mode = 'actions' }: { mode?: 'actions' | 'long' | 'outside' | 'foot' | 'dialog' | 'edges' | 'checkable' } = $props();
+  const { mode = 'actions' }: { mode?: 'actions' | 'long' | 'outside' | 'foot' | 'dialog' | 'edges' | 'pick' | 'groups' | 'checkable' } = $props();
 
   // What the application sets once in its language; a menu becomes a sheet on a phone only with it.
   $effect(() => {
@@ -40,7 +40,7 @@
 
   const actions: MenuItem[] = [
     { id: 'edit', label: 'Rename', icon: 'pencil' },
-    { id: 'copy', label: 'Duplicate', icon: 'copy' },
+    { id: 'copy', label: 'Duplicate', icon: 'copy', shortcut: { drawn: ['⌘ D', 'Ctrl D'], aria: 'Meta+D Control+D' } },
     { id: 'link', label: 'Copy link', icon: 'link' },
     {
       id: 'macro',
@@ -55,6 +55,19 @@
       isDestructive: true,
       disabledReason: 'Deleting needs the workspace owner’s permission.',
     },
+  ];
+
+  // One of several: the size that holds now is ticked, and picking another moves the tick.
+  let size = $state('m');
+  const sizes = $derived<MenuItem[]>(([['s', 'Small'], ['m', 'Medium'], ['l', 'Large']] as const).map(([id, label]) => ({ id, label, kind: 'radio' as const, checked: id === size })));
+
+  // Groups under their names: what is made here, then what comes from elsewhere.
+  const grouped: MenuItem[] = [
+    { id: 'table', label: 'Table', icon: 'table' },
+    { id: 'file', label: 'Picture or file', icon: 'image', description: 'Also drag it in or paste it' },
+    { id: 'entry', label: 'Entry', icon: 'square-check', description: 'As a card', hasSeparatorBefore: true, groupHeading: 'From elsewhere' },
+    { id: 'page', label: 'Page', icon: 'file-text' },
+    { id: 'emoji', label: 'Emoji', icon: 'smile', hasSeparatorBefore: true },
   ];
 
   // Choices rather than acts: one order of several (radio), labels shown or not (checkbox). The
@@ -142,6 +155,18 @@
       </section>
     {/each}
   </div>
+{:else if mode === 'groups'}
+  <Menu label="Insert" items={grouped} onselect={(id) => (chosen = id)}>
+    {#snippet trigger(props)}
+      <Button {...props}>Insert</Button>
+    {/snippet}
+  </Menu>
+{:else if mode === 'pick'}
+  <Menu label="Text size" items={sizes} onselect={(id) => (size = id)}>
+    {#snippet trigger(props)}
+      <Button {...props}>Size</Button>
+    {/snippet}
+  </Menu>
 {:else if mode === 'outside'}
   <Stack gap="200">
     <Inline gap="150" align="center">

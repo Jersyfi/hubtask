@@ -12,7 +12,7 @@
   // The value is the account's identifier, as the request needs it; an empty value is "nobody
   // chosen", which a filter reads as "anyone".
 
-  import { AssigneeControl, Drawer, Popover } from '@hubtask/design-system/components';
+  import { AssigneeControl, Drawer, Popover, escapeHandler } from '@hubtask/design-system/components';
 
   import { untrack } from 'svelte';
 
@@ -59,13 +59,24 @@
 
   const chosen = $derived(value ? (accounts.nameOf(value) ?? t('app.people.unnamed')) : undefined);
 
+  const closeLayer = escapeHandler();
+
+  // The list is drawn inside the picker, so its Escape reaches an ancestor's handler (a pane's, a
+  // composer's) before the list's own one on the document: here it closes the list, and only that.
+  function onkeydown(event: KeyboardEvent): void {
+    if (!isOpen || event.defaultPrevented) return;
+    closeLayer(event);
+    if (event.defaultPrevented) event.stopPropagation();
+  }
+
   function choose(next: readonly string[]): void {
     value = next[0] ?? '';
     isOpen = false;
   }
 </script>
 
-<div class="picker" data-person-picker="">
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="picker" data-person-picker="" {onkeydown}>
   <span class="label" id={`${id}-label`}>{label}</span>
   {#snippet face(props: Record<string, unknown>)}
     <button
