@@ -280,8 +280,11 @@ test('chromium: two pictures and a HEIC dropped land in a grid at the drop point
   assert.equal(said, 'Let go to put 3 files here 2 pictures and 1 file · side by side, where you let go');
   assert.ok(isTaken, 'the board took the drop');
   const elements = (await saving).postDataJSON().elements;
-  const [workshop, wireframe, team] = media(elements);
-  // The order given; a picture as itself in its proportion, its longer side at most 480; a HEIC a card.
+  // Each object by its file: the uploads run at once, so the list holds them in the order they ended.
+  const byName = Object.fromEntries(media(elements).map((e) => [store.objects.get(e.media_id)?.name, e]));
+  assert.deepEqual(Object.keys(byName).sort(), ['Team.heic', 'Wireframe.jpg', 'Workshop.png']);
+  const { 'Workshop.png': workshop, 'Wireframe.jpg': wireframe, 'Team.heic': team } = byName;
+  // The places in the order given; a picture as itself in its proportion, its longer side at most 480; a HEIC a card.
   assert.deepEqual([workshop.kind, workshop.width, workshop.height], ['IMAGE', 480, 320]);
   assert.deepEqual([wireframe.kind, wireframe.width, wireframe.height], ['IMAGE', 300, 400]);
   assert.equal(team.kind, 'FILE');
