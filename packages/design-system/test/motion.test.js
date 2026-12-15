@@ -38,12 +38,27 @@ test('durations, lengths and easings are read as the computed style spells them'
   assert.equal(parseDuration(' 0.26s'), 260);
   assert.equal(parseDuration(''), 0, 'a token sheet that is not loaded moves nothing');
   assert.equal(parseDuration('var(--dur-base)'), 0);
+  assert.equal(parseDuration('.5s'), 500);
+  assert.equal(parseDuration('1.s'), 0);
   assert.equal(parseLength('8px'), 8);
   assert.equal(parseLength(''), 0);
+  assert.equal(parseLength('-.5px'), -0.5);
   const easing = parseEasing('cubic-bezier(0.05, 0.7, 0.1, 1)');
   assert.ok(easing(0.2) > 0.5, 'the entrance curve arrives early');
   assert.equal(parseEasing('linear')(0.3), 0.3);
   assert.equal(parseEasing('cubic-bezier(a, b)')(0.3), 0.3, 'what cannot be read is linear, never a throw');
+});
+
+test('a value of many digits that is no duration or length is refused in time', () => {
+  // The number may be read with its digits split two ways; a reader that tries every split takes
+  // a time that grows with the square of the digits.
+  const digits = '0'.repeat(100_000);
+  const started = performance.now();
+  assert.equal(parseDuration(`${digits}x`), 0);
+  assert.equal(parseLength(`${digits}x`), 0);
+  assert.equal(parseDuration(`${digits}1ms`), 1);
+  const took = performance.now() - started;
+  assert.ok(took < 1000, `reading took ${Math.round(took)} ms`);
 });
 
 test('one arrival staggers its first eight and lets the rest arrive with the eighth', () => {
