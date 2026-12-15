@@ -580,7 +580,7 @@ test('chromium: a shape, a connector, a stroke and a frame take a line width and
   await page.locator('[data-board-colours]').getByRole('radio', { name: 'No fill' }).click();
   await shaped;
   const shapePath = canvas.locator('g.object.shape[data-id="s1"] > path');
-  assert.deepEqual(await shapePath.evaluate((path) => [...path.classList].filter((c) => /^(width|style)-|unfilled/u.test(c)).sort()), ['style-dashed', 'unfilled', 'width-thick']);
+  assert.deepEqual(await shapePath.evaluate((path) => [...path.classList].filter((c) => /^(?:width|style)-/u.test(c) || c === 'unfilled').sort()), ['style-dashed', 'unfilled', 'width-thick']);
   assert.equal(await shapePath.evaluate((path) => getComputedStyle(path).fill), 'none', 'a shape of no fill is filled');
   assert.equal(await shapePath.evaluate((path) => getComputedStyle(path).strokeWidth), '3px', 'a thick outline is not drawn thick');
   await gapped(shapePath, 'DASHED', 'a thick dashed outline');

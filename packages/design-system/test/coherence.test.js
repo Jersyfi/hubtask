@@ -158,6 +158,6 @@ test('Dialog, Sheet and Drawer ignore the echo of their own close, and count ano
   for (const file of ['Dialog.svelte', 'Sheet.svelte', 'Drawer.svelte']) {
     const text = source(file);
     assert.match(text, /function shut\(element: HTMLDialogElement\) \{\s*if \(!element\.open\) return;\s*isClosedHere = true;\s*element\.close\(\);/u, `${file} closes its element without marking the echo`);
-    assert.match(text, /onclose=\{\(event\) => \{(?:\s*\/\/[^\n]*)*\s*if \(isClosedHere\) isClosedHere = false;\s*else if \(!event\.currentTarget\.open\) close\(\);/u, `${file} does not ignore its own close's echo`);
+    assert.match(text, /onclose=\{\(event\) => \{(?:\s*\/\/[^\n]*\n)*\s*if \(isClosedHere\) isClosedHere = false;\s*else if \(!event\.currentTarget\.open\) close\(\);/u, `${file} does not ignore its own close's echo`);
   }
 });

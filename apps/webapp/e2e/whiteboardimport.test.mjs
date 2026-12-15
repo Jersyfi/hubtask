@@ -919,7 +919,7 @@ test('chromium: the file step goes back to the sources; the reading row leaves t
   const { page, context, failures } = await open(await sharedChromium(t), { server });
   t.after(() => context.close());
   const dialog = await openImport(page);
-  await dialog.getByRole('radio', { name: /^draw\.io/u }).check();
+  await dialog.getByRole('radio', { name: 'draw.io Shapes, connectors with their labels, one frame per page Compressed or not .drawio .xml', exact: true }).check();
   await dialog.getByRole('button', { name: 'Next' }).click();
   await dialog.locator('[data-board-import="file"]').waitFor({ timeout: 5_000 });
   await dialog.getByRole('button', { name: 'Back' }).first().click();

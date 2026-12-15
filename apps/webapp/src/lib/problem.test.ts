@@ -423,8 +423,8 @@ test('a file refused as made of too many parts names the bound as a count', () =
 test('a conversion names the kind of file as the import dialog names it, not by its code', () => {
   const unsupported = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.convert_format_unsupported', params: { format: 'XMIND_8' } });
   const malformed = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.convert_file_malformed', params: { format: 'DRAWIO' } });
-  assert.equal(renderProblem(unsupported, messages).message.includes('XMind 8'), true);
-  assert.equal(renderProblem(malformed, messages).message.includes('draw.io'), true);
+  assert.equal(renderProblem(unsupported, messages).message, 'This kind of file cannot be brought in yet: XMind 8.');
+  assert.equal(renderProblem(malformed, messages).message, 'This file cannot be read in this format: draw.io.');
   assert.doesNotMatch(renderProblem(malformed, messages).message, /DRAWIO/u);
 });
 

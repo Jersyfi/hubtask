@@ -389,7 +389,7 @@ test('chromium: web addresses pasted alone become web links, one per line, and C
   await pasteText('https://example.org/plan');
   const one = (await putOne).postDataJSON().elements.filter((e) => e.kind === 'LINK');
   assert.deepEqual(one.map((e) => e.url), ['https://example.org/plan']);
-  assert.equal((await putOne).postDataJSON().elements.some((e) => e.kind === 'STICKY' && e.text?.includes('example.org')), false, 'no note of the address');
+  assert.equal((await putOne).postDataJSON().elements.some((e) => e.kind === 'STICKY' && e.text !== note.text), false, 'no note of the address');
   await canvas.getByRole('link', { name: 'Open example.org in a new tab' }).waitFor({ timeout: 10_000 });
 
   const putTwo = saveWhere(page, (elements) => elements.filter((e) => e.kind === 'LINK').length === 3);
