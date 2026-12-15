@@ -387,8 +387,9 @@ read `restore_run` for the result instead.
   (`workspace_picture`, 0449) and the acknowledged emergency-access notices
   (`private_hub_access_acknowledgement`, 0448), so members are asked again; an entry's `level` and
   `part_of_id` and the `level` rows only once the gate has opened. In the rollout that brings the
-  whiteboard's templates, it is the workspace's templates and their files (`whiteboard_template`, `whiteboard_template_media`,
-  0468) and a board's `background` and `background_color` (0474, 0475). Nothing refuses such a
+  whiteboard's templates, it is the workspace's templates and their files
+  (`whiteboard_template`, `whiteboard_template_media`, 0468) and a board's `background` and
+  `background_color` (0474, 0475). Nothing refuses such a
   restore, and the operator has no switch to hold one: the release notes ask administrators not
   to restore until every pod runs the new release.
 
