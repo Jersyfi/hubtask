@@ -357,7 +357,7 @@ func atEveryBound(n int, kind string) []byte {
 // smaller is held to the same multiple of the bytes beyond it, so that a reader growing per byte
 // faster than the bound fails however much the fixed allowance leaves room at one size. The larger
 // is four times the smaller, so that a buffer grown by doubling stands at the same share of each;
-// a shape whose fixed part is longer than the smaller size is read a second time as much longer.
+// a shape whose fixed part is longer than the larger size is read a second time as much longer.
 // Each shape is measured in a process of its own (alone).
 func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 	t.Parallel()
@@ -368,7 +368,10 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 			}
 			first, yields := tc.content(small)
 			total, peak, read := holdsItsMemory(t, source(first), yields, tc.code, tokens)
-			second, yields := tc.content(max(large, len(first)+large-small))
+			second, yields := tc.content(large)
+			if len(second) < len(first)+large-small {
+				second, yields = tc.content(len(first) + large - small)
+			}
 			if bytes.Equal(first, second) {
 				return
 			}
@@ -552,7 +555,7 @@ func jsonShapes(t *testing.T, large int) []shape {
 			`{"type":"orderedList","attrs":{"start":999999999},"content":[`+strings.Repeat(`{},`, richMost/childCost-1)+`{}]}}}`, `]}`))), ""},
 		shape{"tldraw: notes of bullet lists of empty items", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":`+
 			`{"type":"bulletList","content":[`+strings.Repeat(`{},`, 16_100)+`{}]}}}`, `]}`)), ""},
-		shape{"tldraw: notes of empty rich text", alone(fourfold(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":{}}}`, `]}`))), tooMany},
+		shape{"tldraw: notes of empty rich text", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":{}}}`, `]}`)), tooMany},
 		shape{"tldraw: notes of deep lists of long words", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":`+
 			strings.Repeat(`{"type":"bulletList","content":[`, 29)+`{"type":"text","text":"`+strings.Repeat("ab", richMost)+`"}`+strings.Repeat(`]}`, 29)+`}}`, `]}`)), ""},
 		shape{"tldraw: notes of deep lists of long words, members after content", alone(sized(tldraw, `{"typeName":"shape","parentId":"page:a","type":"note","props":{"richText":`+
@@ -569,7 +572,7 @@ func jsonShapes(t *testing.T, large int) []shape {
 		shape{"JSON Canvas: files", alone(sized(canvas, `{"type":"file"}`, `]}`)), ""},
 		shape{"JSON Canvas: files an edge names, read twice", alone(numberedJSON(`{"edges":[{"fromNode":"f1","toNode":"f2"}],"nodes":[`, `{"id":"f%d","type":"file"}`, `]}`)), ""},
 		shape{"JSON Canvas: unknown nodes of distinct types", alone(numberedJSON(canvas, `{"type":"t%d"}`, `]}`)), ""},
-		shape{"tldraw: bindings of distinct arrows", alone(fourfold(numberedJSON(tldraw, `{"typeName":"binding","type":"arrow","fromId":"%d","props":{"terminal":"end"}}`, `]}`))), tooMany},
+		shape{"tldraw: bindings of distinct arrows", alone(numberedJSON(tldraw, `{"typeName":"binding","type":"arrow","fromId":"%d","props":{"terminal":"end"}}`, `]}`)), tooMany},
 		shape{"tldraw: assets", alone(numberedJSON(tldraw, `{"typeName":"asset","id":"%d"}`, `]}`)), "whiteboards.convert_too_many_parts"},
 		shape{"tldraw: pages", alone(numberedJSON(tldraw, `{"typeName":"page","id":"%d"}`, `]}`)), tooMany},
 		shape{"JSON Canvas: edges", alone(sized(canvas+`],"edges":[`, `{}`, `]}`)), tooMany},
@@ -586,18 +589,10 @@ func jsonShapes(t *testing.T, large int) []shape {
 	return cases
 }
 
-// pastDoubling reads a shape just past the doublings above four times small and large (just past 2
-// and 8 MiB), where a buffer grown by doubling is twice what it holds. Whether the sampler meets the
-// moment both buffers are held varies by run, and at the smaller sizes it varied past the bound.
+// pastDoubling reads a shape just past the doubling above the size it is asked for (just past 2
+// and 8 MiB), where a buffer grown by doubling is twice what it holds.
 func pastDoubling(content func(int) []byte) func(int) []byte {
-	return func(size int) []byte { return content(4*size/7*8 + 64<<10) }
-}
-
-// fourfold reads a shape at four times small and large, 1.75 and 7 MiB: one whose parts take so
-// many bytes that small holds fewer than the count it is refused past, or one whose cost changes
-// at a mebibyte.
-func fourfold(content func(int) []byte) func(int) []byte {
-	return func(size int) []byte { return content(4 * size) }
+	return func(size int) []byte { return content(size/7*8 + 64<<10) }
 }
 
 // numberedJSON repeats a member with a number of its own, separated by commas, until the document
@@ -640,12 +635,11 @@ func TestEveryXMLReaderStaysWithinItsMemory(t *testing.T) {
 				}
 				return
 			}
-			// Of the whole size, read past the mebibyte a label is read to: what cutting it takes is
-			// paid once, and below the cut it would count as growth.
-			content := fourfold(x.content)
-			total, peak, read := holdsItsMemory(t, source(content(small)), 0, x.code, byRule)
-			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(content(large)), 0, x.code, byRule)
-			heldGrownBy(t, source(content(small)), source(content(large)), peak, peakAfter, readAfter-read, byRule.held)
+			// Of the whole size: small is past the mebibyte a label is read to, so what cutting it takes
+			// is paid at both sizes and does not count as growth.
+			total, peak, read := holdsItsMemory(t, source(x.content(small)), 0, x.code, byRule)
+			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(x.content(large)), 0, x.code, byRule)
+			heldGrownBy(t, source(x.content(small)), source(x.content(large)), peak, peakAfter, readAfter-read, byRule.held)
 			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, byRule.total)
 		})
 	}
@@ -747,10 +741,9 @@ func counted(data []byte) (elements, parts int) {
 // decodes whole, or a long string, in one, so that JSON Canvas files an edge names, read twice,
 // allocated 9.42 bytes a byte just past 2 MiB (7.73 at 7 MiB) and a JSON Canvas note's words 8.94
 // (5.57), past the rule's multiple. Shapes whose cost past a doubling is the reader's own are read
-// there too (pastDoubling). The sizes are as small as keep both properties: what a shape takes per
-// byte is the same at a quarter of them, and under the race detector, which gate-unit runs, every
-// byte read costs about a microsecond.
-const small, large = 448 << 10, 1792 << 10
+// there too (pastDoubling). At 1.75 MiB every shape reaches the count it is refused past and a
+// label's cut at a mebibyte.
+const small, large = 1792 << 10, 7168 << 10
 
 // heldGrownBy holds the peak's growth as grownBy does. A peak varies by run with the moments the
 // sampler and the collector happen to meet, more so on a busy machine; a growth past the bound is
