@@ -356,8 +356,9 @@ func TestTheCallersHeldUploadIsAnsweredHeld(t *testing.T) {
 
 // UC-CNV-11 check 8: the pictures of a conversion nobody uses are gone within a day - the
 // reconciliation's passes, six hours apart with the production graces, stamp, mark and remove them.
-// In a workspace of its own: a pass sweeps the whole workspace a day ahead, so in the shared one it
-// would take every other test's rows with it.
+// In a workspace of its own: a pass sweeps the whole workspace a day ahead, and in the shared one it
+// reached other tests' files, marked gone yet still attached to an entry, whose removal fails on the
+// attachment's foreign key.
 func TestAnUnusedConvertedPictureIsReclaimed(t *testing.T) {
 	ctx := context.Background()
 	world := newConvertWorld(ctx, t)
