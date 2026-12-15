@@ -790,7 +790,7 @@ test('chromium: a board writer who may not change the start entry - a viewer of 
   t.after(() => context.close());
   await canvas.getByRole('link', { name: 'Open “Move the UI tests to quarantine”' }).waitFor({ timeout: 10_000 });
   const between = await screenOf(page, 380, 56);
-  // Chosen first, so its role is known before the menu opens: a menu opened while it is read keeps the row, refused (the walk after).
+  // Chosen first, so its role is mostly known before the menu opens.
   // The role is known once the hub's standing and the memberships of the hub and of the collection
   // have arrived, in whatever order: the board's own reads of the hub may still be out when the
   // connector is chosen.
@@ -804,7 +804,19 @@ test('chromium: a board writer who may not change the start entry - a viewer of 
   await known;
   await page.mouse.click(between.x, between.y, { button: 'right' });
   await page.getByRole('menuitem', { name: /Swap ends/u }).waitFor({ timeout: 5_000 });
-  assert.equal(await page.getByRole('menuitem', { name: /Make it a dependency/u }).count(), 0, 'a viewer of the start entry\'s private hub is offered a dependency');
+  const act = page.getByRole('menuitem', { name: /Make it a dependency/u });
+  // A finished read is not yet a known role: the page still reads the answers. A menu opened in
+  // that gap holds the row until it is refused (the walk after); the next opening is the check.
+  if (await act.count() > 0) {
+    await dependencySays(page, 'You may not change TAMA-31.');
+    // A press on the empty board closes it: the right press on the chosen line opened its words, which take Escape.
+    const away = await screenOf(page, 380, 400);
+    await page.mouse.click(away.x, away.y);
+    await act.waitFor({ state: 'detached', timeout: 5_000 });
+    await page.mouse.click(between.x, between.y, { button: 'right' });
+    await page.getByRole('menuitem', { name: /Swap ends/u }).waitFor({ timeout: 5_000 });
+  }
+  assert.equal(await act.count(), 0, 'a viewer of the start entry\'s private hub is offered a dependency');
   assert.deepEqual(failures, []);
 });
 
