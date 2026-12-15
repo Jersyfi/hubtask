@@ -1645,7 +1645,9 @@ test('chromium: a version that cannot be read leaves the radios on *Now* (UC-CNV
   const pane = page.locator('[data-board-side]');
   await page.route(/\/versions\/1$/u, (route) => route.abort('internetdisconnected'));
   const older = pane.getByRole('radio', { name: /Before the retro/ });
-  await older.check();
+  // A click, not `check()`: the app puts the radios back on *Now*, and `check()` fails where it
+  // does so before the driver reads the radio. What the radios say afterwards is asserted below.
+  await older.click();
   await page.locator('.toast').first().waitFor({ timeout: 10_000 });
   await page.waitForFunction(() => document.querySelector('[data-board-version="now"]')?.checked === true, null, { timeout: 5_000 }).catch(() => {});
   assert.equal(await pane.getByRole('radio', { name: 'Now' }).isChecked(), true, 'the radios do not say what the board shows');
