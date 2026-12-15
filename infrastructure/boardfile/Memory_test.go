@@ -19,14 +19,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/whiteboard"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
-	"github.com/Jersyfi/hubtask/core/shared/concurrency"
 )
 
 // allocated answers the bytes a conversion allocated in all, and its refusal.
@@ -193,42 +191,73 @@ var (
 	tokens = perByte{held: byRule.held, total: byRule.total + raceTokens}
 )
 
-// measure converts and answers what the conversion allocated in all, the most heap it held at
-// once above where it started, sampled every millisecond, and its refusal. The collector runs each
-// time the heap grows by a tenth while it measures, so that the heap held is what the conversion
-// keeps, not the garbage left until a collection happens to run: what a server near its memory
-// limit (GOMEMLIMIT) keeps too.
-func measure(s repository.ConvertSource) (total, peak uint64, refusal *shared.Error) {
+// measure converts and answers what the conversion allocated in all, the most heap it kept at once
+// above where it started, and its refusal. The collector runs each time the heap grows by a tenth
+// and stops the world while it marks (alone), so that what it finds live is what the conversion
+// keeps, at the same points in every run: a slice grown by more than a tenth of the heap is
+// collected while its old array is still held. A sampled peak met such moments or not with the
+// machine's load. The collector's trace counts in whole mebibytes.
+func measure(t *testing.T, s repository.ConvertSource) (total, held uint64, refusal *shared.Error) {
+	t.Helper()
+	trace := os.Getenv(gcTrace)
+	if trace == "" {
+		t.Fatal("a measurement runs in a process of its own (alone)")
+	}
+	defer debug.SetGCPercent(debug.SetGCPercent(10))
 	runtime.GC()
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
-	defer debug.SetGCPercent(debug.SetGCPercent(10))
-	var highest atomic.Uint64
-	ctx, stop := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	concurrency.Go(ctx, "memory-sampler", func(ctx context.Context) {
-		defer close(done)
-		every := time.NewTicker(time.Millisecond)
-		defer every.Stop()
-		var m runtime.MemStats
-		for {
-			runtime.ReadMemStats(&m)
-			highest.Store(max(highest.Load(), m.HeapInuse))
-			select {
-			case <-ctx.Done():
-				return
-			case <-every.C:
+	converted, err := New().Convert(context.Background(), s)
+	// The last collection holds what the conversion answers.
+	runtime.GC()
+	runtime.ReadMemStats(&after)
+	runtime.KeepAlive(converted)
+	base, top, traced := collected(trace, before.NumGC, after.NumGC)
+	if traced != nil {
+		t.Fatal(traced)
+	}
+	if top > base {
+		held = (top - base) << 20
+	}
+	return after.TotalAlloc - before.TotalAlloc, held, shared.AsError(err)
+}
+
+// gcTrace names, in a process started by alone, the file its standard error is written to.
+const gcTrace = "BOARDFILE_GC_TRACE"
+
+// live is a collection's line of the collector's trace (runtime, GODEBUG gctrace): its number, and
+// the heap at its start, at its end and live, in mebibytes.
+var live = regexp.MustCompile(`^gc (\d+) @.* \d+->\d+->(\d+) MB,`)
+
+// collected answers, in mebibytes, the heap live at the collection first and the most live at the
+// collections after it up to last. The runtime may still be writing the last line when the
+// collection has returned, so the trace is read until it holds it.
+func collected(trace string, first, last uint32) (base, top uint64, err error) {
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		data, err := os.ReadFile(trace)
+		if err != nil {
+			return 0, 0, err
+		}
+		started, seen := false, false
+		for line := range strings.Lines(string(data)) {
+			match := live.FindStringSubmatch(line)
+			if match == nil || !strings.HasSuffix(line, "\n") {
+				continue
+			}
+			number, _ := strconv.ParseUint(match[1], 10, 32)
+			mebibytes, _ := strconv.ParseUint(match[2], 10, 64)
+			switch n := uint32(number); {
+			case n == first:
+				base, started = mebibytes, true
+			case n > first && n <= last:
+				top, seen = max(top, mebibytes), seen || n == last
 			}
 		}
-	})
-	_, err := New().Convert(context.Background(), s)
-	stop()
-	<-done
-	runtime.ReadMemStats(&after)
-	if top := max(highest.Load(), after.HeapInuse); top > before.HeapInuse {
-		peak = top - before.HeapInuse
+		if started && seen {
+			return base, top, nil
+		}
 	}
-	return after.TotalAlloc - before.TotalAlloc, peak, shared.AsError(err)
+	return 0, 0, fmt.Errorf("collections %d to %d not traced in %s", first, last, trace)
 }
 
 // isolated names, in a process started by alone, the one test it is to run.
@@ -284,7 +313,8 @@ func TestMain(m *testing.M) {
 // alone runs a test in a test process of its own, built as plain answers, and answers true in that
 // process; in the one that started it, it judges the process's outcome and answers false. What a
 // conversion allocates and holds is read from the process's own totals, so a measurement needs a
-// process to itself.
+// process to itself. Its standard error is a file, where the collector traces each collection
+// (measure).
 func alone(t *testing.T) bool {
 	t.Helper()
 	if os.Getenv(isolated) == t.Name() {
@@ -303,14 +333,29 @@ func alone(t *testing.T) bool {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
+	trace, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = trace.Close() }()
+	var out bytes.Buffer
 	run := exec.CommandContext(ctx, binary, "-test.run="+strings.Join(path, "/"), "-test.count=1", "-test.v")
-	run.Env = append(os.Environ(), isolated+"="+t.Name())
-	out, err := run.CombinedOutput()
-	if err != nil || !bytes.Contains(out, []byte("--- PASS: "+t.Name())) {
-		t.Errorf("in a process of its own: %v\n%s", err, out)
+	run.Stdout, run.Stderr = &out, trace
+	godebug := strings.Trim(os.Getenv("GODEBUG")+",gctrace=1,gcstoptheworld=1", ",")
+	run.Env = append(os.Environ(), isolated+"="+t.Name(), gcTrace+"="+trace.Name(), "GODEBUG="+godebug)
+	err = run.Run()
+	if err != nil || !bytes.Contains(out.Bytes(), []byte("--- PASS: "+t.Name())) {
+		stderr, _ := os.ReadFile(trace.Name())
+		var said strings.Builder
+		for line := range strings.Lines(string(stderr)) {
+			if !live.MatchString(line) {
+				said.WriteString(line)
+			}
+		}
+		t.Errorf("in a process of its own: %v\n%s%s", err, out.String(), said.String())
 		return false
 	}
-	for line := range strings.Lines(string(out)) {
+	for line := range strings.Lines(out.String()) {
 		if strings.Contains(line, " read: ") || strings.Contains(line, "--- PASS: "+t.Name()) {
 			t.Log(strings.TrimSpace(line))
 		}
@@ -376,7 +421,7 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 				return
 			}
 			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(second), yields, tc.code, tokens)
-			heldGrownBy(t, source(first), source(second), peak, peakAfter, readAfter-read, tokens.held)
+			grownBy(t, "held at once", peak, peakAfter, readAfter-read, tokens.held)
 			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, tokens.total)
 		})
 	}
@@ -644,7 +689,7 @@ func TestEveryXMLReaderStaysWithinItsMemory(t *testing.T) {
 			// is paid at both sizes and does not count as growth.
 			total, peak, read := holdsItsMemory(t, source(x.content(small)), 0, x.code, byRule)
 			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(x.content(large)), 0, x.code, byRule)
-			heldGrownBy(t, source(x.content(small)), source(x.content(large)), peak, peakAfter, readAfter-read, byRule.held)
+			grownBy(t, "held at once", peak, peakAfter, readAfter-read, byRule.held)
 			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, byRule.total)
 		})
 	}
@@ -680,7 +725,7 @@ func TestAFullBoardsSvgStaysWithinItsMemory(t *testing.T) {
 	}
 	total, peak, read := holdsItsMemory(t, source(drawing(middle)), len(board), "", byRule)
 	totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(drawing(most)), len(board), "", byRule)
-	heldGrownBy(t, source(drawing(middle)), source(drawing(most)), peak, peakAfter, readAfter-read, byRule.held)
+	grownBy(t, "held at once", peak, peakAfter, readAfter-read, byRule.held)
 	grownBy(t, "allocated in all", total, totalAfter, readAfter-read, byRule.total)
 }
 
@@ -747,28 +792,13 @@ func counted(data []byte) (elements, parts int) {
 // allocated 9.42 bytes a byte just past 2 MiB (7.73 at 7 MiB) and a JSON Canvas note's words 8.94
 // (5.57), past the rule's multiple. Shapes whose cost past a doubling is the reader's own are read
 // there too (pastDoubling). At 1.75 MiB every shape reaches the count it is refused past and a
-// label's cut at a mebibyte.
+// label's cut at a mebibyte, and 5.25 MiB more read leave the one byte a byte grownBy allows more
+// above what a measurement in whole mebibytes rounds at both sizes.
 const small, large = 1792 << 10, 7168 << 10
 
-// heldGrownBy holds the peak's growth as grownBy does. A peak varies by run with the moments the
-// sampler and the collector happen to meet, more so on a busy machine; a growth past the bound is
-// measured twice more at each size and judged on each size's least peak. A reader that holds more
-// holds it in every run, so the least peak still catches it.
-func heldGrownBy(t *testing.T, small, large repository.ConvertSource, peak, peakAfter, more, perByte uint64) {
-	t.Helper()
-	if peakAfter > peak && peakAfter-peak > (perByte+1)*more {
-		for range 2 {
-			_, again, _ := measure(small)
-			_, againAfter, _ := measure(large)
-			peak, peakAfter = min(peak, again), min(peakAfter, againAfter)
-		}
-	}
-	grownBy(t, "held at once", peak, peakAfter, more, perByte)
-}
-
 // grownBy holds what a reader took more at the larger size to perByte times the bytes it read more,
-// and one byte a byte more for what a measurement varies by between runs: a reader two bytes a byte
-// past the bound fails.
+// and one byte a byte more for what a measurement rounds: a reader two bytes a byte past the bound
+// fails.
 func grownBy(t *testing.T, what string, before, after, more uint64, perByte uint64) {
 	t.Helper()
 	if after > before && after-before > (perByte+1)*more {
@@ -885,7 +915,7 @@ func xmlShapes() []xmlShape {
 // answers what it measured and the bytes read.
 func holdsItsMemory(t *testing.T, s repository.ConvertSource, yields int, code string, bound perByte) (total, peak, read uint64) {
 	t.Helper()
-	total, peak, got := measure(s)
+	total, peak, got := measure(t, s)
 	if answered := ""; got != nil {
 		answered = got.DetailCode
 		if answered != code {

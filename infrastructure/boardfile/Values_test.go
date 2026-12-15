@@ -133,7 +133,7 @@ func TestValuesStayWithinTheirMemory(t *testing.T) {
 			first, second := tc.content(small), tc.content(large)
 			total, peak, read := holdsItsMemory(t, first, 0, tc.code, byRule)
 			totalAfter, peakAfter, readAfter := holdsItsMemory(t, second, 0, tc.code, byRule)
-			heldGrownBy(t, first, second, peak, peakAfter, readAfter-read, byRule.held)
+			grownBy(t, "held at once", peak, peakAfter, readAfter-read, byRule.held)
 			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, byRule.total)
 		})
 	}
