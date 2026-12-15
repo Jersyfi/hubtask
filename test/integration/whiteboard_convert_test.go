@@ -356,17 +356,20 @@ func TestTheCallersHeldUploadIsAnsweredHeld(t *testing.T) {
 
 // UC-CNV-11 check 8: the pictures of a conversion nobody uses are gone within a day - the
 // reconciliation's passes, six hours apart with the production graces, stamp, mark and remove them.
+// In a workspace of its own: a pass sweeps the whole workspace a day ahead, so in the shared one it
+// would take every other test's rows with it.
 func TestAnUnusedConvertedPictureIsReclaimed(t *testing.T) {
 	ctx := context.Background()
 	world := newConvertWorld(ctx, t)
-	hub := hubIn(ctx, t, tenantA, authorA)
+	tenant, author := seedOwnTenant(ctx, t)
+	hub := hubIn(ctx, t, tenant, author)
 	original := freshID(t)
 	file := packageOf(t, retro(original), map[string][]byte{original.String(): picturePNG(t, 8, 8, 30)})
-	source := world.upload(ctx, t, tenantA, authorA, "IMPORT", "application/zip", file)
-	converted := world.invoke(ctx, t, whiteboardservice.ConvertWhiteboardFileName, writer(tenantA, authorA),
+	source := world.upload(ctx, t, tenant, author, "IMPORT", "application/zip", file)
+	converted := world.invoke(ctx, t, whiteboardservice.ConvertWhiteboardFileName, writer(tenant, author),
 		usecase.Input{"hub_id": hub.String(), "media_id": source.String()})
 	picture := shared.MustParseID(plain(t, converted["files"]).([]any)[0].(map[string]any)["media_id"].(string))
-	key := findMedia(ctx, t, tenantA, picture).StorageKey
+	key := findMedia(ctx, t, tenant, picture).StorageKey
 
 	reconcile := mediaservice.ReconcileMedia{
 		Objects: mediaRepo(), Store: world.store, Removals: postgres.NewLifecycleRepository(),
@@ -376,7 +379,7 @@ func TestAnUnusedConvertedPictureIsReclaimed(t *testing.T) {
 		},
 		Retention: env.RetentionConfig{TombstoneWindow: 90 * 24 * time.Hour},
 	}
-	system := appshared.ActorContext{Kind: appshared.ActorSystem, TenantID: tenantA}
+	system := appshared.ActorContext{Kind: appshared.ActorSystem, TenantID: tenant}
 	start := time.Now()
 	for pass := 1; pass <= 4; pass++ {
 		reconcile.Clock = clock.Fixed(start.Add(time.Duration(pass) * 6 * time.Hour))
@@ -387,7 +390,7 @@ func TestAnUnusedConvertedPictureIsReclaimed(t *testing.T) {
 	if _, err := world.store.Get(ctx, key); err == nil {
 		t.Error("the unused picture's bytes are still stored after a day")
 	}
-	if err := read(ctx, t, tenantA, func(ctx context.Context) error {
+	if err := read(ctx, t, tenant, func(ctx context.Context) error {
 		if _, err := mediaRepo().Find(ctx, picture); err == nil {
 			t.Error("the unused picture's record is still there after a day")
 		}
