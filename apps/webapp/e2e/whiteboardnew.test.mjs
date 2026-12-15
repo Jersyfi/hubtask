@@ -408,13 +408,14 @@ test('chromium: the home reads in full only the workspace templates it draws, ea
   const seven = Array.from({ length: 7 }, (_, i) => ({ ...OWN[1], id: `01a0e2e0-0000-7000-8000-0000000047c${i}`, name: `Kept ${i}`, created_at: `2026-11-2${i}T09:00:00Z` }));
   const { page, context, failures, reads } = await as(browser, { path: '/whiteboards', own: seven });
   t.after(() => context.close());
-  // For you's row draws five; the workspace's first five lead it.
-  const row = page.locator('[data-boards-templates] [data-board-start]');
-  await row.nth(4).locator('svg').first().waitFor({ timeout: 20_000 });
+  // For you's row draws five; the workspace's first five lead it. Until the workspace's list answers,
+  // the row is the shipped five, drawn at once; a workspace tile draws once its read is answered.
+  const drawnAll = (within, ids) => Promise.all(ids.map((id) => within.locator(`[data-board-start="workspace:${id}"] svg`).first().waitFor({ timeout: 20_000 })));
+  const first = seven.slice(0, 5).map((each) => each.id);
+  await drawnAll(page.locator('[data-boards-templates]'), first);
   const atRow = [...reads];
   await page.getByRole('link', { name: /^All \d+ templates/u }).click();
-  await page.locator(`[data-board-start="workspace:${seven[6].id}"] svg`).first().waitFor({ timeout: 10_000 });
-  const first = seven.slice(0, 5).map((each) => each.id);
+  await drawnAll(page.getByRole('region', { name: 'In this workspace · 7' }), seven.map((each) => each.id));
   assert.deepEqual(atRow.sort(), first.sort(), 'For you read a template it does not draw, or one twice');
   assert.deepEqual([...reads].sort(), seven.map((each) => each.id).sort(), 'a template was read twice or not at all');
   assert.deepEqual(failures, []);
