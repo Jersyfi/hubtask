@@ -351,6 +351,19 @@ test('a link whose address holds parentheses is written so it reads back, and re
   }
 });
 
+test('a link\'s address is read in time however often it holds a part that reads two ways', () => {
+  // `(\)` is a pair of parentheses, or an opening one and an escaped closing one: a text from outside
+  // that repeats it is read in a time that grows with its length, not with the ways to read it.
+  const times = 5000;
+  const started = performance.now();
+  const open = runsOf(`[](${'(\\)'.repeat(times)}`)[0]?.runs;
+  const closed = runsOf(`[Ziel](https://x.y/${'(\\)'.repeat(times)})`)[0]?.runs;
+  const took = performance.now() - started;
+  assert.deepEqual(open, [{ text: `[](${'()'.repeat(times)}` }], 'an address that never closes is drawn as its characters');
+  assert.deepEqual(closed, [{ text: 'Ziel', href: `https://x.y/${'()'.repeat(times)}` }], 'one that closes is a link');
+  assert.ok(took < 2000, `reading took ${Math.round(took)} ms`);
+});
+
 test('property: any words are drawn whole, opening and leaving the field stores them unchanged, and an edit keeps every other character', () => {
   const pieces = ['a', 'b', 'Z', '_', '__', '\\', '\\\\', '*', '**', '~', '~~', '[', ']', '(', ')', '`', '-', '- ', '1. ', '12. ', '1\\. ', '.', ' ', '  ', '\n', '#', '> ', '!', ':', '漢字', '😀', '👩‍👩‍👧', 'e\u0301', '[a](https://x.y/a_(b))', '[](hubtask:entry/0b6f6c3c-2a7e-4b8e-9d55-4c1f0f3f1a2b)', ':date[2026-01-01]', '%28', '@'];
   const plainPieces = ['a', 'Z', '_', '__', '\\', '-', '(', ')', '.', ' ', '\n', '#', '!', ':', '漢字', '😀', '1. ', '- ', '1\\. ', 'e\u0301'];

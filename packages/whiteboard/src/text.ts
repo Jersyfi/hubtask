@@ -141,8 +141,54 @@ const UNDERSCORE = '';
 const HOLE = '￼';
 /** What a backslash escapes on a board (`specification.md` §2.4); before any other character it is itself. */
 const ESCAPABLE: ReadonlySet<string> = new Set(['*', '_', '~', '`', '[', ']', '(', ')', '\\', '-']);
-/** A link: its label, and an address that may hold `\(`, `\)` and a pair of parentheses. */
-const LINK = /^(!?)\[((?:\\.|[^\]\\])*)\]\(((?:\\[()]|\([^()\s]*\)|[^)\s\\]|\\(?![()]))+)\)/u;
+const LINE_END = /[\n\r\u2028\u2029]/u;
+const SPACE = /\s/u;
+
+/**
+ * A link at the start of `rest`: its label, and an address that may hold `\(`, `\)` and a pair of
+ * parentheses. A `(` in the address opens a pair or stands for itself, so it reads two ways; the
+ * address is read from its end, once per position, so a text from outside is read in linear time.
+ */
+function linkAt(rest: string): { whole: string; bang: string; label: string; written: string } | undefined {
+  const bang = rest.startsWith('![') ? '!' : '';
+  let i = bang.length;
+  if (rest[i] !== '[') return undefined;
+  const labelStart = ++i;
+  while (i < rest.length && rest[i] !== ']') {
+    if (rest[i] === '\\') {
+      const escaped = rest[i + 1];
+      if (escaped === undefined || LINE_END.test(escaped)) return undefined;
+      i++;
+    }
+    i++;
+  }
+  if (rest[i] !== ']' || rest[i + 1] !== '(') return undefined;
+  const label = rest.slice(labelStart, i);
+  const start = i + 2;
+  const space = rest.slice(start).search(SPACE);
+  const limit = space < 0 ? rest.length : start + space;
+  // ends[p - start]: where the address read on from p closes, or -1.
+  const ends = new Int32Array(limit - start + 1).fill(-1);
+  const after = (p: number) => {
+    const ch = rest[p];
+    const next = rest[p + 1];
+    if (ch === '\\') return ends[p + (next === '(' || next === ')' ? 2 : 1) - start] ?? -1;
+    let end = -1;
+    if (ch === '(') {
+      let q = p + 1;
+      while (q < limit && rest[q] !== '(' && rest[q] !== ')') q++;
+      if (q < limit && rest[q] === ')') end = ends[q + 1 - start] ?? -1;
+    }
+    return end < 0 && ch !== ')' ? ends[p + 1 - start] ?? -1 : end;
+  };
+  for (let p = limit - 1; p > start; p--) {
+    const end = after(p);
+    ends[p - start] = end < 0 && rest[p] === ')' ? p : end;
+  }
+  const end = start < limit ? after(start) : -1;
+  if (end < 0) return undefined;
+  return { whole: rest.slice(0, end + 1), bang, label, written: rest.slice(start, end) };
+}
 const DATE = /^:date\[(\d{4}-\d{2}-\d{2})\]/u;
 const STATUS = /^:status\[([^\]\n]+)\]\{([a-z]+)\}/u;
 
@@ -276,9 +322,9 @@ function scan(text: string, sources: Source[], atLineStart = false): string {
       i += construct[0].length;
       continue;
     }
-    const link = LINK.exec(rest);
+    const link = linkAt(rest);
     if (link) {
-      const [whole, bang, label = '', written = ''] = link;
+      const { whole, bang, label, written } = link;
       const href = decodedParens(written);
       const address = parseAddress(href);
       const words = label.replace(/\\(.)/gsu, '$1');
