@@ -190,9 +190,9 @@ var byRule = perByte{held: 4, total: 8}
 // measure converts and answers what the conversion allocated in all, the most heap it kept at once
 // above where it started, and its refusal. The collector runs each time the heap grows by a tenth
 // and stops the world while it marks and sweeps, on one processor (alone), so that what it finds
-// live is what the conversion keeps, at the same points in every run: a slice grown by more than a tenth of the heap is
-// collected while its old array is still held. A sampled peak met such moments or not with the
-// machine's load. The collector's trace counts in whole mebibytes.
+// live is what the conversion keeps, at the same points in every run: a slice grown by more than a
+// tenth of the heap is collected while its old array is still held. A sampled peak met such
+// moments or not with the machine's load. The collector's trace counts in whole mebibytes.
 func measure(t *testing.T, s repository.ConvertSource) (total, held uint64, refusal *shared.Error) {
 	t.Helper()
 	trace := os.Getenv(gcTrace)
