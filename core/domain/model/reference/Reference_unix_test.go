@@ -20,7 +20,8 @@ import (
 // labels past the bound are searched on (shortLabel). The process's own CPU time is measured, not
 // the clock, so that other processes on a loaded machine do not count, and each size is judged by
 // its best of five runs, taken in turn. Written into RE2's pattern, the bound took 10 s of CPU for
-// 1 MiB, linear but slow; the ceiling of 3 s, some forty times today's, holds that.
+// 1 MiB, linear but slow; the ceiling of 3 s, some forty times today's, holds that, in the race
+// build as many times longer as that build is slower (raceSlowdown).
 func TestExtractReadsBracketsInLinearTime(t *testing.T) {
 	address := "](hubtask:entry/" + entry.String() + ")"
 	small, large := strings.Repeat("[", 1<<17)+address, strings.Repeat("[", 1<<20)+address
@@ -33,7 +34,7 @@ func TestExtractReadsBracketsInLinearTime(t *testing.T) {
 	for range 5 {
 		bestSmall, bestLarge = min(bestSmall, took(small)), min(bestLarge, took(large))
 	}
-	if bestLarge > 24*bestSmall || bestLarge > 3*time.Second {
+	if bestLarge > 24*bestSmall || bestLarge > raceSlowdown*3*time.Second {
 		t.Errorf("1 MiB of brackets took %v of CPU, an eighth of it %v", bestLarge, bestSmall)
 	}
 }
