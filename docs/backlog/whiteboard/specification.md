@@ -2013,8 +2013,9 @@ whose parts grow with its size with the most parts the bounds let through, and j
 bounds it is refused with less than 1 MiB allocated; a shape of one value of the whole size is
 read at 1.75 and 7 MiB and its growth held to the same multiples, with one byte a byte for what a
 measurement varies by. `TestEveryReaderStaysWithinItsMemory` and `TestValuesStayWithinTheirMemory`
-read their shapes at 1.75 and 7 MiB in the same way, so that a reader two bytes a byte past a multiple
-fails. Each shape is measured in a test process of its own, with the collector running each time
+read their shapes at 448 KiB and 1.75 MiB in the same way, so that a reader two bytes a byte past a
+multiple fails; a shape just past a doubling, or one whose parts are too long for 448 KiB to reach
+the count it is refused past, at four times those sizes. Each shape is measured in a test process of its own, with the collector running each time
 the heap grows by a tenth, so that what is held is what the reader keeps. In the race build, which
 `gate-unit` runs, a JSON reader is allowed 2 bytes a byte more in all and nothing more at once:
 what its tokens take more there, measured. At

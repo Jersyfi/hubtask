@@ -12,6 +12,7 @@ import (
 // stand for, over every line of up to six characters that matter: the outline's lines end before
 // their line feed, detection's carry it.
 func TestLineShapesAreReadAsTheirPatternsReadThem(t *testing.T) {
+	t.Parallel()
 	headingPattern := regexp.MustCompile(`^(#{1,6})[ \t]+(.*)$`)
 	listPattern := regexp.MustCompile(`^([ \t]*)(?:[-*+]|\d+\.)[ \t]+(.*)$`)
 	numberedPattern := regexp.MustCompile(`^\d+\. `)

@@ -737,6 +737,9 @@ func TestDeepNestingIsRefused(t *testing.T) {
 // it; comments, instructions and sections count, and a root of too many attributes is refused while
 // the document is recognised.
 func TestAnXMLDocumentPastItsPartsIsRefusedBeforeItIsRead(t *testing.T) {
+	if !alone(t) {
+		return
+	}
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg">`
 	attributes := strings.Repeat(` a=""`, domain.MaxXMLAttributes+1)
 	for _, tc := range []struct {
@@ -808,6 +811,7 @@ func TestABoardIsFoundByItsNamespaceWhereverItIsDeclared(t *testing.T) {
 // are reported shortened however few they are; the label's content is read back as HTML with only
 // `&` and `<` escaped.
 func TestALabelIsReadToItsFirstMebibyte(t *testing.T) {
+	t.Parallel()
 	filler := maxLabelHTML/7 - 10
 	for _, tc := range []struct {
 		name    string
@@ -837,6 +841,7 @@ func TestALabelIsReadToItsFirstMebibyte(t *testing.T) {
 // TestALabelCutKeepsNoPieceOfMarkup: a label cut at maxLabelHTML in the middle of a tag or an
 // escape keeps the words before it and no piece of either.
 func TestALabelCutKeepsNoPieceOfMarkup(t *testing.T) {
+	t.Parallel()
 	for _, piece := range []string{"<", "</", "<b", "<a href=\"x", "&", "&am", "&amp", "&#1", "&#x4"} {
 		t.Run(piece, func(t *testing.T) {
 			words := strings.Repeat("x", maxLabelHTML-len("<p>")-len(piece))
@@ -990,6 +995,7 @@ func TestTheClientsPackageAndSvgAreReadBackAsTheBoard(t *testing.T) {
 // TestAPackagePastItsYieldNamesTheBoundThatApplies: files each within the upload limit and past
 // the package's yield together are refused naming the package's bound, not what was left of it.
 func TestAPackagePastItsYieldNamesTheBoundThatApplies(t *testing.T) {
+	t.Parallel()
 	const each = 50 << 20
 	var elements, files []string
 	entries := map[string][]byte{}

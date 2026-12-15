@@ -141,6 +141,9 @@ func TestACompressedDrawioIsRead(t *testing.T) {
 // inflating past 32 MiB together, are refused with the bound they pass, within the memory every
 // reader is held to for what it read and inflated.
 func TestACompressedDrawioIsBoundedByWhatItInflatesTo(t *testing.T) {
+	if !alone(t) {
+		return
+	}
 	filler := strings.Repeat("a", 10<<20)
 	big := `<mxGraphModel>` + strings.Repeat("a", domain.MaxDocumentYield) + `</mxGraphModel>`
 	for _, tc := range []struct {
@@ -168,6 +171,9 @@ func TestACompressedDrawioIsBoundedByWhatItInflatesTo(t *testing.T) {
 // the whole file, its compressed diagrams together, so that diagrams each within them are refused
 // once their sum passes, within the memory every reader is held to for what it read and inflated.
 func TestDrawiosDiagramsShareTheXMLBounds(t *testing.T) {
+	if !alone(t) {
+		return
+	}
 	for _, tc := range []struct {
 		name, unit string
 		each       int
@@ -243,6 +249,9 @@ func TestDrawiosDiagramsCountAsObjects(t *testing.T) {
 // yields, held to the memory every reader is held to for what it read and inflated: many cells,
 // refused for their number, and one cell's words.
 func TestACompressedDrawioStaysWithinItsMemory(t *testing.T) {
+	if !alone(t) {
+		return
+	}
 	const head, tail = `<mxGraphModel><root>`, `</root></mxGraphModel>`
 	for _, tc := range []struct {
 		name, unit, code string

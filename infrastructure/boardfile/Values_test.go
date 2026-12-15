@@ -20,6 +20,7 @@ import (
 // refusals of encoding/csv with LazyQuotes off and every record as wide as the first, over every
 // short text of the characters that matter and many longer ones.
 func TestValuesAreReadAsEncodingCSVReadsThem(t *testing.T) {
+	t.Parallel()
 	alphabet := []byte{'a', ',', '"', '\n', '\r', ' '}
 	var texts [][]byte
 	var all func(prefix []byte, left int)

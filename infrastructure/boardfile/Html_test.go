@@ -11,6 +11,7 @@ import (
 // TestSpacesCollapseAsTheirPatternCollapsesThem holds collapseSpaces to `\s+` replaced by a space,
 // over every text of up to six characters that matter.
 func TestSpacesCollapseAsTheirPatternCollapsesThem(t *testing.T) {
+	t.Parallel()
 	spaces := regexp.MustCompile(`\s+`)
 	alphabet := []byte{' ', '\t', '\n', '\f', '\r', '\v', 'a', 0xc2, 0xa0}
 	var each func(prefix []byte, left int)
