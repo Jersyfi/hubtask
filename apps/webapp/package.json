@@ -35,7 +35,7 @@
     "@hubtask/whiteboard": "workspace:*",
     "@tauri-apps/api": "2.12.5",
     "emojibase-data": "18.0.0",
-    "pdfjs-dist": "4.10.38"
+    "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
