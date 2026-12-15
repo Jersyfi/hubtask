@@ -9,7 +9,7 @@ services:
     # working installation with lexical search - and `/meta/capabilities` says which they have.
     # Pinned to a release and its digest (PostgreSQL 16.15) so a pull never changes the server unseen;
     # Dependabot moves it, and upgrade-dump and ops below carry the same image.
-    image: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+    image: pgvector/pgvector:1.0.0-pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-hubtask}
@@ -40,7 +40,7 @@ services:
   # upgrade before any migration ran. The last HUBTASK_UPGRADE_DUMPS_KEPT dumps are kept in the
   # upgrade-dumps volume; HUBTASK_UPGRADE_DUMP=false is for an installation backed up otherwise.
   upgrade-dump:
-    image: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+    image: pgvector/pgvector:1.0.0-pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
     environment:
       PGHOST: db
       PGUSER: ${POSTGRES_USER:-hubtask}
@@ -76,7 +76,7 @@ services:
   # restore.sh beside this file run it; `up` never starts it. The database's image, so pg_dump and
   # pg_restore match the server's major, with the volumes a restore puts back.
   ops:
-    image: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+    image: pgvector/pgvector:1.0.0-pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
     profiles: ["ops"]
     environment:
       PGHOST: db
