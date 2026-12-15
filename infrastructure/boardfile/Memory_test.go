@@ -184,12 +184,8 @@ const sceneHeap = 128 << 20
 // perByte is what a reader may hold at once and allocate in all per byte it reads.
 type perByte struct{ held, total uint64 }
 
-// byRule is the rule's multiple. tokens is the bound of a JSON reader: the rule's multiple and, in
-// the race build, what its tokens allocate more there (MemoryRace_test.go).
-var (
-	byRule = perByte{held: 4, total: 8}
-	tokens = perByte{held: byRule.held, total: byRule.total + raceTokens}
-)
+// byRule is the rule's multiple.
+var byRule = perByte{held: 4, total: 8}
 
 // measure converts and answers what the conversion allocated in all, the most heap it kept at once
 // above where it started, and its refusal. The collector runs each time the heap grows by a tenth
@@ -413,7 +409,7 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 				return
 			}
 			first, yields := tc.content(small)
-			total, peak, read := holdsItsMemory(t, source(first), yields, tc.code, tokens)
+			total, peak, read := holdsItsMemory(t, source(first), yields, tc.code, byRule)
 			second, yields := tc.content(large)
 			if len(second)+yields < int(read)+large-small {
 				second, yields = tc.content(int(read) + large - small)
@@ -421,9 +417,9 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 			if bytes.Equal(first, second) {
 				return
 			}
-			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(second), yields, tc.code, tokens)
-			grownBy(t, "held at once", peak, peakAfter, readAfter-read, tokens.held)
-			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, tokens.total)
+			totalAfter, peakAfter, readAfter := holdsItsMemory(t, source(second), yields, tc.code, byRule)
+			grownBy(t, "held at once", peak, peakAfter, readAfter-read, byRule.held)
+			grownBy(t, "allocated in all", total, totalAfter, readAfter-read, byRule.total)
 		})
 	}
 }
@@ -738,7 +734,7 @@ const largestLetThrough = 24 << 20
 // mostLetThrough answers, to 16 KiB, the largest size of a shape the bounds let through and a size
 // past them, and whether its parts grow with its size at all. They grow in step with it, so the
 // search starts at the 16 KiB around where two smaller sizes point, and widens only if the bounds
-// do not fall inside: each look reads the whole document, under the race detector slowly.
+// do not fall inside: each look reads the whole document.
 func mostLetThrough(content func(int) []byte) (most, past int, grows bool) {
 	const step = 256 << 10
 	elements, parts := counted(content(step))
