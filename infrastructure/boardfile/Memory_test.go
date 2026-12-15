@@ -403,6 +403,7 @@ func atEveryBound(n int, kind string) []byte {
 // faster than the bound fails however much the fixed allowance leaves room at one size. The larger
 // is four times the smaller, so that a buffer grown by doubling stands at the same share of each;
 // a shape whose fixed part is longer than the larger size is read a second time as much longer.
+// Sizes are compared by the bytes read, an archive's and what it yields together.
 // Each shape is measured in a process of its own (alone).
 func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 	t.Parallel()
@@ -414,8 +415,8 @@ func TestEveryReaderStaysWithinItsMemory(t *testing.T) {
 			first, yields := tc.content(small)
 			total, peak, read := holdsItsMemory(t, source(first), yields, tc.code, tokens)
 			second, yields := tc.content(large)
-			if len(second) < len(first)+large-small {
-				second, yields = tc.content(len(first) + large - small)
+			if len(second)+yields < int(read)+large-small {
+				second, yields = tc.content(int(read) + large - small)
 			}
 			if bytes.Equal(first, second) {
 				return
