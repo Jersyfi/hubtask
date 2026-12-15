@@ -189,8 +189,8 @@ var byRule = perByte{held: 4, total: 8}
 
 // measure converts and answers what the conversion allocated in all, the most heap it kept at once
 // above where it started, and its refusal. The collector runs each time the heap grows by a tenth
-// and stops the world while it marks (alone), so that what it finds live is what the conversion
-// keeps, at the same points in every run: a slice grown by more than a tenth of the heap is
+// and stops the world while it marks and sweeps, on one processor (alone), so that what it finds
+// live is what the conversion keeps, at the same points in every run: a slice grown by more than a tenth of the heap is
 // collected while its old array is still held. A sampled peak met such moments or not with the
 // machine's load. The collector's trace counts in whole mebibytes.
 func measure(t *testing.T, s repository.ConvertSource) (total, held uint64, refusal *shared.Error) {
@@ -337,8 +337,10 @@ func alone(t *testing.T) bool {
 	var out bytes.Buffer
 	run := exec.CommandContext(ctx, binary, "-test.run="+strings.Join(path, "/"), "-test.count=1", "-test.v")
 	run.Stdout, run.Stderr = &out, trace
-	godebug := strings.Trim(os.Getenv("GODEBUG")+",gctrace=1,gcstoptheworld=1", ",")
-	run.Env = append(os.Environ(), isolated+"="+t.Name(), gcTrace+"="+trace.Name(), "GODEBUG="+godebug)
+	// With a second processor the conversion runs on where marking ran out of work, and what it
+	// allocates meanwhile counts as live: by run, with the machine's load.
+	godebug := strings.Trim(os.Getenv("GODEBUG")+",gctrace=1,gcstoptheworld=2", ",")
+	run.Env = append(os.Environ(), isolated+"="+t.Name(), gcTrace+"="+trace.Name(), "GODEBUG="+godebug, "GOMAXPROCS=1")
 	err = run.Run()
 	if err != nil || !bytes.Contains(out.Bytes(), []byte("--- PASS: "+t.Name())) {
 		stderr, _ := os.ReadFile(trace.Name())
