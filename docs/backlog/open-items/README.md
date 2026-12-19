@@ -112,11 +112,12 @@ ship them first, as two task pull requests of their own on `main`.
 | **Together** | **173** | 5 |
 
 The list was read again on 2026-12-17 with `gh issue list --state open` and compared with the issues
-closed since 2026-12-14. Today 132 issues of the scope are open: 44 older ones and the 88 of
-2026-12-15. Nine more were open on 2026-12-15 and have closed since: six at 17:45 that day by the
-whiteboard's merge (#1947) — #1905, #1910, #1919, #1920, #1921, #1922 —, #64 and #246 at 21:44, and
-#1825 on 2026-12-17. They stay in the tables, because they were open on the day the owner named. No
-issue was opened after 2026-12-15. The 8 pull requests, the 3 dependency alerts and the 21 code
+closed since 2026-12-14. On 2026-12-17, 132 issues of the scope were open: 44 older ones and the 88
+of 2026-12-15. Nine more were open on 2026-12-15 and closed by 2026-12-17: six at 17:45 that day by
+the whiteboard's merge (#1947) — #1905, #1910, #1919, #1920, #1921, #1922 —, #64 and #246 at 21:44,
+and #1825 on 2026-12-17. The nightly reporter reopened #1825 afterwards; it is open on 2026-12-19.
+They stay in the tables, because they were open on the day the owner named. No issue was opened
+after 2026-12-15. The 8 pull requests, the 3 dependency alerts and the 21 code
 scanning alerts are the same today.
 
 Two problems that have no issue were found by the analyses and are taken in too: the nightly run
@@ -132,7 +133,7 @@ or a reproduction first, for the reason given.
 
 | Stage | Items | Built | Closed | Owner | Not built |
 |---|---|---|---|---|---|
-| 0 Housekeeping | 21 | 0 | 18 | 2 | 1 |
+| 0 Housekeeping | 21 | 0 | 19 | 1 | 1 |
 | 1 Supply chain and CI | 40 | 8 | 0 | 32 | 0 |
 | 2 Files, erasure, privacy | 11 | 5 | 2 | 4 | 0 |
 | 3 Audit, managed database, restore | 13 | 7 | 0 | 5 | 1 |
@@ -141,7 +142,7 @@ or a reproduction first, for the reason given.
 | 6 Design system, phone, messages | 45 | 30 | 5 | 3 | 7 |
 | 7 Search, import, inventory | 10 | 9 | 1 | 0 | 0 |
 | 8 Convergence | 3 | 0 | 0 | 3 | 0 |
-| **Together** | **173** | **80** | **29** | **52** | **12** |
+| **Together** | **173** | **80** | **30** | **51** | **12** |
 
 Stage 1 has 32 items with the owner: the 20 image-scan alerts close only with a release, 8 pull
 requests merge only on the owner's word, and four issues wait on points 20, 21 and 37. Stage 3's
@@ -191,7 +192,7 @@ thing), **unreproduced** (no cause found yet). A "P-" number points to the corre
 | 1812 | UC-WRK-06 checks cited by no test | fixed, P-6 | 0 | closed |
 | 1818 | Adopt Open Commons Maintenance | valid, P-59 | 8 | owner, point 23 |
 | 1819 | Restore leaves live document stale | wider, P-38 | 5 | owner, point 73 |
-| 1825 | Nightly fuzz failing | valid, P-7 | 1 | built (closed 12-17) |
+| 1825 | Nightly fuzz failing | valid, P-7 | 1 | built (open again) |
 | 1861 | Entry view crash | unreproduced, P-50 | 6 | not built until reproduced |
 | 1873 | Read published after a save | valid | 5 | built |
 | 1877 | Flow report thread | a standing record | 0 | not built: stays open |
@@ -215,7 +216,7 @@ thing), **unreproduced** (no cause found yet). A "P-" number points to the corre
 | 1942 | Record: whiteboard concept released | fixed | 0 | closed |
 | 1943 | Record: D-42 and D-43 | fixed, P-64 | 0 | closed |
 | 1944 | Record: feedback round 1 | fixed | 0 | closed |
-| 1945 | Record: feedback round 2 | fixed, P-64 | 0 | owner, point 26 |
+| 1945 | Record: feedback round 2 | fixed, P-64 | 0 | closed, point 26 |
 | 1946 | Record: demo released | fixed, P-64 | 0 | closed |
 | 1948 | UC-CNV-04 check 6 fixed order | valid | 6 | owner, point 19 |
 | 1949 | Concept labels as references | valid | 0 | closed, point 34 |
@@ -348,12 +349,13 @@ correction is written on its issue in stage 0. The code behind each is in
   2026-11-19. The memory is per server process.
 - **P-5 #1546.** Fixed in PK-01; a test now compares the schema reference's columns.
 - **P-6 #1812.** Each of the three checks is cited by a test.
-- **P-7 #1825.** The reporter closed it after one green night, but two real defects remain in the
-  view query's reading and writing. One reaches a person through the query from words.
+- **P-7 #1825.** The reporter closed it after one green night and reopened it later. Two real
+  defects remain in the view query's reading and writing. One reaches a person through the query from
+  words.
 - **P-8 #1878, #1879.** The November causes are fixed. December's are the Go advisories and three
   Dependabot pull requests. #1879's one re-run came from a job time limit, since cut.
-- **P-9 #1695.** Worse than reported: the sweep starts 5 to 17 hours apart, and the nightly
-  between 07:50 and 20:55.
+- **P-9 #1695.** Worse than reported. Measured on 2026-12-19: the last 12 scheduled sweeps started
+  3 to 7 hours apart, and the nightly started between 07:05 and 20:55 UTC.
 - **P-10 (no issue).** One nightly job has been cancelled every night since 2026-11-06, because
   GitHub retired its macOS runner. The reporter skips cancelled jobs, so nobody was told.
 - **P-11 #1762.** The issue names no cause. Every refused bulk request first runs a full sign-in
@@ -449,8 +451,9 @@ correction is written on its issue in stage 0. The code behind each is in
 - **P-58 #1362.** A version 0.9.5 cannot follow 0.10.2.
 - **P-59 #1818.** Counting active days per account is new processing of personal data, and an ADR
   forbids metering today.
-- **P-64 #1943, #1945, #1946.** #1943 names the wrong section number; #1945 asks the owner to
-  confirm one reading (D-78); #1946's state line in the build plan is stale.
+- **P-64 #1943, #1945, #1946.** #1943 names §8 for two sentences; one stands in `security.md` §7,
+  the other in §8. #1945 asks the owner to confirm one reading (D-78). #1946's state line in the
+  build plan is stale.
 - **P-66 #1963.** The answer already names the placed copy; the app honours it only for templates.
 - **P-67 #2008.** The server sends a board's real parent page to every reader. Only the server knows
   the nearest page a reader may read.
@@ -518,6 +521,13 @@ record). Also the corrections P-1 to P-67, written as a comment on each issue th
 count of boards whose link address holds an invisible character (#1955). If the count is zero,
 nothing more happens. If it is above zero, the owner tells those boards' writers before the next
 deploy, because such a board can no longer be saved.
+
+**Done on 2026-12-19.** Closed #1413, #1491, #1546, #1812, #1975, #1942 to #1946 (#1945 on the
+owner's release, point 26) and #1949, and by their decided points #1951, #1953, #1954, #1959,
+#1960, #1961 and #1989. 52 correction comments are posted. #1956, #1999, #2000 and #2014 close with
+the commit that brings their change. #1878, #2015 and #1990 got no comment, because their
+correction did not hold when checked. #1825 is open again (P-7). Point 1's count is still asked of
+the owner.
 
 **Leaves out.** Every change to code. The one sentence of `docs/backlog/whiteboard/build-plan.md`
 whose state line is stale (#1946) is corrected in stage 8's documentation commit.
@@ -1993,7 +2003,10 @@ stage closes at a checkpoint: [`specification/build.md`](./specification/build.m
 ## 11. Not checked
 
 Gathered from the analyses and the review. Nothing was run for this concept: no test, gate, walk,
-migration, query plan or measurement. What a stage measures or tries first is in §10.5.
+migration, query plan or measurement. Stage 0 checked the corrections against `main` at
+`05ba18b48` on 2026-12-19 and measured P-9's figures; the claims it could not confirm are marked
+"not confirmed on 2026-12-19" in `specification/README.md` §5.1.
+What a stage measures or tries first is in §10.5.
 
 - **Stage 1:** whether the refused-bearer fix alone holds the storm's bound; the database pool
   wait under the storm; whether every nightly storm run fails since 2026-11-07; lucide's new name

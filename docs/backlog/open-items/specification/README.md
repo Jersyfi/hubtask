@@ -522,20 +522,28 @@ The numbers match the concept's §2.4. The numbers 60 to 63 and 65 are not used.
 - **P-5** #1546: `db/schema.sql:605-680`; `test/integration/schema_reference_test.go:29-81`.
 - **P-6** #1812: `calmlist.test.mjs:198`, `move_test.go:295`, `Hierarchy_test.go:124,195`.
 - **P-7** #1825: `core/domain/model/view/Query.go:180-184,423-438,1165-1169`; `Line.go:22,32,469`;
-  `AskQuery.go:171` is the person's way in.
+  `AskQuery.go:171` is the person's way in. The nightly reporter reopened #1825; it is open on
+  2026-12-19, with failed runs 50247868699 and 50457876618 on `05ba18b48`.
 - **P-8** #1878, #1879: run 47795612055's selftest hit its limit; #1933 cut it.
-- **P-9** #1695: `after-ci.yml:20` cron; 40 runs 5 to 17 hours apart; `ci-cd.md:28,316`.
+  Not confirmed on 2026-12-19: the November causes fixed, December's causes, and the run's failed
+  first attempt.
+- **P-9** #1695: `after-ci.yml:20` cron; `ci-cd.md:28,316`. Measured on 2026-12-19: the last 12
+  scheduled after-CI runs started 3 to 7 hours apart, and the nightly started between 07:05 and
+  20:55 UTC.
 - **P-10**: `nightly.yml:221-222` `macos-14`; annotation "not supported"; `nightly.yml:422,458-460`
   skip `cancelled`.
 - **P-11** #1762: `cmd/server/main.go:4930-4946` puts `TenantShedding` behind authentication;
-  `AuthenticateToken.go:118-175`; `LoadShed.go:65-67` states the rule it breaks.
+  `AuthenticateToken.go:118-175`; `presentation/rest/LoadShed.go:65-67` states the rule it breaks.
+  Not confirmed on 2026-12-19: about 470 a second in the test.
 - **P-12** #1941 keeps dompurify 3.4.17; #1939 adds `github.com/pandatix/go-abnf`; #1941 adds a
   win32-only package.
 - **P-13** #1940: floating `pgvector/pgvector:pg16` in `test/dbtest/Postgres.go:77` and others; no
-  `ALTER EXTENSION vector UPDATE` in any migration.
-- **P-14** #2030: `ON DELETE CASCADE` at `db/schema.sql:2335-2336,2380-2381,2445-2446,8588-8589,
-  2426-2429,3127-3128`; `RESTRICT` only at `:2560-2563`, `:2324-2325`; boards, templates and pages
-  insert without `AdjustRefCount`; false comments at `db/queries/Media.sql:146-147,155-156`. The
+  `ALTER EXTENSION vector UPDATE` in any migration. Not confirmed on 2026-12-19: that a fresh
+  database runs pgvector 1.0.
+- **P-14** #2030: `ON DELETE CASCADE` at `db/schema.sql:2335-2336` (a board's files),
+  `:2380-2381,2445-2446,8588-8589,2426-2429,3127-3128`; `RESTRICT` only at `:2324-2325` (an
+  entry's cover) and `:2560-2563` (an entry's attachment); boards, templates and pages insert
+  without `AdjustRefCount`; false comments at `db/queries/Media.sql:146-147,155-156`. The
   erasure's own file removal is a path of its own: `MediaUploadedBy` (`db/queries/Privacy.sql:
   470-506`) skips neither `jumble_entry.attachments` nor `media_version.earlier_media_id`, and
   `DiscardMedium` hard-deletes each row it returns (`Privacy.sql:510`). The analysis's index claim
@@ -553,32 +561,40 @@ The numbers match the concept's §2.4. The numbers 60 to 63 and 65 are not used.
 - **P-19** #1959: `deployment.md:344-346`; `infrastructure/storage/BucketCORS.go:192-198`.
 - **P-20** #1962: `docs/privacy/data-catalog.md:127` (read again for this ledger).
 - **P-21** #1513: `db/schema.sql:4443-4451`; `db/migrations/0043_audit_partition_duty.sql:3-14`.
-- **P-22** #1534: `db/schema.sql:5588` counts under `FORCE`.
+  Not confirmed on 2026-12-19: that the runbook's way works only for a database owner.
+- **P-22** #1534: `db/schema.sql:5588` counts under `FORCE`. That the count reads zero rows on a
+  managed database is inferred from the code, not run.
 - **P-23** #1928: `docs/architecture/known-traps.md:43` against `managed_postgres_test.go:124-147`.
 - **P-24** #1902: `docs/audit/event-matrix.md:38` "Every time" (read again for this ledger).
 - **P-25** #1583: `db/queries/BackupImport.sql:57-69`; `Apply.go:1263-1278`. A restore in place
   cannot start in a workspace that is not active: it names the caller's own workspace
   (`core/application/service/backup/Restore.go:390-395`), and authentication refuses every
   credential of a suspended workspace or one pending deletion
-  (`core/application/service/identity/AuthenticateToken.go:136-140`).
-- **P-26** #1505: `test/integration/restore_lost_database_test.go:72-76,84-86`.
+  (`core/application/service/identity/AuthenticateToken.go:136-140`). Not confirmed on 2026-12-19:
+  that a restore into a new workspace sends no created event.
+- **P-26** #1505: `test/integration/restore_lost_database_test.go:72-76,84-86`. Not confirmed on
+  2026-12-19 beyond the test's comment: that the code itself is fixed.
 - **P-27** #1616: `cmd/server/Account.go`.
 - **P-28** #1407: `docs/vision/deployments.md:26-28`.
-- **P-29** #1396: `docs/backlog/suite/accepted.md:241-249`; `UC-ID-04`, *Where it ends*.
-- **P-30** #1134: `sqlc.yaml:11`; `infrastructure/postgres/sqlc/models.go:2041`;
+- **P-29** #1396: `docs/backlog/suite/accepted.md:241-249`; `UC-ID-04`, *Where it ends*. Not
+  confirmed on 2026-12-19: three of its four bullets false.
+- **P-30** #1134: `db/sqlc.yaml:11`; `infrastructure/postgres/sqlc/models.go:2041`;
   `0159_doors_read_across_tenants.sql:16-18,42-45`; `identity.md:925`;
   `managed_doors_test.go:172-189`.
-- **P-31** #1584: `work_item_retention_due_idx` at `db/schema.sql:1608`.
+- **P-31** #1584: `work_item_retention_due_idx` at `db/schema.sql:1608`. Not confirmed on
+  2026-12-19: that its numbers were measured before the entry table changed.
 - **P-32** #1577: `db/queries/Job.sql:76,85-97`.
 - **P-33** #1897: `packages/sync-engine/src/replica.ts:225-229,308-338`;
   `core/application/service/sync/InitialSync.go:267` and the filings at `:473-972`;
   `packages/sync-engine/test/replica.test.ts:326-344`; `offline-sync.md` §9 rule 6.
   Workspace-wide records name no container (`InitialSync.go:78-137`; `container_id` is optional in
   `infrastructure/postgres/ChangeLog.go:57`). A push's answer is adopted whether or not a
-  revocation came first (`packages/sync-engine/src/queue.ts:279-282`, `#adopt` `:324-332`).
+  revocation came first (`packages/sync-engine/src/queue.ts:279-282`, `#adopt` `:324-332`). Not
+  confirmed one by one on 2026-12-19: the kinds left behind, and the stored conflict's text.
 - **P-34** #1810: `offline-sync.md:297` "A new kind is an additive enum value"; §4.2's hierarchy
   row.
-- **P-35** #1794: `packages/sync-engine/src/queue.ts:292-318`; `Timers.go:186-188`.
+- **P-35** #1794: `packages/sync-engine/src/queue.ts:292-318`;
+  `core/application/service/timekeeping/Timers.go:186-188`.
 - **P-36** #1796, #1973: `docs/backlog/whiteboard/decisions.md:2505-2590` (D-30). `#restore` applies
   a kept state before the connection (`packages/editor/src/live.ts:144-156`), and `#answerStep1`
   answers an empty server vector with the whole document (`:359-378`).
@@ -591,35 +607,41 @@ The numbers match the concept's §2.4. The numbers 60 to 63 and 65 are not used.
   `apps/webapp/src/lib/data/pages.svelte.ts:68-73`), so an editor that has not learned of a
   restore writes its older text over it.
 - **P-39** #1964: `db/queries/Trash.sql:101,124`; `ReadTrash.go:371`.
-- **P-40** #2015: `SyncEngine.ts:1902-1907,1931-1945`; `WorkspaceNav.svelte:1349`.
+- **P-40** #2015: `SyncEngine.ts:1902-1907,1931-1945`; the reads per hub at
+  `apps/webapp/src/lib/frame/WorkspaceNav.svelte:244-257` (each hub's level and its people).
 - **P-41** #2016: `core/application/service/idempotency/Guard.go:67-71`.
 - **P-42** #2011: `db/migrations/0001_init.sql:576-585`; `Guard.go:64-77`.
 - **P-43** #1989: `docs/backlog/whiteboard/mockups/scenes-together.js:65-66` (read again).
-- **P-44** #1990: `apps/webapp/src/lib/whiteboards/stage/render/Sticky.svelte:23-24`.
+- **P-44** #1990: `apps/webapp/src/lib/whiteboards/stage/render/Sticky.svelte:23-24`. Not
+  confirmed on 2026-12-19: the others' covered sign missing on a phone.
 - **P-45** #1969: `BoardCanvas.svelte:436`; `viewport.svelte.ts:45,89`.
-- **P-46** #1997: `Palette.svelte:755`; `design-system.md:1364`; `BarSearch.svelte` no longer
-  exists (checked).
+- **P-46** #1997: `Palette.svelte:755`; `docs/design/design-system.md:1364`; `BarSearch.svelte` no
+  longer exists (checked). Not confirmed on 2026-12-19: two more screens break the rule.
 - **P-47** #1999: `docs/backlog/whiteboard/specification.md:160-161` (read again).
 - **P-48** #1811: `packages/design-system/src/ViewBar.svelte:27,54,208-241`;
   `packages/design-system/src/reorder.ts:49-50` (read again). Saved views do not go through the
   offline queue (`apps/webapp/src/lib/data/replica.ts:1233-1236`). Queue placement does not renumber
   (`db/queries/View.sql:23-25`, `:85-89`); the analysis's "as queue placement does" was wrong.
-- **P-49** #1898: `packages/design-system/src/navtree.ts:333-373`.
-- **P-50** #1861: `apps/webapp/src/lib/frame/crash.ts:84`; `ItemView.svelte:1921`.
+- **P-49** #1898: `packages/design-system/src/navtree.ts:333-373`. Not confirmed on 2026-12-19:
+  the rows standing lower than their marks, and the cancelling press fixed.
+- **P-50** #1861: `apps/webapp/src/lib/frame/crash.ts:84`; `ItemView.svelte:1921`. Not confirmed
+  on 2026-12-19: the owner's finding on the cause, and that the code has moved.
 - **P-51** #1981: `producttour.ts:37-40`; `producttour.test.mjs:95`.
-- **P-52** #1908: `tourclick.test.mjs:87-88`.
+- **P-52** #1908: `tourclick.test.mjs:87-88`. Not confirmed on 2026-12-19: no failed run since
+  2026-11-24.
 - **P-53** #1998: `apps/webapp/src/views/ContentsView.svelte:164-181,357-361`.
 - **P-54** #2000: `find.ts:26-28`; `0469_whiteboard_words.sql:45`.
 - **P-55** #1982: `0262_import_kinds.sql:6-8`; `0335_…sql:94`; `Import.go:33-41`;
   `api/openapi.yaml:44899`.
 - **P-56** #1795: `docs/evidence/cmdb-ceiling-2026-11-05.md`;
-  `docs/evidence/second-round-2026-11-05.md:64-68`; `core/application/service/cmdb/Views.go:134`.
+  `docs/evidence/second-round-2026-11-05.md:64-68`; `core/application/service/cmdb/Views.go:136`.
 - **P-57** #1353: `gh release view v0.10.2` assets; `apps/website/src/routes/download/+page.svelte:
   25,74,90,95,104-107`; `UC-SYN-07` *Today* `:68-69`; `apps/website/AGENTS.md:8-9` ("No API call",
   its open case "a request made at build time").
 - **P-58** #1362: tags v0.9.1, v0.10.0 to v0.10.2.
-- **P-59** #1818: `docs/adr/ADR-0080-hubtask-is-apache-2-0.md:35-37`.
-- **P-64** #1943 names §8 for lines before it (`security.md:197-198,273`); #1945 D-78 at
+- **P-59** #1818: `docs/adr/ADR-0080-hubtask-is-apache-2-0.md:40`.
+- **P-64** #1943 names §8 for both sentences; one stands in §7 (`security.md:196-198`), the other
+  in §8 (`security.md:273`); #1945 D-78 at
   `decisions.md:4480-4494`; #1946 `build-plan.md:8`.
 - **P-66** #1963: `api/openapi.yaml:47325-47331`; `apps/webapp/src/lib/data/whiteboards.ts:127-156`.
   Pages share the gap: `core/application/service/knowledge/Media.go:83-91`;
@@ -653,7 +675,7 @@ Further premises the rework corrected, without a P-number of the concept:
   (`core/application/service/access/PrivateHub.go:116-121`), so a mentioned guest without `READ`
   on a shared hub's entry passes it; mentions need the entry's read check.
 - The board's single flight (point 70) shares inputs only, never a judged answer, because the
-  judgement reads `Clock.Now().In(zoneOf(actor))` (`core/application/service/cmdb/Views.go:134`).
+  judgement reads `Clock.Now().In(zoneOf(actor))` (`core/application/service/cmdb/Views.go:136`).
 - `import_run` and `idempotency_key` are not in the backup archive: no statement of
   `db/queries/BackupExport.sql` reads either.
 - The retention pass's 60 seconds come from `docs/architecture/data-retention.md:195`

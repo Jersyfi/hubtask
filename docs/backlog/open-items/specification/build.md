@@ -72,7 +72,7 @@ No code. Every step is a comment or a closure on GitHub, done after the owner's 
    2026-12-15), are closed already; #1905's remainder (a file a kept intake entry or a colleague's
    version holds) is built with #2030.
 2. Close the records #1942, #1943, #1944, #1946, each naming where it stands on `main`; #1943's
-   comment corrects its section number. #1945 waits for the owner's line (point 26).
+   comment corrects its section number. #1945 closes on the owner's line (point 26).
 3. Answer #1949 with point 34 and close it.
 4. Ask the owner for #1955's count (point 1).
 5. Write the correction of §2.4 onto each issue that stays open (P-7 to P-67), one comment each.
@@ -80,6 +80,13 @@ No code. Every step is a comment or a closure on GitHub, done after the owner's 
 
 **Delivers:** an open list that holds only what is open, and issue texts that no longer mislead.
 **Checkpoint:** a list read with `gh issue list` against the concept's §2.3.
+
+**Done on 2026-12-19.** Steps 1 to 3 and 5 ran against `main` at `05ba18b48`. Closed: #1413,
+#1491, #1546, #1812, #1975, #1942 to #1946 (#1945 on the owner's release, point 26), #1949, and by
+their decided points #1951, #1953, #1954, #1959, #1960, #1961, #1989. 52 correction comments are
+posted. #1956, #1999, #2000 and #2014 close with the commit that brings their change. #1878, #2015
+and #1990 got no comment, because their correction did not hold. #1825 is open again. Step 4 is
+open: point 1's count is still asked of the owner.
 
 ---
 

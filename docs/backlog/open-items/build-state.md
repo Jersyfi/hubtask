@@ -59,7 +59,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 
 | Stage | State | Record |
 |---|---|---|
-| 0 Housekeeping on GitHub | in progress | no stage file: nothing on the branch |
+| 0 Housekeeping on GitHub | closed (2026-12-19) | no stage file: nothing on the branch |
 | U.1 Import kinds (#1982), own pull request | in progress | its pull request |
 | U.2 Files claimed (#2030), own pull request | open | its pull request |
 | 1 Supply chain and CI | open | `stages/s1.md` |
