@@ -75579,7 +75579,7 @@
             "type": "boolean"
           },
           "cover": {
-            "description": "The picture over the page's content; null takes it away.",
+            "description": "The picture over the page's content; null takes it away. An image cover places its file on the page, as attaching a picture does: a file the caller may not use, one of another workspace or one deleted is refused `media.not_found` at `/cover/key`.\n",
             "oneOf": [
               {
                 "$ref": "#/components/schemas/PageCover"

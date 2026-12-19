@@ -23907,7 +23907,7 @@ type PageChange struct {
 	Body            *string `json:"body,omitempty"`
 	ContentLanguage *string `json:"content_language,omitempty"`
 
-	// Cover The picture over the page's content; null takes it away.
+	// Cover The picture over the page's content; null takes it away. An image cover places its file on the page, as attaching a picture does: a file the caller may not use, one of another workspace or one deleted is refused `media.not_found` at `/cover/key`.
 	Cover    *PageCover `json:"cover,omitempty"`
 	Icon     *string    `json:"icon,omitempty"`
 	Template *bool      `json:"template,omitempty"`
