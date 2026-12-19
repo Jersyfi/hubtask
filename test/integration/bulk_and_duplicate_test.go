@@ -69,15 +69,7 @@ func bulkCatalogueFor(ctx context.Context, t *testing.T) *usecase.Registry {
 			Audit: sink, Activity: journal, UnitOfWork: unitOfWork,
 			Clock: fixed, IDs: ids, HLC: hybrid,
 		}.Descriptor(),
-		work.DuplicateWorkItem{
-			Items: itemRepo(), ItemLabels: itemLabelRepo(), ItemMembers: itemMemberRepo(),
-			Labels: labelRepo(), Buckets: bucketRepo(), Fields: fieldRepo(),
-			Containers: containerRepo(), Attachments: mediaRepo(), Media: mediaRepo(),
-			Profiles: profiles, Authorizer: authorizer, Ownership: authorizer,
-			Visibility: authorizer,
-			Events:     outbox, Changes: changes, Audit: sink, Activity: journal,
-			UnitOfWork: unitOfWork, Clock: fixed, IDs: ids, HLC: hybrid,
-		}.Descriptor(),
+		duplicatorWith(ctx, t, mediaRepo()).Descriptor(),
 		work.BulkUpdateWorkItems{
 			Catalogue: catalogue, Audit: sink, UnitOfWork: unitOfWork, Clock: fixed,
 		}.Descriptor(),
@@ -87,6 +79,34 @@ func bulkCatalogueFor(ctx context.Context, t *testing.T) *usecase.Registry {
 	}
 	catalogue.catalogue = registry
 	return registry
+}
+
+// duplicatorWith wires the copy to real repositories, with the files it claims through media.
+func duplicatorWith(ctx context.Context, t *testing.T, media work.MediaReferences) work.DuplicateWorkItem {
+	t.Helper()
+
+	fixed := portclock.Fixed(created)
+	// Identifiers from the running clock: two copies side by side never share one.
+	ids := clockadapter.NewUUIDv7(clockadapter.System{})
+	hybrid, err := clockadapter.NewHybridClock(fixed, "server-integration")
+	if err != nil {
+		t.Fatalf("building the clock: %v", err)
+	}
+	unitOfWork := postgres.NewUnitOfWork(appPool(ctx, t))
+	sink := postgres.NewAuditSink(ids)
+	authorizer := access.Service{
+		Memberships: postgres.NewMembershipRepository(), UnitOfWork: unitOfWork, Audit: sink, Clock: fixed,
+	}
+	return work.DuplicateWorkItem{
+		Items: itemRepo(), ItemLabels: itemLabelRepo(), ItemMembers: itemMemberRepo(),
+		Labels: labelRepo(), Buckets: bucketRepo(), Fields: fieldRepo(),
+		Containers: containerRepo(), Attachments: mediaRepo(), Media: media,
+		Profiles: postgres.NewCapabilityProfileRepository(), Authorizer: authorizer, Ownership: authorizer,
+		Visibility: authorizer,
+		Events:     postgres.NewOutbox(jobQueue(t)), Changes: postgres.NewChangeLog(), Audit: sink,
+		Activity:   work.ActivityJournal{Entries: historyRepo(), IDs: ids},
+		UnitOfWork: unitOfWork, Clock: fixed, IDs: ids, HLC: hybrid,
+	}
 }
 
 // creations builds one bulk of creations, with the operation at `invalidAt` missing its title -

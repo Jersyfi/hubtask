@@ -7,11 +7,16 @@ package integration
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
 	mediarepo "github.com/Jersyfi/hubtask/core/application/repository/media"
+	"github.com/Jersyfi/hubtask/core/application/service/jumble"
+	"github.com/Jersyfi/hubtask/core/application/service/work"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	clockadapter "github.com/Jersyfi/hubtask/infrastructure/clock"
+	"github.com/Jersyfi/hubtask/infrastructure/postgres"
 	"github.com/Jersyfi/hubtask/infrastructure/storage"
 )
 
@@ -104,4 +109,160 @@ func TestARecountBesideASaveClaimingTwoFilesDoesNotDeadlock(t *testing.T) {
 			t.Errorf("the pass beside the save claiming %v failed: %v", order, err)
 		}
 	}
+}
+
+// pausingMedia is the media repository with its claims paused after the first, as pausingClaimer.
+type pausingMedia struct {
+	postgres.MediaRepository
+	claimer *pausingClaimer
+}
+
+func (p pausingMedia) Claim(ctx context.Context, id shared.ID) error { return p.claimer.Claim(ctx, id) }
+
+func pausing(first chan<- struct{}, release <-chan struct{}) pausingMedia {
+	return pausingMedia{MediaRepository: mediaRepo(), claimer: &pausingClaimer{first: first, release: release}}
+}
+
+// claimsInOneOrder runs a use case that places two files, through save, in each order: two saves in
+// opposite order, then a pass beside a save in each order. Each save stops after its first claim
+// until released; none of them deadlocks.
+func claimsInOneOrder(
+	ctx context.Context, t *testing.T, store storage.LocalStorage,
+	save func(order int, media pausingMedia) error,
+) {
+	t.Helper()
+	start := func(order int, first chan<- struct{}, release <-chan struct{}) <-chan error {
+		done := make(chan error, 1)
+		go func() { done <- save(order, pausing(first, release)) }()
+		return done
+	}
+
+	firstA, firstB, release := make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{})
+	// Released on every way out, so a failed wait leaves no transaction open.
+	releaseAll := sync.OnceFunc(func() { close(release) })
+	defer releaseAll()
+	one := start(0, firstA, release)
+	awaitFirstClaim(t, firstA, one)
+	two := start(1, firstB, release)
+	// The second save claims too, or waits on the first: an intake entry on a file's row, a copy
+	// already while it writes its rows (InsertWorkItemCopy), before it claims anything.
+	deadline := time.Now().Add(10 * time.Second)
+	for waiting := false; !waiting; {
+		select {
+		case <-firstB:
+			waiting = true
+		default:
+			waiting = countIn(ctx, t, `SELECT count(*) FROM pg_stat_activity
+				WHERE datname = current_database() AND wait_event_type = 'Lock'`) > 0
+		}
+		if !waiting && time.Now().After(deadline) {
+			t.Fatal("the second save neither claimed nor waited")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	releaseAll()
+	for _, done := range []<-chan error{one, two} {
+		if err := awaitErr(t, done, "a save"); err != nil {
+			t.Errorf("a save beside another failed: %v", err)
+		}
+	}
+
+	for order := range 2 {
+		first, release := make(chan struct{}, 1), make(chan struct{})
+		releaseIt := sync.OnceFunc(func() { close(release) })
+		defer releaseIt()
+		done := start(order, first, release)
+		awaitFirstClaim(t, first, done)
+		pass := passBesideAWait(ctx, t, racePass(ctx, t, store, raceAt))
+		releaseIt()
+		if err := awaitErr(t, done, "the save"); err != nil {
+			t.Errorf("the save in order %d beside a pass failed: %v", order, err)
+		}
+		if err := awaitErr(t, pass, "the pass"); err != nil {
+			t.Errorf("the pass beside the save in order %d failed: %v", order, err)
+		}
+	}
+}
+
+// awaitFirstClaim waits until the save claimed its first file; a save that ends before it fails.
+func awaitFirstClaim(t *testing.T, first <-chan struct{}, done <-chan error) {
+	t.Helper()
+	select {
+	case <-first:
+	case err := <-done:
+		t.Fatalf("the save ended before its first claim: %v", err)
+	case <-time.After(30 * time.Second):
+		t.Fatal("the save did not claim")
+	}
+}
+
+// An intake entry with two attachments claims them in one order, whichever order it names them in.
+func TestIntakeEntriesWithTwoAttachmentsDoNotDeadlock(t *testing.T) {
+	ctx := context.Background()
+	seedMemberships(ctx, t)
+	store := storage.NewLocalStorage(t.TempDir())
+	a, _ := raceFile(ctx, t, store, time.Time{})
+	b, _ := raceFile(ctx, t, store, time.Time{})
+	named := [][]shared.ID{{a, b}, {b, a}}
+
+	claimsInOneOrder(ctx, t, store, func(order int, media pausingMedia) error {
+		_, err := jumble.SubmitJumbleEntry{Writer: jumble.Writer{
+			Entries: jumbleRepo(), Media: media, Authorizer: realAuthoriser(ctx, t),
+			UnitOfWork: postgres.NewUnitOfWork(appPool(ctx, t)),
+			Clock:      clockadapter.System{}, IDs: clockadapter.NewUUIDv7(clockadapter.System{}),
+		}}.Execute(ctx, itemWriter(tenantA, authorA), jumble.SubmitCommand{
+			RawBody: "two attachments", Attachments: named[order],
+		})
+		return err
+	})
+}
+
+// A copy of an entry with its subtree claims every file the subtree names in one order: one tree
+// names b above a, the other a above b. Each tree is in a collection of its own, so the two copies
+// meet only on their files.
+func TestCopiesOfSubtreesNamingTwoFilesDoNotDeadlock(t *testing.T) {
+	ctx := context.Background()
+	seedMemberships(ctx, t)
+	store := storage.NewLocalStorage(t.TempDir())
+	a, _ := raceFile(ctx, t, store, time.Time{})
+	b, _ := raceFile(ctx, t, store, time.Time{})
+	registry := bulkCatalogueFor(ctx, t)
+	actor := itemWriter(tenantA, authorA)
+
+	tree := func(above, below shared.ID) shared.ID {
+		t.Helper()
+		_, collection := hubWithCollection(ctx, t, tenantA, authorA)
+		root, err := registry.Invoke(ctx, "CreateWorkItem", actor, map[string]any{
+			"type": "TASK", "collection_id": collection.String(), "title": freshName(t),
+		})
+		if err != nil {
+			t.Fatalf("the task: %v", err)
+		}
+		child, err := registry.Invoke(ctx, "CreateWorkItem", actor, map[string]any{
+			"type": "WORK_PACKAGE", "parent_id": root.String("id"), "title": freshName(t),
+		})
+		if err != nil {
+			t.Fatalf("the work package: %v", err)
+		}
+		rootID, childID := shared.ID(root.String("id")), shared.ID(child.String("id"))
+		for item, file := range map[shared.ID]shared.ID{rootID: above, childID: below} {
+			if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+				if _, err := mediaRepo().Add(ctx, item, file, shared.HLC{}); err != nil {
+					return err
+				}
+				return mediaRepo().Claim(ctx, file)
+			}); err != nil {
+				t.Fatalf("attaching: %v", err)
+			}
+		}
+		return rootID
+	}
+	roots := []shared.ID{tree(b, a), tree(a, b)}
+
+	claimsInOneOrder(ctx, t, store, func(order int, media pausingMedia) error {
+		_, err := duplicatorWith(ctx, t, media).Execute(ctx, actor, work.DuplicateWorkItemCommand{
+			ItemID: roots[order], IncludeSubtree: true,
+		})
+		return err
+	})
 }
