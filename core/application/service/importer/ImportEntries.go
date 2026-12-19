@@ -210,13 +210,10 @@ func (h ImportEntries) Execute(
 		}); err != nil {
 			return err
 		}
-		// The run holds its file as a placement does: one marked since checkObject is refused,
-		// so no run names a file a person's Delete or a pass marked (UC-MED-03).
+		// The run holds its file as a placement does: one marked since checkObject is refused
+		// media.not_found at the commit, so no run names a file a person's Delete or a pass marked
+		// (UC-MED-03).
 		if err := mediarepo.ClaimInOrder(ctx, h.Objects, []shared.ID{cmd.MediaID}, nil); err != nil {
-			if errors.Is(err, shared.ErrNotFound) {
-				return shared.ErrNotFound.WithDetail("media.not_found").
-					WithParams(map[string]string{"media_id": cmd.MediaID.String()})
-			}
 			return err
 		}
 		// Into a collection, a kind of its own: a process of the release before, which would land
