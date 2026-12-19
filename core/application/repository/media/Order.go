@@ -7,13 +7,17 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/port/persistence"
 )
 
 // The one order every transaction moves several media rows in: ascending id, as the recount locks
-// them. Two transactions that took two rows in opposite orders deadlock (SQLSTATE 40P01), so a use
-// case that claims or releases more than one file goes through these two.
+// them. Two transactions that took two rows in opposite orders deadlock (SQLSTATE 40P01). Every
+// claim, and the release a replacement owes, goes through these two: in a transaction the unit of
+// work holds work for (persistence.HeldBeforeCommit) they are taken together, every use case the
+// transaction joins included, in ascending id order just before the commit; elsewhere at once.
 
 // Claimer counts a placement (Objects.Claim).
 type Claimer interface {
@@ -30,44 +34,87 @@ type Counter interface {
 // with media.not_found; where path is given, the refusal names the file by path(id) in its
 // fields, so a copy that names many files says which one is gone.
 func ClaimInOrder(ctx context.Context, claimer Claimer, ids []shared.ID, path func(shared.ID) string) error {
-	ordered := slices.Clone(ids)
-	slices.Sort(ordered)
-	for _, id := range ordered {
-		err := claimer.Claim(ctx, id)
-		if err == nil {
-			continue
+	var moves []move
+	for _, id := range ids {
+		named := ""
+		if path != nil {
+			named = path(id)
 		}
-		if path != nil && errors.Is(err, shared.ErrNotFound) {
-			return shared.ErrNotFound.WithDetail("media.not_found").
-				WithParams(map[string]string{"media_id": id.String()}).
-				WithFields(shared.FieldError{Path: path(id), Code: "media.not_found"})
-		}
-		return err
+		moves = append(moves, move{id: id, claimer: claimer, path: named})
 	}
-	return nil
+	return apply(ctx, moves)
 }
 
 // Replace claims the arriving file and releases the displaced one, the lower id first; a zero id
 // is no file.
 func Replace(ctx context.Context, counter Counter, arrived, displaced shared.ID) error {
-	claim := func() error {
-		if arrived.IsZero() {
-			return nil
+	var moves []move
+	if !arrived.IsZero() {
+		moves = append(moves, move{id: arrived, claimer: counter})
+	}
+	if !displaced.IsZero() {
+		moves = append(moves, move{id: displaced, releaser: counter})
+	}
+	return apply(ctx, moves)
+}
+
+// move is one claim, or one release where releaser is set.
+type move struct {
+	id       shared.ID
+	claimer  Claimer
+	releaser Counter
+	path     string
+}
+
+// pendingKey is the key the moves of one transaction are held under.
+type pendingKey struct{}
+
+// pending are the moves one transaction holds until just before its commit.
+type pending struct{ moves []move }
+
+func (p *pending) Commit(ctx context.Context) error {
+	moves := p.moves
+	p.moves = nil
+	return run(ctx, moves)
+}
+
+// apply holds the moves for the transaction's commit where it holds work, and runs them at once
+// otherwise.
+func apply(ctx context.Context, moves []move) error {
+	if len(moves) == 0 {
+		return nil
+	}
+	if held, ok := persistence.HeldBeforeCommit(ctx, pendingKey{}, func() *pending { return &pending{} }); ok {
+		held.moves = append(held.moves, moves...)
+		return nil
+	}
+	return run(ctx, moves)
+}
+
+// run takes the moves in ascending id order; the moves of one file keep the order they were made in.
+func run(ctx context.Context, moves []move) error {
+	ordered := slices.Clone(moves)
+	slices.SortStableFunc(ordered, func(a, b move) int { return strings.Compare(string(a.id), string(b.id)) })
+	for _, each := range ordered {
+		if each.releaser != nil {
+			if err := each.releaser.AdjustRefCount(ctx, each.id, -1); err != nil {
+				return err
+			}
+			continue
 		}
-		return counter.Claim(ctx, arrived)
-	}
-	release := func() error {
-		if displaced.IsZero() {
-			return nil
+		err := each.claimer.Claim(ctx, each.id)
+		if err == nil {
+			continue
 		}
-		return counter.AdjustRefCount(ctx, displaced, -1)
-	}
-	first, second := claim, release
-	if !displaced.IsZero() && (arrived.IsZero() || displaced < arrived) {
-		first, second = release, claim
-	}
-	if err := first(); err != nil {
+		if errors.Is(err, shared.ErrNotFound) {
+			refusal := shared.ErrNotFound.WithDetail("media.not_found").
+				WithParams(map[string]string{"media_id": each.id.String()})
+			if each.path != "" {
+				refusal = refusal.WithFields(shared.FieldError{Path: each.path, Code: "media.not_found"})
+			}
+			return refusal
+		}
 		return err
 	}
-	return second()
+	return nil
 }

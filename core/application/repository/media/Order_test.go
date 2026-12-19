@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/port/persistence"
 )
 
 type moves struct{ seen []string }
@@ -80,5 +81,40 @@ func TestARefusedClaimNamesTheFileByItsPath(t *testing.T) {
 	if e == nil || e.DetailCode != "media.not_found" || len(e.Fields) != 1 ||
 		e.Fields[0].Path != "/files/"+high.String() || e.Fields[0].Code != "media.not_found" {
 		t.Fatalf("the refusal is %+v, want media.not_found naming /files/%s", e, high)
+	}
+}
+
+// In a transaction that holds work before its commit, the claims and releases of every use case
+// it joins are taken together, in ascending id order, only when the commit comes; a refusal then
+// still names the file by its path.
+func TestTheMovesOfOneTransactionAreTakenTogetherBeforeItsCommit(t *testing.T) {
+	ctx, held := persistence.HoldBeforeCommit(context.Background())
+	m := &moves{}
+	middle := shared.MustParseID("0192f000-0000-7000-8000-000000000003")
+	if err := ClaimInOrder(ctx, m, []shared.ID{middle}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := Replace(ctx, m, low, high); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.seen) != 0 {
+		t.Fatalf("moved %v before the commit", m.seen)
+	}
+	if err := held.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"+" + low.String(), "-" + high.String(), "+" + middle.String()}
+	if !slices.Equal(m.seen, want) {
+		t.Errorf("moved %v, want %v", m.seen, want)
+	}
+
+	ctx, held = persistence.HoldBeforeCommit(context.Background())
+	if err := ClaimInOrder(ctx, refusing{marked: high}, []shared.ID{high}, func(shared.ID) string { return "/cover/key" }); err != nil {
+		t.Fatal(err)
+	}
+	e := shared.AsError(held.Run(ctx))
+	if e == nil || e.DetailCode != "media.not_found" || len(e.Fields) != 1 || e.Fields[0].Path != "/cover/key" ||
+		e.Params["media_id"] != high.String() {
+		t.Fatalf("the refusal at the commit is %+v", e)
 	}
 }

@@ -127,7 +127,7 @@ func bytesKept(ctx context.Context, t *testing.T, store storage.LocalStorage, ke
 }
 
 // barrier is a unit of work whose write transaction stops at a point and says so, until released:
-// before its work, or after it and before the commit.
+// before its work, or after it and its claims, just before the commit.
 type barrier struct {
 	persistence.UnitOfWork
 	beforeWork bool
@@ -153,10 +153,24 @@ func (b barrier) Within(ctx context.Context, scope persistence.Scope, fn func(co
 		if err := fn(ctx); err != nil {
 			return err
 		}
-		b.reached <- struct{}{}
-		<-b.release
+		// After the claims the work's use cases hold for the commit, which run first (held first).
+		stop, held := persistence.HeldBeforeCommit(ctx, barrierKey{}, func() barrierStop { return barrierStop(b) })
+		if !held {
+			return stop.Commit(ctx)
+		}
 		return nil
 	})
+}
+
+type barrierKey struct{}
+
+// barrierStop is the barrier's stop just before the commit.
+type barrierStop barrier
+
+func (b barrierStop) Commit(context.Context) error {
+	b.reached <- struct{}{}
+	<-b.release
+	return nil
 }
 
 // placeBehind places the file on the board in a transaction held at the barrier, and answers the

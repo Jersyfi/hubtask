@@ -223,13 +223,8 @@ func (s Space) placeCoverFile(ctx context.Context, pageID, mediaID shared.ID) er
 	if err := s.Pages.AttachMedia(ctx, pageID, mediaID); err != nil {
 		return err
 	}
-	if err := mediarepo.ClaimInOrder(ctx, s.Media, []shared.ID{mediaID}, nil); err != nil {
-		if errors.Is(err, shared.ErrNotFound) {
-			return coverFileNotFound(mediaID)
-		}
-		return err
-	}
-	return nil
+	// Claimed before the write commits; a file marked meanwhile is refused at the cover's key.
+	return mediarepo.ClaimInOrder(ctx, s.Media, []shared.ID{mediaID}, func(shared.ID) string { return "/cover/key" })
 }
 
 // readsAnyPage answers, without a record, whether the actor reads one of the pages: admitted by

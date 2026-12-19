@@ -282,3 +282,58 @@ func TestCopiesOfSubtreesNamingTwoFilesDoNotDeadlock(t *testing.T) {
 		return err
 	})
 }
+
+// coverFileIn seeds a confirmed upload staged as a cover, of author's in the workspace given.
+func coverFileIn(ctx context.Context, t *testing.T, tenant, author shared.ID) shared.ID {
+	t.Helper()
+	id := freshID(t)
+	if _, err := adminPool(ctx, t).Exec(ctx, `
+		INSERT INTO media_object (id, tenant_id, storage_key, mime_type, byte_size, checksum, usage,
+		  status, created_by, created_at)
+		VALUES ($1, $2, $3, 'image/png', 9, $4, 'COVER', 'READY', $5, $6)`,
+		id.String(), tenant.String(), "media/"+tenant.String()+"/"+id.String(), "sha-"+id.String(),
+		author.String(), raceAt.Add(-24*time.Hour)); err != nil {
+		t.Fatalf("seeding the cover's file: %v", err)
+	}
+	return id
+}
+
+// An atomic bulk runs every operation in one transaction, and the transaction claims every cover's
+// file together before its commit, in ascending id order: two bulks that create two entries with
+// image covers, naming the two files in opposite order, do not deadlock beside each other (they
+// already wait on each other while writing their entries, InsertWorkItem) or beside a pass
+// (reproduced as SQLSTATE 40P01 while each operation claimed its cover in the bulk's order).
+func TestAtomicBulksCoveringWithTwoFilesDoNotDeadlock(t *testing.T) {
+	ctx := context.Background()
+	seedMemberships(ctx, t)
+	store := storage.NewLocalStorage(t.TempDir())
+	// A collection per bulk, so that the two meet only on their files.
+	collections := []shared.ID{collectionFor(ctx, t, tenantB, authorB), collectionFor(ctx, t, tenantB, authorB)}
+	a, b := coverFileIn(ctx, t, tenantB, authorB), coverFileIn(ctx, t, tenantB, authorB)
+	named := [][]shared.ID{{a, b}, {b, a}}
+	actor := itemWriter(tenantB, authorB)
+
+	claimsInOneOrder(ctx, t, store, tenantB, func(order int, media pausingMedia) error {
+		operations := make([]work.BulkOperation, 0, 2)
+		for _, file := range named[order] {
+			operations = append(operations, work.BulkOperation{Op: "CREATE_ITEM", Payload: map[string]any{
+				"type": "TASK", "collection_id": collections[order].String(), "title": freshName(t),
+				"cover": map[string]any{"kind": "IMAGE", "media_id": file.String()},
+			}})
+		}
+		unitOfWork := postgres.NewUnitOfWork(appPool(ctx, t))
+		result, err := work.BulkUpdateWorkItems{
+			Catalogue: itemCatalogueWith(ctx, t, media), Audit: postgres.NewAuditSink(clockadapter.NewUUIDv7(clockadapter.System{})),
+			UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+		}.Execute(ctx, actor, work.BulkUpdateWorkItemsCommand{Atomic: true, Operations: operations})
+		if err != nil {
+			return err
+		}
+		for _, outcome := range result.Outcomes {
+			if outcome.Err != nil {
+				return outcome.Err
+			}
+		}
+		return nil
+	})
+}
