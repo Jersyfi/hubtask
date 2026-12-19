@@ -56,6 +56,7 @@ func (u uploads) Find(_ context.Context, id shared.ID) (media.Object, error) {
 	}
 	return media.Object{}, shared.ErrNotFound.WithDetail("media.not_found")
 }
+func (u uploads) Claim(context.Context, shared.ID) error               { return nil }
 func (u uploads) AdjustRefCount(context.Context, shared.ID, int) error { return nil }
 
 // UC-INS-22 checks 1, 2 and 3 at the REST door: a picture is set and taken away, the choice is set,

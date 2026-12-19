@@ -275,7 +275,7 @@ func (h SetWorkspacePicture) Execute(
 		if err := b.Branding.Set(ctx, after, now); err != nil {
 			return err
 		}
-		if err := b.Objects.AdjustRefCount(ctx, mediaID, 1); err != nil {
+		if err := b.Objects.Claim(ctx, mediaID); err != nil {
 			return err
 		}
 		if !replaced.IsZero() {

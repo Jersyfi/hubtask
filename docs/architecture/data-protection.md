@@ -335,15 +335,30 @@ job coming back daily, and leaves that state through the operator's *Cancel dele
 ([multi-tenancy.md](./multi-tenancy.md) §2.1). One pass:
 
 1. **Recount and mark**, in one transaction: every live reference is recounted (the counter can
-   drift) and what nothing points at is marked. Every read path refuses a marked object, so marking
-   cannot be undone. An object one of the workspace's pictures names is held by the database
-   itself: whatever an update writes, it keeps a count of at least its pictures, no stamp and no
-   mark (migration 0449), so a release that does not count those pictures cannot take one.
-2. **Remove the bytes**, outside any transaction
+   drift) and what nothing points at is marked. Every placement claims its object in the
+   transaction that writes the reference, refuses a marked one and clears the stamp, so a recount
+   beside it cannot mark it; a person's *Delete* of a file anything names is refused. Every read
+   path refuses a marked object. A marked object something still names comes back in the pass if
+   it was marked after the moment every server counts boards, pages and templates - the first
+   `media.references_counted` record of the second release in the instance journal, which each
+   release's first recount writes. One marked before it may be a person's *Delete* and stays
+   marked; the pass logs how many such objects there are. An object one of the workspace's pictures
+   names is held by the database itself: whatever an update writes, it keeps a count of at least
+   its pictures, no stamp and no mark (migration 0449), so a release that does not count those
+   pictures cannot take one.
+2. **Remove the bytes** of marked objects nothing names, outside any transaction
    ([observability-reliability.md](./observability-reliability.md) §8); an object whose bytes will
    not go keeps its row for the next pass.
 3. **Write the deletion journal entry and the tombstone and drop the row**, in one transaction, so a
-   restore never brings back a file decided gone ([backup-restore.md](./backup-restore.md) §7).
+   restore never brings back a file decided gone ([backup-restore.md](./backup-restore.md) §7). A
+   failure here is counted as failed; the next pass takes the same rows.
+
+What names an object is one list of twelve sources: an entry's attachment and cover, an intake
+entry's attachments, a person's picture, a desk's logo, the workspace's pictures, a board's, a
+template's, a page's and an inventory object's files, an earlier version of a file, and an
+import's file while its run waits or runs. The recount, the take, the revival, a *Delete* and an
+erasure's own file removal ask all twelve (`test/architecture/media_reference_sources_test.go`);
+an erasure keeps the person's own picture out of the list, because it clears it.
 
 Graces ([deployment.md](./deployment.md)): a confirmed object is an orphan only after pointing at
 nothing for `HUBTASK_MEDIA_UNREFERENCED_GRACE` (1 hour, never zero; the recount stamps when a row

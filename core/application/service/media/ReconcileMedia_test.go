@@ -311,3 +311,98 @@ func TestAJournalThatCannotBeWrittenLeavesTheRows(t *testing.T) {
 		t.Error("the row went without its journal entry")
 	}
 }
+
+// UC-MED-03 check 2: a batch whose rows cannot be dropped is reported before the pass returns its
+// error, so a reclamation that stalls on its last step is a number an operator sees.
+func TestARemovalThatFailsIsCounted(t *testing.T) {
+	handler, records, bytes, _, published := reconcilingHarness()
+	records.orphans = []repository.Orphan{orphan(mintedID), orphan(strangerA)}
+	for _, o := range records.orphans {
+		bytes.content[o.StorageKey] = []byte("gone soon")
+	}
+	records.removeErr = shared.ErrUnavailable.WithDetail("postgres.query_failed")
+
+	outcome, err := handler.Execute(t.Context(), systemActor())
+	if !errors.Is(err, shared.ErrUnavailable) {
+		t.Fatalf("error %v, want the dependency failure", err)
+	}
+	if outcome.Failed != 2 || outcome.Reclaimed != 0 {
+		t.Errorf("the outcome is %+v, want the batch of 2 failed", outcome)
+	}
+	if published.failed != 2 || published.reclaimed != 0 {
+		t.Errorf("published %d failed and %d reclaimed, want 2 and 0", published.failed, published.reclaimed)
+	}
+}
+
+// census is the instance journal's record of the releases that recount.
+type census struct {
+	counted []string
+	moment  *time.Time
+}
+
+func (c *census) Counted(_ context.Context, _ shared.ID, release string, _ time.Time) error {
+	c.counted = append(c.counted, release)
+	return nil
+}
+
+func (c *census) CountedEverywhere(context.Context) (time.Time, bool, error) {
+	if c.moment == nil {
+		return time.Time{}, false, nil
+	}
+	return *c.moment, true, nil
+}
+
+// revivingObjects answers the revival with the moment it was asked from.
+type revivingObjects struct {
+	*reconcilingObjects
+	asked   []*time.Time
+	revival repository.Revival
+}
+
+func (o *revivingObjects) Revive(_ context.Context, since *time.Time) (repository.Revival, error) {
+	o.asked = append(o.asked, since)
+	return o.revival, nil
+}
+
+type fixedIDs struct{}
+
+func (fixedIDs) NewID() shared.ID { return mintedID }
+
+// Owner's point 2 of the concept Open items: the release is recorded once per process, the revival
+// is asked from the journal's moment, and nothing is revived while there is none.
+func TestThePassRevivesOnlyFromTheMomentEveryServerCounts(t *testing.T) {
+	for _, testCase := range []struct {
+		name   string
+		moment *time.Time
+	}{
+		{"no moment yet", nil},
+		{"a moment", func() *time.Time { at := now.Add(-time.Hour); return &at }()},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			handler, records, _, _, _ := reconcilingHarness()
+			objects := &revivingObjects{reconcilingObjects: records,
+				revival: repository.Revival{Revived: []shared.ID{strangerA}, Kept: 1}}
+			journal := &census{moment: testCase.moment}
+			handler.Objects = objects
+			handler.Counting = &Counting{Census: journal, IDs: fixedIDs{}, Release: "1.2.3"}
+
+			for range 2 {
+				outcome, err := handler.Execute(t.Context(), systemActor())
+				if err != nil {
+					t.Fatalf("the pass failed: %v", err)
+				}
+				if outcome.Revived != 1 {
+					t.Errorf("revived %d, want what the repository brought back", outcome.Revived)
+				}
+			}
+			if len(journal.counted) != 1 || journal.counted[0] != "1.2.3" {
+				t.Errorf("the release was recorded %v, want once", journal.counted)
+			}
+			for _, since := range objects.asked {
+				if (since == nil) != (testCase.moment == nil) || (since != nil && !since.Equal(*testCase.moment)) {
+					t.Errorf("the revival was asked from %v, want %v", since, testCase.moment)
+				}
+			}
+		})
+	}
+}

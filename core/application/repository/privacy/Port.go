@@ -299,8 +299,8 @@ type Erasure interface {
 	ReleaseIntake(ctx context.Context, accountID shared.ID) (int, error)
 
 	// OrphanedMedia answers the media the person uploaded that nothing points at any more, with
-	// the key their bytes live under. A file attached to an entry is the workspace's content and
-	// is not here.
+	// the key their bytes live under. A file anything kept names - an entry, a kept intake entry,
+	// a colleague's version, a board, a picture - is the workspace's content and is not here.
 	OrphanedMedia(ctx context.Context, accountID shared.ID) ([]Medium, error)
 
 	// DiscardMedium removes one medium's row. The bytes are removed by the caller, outside the

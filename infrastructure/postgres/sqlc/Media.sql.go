@@ -22,13 +22,29 @@ type AdjustMediaRefCountParams struct {
 	ID    pgtype.UUID
 }
 
-// The fast half of reference counting: the use case that adds or drops a reference moves the
-// counter in its own transaction, so DeleteMedia can refuse a referenced object without a scan.
+// The fast half of reference counting for a dropped reference: the use case that drops one moves
+// the counter in its own transaction; one that adds a reference claims (ClaimMediaObject).
 // The reconciliation job recomputes the counter from the actual references, because a purge's
 // cascade drops attachment rows without passing through here - the counter is a cache, and the
 // recount is what makes it honest (data-protection.md §5).
 func (q *Queries) AdjustMediaRefCount(ctx context.Context, arg AdjustMediaRefCountParams) (int64, error) {
 	result, err := q.db.Exec(ctx, adjustMediaRefCount, arg.Delta, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const claimMediaObject = `-- name: ClaimMediaObject :execrows
+UPDATE media_object SET ref_count = ref_count + 1, unreferenced_since = NULL
+WHERE id = $1::uuid AND deleted_at IS NULL
+`
+
+// A placement claims the object in its own transaction: zero rows is an object marked for
+// deletion, which the caller answers media.not_found (UC-MED-03). Clearing the stamp is what keeps
+// a recount that waited on this row from marking it in the same pass.
+func (q *Queries) ClaimMediaObject(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, claimMediaObject, id)
 	if err != nil {
 		return 0, err
 	}
@@ -107,8 +123,21 @@ func (q *Queries) DeleteMediaLock(ctx context.Context, mediaID pgtype.UUID) (int
 }
 
 const deleteMediaObjectRow = `-- name: DeleteMediaObjectRow :execrows
-UPDATE media_object SET deleted_at = $1
-WHERE id = $2::uuid AND ref_count = 0 AND deleted_at IS NULL
+UPDATE media_object m SET deleted_at = $1
+WHERE m.id = $2::uuid AND m.ref_count = 0 AND m.deleted_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM work_item w WHERE w.cover_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM jumble_entry j WHERE m.id = ANY(j.attachments))
+  AND NOT EXISTS (SELECT 1 FROM account p WHERE p.avatar_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM container d WHERE d.logo_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM workspace_picture w WHERE w.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM whiteboard_media b WHERE b.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM whiteboard_template_media t WHERE t.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM page_media g WHERE g.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM cmdb_ci_media c WHERE c.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM media_version v WHERE v.earlier_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM import_run r
+                  WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING'))
 `
 
 type DeleteMediaObjectRowParams struct {
@@ -118,6 +147,9 @@ type DeleteMediaObjectRowParams struct {
 
 // The record's removal, by hand (DeleteMedia): only an unreferenced, live object matches. The
 // bytes are the reconciliation job's to remove - a request has no business waiting on a bucket.
+// The counter alone is not asked: a recount that waited on a placement's claim writes the count it
+// read before the placement, and the next pass corrects it - so the twelve sources are asked too,
+// and a person's Delete never marks a file something shows (UC-MED-03 check 3).
 func (q *Queries) DeleteMediaObjectRow(ctx context.Context, arg DeleteMediaObjectRowParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteMediaObjectRow, arg.DeletedAt, arg.ID)
 	if err != nil {
@@ -910,15 +942,50 @@ type MarkMediaOrphansParams struct {
 // first thing that uses it, which is a window every upload passes through and every detach opens
 // again. A PENDING row is a staging nobody confirmed, and its clock runs from the staging.
 //
-// Marking is not a reversible step, which is why the grace sits here rather than after it: a
-// marked object is refused by every read path, so nothing can attach it, so nothing can ever
-// recount it back to life.
+// The grace sits here rather than after it: a marked object is refused by every read path and
+// every placement, so nothing can attach it; only a row something still names comes back, and only
+// one marked after every server counts (ReviveReferencedMediaObjects).
 func (q *Queries) MarkMediaOrphans(ctx context.Context, arg MarkMediaOrphansParams) (int64, error) {
 	result, err := q.db.Exec(ctx, markMediaOrphans, arg.Now, arg.UnreferencedBefore, arg.PendingBefore)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const mediaCountedEverywhere = `-- name: MediaCountedEverywhere :many
+SELECT r.first_at::timestamptz AS counted_everywhere
+FROM (
+  SELECT details->>'release' AS release, min(occurred_at) AS first_at
+  FROM instance_event
+  WHERE action = 'media.references_counted'
+  GROUP BY 1
+  ORDER BY 2
+  OFFSET 1 LIMIT 1
+) r
+`
+
+// The first record of the second release that recounted; none while only one release has. A
+// release runs only beside the one before it (versioning-release.md §4), so by then no server that
+// does not count is left.
+func (q *Queries) MediaCountedEverywhere(ctx context.Context) ([]pgtype.Timestamptz, error) {
+	rows, err := q.db.Query(ctx, mediaCountedEverywhere)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.Timestamptz{}
+	for rows.Next() {
+		var counted_everywhere pgtype.Timestamptz
+		if err := rows.Scan(&counted_everywhere); err != nil {
+			return nil, err
+		}
+		items = append(items, counted_everywhere)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const mediaHeldByWhiteboardTemplate = `-- name: MediaHeldByWhiteboardTemplate :one
@@ -977,6 +1044,32 @@ func (q *Queries) NextMediaVersionNumber(ctx context.Context, mediaID pgtype.UUI
 	return next, err
 }
 
+const recordMediaReferencesCounted = `-- name: RecordMediaReferencesCounted :execrows
+INSERT INTO instance_event (id, occurred_at, action, details)
+SELECT $1::uuid, $2::timestamptz, 'media.references_counted',
+       jsonb_build_object('release', $3::text)
+WHERE NOT EXISTS (SELECT 1 FROM instance_event e
+                  WHERE e.action = 'media.references_counted'
+                    AND e.details->>'release' = $3::text)
+`
+
+type RecordMediaReferencesCountedParams struct {
+	ID      pgtype.UUID
+	At      pgtype.Timestamptz
+	Release string
+}
+
+// A server of this release recounted: written once per release into the instance journal, which no
+// tenant owns, because no table names the running servers. The first record of the release after
+// the one that brought the counting is the moment every server counts (ReconcileMedia).
+func (q *Queries) RecordMediaReferencesCounted(ctx context.Context, arg RecordMediaReferencesCountedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, recordMediaReferencesCounted, arg.ID, arg.At, arg.Release)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const recountMediaReferences = `-- name: RecountMediaReferences :exec
 UPDATE media_object m SET
   ref_count = c.total,
@@ -1006,7 +1099,10 @@ FROM (
     -- An inventory object's files, until the object goes.
     + (SELECT count(*) FROM cmdb_ci_media c WHERE c.media_id = o.id)
     -- A file's earlier version is kept while the file lives (UC-MED-06).
-    + (SELECT count(*) FROM media_version v WHERE v.earlier_media_id = o.id) AS total
+    + (SELECT count(*) FROM media_version v WHERE v.earlier_media_id = o.id)
+    -- An import's file, while the run waits in the queue or runs; a finished run holds nothing.
+    + (SELECT count(*) FROM import_run r
+       WHERE r.media_id = o.id AND r.status IN ('PENDING', 'RUNNING')) AS total
   FROM media_object o
   WHERE o.deleted_at IS NULL
 ) c
@@ -1040,8 +1136,9 @@ const removeMediaObjectRows = `-- name: RemoveMediaObjectRows :execrows
 DELETE FROM media_object WHERE id = ANY($1::uuid[])
 `
 
-// The rows go with the journal entries in one transaction; the bytes follow through the purge
-// job, which retries - at least once, idempotent at the store (core/port/storage).
+// The rows go with the journal entries in one transaction, after their bytes went in the same
+// pass; a pass that fails here takes the same rows again, and deleting bytes that are gone
+// succeeds at the store (core/port/storage).
 func (q *Queries) RemoveMediaObjectRows(ctx context.Context, ids []pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, removeMediaObjectRows, ids)
 	if err != nil {
@@ -1076,6 +1173,64 @@ func (q *Queries) ReplaceMediaContent(ctx context.Context, arg ReplaceMediaConte
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const reviveReferencedMediaObjects = `-- name: ReviveReferencedMediaObjects :many
+WITH named AS (
+  SELECT m.id,
+    COALESCE(m.deleted_at > $1::timestamptz, false) AS revived
+  FROM media_object m
+  WHERE m.deleted_at IS NOT NULL
+    AND (EXISTS (SELECT 1 FROM item_attachment a WHERE a.media_id = m.id)
+      OR EXISTS (SELECT 1 FROM work_item w WHERE w.cover_media_id = m.id)
+      OR EXISTS (SELECT 1 FROM jumble_entry j WHERE m.id = ANY(j.attachments))
+      OR EXISTS (SELECT 1 FROM account p WHERE p.avatar_media_id = m.id)
+      OR EXISTS (SELECT 1 FROM container d WHERE d.logo_media_id = m.id)
+      OR EXISTS (SELECT 1 FROM workspace_picture w WHERE w.media_id = m.id)
+      OR EXISTS (SELECT 1 FROM whiteboard_media b WHERE b.media_id = m.id)
+      OR EXISTS (SELECT 1 FROM whiteboard_template_media t WHERE t.media_id = m.id)
+      OR EXISTS (SELECT 1 FROM page_media g WHERE g.media_id = m.id)
+      OR EXISTS (SELECT 1 FROM cmdb_ci_media c WHERE c.media_id = m.id)
+      OR EXISTS (SELECT 1 FROM media_version v WHERE v.earlier_media_id = m.id)
+      OR EXISTS (SELECT 1 FROM import_run r
+                 WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING')))
+), revival AS (
+  UPDATE media_object o SET deleted_at = NULL
+  FROM named n
+  WHERE o.id = n.id AND n.revived
+  RETURNING o.id
+)
+SELECT n.id, n.revived::boolean AS revived FROM named n
+`
+
+type ReviveReferencedMediaObjectsRow struct {
+	ID      pgtype.UUID
+	Revived bool
+}
+
+// The marked rows that something still names. One marked after every server counted boards, pages
+// and templates is wanted: it comes back, and the recount after it sets its count. One marked
+// before that moment may be a person's Delete and stays marked, as every row does while the moment
+// is unknown (a NULL counted_everywhere). Each row is answered with whether it came back, so the
+// pass can count the ones that stay (data-protection.md §5).
+func (q *Queries) ReviveReferencedMediaObjects(ctx context.Context, countedEverywhere pgtype.Timestamptz) ([]ReviveReferencedMediaObjectsRow, error) {
+	rows, err := q.db.Query(ctx, reviveReferencedMediaObjects, countedEverywhere)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReviveReferencedMediaObjectsRow{}
+	for rows.Next() {
+		var i ReviveReferencedMediaObjectsRow
+		if err := rows.Scan(&i.ID, &i.Revived); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const sealMediaObject = `-- name: SealMediaObject :execrows
@@ -1131,10 +1286,23 @@ func (q *Queries) SettleMediaScan(ctx context.Context, arg SettleMediaScanParams
 }
 
 const takeMediaOrphans = `-- name: TakeMediaOrphans :many
-SELECT id, storage_key
-FROM media_object
-WHERE deleted_at IS NOT NULL AND deleted_at <= $1
-ORDER BY deleted_at
+SELECT m.id, m.storage_key
+FROM media_object m
+WHERE m.deleted_at IS NOT NULL AND m.deleted_at <= $1
+  AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM work_item w WHERE w.cover_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM jumble_entry j WHERE m.id = ANY(j.attachments))
+  AND NOT EXISTS (SELECT 1 FROM account p WHERE p.avatar_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM container d WHERE d.logo_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM workspace_picture w WHERE w.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM whiteboard_media b WHERE b.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM whiteboard_template_media t WHERE t.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM page_media g WHERE g.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM cmdb_ci_media c WHERE c.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM media_version v WHERE v.earlier_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM import_run r
+                  WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING'))
+ORDER BY m.deleted_at
 LIMIT $2
 `
 
@@ -1148,8 +1316,9 @@ type TakeMediaOrphansRow struct {
 	StorageKey string
 }
 
-// The third pass: marked rows past their grace, handed to the purge job. The keys travel in the
-// job's payload, so the byte deletion needs no transaction of its own to find them.
+// The third pass: marked rows past their grace that nothing names any more. The bytes go before
+// the rows, in the same pass (ReconcileMedia); a row something still names is never taken, so its
+// bytes stay and a restricting key never stalls the removal.
 func (q *Queries) TakeMediaOrphans(ctx context.Context, arg TakeMediaOrphansParams) ([]TakeMediaOrphansRow, error) {
 	rows, err := q.db.Query(ctx, takeMediaOrphans, arg.MarkedBefore, arg.Batch)
 	if err != nil {

@@ -100,6 +100,11 @@ func (m *mediaStore) Find(_ context.Context, id shared.ID) (media.Object, error)
 	return object, nil
 }
 
+// Claim counts as an added reference does.
+func (m *mediaStore) Claim(ctx context.Context, id shared.ID) error {
+	return m.AdjustRefCount(ctx, id, 1)
+}
+
 func (m *mediaStore) AdjustRefCount(_ context.Context, id shared.ID, delta int) error {
 	m.adjusted[id] += delta
 	return nil

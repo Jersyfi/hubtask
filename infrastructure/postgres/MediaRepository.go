@@ -31,6 +31,7 @@ func NewMediaRepository(cursors security.CursorCodec) MediaRepository {
 var (
 	_ mediarepo.Objects     = MediaRepository{}
 	_ mediarepo.Attachments = MediaRepository{}
+	_ mediarepo.Census      = MediaRepository{}
 )
 
 // Insert stages a new object.
@@ -175,6 +176,28 @@ func (r MediaRepository) Settle(ctx context.Context, object media.Object) error 
 	return nil
 }
 
+// Claim counts one more reference to a live object and clears its stamp; a marked one is refused.
+func (r MediaRepository) Claim(ctx context.Context, id shared.ID) error {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return err
+	}
+	mediaID, err := uuidOf(id)
+	if err != nil {
+		return err
+	}
+	claimed, err := queries.ClaimMediaObject(ctx, mediaID)
+	if err != nil {
+		return shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("claiming the media object %s: %w", id, err))
+	}
+	if claimed == 0 {
+		return shared.ErrNotFound.WithDetail("media.not_found")
+	}
+	return nil
+}
+
 // AdjustRefCount moves the counter, floored at zero.
 func (r MediaRepository) AdjustRefCount(ctx context.Context, id shared.ID, delta int) error {
 	queries, err := queriesFrom(ctx)
@@ -253,6 +276,75 @@ func (r MediaRepository) MarkOrphans(
 			WithCause(fmt.Errorf("marking the media orphans: %w", err))
 	}
 	return int(marked), nil
+}
+
+// Revive brings back the marked rows something names that were marked after the moment.
+func (r MediaRepository) Revive(ctx context.Context, countedEverywhere *time.Time) (mediarepo.Revival, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return mediarepo.Revival{}, err
+	}
+	var moment pgtype.Timestamptz
+	if countedEverywhere != nil {
+		moment = timestampOf(*countedEverywhere)
+	}
+	rows, err := queries.ReviveReferencedMediaObjects(ctx, moment)
+	if err != nil {
+		return mediarepo.Revival{}, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("reviving the named media objects: %w", err))
+	}
+	var revival mediarepo.Revival
+	for _, row := range rows {
+		if !row.Revived {
+			revival.Kept++
+			continue
+		}
+		id, err := idFrom(row.ID)
+		if err != nil {
+			return mediarepo.Revival{}, err
+		}
+		revival.Revived = append(revival.Revived, id)
+	}
+	return revival, nil
+}
+
+// Counted records once per release that a server of it recounted.
+func (r MediaRepository) Counted(ctx context.Context, id shared.ID, release string, at time.Time) error {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return err
+	}
+	key, err := uuidOf(id)
+	if err != nil {
+		return err
+	}
+	if _, err := queries.RecordMediaReferencesCounted(ctx, sqlc.RecordMediaReferencesCountedParams{
+		ID: key, At: timestampOf(at), Release: release,
+	}); err != nil {
+		return shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("recording the release's recount: %w", err))
+	}
+	return nil
+}
+
+// CountedEverywhere answers the moment from which every server counts, if one has come.
+func (r MediaRepository) CountedEverywhere(ctx context.Context) (time.Time, bool, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	rows, err := queries.MediaCountedEverywhere(ctx)
+	if err != nil {
+		return time.Time{}, false, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("reading the releases' recounts: %w", err))
+	}
+	if len(rows) == 0 || !rows[0].Valid {
+		return time.Time{}, false, nil
+	}
+	return rows[0].Time.UTC(), true, nil
 }
 
 // TakeOrphans returns marked rows whose grace ended.

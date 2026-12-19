@@ -33,6 +33,9 @@ type MediaObjects interface {
 	Find(ctx context.Context, id shared.ID) (media.Object, error)
 	// ReferencingPages answers the live pages that already hold an object.
 	ReferencingPages(ctx context.Context, mediaID shared.ID) ([]shared.ID, error)
+	// Claim counts a holding in its transaction and refuses an object marked for deletion
+	// (UC-MED-03).
+	Claim(ctx context.Context, id shared.ID) error
 }
 
 func mediaNotFound() error { return shared.ErrNotFound.WithDetail("pages.media_not_found") }
@@ -103,6 +106,9 @@ func (h AttachPageMedia) Execute(ctx context.Context, actor appshared.ActorConte
 				WithParams(map[string]string{"maximum": strconv.Itoa(MaxMediaPerPage)})
 		}
 		if err := h.Space.Pages.AttachMedia(ctx, page.ID, mediaID); err != nil {
+			return err
+		}
+		if err := h.Space.Media.Claim(ctx, mediaID); err != nil {
 			return err
 		}
 		return h.Space.record(ctx, actor, PageMediaAttachedAction, pageTarget, page.ID, []audit.Change{

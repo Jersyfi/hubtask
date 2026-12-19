@@ -226,7 +226,9 @@ by design. Its evidence, and that of every control-plane act, lives in **`instan
 per act (`tenant.provisioned`, `tenant.suspended`, `tenant.resumed`, `tenant.deletion_requested`,
 `tenant.deletion_cancelled`, `tenant.hard_deleted`, `tenant.password_opened`, `tenant.password_closed`,
 `tenant.plan_changed`, `tenant.reference_changed`, `plan.created`, `plan.changed`, `plan.removed`,
-`instance.session_elevated`, and a purchase platform's subscription created, changed, rotated,
+`instance.session_elevated`, `media.references_counted` - the first recount of a release, with
+the release, which bounds the media clean-up's revival (data-protection.md §5) - and a purchase
+platform's subscription created, changed, rotated,
 removed and redelivered - `instance.platform_subscription_*`, by its id, never its address or
 secret). The installation's events for that platform (`platform_event`, multi-tenancy.md §4.3) are
 no audit: they tell the platform what happened, and are swept after 30 days.
@@ -237,7 +239,8 @@ trail entries removed; for an opening of the password: its end, and that a reque
 were given — never their texts, which stay in the workspace's own trail). Never content.
 
 * **It belongs to no tenant** — no row policy ([multi-tenancy.md](./multi-tenancy.md) §2.1). Written
-  only by the tenant lifecycle and instance use cases, append-only for the application role. The
+  only by the tenant lifecycle and instance use cases and the media clean-up's one record per
+  release, append-only for the application role. The
   operator reads it through `GET /admin/journal`, newest first, behind `admin:tenants` and the
   operator register.
 * **It commits with the act.** The hard delete writes the evidence, purges the trail through

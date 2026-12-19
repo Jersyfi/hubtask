@@ -270,6 +270,54 @@ func TestAnAnonymisationKeepsTheWorkspacesContent(t *testing.T) {
 	}
 }
 
+// UC-PRV-03 ("media nobody else uses is removed"): an anonymisation keeps the person's intake
+// entries, so a file they attached to one stays, and an earlier version they saved of a
+// colleague's file stays with the file; the upload nothing names still goes.
+func TestAnAnonymisationKeepsTheFilesAKeptEntryAndAColleaguesVersionHold(t *testing.T) {
+	ctx := context.Background()
+	subject := seedSubject(ctx, t, "cleo-"+freshID(t).String()+"@example.org")
+	attached, earlier, colleagues := freshID(t), freshID(t), freshID(t)
+	upload := func(id shared.ID, by any) []any {
+		return []any{id.String(), subject.tenant.String(), "media/" + id.String(), "sha-" + id.String(), by}
+	}
+	for _, statement := range []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO media_object (id, tenant_id, storage_key, mime_type, byte_size, checksum, usage, status, created_by)
+		  VALUES ($1, $2, $3, 'text/plain', 12, $4, 'ATTACHMENT', 'READY', $5)`, upload(attached, subject.account.String())},
+		{`INSERT INTO media_object (id, tenant_id, storage_key, mime_type, byte_size, checksum, usage, status, created_by)
+		  VALUES ($1, $2, $3, 'text/plain', 12, $4, 'ATTACHMENT', 'READY', $5)`, upload(earlier, subject.account.String())},
+		{`INSERT INTO media_object (id, tenant_id, storage_key, mime_type, byte_size, checksum, usage, status, created_by)
+		  VALUES ($1, $2, $3, 'text/plain', 12, $4, 'ATTACHMENT', 'READY', $5)`, upload(colleagues, nil)},
+		{`INSERT INTO jumble_entry (id, tenant_id, channel, raw_body, attachments, created_by)
+		  VALUES ($1, $2, 'EMAIL', 'kept', ARRAY[$3::uuid], $4)`,
+			[]any{freshID(t).String(), subject.tenant.String(), attached.String(), subject.account.String()}},
+		{`INSERT INTO media_version (tenant_id, media_id, number, earlier_media_id, saved_by, saved_at)
+		  VALUES ($1, $2, 1, $3, $4, now())`,
+			[]any{subject.tenant.String(), colleagues.String(), earlier.String(), subject.account.String()}},
+	} {
+		if _, err := adminPool(ctx, t).Exec(ctx, statement.sql, statement.args...); err != nil {
+			t.Fatalf("seeding the files: %v\n%s", err, statement.sql)
+		}
+	}
+
+	if _, err := eraserFor(t).Erase(ctx, subjectActor(subject),
+		erasureRequest(ctx, t, subject, domain.ModeAnonymize)); err != nil {
+		t.Fatalf("erasing: %v", err)
+	}
+
+	if rows := countIn(ctx, t, `SELECT count(*) FROM media_object WHERE id = $1`, subject.media.String()); rows != 0 {
+		t.Fatal("the upload nothing names survived the erasure")
+	}
+	if rows := countIn(ctx, t, `SELECT count(*) FROM media_object WHERE id = $1`, attached.String()); rows != 1 {
+		t.Error("the erasure discarded the file a kept intake entry holds")
+	}
+	if rows := countIn(ctx, t, `SELECT count(*) FROM media_version WHERE earlier_media_id = $1`, earlier.String()); rows != 1 {
+		t.Error("the erasure discarded the version the person saved of a colleague's file")
+	}
+}
+
 // The one cross-tenant question, asked of the function that answers identifiers and nothing else.
 func TestTheSubjectLookupAnswersWorkspacesAndNothingElse(t *testing.T) {
 	ctx := context.Background()

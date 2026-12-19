@@ -60,7 +60,11 @@ func (r *reclaimable) Find(context.Context, shared.ID) (mediadomain.Object, erro
 func (r *reclaimable) Seal(context.Context, mediadomain.Object) error          { return nil }
 func (r *reclaimable) Held(context.Context, int) ([]mediadomain.Object, error) { return r.held, nil }
 func (r *reclaimable) Settle(context.Context, mediadomain.Object) error        { return nil }
-func (r *reclaimable) AdjustRefCount(context.Context, shared.ID, int) error    { return nil }
+func (r *reclaimable) Revive(context.Context, *time.Time) (mediarepo.Revival, error) {
+	return mediarepo.Revival{}, nil
+}
+func (r *reclaimable) Claim(context.Context, shared.ID) error               { return nil }
+func (r *reclaimable) AdjustRefCount(context.Context, shared.ID, int) error { return nil }
 func (r *reclaimable) MarkDeleted(context.Context, shared.ID, time.Time) (bool, error) {
 	return false, nil
 }

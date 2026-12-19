@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-04, P-11]
 state: built
 tasks: [C-06, E-06]
-checked_by: [core/application/service/media/ReconcileMedia_test.go, test/integration/media_test.go]
+checked_by: [core/application/service/media/ReconcileMedia_test.go, test/integration/media_test.go, test/integration/media_reconcile_race_test.go, test/architecture/media_reference_sources_test.go]
 ---
 
 # Remove files nobody needs any more
