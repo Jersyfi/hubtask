@@ -3,7 +3,8 @@
 
 // The Windows smoke walk's choice of driver (UC-SYN-07 check 9), off the runner: the versions read
 // from what WebView2 and msedgedriver say, and the driver kept only when its major is the
-// webview's. The strings are the ones a runner printed.
+// webview's. The three named strings are the ones runners printed (the last green and the first
+// red run on `main`).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
