@@ -83,7 +83,7 @@ func (s Studio) claim(ctx context.Context, mediaID shared.ID) error {
 	if s.Media == nil {
 		return nil
 	}
-	return s.Media.Claim(ctx, mediaID)
+	return mediarepo.ClaimInOrder(ctx, s.Media, []shared.ID{mediaID}, nil)
 }
 
 // AttachWhiteboardMedia places a confirmed upload on a board, so that its pictures and files draw

@@ -96,13 +96,19 @@ func (h MaterializeOccurrences) Execute(
 	}
 
 	outcome := MaterializationOutcome{Considered: len(rules)}
+	// Every occurrence of the pass's one transaction places its files here, and they are claimed
+	// together at its end, in one ascending order (fileClaims).
+	claims := &fileClaims{}
 	for _, rule := range rules {
-		created, next, err := h.materialize(ctx, actor, rule, now)
+		created, next, err := h.materialize(ctx, actor, rule, now, claims)
 		if err != nil {
 			return MaterializationOutcome{}, err
 		}
 		outcome.Created += created
 		outcome.NextAt = earlierMoment(outcome.NextAt, next)
+	}
+	if err := claims.claim(ctx, h.Copy.Media); err != nil {
+		return MaterializationOutcome{}, err
 	}
 	return outcome, nil
 }
@@ -110,6 +116,7 @@ func (h MaterializeOccurrences) Execute(
 // materialize does one series, and answers how many entries it produced and when it next owes one.
 func (h MaterializeOccurrences) materialize(
 	ctx context.Context, actor appshared.ActorContext, rule domain.RecurrenceRule, now time.Time,
+	claims *fileClaims,
 ) (int, *time.Time, error) {
 	source, err := h.Items.Find(ctx, rule.ItemID)
 	switch {
@@ -145,7 +152,7 @@ func (h MaterializeOccurrences) materialize(
 	}
 
 	for _, moment := range moments {
-		if err := h.createOccurrence(ctx, actor, rule, source, moment, now); err != nil {
+		if err := h.createOccurrence(ctx, actor, rule, source, moment, now, claims); err != nil {
 			return 0, nil, err
 		}
 	}
@@ -297,7 +304,7 @@ func (h MaterializeOccurrences) nextMoment(
 // createOccurrence writes one entry of the series and announces it.
 func (h MaterializeOccurrences) createOccurrence(
 	ctx context.Context, actor appshared.ActorContext, rule domain.RecurrenceRule,
-	source domain.WorkItem, moment, now time.Time,
+	source domain.WorkItem, moment, now time.Time, claims *fileClaims,
 ) error {
 	due, err := domain.NewDueDate(&moment, source.Due.DateOnly, rule.TimeZone)
 	if err != nil {
@@ -322,7 +329,7 @@ func (h MaterializeOccurrences) createOccurrence(
 		series:       rule.ID,
 		seriesSource: source.ID,
 		createdBy:    source.CreatedBy,
-	}, now)
+	}, now, claims)
 	if err != nil {
 		return err
 	}

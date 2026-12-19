@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 
+	mediarepo "github.com/Jersyfi/hubtask/core/application/repository/media"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
@@ -108,7 +109,7 @@ func (h AttachPageMedia) Execute(ctx context.Context, actor appshared.ActorConte
 		if err := h.Space.Pages.AttachMedia(ctx, page.ID, mediaID); err != nil {
 			return err
 		}
-		if err := h.Space.Media.Claim(ctx, mediaID); err != nil {
+		if err := mediarepo.ClaimInOrder(ctx, h.Space.Media, []shared.ID{mediaID}, nil); err != nil {
 			return err
 		}
 		return h.Space.record(ctx, actor, PageMediaAttachedAction, pageTarget, page.ID, []audit.Change{
@@ -222,7 +223,7 @@ func (s Space) placeCoverFile(ctx context.Context, pageID, mediaID shared.ID) er
 	if err := s.Pages.AttachMedia(ctx, pageID, mediaID); err != nil {
 		return err
 	}
-	if err := s.Media.Claim(ctx, mediaID); err != nil {
+	if err := mediarepo.ClaimInOrder(ctx, s.Media, []shared.ID{mediaID}, nil); err != nil {
 		if errors.Is(err, shared.ErrNotFound) {
 			return coverFileNotFound(mediaID)
 		}

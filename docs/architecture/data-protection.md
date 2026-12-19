@@ -337,7 +337,10 @@ job coming back daily, and leaves that state through the operator's *Cancel dele
 1. **Recount and mark**, batch by batch: the pass walks the workspace's files in ascending id,
    a fixed number at a time (`RecountBatch`), and each batch is one transaction that locks its
    rows in that order, recounts their references (the counter can drift) and marks what nothing
-   points at among them. A placement waits for one batch at most, never for the pass. Every placement claims its object in the
+   points at among them. A placement waits for one batch at most, never for the pass. Every
+   transaction claims its files together in the same ascending order, through one helper
+   (`mediarepo.ClaimInOrder`; `test/architecture/media_claims_test.go`), so no claim and no
+   batch wait on each other in a circle. Every placement claims its object in the
    transaction that writes the reference, refuses a marked one and clears the stamp, so a recount
    beside it cannot mark it, in this batch or a later one; a person's *Delete* of a file anything names is refused. Every read
    path refuses a marked object. A marked object something still names comes back in its batch, before the recount, if
