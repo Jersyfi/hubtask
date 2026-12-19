@@ -44736,7 +44736,7 @@ type ClientInterface interface {
 
 	// DeleteMedia performs a DELETE /media/{mediaId} (the `DeleteMedia` operationId) request.
 	//
-	// Removes an unreferenced media object: the record now, the bytes through the reconciliation job. Refused while anything still shows it - an entry, a cover, a picture, a board, a page or a template - and a file a board, a page or a template holds goes on its own once nothing shows it any more. Only the uploader or an administrator may.
+	// Removes an unreferenced media object: the record now, the bytes through the reconciliation job. Refused with `media.still_referenced` as long as anything in the workspace still shows or holds the file; such a file goes on its own once nothing shows or holds it any more. Only the uploader or an administrator may.
 	DeleteMedia(ctx context.Context, mediaId MediaId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMedia performs a GET /media/{mediaId} (the `GetMedia` operationId) request.
@@ -66406,7 +66406,7 @@ func (c *Client) RequestMediaUpload(ctx context.Context, params *RequestMediaUpl
 
 // DeleteMedia performs a DELETE /media/{mediaId} (the `DeleteMedia` operationId) request.
 //
-// Removes an unreferenced media object: the record now, the bytes through the reconciliation job. Refused while anything still shows it - an entry, a cover, a picture, a board, a page or a template - and a file a board, a page or a template holds goes on its own once nothing shows it any more. Only the uploader or an administrator may.
+// Removes an unreferenced media object: the record now, the bytes through the reconciliation job. Refused with `media.still_referenced` as long as anything in the workspace still shows or holds the file; such a file goes on its own once nothing shows or holds it any more. Only the uploader or an administrator may.
 func (c *Client) DeleteMedia(ctx context.Context, mediaId MediaId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteMediaRequest(c.Server, mediaId)
 	if err != nil {
@@ -130060,7 +130060,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteMediaWithResponse performs a DELETE /media/{mediaId} (the `DeleteMedia` operationId) request.
 	//
-	// Removes an unreferenced media object: the record now, the bytes through the reconciliation job. Refused while anything still shows it - an entry, a cover, a picture, a board, a page or a template - and a file a board, a page or a template holds goes on its own once nothing shows it any more. Only the uploader or an administrator may.
+	// Removes an unreferenced media object: the record now, the bytes through the reconciliation job. Refused with `media.still_referenced` as long as anything in the workspace still shows or holds the file; such a file goes on its own once nothing shows or holds it any more. Only the uploader or an administrator may.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	DeleteMediaWithResponse(ctx context.Context, mediaId MediaId, reqEditors ...RequestEditorFn) (*DeleteMediaResult, error)
@@ -195758,7 +195758,7 @@ func (c *ClientWithResponses) RequestMediaUploadWithResponse(ctx context.Context
 
 // DeleteMediaWithResponse performs a DELETE /media/{mediaId} (the `DeleteMedia` operationId) request.
 //
-// Removes an unreferenced media object: the record now, the bytes through the reconciliation job. Refused while anything still shows it - an entry, a cover, a picture, a board, a page or a template - and a file a board, a page or a template holds goes on its own once nothing shows it any more. Only the uploader or an administrator may.
+// Removes an unreferenced media object: the record now, the bytes through the reconciliation job. Refused with `media.still_referenced` as long as anything in the workspace still shows or holds the file; such a file goes on its own once nothing shows or holds it any more. Only the uploader or an administrator may.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) DeleteMediaWithResponse(ctx context.Context, mediaId MediaId, reqEditors ...RequestEditorFn) (*DeleteMediaResult, error) {

@@ -1708,7 +1708,7 @@
   "servicedesk.logo_needs_a_collection": "Nur eine Sammlung, die als Service dient, zeigt ein Logo; ein Hub nicht.",
   "media.usage_mismatch": "Dieses Medienobjekt wurde für {usage} hochgeladen und lässt sich nicht als {wanted} verwenden.",
   "media.not_found": "Dieses Medienobjekt gibt es nicht.",
-  "media.still_referenced": "Diese Datei wird noch auf einem Eintrag, einem Board oder einer Seite gezeigt und darum nicht gelöscht. Sie wird entfernt, sobald nichts sie mehr zeigt.",
+  "media.still_referenced": "Etwas in diesem Arbeitsbereich zeigt oder enthält diese Datei noch, darum wird sie nicht gelöscht. Sie wird entfernt, sobald nichts sie mehr zeigt oder enthält.",
   "media.upload_expired": "Das Zeitfenster für den Upload ist abgelaufen. Beginne den Upload erneut.",
   "media.reconcile_without_tenant": "Diese Installation ist falsch eingerichtet und konnte ungenutzte Dateien nicht freigeben.",
   "media.ingest_without_tenant": "Diese Installation ist falsch eingerichtet und konnte eine eingehende Datei nicht speichern.",
