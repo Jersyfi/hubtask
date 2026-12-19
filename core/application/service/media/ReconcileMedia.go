@@ -89,6 +89,26 @@ type Counting struct {
 	recorded bool
 	decided  bool
 	moment   *time.Time
+	// kept is each workspace's count of marked files something names, as last logged.
+	kept map[shared.ID]int
+}
+
+// keptChanged answers whether the workspace's count differs from the one last logged; a first
+// count of zero is no change.
+func (c *Counting) keptChanged(tenant shared.ID, count int) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.kept[tenant] != count
+}
+
+// keepCount remembers the count last logged for the workspace.
+func (c *Counting) keepCount(tenant shared.ID, count int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.kept == nil {
+		c.kept = map[shared.ID]int{}
+	}
+	c.kept[tenant] = count
 }
 
 // since records this release unless a committed pass did, and answers the moment, nil while there
@@ -207,7 +227,7 @@ func (h ReconcileMedia) plan(
 
 	err := h.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		// Before the recount, so a file that comes back is counted in the same pass.
-		revived, settled, err := h.revive(ctx, now)
+		revived, settled, err := h.revive(ctx, actor.TenantID, now)
 		if err != nil {
 			return err
 		}
@@ -245,9 +265,9 @@ func (h ReconcileMedia) plan(
 }
 
 // revive brings back what something names and was marked after every server counted, and tells
-// an operator how many marked files something names stay marked. Identifiers and counts only
-// (rule 10).
-func (h ReconcileMedia) revive(ctx context.Context, now time.Time) (int, func(), error) {
+// an operator how many marked files something names stay marked, when that count changes.
+// Identifiers and counts only (rule 10). What it remembers is kept after the pass commits.
+func (h ReconcileMedia) revive(ctx context.Context, tenant shared.ID, now time.Time) (int, func(), error) {
 	if h.Counting == nil {
 		return 0, nil, nil
 	}
@@ -263,11 +283,19 @@ func (h ReconcileMedia) revive(ctx context.Context, now time.Time) (int, func(),
 		slog.WarnContext(ctx, "a marked media object something still names came back",
 			slog.String("media_id", id.String()))
 	}
-	if revival.Kept > 0 {
+	// When first seen and when the count changes: the same count on every pass of every workspace
+	// would be a warning nobody reads.
+	changed := h.Counting.keptChanged(tenant, revival.Kept)
+	if changed {
 		slog.WarnContext(ctx, "marked media objects something still names stay marked",
 			slog.Int("count", revival.Kept))
 	}
-	return len(revival.Revived), keep, nil
+	return len(revival.Revived), func() {
+		keep()
+		if changed {
+			h.Counting.keepCount(tenant, revival.Kept)
+		}
+	}, nil
 }
 
 // discard removes the bytes and reports which rows may now follow them.

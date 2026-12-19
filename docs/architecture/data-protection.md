@@ -342,7 +342,8 @@ job coming back daily, and leaves that state through the operator's *Cancel dele
    it was marked after the moment every server counts boards, pages and templates - the first
    `media.references_counted` record of the second release in the instance journal, which each
    release's first recount writes. One marked before it may be a person's *Delete* and stays
-   marked; the pass logs how many such objects there are. An object one of the workspace's pictures
+   marked; the pass logs how many such objects the workspace has when it first sees them and
+   whenever that number changes. An object one of the workspace's pictures
    names is held by the database itself: whatever an update writes, it keeps a count of at least
    its pictures, no stamp and no mark (migration 0449), so a release that does not count those
    pictures cannot take one.

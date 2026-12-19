@@ -4,8 +4,11 @@
 package media
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -443,5 +446,29 @@ func TestAFailedPassRemembersNeitherTheRecordNorTheMoment(t *testing.T) {
 	}
 	if asked := objects.asked; len(asked) != 2 || asked[1] == nil || !asked[1].Equal(at) {
 		t.Errorf("the second pass revived from %v, want the moment it found", asked)
+	}
+}
+
+// The marked files something names that stay marked are logged when first seen and when their
+// count changes, not on every pass.
+func TestTheFilesThatStayMarkedAreLoggedOnlyWhenTheirCountChanges(t *testing.T) {
+	var logged bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(before) })
+
+	handler, records, _, _, _ := reconcilingHarness()
+	objects := &revivingObjects{reconcilingObjects: records}
+	handler.Objects = objects
+	handler.Counting = &Counting{Census: &census{}, IDs: fixedIDs{}, Release: "1.2.3"}
+
+	for _, kept := range []int{1, 1, 1, 2, 2} {
+		objects.revival = repository.Revival{Kept: kept}
+		if _, err := handler.Execute(t.Context(), systemActor()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if lines := strings.Count(logged.String(), "stay marked"); lines != 2 {
+		t.Errorf("logged %d times over five passes, want when first seen and when it changed:\n%s", lines, logged.String())
 	}
 }
