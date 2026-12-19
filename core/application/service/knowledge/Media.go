@@ -205,20 +205,14 @@ func (s Space) judgeCoverFile(ctx context.Context, actor appshared.ActorContext,
 }
 
 // placeCoverFile makes an image cover's file one the page holds and claims it, in the write's
-// transaction, as AttachPageMedia does; a file the page holds already is counted. A cleared or
-// replaced cover releases nothing: the page keeps holding its pictures until it is removed (UC-DOC-14).
+// transaction, as AttachPageMedia does; a file the page holds already is counted. The cover's
+// holding never counts against MaxMediaPerPage (CountMedia leaves it out), so a full page takes it.
+// A cleared or replaced cover releases nothing: the page keeps holding its pictures until it is
+// removed (UC-DOC-14).
 func (s Space) placeCoverFile(ctx context.Context, pageID, mediaID shared.ID) error {
 	holders, err := s.Media.ReferencingPages(ctx, mediaID)
 	if err != nil || slices.Contains(holders, pageID) {
 		return err
-	}
-	count, err := s.Pages.CountMedia(ctx, pageID)
-	if err != nil {
-		return err
-	}
-	if count >= MaxMediaPerPage {
-		return shared.ErrConflict.WithDetail("pages.media_full").
-			WithParams(map[string]string{"maximum": strconv.Itoa(MaxMediaPerPage)})
 	}
 	if err := s.Pages.AttachMedia(ctx, pageID, mediaID); err != nil {
 		return err

@@ -215,4 +215,35 @@ func TestAnImageCoverOfAFileTheWriterMayNotUseIsNotFound(t *testing.T) {
 	}
 }
 
+// The cover's own holding never counts against the page's pictures: a full page takes an image
+// cover, and beside a cover the page still takes as many pictures as before.
+func TestACoversFileNeverCountsAgainstThePagesPictures(t *testing.T) {
+	f := newFixture()
+	f.space.Media = uploads{store: f.store}
+	ctx := context.Background()
+	f.store.media = map[shared.ID][]shared.ID{}
+	full := f.create(t, anna, hub, "", "Full", "")
+	for range MaxMediaPerPage {
+		f.store.media[full.ID] = append(f.store.media[full.ID], f.space.IDs.NewID())
+	}
+	if _, err := (UpdatePage{Space: f.space}).Execute(ctx, as(anna), UpdatePageCommand{
+		PageID: full.ID, Change: imageCover(annasPicture),
+	}); err != nil {
+		t.Fatalf("a cover on a full page answered %v", err)
+	}
+
+	covered := f.create(t, anna, hub, "", "Covered", "")
+	if _, err := (UpdatePage{Space: f.space}).Execute(ctx, as(anna), UpdatePageCommand{
+		PageID: covered.ID, Change: imageCover(privatePic),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for range MaxMediaPerPage - 1 {
+		f.store.media[covered.ID] = append(f.store.media[covered.ID], f.space.IDs.NewID())
+	}
+	if err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(anna), covered.ID, annasFile); err != nil {
+		t.Fatalf("the last picture beside a cover answered %v", err)
+	}
+}
+
 func (uploads) Claim(context.Context, shared.ID) error { return nil }

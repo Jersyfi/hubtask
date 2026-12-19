@@ -40,15 +40,20 @@ func coverPage(ctx context.Context, t *testing.T) shared.ID {
 	return page
 }
 
-// setCover asks UpdatePage, as its door does, for an image cover naming the file.
-func setCover(ctx context.Context, t *testing.T, actor appshared.ActorContext, page, file shared.ID) error {
+// coverSpace is the pages' service over the database, every page open to its writer.
+func coverSpace(ctx context.Context, t *testing.T) knowledgeservice.Space {
 	t.Helper()
-	space := knowledgeservice.Space{
+	return knowledgeservice.Space{
 		Pages: postgres.NewPageRepository(), Containers: containerRepo(), Authorizer: openGate{}, Reader: openGate{},
 		Audit: discardAudit{}, UnitOfWork: postgres.NewUnitOfWork(appPool(ctx, t)), Clock: clock.Fixed(raceAt),
 		IDs: clockadapter.NewUUIDv7(clockadapter.System{}), Media: mediaRepo(),
 	}
-	_, err := knowledgeservice.UpdatePage{Space: space}.Descriptor().Handler.Invoke(ctx, actor, usecase.Input{
+}
+
+// setCover asks UpdatePage, as its door does, for an image cover naming the file.
+func setCover(ctx context.Context, t *testing.T, actor appshared.ActorContext, page, file shared.ID) error {
+	t.Helper()
+	_, err := knowledgeservice.UpdatePage{Space: coverSpace(ctx, t)}.Descriptor().Handler.Invoke(ctx, actor, usecase.Input{
 		"page_id": page.String(),
 		"cover":   map[string]any{"source": "IMAGE", "key": file.String(), "position": 40},
 	})
@@ -196,5 +201,66 @@ func TestAnImageCoverOfAColleaguesUnheldFileIsRefused(t *testing.T) {
 	}
 	if stored := findMedia(ctx, t, tenantA, file); stored.RefCount != 0 {
 		t.Errorf("the colleague's file counts %d, want 0", stored.RefCount)
+	}
+}
+
+// pictures gives the page as many pictures of authorA's as asked, each held and counted.
+func pictures(ctx context.Context, t *testing.T, page shared.ID, many int) {
+	t.Helper()
+	if _, err := adminPool(ctx, t).Exec(ctx, `
+		WITH made AS (
+		  INSERT INTO media_object (id, tenant_id, storage_key, mime_type, byte_size, checksum, usage,
+		    status, created_by, created_at, ref_count)
+		  SELECT gen_random_uuid(), $1::uuid, 'media/' || $1 || '/' || gen_random_uuid(), 'image/png', 9,
+		    'sha-' || gen_random_uuid(), 'ATTACHMENT', 'READY', $2, $3, 1
+		  FROM generate_series(1, $4::int)
+		  RETURNING id)
+		INSERT INTO page_media (tenant_id, page_id, media_id) SELECT $1::uuid, $5, id FROM made`,
+		tenantA.String(), authorA.String(), raceAt.Add(-24*time.Hour), many, page.String()); err != nil {
+		t.Fatalf("seeding the pictures: %v", err)
+	}
+}
+
+// The cover's own holding never counts against the page's pictures: a page that holds as many
+// pictures as it may still takes an image cover, and the cover's file is held and counted.
+func TestAFullPageStillTakesAnImageCover(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	file, _ := raceFile(ctx, t, store, time.Time{})
+	page := coverPage(ctx, t)
+	pictures(ctx, t, page, knowledgeservice.MaxMediaPerPage)
+
+	if err := setCover(ctx, t, coverActor(tenantA, authorA), page, file); err != nil {
+		t.Fatalf("a cover on a full page: %v", err)
+	}
+	if got := pageCoverKey(ctx, t, page); got != file.String() {
+		t.Errorf("the page's cover names %q, want the file", got)
+	}
+	if stored := findMedia(ctx, t, tenantA, file); stored.RefCount != 1 {
+		t.Errorf("the cover's file counts %d, want 1", stored.RefCount)
+	}
+}
+
+// The limit on the pictures in a page's body stays as it was beside a cover: a page with a cover
+// and one picture short of the limit takes one more picture, and then no more.
+func TestAPagesCoverLeavesItsPictureLimitAsItWas(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	cover, _ := raceFile(ctx, t, store, time.Time{})
+	last, _ := raceFile(ctx, t, store, time.Time{})
+	beyond, _ := raceFile(ctx, t, store, time.Time{})
+	page := coverPage(ctx, t)
+	if err := setCover(ctx, t, coverActor(tenantA, authorA), page, cover); err != nil {
+		t.Fatalf("the cover: %v", err)
+	}
+	pictures(ctx, t, page, knowledgeservice.MaxMediaPerPage-1)
+
+	attach := knowledgeservice.AttachPageMedia{Space: coverSpace(ctx, t)}
+	if err := attach.Execute(ctx, coverActor(tenantA, authorA), page, last); err != nil {
+		t.Fatalf("the last picture the page may hold: %v", err)
+	}
+	err := attach.Execute(ctx, coverActor(tenantA, authorA), page, beyond)
+	if e := shared.AsError(err); e == nil || e.DetailCode != "pages.media_full" {
+		t.Errorf("a picture beyond the limit: %v, want pages.media_full", err)
 	}
 }

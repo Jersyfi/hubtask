@@ -197,10 +197,16 @@ func (q *Queries) CountPageLanguageLinksAcross(ctx context.Context, ids []pgtype
 }
 
 const countPageMedia = `-- name: CountPageMedia :one
-SELECT count(*)::int FROM page_media
-WHERE tenant_id = current_tenant_id() AND page_id = $1
+SELECT count(*)::int FROM page_media pm
+WHERE pm.tenant_id = current_tenant_id() AND pm.page_id = $1
+  AND NOT EXISTS (
+    SELECT 1 FROM page p
+    WHERE p.tenant_id = current_tenant_id() AND p.id = pm.page_id
+      AND p.cover->>'source' = 'IMAGE' AND p.cover->>'key' = pm.media_id::text)
 `
 
+// The pictures and files a page holds for its body: the file its image cover names is held too,
+// and never counts against the page's limit.
 func (q *Queries) CountPageMedia(ctx context.Context, pageID pgtype.UUID) (int32, error) {
 	row := q.db.QueryRow(ctx, countPageMedia, pageID)
 	var column_1 int32
