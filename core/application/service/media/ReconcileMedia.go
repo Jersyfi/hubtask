@@ -70,8 +70,12 @@ type ReconcileMedia struct {
 // after every server counts boards, pages and templates comes back, so no person's Delete made
 // before, or through a server of the previous release, is undone. No table names the running
 // servers, so each release's first recount writes a record into the instance journal, and the
-// first record of the second release that wrote one is the moment: a release runs only beside
-// the one before it (versioning-release.md §4).
+// first record of the second release that wrote one is the moment. A rolling update runs a release
+// beside the one deployed before it (versioning-release.md §4), whichever releases the upgrade
+// skipped (§5), and only a release that counts writes a record, so the second to write one runs
+// beside one that counts. A rollback goes back one release (deployment.md §5); one from the first
+// counting release to the release before it, upgraded again past it, runs a server that does not
+// count during that rollout: the rolling-update window the concept Open items accepts.
 //
 // Both answers are kept for the process's life, once the pass that found them has committed. A
 // server that found no moment is of a release that runs beside one that may not count, and stays

@@ -213,8 +213,9 @@ WHERE NOT EXISTS (SELECT 1 FROM instance_event e
 
 -- name: MediaCountedEverywhere :many
 -- The first record of the second release that recounted; none while only one release has. A
--- release runs only beside the one before it (versioning-release.md §4), so by then no server that
--- does not count is left.
+-- rolling update runs a release beside the one deployed before it, whichever releases it skipped
+-- (versioning-release.md §4, §5), and only a counting release records, so by then no server that
+-- does not count is left (the one rollback window that remains: ReconcileMedia's Counting).
 SELECT r.first_at::timestamptz AS counted_everywhere
 FROM (
   SELECT details->>'release' AS release, min(occurred_at) AS first_at
