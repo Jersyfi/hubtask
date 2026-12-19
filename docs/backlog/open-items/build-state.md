@@ -76,9 +76,18 @@ alone five times and its cause is found and recorded; it is never retried until 
 
 ## 5. Next step
 
-The builder of U.1 works in a worktree of its own on the branch `fix/import-run-kinds`. Next: its
-independent review, then U.2 on `fix/files-claimed`, then the owner's word to merge both. After
-that this branch takes `main` in and stage 1 starts with its cut (`stages/s1.md`).
+State on 2026-12-19, afternoon:
+
+- U.1 (#1982) is pull request #2034: reviewed twice, eleven findings fixed, ready. Its required
+  check waits because `main` is red.
+- `main` is red since 955d67218 in the job "Shell (Windows)": the runner image ships an Edge
+  WebDriver one major ahead of its WebView2 runtime. A builder fixes it on the branch
+  `fix/windows-walk-driver` in a pull request of its own. Once `main` is green, re-run #2034's
+  required check.
+- U.2 (#2030) is draft pull request #2035, built with the revival. Its independent review runs;
+  then its fixes, the walks `make e2e SUITES="fileviewer whiteboardmedia"`, and *Ready*.
+- Then the owner's word to merge #2034 and #2035, this branch takes `main` in, v0.11.0 is released
+  (point 6), and stage 1 starts with its cut (`stages/s1.md`).
 
 ## 6. Decisions
 
