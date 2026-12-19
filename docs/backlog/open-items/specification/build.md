@@ -106,12 +106,18 @@ branch then starts from `main` with both merged: §U is not built on it, its mig
 **Route B: the first steps of the concept's branch.** The same steps, on the branch, before stage
 1. Then the two fixes reach `main` only with the whole concept.
 
-**U.1 #1982 — the import kinds.**
-1. Red: `test/integration/import_test.go` inserts an import run of every kind of the contract's
-   enum, taken from the generated type. Today four kinds fail at the insert.
+**U.1 #1982 — the import kinds.** Built on 2026-12-19 in its own pull request.
+1. Red: `test/integration/import_test.go` holds the contract's enum, the domain's list
+   `importer.Kinds()` and the kinds the database's check admits equal in both directions, then
+   writes a run of every kind. The contract's enum is read from `api/openapi.yaml`, because the
+   generated type holds no list of its values. Before the migration four kinds fail at the insert.
 2. Migration 0476 (`NOT VALID`), then 0477 (`VALIDATE`). `make generate` leaves no diff.
-3. UC-IMP-05 and UC-IMP-01 `checked_by` gain the test; UC-IMP-05 *Today* corrected.
-**Delivers:** every import kind can be written again.
+3. A second test lands a Markdown, an HTML, a Word and an Excel import through the database.
+4. UC-IMP-05's `checked_by` gains the test file; UC-IMP-01 names it already. UC-IMP-05 is
+   `verified` and has no *Today* to correct.
+5. `hubctl import` takes the three kinds it refused by name, and claims the content type the web
+   app claims.
+**Delivers:** every import kind can be written again, from the app, the tool door and `hubctl`.
 
 **U.2 #2030 — the files.**
 1. Red: `test/integration/media_reconcile_race_test.go` (new): (a) a marked object an attachment
