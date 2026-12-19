@@ -24423,8 +24423,9 @@ paths:
       x-hubtask-rest: generated
       description: >
         Removes an unreferenced media object: the record now, the bytes through the
-        reconciliation job. Refused while anything references it - detach it or clear the cover
-        first. Only the uploader or an administrator may.
+        reconciliation job. Refused while anything still shows it - an entry, a cover, a picture,
+        a board, a page or a template - and a file a board, a page or a template holds goes on its
+        own once nothing shows it any more. Only the uploader or an administrator may.
       responses:
         "204":
           description: Removed
