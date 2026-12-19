@@ -10,6 +10,8 @@ import (
 	"context"
 	"errors"
 	"os"
+	"regexp"
+	"slices"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -107,11 +109,11 @@ func TestAnImportRunIsWrittenAndReadBackWhole(t *testing.T) {
 	}
 }
 
-// Every kind the contract offers is one a run can be written with (UC-IMP-05 checks 6 and 7,
-// UC-IMP-01 check 10). The list is read from api/openapi.yaml rather than written here again: the
-// generated type holds no list of its values, and a kind the contract and the domain know but
-// import_run_kind_check does not fails every import of that kind at the insert, where no unit test
-// looks.
+// The kinds are one set in three places: the contract's ImportKind enum, the domain's Kinds and
+// import_run_kind_check. A kind the contract and the domain know but the check does not fails every
+// import of that kind at the insert, where no unit test looks. The enum is read from
+// api/openapi.yaml because the generated type holds no list of its values; then a run of each kind
+// is written and read back.
 func TestARunOfEveryContractKindIsWritten(t *testing.T) {
 	ctx := context.Background()
 	seedContainerTenants(ctx, t)
@@ -133,6 +135,26 @@ func TestARunOfEveryContractKindIsWritten(t *testing.T) {
 	kinds := spec.Components.Schemas["ImportKind"].Enum
 	if len(kinds) == 0 {
 		t.Fatal("the contract declares no ImportKind enum")
+	}
+	domainKinds := make([]string, 0, len(domain.Kinds()))
+	for _, kind := range domain.Kinds() {
+		domainKinds = append(domainKinds, string(kind))
+	}
+	var definition string
+	if err := adminPool(ctx, t).QueryRow(ctx, `SELECT pg_get_constraintdef(oid) FROM pg_constraint
+		WHERE conrelid = 'import_run'::regclass AND conname = 'import_run_kind_check'`).Scan(&definition); err != nil {
+		t.Fatalf("reading the check: %v", err)
+	}
+	var checked []string
+	for _, match := range regexp.MustCompile(`'([A-Z_]+)'`).FindAllStringSubmatch(definition, -1) {
+		checked = append(checked, match[1])
+	}
+	want := slices.Sorted(slices.Values(kinds))
+	if got := slices.Sorted(slices.Values(domainKinds)); !slices.Equal(got, want) {
+		t.Errorf("the domain's kinds %v are not the contract's %v", got, want)
+	}
+	if got := slices.Sorted(slices.Values(checked)); !slices.Equal(got, want) {
+		t.Errorf("import_run_kind_check admits %v, the contract names %v", got, want)
 	}
 
 	for _, value := range kinds {
