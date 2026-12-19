@@ -13,10 +13,10 @@ import (
 )
 
 func TestParseKindReadsTheContractsEnumAndRefusesTheRest(t *testing.T) {
-	for _, value := range []string{"CSV", "TRELLO", "GOOGLE_TASKS", "MICROSOFT_TODO", "JIRA", "CONFLUENCE", "MARKDOWN", "HTML", "DOCX"} {
-		kind, err := importer.ParseKind(value)
-		if err != nil || string(kind) != value {
-			t.Errorf("%s: %v %v", value, kind, err)
+	for _, want := range importer.Kinds() {
+		kind, err := importer.ParseKind(string(want))
+		if err != nil || kind != want {
+			t.Errorf("%s: %v %v", want, kind, err)
 		}
 	}
 	for _, value := range []string{"", "csv", "jira", "SPREADSHEET"} {
