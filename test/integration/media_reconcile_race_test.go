@@ -421,7 +421,9 @@ func TestOnlyAFileMarkedAfterEveryServerCountsComesBack(t *testing.T) {
 	}{{"0.10.0-counting", moment.Add(-24 * time.Hour)}, {"0.11.0-everywhere", moment}} {
 		if _, err := adminPool(ctx, t).Exec(ctx, `
 			INSERT INTO instance_event (id, occurred_at, action, details)
-			VALUES ($1, $2, 'media.references_counted', jsonb_build_object('release', $3::text))`,
+			SELECT $1, $2, 'media.references_counted', jsonb_build_object('release', $3::text)
+			WHERE NOT EXISTS (SELECT 1 FROM instance_event
+			                  WHERE action = 'media.references_counted' AND details->>'release' = $3::text)`,
 			freshID(t).String(), record.at, record.release); err != nil {
 			t.Fatal(err)
 		}
