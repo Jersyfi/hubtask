@@ -182,6 +182,92 @@ func TestARunOfEveryContractKindIsWritten(t *testing.T) {
 	}
 }
 
+// The four file kinds through the runner into the database (UC-IMP-05 checks 6 and 7, UC-IMP-01
+// check 10): each file is staged, converted and applied, and what it lands is read back - the
+// Markdown and HTML pages with their link as a page reference and the Markdown picture as the
+// page's file, the document's page, the workbook's collection and entries.
+func TestTheFileKindsLandThroughTheDatabase(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	png := []byte("\x89PNG\r\n\x1a\nthe picture")
+	workbook := zipOf(t, map[string][]byte{
+		"xl/workbook.xml":            []byte(`<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Tasks" sheetId="1" r:id="rId1"/></sheets></workbook>`),
+		"xl/_rels/workbook.xml.rels": []byte(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>`),
+		"xl/worksheets/sheet1.xml": []byte(`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>` +
+			`<row r="1"><c r="A1" t="inlineStr"><is><t>title</t></is></c></row>` +
+			`<row r="2"><c r="A2" t="inlineStr"><is><t>Eins</t></is></c></row>` +
+			`<row r="3"><c r="A3" t="inlineStr"><is><t>Zwei</t></is></c></row></sheetData></worksheet>`),
+	})
+	for _, c := range []struct {
+		kind  domain.Kind
+		file  []byte
+		check func(t *testing.T, hub shared.ID)
+	}{
+		{domain.KindMarkdown, zipOf(t, map[string][]byte{
+			"Guide.md": []byte("# Guide\n\nSee [the steps](Steps.md).\n"),
+			"Steps.md": []byte("# Steps\n\n![a picture](pic.png)\n"),
+			"pic.png":  png,
+		}), func(t *testing.T, hub shared.ID) {
+			pagesWithReference(ctx, t, hub, "Guide", "Steps")
+			if n := importedCount(ctx, t, `SELECT count(*) FROM page_media g JOIN page p ON p.id = g.page_id AND p.tenant_id = g.tenant_id
+				JOIN media_object m ON m.id = g.media_id AND m.tenant_id = g.tenant_id
+				WHERE p.hub_id = $1 AND p.title = 'Steps' AND m.storage_key <> ''
+				  AND p.body LIKE '%hubtask:media/' || m.id::text || '%'`, hub.String()); n != 1 {
+				t.Errorf("the page's picture: %d", n)
+			}
+		}},
+		{domain.KindHTML, zipOf(t, map[string][]byte{
+			"guide.html": []byte(`<html><head><title>Guide</title></head><body><p>See <a href="steps.html">the steps</a>.</p></body></html>`),
+			"steps.html": []byte(`<html><head><title>Steps</title></head><body><p>One, two.</p></body></html>`),
+		}), func(t *testing.T, hub shared.ID) {
+			pagesWithReference(ctx, t, hub, "Guide", "Steps")
+		}},
+		{domain.KindDOCX, zipOf(t, map[string][]byte{
+			"[Content_Types].xml": []byte("<Types/>"),
+			"word/document.xml": []byte(`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>` +
+				`<w:p><w:r><w:t>Bring your badge.</w:t></w:r></w:p></w:body></w:document>`),
+		}), func(t *testing.T, hub shared.ID) {
+			if n := importedCount(ctx, t, `SELECT count(*) FROM page WHERE hub_id = $1 AND body LIKE '%Bring your badge.%'`, hub.String()); n != 1 {
+				t.Errorf("the document's page: %d", n)
+			}
+		}},
+		{domain.KindXLSX, workbook, func(t *testing.T, hub shared.ID) {
+			if n := importedCount(ctx, t, `SELECT count(*) FROM work_item w JOIN container c ON c.id = w.collection_id AND c.tenant_id = w.tenant_id
+				WHERE c.parent_id = $1 AND w.title IN ('Eins', 'Zwei')`, hub.String()); n != 2 {
+				t.Errorf("the workbook's entries under the hub: %d", n)
+			}
+		}},
+	} {
+		t.Run(string(c.kind), func(t *testing.T) {
+			hub := freshID(t)
+			if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+				_, err := containerRepo().Insert(ctx, containerIn(tenantA, authorA, hub, "Imports "+string(c.kind), "a5"))
+				return err
+			}); err != nil {
+				t.Fatalf("seeding the hub: %v", err)
+			}
+			run := runImport(ctx, t, storage.NewLocalStorage(t.TempDir()), hub, c.kind, c.file)
+			if run.Status != domain.StatusSucceeded {
+				t.Fatalf("the run did not succeed: %+v", run)
+			}
+			c.check(t, hub)
+		})
+	}
+}
+
+// pagesWithReference holds that the hub has exactly the two pages and that the first refers to the
+// second by a page reference.
+func pagesWithReference(ctx context.Context, t *testing.T, hub shared.ID, from, to string) {
+	t.Helper()
+	if n := importedCount(ctx, t, `SELECT count(*) FROM page WHERE hub_id = $1 AND title IN ($2, $3)`, hub.String(), from, to); n != 2 {
+		t.Errorf("the pages %s and %s: %d", from, to, n)
+	}
+	if n := importedCount(ctx, t, `SELECT count(*) FROM page f JOIN page s ON s.hub_id = f.hub_id AND s.tenant_id = f.tenant_id
+		WHERE f.hub_id = $1 AND f.title = $2 AND s.title = $3 AND f.body LIKE '%hubtask:page/' || s.id::text || '%'`, hub.String(), from, to); n != 1 {
+		t.Errorf("%s refers to %s: %d", from, to, n)
+	}
+}
+
 // Gate SG-3: every method of the port, from the other tenant.
 func TestAnImportRunIsInvisibleFromAnotherTenant(t *testing.T) {
 	ctx := context.Background()
