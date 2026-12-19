@@ -8,6 +8,7 @@
 package importer
 
 import (
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -45,12 +46,20 @@ func (k Kind) LandsPages() bool {
 	return k == KindWiki || k == KindMarkdown || k == KindHTML || k == KindDOCX
 }
 
+// Kinds is every kind, the one list the operation's enum and ParseKind read. The contract's enum
+// and import_run_kind_check name the same set, held equal by test/integration/import_test.go.
+func Kinds() []Kind {
+	return []Kind{
+		KindCSV, KindTrello, KindGoogleTasks, KindMicrosoftTodo, KindIssueTracker, KindWiki,
+		KindMarkdown, KindHTML, KindDOCX, KindXLSX,
+	}
+}
+
 // ParseKind reads a submitted kind. The contract's enum is the whole list; which of them this
 // build converts is the converters' business and refused by name there.
 func ParseKind(value string) (Kind, error) {
 	kind := Kind(value)
-	switch kind {
-	case KindCSV, KindTrello, KindGoogleTasks, KindMicrosoftTodo, KindIssueTracker, KindWiki, KindMarkdown, KindHTML, KindDOCX, KindXLSX:
+	if slices.Contains(Kinds(), kind) {
 		return kind, nil
 	}
 	return "", shared.ErrValidation.
