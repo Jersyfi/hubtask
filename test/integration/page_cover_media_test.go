@@ -23,7 +23,8 @@ import (
 
 // UC-MED-03 and UC-DOC-16: setting a page's image cover places its file on the page as attaching a
 // picture does - held by the page and claimed in the same transaction - and a file marked for
-// deletion, or one of another workspace, is refused with media.not_found at /cover/key.
+// deletion, one of another workspace, or one the writer neither uploaded nor reads through a page
+// is refused with media.not_found at /cover/key.
 
 // coverPage seeds a page of authorA's in a hub of tenantA, without a cover.
 func coverPage(ctx context.Context, t *testing.T) shared.ID {
@@ -166,5 +167,34 @@ func TestAnImageCoverOfAnotherWorkspacesFileIsRefused(t *testing.T) {
 	}
 	if held := countIn(ctx, t, `SELECT count(*) FROM page_media WHERE media_id = $1`, foreign.String()); held != 0 {
 		t.Errorf("%d holdings of another workspace's file, want none", held)
+	}
+}
+
+// A file of the same workspace that the writer did not upload and that no page holds is no cover:
+// refused as not found, as AttachPageMedia refuses it as a picture.
+func TestAnImageCoverOfAColleaguesUnheldFileIsRefused(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	seedContainerTenants(ctx, t)
+	colleague := freshID(t)
+	if _, err := adminPool(ctx, t).Exec(ctx,
+		`INSERT INTO account (id, tenant_id, display_name) VALUES ($1, $2, 'Colleague')`,
+		colleague.String(), tenantA.String()); err != nil {
+		t.Fatal(err)
+	}
+	file, _ := raceFileIn(ctx, t, store, tenantA, colleague, time.Time{})
+	page := coverPage(ctx, t)
+
+	if err := setCover(ctx, t, coverActor(tenantA, authorA), page, file); !isCoverFileRefusal(err) {
+		t.Errorf("a cover of a colleague's file no page holds: %v, want media.not_found at /cover/key", err)
+	}
+	if got := pageCoverKey(ctx, t, page); got != "" {
+		t.Errorf("the page's cover names %q, want none", got)
+	}
+	if held := countIn(ctx, t, `SELECT count(*) FROM page_media WHERE media_id = $1`, file.String()); held != 0 {
+		t.Errorf("%d holdings of the colleague's file, want none", held)
+	}
+	if stored := findMedia(ctx, t, tenantA, file); stored.RefCount != 0 {
+		t.Errorf("the colleague's file counts %d, want 0", stored.RefCount)
 	}
 }

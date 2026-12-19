@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
 	"github.com/Jersyfi/hubtask/core/domain/model/media"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
@@ -188,6 +189,29 @@ func TestAttachingWhatAPageHoldsAgainIsARetry(t *testing.T) {
 	}
 	if err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(anna), page.ID, annasFile); code(err) != "pages.media_full" {
 		t.Fatalf("a new file on a full page answered %v", err)
+	}
+}
+
+// imageCover is the change that sets an image cover naming the file.
+func imageCover(file shared.ID) domain.Change {
+	return domain.Change{Cover: &domain.CoverChange{Cover: &domain.Cover{Source: domain.CoverImage, Key: file.String()}}}
+}
+
+// UC-DOC-16 check 4: a file of the same workspace that the writer did not upload and reads through no
+// page is no cover, as it is no picture: refused as not found at /cover/key, and the page holds nothing.
+func TestAnImageCoverOfAFileTheWriterMayNotUseIsNotFound(t *testing.T) {
+	f := newFixture()
+	f.space.Media = uploads{store: f.store}
+	page := f.create(t, anna, hub, "", "Handbook", "")
+	_, err := (UpdatePage{Space: f.space}).Execute(context.Background(), as(bert), UpdatePageCommand{
+		PageID: page.ID, Change: imageCover(annasPicture),
+	})
+	if e := shared.AsError(err); e == nil || e.DetailCode != "media.not_found" || len(e.Fields) != 1 ||
+		e.Fields[0].Path != "/cover/key" {
+		t.Fatalf("a cover of a file Bert may not use answered %v", err)
+	}
+	if held := f.store.media[page.ID]; len(held) != 0 {
+		t.Fatalf("the page holds %v", held)
 	}
 }
 
