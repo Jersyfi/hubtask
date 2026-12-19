@@ -57,6 +57,7 @@ type (
 	// ends.
 	ObjectFinder interface {
 		Find(ctx context.Context, id shared.ID) (media.Object, error)
+		Claim(ctx context.Context, id shared.ID) error
 		MarkDeleted(ctx context.Context, id shared.ID, at time.Time) (bool, error)
 	}
 	// ContainerFinder answers the hub, and the collection an import lands in.
@@ -206,6 +207,15 @@ func (h ImportEntries) Execute(
 			Mapping: cmd.Mapping, Zone: actor.TimeZone, Language: actor.Locale, DryRun: cmd.DryRun,
 			Status: domain.StatusPending, CreatedAt: h.Clock.Now(),
 		}); err != nil {
+			return err
+		}
+		// The run holds its file as a placement does: one marked since checkObject is refused,
+		// so no run names a file a person's Delete or a pass marked (UC-MED-03).
+		if err := h.Objects.Claim(ctx, cmd.MediaID); err != nil {
+			if errors.Is(err, shared.ErrNotFound) {
+				return shared.ErrNotFound.WithDetail("media.not_found").
+					WithParams(map[string]string{"media_id": cmd.MediaID.String()})
+			}
 			return err
 		}
 		// Into a collection, a kind of its own: a process of the release before, which would land

@@ -12,9 +12,11 @@ import (
 	"testing"
 	"time"
 
+	importservice "github.com/Jersyfi/hubtask/core/application/service/importer"
 	mediaservice "github.com/Jersyfi/hubtask/core/application/service/media"
 	whiteboardservice "github.com/Jersyfi/hubtask/core/application/service/whiteboard"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	importdomain "github.com/Jersyfi/hubtask/core/domain/model/importer"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/port/clock"
 	env "github.com/Jersyfi/hubtask/core/port/environment"
@@ -461,5 +463,114 @@ func TestOnlyAFileMarkedAfterEveryServerCountsComesBack(t *testing.T) {
 	if rows := countIn(ctx, t, `SELECT count(*) FROM instance_event
 		WHERE action = 'media.references_counted' AND details->>'release' = '0.11.0-everywhere'`); rows != 1 {
 		t.Errorf("%d records of the release, want the one that stood", rows)
+	}
+}
+
+// raceImportFile seeds a confirmed import file of authorA's, whose last zero the recount stamped
+// at stamped; a zero stamp leaves it unstamped.
+func raceImportFile(ctx context.Context, t *testing.T, stamped time.Time) shared.ID {
+	t.Helper()
+	seedContainerTenants(ctx, t)
+	id := freshID(t)
+	var stamp any
+	if !stamped.IsZero() {
+		stamp = stamped
+	}
+	if _, err := adminPool(ctx, t).Exec(ctx, `
+		INSERT INTO media_object (id, tenant_id, storage_key, mime_type, byte_size, checksum, usage,
+		  status, created_by, created_at, unreferenced_since)
+		VALUES ($1, $2, $3, 'text/csv', 9, $4, 'IMPORT', 'READY', $5, $6, $7)`,
+		id.String(), tenantA.String(), "media/"+tenantA.String()+"/"+id.String(), "sha-"+id.String(),
+		authorA.String(), raceAt.Add(-24*time.Hour), stamp); err != nil {
+		t.Fatalf("seeding the import's file: %v", err)
+	}
+	return id
+}
+
+// heldRuns writes an import's run only once released, after saying it is about to: the point
+// between the import's judgement of its file and its write.
+type heldRuns struct {
+	postgres.ImportRunRepository
+	reached chan struct{}
+	release chan struct{}
+}
+
+func (h heldRuns) Insert(ctx context.Context, run importdomain.Run) error {
+	h.reached <- struct{}{}
+	<-h.release
+	return h.ImportRunRepository.Insert(ctx, run)
+}
+
+// importBehind asks for an import of the file into the hub, held at the barrier or, with runs
+// given, before its run is written; it answers the outcome once released.
+func importBehind(ctx context.Context, t *testing.T, held persistence.UnitOfWork, runs *heldRuns, reached <-chan struct{}, hub, file shared.ID) <-chan error {
+	t.Helper()
+	accept := importservice.ImportEntries{
+		Runs: importRunRepo(), Objects: mediaRepo(), Containers: containerRepo(), Authorizer: allowAll{},
+		Jobs: jobQueue(t), Kinds: []importdomain.Kind{importdomain.KindCSV}, Audit: discardAudit{},
+		UnitOfWork: held, Clock: clock.Fixed(raceAt), IDs: clockadapter.NewUUIDv7(clockadapter.System{}),
+	}
+	if runs != nil {
+		accept.Runs = runs
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := accept.Execute(ctx, mediaActor(tenantA, authorA), importservice.ImportCommand{
+			MediaID: file, Kind: importdomain.KindCSV, HubID: hub,
+		})
+		done <- err
+	}()
+	select {
+	case <-reached:
+	case err := <-done:
+		t.Fatalf("the import ended before its barrier: %v", err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("the import never reached its barrier")
+	}
+	return done
+}
+
+// (i) A deletion by hand beside an import's acceptance: the import has judged its file live, the
+// deletion marks it, then the import writes its run. The import is refused, and no run names a
+// marked file - which a revival would otherwise bring back against the person's Delete.
+func TestAnImportAfterADeletionByHandIsRefused(t *testing.T) {
+	ctx := context.Background()
+	file := raceImportFile(ctx, t, time.Time{})
+	hub, _ := hubWithCollection(ctx, t, tenantA, authorA)
+
+	runs := &heldRuns{ImportRunRepository: importRunRepo(), reached: make(chan struct{}, 1), release: make(chan struct{})}
+	accepted := importBehind(ctx, t, postgres.NewUnitOfWork(appPool(ctx, t)), runs, runs.reached, hub, file)
+	if err := handDelete(ctx, t, file); err != nil {
+		t.Fatalf("deleting by hand: %v", err)
+	}
+	close(runs.release)
+	if err := awaitErr(t, accepted, "the import"); !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("importing a file deleted meanwhile: %v, want not found", err)
+	}
+	if countIn(ctx, t, `SELECT count(*) FROM import_run WHERE media_id = $1`, file.String()) != 0 {
+		t.Error("an import run names a file marked for deletion")
+	}
+}
+
+// (j) A pass beside an import's acceptance, on a file whose last zero is older than the grace: the
+// import's claim clears the stamp, so the pass that waited on the row does not mark it.
+func TestAnImportsClaimKeepsThePassFromMarking(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	file := raceImportFile(ctx, t, raceAt.Add(-3*raceGrace))
+	hub, _ := hubWithCollection(ctx, t, tenantA, authorA)
+
+	held := newBarrier(ctx, t, false)
+	accepted := importBehind(ctx, t, held, nil, held.reached, hub, file)
+	pass := passBesideAWait(ctx, t, racePass(ctx, t, store, raceAt))
+	close(held.release)
+	if err := awaitErr(t, accepted, "the import"); err != nil {
+		t.Fatalf("importing: %v", err)
+	}
+	if err := awaitErr(t, pass, "the pass"); err != nil {
+		t.Fatalf("the pass: %v", err)
+	}
+	if _, marked := rowOf(ctx, t, file); marked {
+		t.Error("the pass marked a file an import named while it ran")
 	}
 }

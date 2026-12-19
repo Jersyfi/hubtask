@@ -111,6 +111,12 @@ func (r *runs) Finish(_ context.Context, outcome domain.Outcome) error {
 type objects struct {
 	rows    map[shared.ID]media.Object
 	deleted []shared.ID
+	claimed []shared.ID
+}
+
+func (o *objects) Claim(_ context.Context, id shared.ID) error {
+	o.claimed = append(o.claimed, id)
+	return nil
 }
 
 func (o *objects) Find(_ context.Context, id shared.ID) (media.Object, error) {
