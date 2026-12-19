@@ -14,6 +14,7 @@ import (
 	"time"
 
 	mediarepo "github.com/Jersyfi/hubtask/core/application/repository/media"
+	privacyrepo "github.com/Jersyfi/hubtask/core/application/repository/privacy"
 	importservice "github.com/Jersyfi/hubtask/core/application/service/importer"
 	mediaservice "github.com/Jersyfi/hubtask/core/application/service/media"
 	whiteboardservice "github.com/Jersyfi/hubtask/core/application/service/whiteboard"
@@ -127,12 +128,23 @@ func bytesKept(ctx context.Context, t *testing.T, store storage.LocalStorage, ke
 }
 
 // barrier is a unit of work whose write transaction stops at a point and says so, until released:
-// before its work, or after it and its claims, just before the commit.
+// before its work, after its work and before the claims it holds for the commit, or after those
+// claims, just before the commit.
 type barrier struct {
 	persistence.UnitOfWork
-	beforeWork bool
-	reached    chan struct{}
-	release    chan struct{}
+	beforeWork   bool
+	beforeClaims bool
+	reached      chan struct{}
+	release      chan struct{}
+}
+
+// newBarrierBeforeClaims is a barrier that stops once the work has written its holdings and before
+// the claims held for the commit run.
+func newBarrierBeforeClaims(ctx context.Context, t *testing.T) barrier {
+	t.Helper()
+	held := newBarrier(ctx, t, false)
+	held.beforeClaims = true
+	return held
 }
 
 func newBarrier(ctx context.Context, t *testing.T, beforeWork bool) barrier {
@@ -148,6 +160,13 @@ func (b barrier) Within(ctx context.Context, scope persistence.Scope, fn func(co
 		if b.beforeWork {
 			b.reached <- struct{}{}
 			<-b.release
+			return fn(ctx)
+		}
+		if b.beforeClaims {
+			// Held before the work, so it runs first at the commit, ahead of the work's claims.
+			if _, held := persistence.HeldBeforeCommit(ctx, barrierKey{}, func() barrierStop { return barrierStop(b) }); !held {
+				return errors.New("the barrier found nothing that holds work before the commit")
+			}
 			return fn(ctx)
 		}
 		if err := fn(ctx); err != nil {
@@ -800,5 +819,156 @@ func TestAPlacementAcrossTwoBatchesDoesNotDeadlockThePass(t *testing.T) {
 		if _, marked := rowOf(ctx, t, file); marked {
 			t.Errorf("the pass marked %s", file)
 		}
+	}
+}
+
+// placedOrRefused holds a placement held between its holding's insert and its claim to the one
+// invariant: it committed with its file live and counted, or its whole transaction was refused and
+// no board holds the file. Never a committed holding of a marked or gone file.
+func placedOrRefused(ctx context.Context, t *testing.T, err error, file shared.ID) {
+	t.Helper()
+	holdings := countIn(ctx, t, `SELECT count(*) FROM whiteboard_media WHERE media_id = $1`, file.String())
+	if err == nil {
+		live := countIn(ctx, t, `SELECT count(*) FROM media_object
+			WHERE id = $1 AND deleted_at IS NULL AND ref_count >= 1`, file.String())
+		if live != 1 || holdings != 1 {
+			t.Errorf("the placement committed, the file live and counted %v, held %d times", live == 1, holdings)
+		}
+		return
+	}
+	if holdings != 0 {
+		t.Errorf("a refused placement left %d holdings of the file", holdings)
+	}
+}
+
+// (n) A pass's batch between a placement's holding and its claim, on a file whose last zero is
+// older than the grace: the batch does not see the uncommitted holding and marks the file, so the
+// claim held for the commit refuses the whole placement.
+func TestAPassBetweenAHoldingAndItsClaimLeavesNoHoldingOfAMarkedFile(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	file, _ := raceFile(ctx, t, store, raceAt.Add(-3*raceGrace))
+	_, board, _ := seedBoard(ctx, t)
+
+	held := newBarrierBeforeClaims(ctx, t)
+	placed := placeBehind(ctx, t, held, board, file)
+	pass := passBesideAWait(ctx, t, racePass(ctx, t, store, raceAt))
+	if err := awaitErr(t, pass, "the pass"); err != nil {
+		t.Fatalf("the pass: %v", err)
+	}
+	close(held.release)
+	err := awaitErr(t, placed, "the placement")
+	placedOrRefused(ctx, t, err, file)
+	if !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("placing a file the pass marked meanwhile: %v, want not found", err)
+	}
+}
+
+// (o) A person's Delete between a placement's holding and its claim. The Delete marks the file,
+// then its audit entry waits on the placement's (the trail is one chain per workspace), and the
+// placement's claim waits on the Delete's mark: the database ends one of the two, and either way
+// no board holds a marked file.
+func TestADeleteBetweenAHoldingAndItsClaimLeavesNoHoldingOfAMarkedFile(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	file, _ := raceFile(ctx, t, store, time.Time{})
+	_, board, _ := seedBoard(ctx, t)
+
+	held := newBarrierBeforeClaims(ctx, t)
+	placed := placeBehind(ctx, t, held, board, file)
+	deleted := make(chan error, 1)
+	go func() { deleted <- handDelete(ctx, t, file) }()
+	awaitALockWait(ctx, t, deleted, "the Delete")
+	close(held.release)
+	placedOrRefused(ctx, t, awaitErr(t, placed, "the placement"), file)
+	_ = awaitErr(t, deleted, "the Delete")
+}
+
+// (o') The Delete's mark committed between a placement's holding and its claim, as the statement
+// a Delete runs: the claim held for the commit refuses the whole placement.
+func TestAMarkCommittedBetweenAHoldingAndItsClaimRefusesThePlacement(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	file, _ := raceFile(ctx, t, store, time.Time{})
+	_, board, _ := seedBoard(ctx, t)
+
+	held := newBarrierBeforeClaims(ctx, t)
+	placed := placeBehind(ctx, t, held, board, file)
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		marked, err := mediaRepo().MarkDeleted(ctx, file, raceAt)
+		if err == nil && !marked {
+			t.Error("the uncommitted holding kept the Delete's statement from marking")
+		}
+		return err
+	}); err != nil {
+		t.Fatalf("marking: %v", err)
+	}
+	close(held.release)
+	err := awaitErr(t, placed, "the placement")
+	placedOrRefused(ctx, t, err, file)
+	if !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("placing a file marked meanwhile: %v, want not found", err)
+	}
+}
+
+// awaitALockWait answers once the work behind done waits on a lock, or has finished.
+func awaitALockWait(ctx context.Context, t *testing.T, done chan error, what string) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for countIn(ctx, t, `SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'
+		AND backend_type = 'client backend' AND datname = current_database()`) == 0 {
+		select {
+		case err := <-done:
+			done <- err
+			return
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%s neither finished nor waited", what)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// (p) An erasure between a placement's holding and its claim: the erasure marks the file, and its
+// removal waits on the holding's key lock. The claim held for the commit refuses the placement,
+// and only then does the row go.
+func TestAnErasureBetweenAHoldingAndItsClaimLeavesNoHoldingOfAGoneFile(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	file, key := raceFile(ctx, t, store, time.Time{})
+	_, board, _ := seedBoard(ctx, t)
+
+	held := newBarrierBeforeClaims(ctx, t)
+	placed := placeBehind(ctx, t, held, board, file)
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		_, err := privacyRepo().MarkMedia(ctx, []privacyrepo.Medium{{ID: file, StorageKey: key}}, raceAt)
+		return err
+	}); err != nil {
+		t.Fatalf("the erasure's mark: %v", err)
+	}
+	removed := make(chan error, 1)
+	go func() {
+		removed <- write(ctx, t, tenantA, func(ctx context.Context) error {
+			_, err := privacyRepo().DiscardMedium(ctx, file)
+			return err
+		})
+	}()
+	deadline := time.Now().Add(10 * time.Second)
+	for countIn(ctx, t, `SELECT count(*) FROM pg_stat_activity
+		WHERE wait_event_type = 'Lock' AND query LIKE '%DELETE FROM media_object%'`) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the erasure's removal never waited on the placement's holding")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	close(held.release)
+	err := awaitErr(t, placed, "the placement")
+	placedOrRefused(ctx, t, err, file)
+	if !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("placing a file the erasure marked meanwhile: %v, want not found", err)
+	}
+	if err := awaitErr(t, removed, "the erasure's removal"); err != nil {
+		t.Errorf("the erasure's removal: %v", err)
 	}
 }
