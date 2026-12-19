@@ -14,13 +14,16 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	privacyrepo "github.com/Jersyfi/hubtask/core/application/repository/privacy"
 	privacyservice "github.com/Jersyfi/hubtask/core/application/service/privacy"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/privacy"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	portclock "github.com/Jersyfi/hubtask/core/port/clock"
+	storageport "github.com/Jersyfi/hubtask/core/port/storage"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres"
+	"github.com/Jersyfi/hubtask/infrastructure/storage"
 )
 
 // QS-19 against a real PostgreSQL: "a data subject requests erasure of their data - a
@@ -315,6 +318,62 @@ func TestAnAnonymisationKeepsTheFilesAKeptEntryAndAColleaguesVersionHold(t *test
 	}
 	if rows := countIn(ctx, t, `SELECT count(*) FROM media_version WHERE earlier_media_id = $1`, earlier.String()); rows != 1 {
 		t.Error("the erasure discarded the version the person saved of a colleague's file")
+	}
+}
+
+// placingAfterTheDecision is the erasure's repository with a placement committed right after the
+// erasure decided which files go: the race between the decision and the removal.
+type placingAfterTheDecision struct {
+	postgres.PrivacyRepository
+	place func()
+}
+
+func (p placingAfterTheDecision) OrphanedMedia(ctx context.Context, accountID shared.ID) ([]privacyrepo.Medium, error) {
+	media, err := p.PrivacyRepository.OrphanedMedia(ctx, accountID)
+	if err == nil {
+		p.place()
+	}
+	return media, err
+}
+
+// UC-PRV-03 ("media nobody else uses is removed") against a placement: a file an entry claims
+// after the erasure decided it goes keeps its row and its bytes.
+func TestAFilePlacedAfterTheErasureDecidedKeepsItsBytes(t *testing.T) {
+	ctx := context.Background()
+	subject := seedSubject(ctx, t, "dora-"+freshID(t).String()+"@example.org")
+	store := storage.NewLocalStorage(t.TempDir())
+	key := "media/" + subject.media.String()
+	if err := store.Put(ctx, storageport.Upload{
+		Key: key, Content: strings.NewReader("the bytes"), Size: 9, ContentType: "text/plain",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	eraser := eraserFor(t)
+	eraser.Objects = store
+	eraser.Erasure = placingAfterTheDecision{PrivacyRepository: privacyRepo(), place: func() {
+		if err := write(ctx, t, subject.tenant, func(ctx context.Context) error {
+			if _, err := mediaRepo().Add(ctx, subject.item, subject.media, shared.HLC{}); err != nil {
+				return err
+			}
+			return mediaRepo().Claim(ctx, subject.media)
+		}); err != nil {
+			t.Errorf("placing the file: %v", err)
+		}
+	}}
+	if _, err := eraser.Erase(ctx, subjectActor(subject),
+		erasureRequest(ctx, t, subject, domain.ModeAnonymize)); err != nil {
+		t.Fatalf("erasing: %v", err)
+	}
+
+	if rows := countIn(ctx, t, `SELECT count(*) FROM media_object WHERE id = $1 AND deleted_at IS NULL`,
+		subject.media.String()); rows != 1 {
+		t.Error("the erasure removed or marked a file an entry placed after its decision")
+	}
+	if object, err := store.Get(ctx, key); err != nil {
+		t.Errorf("the placed file lost its bytes: %v", err)
+	} else {
+		_ = object.Content.Close()
 	}
 }
 

@@ -358,6 +358,11 @@ func (e Eraser) erase(
 		if err := e.finishAccount(ctx, subject, plan.Account, now, &erased); err != nil {
 			return err
 		}
+		// Decided again and marked before the bytes go, the person's picture cleared by now: a
+		// file placed since OrphanedMedia stays, and a marked one is claimed by nothing.
+		if orphaned, err = e.Erasure.MarkMedia(ctx, orphaned, now); err != nil {
+			return err
+		}
 		if e.LastMember != nil && (erased.AccountAnonymised || erased.AccountRemoved) {
 			if _, err := e.LastMember.AfterMemberLeft(ctx, actor.TenantID, held); err != nil {
 				return err
@@ -572,8 +577,8 @@ func (e Eraser) finishAccount(
 
 // discardBytes removes what the object store holds, and counts what actually went.
 //
-// A medium the store will not release keeps its row and is left to the media reconciliation, which
-// is the job that exists for exactly this (data-protection.md §5). Failing the whole erasure
+// Only media MarkMedia marked arrive here. One the store will not release keeps its marked row and
+// is left to the media reconciliation, which is the job that exists for exactly this (data-protection.md §5). Failing the whole erasure
 // over one file would leave the erasure half done and the case still open.
 func (e Eraser) discardBytes(
 	ctx context.Context, actor appshared.ActorContext, media []repository.Medium, now time.Time,

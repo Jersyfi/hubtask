@@ -358,7 +358,9 @@ entry's attachments, a person's picture, a desk's logo, the workspace's pictures
 template's, a page's and an inventory object's files, an earlier version of a file, and an
 import's file while its run waits or runs. The recount, the take, the revival, a *Delete* and an
 erasure's own file removal ask all twelve (`test/architecture/media_reference_sources_test.go`);
-an erasure keeps the person's own picture out of the list, because it clears it.
+an erasure keeps the person's own picture out of the list, because it clears it. An erasure asks
+twice: once to decide, and again once every placement holding one of its files has committed,
+marking what goes before its bytes, so a file placed in between keeps its row and its bytes.
 
 Graces ([deployment.md](./deployment.md)): a confirmed object is an orphan only after pointing at
 nothing for `HUBTASK_MEDIA_UNREFERENCED_GRACE` (1 hour, never zero; the recount stamps when a row

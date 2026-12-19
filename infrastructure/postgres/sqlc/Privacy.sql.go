@@ -538,9 +538,11 @@ func (q *Queries) DeleteMailUndeliverableOfAccount(ctx context.Context, accountI
 }
 
 const deleteMediaObject = `-- name: DeleteMediaObject :execrows
-DELETE FROM media_object WHERE tenant_id = current_tenant_id() AND id = $1
+DELETE FROM media_object
+WHERE tenant_id = current_tenant_id() AND id = $1 AND deleted_at IS NOT NULL
 `
 
+// Only a row the erasure marked (MarkMediaForErasure): nothing can claim it since.
 func (q *Queries) DeleteMediaObject(ctx context.Context, id pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteMediaObject, id)
 	if err != nil {
@@ -1648,6 +1650,91 @@ func (q *Queries) LockDataSubjectRequest(ctx context.Context, id pgtype.UUID) (p
 	var id_2 pgtype.UUID
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const lockMediaForErasure = `-- name: LockMediaForErasure :many
+SELECT id FROM media_object
+WHERE tenant_id = current_tenant_id() AND id = ANY($1::uuid[])
+ORDER BY id
+FOR UPDATE
+`
+
+// The erasure's files, locked in id order before it decides again: a placement that claimed one
+// commits first, and one that claims after it finds the row marked (ClaimMediaObject).
+func (q *Queries) LockMediaForErasure(ctx context.Context, ids []pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, lockMediaForErasure, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markMediaForErasure = `-- name: MarkMediaForErasure :many
+UPDATE media_object m SET deleted_at = COALESCE(m.deleted_at, $1)
+WHERE m.tenant_id = current_tenant_id() AND m.id = ANY($2::uuid[])
+  AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.tenant_id = m.tenant_id AND a.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM work_item w WHERE w.tenant_id = m.tenant_id AND w.cover_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM jumble_entry j WHERE j.tenant_id = m.tenant_id AND m.id = ANY(j.attachments))
+  AND NOT EXISTS (SELECT 1 FROM account p WHERE p.avatar_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM container d WHERE d.tenant_id = m.tenant_id AND d.logo_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM workspace_picture w WHERE w.tenant_id = m.tenant_id AND w.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM whiteboard_media b WHERE b.tenant_id = m.tenant_id AND b.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM whiteboard_template_media t
+                  WHERE t.tenant_id = m.tenant_id AND t.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM page_media g WHERE g.tenant_id = m.tenant_id AND g.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM cmdb_ci_media c WHERE c.tenant_id = m.tenant_id AND c.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM media_version v
+                  WHERE v.tenant_id = m.tenant_id AND v.earlier_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM import_run r
+                  WHERE r.tenant_id = m.tenant_id AND r.media_id = m.id
+                    AND r.status IN ('PENDING', 'RUNNING'))
+RETURNING m.id, m.storage_key
+`
+
+type MarkMediaForErasureParams struct {
+	At  pgtype.Timestamptz
+	Ids []pgtype.UUID
+}
+
+type MarkMediaForErasureRow struct {
+	ID         pgtype.UUID
+	StorageKey string
+}
+
+// The erasure's decision taken again, in a statement after the lock, so it sees every placement
+// that committed since MediaUploadedBy: a file something now holds stays live and keeps its bytes;
+// the rest is marked, so that no placement claims it while its bytes go (data-protection.md §5).
+// The person's own picture is cleared by now, so every source is asked.
+func (q *Queries) MarkMediaForErasure(ctx context.Context, arg MarkMediaForErasureParams) ([]MarkMediaForErasureRow, error) {
+	rows, err := q.db.Query(ctx, markMediaForErasure, arg.At, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MarkMediaForErasureRow{}
+	for rows.Next() {
+		var i MarkMediaForErasureRow
+		if err := rows.Scan(&i.ID, &i.StorageKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const mediaUploadedBy = `-- name: MediaUploadedBy :many

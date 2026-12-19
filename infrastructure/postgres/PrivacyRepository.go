@@ -934,6 +934,44 @@ func (r PrivacyRepository) OrphanedMedia(
 	return media, nil
 }
 
+// MarkMedia locks the media, then marks those nothing holds and answers them. Two statements on
+// purpose: the second's snapshot is taken after every placement holding a row has committed.
+func (r PrivacyRepository) MarkMedia(
+	ctx context.Context, media []repository.Medium, at time.Time,
+) ([]repository.Medium, error) {
+	if len(media) == 0 {
+		return nil, nil
+	}
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]shared.ID, 0, len(media))
+	for _, medium := range media {
+		ids = append(ids, medium.ID)
+	}
+	keys, err := uuidsOf(ids)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := queries.LockMediaForErasure(ctx, keys); err != nil {
+		return nil, erasureFailed("locking the media of an account", err)
+	}
+	rows, err := queries.MarkMediaForErasure(ctx, sqlc.MarkMediaForErasureParams{At: timestampOf(at), Ids: keys})
+	if err != nil {
+		return nil, erasureFailed("marking the media of an account", err)
+	}
+	marked := make([]repository.Medium, 0, len(rows))
+	for _, row := range rows {
+		mediaID, err := idFrom(row.ID)
+		if err != nil {
+			return nil, err
+		}
+		marked = append(marked, repository.Medium{ID: mediaID, StorageKey: row.StorageKey})
+	}
+	return marked, nil
+}
+
 // DiscardMedium removes one medium's row.
 func (r PrivacyRepository) DiscardMedium(ctx context.Context, mediaID shared.ID) error {
 	queries, err := queriesFrom(ctx)
