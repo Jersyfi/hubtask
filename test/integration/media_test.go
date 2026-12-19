@@ -656,3 +656,44 @@ func TestAHeldFileIsListedAndSettledInItsWorkspaceOnly(t *testing.T) {
 		t.Fatal("a settled file is still listed")
 	}
 }
+
+// UC-MED-03 check 3 and gate SG-3: a claim counts a live object of its own workspace and clears
+// the stamp of its last zero; a marked object, and one of another workspace, are refused as not
+// found and keep their count.
+func TestAClaimCountsALiveObjectOfItsOwnWorkspaceOnly(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	live := sealMedia(ctx, t, tenantA, stagedMedia(ctx, t, tenantA, authorA, media.UsageAttachment))
+	marked := sealMedia(ctx, t, tenantA, stagedMedia(ctx, t, tenantA, authorA, media.UsageAttachment))
+	if _, err := adminPool(ctx, t).Exec(ctx,
+		`UPDATE media_object SET unreferenced_since = $2 WHERE id = $1`, live.ID.String(), created); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := adminPool(ctx, t).Exec(ctx,
+		`UPDATE media_object SET deleted_at = $2 WHERE id = $1`, marked.ID.String(), created); err != nil {
+		t.Fatal(err)
+	}
+
+	claim := func(tenant, id shared.ID) error {
+		return write(ctx, t, tenant, func(ctx context.Context) error { return mediaRepo().Claim(ctx, id) })
+	}
+	if err := claim(tenantB, live.ID); !errors.Is(err, shared.ErrNotFound) {
+		t.Fatalf("workspace B claimed A's object: %v", err)
+	}
+	if stored := findMedia(ctx, t, tenantA, live.ID); stored.RefCount != 0 {
+		t.Fatalf("B's refused claim moved A's count to %d", stored.RefCount)
+	}
+	if err := claim(tenantA, marked.ID); !errors.Is(err, shared.ErrNotFound) ||
+		shared.AsError(err).DetailCode != "media.not_found" {
+		t.Fatalf("a marked object was claimed: %v, want media.not_found", err)
+	}
+	if err := claim(tenantA, live.ID); err != nil {
+		t.Fatalf("claiming a live object: %v", err)
+	}
+	if stored := findMedia(ctx, t, tenantA, live.ID); stored.RefCount != 1 {
+		t.Errorf("ref_count %d after the claim, want 1", stored.RefCount)
+	}
+	if stamp := unreferencedSince(ctx, t, live.ID); stamp != nil {
+		t.Errorf("the claim left the stamp %s", stamp)
+	}
+}

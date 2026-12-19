@@ -22,13 +22,29 @@ type AdjustMediaRefCountParams struct {
 	ID    pgtype.UUID
 }
 
-// The fast half of reference counting: the use case that adds or drops a reference moves the
-// counter in its own transaction, so DeleteMedia can refuse a referenced object without a scan.
+// The fast half of reference counting for a dropped reference: the use case that drops one moves
+// the counter in its own transaction; one that adds a reference claims (ClaimMediaObject).
 // The reconciliation job recomputes the counter from the actual references, because a purge's
 // cascade drops attachment rows without passing through here - the counter is a cache, and the
 // recount is what makes it honest (data-protection.md §5).
 func (q *Queries) AdjustMediaRefCount(ctx context.Context, arg AdjustMediaRefCountParams) (int64, error) {
 	result, err := q.db.Exec(ctx, adjustMediaRefCount, arg.Delta, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const claimMediaObject = `-- name: ClaimMediaObject :execrows
+UPDATE media_object SET ref_count = ref_count + 1, unreferenced_since = NULL
+WHERE id = $1::uuid AND deleted_at IS NULL
+`
+
+// A placement claims the object in its own transaction: zero rows is an object marked for
+// deletion, which the caller answers media.not_found (UC-MED-03). Clearing the stamp is what keeps
+// a recount that waited on this row from marking it in the same pass.
+func (q *Queries) ClaimMediaObject(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, claimMediaObject, id)
 	if err != nil {
 		return 0, err
 	}

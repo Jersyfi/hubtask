@@ -53,9 +53,16 @@ LIMIT sqlc.arg('batch');
 UPDATE media_object SET status = sqlc.arg('status')
 WHERE id = sqlc.arg('id')::uuid AND status = 'PENDING_SCAN' AND deleted_at IS NULL;
 
+-- name: ClaimMediaObject :execrows
+-- A placement claims the object in its own transaction: zero rows is an object marked for
+-- deletion, which the caller answers media.not_found (UC-MED-03). Clearing the stamp is what keeps
+-- a recount that waited on this row from marking it in the same pass.
+UPDATE media_object SET ref_count = ref_count + 1, unreferenced_since = NULL
+WHERE id = sqlc.arg('id')::uuid AND deleted_at IS NULL;
+
 -- name: AdjustMediaRefCount :execrows
--- The fast half of reference counting: the use case that adds or drops a reference moves the
--- counter in its own transaction, so DeleteMedia can refuse a referenced object without a scan.
+-- The fast half of reference counting for a dropped reference: the use case that drops one moves
+-- the counter in its own transaction; one that adds a reference claims (ClaimMediaObject).
 -- The reconciliation job recomputes the counter from the actual references, because a purge's
 -- cascade drops attachment rows without passing through here - the counter is a cache, and the
 -- recount is what makes it honest (data-protection.md §5).

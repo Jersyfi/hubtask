@@ -26,6 +26,7 @@ func (objectDouble) Find(context.Context, shared.ID) (media.Object, error) {
 func (objectDouble) Seal(context.Context, media.Object) error             { return nil }
 func (objectDouble) Held(context.Context, int) ([]media.Object, error)    { return nil, nil }
 func (objectDouble) Settle(context.Context, media.Object) error           { return nil }
+func (objectDouble) Claim(context.Context, shared.ID) error               { return nil }
 func (objectDouble) AdjustRefCount(context.Context, shared.ID, int) error { return nil }
 func (objectDouble) MarkDeleted(context.Context, shared.ID, time.Time) (bool, error) {
 	return false, nil

@@ -175,6 +175,28 @@ func (r MediaRepository) Settle(ctx context.Context, object media.Object) error 
 	return nil
 }
 
+// Claim counts one more reference to a live object and clears its stamp; a marked one is refused.
+func (r MediaRepository) Claim(ctx context.Context, id shared.ID) error {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return err
+	}
+	mediaID, err := uuidOf(id)
+	if err != nil {
+		return err
+	}
+	claimed, err := queries.ClaimMediaObject(ctx, mediaID)
+	if err != nil {
+		return shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("claiming the media object %s: %w", id, err))
+	}
+	if claimed == 0 {
+		return shared.ErrNotFound.WithDetail("media.not_found")
+	}
+	return nil
+}
+
 // AdjustRefCount moves the counter, floored at zero.
 func (r MediaRepository) AdjustRefCount(ctx context.Context, id shared.ID, delta int) error {
 	queries, err := queriesFrom(ctx)

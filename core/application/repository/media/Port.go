@@ -77,8 +77,13 @@ type Objects interface {
 	// One no longer held, marked or gone comes back as ErrConflict.
 	Settle(ctx context.Context, object media.Object) error
 
-	// AdjustRefCount moves the counter by delta, floored at zero. The fast half of reference
-	// counting; the reconciliation's recount is what keeps it honest.
+	// Claim counts one more reference in the transaction that writes it, and clears the stamp of
+	// the object's last zero. An object marked for deletion is refused with media.not_found
+	// (UC-MED-03): the one way a placement counts.
+	Claim(ctx context.Context, id shared.ID) error
+
+	// AdjustRefCount moves the counter by delta, floored at zero: a dropped reference's delta of
+	// -1, as an added one is a Claim. The reconciliation's recount keeps the counter honest.
 	AdjustRefCount(ctx context.Context, id shared.ID, delta int) error
 
 	// MarkDeleted marks an unreferenced, live object for the reconciliation to remove, and
