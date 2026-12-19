@@ -6693,6 +6693,7 @@
   "app.instance.dead_letters_support_code": "Fehlercode",
   "app.instance.dead_letters_support_id": "Kennung des Auftrags",
   "app.instance.action.instance_dead_letter_requeued": "Fehlgeschlagenen Job erneut ausgeführt",
+  "app.instance.action.media_references_counted": "Diese Version hat gezählt, welche Dateien noch verwendet werden",
   "app.instance.journal_narrow": "Das Journal eingrenzen",
   "app.instance.journal_kind": "Was geschah",
   "app.instance.journal_kind_all": "Alles",

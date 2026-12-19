@@ -5078,6 +5078,7 @@
   "app.instance.dead_letters_support_code": "Failure code",
   "app.instance.dead_letters_support_id": "Job identifier",
   "app.instance.action.instance_dead_letter_requeued": "Failed job run again",
+  "app.instance.action.media_references_counted": "This version counted which files are still in use",
   "app.instance.journal_narrow": "Narrow the journal",
   "app.instance.journal_kind": "What happened",
   "app.instance.journal_kind_all": "Everything",
