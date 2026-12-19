@@ -121,7 +121,7 @@ func (s Inventory) linkFile(ctx context.Context, ciID, mediaID shared.ID, attach
 		if err != nil || !removed {
 			return false, err
 		}
-		return true, s.Files.AdjustRefCount(ctx, mediaID, -1)
+		return true, mediarepo.Release(ctx, s.Files, mediaID)
 	}
 	count, err := s.Files.CountCiMedia(ctx, ciID)
 	if err != nil {

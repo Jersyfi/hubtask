@@ -251,7 +251,7 @@ func (w ItemAttachmentWriter) apply(
 		if err != nil || !removed {
 			return false, err
 		}
-		return true, w.Media.AdjustRefCount(ctx, cmd.MediaID, -1)
+		return true, mediarepo.Release(ctx, w.Media, cmd.MediaID)
 	}
 
 	added, err := w.Attachments.Add(ctx, cmd.ItemID, cmd.MediaID, tag)

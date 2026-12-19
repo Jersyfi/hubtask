@@ -348,7 +348,7 @@ func (h RemoveWorkspacePicture) Execute(
 		if err := b.Branding.Set(ctx, after, now); err != nil {
 			return err
 		}
-		if err := b.Objects.AdjustRefCount(ctx, removed, -1); err != nil {
+		if err := mediarepo.Release(ctx, b.Objects, removed); err != nil {
 			return err
 		}
 		answer = after

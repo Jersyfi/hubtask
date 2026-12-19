@@ -118,3 +118,27 @@ func TestTheMovesOfOneTransactionAreTakenTogetherBeforeItsCommit(t *testing.T) {
 		t.Fatalf("the refusal at the commit is %+v", e)
 	}
 }
+
+// A release is held for the commit as a claim is, and taken in the same ascending order.
+func TestAReleaseIsHeldForTheCommit(t *testing.T) {
+	ctx, held := persistence.HoldBeforeCommit(context.Background())
+	m := &moves{}
+	if err := Release(ctx, m, high); err != nil {
+		t.Fatal(err)
+	}
+	if err := ClaimInOrder(ctx, m, []shared.ID{low}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.seen) != 0 {
+		t.Fatalf("moved %v before the commit", m.seen)
+	}
+	if err := held.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"+" + low.String(), "-" + high.String()}; !slices.Equal(m.seen, want) {
+		t.Errorf("moved %v, want %v", m.seen, want)
+	}
+	if err := Release(context.Background(), m, ""); err != nil || len(m.seen) != 2 {
+		t.Errorf("releasing no file moved %v, %v", m.seen, err)
+	}
+}

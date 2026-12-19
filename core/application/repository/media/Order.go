@@ -15,7 +15,7 @@ import (
 
 // The one order every transaction moves several media rows in: ascending id, as the recount locks
 // them. Two transactions that took two rows in opposite orders deadlock (SQLSTATE 40P01). Every
-// claim, and the release a replacement owes, goes through these two: in a transaction the unit of
+// claim and release goes through these three: in a transaction the unit of
 // work holds work for (persistence.HeldBeforeCommit) they are taken together, every use case the
 // transaction joins included, in ascending id order just before the commit; elsewhere at once.
 
@@ -24,10 +24,15 @@ type Claimer interface {
 	Claim(ctx context.Context, id shared.ID) error
 }
 
+// Releaser gives back a count (Objects.AdjustRefCount).
+type Releaser interface {
+	AdjustRefCount(ctx context.Context, id shared.ID, delta int) error
+}
+
 // Counter claims an arriving file and releases a displaced one.
 type Counter interface {
 	Claimer
-	AdjustRefCount(ctx context.Context, id shared.ID, delta int) error
+	Releaser
 }
 
 // ClaimInOrder claims every file, in ascending id order. A file marked for deletion is refused
@@ -58,11 +63,19 @@ func Replace(ctx context.Context, counter Counter, arrived, displaced shared.ID)
 	return apply(ctx, moves)
 }
 
+// Release gives back the count of a file a holding no longer names.
+func Release(ctx context.Context, releaser Releaser, id shared.ID) error {
+	if id.IsZero() {
+		return nil
+	}
+	return apply(ctx, []move{{id: id, releaser: releaser}})
+}
+
 // move is one claim, or one release where releaser is set.
 type move struct {
 	id       shared.ID
 	claimer  Claimer
-	releaser Counter
+	releaser Releaser
 	path     string
 }
 

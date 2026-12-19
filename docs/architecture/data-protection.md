@@ -338,9 +338,13 @@ job coming back daily, and leaves that state through the operator's *Cancel dele
    a fixed number at a time (`RecountBatch`), and each batch is one transaction that locks its
    rows in that order, recounts their references (the counter can drift) and marks what nothing
    points at among them. A placement waits for one batch at most, never for the pass. Every
-   transaction claims its files together in the same ascending order, through one helper
-   (`mediarepo.ClaimInOrder`; `test/architecture/media_claims_test.go`), so no claim and no
-   batch wait on each other in a circle. The budget (`TestMediaPassAtScale`, `make capacity`):
+   claim and release of a file goes through one helper (`mediarepo`: `ClaimInOrder`, `Replace`,
+   `Release`); in a transaction it holds them until just before the commit and then takes all of
+   them, from every use case the transaction joins, in ascending id order, so no claim and no batch
+   wait on each other in a circle. An import run's end alone releases its one file at once, since
+   it marks the file next. `test/architecture/media_claims_test.go` holds that nothing else in
+   `core/` claims or moves a count, and that nothing outside `core/` but the media repository runs
+   the statements that do. The budget (`TestMediaPassAtScale`, `make capacity`):
    one batch holds its rows at most 1 s, so no placement waits longer, well under the API's lock
    wait of 15 s; a whole pass over 100,000 files and 10,000 pages takes at most 30 s, half the
    job's deadline. Measured on 2026-12-19 on a workstation (Apple silicon): 100 batches of 1,000
