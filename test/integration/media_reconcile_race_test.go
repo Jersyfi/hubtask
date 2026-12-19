@@ -45,8 +45,16 @@ const raceGrace = time.Hour
 func raceFile(ctx context.Context, t *testing.T, store storage.LocalStorage, stamped time.Time) (shared.ID, string) {
 	t.Helper()
 	seedContainerTenants(ctx, t)
+	return raceFileIn(ctx, t, store, tenantA, authorA, stamped)
+}
+
+// raceFileIn is raceFile in the workspace given, uploaded by author.
+func raceFileIn(
+	ctx context.Context, t *testing.T, store storage.LocalStorage, tenant, author shared.ID, stamped time.Time,
+) (shared.ID, string) {
+	t.Helper()
 	id := freshID(t)
-	key := "media/" + tenantA.String() + "/" + id.String()
+	key := "media/" + tenant.String() + "/" + id.String()
 	var stamp any
 	if !stamped.IsZero() {
 		stamp = stamped
@@ -55,7 +63,7 @@ func raceFile(ctx context.Context, t *testing.T, store storage.LocalStorage, sta
 		INSERT INTO media_object (id, tenant_id, storage_key, mime_type, byte_size, checksum, usage,
 		  status, created_by, created_at, unreferenced_since)
 		VALUES ($1, $2, $3, 'application/pdf', 9, $4, 'ATTACHMENT', 'READY', $5, $6, $7)`,
-		id.String(), tenantA.String(), key, "sha-"+id.String(), authorA.String(),
+		id.String(), tenant.String(), key, "sha-"+id.String(), author.String(),
 		raceAt.Add(-24*time.Hour), stamp); err != nil {
 		t.Fatalf("seeding the file: %v", err)
 	}
@@ -176,9 +184,17 @@ func placeBehind(ctx context.Context, t *testing.T, held barrier, board, file sh
 // moment the held placement may commit.
 func passBesideAWait(ctx context.Context, t *testing.T, pass mediaservice.ReconcileMedia) <-chan error {
 	t.Helper()
+	return passOfBesideAWait(ctx, t, pass, tenantA)
+}
+
+// passOfBesideAWait is passBesideAWait for the workspace given.
+func passOfBesideAWait(
+	ctx context.Context, t *testing.T, pass mediaservice.ReconcileMedia, tenant shared.ID,
+) <-chan error {
+	t.Helper()
 	done := make(chan error, 1)
 	go func() {
-		_, err := pass.Execute(ctx, raceActor())
+		_, err := pass.Execute(ctx, appshared.ActorContext{Kind: appshared.ActorSystem, TenantID: tenant})
 		done <- err
 	}()
 	deadline := time.Now().Add(10 * time.Second)

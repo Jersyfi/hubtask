@@ -127,7 +127,7 @@ func pausing(first chan<- struct{}, release <-chan struct{}) pausingMedia {
 // opposite order, then a pass beside a save in each order. Each save stops after its first claim
 // until released; none of them deadlocks.
 func claimsInOneOrder(
-	ctx context.Context, t *testing.T, store storage.LocalStorage,
+	ctx context.Context, t *testing.T, store storage.LocalStorage, tenant shared.ID,
 	save func(order int, media pausingMedia) error,
 ) {
 	t.Helper()
@@ -173,7 +173,7 @@ func claimsInOneOrder(
 		defer releaseIt()
 		done := start(order, first, release)
 		awaitFirstClaim(t, first, done)
-		pass := passBesideAWait(ctx, t, racePass(ctx, t, store, raceAt))
+		pass := passOfBesideAWait(ctx, t, racePass(ctx, t, store, raceAt), tenant)
 		releaseIt()
 		if err := awaitErr(t, done, "the save"); err != nil {
 			t.Errorf("the save in order %d beside a pass failed: %v", order, err)
@@ -205,7 +205,7 @@ func TestIntakeEntriesWithTwoAttachmentsDoNotDeadlock(t *testing.T) {
 	b, _ := raceFile(ctx, t, store, time.Time{})
 	named := [][]shared.ID{{a, b}, {b, a}}
 
-	claimsInOneOrder(ctx, t, store, func(order int, media pausingMedia) error {
+	claimsInOneOrder(ctx, t, store, tenantA, func(order int, media pausingMedia) error {
 		_, err := jumble.SubmitJumbleEntry{Writer: jumble.Writer{
 			Entries: jumbleRepo(), Media: media, Authorizer: realAuthoriser(ctx, t),
 			UnitOfWork: postgres.NewUnitOfWork(appPool(ctx, t)),
@@ -219,19 +219,35 @@ func TestIntakeEntriesWithTwoAttachmentsDoNotDeadlock(t *testing.T) {
 
 // A copy of an entry with its subtree claims every file the subtree names in one order: one tree
 // names b above a, the other a above b. Each tree is in a collection of its own, so the two copies
-// meet only on their files.
+// meet only on their files; the workspace is the test's own, so its ladder is the default one
+// whatever other tests changed in theirs.
 func TestCopiesOfSubtreesNamingTwoFilesDoNotDeadlock(t *testing.T) {
 	ctx := context.Background()
-	seedMemberships(ctx, t)
+	tenant, author := freshID(t), freshID(t)
+	for _, statement := range []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO tenant (id, slug, display_name) VALUES ($1, $2, 'Copies')`,
+			[]any{tenant.String(), slugOf(tenant)}},
+		{`INSERT INTO account (id, tenant_id, email, display_name) VALUES ($1, $2, $3, 'Copier')`,
+			[]any{author.String(), tenant.String(), "copier-" + author.String() + "@example.org"}},
+		{`INSERT INTO membership (id, tenant_id, account_id, scope_type, role) VALUES ($1, $2, $3, 'TENANT', 'ADMIN')`,
+			[]any{freshID(t).String(), tenant.String(), author.String()}},
+	} {
+		if _, err := adminPool(ctx, t).Exec(ctx, statement.sql, statement.args...); err != nil {
+			t.Fatalf("seeding the workspace: %v", err)
+		}
+	}
 	store := storage.NewLocalStorage(t.TempDir())
-	a, _ := raceFile(ctx, t, store, time.Time{})
-	b, _ := raceFile(ctx, t, store, time.Time{})
+	a, _ := raceFileIn(ctx, t, store, tenant, author, time.Time{})
+	b, _ := raceFileIn(ctx, t, store, tenant, author, time.Time{})
 	registry := bulkCatalogueFor(ctx, t)
-	actor := itemWriter(tenantA, authorA)
+	actor := itemWriter(tenant, author)
 
 	tree := func(above, below shared.ID) shared.ID {
 		t.Helper()
-		_, collection := hubWithCollection(ctx, t, tenantA, authorA)
+		_, collection := hubWithCollection(ctx, t, tenant, author)
 		root, err := registry.Invoke(ctx, "CreateWorkItem", actor, map[string]any{
 			"type": "TASK", "collection_id": collection.String(), "title": freshName(t),
 		})
@@ -246,7 +262,7 @@ func TestCopiesOfSubtreesNamingTwoFilesDoNotDeadlock(t *testing.T) {
 		}
 		rootID, childID := shared.ID(root.String("id")), shared.ID(child.String("id"))
 		for item, file := range map[shared.ID]shared.ID{rootID: above, childID: below} {
-			if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+			if err := write(ctx, t, tenant, func(ctx context.Context) error {
 				if _, err := mediaRepo().Add(ctx, item, file, shared.HLC{}); err != nil {
 					return err
 				}
@@ -259,7 +275,7 @@ func TestCopiesOfSubtreesNamingTwoFilesDoNotDeadlock(t *testing.T) {
 	}
 	roots := []shared.ID{tree(b, a), tree(a, b)}
 
-	claimsInOneOrder(ctx, t, store, func(order int, media pausingMedia) error {
+	claimsInOneOrder(ctx, t, store, tenant, func(order int, media pausingMedia) error {
 		_, err := duplicatorWith(ctx, t, media).Execute(ctx, actor, work.DuplicateWorkItemCommand{
 			ItemID: roots[order], IncludeSubtree: true,
 		})
