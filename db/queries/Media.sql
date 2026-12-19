@@ -292,11 +292,14 @@ WHERE m.deleted_at IS NOT NULL AND m.deleted_at <= sqlc.arg('marked_before')
 ORDER BY m.deleted_at
 LIMIT sqlc.arg('batch');
 
--- name: RemoveMediaObjectRows :execrows
+-- name: RemoveMediaObjectRows :many
 -- The rows go with the journal entries in one transaction, after their bytes went in the same
 -- pass; a pass that fails here takes the same rows again, and deleting bytes that are gone
--- succeeds at the store (core/port/storage).
-DELETE FROM media_object WHERE id = ANY(sqlc.arg('ids')::uuid[]);
+-- succeeds at the store (core/port/storage). Only a row still marked goes, and the statement
+-- answers which went, so the journal names no row that stays.
+DELETE FROM media_object
+WHERE tenant_id = current_tenant_id() AND id = ANY(sqlc.arg('ids')::uuid[]) AND deleted_at IS NOT NULL
+RETURNING id;
 
 -- name: ListMediaReferencingItems :many
 -- The items an object serves, for GetMedia's authorisation: whoever may read one of them may

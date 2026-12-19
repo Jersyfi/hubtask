@@ -359,9 +359,10 @@ job coming back daily, and leaves that state through the operator's *Cancel dele
 2. **Remove the bytes** of marked objects nothing names, outside any transaction
    ([observability-reliability.md](./observability-reliability.md) §8); an object whose bytes will
    not go keeps its row for the next pass.
-3. **Write the deletion journal entry and the tombstone and drop the row**, in one transaction, so a
-   restore never brings back a file decided gone ([backup-restore.md](./backup-restore.md) §7). A
-   failure here is counted as failed; the next pass takes the same rows.
+3. **Drop the rows still marked and write the deletion journal entry and the tombstone for each
+   that went**, in one transaction, so a restore never brings back a file decided gone
+   ([backup-restore.md](./backup-restore.md) §7). A failure here is counted as failed; the next
+   pass takes the same rows.
 
 What names an object is one list of thirteen sources: an entry's attachment and cover, an intake
 entry's attachments, a person's picture, a desk's logo, the workspace's pictures, a board's, a
@@ -370,7 +371,9 @@ file while its run waits or runs, and a page's image cover. The recount, the tak
 *Delete* and an erasure's own file removal ask all thirteen (`test/architecture/media_reference_sources_test.go`);
 an erasure keeps the person's own picture out of the list, because it clears it. An erasure asks
 twice: once to decide, and again once every placement holding one of its files has committed,
-marking what goes before its bytes, so a file placed in between keeps its row and its bytes.
+marking what goes before its bytes, so a file placed in between keeps its row and its bytes. Each
+marked file is then asked once more under its row's lock before its bytes go, and again before its
+row goes; a file a pass revived in between keeps both, and only a row that went is journalled.
 Setting a page's image cover places its file on the page as attaching a picture does (the page
 holds it and claims it), so a cover never names a file marked for deletion and a revival never
 brings one back; the cover stays a source for the covers set before.

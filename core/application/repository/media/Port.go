@@ -131,9 +131,10 @@ type Objects interface {
 	// nothing names.
 	TakeOrphans(ctx context.Context, markedBefore time.Time, batch int) ([]Orphan, error)
 
-	// RemoveRows deletes the records for good and reports how many went. The journal entries are
-	// the caller's to write first, in the same transaction (ADR-0020 §6).
-	RemoveRows(ctx context.Context, ids []shared.ID) (int, error)
+	// RemoveRows deletes the records among ids that are still marked, for good, and answers those
+	// that went. The journal entries are the caller's to write for them, in the same transaction
+	// (ADR-0020 §6).
+	RemoveRows(ctx context.Context, ids []shared.ID) ([]shared.ID, error)
 
 	// ReferencingItems returns the items the object serves - covers and attachments - bounded,
 	// for the authorisation question.

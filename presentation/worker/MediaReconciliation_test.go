@@ -55,9 +55,9 @@ func (r *reclaimable) TakeOrphans(
 	return r.orphans, nil
 }
 
-func (r *reclaimable) RemoveRows(_ context.Context, ids []shared.ID) (int, error) {
+func (r *reclaimable) RemoveRows(_ context.Context, ids []shared.ID) ([]shared.ID, error) {
 	r.orphans = nil
-	return len(ids), nil
+	return ids, nil
 }
 
 func (r *reclaimable) Insert(context.Context, mediadomain.Object) error { return nil }

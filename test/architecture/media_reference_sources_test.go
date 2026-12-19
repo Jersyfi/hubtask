@@ -34,6 +34,7 @@ var mediaReferenceStatements = map[string]string{
 	"DeleteMediaObjectRow":         "../../db/queries/Media.sql",
 	"MediaUploadedBy":              "../../db/queries/Privacy.sql",
 	"MarkMediaForErasure":          "../../db/queries/Privacy.sql",
+	"ErasedMediumUnnamed":          "../../db/queries/Privacy.sql",
 }
 
 // Every column of the schema that names a file - a key to media_object, a uuid column whose name

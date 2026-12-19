@@ -972,21 +972,57 @@ func (r PrivacyRepository) MarkMedia(
 	return marked, nil
 }
 
-// DiscardMedium removes one medium's row.
-func (r PrivacyRepository) DiscardMedium(ctx context.Context, mediaID shared.ID) error {
+// Unnamed locks the medium and asks again, in a statement after the lock.
+func (r PrivacyRepository) Unnamed(ctx context.Context, mediaID shared.ID) (bool, error) {
+	queries, id, err := r.lockErased(ctx, mediaID)
+	if err != nil {
+		return false, err
+	}
+	rows, err := queries.ErasedMediumUnnamed(ctx, id)
+	if err != nil {
+		return false, erasureFailed("asking about an erased medium", err)
+	}
+	return len(rows) == 1, nil
+}
+
+// DiscardMedium removes the medium's row if, under its lock, it is still marked and nothing names
+// it.
+func (r PrivacyRepository) DiscardMedium(ctx context.Context, mediaID shared.ID) (bool, error) {
+	unnamed, err := r.Unnamed(ctx, mediaID)
+	if err != nil || !unnamed {
+		return false, err
+	}
 	queries, err := queriesFrom(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	id, err := uuidOf(mediaID)
 	if err != nil {
-		return err
+		return false, err
 	}
+	removed, err := queries.DeleteMediaObject(ctx, id)
+	if err != nil {
+		return false, erasureFailed("removing a medium", err)
+	}
+	return removed == 1, nil
+}
 
-	if _, err := queries.DeleteMediaObject(ctx, id); err != nil {
-		return erasureFailed("removing a medium", err)
+// lockErased locks one erased medium's row, as MarkMedia locks them all.
+func (r PrivacyRepository) lockErased(
+	ctx context.Context, mediaID shared.ID,
+) (*sqlc.Queries, pgtype.UUID, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, pgtype.UUID{}, err
 	}
-	return nil
+	id, err := uuidOf(mediaID)
+	if err != nil {
+		return nil, pgtype.UUID{}, err
+	}
+	if _, err := queries.LockMediaForErasure(ctx, []pgtype.UUID{id}); err != nil {
+		return nil, pgtype.UUID{}, erasureFailed("locking an erased medium", err)
+	}
+	return queries, id, nil
 }
 
 // accountQuery is the two lines every statement above starts with.

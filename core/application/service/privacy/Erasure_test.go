@@ -367,12 +367,16 @@ func (e *erasureStore) MarkMedia(_ context.Context, media []repository.Medium, _
 	return media, nil
 }
 
-func (e *erasureStore) DiscardMedium(_ context.Context, mediaID shared.ID) error {
+func (e *erasureStore) Unnamed(context.Context, shared.ID) (bool, error) {
+	return true, e.step("ask medium")
+}
+
+func (e *erasureStore) DiscardMedium(_ context.Context, mediaID shared.ID) (bool, error) {
 	if err := e.step("discard medium"); err != nil {
-		return err
+		return false, err
 	}
 	e.discarded = append(e.discarded, mediaID)
-	return nil
+	return true, nil
 }
 
 // removalStore is the one engine every removal goes through.

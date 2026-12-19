@@ -163,10 +163,9 @@ func TestTheSweepCountsTheWorkspacesPictures(t *testing.T) {
 		t.Errorf("the symbol in use was stamped at %s", stamp)
 	}
 
-	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		_, err := mediaRepo().RemoveRows(ctx, []shared.ID{second.ID})
-		return err
-	}); err != nil {
+	// The row going, as a replace-restore removes it: no pass marks a picture the workspace shows
+	// (media_object_keeps_workspace_picture), so no pass removes it.
+	if _, err := adminPool(ctx, t).Exec(ctx, `DELETE FROM media_object WHERE id = $1`, second.ID.String()); err != nil {
 		t.Fatalf("removing the symbol: %v", err)
 	}
 	if held, err := lockBranding(ctx, t, tenantA); err != nil || !held.Symbol.IsZero() {

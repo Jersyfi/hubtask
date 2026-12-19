@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// The six statements that ask whether a page's image cover names a file, against
+// The seven statements that ask whether a page's image cover names a file, against
 // page_image_cover_idx (migration 0478): each, as sqlc sends it, is planned as the application's
 // role with sequential scans off, and reads the workspace's image covers once - a CTE that scans
 // the index - rather than once per file. Under row level security `cover->>'key' = …` is no index
@@ -41,7 +41,7 @@ func TestTheMediaStatementsReadTheImageCoversOnceThroughTheirIndex(t *testing.T)
 		"../../infrastructure/postgres/sqlc/Media.sql.go": {
 			"deleteMediaObjectRow", "recountMediaReferences", "reviveReferencedMediaObjects", "takeMediaOrphans",
 		},
-		"../../infrastructure/postgres/sqlc/Privacy.sql.go": {"mediaUploadedBy", "markMediaForErasure"},
+		"../../infrastructure/postgres/sqlc/Privacy.sql.go": {"mediaUploadedBy", "markMediaForErasure", "erasedMediumUnnamed"},
 	} {
 		generated, err := os.ReadFile(file)
 		if err != nil {

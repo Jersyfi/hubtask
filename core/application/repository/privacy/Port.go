@@ -308,9 +308,14 @@ type Erasure interface {
 	// so the decision stands while its bytes go. The others stay live, bytes and all.
 	MarkMedia(ctx context.Context, media []Medium, at time.Time) ([]Medium, error)
 
-	// DiscardMedium removes one marked medium's row. The bytes are removed by the caller, outside
-	// the transaction, because a bucket is an external dependency (observability-reliability.md §8).
-	DiscardMedium(ctx context.Context, mediaID shared.ID) error
+	// Unnamed locks one medium and answers whether it is still marked and nothing names it: a
+	// pass may have revived it since MarkMedia. Asked before its bytes go.
+	Unnamed(ctx context.Context, mediaID shared.ID) (bool, error)
+
+	// DiscardMedium removes one medium's row if it is still marked and nothing names it, under its
+	// lock, and answers whether it went. The bytes are removed by the caller, outside the
+	// transaction, because a bucket is an external dependency (observability-reliability.md §8).
+	DiscardMedium(ctx context.Context, mediaID shared.ID) (bool, error)
 
 	// Contributions answers the person's rows that sit on an entry - their comments, the entries
 	// assigned to them, the entries they created - each with where its entry is, which is what a

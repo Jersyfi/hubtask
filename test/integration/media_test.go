@@ -347,8 +347,8 @@ func TestTheOrphanSweepMarksTakesAndRemoves(t *testing.T) {
 			t.Errorf("the sweep took %d of these two rows, want both", len(mine))
 		}
 		removed, err := mediaRepo().RemoveRows(ctx, mine)
-		if removed != len(mine) {
-			t.Errorf("removed %d of %d", removed, len(mine))
+		if len(removed) != len(mine) {
+			t.Errorf("removed %d of %d", len(removed), len(mine))
 		}
 		return err
 	}); err != nil {
@@ -559,8 +559,8 @@ func TestMediaIsInvisibleFromAnotherTenant(t *testing.T) {
 				t.Errorf("tenant B took %d of tenant A's orphans", len(orphans))
 			}
 			removed, err := mediaRepo().RemoveRows(ctx, []shared.ID{object.ID})
-			if removed != 0 {
-				t.Errorf("tenant B removed %d of tenant A's rows", removed)
+			if len(removed) != 0 {
+				t.Errorf("tenant B removed %d of tenant A's rows", len(removed))
 			}
 			return err
 		}); err != nil {
@@ -823,5 +823,39 @@ func TestATakeReachesItsOwnWorkspaceOnly(t *testing.T) {
 	}
 	if !slices.Contains(take(tenantA), file.ID) {
 		t.Error("A's own pass did not take its orphan")
+	}
+}
+
+// UC-MED-03 check 2 against a revival: the take's rows go only while still marked, and only in
+// their own workspace; the statement answers the rows that went, which the journal then names.
+func TestARemovalTakesOnlyRowsStillMarkedInItsOwnWorkspace(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	marked := sealMedia(ctx, t, tenantA, stagedMedia(ctx, t, tenantA, authorA, media.UsageAttachment))
+	revived := sealMedia(ctx, t, tenantA, stagedMedia(ctx, t, tenantA, authorA, media.UsageAttachment))
+	if _, err := adminPool(ctx, t).Exec(ctx,
+		`UPDATE media_object SET deleted_at = $2 WHERE id = $1`, marked.ID.String(), created); err != nil {
+		t.Fatal(err)
+	}
+
+	remove := func(tenant shared.ID) []shared.ID {
+		var gone []shared.ID
+		if err := write(ctx, t, tenant, func(ctx context.Context) error {
+			var err error
+			gone, err = mediaRepo().RemoveRows(ctx, []shared.ID{marked.ID, revived.ID})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return gone
+	}
+	if gone := remove(tenantB); len(gone) != 0 {
+		t.Fatalf("workspace B removed %v of A's rows", gone)
+	}
+	if gone := remove(tenantA); !slices.Equal(gone, []shared.ID{marked.ID}) {
+		t.Errorf("the removal answered %v, want the marked row alone", gone)
+	}
+	if present, _ := rowOf(ctx, t, revived.ID); !present {
+		t.Error("the removal took a row that is no longer marked")
 	}
 }

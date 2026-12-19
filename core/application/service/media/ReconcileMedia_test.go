@@ -71,6 +71,8 @@ type reconcilingObjects struct {
 	takenBatch      int
 	removedRows     []shared.ID
 	removeErr       error
+	// revived are rows no longer marked when the take's rows are removed.
+	revived []shared.ID
 }
 
 func newReconcilingObjects() *reconcilingObjects {
@@ -114,12 +116,13 @@ func (o *reconcilingObjects) TakeOrphans(
 	return o.orphans, nil
 }
 
-func (o *reconcilingObjects) RemoveRows(_ context.Context, ids []shared.ID) (int, error) {
+func (o *reconcilingObjects) RemoveRows(_ context.Context, ids []shared.ID) ([]shared.ID, error) {
 	if o.removeErr != nil {
-		return 0, o.removeErr
+		return nil, o.removeErr
 	}
-	o.removedRows = append(o.removedRows, ids...)
-	return len(ids), nil
+	gone := slices.DeleteFunc(slices.Clone(ids), func(id shared.ID) bool { return slices.Contains(o.revived, id) })
+	o.removedRows = append(o.removedRows, gone...)
+	return gone, nil
 }
 
 // unreachableStore refuses to let go of the bytes it is asked about.
@@ -321,21 +324,45 @@ func TestAFullBatchMeansThePassIsNotExhausted(t *testing.T) {
 	}
 }
 
-func TestAJournalThatCannotBeWrittenLeavesTheRows(t *testing.T) {
+// The journal is written in the removal's transaction, after the statement that answers which
+// rows went: one that cannot be written fails the pass and rolls the removal back with it.
+func TestAJournalThatCannotBeWrittenFailsTheBatch(t *testing.T) {
 	handler, records, bytes, journal, _ := reconcilingHarness()
 	records.orphans = []repository.Orphan{orphan(mintedID)}
 	bytes.content[records.orphans[0].StorageKey] = []byte("gone soon")
 	journal.err = shared.ErrUnavailable.WithDetail("postgres.query_failed")
 
-	_, err := handler.Execute(t.Context(), systemActor())
+	outcome, err := handler.Execute(t.Context(), systemActor())
 	if !errors.Is(err, shared.ErrUnavailable) {
 		t.Fatalf("error %v, want the dependency failure", err)
 	}
 	// The bytes are gone and the row is not. The next pass takes the same row, finds no bytes -
 	// which storage reports as success - and finishes the job. That is why deleting what is not
 	// there is not an error.
-	if len(records.removedRows) != 0 {
-		t.Error("the row went without its journal entry")
+	if outcome.Failed != 1 || outcome.Reclaimed != 0 {
+		t.Errorf("the outcome is %+v, want the batch of 1 failed", outcome)
+	}
+}
+
+// UC-MED-03 check 2: a row no longer marked when the take's rows go stays, and the journal names
+// only the rows that went.
+func TestARowNoLongerMarkedIsNeitherReclaimedNorJournalled(t *testing.T) {
+	handler, records, bytes, journal, _ := reconcilingHarness()
+	records.orphans = []repository.Orphan{orphan(mintedID), orphan(strangerA)}
+	for _, o := range records.orphans {
+		bytes.content[o.StorageKey] = []byte("gone soon")
+	}
+	records.revived = []shared.ID{strangerA}
+
+	outcome, err := handler.Execute(t.Context(), systemActor())
+	if err != nil {
+		t.Fatalf("the pass failed: %v", err)
+	}
+	if outcome.Reclaimed != 1 {
+		t.Errorf("the outcome is %+v, want the one row that went", outcome)
+	}
+	if len(journal.recorded) != 1 || journal.recorded[0].EntityID != mintedID {
+		t.Errorf("the journal is %+v, want the one row that went", journal.recorded)
 	}
 }
 

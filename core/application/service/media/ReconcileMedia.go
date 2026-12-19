@@ -186,7 +186,8 @@ func (h ReconcileMedia) Execute(
 	outcome.Failed = failed
 
 	if len(removed) > 0 {
-		if err := h.forget(ctx, actor, removed, now); err != nil {
+		gone, err := h.forget(ctx, actor, removed, now)
+		if err != nil {
 			// The bytes are gone and the rows are not. The next pass takes the same rows, finds no
 			// bytes - which storage reports as success - and finishes the job. That is the whole
 			// reason deleting what is not there is not an error (core/port/storage). Reported
@@ -195,7 +196,7 @@ func (h ReconcileMedia) Execute(
 			h.report(ctx, outcome)
 			return outcome, err
 		}
-		outcome.Reclaimed = len(removed)
+		outcome.Reclaimed = gone
 	}
 
 	// Published on every pass that got this far, zero included: a counter that has never been
@@ -345,33 +346,39 @@ func (h ReconcileMedia) discard(
 	return removed, failed
 }
 
-// forget writes the records of the removal and drops the rows, in one transaction.
+// forget drops the rows still marked and writes the records of their removal, in one transaction,
+// and answers how many went.
 //
-// The journal first and the tombstone with it, both before the rows go and all three in the same
-// transaction: a journal entry without the removal is a file this installation would refuse to
-// restore and still holds, and a removal without the journal entry is a file a restore from backup
-// brings back (ADR-0020 §6, backup-restore.md §6).
+// The journal and the tombstone in the same transaction as the removal, and only for the rows that
+// went: a journal entry without the removal is a file this installation would refuse to restore
+// and still holds, and a removal without the journal entry is a file a restore from backup brings
+// back (ADR-0020 §6, backup-restore.md §6).
 func (h ReconcileMedia) forget(
 	ctx context.Context, actor appshared.ActorContext, ids []shared.ID, now time.Time,
-) error {
-	removals := make([]lifecycle.Removal, 0, len(ids))
-	for _, id := range ids {
-		removals = append(removals, lifecycle.Removal{
-			Entity: mediaEntity, EntityID: id,
-			// The installation removing what nothing points at any more, on its own schedule.
-			// Not USER: nobody asked for this object to go today, and an auditor reading the
-			// journal has to be able to tell a person's deletion from the machinery's.
-			Reason: lifecycle.DeletedByRetention,
-		})
-	}
-
-	return h.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		if err := h.Removals.Record(ctx, removals, now, now.Add(h.Retention.TombstoneWindow)); err != nil {
+) (int, error) {
+	var gone []shared.ID
+	err := h.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		gone, err = h.Objects.RemoveRows(ctx, ids)
+		if err != nil || len(gone) == 0 {
 			return err
 		}
-		_, err := h.Objects.RemoveRows(ctx, ids)
-		return err
+		removals := make([]lifecycle.Removal, 0, len(gone))
+		for _, id := range gone {
+			removals = append(removals, lifecycle.Removal{
+				Entity: mediaEntity, EntityID: id,
+				// The installation removing what nothing points at any more, on its own schedule.
+				// Not USER: nobody asked for this object to go today, and an auditor reading the
+				// journal has to be able to tell a person's deletion from the machinery's.
+				Reason: lifecycle.DeletedByRetention,
+			})
+		}
+		return h.Removals.Record(ctx, removals, now, now.Add(h.Retention.TombstoneWindow))
 	})
+	if err != nil {
+		return 0, err
+	}
+	return len(gone), nil
 }
 
 // report publishes what the pass did.

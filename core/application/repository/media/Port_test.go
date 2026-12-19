@@ -42,7 +42,7 @@ func (objectDouble) MarkOrphans(context.Context, []shared.ID, time.Time, Thresho
 func (objectDouble) TakeOrphans(context.Context, time.Time, int) ([]Orphan, error) {
 	return nil, nil
 }
-func (objectDouble) RemoveRows(context.Context, []shared.ID) (int, error) { return 0, nil }
+func (objectDouble) RemoveRows(context.Context, []shared.ID) ([]shared.ID, error) { return nil, nil }
 func (objectDouble) ReferencingItems(context.Context, shared.ID) ([]ItemRef, error) {
 	return nil, nil
 }

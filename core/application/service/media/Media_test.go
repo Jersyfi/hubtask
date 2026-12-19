@@ -200,7 +200,7 @@ func (o *objects) ListForItem(
 	o.asked[itemID] = page
 	return o.pages[itemID], nil
 }
-func (o *objects) RemoveRows(context.Context, []shared.ID) (int, error) { return 0, nil }
+func (o *objects) RemoveRows(context.Context, []shared.ID) ([]shared.ID, error) { return nil, nil }
 
 type store struct {
 	content map[string][]byte

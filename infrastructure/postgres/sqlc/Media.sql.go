@@ -1199,19 +1199,34 @@ func (q *Queries) RecountMediaReferences(ctx context.Context, arg RecountMediaRe
 	return err
 }
 
-const removeMediaObjectRows = `-- name: RemoveMediaObjectRows :execrows
-DELETE FROM media_object WHERE id = ANY($1::uuid[])
+const removeMediaObjectRows = `-- name: RemoveMediaObjectRows :many
+DELETE FROM media_object
+WHERE tenant_id = current_tenant_id() AND id = ANY($1::uuid[]) AND deleted_at IS NOT NULL
+RETURNING id
 `
 
 // The rows go with the journal entries in one transaction, after their bytes went in the same
 // pass; a pass that fails here takes the same rows again, and deleting bytes that are gone
-// succeeds at the store (core/port/storage).
-func (q *Queries) RemoveMediaObjectRows(ctx context.Context, ids []pgtype.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, removeMediaObjectRows, ids)
+// succeeds at the store (core/port/storage). Only a row still marked goes, and the statement
+// answers which went, so the journal names no row that stays.
+func (q *Queries) RemoveMediaObjectRows(ctx context.Context, ids []pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, removeMediaObjectRows, ids)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const replaceMediaContent = `-- name: ReplaceMediaContent :execrows

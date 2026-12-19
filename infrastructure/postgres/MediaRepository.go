@@ -431,28 +431,32 @@ func (r MediaRepository) TakeOrphans(
 	return orphans, nil
 }
 
-// RemoveRows deletes the records for good.
-func (r MediaRepository) RemoveRows(ctx context.Context, ids []shared.ID) (int, error) {
+// RemoveRows deletes the records still marked for good and answers them.
+func (r MediaRepository) RemoveRows(ctx context.Context, ids []shared.ID) ([]shared.ID, error) {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	uuids := make([]pgtype.UUID, 0, len(ids))
-	for _, id := range ids {
-		uuid, err := uuidOf(id)
-		if err != nil {
-			return 0, err
-		}
-		uuids = append(uuids, uuid)
+	uuids, err := uuidsOf(ids)
+	if err != nil {
+		return nil, err
 	}
 
-	removed, err := queries.RemoveMediaObjectRows(ctx, uuids)
+	rows, err := queries.RemoveMediaObjectRows(ctx, uuids)
 	if err != nil {
-		return 0, shared.ErrUnavailable.
+		return nil, shared.ErrUnavailable.
 			WithDetail("postgres.query_failed").
 			WithCause(fmt.Errorf("removing the media records: %w", err))
 	}
-	return int(removed), nil
+	removed := make([]shared.ID, 0, len(rows))
+	for _, row := range rows {
+		id, err := idFrom(row)
+		if err != nil {
+			return nil, err
+		}
+		removed = append(removed, id)
+	}
+	return removed, nil
 }
 
 // ReferencingItems returns the items the object serves.

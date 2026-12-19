@@ -21,6 +21,7 @@ import (
 	domain "github.com/Jersyfi/hubtask/core/domain/model/privacy"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	portclock "github.com/Jersyfi/hubtask/core/port/clock"
+	"github.com/Jersyfi/hubtask/core/port/persistence"
 	storageport "github.com/Jersyfi/hubtask/core/port/storage"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres"
 	"github.com/Jersyfi/hubtask/infrastructure/storage"
@@ -374,6 +375,113 @@ func TestAFilePlacedAfterTheErasureDecidedKeepsItsBytes(t *testing.T) {
 		t.Errorf("the placed file lost its bytes: %v", err)
 	} else {
 		_ = object.Content.Close()
+	}
+}
+
+// revivingAfterTheMark runs fn once, after the transaction that marked the erasure's files
+// committed: a pass reviving one of them between the mark and the removal.
+type revivingAfterTheMark struct {
+	persistence.UnitOfWork
+	marked *bool
+	fn     func()
+}
+
+func (r revivingAfterTheMark) Within(
+	ctx context.Context, scope persistence.Scope, fn func(ctx context.Context) error,
+) error {
+	err := r.UnitOfWork.Within(ctx, scope, fn)
+	if err == nil && *r.marked {
+		*r.marked = false
+		r.fn()
+	}
+	return err
+}
+
+// notingTheMark is the erasure's repository, noting that the erasure marked its files.
+type notingTheMark struct {
+	postgres.PrivacyRepository
+	marked *bool
+}
+
+func (n notingTheMark) MarkMedia(
+	ctx context.Context, media []privacyrepo.Medium, at time.Time,
+) ([]privacyrepo.Medium, error) {
+	marked, err := n.PrivacyRepository.MarkMedia(ctx, media, at)
+	*n.marked = err == nil && len(marked) > 0
+	return marked, err
+}
+
+// UC-PRV-03 ("media nobody else uses is removed") against a revival: a file a pass brings back
+// between the erasure's mark and its removal keeps its row and its bytes, and the removal writes
+// no journal entry and no tombstone for it; a file nothing names goes with both.
+func TestAFileRevivedAfterTheErasureMarkedItKeepsItsBytes(t *testing.T) {
+	ctx := context.Background()
+	subject := seedSubject(ctx, t, "edda-"+freshID(t).String()+"@example.org")
+	orphan := freshID(t)
+	if _, err := adminPool(ctx, t).Exec(ctx,
+		`INSERT INTO media_object (id, tenant_id, storage_key, mime_type, byte_size, checksum, usage, created_by)
+		 VALUES ($1, $2, $3, 'text/plain', 12, $4, 'ATTACHMENT', $5)`,
+		orphan.String(), subject.tenant.String(), "media/"+orphan.String(), "sha-"+orphan.String(),
+		subject.account.String()); err != nil {
+		t.Fatal(err)
+	}
+	store := storage.NewLocalStorage(t.TempDir())
+	for _, id := range []shared.ID{subject.media, orphan} {
+		if err := store.Put(ctx, storageport.Upload{
+			Key: "media/" + id.String(), Content: strings.NewReader("the bytes"), Size: 9, ContentType: "text/plain",
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	marked := false
+	moment := created.Add(-time.Hour)
+	eraser := eraserFor(t)
+	eraser.Objects = store
+	eraser.Erasure = notingTheMark{PrivacyRepository: privacyRepo(), marked: &marked}
+	eraser.UnitOfWork = revivingAfterTheMark{UnitOfWork: eraser.UnitOfWork, marked: &marked, fn: func() {
+		if err := write(ctx, t, subject.tenant, func(ctx context.Context) error {
+			if _, err := mediaRepo().Add(ctx, subject.item, subject.media, shared.HLC{}); err != nil {
+				return err
+			}
+			_, err := mediaRepo().Revive(ctx, []shared.ID{subject.media}, &moment)
+			return err
+		}); err != nil {
+			t.Errorf("reviving the file: %v", err)
+		}
+	}}
+	if _, err := eraser.Erase(ctx, subjectActor(subject),
+		erasureRequest(ctx, t, subject, domain.ModeAnonymize)); err != nil {
+		t.Fatalf("erasing: %v", err)
+	}
+
+	recorded := func(table string, id shared.ID) int {
+		return countIn(ctx, t, `SELECT count(*) FROM `+table+`
+			WHERE tenant_id = $1 AND entity = 'media_object' AND entity_id = $2`,
+			subject.tenant.String(), id.String())
+	}
+	if rows := countIn(ctx, t, `SELECT count(*) FROM media_object WHERE id = $1 AND deleted_at IS NULL`,
+		subject.media.String()); rows != 1 {
+		t.Error("the erasure removed a file a pass revived after its mark")
+	}
+	if object, err := store.Get(ctx, "media/"+subject.media.String()); err != nil {
+		t.Errorf("the revived file lost its bytes: %v", err)
+	} else {
+		_ = object.Content.Close()
+	}
+	if recorded("deletion_journal", subject.media) != 0 || recorded("tombstone", subject.media) != 0 {
+		t.Error("the erasure journalled the removal of a file it kept")
+	}
+
+	if rows := countIn(ctx, t, `SELECT count(*) FROM media_object WHERE id = $1`, orphan.String()); rows != 0 {
+		t.Error("the file nothing names kept its row")
+	}
+	if object, err := store.Get(ctx, "media/"+orphan.String()); err == nil {
+		_ = object.Content.Close()
+		t.Error("the file nothing names kept its bytes")
+	}
+	if recorded("deletion_journal", orphan) != 1 || recorded("tombstone", orphan) != 1 {
+		t.Error("the removal of the file nothing names was not journalled")
 	}
 }
 

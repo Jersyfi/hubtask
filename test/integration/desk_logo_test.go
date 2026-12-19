@@ -67,7 +67,9 @@ func TestADesksLogoIsSetReadAndCountedInItsOwnWorkspace(t *testing.T) {
 		t.Errorf("ref_count %d, want 1", stored.RefCount)
 	}
 
-	// The object going clears the logo: a replace-restore and an erasure both remove media first.
+	// The object going clears the logo: a replace-restore and an erasure both remove media first,
+	// and only a marked row.
+	markAt(ctx, t, logo.ID, created)
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
 		_, err := mediaRepo().RemoveRows(ctx, []shared.ID{logo.ID})
 		return err
