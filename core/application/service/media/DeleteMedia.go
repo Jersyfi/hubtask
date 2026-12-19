@@ -43,9 +43,9 @@ type Authorizer interface {
 // waiting on a bucket, and the journal entry the retention model requires is written where the row
 // finally goes. What this call does is decide that the object may go at all.
 //
-// Refused while anything references it. `ON DELETE RESTRICT` on `item_attachment` and on the
-// cover's foreign key would refuse it anyway, and being refused by a constraint is being refused
-// with a message nobody can act on - so the counter is asked first and the answer names the fix.
+// Refused while anything references it - an entry, a board, a page, a picture: the mark asks the
+// counter and every reference source (data-protection.md §5), and the answer says the file goes
+// once nothing shows it.
 type DeleteMedia struct {
 	Objects    repository.Objects
 	Authorizer Authorizer

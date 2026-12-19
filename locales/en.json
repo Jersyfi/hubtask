@@ -905,7 +905,7 @@
   "media.workspace_logo_not_an_image": "A workspace's logo or symbol has to be a PNG, JPEG, GIF or WebP image.",
   "servicedesk.logo_needs_a_collection": "Only a collection serving as a service shows a logo; a hub does not.",
   "media.not_found": "That media object does not exist.",
-  "media.still_referenced": "That media object is still in use. Detach it or clear the cover first.",
+  "media.still_referenced": "This file is still shown on an entry, a board or a page, so it is not deleted. It is removed once nothing shows it any more.",
   "media.upload_expired": "The upload window has closed. Stage the upload again.",
   "media.reconcile_without_tenant": "This installation is misconfigured and could not reclaim unused files.",
   "media.ingest_without_tenant": "This installation is misconfigured and could not store an inbound file.",
