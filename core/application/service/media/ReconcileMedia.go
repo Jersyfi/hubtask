@@ -6,6 +6,7 @@ package media
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"time"
 
 	lifecyclerepo "github.com/Jersyfi/hubtask/core/application/repository/lifecycle"
@@ -59,6 +60,53 @@ type ReconcileMedia struct {
 	// Signals is the observability slice. Optional: a pass without it still runs, which is what
 	// keeps a metrics adapter from being a dependency of the deletion path.
 	Signals ReconciliationSignals
+	// Counting records this release's recount and answers the moment every server counts, from
+	// which a marked file something names comes back. Shared by every pass of the process; nil
+	// revives nothing.
+	Counting *Counting
+}
+
+// Counting is the revival's bound (owner's point 2 of the concept Open items): only a file marked
+// after every server counts boards, pages and templates comes back, so no person's Delete made
+// before, or through a server of the previous release, is undone. No table names the running
+// servers, so each release's first recount writes a record into the instance journal, and the
+// first record of the second release that wrote one is the moment: a release runs only beside
+// the one before it (versioning-release.md §4).
+//
+// Both answers are kept for the process's life. A server that found no moment is of a release
+// that runs beside one that may not count, and stays that way; one that found it keeps it.
+type Counting struct {
+	Census  repository.Census
+	IDs     clock.IDGenerator
+	Release string
+
+	mu       sync.Mutex
+	recorded bool
+	decided  bool
+	moment   *time.Time
+}
+
+// since records this release once and answers the moment, nil while there is none.
+func (c *Counting) since(ctx context.Context, now time.Time) (*time.Time, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.recorded {
+		if err := c.Census.Counted(ctx, c.IDs.NewID(), c.Release, now); err != nil {
+			return nil, err
+		}
+		c.recorded = true
+	}
+	if !c.decided {
+		moment, found, err := c.Census.CountedEverywhere(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			c.moment = &moment
+		}
+		c.decided = true
+	}
+	return c.moment, nil
 }
 
 // ReconciliationSignals is the slice of the metrics adapter a pass reports through.
@@ -81,6 +129,8 @@ type Outcome struct {
 	// and kept their rows because the removal's transaction failed. They stay marked, and the next
 	// pass tries again - which is why a byte failure is a number rather than an error.
 	Failed int
+	// Revived is how many marked objects came back because something names them.
+	Revived int
 }
 
 // Execute runs one pass for the tenant the actor names.
@@ -141,6 +191,12 @@ func (h ReconcileMedia) plan(
 	)
 
 	err := h.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		// Before the recount, so a file that comes back is counted in the same pass.
+		revived, err := h.revive(ctx, now)
+		if err != nil {
+			return err
+		}
+		outcome.Revived = revived
 		if err := h.Objects.Recount(ctx, now); err != nil {
 			return err
 		}
@@ -168,6 +224,32 @@ func (h ReconcileMedia) plan(
 		return Outcome{}, nil, err
 	}
 	return outcome, orphans, nil
+}
+
+// revive brings back what something names and was marked after every server counted, and tells
+// an operator how many marked files something names stay marked. Identifiers and counts only
+// (rule 10).
+func (h ReconcileMedia) revive(ctx context.Context, now time.Time) (int, error) {
+	if h.Counting == nil {
+		return 0, nil
+	}
+	since, err := h.Counting.since(ctx, now)
+	if err != nil {
+		return 0, err
+	}
+	revival, err := h.Objects.Revive(ctx, since)
+	if err != nil {
+		return 0, err
+	}
+	for _, id := range revival.Revived {
+		slog.WarnContext(ctx, "a marked media object something still names came back",
+			slog.String("media_id", id.String()))
+	}
+	if revival.Kept > 0 {
+		slog.WarnContext(ctx, "marked media objects something still names stay marked",
+			slog.Int("count", revival.Kept))
+	}
+	return len(revival.Revived), nil
 }
 
 // discard removes the bytes and reports which rows may now follow them.
@@ -253,8 +335,7 @@ func (h ReconcileMedia) stagingGrace() time.Duration {
 
 // The window between a confirmation and the first thing that uses the object. Never zero, and that
 // is the whole of the defect this bound exists for: a pass that ran inside that window marked an
-// upload somebody had just made, and nothing can bring a marked object back - every read path
-// refuses it, so nothing can attach it, so no recount ever sees a reference again.
+// upload somebody had just made, and every read path and every placement refuses a marked object.
 func (h ReconcileMedia) unreferencedGrace() time.Duration {
 	if h.Config.UnreferencedGrace <= 0 {
 		return time.Hour

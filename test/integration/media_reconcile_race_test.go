@@ -406,3 +406,58 @@ func TestAnImportWaitingInTheQueueKeepsItsFile(t *testing.T) {
 		t.Errorf("an import's waiting file is present %v, marked %v", present, marked)
 	}
 }
+
+// Owner's point 2 of the concept Open items: a marked file a board still shows comes back only if
+// it was marked after the moment every server counts - the first record of the second release in
+// the instance journal. One marked before it, which may be a person's Delete, stays marked. The
+// two releases are recorded long before any other suite's time, so they are the first two.
+func TestOnlyAFileMarkedAfterEveryServerCountsComesBack(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	moment := time.Date(2001, 1, 2, 0, 0, 0, 0, time.UTC)
+	for _, record := range []struct {
+		release string
+		at      time.Time
+	}{{"0.10.0-counting", moment.Add(-24 * time.Hour)}, {"0.11.0-everywhere", moment}} {
+		if _, err := adminPool(ctx, t).Exec(ctx, `
+			INSERT INTO instance_event (id, occurred_at, action, details)
+			VALUES ($1, $2, 'media.references_counted', jsonb_build_object('release', $3::text))`,
+			freshID(t).String(), record.at, record.release); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, beforeKey := raceFile(ctx, t, store, time.Time{})
+	after, afterKey := raceFile(ctx, t, store, time.Time{})
+	_, board, _ := seedBoard(ctx, t)
+	for _, file := range []shared.ID{before, after} {
+		if _, err := adminPool(ctx, t).Exec(ctx,
+			`INSERT INTO whiteboard_media (tenant_id, whiteboard_id, media_id) VALUES ($1, $2, $3)`,
+			tenantA.String(), board.String(), file.String()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	markAt(ctx, t, before, moment.Add(-time.Hour))
+	markAt(ctx, t, after, moment.Add(time.Hour))
+
+	pass := racePass(ctx, t, store, raceAt)
+	pass.Counting = &mediaservice.Counting{
+		Census: mediaRepo(), IDs: clockadapter.NewUUIDv7(clockadapter.System{}), Release: "0.11.0-everywhere",
+	}
+	if _, err := pass.Execute(ctx, raceActor()); err != nil {
+		t.Fatalf("the pass: %v", err)
+	}
+
+	if present, marked := rowOf(ctx, t, before); !present || !marked || !bytesKept(ctx, t, store, beforeKey) {
+		t.Errorf("the file marked before the moment is present %v, marked %v", present, marked)
+	}
+	if present, marked := rowOf(ctx, t, after); !present || marked || !bytesKept(ctx, t, store, afterKey) {
+		t.Errorf("the file marked after the moment is present %v, marked %v, want back", present, marked)
+	}
+	if stored := findMedia(ctx, t, tenantA, after); stored.RefCount != 1 {
+		t.Errorf("the revived file counts %d, want the board's 1", stored.RefCount)
+	}
+	if rows := countIn(ctx, t, `SELECT count(*) FROM instance_event
+		WHERE action = 'media.references_counted' AND details->>'release' = '0.11.0-everywhere'`); rows != 1 {
+		t.Errorf("%d records of the release, want the one that stood", rows)
+	}
+}

@@ -5140,6 +5140,8 @@ func run() error {
 			Objects: mediaObjects, Store: mediaStore, Removals: lifecycleStore,
 			UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 			Config: cfg.Media, Retention: cfg.Retention, Signals: metrics,
+			// The revival's bound: this release's recount in the instance journal (data-protection.md §5).
+			Counting: &mediaservice.Counting{Census: mediaObjects, IDs: ids, Release: version},
 		},
 		Interval:     cfg.Media.Interval,
 		Continuation: cfg.Queue.OutboxMinInterval,

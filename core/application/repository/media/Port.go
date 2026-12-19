@@ -43,6 +43,23 @@ type Thresholds struct {
 	Pending time.Time
 }
 
+// Revival is what a pass's revival did: the rows that came back, and how many marked rows stay
+// marked although something still names them - a file nobody can open, counted for an operator.
+type Revival struct {
+	Revived []shared.ID
+	Kept    int
+}
+
+// Census is the instance journal's record of the releases whose servers recount every reference,
+// which is what bounds the revival: no table names the running servers.
+type Census interface {
+	// Counted records that a server of this release recounted, unless a record of it stands.
+	Counted(ctx context.Context, id shared.ID, release string, at time.Time) error
+	// CountedEverywhere answers the first record of the second release that recounted, and false
+	// while only one has.
+	CountedEverywhere(ctx context.Context) (time.Time, bool, error)
+}
+
 // ItemRef is one item a media object serves, with the collection its authorisation path starts
 // from.
 type ItemRef struct {
@@ -100,7 +117,13 @@ type Objects interface {
 	// before.Pending that nobody ever confirmed.
 	MarkOrphans(ctx context.Context, now time.Time, before Thresholds) (int, error)
 
-	// TakeOrphans returns up to batch marked rows whose grace ended before markedBefore.
+	// Revive brings back every marked row something still names that was marked after
+	// countedEverywhere, and answers it with the marked rows that stay named. A nil moment brings
+	// nothing back (owner's point 2 of the concept Open items, data-protection.md §5).
+	Revive(ctx context.Context, countedEverywhere *time.Time) (Revival, error)
+
+	// TakeOrphans returns up to batch marked rows whose grace ended before markedBefore and that
+	// nothing names.
 	TakeOrphans(ctx context.Context, markedBefore time.Time, batch int) ([]Orphan, error)
 
 	// RemoveRows deletes the records for good and reports how many went. The journal entries are

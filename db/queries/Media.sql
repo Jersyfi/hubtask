@@ -155,9 +155,9 @@ WHERE m.id = c.id AND m.deleted_at IS NULL;
 -- first thing that uses it, which is a window every upload passes through and every detach opens
 -- again. A PENDING row is a staging nobody confirmed, and its clock runs from the staging.
 --
--- Marking is not a reversible step, which is why the grace sits here rather than after it: a
--- marked object is refused by every read path, so nothing can attach it, so nothing can ever
--- recount it back to life.
+-- The grace sits here rather than after it: a marked object is refused by every read path and
+-- every placement, so nothing can attach it; only a row something still names comes back, and only
+-- one marked after every server counts (ReviveReferencedMediaObjects).
 UPDATE media_object SET deleted_at = sqlc.arg('now')
 WHERE deleted_at IS NULL
   AND ref_count = 0
@@ -167,6 +167,63 @@ WHERE deleted_at IS NULL
       AND unreferenced_since < sqlc.arg('unreferenced_before'))
     OR (status = 'PENDING' AND created_at < sqlc.arg('pending_before'))
   );
+
+-- name: ReviveReferencedMediaObjects :many
+-- The marked rows that something still names. One marked after every server counted boards, pages
+-- and templates is wanted: it comes back, and the recount after it sets its count. One marked
+-- before that moment may be a person's Delete and stays marked, as every row does while the moment
+-- is unknown (a NULL counted_everywhere). Each row is answered with whether it came back, so the
+-- pass can count the ones that stay (data-protection.md §5).
+WITH named AS (
+  SELECT m.id,
+    COALESCE(m.deleted_at > sqlc.narg('counted_everywhere')::timestamptz, false) AS revived
+  FROM media_object m
+  WHERE m.deleted_at IS NOT NULL
+    AND (EXISTS (SELECT 1 FROM item_attachment a WHERE a.media_id = m.id)
+      OR EXISTS (SELECT 1 FROM work_item w WHERE w.cover_media_id = m.id)
+      OR EXISTS (SELECT 1 FROM jumble_entry j WHERE m.id = ANY(j.attachments))
+      OR EXISTS (SELECT 1 FROM account p WHERE p.avatar_media_id = m.id)
+      OR EXISTS (SELECT 1 FROM container d WHERE d.logo_media_id = m.id)
+      OR EXISTS (SELECT 1 FROM workspace_picture w WHERE w.media_id = m.id)
+      OR EXISTS (SELECT 1 FROM whiteboard_media b WHERE b.media_id = m.id)
+      OR EXISTS (SELECT 1 FROM whiteboard_template_media t WHERE t.media_id = m.id)
+      OR EXISTS (SELECT 1 FROM page_media g WHERE g.media_id = m.id)
+      OR EXISTS (SELECT 1 FROM cmdb_ci_media c WHERE c.media_id = m.id)
+      OR EXISTS (SELECT 1 FROM media_version v WHERE v.earlier_media_id = m.id)
+      OR EXISTS (SELECT 1 FROM import_run r
+                 WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING')))
+), revival AS (
+  UPDATE media_object o SET deleted_at = NULL
+  FROM named n
+  WHERE o.id = n.id AND n.revived
+  RETURNING o.id
+)
+SELECT n.id, n.revived::boolean AS revived FROM named n;
+
+-- name: RecordMediaReferencesCounted :execrows
+-- A server of this release recounted: written once per release into the instance journal, which no
+-- tenant owns, because no table names the running servers. The first record of the release after
+-- the one that brought the counting is the moment every server counts (ReconcileMedia).
+INSERT INTO instance_event (id, occurred_at, action, details)
+SELECT sqlc.arg('id')::uuid, sqlc.arg('at')::timestamptz, 'media.references_counted',
+       jsonb_build_object('release', sqlc.arg('release')::text)
+WHERE NOT EXISTS (SELECT 1 FROM instance_event e
+                  WHERE e.action = 'media.references_counted'
+                    AND e.details->>'release' = sqlc.arg('release')::text);
+
+-- name: MediaCountedEverywhere :many
+-- The first record of the second release that recounted; none while only one release has. A
+-- release runs only beside the one before it (versioning-release.md §4), so by then no server that
+-- does not count is left.
+SELECT r.first_at::timestamptz AS counted_everywhere
+FROM (
+  SELECT details->>'release' AS release, min(occurred_at) AS first_at
+  FROM instance_event
+  WHERE action = 'media.references_counted'
+  GROUP BY 1
+  ORDER BY 2
+  OFFSET 1 LIMIT 1
+) r;
 
 -- name: TakeMediaOrphans :many
 -- The third pass: marked rows past their grace that nothing names any more. The bytes go before

@@ -137,6 +137,9 @@ func (o *objects) Settle(_ context.Context, object domain.Object) error {
 	return nil
 }
 
+func (o *objects) Revive(context.Context, *time.Time) (repository.Revival, error) {
+	return repository.Revival{}, nil
+}
 func (o *objects) Claim(context.Context, shared.ID) error               { return nil }
 func (o *objects) AdjustRefCount(context.Context, shared.ID, int) error { return nil }
 func (o *objects) MarkDeleted(_ context.Context, id shared.ID, at time.Time) (bool, error) {
