@@ -123,8 +123,21 @@ func (q *Queries) DeleteMediaLock(ctx context.Context, mediaID pgtype.UUID) (int
 }
 
 const deleteMediaObjectRow = `-- name: DeleteMediaObjectRow :execrows
-UPDATE media_object SET deleted_at = $1
-WHERE id = $2::uuid AND ref_count = 0 AND deleted_at IS NULL
+UPDATE media_object m SET deleted_at = $1
+WHERE m.id = $2::uuid AND m.ref_count = 0 AND m.deleted_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM work_item w WHERE w.cover_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM jumble_entry j WHERE m.id = ANY(j.attachments))
+  AND NOT EXISTS (SELECT 1 FROM account p WHERE p.avatar_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM container d WHERE d.logo_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM workspace_picture w WHERE w.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM whiteboard_media b WHERE b.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM whiteboard_template_media t WHERE t.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM page_media g WHERE g.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM cmdb_ci_media c WHERE c.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM media_version v WHERE v.earlier_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM import_run r
+                  WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING'))
 `
 
 type DeleteMediaObjectRowParams struct {
@@ -134,6 +147,9 @@ type DeleteMediaObjectRowParams struct {
 
 // The record's removal, by hand (DeleteMedia): only an unreferenced, live object matches. The
 // bytes are the reconciliation job's to remove - a request has no business waiting on a bucket.
+// The counter alone is not asked: a recount that waited on a placement's claim writes the count it
+// read before the placement, and the next pass corrects it - so the twelve sources are asked too,
+// and a person's Delete never marks a file something shows (UC-MED-03 check 3).
 func (q *Queries) DeleteMediaObjectRow(ctx context.Context, arg DeleteMediaObjectRowParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteMediaObjectRow, arg.DeletedAt, arg.ID)
 	if err != nil {
@@ -1022,7 +1038,10 @@ FROM (
     -- An inventory object's files, until the object goes.
     + (SELECT count(*) FROM cmdb_ci_media c WHERE c.media_id = o.id)
     -- A file's earlier version is kept while the file lives (UC-MED-06).
-    + (SELECT count(*) FROM media_version v WHERE v.earlier_media_id = o.id) AS total
+    + (SELECT count(*) FROM media_version v WHERE v.earlier_media_id = o.id)
+    -- An import's file, while the run waits in the queue or runs; a finished run holds nothing.
+    + (SELECT count(*) FROM import_run r
+       WHERE r.media_id = o.id AND r.status IN ('PENDING', 'RUNNING')) AS total
   FROM media_object o
   WHERE o.deleted_at IS NULL
 ) c
@@ -1056,8 +1075,9 @@ const removeMediaObjectRows = `-- name: RemoveMediaObjectRows :execrows
 DELETE FROM media_object WHERE id = ANY($1::uuid[])
 `
 
-// The rows go with the journal entries in one transaction; the bytes follow through the purge
-// job, which retries - at least once, idempotent at the store (core/port/storage).
+// The rows go with the journal entries in one transaction, after their bytes went in the same
+// pass; a pass that fails here takes the same rows again, and deleting bytes that are gone
+// succeeds at the store (core/port/storage).
 func (q *Queries) RemoveMediaObjectRows(ctx context.Context, ids []pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, removeMediaObjectRows, ids)
 	if err != nil {
@@ -1147,10 +1167,23 @@ func (q *Queries) SettleMediaScan(ctx context.Context, arg SettleMediaScanParams
 }
 
 const takeMediaOrphans = `-- name: TakeMediaOrphans :many
-SELECT id, storage_key
-FROM media_object
-WHERE deleted_at IS NOT NULL AND deleted_at <= $1
-ORDER BY deleted_at
+SELECT m.id, m.storage_key
+FROM media_object m
+WHERE m.deleted_at IS NOT NULL AND m.deleted_at <= $1
+  AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM work_item w WHERE w.cover_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM jumble_entry j WHERE m.id = ANY(j.attachments))
+  AND NOT EXISTS (SELECT 1 FROM account p WHERE p.avatar_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM container d WHERE d.logo_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM workspace_picture w WHERE w.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM whiteboard_media b WHERE b.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM whiteboard_template_media t WHERE t.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM page_media g WHERE g.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM cmdb_ci_media c WHERE c.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM media_version v WHERE v.earlier_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM import_run r
+                  WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING'))
+ORDER BY m.deleted_at
 LIMIT $2
 `
 
@@ -1164,8 +1197,9 @@ type TakeMediaOrphansRow struct {
 	StorageKey string
 }
 
-// The third pass: marked rows past their grace, handed to the purge job. The keys travel in the
-// job's payload, so the byte deletion needs no transaction of its own to find them.
+// The third pass: marked rows past their grace that nothing names any more. The bytes go before
+// the rows, in the same pass (ReconcileMedia); a row something still names is never taken, so its
+// bytes stay and a restricting key never stalls the removal.
 func (q *Queries) TakeMediaOrphans(ctx context.Context, arg TakeMediaOrphansParams) ([]TakeMediaOrphansRow, error) {
 	rows, err := q.db.Query(ctx, takeMediaOrphans, arg.MarkedBefore, arg.Batch)
 	if err != nil {

@@ -1,0 +1,408 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+//go:build integration
+
+package integration
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	mediaservice "github.com/Jersyfi/hubtask/core/application/service/media"
+	whiteboardservice "github.com/Jersyfi/hubtask/core/application/service/whiteboard"
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/port/clock"
+	env "github.com/Jersyfi/hubtask/core/port/environment"
+	"github.com/Jersyfi/hubtask/core/port/persistence"
+	storageport "github.com/Jersyfi/hubtask/core/port/storage"
+	clockadapter "github.com/Jersyfi/hubtask/infrastructure/clock"
+	"github.com/Jersyfi/hubtask/infrastructure/postgres"
+	"github.com/Jersyfi/hubtask/infrastructure/storage"
+)
+
+// UC-MED-03 against the races of the clean-up (data-protection.md §5): a file something still
+// names is never marked by a pass, never deleted by hand, and never taken. The interleavings are
+// forced, not hoped for: a placement's transaction is held at a barrier while the pass or the
+// deletion runs, and released once the other side waits on its row or has finished.
+
+// raceAt is the pass's moment, after every fixed time the other suites write.
+var raceAt = time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+
+// raceGrace is every grace of the passes here.
+const raceGrace = time.Hour
+
+// raceFile seeds a confirmed upload of authorA's with its bytes in the store, whose last zero the
+// recount stamped at stamped; a zero stamp leaves it unstamped.
+func raceFile(ctx context.Context, t *testing.T, store storage.LocalStorage, stamped time.Time) (shared.ID, string) {
+	t.Helper()
+	seedContainerTenants(ctx, t)
+	id := freshID(t)
+	key := "media/" + tenantA.String() + "/" + id.String()
+	var stamp any
+	if !stamped.IsZero() {
+		stamp = stamped
+	}
+	if _, err := adminPool(ctx, t).Exec(ctx, `
+		INSERT INTO media_object (id, tenant_id, storage_key, mime_type, byte_size, checksum, usage,
+		  status, created_by, created_at, unreferenced_since)
+		VALUES ($1, $2, $3, 'application/pdf', 9, $4, 'ATTACHMENT', 'READY', $5, $6, $7)`,
+		id.String(), tenantA.String(), key, "sha-"+id.String(), authorA.String(),
+		raceAt.Add(-24*time.Hour), stamp); err != nil {
+		t.Fatalf("seeding the file: %v", err)
+	}
+	if err := store.Put(ctx, storageport.Upload{
+		Key: key, Content: bytes.NewReader([]byte("the bytes")), Size: 9, ContentType: "application/pdf",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return id, key
+}
+
+// markAt marks the file for deletion at the moment given, as a pass or a person's Delete did.
+func markAt(ctx context.Context, t *testing.T, id shared.ID, at time.Time) {
+	t.Helper()
+	if _, err := adminPool(ctx, t).Exec(ctx,
+		`UPDATE media_object SET deleted_at = $2 WHERE id = $1`, id.String(), at); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func racePass(ctx context.Context, t *testing.T, store storage.LocalStorage, at time.Time) mediaservice.ReconcileMedia {
+	t.Helper()
+	return mediaservice.ReconcileMedia{
+		Objects: mediaRepo(), Store: store, Removals: postgres.NewLifecycleRepository(),
+		UnitOfWork: postgres.NewUnitOfWork(appPool(ctx, t)), Clock: clock.Fixed(at),
+		Config: env.MediaConfig{
+			StagingGrace: 24 * time.Hour, UnreferencedGrace: raceGrace, OrphanGrace: raceGrace, BatchSize: 100,
+		},
+		Retention: env.RetentionConfig{TombstoneWindow: 90 * 24 * time.Hour},
+	}
+}
+
+func raceActor() appshared.ActorContext {
+	return appshared.ActorContext{Kind: appshared.ActorSystem, TenantID: tenantA}
+}
+
+func handDelete(ctx context.Context, t *testing.T, id shared.ID) error {
+	t.Helper()
+	return mediaservice.DeleteMedia{
+		Objects: mediaRepo(), Audit: postgres.NewAuditSink(clockadapter.NewUUIDv7(clockadapter.System{})),
+		Jobs: jobQueue(t), UnitOfWork: postgres.NewUnitOfWork(appPool(ctx, t)), Clock: clock.Fixed(raceAt),
+	}.Execute(ctx, mediaActor(tenantA, authorA), mediaservice.DeleteCommand{MediaID: id})
+}
+
+// rowOf answers the file's row as the database holds it: whether it is there and whether marked.
+func rowOf(ctx context.Context, t *testing.T, id shared.ID) (present, marked bool) {
+	t.Helper()
+	present = countIn(ctx, t, `SELECT count(*) FROM media_object WHERE id = $1`, id.String()) == 1
+	marked = countIn(ctx, t, `SELECT count(*) FROM media_object WHERE id = $1 AND deleted_at IS NOT NULL`, id.String()) == 1
+	return present, marked
+}
+
+func bytesKept(ctx context.Context, t *testing.T, store storage.LocalStorage, key string) bool {
+	t.Helper()
+	object, err := store.Get(ctx, key)
+	if err != nil {
+		return false
+	}
+	_ = object.Content.Close()
+	return true
+}
+
+// barrier is a unit of work whose write transaction stops at a point and says so, until released:
+// before its work, or after it and before the commit.
+type barrier struct {
+	persistence.UnitOfWork
+	beforeWork bool
+	reached    chan struct{}
+	release    chan struct{}
+}
+
+func newBarrier(ctx context.Context, t *testing.T, beforeWork bool) barrier {
+	t.Helper()
+	return barrier{
+		UnitOfWork: postgres.NewUnitOfWork(appPool(ctx, t)), beforeWork: beforeWork,
+		reached: make(chan struct{}, 1), release: make(chan struct{}),
+	}
+}
+
+func (b barrier) Within(ctx context.Context, scope persistence.Scope, fn func(context.Context) error) error {
+	return b.UnitOfWork.Within(ctx, scope, func(ctx context.Context) error {
+		if b.beforeWork {
+			b.reached <- struct{}{}
+			<-b.release
+			return fn(ctx)
+		}
+		if err := fn(ctx); err != nil {
+			return err
+		}
+		b.reached <- struct{}{}
+		<-b.release
+		return nil
+	})
+}
+
+// placeBehind places the file on the board in a transaction held at the barrier, and answers the
+// placement's outcome once it is released.
+func placeBehind(ctx context.Context, t *testing.T, held barrier, board, file shared.ID) <-chan error {
+	t.Helper()
+	studio := boardStudio(ctx, t)
+	studio.Media, studio.UnitOfWork = mediaRepo(), held
+	done := make(chan error, 1)
+	go func() {
+		_, err := whiteboardservice.AttachWhiteboardMedia{Studio: studio}.Execute(ctx, writer(tenantA, authorA), board, file)
+		done <- err
+	}()
+	select {
+	case <-held.reached:
+	case err := <-done:
+		t.Fatalf("the placement ended before its barrier: %v", err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("the placement never reached its barrier")
+	}
+	return done
+}
+
+// passBesideAWait runs the pass and answers once it has finished or waits on a row lock - the
+// moment the held placement may commit.
+func passBesideAWait(ctx context.Context, t *testing.T, pass mediaservice.ReconcileMedia) <-chan error {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() {
+		_, err := pass.Execute(ctx, raceActor())
+		done <- err
+	}()
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		select {
+		case err := <-done:
+			finished := make(chan error, 1)
+			finished <- err
+			return finished
+		default:
+		}
+		if countIn(ctx, t, `SELECT count(*) FROM pg_stat_activity
+			WHERE wait_event_type = 'Lock' AND query LIKE '%UPDATE media_object m SET%'`) > 0 {
+			return done
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("the pass neither finished nor waited")
+	return done
+}
+
+func awaitErr(t *testing.T, done <-chan error, what string) error {
+	t.Helper()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(30 * time.Second):
+		t.Fatalf("%s did not finish", what)
+		return nil
+	}
+}
+
+// (a) A marked file an entry's attachment still names does not stall the pass, and keeps its row
+// and its bytes.
+func TestAMarkedFileAnEntryStillHoldsNeitherStallsNorGoes(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	file, key := raceFile(ctx, t, store, time.Time{})
+	_, collection := hubWithCollection(ctx, t, tenantA, authorA)
+	task := seedTask(ctx, t, tenantA, authorA, collection)
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		_, err := mediaRepo().Add(ctx, task, file, shared.HLC{})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	markAt(ctx, t, file, raceAt.Add(-3*raceGrace))
+
+	if _, err := racePass(ctx, t, store, raceAt).Execute(ctx, raceActor()); err != nil {
+		t.Fatalf("the pass stalled on the attached file: %v", err)
+	}
+	if present, _ := rowOf(ctx, t, file); !present || !bytesKept(ctx, t, store, key) {
+		t.Errorf("the attached file lost its row (%v) or its bytes", present)
+	}
+}
+
+// (b) A marked file a board still shows keeps its bytes, its row and the board's holding.
+func TestAMarkedFileABoardStillShowsKeepsItsBytes(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	file, key := raceFile(ctx, t, store, time.Time{})
+	_, board, _ := seedBoard(ctx, t)
+	if _, err := adminPool(ctx, t).Exec(ctx,
+		`INSERT INTO whiteboard_media (tenant_id, whiteboard_id, media_id) VALUES ($1, $2, $3)`,
+		tenantA.String(), board.String(), file.String()); err != nil {
+		t.Fatal(err)
+	}
+	markAt(ctx, t, file, raceAt.Add(-3*raceGrace))
+
+	if _, err := racePass(ctx, t, store, raceAt).Execute(ctx, raceActor()); err != nil {
+		t.Fatalf("the pass: %v", err)
+	}
+	if present, _ := rowOf(ctx, t, file); !present || !bytesKept(ctx, t, store, key) {
+		t.Errorf("the board's file lost its row (%v) or its bytes", present)
+	}
+	if countIn(ctx, t, `SELECT count(*) FROM whiteboard_media WHERE media_id = $1`, file.String()) != 1 {
+		t.Error("the board no longer holds its file")
+	}
+}
+
+// (c) A file only a board holds is counted by its placement, so marking it by hand matches nothing.
+func TestAFileOnlyABoardHoldsIsNotMarkedByHand(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	file, _ := raceFile(ctx, t, store, time.Time{})
+	_, board, _ := seedBoard(ctx, t)
+	studio := boardStudio(ctx, t)
+	studio.Media = mediaRepo()
+	if _, err := (whiteboardservice.AttachWhiteboardMedia{Studio: studio}).Execute(ctx, writer(tenantA, authorA), board, file); err != nil {
+		t.Fatalf("placing: %v", err)
+	}
+	var marked bool
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		var err error
+		marked, err = mediaRepo().MarkDeleted(ctx, file, raceAt)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if marked {
+		t.Error("a file a board holds was marked by hand")
+	}
+}
+
+// (d) The recount and a placement interleaved: the placement claims and holds its row, the recount
+// waits on it with a count read before the placement. The placed file is neither marked by that
+// pass nor deletable by hand afterwards.
+func TestARecountBesideAPlacementLeavesThePlacedFileHeld(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	file, _ := raceFile(ctx, t, store, raceAt.Add(-time.Minute))
+	_, board, _ := seedBoard(ctx, t)
+
+	held := newBarrier(ctx, t, false)
+	placed := placeBehind(ctx, t, held, board, file)
+	pass := passBesideAWait(ctx, t, racePass(ctx, t, store, raceAt))
+	close(held.release)
+	if err := awaitErr(t, placed, "the placement"); err != nil {
+		t.Fatalf("placing: %v", err)
+	}
+	if err := awaitErr(t, pass, "the pass"); err != nil {
+		t.Fatalf("the pass: %v", err)
+	}
+
+	if _, marked := rowOf(ctx, t, file); marked {
+		t.Fatal("the pass marked the file a board had just placed")
+	}
+	err := handDelete(ctx, t, file)
+	if e := shared.AsError(err); e == nil || e.DetailCode != "media.still_referenced" {
+		t.Errorf("deleting the placed file by hand: %v, want media.still_referenced", err)
+	}
+	if _, marked := rowOf(ctx, t, file); marked {
+		t.Error("the placed file was marked by hand")
+	}
+}
+
+// (e) A deletion by hand and a placement interleaved: the placement has judged the file live, the
+// deletion marks it, then the placement writes. The placement is refused, and no board holds a
+// marked file.
+func TestAPlacementAfterADeletionByHandIsRefused(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	file, _ := raceFile(ctx, t, store, time.Time{})
+	_, board, _ := seedBoard(ctx, t)
+
+	held := newBarrier(ctx, t, true)
+	placed := placeBehind(ctx, t, held, board, file)
+	if err := handDelete(ctx, t, file); err != nil {
+		t.Fatalf("deleting by hand: %v", err)
+	}
+	close(held.release)
+	err := awaitErr(t, placed, "the placement")
+	if !errors.Is(err, shared.ErrNotFound) {
+		t.Errorf("placing a file deleted meanwhile: %v, want not found", err)
+	}
+	if countIn(ctx, t, `SELECT count(*) FROM whiteboard_media WHERE media_id = $1`, file.String()) != 0 {
+		t.Error("a board holds a file marked for deletion")
+	}
+}
+
+// (f) A claim on a file whose last zero is older than the grace, in the pass that marks: the claim
+// clears the stamp, so the pass that waited on the row does not mark it.
+func TestAClaimOnAnOldZeroKeepsThePassFromMarking(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	file, _ := raceFile(ctx, t, store, raceAt.Add(-3*raceGrace))
+	_, board, _ := seedBoard(ctx, t)
+
+	held := newBarrier(ctx, t, false)
+	placed := placeBehind(ctx, t, held, board, file)
+	pass := passBesideAWait(ctx, t, racePass(ctx, t, store, raceAt))
+	close(held.release)
+	if err := awaitErr(t, placed, "the placement"); err != nil {
+		t.Fatalf("placing: %v", err)
+	}
+	if err := awaitErr(t, pass, "the pass"); err != nil {
+		t.Fatalf("the pass: %v", err)
+	}
+	if _, marked := rowOf(ctx, t, file); marked {
+		t.Error("the pass marked a file placed while it ran")
+	}
+}
+
+// (g) A person's Delete of a file only a trashed board shows is refused, and marks nothing.
+func TestDeletingAFileATrashedBoardShowsIsRefused(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	file, _ := raceFile(ctx, t, store, time.Time{})
+	_, board, _ := seedBoard(ctx, t)
+	studio := boardStudio(ctx, t)
+	studio.Media = mediaRepo()
+	if _, err := (whiteboardservice.AttachWhiteboardMedia{Studio: studio}).Execute(ctx, writer(tenantA, authorA), board, file); err != nil {
+		t.Fatalf("placing: %v", err)
+	}
+	if _, err := adminPool(ctx, t).Exec(ctx, `UPDATE whiteboard SET deleted_at = $2 WHERE id = $1`,
+		board.String(), raceAt); err != nil {
+		t.Fatal(err)
+	}
+	err := handDelete(ctx, t, file)
+	if e := shared.AsError(err); e == nil || e.DetailCode != "media.still_referenced" {
+		t.Errorf("deleting a trashed board's file: %v, want media.still_referenced", err)
+	}
+	if _, marked := rowOf(ctx, t, file); marked {
+		t.Error("a trashed board's file was marked by hand")
+	}
+}
+
+// (h) An import waiting in the queue past both graces keeps its file: the pass neither marks nor
+// takes it.
+func TestAnImportWaitingInTheQueueKeepsItsFile(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	file, key := raceFile(ctx, t, store, raceAt.Add(-3*raceGrace))
+	hub, _ := hubWithCollection(ctx, t, tenantA, authorA)
+	if _, err := adminPool(ctx, t).Exec(ctx, `
+		INSERT INTO import_run (id, tenant_id, requested_by, kind, media_id, hub_id, status)
+		VALUES ($1, $2, $3, 'CSV', $4, $5, 'PENDING')`,
+		freshID(t).String(), tenantA.String(), authorA.String(), file.String(), hub.String()); err != nil {
+		t.Fatal(err)
+	}
+	pass := racePass(ctx, t, store, raceAt)
+	for _, at := range []time.Time{raceAt, raceAt.Add(3 * raceGrace)} {
+		pass.Clock = clock.Fixed(at)
+		if _, err := pass.Execute(ctx, raceActor()); err != nil {
+			t.Fatalf("the pass: %v", err)
+		}
+	}
+	if present, marked := rowOf(ctx, t, file); !present || marked || !bytesKept(ctx, t, store, key) {
+		t.Errorf("an import's waiting file is present %v, marked %v", present, marked)
+	}
+}
