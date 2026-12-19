@@ -1,5 +1,5 @@
 -- The index the media clean-up reads a workspace's image covers through (data-protection.md §5): a
--- page's image cover names a file in its document, and six statements ask whether a cover names a
+-- page's image cover names a file in its document, and seven statements ask whether a cover names a
 -- file. Under row level security `->>` is no index condition (known-traps.md, "A function under
 -- row-level security"), so each statement reads the workspace's image covers once, through this
 -- partial index, and matches the files against what it read. Built CONCURRENTLY without a
