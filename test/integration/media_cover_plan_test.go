@@ -21,6 +21,8 @@ import (
 // rather than once per file. Under row level security neither `cover->>'key' = …` nor an array
 // operator is an index condition (known-traps.md, "A function under row-level security"), so a
 // per-file subquery would read every image cover or intake entry of the workspace for every file.
+// The recount counts a person's picture and a waiting import's file per file, which no hashed
+// subplan can stand in for, so it asks through their own indexes (migration 0480).
 func TestTheMediaStatementsReadTheImageCoversAndIntakeOnceThroughTheirIndexes(t *testing.T) {
 	ctx := context.Background()
 	seedContainerTenants(ctx, t)
@@ -58,6 +60,11 @@ func TestTheMediaStatementsReadTheImageCoversAndIntakeOnceThroughTheirIndexes(t 
 				}
 				if !intakeOnce.MatchString(plan) || strings.Count(plan, " on jumble_entry ") != 1 {
 					t.Errorf("%s does not read the intake entries once through jumble_entry_attachments_idx:\n%s", name, plan)
+				}
+				for _, index := range []string{"account_avatar_media_idx", "import_run_waiting_media_idx"} {
+					if name == "recountMediaReferences" && !strings.Contains(plan, " "+index+" ") {
+						t.Errorf("%s does not ask through %s (migration 0480):\n%s", name, index, plan)
+					}
 				}
 			})
 		}

@@ -2546,6 +2546,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON template_page TO hubtask_app;
 ALTER TABLE account ADD CONSTRAINT account_avatar_media_fkey
   FOREIGN KEY (tenant_id, avatar_media_id) REFERENCES media_object (tenant_id, id)
   ON DELETE SET NULL (avatar_media_id);
+-- Migration 0480: a person's picture, which the media clean-up asks once per file and the key above
+-- clears.
+CREATE INDEX account_avatar_media_idx ON account (tenant_id, avatar_media_id)
+  WHERE avatar_media_id IS NOT NULL;
 -- The same for a desk's logo (migration 0320).
 ALTER TABLE container ADD CONSTRAINT container_logo_media_fkey
   FOREIGN KEY (tenant_id, logo_media_id) REFERENCES media_object (tenant_id, id)
@@ -4058,6 +4062,9 @@ CREATE TABLE import_run (
   finished_at   timestamptz
 );
 CREATE INDEX import_run_tenant_idx ON import_run (tenant_id, created_at DESC);
+-- Migration 0480: a waiting or running import's file, which the media clean-up asks once per file.
+CREATE INDEX import_run_waiting_media_idx ON import_run (tenant_id, media_id)
+  WHERE status IN ('PENDING', 'RUNNING');
 
 CREATE TABLE sync_device (
   id            uuid PRIMARY KEY,
