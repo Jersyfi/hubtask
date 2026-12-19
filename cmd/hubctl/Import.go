@@ -23,7 +23,7 @@ const importsPath = "/imports"
 func importGroup() group {
 	return group{
 		name:    "import",
-		summary: "bring another system's work in: a CSV or a workbook, a Trello board, a Google Tasks export, a Microsoft To Do dump, Jira projects, a Confluence space, Markdown, HTML or Word files",
+		summary: "bring another system's work in: a CSV or a workbook, a Trello board, a Google Tasks export, a Microsoft To Do dump, Jira projects, a Confluence space, a ZIP of Markdown files, an HTML file or a ZIP of them, a Word document",
 		usage:   importUsage + " [--wait <d>]",
 		run:     importRun,
 		// The job is followed to its end: bounded by --wait rather than by the per-command
