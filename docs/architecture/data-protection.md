@@ -340,7 +340,11 @@ job coming back daily, and leaves that state through the operator's *Cancel dele
    points at among them. A placement waits for one batch at most, never for the pass. Every
    transaction claims its files together in the same ascending order, through one helper
    (`mediarepo.ClaimInOrder`; `test/architecture/media_claims_test.go`), so no claim and no
-   batch wait on each other in a circle. Every placement claims its object in the
+   batch wait on each other in a circle. The budget (`TestMediaPassAtScale`, `make capacity`):
+   one batch holds its rows at most 1 s, so no placement waits longer, well under the API's lock
+   wait of 15 s; a whole pass over 100,000 files and 10,000 pages takes at most 30 s, half the
+   job's deadline. Measured on 2026-12-19 on a workstation (Apple silicon): 100 batches of 1,000
+   in 3.0 s, the longest batch 39 ms, the longest of 259 placements beside it 9 ms. Every placement claims its object in the
    transaction that writes the reference, refuses a marked one and clears the stamp, so a recount
    beside it cannot mark it, in this batch or a later one; a person's *Delete* of a file anything names is refused. Every read
    path refuses a marked object. A marked object something still names comes back in its batch, before the recount, if

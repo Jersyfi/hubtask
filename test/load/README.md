@@ -104,6 +104,14 @@ the levels as the application's role inside its workspace for 15 s - eight calle
 on a write, which ends in a rollback - and the board on its level is read through the real binary as
 the capacity run reads the web app's board. It writes `levels-<items>.json`.
 
+The media clean-up's run (`TestMediaPassAtScale`, in `make capacity` too) brings up its own
+container, seeds one workspace with 100,000 confirmed files (`HUBTASK_LOAD_MEDIA_FILES`), one in
+three attached to an entry, and 10,000 pages (`HUBTASK_LOAD_MEDIA_PAGES`), one in ten with an image
+cover. It runs one pass as the server does - the statements sqlc sends, `RecountBatch` rows per
+transaction, as the application's role - alone and then beside pgbench placements claiming random
+files twenty times a second, and writes `media-pass-<files>.json`. It fails when a batch or a
+placement takes longer than 1 s or the pass longer than 30 s (`data-protection.md` §5).
+
 ## The live runs
 
 Run L1 of [PLAN.md](./PLAN.md), live updates in one workspace, skips unless `HUBTASK_LOAD_LIVE`
