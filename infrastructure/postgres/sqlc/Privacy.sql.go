@@ -1682,6 +1682,13 @@ func (q *Queries) LockMediaForErasure(ctx context.Context, ids []pgtype.UUID) ([
 }
 
 const markMediaForErasure = `-- name: MarkMediaForErasure :many
+WITH covers AS MATERIALIZED (
+  -- A page's image cover, trashed pages included: read once through page_image_cover_idx,
+  -- because under row level security ->> is no index condition.
+  SELECT pc.cover->>'key' AS key FROM page pc
+  WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
+    AND pc.cover->>'key' = ANY($2::uuid[]::text[])
+)
 UPDATE media_object m SET deleted_at = COALESCE(m.deleted_at, $1)
 WHERE m.tenant_id = current_tenant_id() AND m.id = ANY($2::uuid[])
   AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.tenant_id = m.tenant_id AND a.media_id = m.id)
@@ -1700,9 +1707,7 @@ WHERE m.tenant_id = current_tenant_id() AND m.id = ANY($2::uuid[])
   AND NOT EXISTS (SELECT 1 FROM import_run r
                   WHERE r.tenant_id = m.tenant_id AND r.media_id = m.id
                     AND r.status IN ('PENDING', 'RUNNING'))
-  AND NOT EXISTS (SELECT 1 FROM page pc
-                  WHERE pc.tenant_id = m.tenant_id AND pc.cover->>'source' = 'IMAGE'
-                    AND pc.cover->>'key' = m.id::text)
+  AND NOT EXISTS (SELECT 1 FROM covers ic WHERE ic.key = m.id::text)
 RETURNING m.id, m.storage_key
 `
 
@@ -1741,6 +1746,12 @@ func (q *Queries) MarkMediaForErasure(ctx context.Context, arg MarkMediaForErasu
 }
 
 const mediaUploadedBy = `-- name: MediaUploadedBy :many
+WITH covers AS MATERIALIZED (
+  -- A page's image cover, trashed pages included: read once through page_image_cover_idx,
+  -- because under row level security ->> is no index condition.
+  SELECT pc.cover->>'key' AS key FROM page pc
+  WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
+)
 SELECT m.id, m.storage_key
 FROM media_object m
 WHERE m.tenant_id = current_tenant_id()
@@ -1762,9 +1773,7 @@ WHERE m.tenant_id = current_tenant_id()
   AND NOT EXISTS (SELECT 1 FROM import_run r
                   WHERE r.tenant_id = m.tenant_id AND r.media_id = m.id
                     AND r.status IN ('PENDING', 'RUNNING'))
-  AND NOT EXISTS (SELECT 1 FROM page pc
-                  WHERE pc.tenant_id = m.tenant_id AND pc.cover->>'source' = 'IMAGE'
-                    AND pc.cover->>'key' = m.id::text)
+  AND NOT EXISTS (SELECT 1 FROM covers ic WHERE ic.key = m.id::text)
 `
 
 type MediaUploadedByRow struct {

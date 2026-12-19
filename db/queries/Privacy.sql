@@ -476,6 +476,12 @@ DELETE FROM ai_request WHERE tenant_id = current_tenant_id() AND asked_by = sqlc
 -- the workspace's content - somebody else's work refers to it - and removing it would erase a third
 -- party's material along with the person's. It stays, under an uploader's identifier that names a
 -- former user or nobody.
+WITH covers AS MATERIALIZED (
+  -- A page's image cover, trashed pages included: read once through page_image_cover_idx,
+  -- because under row level security ->> is no index condition.
+  SELECT pc.cover->>'key' AS key FROM page pc
+  WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
+)
 SELECT m.id, m.storage_key
 FROM media_object m
 WHERE m.tenant_id = current_tenant_id()
@@ -497,9 +503,7 @@ WHERE m.tenant_id = current_tenant_id()
   AND NOT EXISTS (SELECT 1 FROM import_run r
                   WHERE r.tenant_id = m.tenant_id AND r.media_id = m.id
                     AND r.status IN ('PENDING', 'RUNNING'))
-  AND NOT EXISTS (SELECT 1 FROM page pc
-                  WHERE pc.tenant_id = m.tenant_id AND pc.cover->>'source' = 'IMAGE'
-                    AND pc.cover->>'key' = m.id::text);
+  AND NOT EXISTS (SELECT 1 FROM covers ic WHERE ic.key = m.id::text);
 
 -- name: LockMediaForErasure :many
 -- The erasure's files, locked in id order before it decides again: a placement that claimed one
@@ -514,6 +518,13 @@ FOR UPDATE;
 -- that committed since MediaUploadedBy: a file something now holds stays live and keeps its bytes;
 -- the rest is marked, so that no placement claims it while its bytes go (data-protection.md §5).
 -- The person's own picture is cleared by now, so every source is asked.
+WITH covers AS MATERIALIZED (
+  -- A page's image cover, trashed pages included: read once through page_image_cover_idx,
+  -- because under row level security ->> is no index condition.
+  SELECT pc.cover->>'key' AS key FROM page pc
+  WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
+    AND pc.cover->>'key' = ANY(sqlc.arg('ids')::uuid[]::text[])
+)
 UPDATE media_object m SET deleted_at = COALESCE(m.deleted_at, sqlc.arg('at'))
 WHERE m.tenant_id = current_tenant_id() AND m.id = ANY(sqlc.arg('ids')::uuid[])
   AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.tenant_id = m.tenant_id AND a.media_id = m.id)
@@ -532,9 +543,7 @@ WHERE m.tenant_id = current_tenant_id() AND m.id = ANY(sqlc.arg('ids')::uuid[])
   AND NOT EXISTS (SELECT 1 FROM import_run r
                   WHERE r.tenant_id = m.tenant_id AND r.media_id = m.id
                     AND r.status IN ('PENDING', 'RUNNING'))
-  AND NOT EXISTS (SELECT 1 FROM page pc
-                  WHERE pc.tenant_id = m.tenant_id AND pc.cover->>'source' = 'IMAGE'
-                    AND pc.cover->>'key' = m.id::text)
+  AND NOT EXISTS (SELECT 1 FROM covers ic WHERE ic.key = m.id::text)
 RETURNING m.id, m.storage_key;
 
 -- name: DeleteMediaObject :execrows

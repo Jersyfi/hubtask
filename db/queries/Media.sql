@@ -76,6 +76,13 @@ WHERE id = sqlc.arg('id')::uuid;
 -- The counter alone is not asked: a recount that waited on a placement's claim writes the count it
 -- read before the placement, and the next pass corrects it - so every source is asked too,
 -- and a person's Delete never marks a file something shows (UC-MED-03 check 3).
+WITH covers AS MATERIALIZED (
+  -- A page's image cover, trashed pages included: read once through page_image_cover_idx,
+  -- because under row level security ->> is no index condition.
+  SELECT pc.cover->>'key' AS key FROM page pc
+  WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
+    AND pc.cover->>'key' = sqlc.arg('id')::uuid::text
+)
 UPDATE media_object m SET deleted_at = sqlc.arg('deleted_at')
 WHERE m.id = sqlc.arg('id')::uuid AND m.ref_count = 0 AND m.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.media_id = m.id)
@@ -91,8 +98,7 @@ WHERE m.id = sqlc.arg('id')::uuid AND m.ref_count = 0 AND m.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM media_version v WHERE v.earlier_media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM import_run r
                   WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING'))
-  AND NOT EXISTS (SELECT 1 FROM page pc
-                  WHERE pc.cover->>'source' = 'IMAGE' AND pc.cover->>'key' = m.id::text);
+  AND NOT EXISTS (SELECT 1 FROM covers ic WHERE ic.key = m.id::text);
 
 -- name: LockMediaBatch :many
 -- A pass's batch: the workspace's next rows after the last one, live and marked, locked in
@@ -124,6 +130,13 @@ FOR NO KEY UPDATE;
 -- which would hand the confirmation an object already past its grace. A PENDING row is bounded by
 -- its own clock, which runs from the staging; this one starts at the confirmation, where the
 -- object first becomes something anything can point at.
+WITH covers AS MATERIALIZED (
+  -- A page's image cover, trashed pages included: read once through page_image_cover_idx,
+  -- because under row level security ->> is no index condition.
+  SELECT pc.cover->>'key' AS key FROM page pc
+  WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
+    AND pc.cover->>'key' = ANY(sqlc.arg('ids')::uuid[]::text[])
+)
 UPDATE media_object m SET
   ref_count = c.total,
   unreferenced_since = CASE
@@ -156,9 +169,8 @@ FROM (
     -- An import's file, while the run waits in the queue or runs; a finished run holds nothing.
     + (SELECT count(*) FROM import_run r
        WHERE r.media_id = o.id AND r.status IN ('PENDING', 'RUNNING'))
-    -- A page's image cover, trashed pages included, named in its document.
-    + (SELECT count(*) FROM page pc
-       WHERE pc.cover->>'source' = 'IMAGE' AND pc.cover->>'key' = o.id::text) AS total
+    -- A page's image cover, named in its document (covers).
+    + (SELECT count(*) FROM covers ic WHERE ic.key = o.id::text) AS total
   FROM media_object o
   WHERE o.id = ANY(sqlc.arg('ids')::uuid[]) AND o.deleted_at IS NULL
 ) c
@@ -186,12 +198,18 @@ WHERE id = ANY(sqlc.arg('ids')::uuid[]) AND deleted_at IS NULL
   );
 
 -- name: ReviveReferencedMediaObjects :many
--- The batch's marked rows that something still names, before its recount. One marked after every server counted boards, pages
--- and templates is wanted: it comes back, and the recount after it sets its count. One marked
--- before that moment may be a person's Delete and stays marked, as every row does while the moment
--- is unknown (a NULL counted_everywhere). Each row is answered with whether it came back, so the
--- pass can count the ones that stay (data-protection.md §5).
-WITH named AS (
+-- The batch's marked rows that something still names, before its recount. One marked after every
+-- server counted boards, pages and templates is wanted: it comes back, and the recount after it
+-- sets its count. One marked before that moment may be a person's Delete and stays marked, as every
+-- row does while the moment is unknown (a NULL counted_everywhere). Each row is answered with
+-- whether it came back, so the pass can count the ones that stay (data-protection.md §5).
+WITH covers AS MATERIALIZED (
+  -- A page's image cover, trashed pages included: read once through page_image_cover_idx,
+  -- because under row level security ->> is no index condition.
+  SELECT pc.cover->>'key' AS key FROM page pc
+  WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
+    AND pc.cover->>'key' = ANY(sqlc.arg('ids')::uuid[]::text[])
+), named AS (
   SELECT m.id,
     COALESCE(m.deleted_at > sqlc.narg('counted_everywhere')::timestamptz, false) AS revived
   FROM media_object m
@@ -209,8 +227,7 @@ WITH named AS (
       OR EXISTS (SELECT 1 FROM media_version v WHERE v.earlier_media_id = m.id)
       OR EXISTS (SELECT 1 FROM import_run r
                  WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING'))
-      OR EXISTS (SELECT 1 FROM page pc
-                 WHERE pc.cover->>'source' = 'IMAGE' AND pc.cover->>'key' = m.id::text))
+      OR EXISTS (SELECT 1 FROM covers ic WHERE ic.key = m.id::text))
 ), revival AS (
   UPDATE media_object o SET deleted_at = NULL
   FROM named n
@@ -249,6 +266,12 @@ FROM (
 -- The third pass: marked rows past their grace that nothing names any more. The bytes go before
 -- the rows, in the same pass (ReconcileMedia); a row something still names is never taken, so its
 -- bytes stay and a restricting key never stalls the removal.
+WITH covers AS MATERIALIZED (
+  -- A page's image cover, trashed pages included: read once through page_image_cover_idx,
+  -- because under row level security ->> is no index condition.
+  SELECT pc.cover->>'key' AS key FROM page pc
+  WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
+)
 SELECT m.id, m.storage_key
 FROM media_object m
 WHERE m.deleted_at IS NOT NULL AND m.deleted_at <= sqlc.arg('marked_before')
@@ -265,8 +288,7 @@ WHERE m.deleted_at IS NOT NULL AND m.deleted_at <= sqlc.arg('marked_before')
   AND NOT EXISTS (SELECT 1 FROM media_version v WHERE v.earlier_media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM import_run r
                   WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING'))
-  AND NOT EXISTS (SELECT 1 FROM page pc
-                  WHERE pc.cover->>'source' = 'IMAGE' AND pc.cover->>'key' = m.id::text)
+  AND NOT EXISTS (SELECT 1 FROM covers ic WHERE ic.key = m.id::text)
 ORDER BY m.deleted_at
 LIMIT sqlc.arg('batch');
 

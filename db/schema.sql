@@ -8404,6 +8404,9 @@ ALTER TABLE automation_rule ADD COLUMN entries text NOT NULL DEFAULT '';
 
 -- Migration 0400: a page's cover (UC-DOC-16).
 ALTER TABLE page ADD COLUMN cover jsonb;
+-- Migration 0478: a workspace's image covers, which the media clean-up reads once per statement (migration 0478).
+CREATE INDEX page_image_cover_idx ON page (tenant_id, (cover->>'key'))
+  WHERE cover->>'source' = 'IMAGE';
 
 -- Migration 0401: posts, a page with a date (UC-DOC-17, UC-DOC-18). Seen and confirmed are personal
 -- data: gone with the person, never in the trail (rule 10).

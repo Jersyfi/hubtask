@@ -123,6 +123,13 @@ func (q *Queries) DeleteMediaLock(ctx context.Context, mediaID pgtype.UUID) (int
 }
 
 const deleteMediaObjectRow = `-- name: DeleteMediaObjectRow :execrows
+WITH covers AS MATERIALIZED (
+  -- A page's image cover, trashed pages included: read once through page_image_cover_idx,
+  -- because under row level security ->> is no index condition.
+  SELECT pc.cover->>'key' AS key FROM page pc
+  WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
+    AND pc.cover->>'key' = $2::uuid::text
+)
 UPDATE media_object m SET deleted_at = $1
 WHERE m.id = $2::uuid AND m.ref_count = 0 AND m.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.media_id = m.id)
@@ -138,8 +145,7 @@ WHERE m.id = $2::uuid AND m.ref_count = 0 AND m.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM media_version v WHERE v.earlier_media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM import_run r
                   WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING'))
-  AND NOT EXISTS (SELECT 1 FROM page pc
-                  WHERE pc.cover->>'source' = 'IMAGE' AND pc.cover->>'key' = m.id::text)
+  AND NOT EXISTS (SELECT 1 FROM covers ic WHERE ic.key = m.id::text)
 `
 
 type DeleteMediaObjectRowParams struct {
@@ -1119,6 +1125,13 @@ func (q *Queries) RecordMediaReferencesCounted(ctx context.Context, arg RecordMe
 }
 
 const recountMediaReferences = `-- name: RecountMediaReferences :exec
+WITH covers AS MATERIALIZED (
+  -- A page's image cover, trashed pages included: read once through page_image_cover_idx,
+  -- because under row level security ->> is no index condition.
+  SELECT pc.cover->>'key' AS key FROM page pc
+  WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
+    AND pc.cover->>'key' = ANY($2::uuid[]::text[])
+)
 UPDATE media_object m SET
   ref_count = c.total,
   unreferenced_since = CASE
@@ -1151,9 +1164,8 @@ FROM (
     -- An import's file, while the run waits in the queue or runs; a finished run holds nothing.
     + (SELECT count(*) FROM import_run r
        WHERE r.media_id = o.id AND r.status IN ('PENDING', 'RUNNING'))
-    -- A page's image cover, trashed pages included, named in its document.
-    + (SELECT count(*) FROM page pc
-       WHERE pc.cover->>'source' = 'IMAGE' AND pc.cover->>'key' = o.id::text) AS total
+    -- A page's image cover, named in its document (covers).
+    + (SELECT count(*) FROM covers ic WHERE ic.key = o.id::text) AS total
   FROM media_object o
   WHERE o.id = ANY($2::uuid[]) AND o.deleted_at IS NULL
 ) c
@@ -1231,11 +1243,17 @@ func (q *Queries) ReplaceMediaContent(ctx context.Context, arg ReplaceMediaConte
 }
 
 const reviveReferencedMediaObjects = `-- name: ReviveReferencedMediaObjects :many
-WITH named AS (
+WITH covers AS MATERIALIZED (
+  -- A page's image cover, trashed pages included: read once through page_image_cover_idx,
+  -- because under row level security ->> is no index condition.
+  SELECT pc.cover->>'key' AS key FROM page pc
+  WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
+    AND pc.cover->>'key' = ANY($1::uuid[]::text[])
+), named AS (
   SELECT m.id,
-    COALESCE(m.deleted_at > $1::timestamptz, false) AS revived
+    COALESCE(m.deleted_at > $2::timestamptz, false) AS revived
   FROM media_object m
-  WHERE m.id = ANY($2::uuid[]) AND m.deleted_at IS NOT NULL
+  WHERE m.id = ANY($1::uuid[]) AND m.deleted_at IS NOT NULL
     AND (EXISTS (SELECT 1 FROM item_attachment a WHERE a.media_id = m.id)
       OR EXISTS (SELECT 1 FROM work_item w WHERE w.cover_media_id = m.id)
       OR EXISTS (SELECT 1 FROM jumble_entry j WHERE m.id = ANY(j.attachments))
@@ -1249,8 +1267,7 @@ WITH named AS (
       OR EXISTS (SELECT 1 FROM media_version v WHERE v.earlier_media_id = m.id)
       OR EXISTS (SELECT 1 FROM import_run r
                  WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING'))
-      OR EXISTS (SELECT 1 FROM page pc
-                 WHERE pc.cover->>'source' = 'IMAGE' AND pc.cover->>'key' = m.id::text))
+      OR EXISTS (SELECT 1 FROM covers ic WHERE ic.key = m.id::text))
 ), revival AS (
   UPDATE media_object o SET deleted_at = NULL
   FROM named n
@@ -1261,8 +1278,8 @@ SELECT n.id, n.revived::boolean AS revived FROM named n
 `
 
 type ReviveReferencedMediaObjectsParams struct {
-	CountedEverywhere pgtype.Timestamptz
 	Ids               []pgtype.UUID
+	CountedEverywhere pgtype.Timestamptz
 }
 
 type ReviveReferencedMediaObjectsRow struct {
@@ -1270,13 +1287,13 @@ type ReviveReferencedMediaObjectsRow struct {
 	Revived bool
 }
 
-// The batch's marked rows that something still names, before its recount. One marked after every server counted boards, pages
-// and templates is wanted: it comes back, and the recount after it sets its count. One marked
-// before that moment may be a person's Delete and stays marked, as every row does while the moment
-// is unknown (a NULL counted_everywhere). Each row is answered with whether it came back, so the
-// pass can count the ones that stay (data-protection.md §5).
+// The batch's marked rows that something still names, before its recount. One marked after every
+// server counted boards, pages and templates is wanted: it comes back, and the recount after it
+// sets its count. One marked before that moment may be a person's Delete and stays marked, as every
+// row does while the moment is unknown (a NULL counted_everywhere). Each row is answered with
+// whether it came back, so the pass can count the ones that stay (data-protection.md §5).
 func (q *Queries) ReviveReferencedMediaObjects(ctx context.Context, arg ReviveReferencedMediaObjectsParams) ([]ReviveReferencedMediaObjectsRow, error) {
-	rows, err := q.db.Query(ctx, reviveReferencedMediaObjects, arg.CountedEverywhere, arg.Ids)
+	rows, err := q.db.Query(ctx, reviveReferencedMediaObjects, arg.Ids, arg.CountedEverywhere)
 	if err != nil {
 		return nil, err
 	}
@@ -1348,6 +1365,12 @@ func (q *Queries) SettleMediaScan(ctx context.Context, arg SettleMediaScanParams
 }
 
 const takeMediaOrphans = `-- name: TakeMediaOrphans :many
+WITH covers AS MATERIALIZED (
+  -- A page's image cover, trashed pages included: read once through page_image_cover_idx,
+  -- because under row level security ->> is no index condition.
+  SELECT pc.cover->>'key' AS key FROM page pc
+  WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
+)
 SELECT m.id, m.storage_key
 FROM media_object m
 WHERE m.deleted_at IS NOT NULL AND m.deleted_at <= $1
@@ -1364,8 +1387,7 @@ WHERE m.deleted_at IS NOT NULL AND m.deleted_at <= $1
   AND NOT EXISTS (SELECT 1 FROM media_version v WHERE v.earlier_media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM import_run r
                   WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING'))
-  AND NOT EXISTS (SELECT 1 FROM page pc
-                  WHERE pc.cover->>'source' = 'IMAGE' AND pc.cover->>'key' = m.id::text)
+  AND NOT EXISTS (SELECT 1 FROM covers ic WHERE ic.key = m.id::text)
 ORDER BY m.deleted_at
 LIMIT $2
 `
