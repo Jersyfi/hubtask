@@ -242,18 +242,53 @@ func (r MediaRepository) MarkDeleted(ctx context.Context, id shared.ID, at time.
 	return affected != 0, nil
 }
 
-// Recount makes every live counter what the references say, and stamps what has reached zero.
-func (r MediaRepository) Recount(ctx context.Context, now time.Time) error {
+// LockBatch locks the workspace's next rows after the given one, in ascending id order.
+func (r MediaRepository) LockBatch(ctx context.Context, after shared.ID, size int) ([]shared.ID, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// A zero after is the nil UUID, below every identifier.
+	from := pgtype.UUID{Valid: true}
+	if !after.IsZero() {
+		if from, err = uuidOf(after); err != nil {
+			return nil, err
+		}
+	}
+	rows, err := queries.LockMediaBatch(ctx, sqlc.LockMediaBatchParams{
+		After: from,
+		//nolint:gosec // G115: a batch size is a small positive constant
+		Size: int32(size),
+	})
+	if err != nil {
+		return nil, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("locking a batch of media rows: %w", err))
+	}
+	ids := make([]shared.ID, 0, len(rows))
+	for _, row := range rows {
+		id, err := idFrom(row)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+// Recount makes the batch's live counters what the references say, and stamps what reached zero.
+func (r MediaRepository) Recount(ctx context.Context, ids []shared.ID, now time.Time) error {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
 		return err
 	}
-	if err := queries.LockLiveMediaObjects(ctx); err != nil {
-		return shared.ErrUnavailable.
-			WithDetail("postgres.query_failed").
-			WithCause(fmt.Errorf("locking the media rows to recount: %w", err))
+	keys, err := uuidsOf(ids)
+	if err != nil {
+		return err
 	}
-	if err := queries.RecountMediaReferences(ctx, timestampOf(now)); err != nil {
+	if err := queries.RecountMediaReferences(ctx, sqlc.RecountMediaReferencesParams{
+		Now: timestampOf(now), Ids: keys,
+	}); err != nil {
 		return shared.ErrUnavailable.
 			WithDetail("postgres.query_failed").
 			WithCause(fmt.Errorf("recounting the media references: %w", err))
@@ -261,17 +296,22 @@ func (r MediaRepository) Recount(ctx context.Context, now time.Time) error {
 	return nil
 }
 
-// MarkOrphans marks what nothing references and has not for long enough.
+// MarkOrphans marks, among the batch, what nothing references and has not for long enough.
 func (r MediaRepository) MarkOrphans(
-	ctx context.Context, now time.Time, before mediarepo.Thresholds,
+	ctx context.Context, ids []shared.ID, now time.Time, before mediarepo.Thresholds,
 ) (int, error) {
 	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return 0, err
+	}
+	keys, err := uuidsOf(ids)
 	if err != nil {
 		return 0, err
 	}
 
 	marked, err := queries.MarkMediaOrphans(ctx, sqlc.MarkMediaOrphansParams{
 		Now:                timestampOf(now),
+		Ids:                keys,
 		UnreferencedBefore: timestampOf(before.Unreferenced),
 		PendingBefore:      timestampOf(before.Pending),
 	})
@@ -283,9 +323,15 @@ func (r MediaRepository) MarkOrphans(
 	return int(marked), nil
 }
 
-// Revive brings back the marked rows something names that were marked after the moment.
-func (r MediaRepository) Revive(ctx context.Context, countedEverywhere *time.Time) (mediarepo.Revival, error) {
+// Revive brings back the batch's marked rows something names that were marked after the moment.
+func (r MediaRepository) Revive(
+	ctx context.Context, ids []shared.ID, countedEverywhere *time.Time,
+) (mediarepo.Revival, error) {
 	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return mediarepo.Revival{}, err
+	}
+	keys, err := uuidsOf(ids)
 	if err != nil {
 		return mediarepo.Revival{}, err
 	}
@@ -293,7 +339,9 @@ func (r MediaRepository) Revive(ctx context.Context, countedEverywhere *time.Tim
 	if countedEverywhere != nil {
 		moment = timestampOf(*countedEverywhere)
 	}
-	rows, err := queries.ReviveReferencedMediaObjects(ctx, moment)
+	rows, err := queries.ReviveReferencedMediaObjects(ctx, sqlc.ReviveReferencedMediaObjectsParams{
+		CountedEverywhere: moment, Ids: keys,
+	})
 	if err != nil {
 		return mediarepo.Revival{}, shared.ErrUnavailable.
 			WithDetail("postgres.query_failed").

@@ -107,20 +107,25 @@ type Objects interface {
 	// reports whether it matched - a referenced object never does.
 	MarkDeleted(ctx context.Context, id shared.ID, at time.Time) (bool, error)
 
-	// Recount makes every live counter what the references say, and records against every row
-	// that reaches zero since when nothing has pointed at it - keeping the first such moment
-	// rather than the latest, and clearing it again when a reference appears.
-	Recount(ctx context.Context, now time.Time) error
+	// LockBatch locks up to size of the workspace's rows after the identifier given, live and
+	// marked, in ascending id order, and answers them in that order; a zero after starts at the
+	// first. A pass's batch moves only these rows, in the transaction that locked them.
+	LockBatch(ctx context.Context, after shared.ID, size int) ([]shared.ID, error)
 
-	// MarkOrphans marks what nothing references and has not for long enough: READY rows
-	// unreferenced since before before.Unreferenced, and PENDING rows staged before
+	// Recount makes the counters of the live rows among ids what the references say, and records
+	// against every row that reaches zero since when nothing has pointed at it - keeping the first
+	// such moment rather than the latest, and clearing it again when a reference appears.
+	Recount(ctx context.Context, ids []shared.ID, now time.Time) error
+
+	// MarkOrphans marks, among ids, what nothing references and has not for long enough: READY
+	// rows unreferenced since before before.Unreferenced, and PENDING rows staged before
 	// before.Pending that nobody ever confirmed.
-	MarkOrphans(ctx context.Context, now time.Time, before Thresholds) (int, error)
+	MarkOrphans(ctx context.Context, ids []shared.ID, now time.Time, before Thresholds) (int, error)
 
-	// Revive brings back every marked row something still names that was marked after
+	// Revive brings back every marked row among ids something still names that was marked after
 	// countedEverywhere, and answers it with the marked rows that stay named. A nil moment brings
 	// nothing back (owner's point 2 of the concept Open items, data-protection.md §5).
-	Revive(ctx context.Context, countedEverywhere *time.Time) (Revival, error)
+	Revive(ctx context.Context, ids []shared.ID, countedEverywhere *time.Time) (Revival, error)
 
 	// TakeOrphans returns up to batch marked rows whose grace ended before markedBefore and that
 	// nothing names.

@@ -9,9 +9,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
+	mediarepo "github.com/Jersyfi/hubtask/core/application/repository/media"
 	importservice "github.com/Jersyfi/hubtask/core/application/service/importer"
 	mediaservice "github.com/Jersyfi/hubtask/core/application/service/media"
 	whiteboardservice "github.com/Jersyfi/hubtask/core/application/service/whiteboard"
@@ -190,7 +192,7 @@ func passBesideAWait(ctx context.Context, t *testing.T, pass mediaservice.Reconc
 		}
 		if countIn(ctx, t, `SELECT count(*) FROM pg_stat_activity
 			WHERE wait_event_type = 'Lock' AND (query LIKE '%UPDATE media_object m SET%'
-			  OR query LIKE '%FROM media_object WHERE deleted_at IS NULL ORDER BY id FOR NO KEY UPDATE%')`) > 0 {
+			  OR query LIKE '%LIMIT%FOR NO KEY UPDATE%')`) > 0 {
 			return done
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -603,5 +605,170 @@ func TestAFileOnlyAPageCoverNamesIsKept(t *testing.T) {
 	err := handDelete(ctx, t, file)
 	if e := shared.AsError(err); e == nil || e.DetailCode != "media.still_referenced" {
 		t.Errorf("deleting a cover's file by hand: %v, want media.still_referenced", err)
+	}
+}
+
+// batchWorkspace seeds a workspace of its own whose media rows span two of a pass's batches: its
+// lowest file, a full batch of other files above it, and its highest file, both with their bytes,
+// the lowest stamped at low and the highest at high. A second account shows nothing yet.
+func batchWorkspace(ctx context.Context, t *testing.T, store storage.LocalStorage, low, high time.Time) (tenant, lowest, highest, other shared.ID) {
+	t.Helper()
+	tenant, author := seedOwnTenant(ctx, t)
+	other = freshID(t)
+	admin := adminPool(ctx, t)
+	if _, err := admin.Exec(ctx, `INSERT INTO account (id, tenant_id, display_name) VALUES ($1, $2, 'Other')`,
+		other.String(), tenant.String()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := admin.Exec(ctx, `
+		INSERT INTO media_object (id, tenant_id, storage_key, mime_type, byte_size, usage, status, created_by, created_at)
+		SELECT gen_random_uuid(), $1::uuid, 'media/' || $1::text || '/' || g, 'application/pdf', 9, 'ATTACHMENT', 'READY', $2, $3
+		FROM generate_series(1, $4::int) g`,
+		tenant.String(), author.String(), raceAt.Add(-24*time.Hour), mediaservice.RecountBatch); err != nil {
+		t.Fatal(err)
+	}
+	tail := strings.ReplaceAll(freshID(t).String(), "-", "")[20:]
+	lowest = shared.MustParseID("00000000-0000-4000-8000-" + tail)
+	highest = shared.MustParseID("ffffffff-ffff-4fff-bfff-" + tail)
+	for id, stamped := range map[shared.ID]time.Time{lowest: low, highest: high} {
+		key := "media/" + tenant.String() + "/" + id.String()
+		if _, err := admin.Exec(ctx, `
+			INSERT INTO media_object (id, tenant_id, storage_key, mime_type, byte_size, usage, status,
+			  created_by, created_at, unreferenced_since)
+			VALUES ($1, $2, $3, 'image/png', 9, 'AVATAR', 'READY', $4, $5, $6)`,
+			id.String(), tenant.String(), key, author.String(), raceAt.Add(-24*time.Hour), stamped); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Put(ctx, storageport.Upload{
+			Key: key, Content: bytes.NewReader([]byte("the bytes")), Size: 9, ContentType: "image/png",
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return tenant, lowest, highest, other
+}
+
+// stopBefore is a unit of work whose nth write transaction waits, before its work, until released.
+type stopBefore struct {
+	persistence.UnitOfWork
+	n       int
+	seen    *int
+	reached chan struct{}
+	release chan struct{}
+}
+
+func (s stopBefore) Within(ctx context.Context, scope persistence.Scope, fn func(context.Context) error) error {
+	*s.seen++
+	if *s.seen == s.n {
+		s.reached <- struct{}{}
+		<-s.release
+	}
+	return s.UnitOfWork.Within(ctx, scope, fn)
+}
+
+// showBoth makes the two accounts show the two files as their pictures and claims both, in
+// ascending id order, in one transaction of the workspace.
+func showBoth(ctx context.Context, t *testing.T, tenant, lowest, highest, other shared.ID) error {
+	t.Helper()
+	return write(ctx, t, tenant, func(ctx context.Context) error {
+		tx, err := postgres.FromContext(ctx)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE account SET avatar_media_id = $1 WHERE id = $2`, highest.String(), other.String()); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE account SET avatar_media_id = $1 WHERE id <> $2 AND tenant_id = $3`,
+			lowest.String(), other.String(), tenant.String()); err != nil {
+			return err
+		}
+		return mediarepo.ClaimInOrder(ctx, mediaRepo(), []shared.ID{highest, lowest}, nil)
+	})
+}
+
+// (l) A placement between two batches of one pass: it shows a file the first batch counted and one
+// the second has yet to count, whose last zero is older than the grace. Neither is marked, and the
+// second batch counts its file.
+func TestAPlacementBetweenTwoBatchesKeepsBothFiles(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	tenant, lowest, highest, other := batchWorkspace(ctx, t, store, raceAt.Add(-time.Minute), raceAt.Add(-3*raceGrace))
+
+	pass := racePass(ctx, t, store, raceAt)
+	seen := 0
+	held := stopBefore{UnitOfWork: pass.UnitOfWork, n: 2, seen: &seen, reached: make(chan struct{}, 1), release: make(chan struct{})}
+	pass.UnitOfWork = held
+	done := make(chan error, 1)
+	go func() {
+		_, err := pass.Execute(ctx, appshared.ActorContext{Kind: appshared.ActorSystem, TenantID: tenant})
+		done <- err
+	}()
+	select {
+	case <-held.reached:
+	case err := <-done:
+		t.Fatalf("the pass ended before its second batch: %v", err)
+	case <-time.After(30 * time.Second):
+		t.Fatal("the pass never reached its second batch")
+	}
+	if _, marked := rowOf(ctx, t, lowest); marked {
+		t.Fatal("the first batch marked the lowest file on a fresh stamp")
+	}
+	if err := showBoth(ctx, t, tenant, lowest, highest, other); err != nil {
+		t.Fatalf("the placement between the batches: %v", err)
+	}
+	close(held.release)
+	if err := awaitErr(t, done, "the pass"); err != nil {
+		t.Fatalf("the pass: %v", err)
+	}
+	for _, file := range []shared.ID{lowest, highest} {
+		if _, marked := rowOf(ctx, t, file); marked {
+			t.Errorf("the pass marked %s, shown since the batch before", file)
+		}
+		if stored := findMedia(ctx, t, tenant, file); stored.RefCount != 1 {
+			t.Errorf("%s counts %d, want its one picture", file, stored.RefCount)
+		}
+	}
+}
+
+// (m) A placement holding the lowest file while it waits to claim the highest, beside a pass whose
+// batches lock both: one order, so neither deadlocks, and neither file is marked.
+func TestAPlacementAcrossTwoBatchesDoesNotDeadlockThePass(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	tenant, lowest, highest, _ := batchWorkspace(ctx, t, store, raceAt.Add(-time.Minute), raceAt.Add(-time.Minute))
+
+	firstClaimed, release := make(chan struct{}, 1), make(chan struct{})
+	save := make(chan error, 1)
+	go func() {
+		save <- write(ctx, t, tenant, func(ctx context.Context) error {
+			return mediarepo.ClaimInOrder(ctx, &pausingClaimer{first: firstClaimed, release: release},
+				[]shared.ID{highest, lowest}, nil)
+		})
+	}()
+	<-firstClaimed
+	done := make(chan error, 1)
+	go func() {
+		_, err := racePass(ctx, t, store, raceAt).Execute(ctx, appshared.ActorContext{Kind: appshared.ActorSystem, TenantID: tenant})
+		done <- err
+	}()
+	deadline := time.Now().Add(10 * time.Second)
+	for countIn(ctx, t, `SELECT count(*) FROM pg_stat_activity
+		WHERE wait_event_type = 'Lock' AND query LIKE '%LIMIT%FOR NO KEY UPDATE%'`) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the pass never waited on the placement's row")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	close(release)
+	if err := awaitErr(t, save, "the placement"); err != nil {
+		t.Errorf("the placement: %v", err)
+	}
+	if err := awaitErr(t, done, "the pass"); err != nil {
+		t.Errorf("the pass: %v", err)
+	}
+	for _, file := range []shared.ID{lowest, highest} {
+		if _, marked := rowOf(ctx, t, file); marked {
+			t.Errorf("the pass marked %s", file)
+		}
 	}
 }

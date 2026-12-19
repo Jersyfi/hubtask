@@ -76,7 +76,7 @@ func TestAPictureIsSetReadAndCountedInItsOwnWorkspace(t *testing.T) {
 
 	// The recount sees the account's reference: a picture somebody shows is never an orphan.
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		return mediaRepo().Recount(ctx, created)
+		return recountWorkspace(ctx, created)
 	}); err != nil {
 		t.Fatalf("recounting: %v", err)
 	}

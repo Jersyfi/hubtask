@@ -334,11 +334,13 @@ job coming back daily, and leaves that state through the operator's *Cancel dele
 **Media reconciliation** runs per tenant, seeded by an upload's staging and rescheduling itself
 ([multi-tenancy.md](./multi-tenancy.md) §2.1). One pass:
 
-1. **Recount and mark**, in one transaction: every live reference is recounted (the counter can
-   drift) and what nothing points at is marked. Every placement claims its object in the
+1. **Recount and mark**, batch by batch: the pass walks the workspace's files in ascending id,
+   a fixed number at a time (`RecountBatch`), and each batch is one transaction that locks its
+   rows in that order, recounts their references (the counter can drift) and marks what nothing
+   points at among them. A placement waits for one batch at most, never for the pass. Every placement claims its object in the
    transaction that writes the reference, refuses a marked one and clears the stamp, so a recount
-   beside it cannot mark it; a person's *Delete* of a file anything names is refused. Every read
-   path refuses a marked object. A marked object something still names comes back in the pass if
+   beside it cannot mark it, in this batch or a later one; a person's *Delete* of a file anything names is refused. Every read
+   path refuses a marked object. A marked object something still names comes back in its batch, before the recount, if
    it was marked after the moment every server counts boards, pages and templates - the first
    `media.references_counted` record of the second release in the instance journal, which each
    release's first recount writes. One marked before it may be a person's *Delete* and stays

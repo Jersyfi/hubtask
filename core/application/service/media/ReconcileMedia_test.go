@@ -7,7 +7,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -50,6 +52,14 @@ func (s *signals) MediaReclaimFailed(_ context.Context, count int64) { s.failed 
 type reconcilingObjects struct {
 	*objects
 	orphans []repository.Orphan
+	// rows are the workspace's media rows in ascending id order, which LockBatch walks; the
+	// batches record each lock's answer, and what the recount, the mark and the revival were asked
+	// about, batch by batch.
+	rows      []shared.ID
+	locked    [][]shared.ID
+	after     []shared.ID
+	counted   [][]shared.ID
+	markedIDs [][]shared.ID
 	// recounted and the cuts record that the two halves of the plan ran, and against which
 	// instants: the graces are the whole of what this pass decides, so a test that did not read
 	// them back would be checking that the calls happened rather than what they asked for.
@@ -64,19 +74,33 @@ type reconcilingObjects struct {
 }
 
 func newReconcilingObjects() *reconcilingObjects {
-	return &reconcilingObjects{objects: newObjects()}
+	return &reconcilingObjects{objects: newObjects(), rows: []shared.ID{mintedID}}
 }
 
-func (o *reconcilingObjects) Recount(_ context.Context, now time.Time) error {
+func (o *reconcilingObjects) LockBatch(_ context.Context, after shared.ID, size int) ([]shared.ID, error) {
+	o.after = append(o.after, after)
+	var batch []shared.ID
+	for _, id := range o.rows {
+		if id > after && len(batch) < size {
+			batch = append(batch, id)
+		}
+	}
+	o.locked = append(o.locked, batch)
+	return batch, nil
+}
+
+func (o *reconcilingObjects) Recount(_ context.Context, ids []shared.ID, now time.Time) error {
 	o.recounted++
 	o.recountedAt = now
+	o.counted = append(o.counted, ids)
 	return nil
 }
 
 func (o *reconcilingObjects) MarkOrphans(
-	_ context.Context, _ time.Time, before repository.Thresholds,
+	_ context.Context, ids []shared.ID, _ time.Time, before repository.Thresholds,
 ) (int, error) {
 	o.pendingCut, o.unreferencedCut = before.Pending, before.Unreferenced
+	o.markedIDs = append(o.markedIDs, ids)
 	return len(o.orphans), nil
 }
 
@@ -359,11 +383,13 @@ func (c *census) CountedEverywhere(context.Context) (time.Time, bool, error) {
 type revivingObjects struct {
 	*reconcilingObjects
 	asked   []*time.Time
+	revived [][]shared.ID
 	revival repository.Revival
 }
 
-func (o *revivingObjects) Revive(_ context.Context, since *time.Time) (repository.Revival, error) {
+func (o *revivingObjects) Revive(_ context.Context, ids []shared.ID, since *time.Time) (repository.Revival, error) {
 	o.asked = append(o.asked, since)
+	o.revived = append(o.revived, ids)
 	return o.revival, nil
 }
 
@@ -416,12 +442,12 @@ type recountOnce struct {
 	failed bool
 }
 
-func (o *recountOnce) Recount(ctx context.Context, now time.Time) error {
+func (o *recountOnce) Recount(ctx context.Context, ids []shared.ID, now time.Time) error {
 	if !o.failed {
 		o.failed = true
 		return shared.ErrUnavailable.WithDetail("postgres.query_failed")
 	}
-	return o.revivingObjects.Recount(ctx, now)
+	return o.revivingObjects.Recount(ctx, ids, now)
 }
 
 // A pass whose transaction fails rolls back its record of the release and asked the moment in a
@@ -470,5 +496,85 @@ func TestTheFilesThatStayMarkedAreLoggedOnlyWhenTheirCountChanges(t *testing.T) 
 	}
 	if lines := strings.Count(logged.String(), "stay marked"); lines != 2 {
 		t.Errorf("logged %d times over five passes, want when first seen and when it changed:\n%s", lines, logged.String())
+	}
+}
+
+// rowsAscending answers n identifiers in ascending order.
+func rowsAscending(n int) []shared.ID {
+	rows := make([]shared.ID, 0, n)
+	for i := range n {
+		rows = append(rows, shared.MustParseID(fmt.Sprintf("0192f000-0000-7000-8000-%012x", 0x100+i)))
+	}
+	return rows
+}
+
+// UC-MED-03, data-protection.md §5: a pass walks the workspace in batches of RecountBatch rows in
+// ascending id order, one transaction each, and each batch revives, recounts and marks only the
+// rows it locked; the walk ends on an empty batch, and the take follows in a transaction of its own.
+func TestAPassWalksTheWorkspaceInBatchesOfTheRowsEachLocked(t *testing.T) {
+	handler, records, _, _, _ := reconcilingHarness()
+	objects := &revivingObjects{reconcilingObjects: records}
+	handler.Objects = objects
+	handler.Counting = &Counting{Census: &census{}, IDs: fixedIDs{}, Release: "1.2.3"}
+	work := &unitOfWork{}
+	handler.UnitOfWork = work
+	records.rows = rowsAscending(2*RecountBatch + 1)
+
+	if _, err := handler.Execute(t.Context(), systemActor()); err != nil {
+		t.Fatalf("the pass failed: %v", err)
+	}
+
+	want := [][]shared.ID{records.rows[:RecountBatch], records.rows[RecountBatch : 2*RecountBatch], records.rows[2*RecountBatch:]}
+	if len(records.counted) != len(want) {
+		t.Fatalf("recounted %d batches, want %d", len(records.counted), len(want))
+	}
+	for i, batch := range want {
+		for name, asked := range map[string][][]shared.ID{
+			"locked": records.locked, "recounted": records.counted, "marked": records.markedIDs, "revived": objects.revived,
+		} {
+			if !slices.Equal(asked[i], batch) {
+				t.Errorf("batch %d %s %d rows from %v, want the %d rows it locked from %v",
+					i, name, len(asked[i]), first(asked[i]), len(batch), batch[0])
+			}
+		}
+	}
+	wantAfter := []shared.ID{"", records.rows[RecountBatch-1], records.rows[2*RecountBatch-1], records.rows[2*RecountBatch]}
+	if !slices.Equal(records.after, wantAfter) {
+		t.Errorf("the batches were locked after %v, want after each batch's last row and until one is empty", records.after)
+	}
+	// Three batches, the empty one that ends the walk, and the take.
+	if work.writes != 5 {
+		t.Errorf("the pass ran %d transactions, want one per batch and one for the take", work.writes)
+	}
+}
+
+func first(ids []shared.ID) shared.ID {
+	if len(ids) == 0 {
+		return ""
+	}
+	return ids[0]
+}
+
+// The count of marked files something names that stay marked is the workspace's, summed over the
+// batches, and logged once per pass when it changes.
+func TestTheFilesThatStayMarkedAreCountedOverEveryBatch(t *testing.T) {
+	var logged bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(before) })
+
+	handler, records, _, _, _ := reconcilingHarness()
+	objects := &revivingObjects{reconcilingObjects: records, revival: repository.Revival{Kept: 1}}
+	handler.Objects = objects
+	handler.Counting = &Counting{Census: &census{}, IDs: fixedIDs{}, Release: "1.2.3"}
+	records.rows = rowsAscending(RecountBatch + 1)
+
+	for range 2 {
+		if _, err := handler.Execute(t.Context(), systemActor()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if lines := strings.Count(logged.String(), "stay marked"); lines != 1 || !strings.Contains(logged.String(), "count=2") {
+		t.Errorf("logged %d times over two passes of two batches, want once with the sum of 2:\n%s", lines, logged.String())
 	}
 }

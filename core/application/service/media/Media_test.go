@@ -137,7 +137,7 @@ func (o *objects) Settle(_ context.Context, object domain.Object) error {
 	return nil
 }
 
-func (o *objects) Revive(context.Context, *time.Time) (repository.Revival, error) {
+func (o *objects) Revive(context.Context, []shared.ID, *time.Time) (repository.Revival, error) {
 	return repository.Revival{}, nil
 }
 func (o *objects) Claim(context.Context, shared.ID) error               { return nil }
@@ -155,9 +155,10 @@ func (o *objects) MarkDeleted(_ context.Context, id shared.ID, at time.Time) (bo
 	o.marked = append(o.marked, id)
 	return true, nil
 }
-func (o *objects) Recount(context.Context, time.Time) error { return nil }
+func (o *objects) LockBatch(context.Context, shared.ID, int) ([]shared.ID, error) { return nil, nil }
+func (o *objects) Recount(context.Context, []shared.ID, time.Time) error          { return nil }
 func (o *objects) MarkOrphans(
-	context.Context, time.Time, repository.Thresholds,
+	context.Context, []shared.ID, time.Time, repository.Thresholds,
 ) (int, error) {
 	return 0, nil
 }

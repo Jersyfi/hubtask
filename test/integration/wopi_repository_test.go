@@ -85,7 +85,7 @@ func TestTheWopiHostsRowsRoundTrip(t *testing.T) {
 		t.Fatalf("versions %+v, %v", versions, err)
 	}
 	// The earlier version is referenced while the file lives: the recount keeps it.
-	if err := write(ctx, t, tenantA, func(ctx context.Context) error { return mediaRepo().Recount(ctx, at) }); err != nil {
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error { return recountWorkspace(ctx, at) }); err != nil {
 		t.Fatal(err)
 	}
 	if kept := findMedia(ctx, t, tenantA, earlier.ID); kept.RefCount != 1 {

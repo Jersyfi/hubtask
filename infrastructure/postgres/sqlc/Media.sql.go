@@ -907,17 +907,42 @@ func (q *Queries) ListMediaVersions(ctx context.Context, mediaID pgtype.UUID) ([
 	return items, nil
 }
 
-const lockLiveMediaObjects = `-- name: LockLiveMediaObjects :exec
-SELECT id FROM media_object WHERE deleted_at IS NULL ORDER BY id FOR NO KEY UPDATE
+const lockMediaBatch = `-- name: LockMediaBatch :many
+SELECT id FROM media_object
+WHERE tenant_id = current_tenant_id() AND id > $1::uuid
+ORDER BY id
+LIMIT $2
+FOR NO KEY UPDATE
 `
 
-// The recount's first statement: every live row of the workspace, locked in ascending id order -
-// the order every use case that claims or releases several files keeps (ClaimInOrder) - so the
-// recount and a save never wait on each other in a circle. NO KEY UPDATE, as the recount's own
-// update takes, leaves a holding's foreign key check free to proceed.
-func (q *Queries) LockLiveMediaObjects(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, lockLiveMediaObjects)
-	return err
+type LockMediaBatchParams struct {
+	After pgtype.UUID
+	Size  int32
+}
+
+// A pass's batch: the workspace's next rows after the last one, live and marked, locked in
+// ascending id order - the order every use case that claims or releases several files keeps
+// (ClaimInOrder) - so a batch and a save never wait on each other in a circle. The batch's every
+// later statement touches only these rows. NO KEY UPDATE, as the recount's own update takes, leaves
+// a holding's foreign key check free to proceed.
+func (q *Queries) LockMediaBatch(ctx context.Context, arg LockMediaBatchParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, lockMediaBatch, arg.After, arg.Size)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockMediaObjectForSave = `-- name: LockMediaObjectForSave :one
@@ -935,23 +960,25 @@ func (q *Queries) LockMediaObjectForSave(ctx context.Context, id pgtype.UUID) (p
 
 const markMediaOrphans = `-- name: MarkMediaOrphans :execrows
 UPDATE media_object SET deleted_at = $1
-WHERE deleted_at IS NULL
+WHERE id = ANY($2::uuid[]) AND deleted_at IS NULL
   AND ref_count = 0
   AND (
     (status IN ('READY', 'PENDING_SCAN', 'INFECTED')
       AND unreferenced_since IS NOT NULL
-      AND unreferenced_since < $2)
-    OR (status = 'PENDING' AND created_at < $3)
+      AND unreferenced_since < $3)
+    OR (status = 'PENDING' AND created_at < $4)
   )
 `
 
 type MarkMediaOrphansParams struct {
 	Now                pgtype.Timestamptz
+	Ids                []pgtype.UUID
 	UnreferencedBefore pgtype.Timestamptz
 	PendingBefore      pgtype.Timestamptz
 }
 
-// The second pass: what nothing references is marked, not yet removed. Both kinds wait, and they
+// The batch's second statement, on the rows its recount just counted under the batch's lock: what
+// nothing references is marked, not yet removed. Both kinds wait, and they
 // wait on different clocks. A READY object is garbage once nothing has pointed at it for the
 // unreferenced grace - never merely because a pass caught it between its confirmation and the
 // first thing that uses it, which is a window every upload passes through and every detach opens
@@ -961,7 +988,12 @@ type MarkMediaOrphansParams struct {
 // every placement, so nothing can attach it; only a row something still names comes back, and only
 // one marked after every server counts (ReviveReferencedMediaObjects).
 func (q *Queries) MarkMediaOrphans(ctx context.Context, arg MarkMediaOrphansParams) (int64, error) {
-	result, err := q.db.Exec(ctx, markMediaOrphans, arg.Now, arg.UnreferencedBefore, arg.PendingBefore)
+	result, err := q.db.Exec(ctx, markMediaOrphans,
+		arg.Now,
+		arg.Ids,
+		arg.UnreferencedBefore,
+		arg.PendingBefore,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -1123,15 +1155,19 @@ FROM (
     + (SELECT count(*) FROM page pc
        WHERE pc.cover->>'source' = 'IMAGE' AND pc.cover->>'key' = o.id::text) AS total
   FROM media_object o
-  WHERE o.deleted_at IS NULL
+  WHERE o.id = ANY($2::uuid[]) AND o.deleted_at IS NULL
 ) c
-WHERE m.id = c.id AND m.deleted_at IS NULL
+WHERE m.id = c.id AND m.id = ANY($2::uuid[]) AND m.deleted_at IS NULL
 `
 
-// The reconciliation's first pass: the counter becomes what the references say, and a row that
-// nothing points at learns since when. Whole-tenant, which is a scan by design - the job runs in
-// the background on a bounded table, and a recount that tried to be incremental would be a second
-// bookkeeping to get wrong.
+type RecountMediaReferencesParams struct {
+	Now pgtype.Timestamptz
+	Ids []pgtype.UUID
+}
+
+// The recount of a batch's live rows (LockMediaBatch): the counter becomes what the references say,
+// and a row that nothing points at learns since when. Every row is recounted on every pass, batch
+// by batch - a recount that tried to be incremental would be a second bookkeeping to get wrong.
 //
 // The stamp is maintained here rather than beside every AdjustRefCount, because this is already
 // the statement that rewrites the counter for every live row: six call sites moving a counter are
@@ -1146,8 +1182,8 @@ WHERE m.id = c.id AND m.deleted_at IS NULL
 // which would hand the confirmation an object already past its grace. A PENDING row is bounded by
 // its own clock, which runs from the staging; this one starts at the confirmation, where the
 // object first becomes something anything can point at.
-func (q *Queries) RecountMediaReferences(ctx context.Context, now pgtype.Timestamptz) error {
-	_, err := q.db.Exec(ctx, recountMediaReferences, now)
+func (q *Queries) RecountMediaReferences(ctx context.Context, arg RecountMediaReferencesParams) error {
+	_, err := q.db.Exec(ctx, recountMediaReferences, arg.Now, arg.Ids)
 	return err
 }
 
@@ -1199,7 +1235,7 @@ WITH named AS (
   SELECT m.id,
     COALESCE(m.deleted_at > $1::timestamptz, false) AS revived
   FROM media_object m
-  WHERE m.deleted_at IS NOT NULL
+  WHERE m.id = ANY($2::uuid[]) AND m.deleted_at IS NOT NULL
     AND (EXISTS (SELECT 1 FROM item_attachment a WHERE a.media_id = m.id)
       OR EXISTS (SELECT 1 FROM work_item w WHERE w.cover_media_id = m.id)
       OR EXISTS (SELECT 1 FROM jumble_entry j WHERE m.id = ANY(j.attachments))
@@ -1224,18 +1260,23 @@ WITH named AS (
 SELECT n.id, n.revived::boolean AS revived FROM named n
 `
 
+type ReviveReferencedMediaObjectsParams struct {
+	CountedEverywhere pgtype.Timestamptz
+	Ids               []pgtype.UUID
+}
+
 type ReviveReferencedMediaObjectsRow struct {
 	ID      pgtype.UUID
 	Revived bool
 }
 
-// The marked rows that something still names. One marked after every server counted boards, pages
+// The batch's marked rows that something still names, before its recount. One marked after every server counted boards, pages
 // and templates is wanted: it comes back, and the recount after it sets its count. One marked
 // before that moment may be a person's Delete and stays marked, as every row does while the moment
 // is unknown (a NULL counted_everywhere). Each row is answered with whether it came back, so the
 // pass can count the ones that stay (data-protection.md §5).
-func (q *Queries) ReviveReferencedMediaObjects(ctx context.Context, countedEverywhere pgtype.Timestamptz) ([]ReviveReferencedMediaObjectsRow, error) {
-	rows, err := q.db.Query(ctx, reviveReferencedMediaObjects, countedEverywhere)
+func (q *Queries) ReviveReferencedMediaObjects(ctx context.Context, arg ReviveReferencedMediaObjectsParams) ([]ReviveReferencedMediaObjectsRow, error) {
+	rows, err := q.db.Query(ctx, reviveReferencedMediaObjects, arg.CountedEverywhere, arg.Ids)
 	if err != nil {
 		return nil, err
 	}

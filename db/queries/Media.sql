@@ -94,18 +94,22 @@ WHERE m.id = sqlc.arg('id')::uuid AND m.ref_count = 0 AND m.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM page pc
                   WHERE pc.cover->>'source' = 'IMAGE' AND pc.cover->>'key' = m.id::text);
 
--- name: LockLiveMediaObjects :exec
--- The recount's first statement: every live row of the workspace, locked in ascending id order -
--- the order every use case that claims or releases several files keeps (ClaimInOrder) - so the
--- recount and a save never wait on each other in a circle. NO KEY UPDATE, as the recount's own
--- update takes, leaves a holding's foreign key check free to proceed.
-SELECT id FROM media_object WHERE deleted_at IS NULL ORDER BY id FOR NO KEY UPDATE;
+-- name: LockMediaBatch :many
+-- A pass's batch: the workspace's next rows after the last one, live and marked, locked in
+-- ascending id order - the order every use case that claims or releases several files keeps
+-- (ClaimInOrder) - so a batch and a save never wait on each other in a circle. The batch's every
+-- later statement touches only these rows. NO KEY UPDATE, as the recount's own update takes, leaves
+-- a holding's foreign key check free to proceed.
+SELECT id FROM media_object
+WHERE tenant_id = current_tenant_id() AND id > sqlc.arg('after')::uuid
+ORDER BY id
+LIMIT sqlc.arg('size')
+FOR NO KEY UPDATE;
 
 -- name: RecountMediaReferences :exec
--- The reconciliation's first pass: the counter becomes what the references say, and a row that
--- nothing points at learns since when. Whole-tenant, which is a scan by design - the job runs in
--- the background on a bounded table, and a recount that tried to be incremental would be a second
--- bookkeeping to get wrong.
+-- The recount of a batch's live rows (LockMediaBatch): the counter becomes what the references say,
+-- and a row that nothing points at learns since when. Every row is recounted on every pass, batch
+-- by batch - a recount that tried to be incremental would be a second bookkeeping to get wrong.
 --
 -- The stamp is maintained here rather than beside every AdjustRefCount, because this is already
 -- the statement that rewrites the counter for every live row: six call sites moving a counter are
@@ -156,12 +160,13 @@ FROM (
     + (SELECT count(*) FROM page pc
        WHERE pc.cover->>'source' = 'IMAGE' AND pc.cover->>'key' = o.id::text) AS total
   FROM media_object o
-  WHERE o.deleted_at IS NULL
+  WHERE o.id = ANY(sqlc.arg('ids')::uuid[]) AND o.deleted_at IS NULL
 ) c
-WHERE m.id = c.id AND m.deleted_at IS NULL;
+WHERE m.id = c.id AND m.id = ANY(sqlc.arg('ids')::uuid[]) AND m.deleted_at IS NULL;
 
 -- name: MarkMediaOrphans :execrows
--- The second pass: what nothing references is marked, not yet removed. Both kinds wait, and they
+-- The batch's second statement, on the rows its recount just counted under the batch's lock: what
+-- nothing references is marked, not yet removed. Both kinds wait, and they
 -- wait on different clocks. A READY object is garbage once nothing has pointed at it for the
 -- unreferenced grace - never merely because a pass caught it between its confirmation and the
 -- first thing that uses it, which is a window every upload passes through and every detach opens
@@ -171,7 +176,7 @@ WHERE m.id = c.id AND m.deleted_at IS NULL;
 -- every placement, so nothing can attach it; only a row something still names comes back, and only
 -- one marked after every server counts (ReviveReferencedMediaObjects).
 UPDATE media_object SET deleted_at = sqlc.arg('now')
-WHERE deleted_at IS NULL
+WHERE id = ANY(sqlc.arg('ids')::uuid[]) AND deleted_at IS NULL
   AND ref_count = 0
   AND (
     (status IN ('READY', 'PENDING_SCAN', 'INFECTED')
@@ -181,7 +186,7 @@ WHERE deleted_at IS NULL
   );
 
 -- name: ReviveReferencedMediaObjects :many
--- The marked rows that something still names. One marked after every server counted boards, pages
+-- The batch's marked rows that something still names, before its recount. One marked after every server counted boards, pages
 -- and templates is wanted: it comes back, and the recount after it sets its count. One marked
 -- before that moment may be a person's Delete and stays marked, as every row does while the moment
 -- is unknown (a NULL counted_everywhere). Each row is answered with whether it came back, so the
@@ -190,7 +195,7 @@ WITH named AS (
   SELECT m.id,
     COALESCE(m.deleted_at > sqlc.narg('counted_everywhere')::timestamptz, false) AS revived
   FROM media_object m
-  WHERE m.deleted_at IS NOT NULL
+  WHERE m.id = ANY(sqlc.arg('ids')::uuid[]) AND m.deleted_at IS NOT NULL
     AND (EXISTS (SELECT 1 FROM item_attachment a WHERE a.media_id = m.id)
       OR EXISTS (SELECT 1 FROM work_item w WHERE w.cover_media_id = m.id)
       OR EXISTS (SELECT 1 FROM jumble_entry j WHERE m.id = ANY(j.attachments))

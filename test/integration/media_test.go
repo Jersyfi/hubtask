@@ -14,6 +14,7 @@ import (
 
 	mediarepo "github.com/Jersyfi/hubtask/core/application/repository/media"
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
+	mediaservice "github.com/Jersyfi/hubtask/core/application/service/media"
 	"github.com/Jersyfi/hubtask/core/domain/model/media"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -26,6 +27,60 @@ import (
 
 func mediaRepo() postgres.MediaRepository {
 	return postgres.NewMediaRepository(pageCursors())
+}
+
+// wholeWorkspace locks every media row of the transaction's workspace, batch by batch as a pass
+// does, and answers them in ascending id order.
+func wholeWorkspace(ctx context.Context) ([]shared.ID, error) {
+	var all []shared.ID
+	for after := shared.ID(""); ; {
+		batch, err := mediaRepo().LockBatch(ctx, after, mediaservice.RecountBatch)
+		if err != nil || len(batch) == 0 {
+			return all, err
+		}
+		all = append(all, batch...)
+		after = batch[len(batch)-1]
+	}
+}
+
+// recountWorkspace recounts every row of the transaction's workspace, as a whole pass does.
+func recountWorkspace(ctx context.Context, at time.Time) error {
+	ids, err := wholeWorkspace(ctx)
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	return mediaRepo().Recount(ctx, ids, at)
+}
+
+// markWorkspace marks the orphans among every row of the transaction's workspace.
+func markWorkspace(ctx context.Context, at time.Time, before mediarepo.Thresholds) (int, error) {
+	ids, err := wholeWorkspace(ctx)
+	if err != nil || len(ids) == 0 {
+		return 0, err
+	}
+	return mediaRepo().MarkOrphans(ctx, ids, at, before)
+}
+
+// Gate SG-3 for the batch: workspace B's lock answers none of A's rows, and A's answers them in
+// ascending id order.
+func TestABatchLocksItsOwnWorkspaceOnly(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	file := stagedMedia(ctx, t, tenantA, authorA, media.UsageAttachment)
+	for tenant, want := range map[shared.ID]bool{tenantB: false, tenantA: true} {
+		if err := write(ctx, t, tenant, func(ctx context.Context) error {
+			ids, err := wholeWorkspace(ctx)
+			if slices.Contains(ids, file.ID) != want {
+				t.Errorf("workspace %s locked A's row: %v, want %v", tenant, !want, want)
+			}
+			if !slices.IsSorted(ids) {
+				t.Errorf("workspace %s locked its rows out of ascending order", tenant)
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // stagedMedia stages one object for the tenant and returns it as stored.
@@ -154,7 +209,7 @@ func TestReferencesAreCountedAndTheRecountKeepsThemHonest(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		return mediaRepo().Recount(ctx, changedAt)
+		return recountWorkspace(ctx, changedAt)
 	}); err != nil {
 		t.Fatalf("recounting: %v", err)
 	}
@@ -175,7 +230,7 @@ func TestReferencesAreCountedAndTheRecountKeepsThemHonest(t *testing.T) {
 		if _, err := mediaRepo().Add(ctx, task, object.ID, shared.HLC{}); err != nil {
 			return err
 		}
-		return mediaRepo().Recount(ctx, changedAt.Add(time.Minute))
+		return recountWorkspace(ctx, changedAt.Add(time.Minute))
 	}); err != nil {
 		t.Fatalf("re-attaching: %v", err)
 	}
@@ -216,7 +271,7 @@ func TestTheOrphanSweepMarksTakesAndRemoves(t *testing.T) {
 	// The READY orphan lost its last reference two hours ago. The stamp is what says so, and the
 	// recount is the only thing that writes it.
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		return mediaRepo().Recount(ctx, now.Add(-2*time.Hour))
+		return recountWorkspace(ctx, now.Add(-2*time.Hour))
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -237,10 +292,10 @@ func TestTheOrphanSweepMarksTakesAndRemoves(t *testing.T) {
 	// The suites share a tenant, so the sweep may find other tests' leftovers beside these -
 	// the assertions are about *these* rows, never about totals.
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		if err := mediaRepo().Recount(ctx, now); err != nil {
+		if err := recountWorkspace(ctx, now); err != nil {
 			return err
 		}
-		marked, err := mediaRepo().MarkOrphans(ctx, now, mediarepo.Thresholds{
+		marked, err := markWorkspace(ctx, now, mediarepo.Thresholds{
 			Unreferenced: now.Add(-time.Hour), Pending: now.Add(-24 * time.Hour),
 		})
 		if err != nil {
@@ -483,10 +538,11 @@ func TestMediaIsInvisibleFromAnotherTenant(t *testing.T) {
 
 	t.Run("sweep stays home", func(t *testing.T) {
 		if err := write(ctx, t, tenantB, func(ctx context.Context) error {
-			if err := mediaRepo().Recount(ctx, changedAt); err != nil {
+			// Given A's own row: B's statements reach none of A's rows.
+			if err := mediaRepo().Recount(ctx, []shared.ID{object.ID}, changedAt); err != nil {
 				return err
 			}
-			marked, err := mediaRepo().MarkOrphans(ctx, changedAt, mediarepo.Thresholds{
+			marked, err := mediaRepo().MarkOrphans(ctx, []shared.ID{object.ID}, changedAt, mediarepo.Thresholds{
 				Unreferenced: changedAt, Pending: changedAt,
 			})
 			if err != nil {
@@ -721,7 +777,7 @@ func TestARevivalReachesItsOwnWorkspaceOnly(t *testing.T) {
 		var revival mediarepo.Revival
 		if err := write(ctx, t, tenant, func(ctx context.Context) error {
 			var err error
-			revival, err = mediaRepo().Revive(ctx, &moment)
+			revival, err = mediaRepo().Revive(ctx, []shared.ID{file.ID}, &moment)
 			return err
 		}); err != nil {
 			t.Fatal(err)

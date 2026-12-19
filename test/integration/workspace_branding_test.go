@@ -133,7 +133,7 @@ func TestTheSweepCountsTheWorkspacesPictures(t *testing.T) {
 	second := sealMedia(ctx, t, tenantA, stagedMedia(ctx, t, tenantA, authorA, media.UsageWorkspaceLogo))
 	recount := func(at time.Time) {
 		t.Helper()
-		if err := write(ctx, t, tenantA, func(ctx context.Context) error { return mediaRepo().Recount(ctx, at) }); err != nil {
+		if err := write(ctx, t, tenantA, func(ctx context.Context) error { return recountWorkspace(ctx, at) }); err != nil {
 			t.Fatalf("recounting: %v", err)
 		}
 	}

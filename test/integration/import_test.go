@@ -498,7 +498,7 @@ func TestAnImportsFileIsMarkedWhenItsRunEndsAfterAPassCountedIt(t *testing.T) {
 		t.Fatalf("staging: %v", err)
 	}
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		return mediaRepo().Recount(ctx, created)
+		return recountWorkspace(ctx, created)
 	}); err != nil {
 		t.Fatalf("the pass's recount: %v", err)
 	}

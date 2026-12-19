@@ -241,7 +241,7 @@ func TestARecountCountsJumbleAttachments(t *testing.T) {
 	})
 
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		return mediaRepo().Recount(ctx, time.Now().UTC())
+		return recountWorkspace(ctx, time.Now().UTC())
 	}); err != nil {
 		t.Fatalf("recounting: %v", err)
 	}

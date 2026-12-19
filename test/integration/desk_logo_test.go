@@ -60,7 +60,7 @@ func TestADesksLogoIsSetReadAndCountedInItsOwnWorkspace(t *testing.T) {
 		}
 	}
 
-	if err := write(ctx, t, tenantA, func(ctx context.Context) error { return mediaRepo().Recount(ctx, created) }); err != nil {
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error { return recountWorkspace(ctx, created) }); err != nil {
 		t.Fatalf("recounting: %v", err)
 	}
 	if stored := findMedia(ctx, t, tenantA, logo.ID); stored.RefCount != 1 {
