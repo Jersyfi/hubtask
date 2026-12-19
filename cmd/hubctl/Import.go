@@ -167,18 +167,19 @@ func importRun(ctx context.Context, cli *CLI, args []string) error {
 	return cli.Emit(run, importTable(run))
 }
 
-// importContentType is the claim the server holds against the bytes: a ZIP - a wiki's export,
-// an issue tracker's answers with their attachments, a folder of files, a document or a workbook -
-// says so by its first bytes, and one HTML file is HTML.
+// importContentType is the claim the server holds against the bytes, the web app's for each kind:
+// one HTML file is HTML, and a page kind or a workbook is a ZIP to the server's sniff - a folder
+// of files, a wiki's export, a document - as is any upload that starts like one.
 func importContentType(kind openapi.ImportKind, data []byte) string {
-	if kind == openapi.ImportKindCSV {
+	isZip := bytes.HasPrefix(data, []byte("PK\x03\x04"))
+	switch {
+	case kind == openapi.ImportKindCSV:
 		return "text/csv"
-	}
-	if bytes.HasPrefix(data, []byte("PK\x03\x04")) {
-		return "application/zip"
-	}
-	if kind == openapi.ImportKindHTML {
+	case kind == openapi.ImportKindHTML && !isZip:
 		return "text/html"
+	case isZip, kind == openapi.ImportKindCONFLUENCE, kind == openapi.ImportKindMARKDOWN,
+		kind == openapi.ImportKindDOCX, kind == openapi.ImportKindXLSX:
+		return "application/zip"
 	}
 	return "application/json"
 }

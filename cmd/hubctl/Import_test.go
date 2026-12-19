@@ -69,8 +69,8 @@ func TestImportKnowsEveryKind(t *testing.T) {
 	}
 }
 
-// The claim the server holds against the bytes: one HTML file is HTML, and a ZIP - a Markdown or
-// HTML folder, a document, a workbook - is a ZIP.
+// The claim the server holds against the bytes, the web app's for each kind: one HTML file is HTML,
+// and a ZIP - a Markdown or HTML folder, a document, a workbook - is a ZIP.
 func TestImportClaimsTheTypeOfItsFile(t *testing.T) {
 	zipped := []byte("PK\x03\x04rest")
 	for _, c := range []struct {
@@ -85,6 +85,12 @@ func TestImportClaimsTheTypeOfItsFile(t *testing.T) {
 		{openapi.ImportKindDOCX, zipped, "application/zip"},
 		{openapi.ImportKindXLSX, zipped, "application/zip"},
 		{openapi.ImportKindTRELLO, []byte("{}"), "application/json"},
+		// What the web app claims for a file whose bytes say nothing: a page kind or a workbook is a
+		// ZIP to the server's sniff, which refuses a sharper claim over it.
+		{openapi.ImportKindMARKDOWN, []byte("# A"), "application/zip"},
+		{openapi.ImportKindDOCX, []byte("not a document"), "application/zip"},
+		{openapi.ImportKindXLSX, []byte("not a workbook"), "application/zip"},
+		{openapi.ImportKindCONFLUENCE, []byte("<html/>"), "application/zip"},
 	} {
 		if got := importContentType(c.kind, c.data); got != c.want {
 			t.Errorf("%s: %q, want %q", c.kind, got, c.want)
