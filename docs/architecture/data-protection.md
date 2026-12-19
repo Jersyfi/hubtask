@@ -347,8 +347,10 @@ job coming back daily, and leaves that state through the operator's *Cancel dele
    under a savepoint claims a file today; no test holds that, because what a savepoint runs is
    chosen at run time (a timer's or an alert's handler). An import run's end alone releases its one
    file at once, since it marks the file next. `test/architecture/media_claims_test.go` holds that
-   nothing else in `core/` claims or moves a count, and that nothing outside `core/` but the media
-   repository runs the statements that do. The budget (`TestMediaPassAtScale`, `make capacity`):
+   nothing else in `core/` claims or moves a count, that nothing outside `core/` but the media
+   repository calls the repository's claim and release or runs the statements that do, and which
+   statements write a file's count: besides the media repository's, a backup import's row
+   (`ImportMediaObject`), written with the archive's count. The budget (`TestMediaPassAtScale`, `make capacity`):
    one batch holds its rows at most 1 s, so no placement waits longer, well under the API's lock
    wait of 15 s; a whole pass over 100,000 files and 10,000 pages, every kind of source among them,
    takes at most 10 s, a sixth of the job's deadline; it takes about 5 s. The pass has no resume
