@@ -575,3 +575,33 @@ func TestAnImportsClaimKeepsThePassFromMarking(t *testing.T) {
 		t.Error("the pass marked a file an import named while it ran")
 	}
 }
+
+// (k) A file a page's image cover names, and nothing else holds, is a source of its own: the pass
+// neither marks nor takes it, and deleting it by hand is refused.
+func TestAFileOnlyAPageCoverNamesIsKept(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	file, key := raceFile(ctx, t, store, raceAt.Add(-3*raceGrace))
+	hub, _ := hubWithCollection(ctx, t, tenantA, authorA)
+	if _, err := adminPool(ctx, t).Exec(ctx, `
+		INSERT INTO page (id, tenant_id, hub_id, title, order_key, created_by, created_at, updated_by, updated_at, cover)
+		VALUES ($1, $2, $3, 'Cover', 'a', $4, now(), $4, now(),
+		        jsonb_build_object('source', 'IMAGE', 'key', $5::text, 'position', 50))`,
+		freshID(t).String(), tenantA.String(), hub.String(), authorA.String(), file.String()); err != nil {
+		t.Fatal(err)
+	}
+	pass := racePass(ctx, t, store, raceAt)
+	for _, at := range []time.Time{raceAt, raceAt.Add(3 * raceGrace)} {
+		pass.Clock = clock.Fixed(at)
+		if _, err := pass.Execute(ctx, raceActor()); err != nil {
+			t.Fatalf("the pass: %v", err)
+		}
+	}
+	if present, marked := rowOf(ctx, t, file); !present || marked || !bytesKept(ctx, t, store, key) {
+		t.Fatalf("a cover's file is present %v, marked %v", present, marked)
+	}
+	err := handDelete(ctx, t, file)
+	if e := shared.AsError(err); e == nil || e.DetailCode != "media.still_referenced" {
+		t.Errorf("deleting a cover's file by hand: %v, want media.still_referenced", err)
+	}
+}

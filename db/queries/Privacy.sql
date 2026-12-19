@@ -469,8 +469,8 @@ LIMIT sqlc.arg('batch')::int;
 DELETE FROM ai_request WHERE tenant_id = current_tenant_id() AND asked_by = sqlc.arg('account_id');
 
 -- name: MediaUploadedBy :many
--- The files the person uploaded that nothing kept names: the recount's twelve sources
--- (Media.sql), the person's own picture excepted, which the erasure clears in the same
+-- The files the person uploaded that nothing kept names: the recount's sources (Media.sql), the
+-- person's own picture excepted, which the erasure clears in the same
 -- transaction. A file attached to an entry, a kept intake entry's or a colleague's version, shown
 -- as a cover, a logo, a picture or placed on a board, a template, a page or an inventory object is
 -- the workspace's content - somebody else's work refers to it - and removing it would erase a third
@@ -496,7 +496,10 @@ WHERE m.tenant_id = current_tenant_id()
                   WHERE v.tenant_id = m.tenant_id AND v.earlier_media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM import_run r
                   WHERE r.tenant_id = m.tenant_id AND r.media_id = m.id
-                    AND r.status IN ('PENDING', 'RUNNING'));
+                    AND r.status IN ('PENDING', 'RUNNING'))
+  AND NOT EXISTS (SELECT 1 FROM page pc
+                  WHERE pc.tenant_id = m.tenant_id AND pc.cover->>'source' = 'IMAGE'
+                    AND pc.cover->>'key' = m.id::text);
 
 -- name: LockMediaForErasure :many
 -- The erasure's files, locked in id order before it decides again: a placement that claimed one
@@ -529,6 +532,9 @@ WHERE m.tenant_id = current_tenant_id() AND m.id = ANY(sqlc.arg('ids')::uuid[])
   AND NOT EXISTS (SELECT 1 FROM import_run r
                   WHERE r.tenant_id = m.tenant_id AND r.media_id = m.id
                     AND r.status IN ('PENDING', 'RUNNING'))
+  AND NOT EXISTS (SELECT 1 FROM page pc
+                  WHERE pc.tenant_id = m.tenant_id AND pc.cover->>'source' = 'IMAGE'
+                    AND pc.cover->>'key' = m.id::text)
 RETURNING m.id, m.storage_key;
 
 -- name: DeleteMediaObject :execrows

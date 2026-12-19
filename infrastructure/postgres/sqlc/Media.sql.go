@@ -138,6 +138,8 @@ WHERE m.id = $2::uuid AND m.ref_count = 0 AND m.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM media_version v WHERE v.earlier_media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM import_run r
                   WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING'))
+  AND NOT EXISTS (SELECT 1 FROM page pc
+                  WHERE pc.cover->>'source' = 'IMAGE' AND pc.cover->>'key' = m.id::text)
 `
 
 type DeleteMediaObjectRowParams struct {
@@ -148,7 +150,7 @@ type DeleteMediaObjectRowParams struct {
 // The record's removal, by hand (DeleteMedia): only an unreferenced, live object matches. The
 // bytes are the reconciliation job's to remove - a request has no business waiting on a bucket.
 // The counter alone is not asked: a recount that waited on a placement's claim writes the count it
-// read before the placement, and the next pass corrects it - so the twelve sources are asked too,
+// read before the placement, and the next pass corrects it - so every source is asked too,
 // and a person's Delete never marks a file something shows (UC-MED-03 check 3).
 func (q *Queries) DeleteMediaObjectRow(ctx context.Context, arg DeleteMediaObjectRowParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteMediaObjectRow, arg.DeletedAt, arg.ID)
@@ -1116,7 +1118,10 @@ FROM (
     + (SELECT count(*) FROM media_version v WHERE v.earlier_media_id = o.id)
     -- An import's file, while the run waits in the queue or runs; a finished run holds nothing.
     + (SELECT count(*) FROM import_run r
-       WHERE r.media_id = o.id AND r.status IN ('PENDING', 'RUNNING')) AS total
+       WHERE r.media_id = o.id AND r.status IN ('PENDING', 'RUNNING'))
+    -- A page's image cover, trashed pages included, named in its document.
+    + (SELECT count(*) FROM page pc
+       WHERE pc.cover->>'source' = 'IMAGE' AND pc.cover->>'key' = o.id::text) AS total
   FROM media_object o
   WHERE o.deleted_at IS NULL
 ) c
@@ -1207,7 +1212,9 @@ WITH named AS (
       OR EXISTS (SELECT 1 FROM cmdb_ci_media c WHERE c.media_id = m.id)
       OR EXISTS (SELECT 1 FROM media_version v WHERE v.earlier_media_id = m.id)
       OR EXISTS (SELECT 1 FROM import_run r
-                 WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING')))
+                 WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING'))
+      OR EXISTS (SELECT 1 FROM page pc
+                 WHERE pc.cover->>'source' = 'IMAGE' AND pc.cover->>'key' = m.id::text))
 ), revival AS (
   UPDATE media_object o SET deleted_at = NULL
   FROM named n
@@ -1316,6 +1323,8 @@ WHERE m.deleted_at IS NOT NULL AND m.deleted_at <= $1
   AND NOT EXISTS (SELECT 1 FROM media_version v WHERE v.earlier_media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM import_run r
                   WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING'))
+  AND NOT EXISTS (SELECT 1 FROM page pc
+                  WHERE pc.cover->>'source' = 'IMAGE' AND pc.cover->>'key' = m.id::text)
 ORDER BY m.deleted_at
 LIMIT $2
 `

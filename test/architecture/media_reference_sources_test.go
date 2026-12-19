@@ -18,6 +18,12 @@ var notASource = map[string]string{
 	"media_version.media_id":               "the file whose version it is: held by the file, not holding it",
 }
 
+// jsonSources are the values that name a file inside an array or a document, each with where.
+var jsonSources = map[string]string{
+	"jumble_entry.attachments": "an intake entry's attachments, a uuid array",
+	"page.cover":               "a page's image cover, its key where its source is IMAGE",
+}
+
 // The statements that decide whether something still names a file. Each asks every source: one
 // that misses a source counts, takes, revives or erases a file something shows (UC-MED-03,
 // data-protection.md §5).
@@ -31,9 +37,10 @@ var mediaReferenceStatements = map[string]string{
 }
 
 // Every column of the schema that names a file - a key to media_object, a uuid column whose name
-// ends in media_id, and jumble_entry.attachments - is asked by each statement above, unless the
-// list of columns that are no source gives its reason. A thirteenth column fails this test until a
-// statement or that list names it.
+// ends in media_id - and every field of a value that names one, which no pattern of the schema
+// finds and jsonSources lists, is asked by each statement above, unless the list of columns that
+// are no source gives its reason. A new column fails this test until a statement or that list
+// names it; a new JSON or text field that names a file is added to jsonSources by hand.
 func TestEveryStatementThatDecidesAFileAsksEverySource(t *testing.T) {
 	sources := mediaSourcesOfSchema(t)
 	if !slices.Contains(sources, "item_attachment.media_id") || !slices.Contains(sources, "jumble_entry.attachments") {
@@ -56,7 +63,10 @@ func mediaSourcesOfSchema(t *testing.T) []string {
 	added := regexp.MustCompile(`ADD COLUMN(?: IF NOT EXISTS)?\s+(\w+)\s+uuid`)
 	key := regexp.MustCompile(`FOREIGN KEY \((?:tenant_id,\s*)?(\w+)\)\s*REFERENCES media_object\b`)
 	inline := regexp.MustCompile(`^\s+(\w+)\s+uuid[^,]*REFERENCES media_object\b`)
-	found := map[string]bool{"jumble_entry.attachments": true}
+	found := map[string]bool{}
+	for source := range jsonSources {
+		found[source] = true
+	}
 	current := ""
 	lines := strings.Split(schema, "\n")
 	for i, line := range lines {

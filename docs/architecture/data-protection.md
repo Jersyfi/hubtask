@@ -353,11 +353,11 @@ job coming back daily, and leaves that state through the operator's *Cancel dele
    restore never brings back a file decided gone ([backup-restore.md](./backup-restore.md) §7). A
    failure here is counted as failed; the next pass takes the same rows.
 
-What names an object is one list of twelve sources: an entry's attachment and cover, an intake
+What names an object is one list of thirteen sources: an entry's attachment and cover, an intake
 entry's attachments, a person's picture, a desk's logo, the workspace's pictures, a board's, a
-template's, a page's and an inventory object's files, an earlier version of a file, and an
-import's file while its run waits or runs. The recount, the take, the revival, a *Delete* and an
-erasure's own file removal ask all twelve (`test/architecture/media_reference_sources_test.go`);
+template's, a page's and an inventory object's files, an earlier version of a file, an import's
+file while its run waits or runs, and a page's image cover. The recount, the take, the revival, a
+*Delete* and an erasure's own file removal ask all thirteen (`test/architecture/media_reference_sources_test.go`);
 an erasure keeps the person's own picture out of the list, because it clears it. An erasure asks
 twice: once to decide, and again once every placement holding one of its files has committed,
 marking what goes before its bytes, so a file placed in between keeps its row and its bytes.
