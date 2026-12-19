@@ -129,7 +129,7 @@ else. A failure in one engine fails the job.
 
 | App | Engine | Status | Proven by |
 |---|---|---|---|
-| Windows | WebView2, the Evergreen runtime | `supported` | `ci.yml:shell`, the Windows leg: the walk through the runner's msedgedriver |
+| Windows | WebView2, the Evergreen runtime | `supported` | `ci.yml:shell`, the Windows leg: the walk through msedgedriver of the webview's major: the runner's, or the webview's exact version from Microsoft's download host, its signature checked |
 | Linux (AppImage, `.deb`) | WebKitGTK 4.1 | `supported` | `ci.yml:shell`, the Linux leg: the walk through WebKitWebDriver under Xvfb |
 | Android | Android System WebView | `supported` | `ci.yml:shell`, the Android leg: the walk through the runner's chromedriver on an API 35 emulator (x86_64) |
 
