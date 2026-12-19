@@ -41,7 +41,7 @@ func claimInTurns(ctx context.Context, t *testing.T, files []shared.ID, first ch
 	done := make(chan error, 1)
 	go func() {
 		done <- write(ctx, t, tenantA, func(ctx context.Context) error {
-			return mediarepo.ClaimInOrder(ctx, &pausingClaimer{first: first, release: release}, files)
+			return mediarepo.ClaimInOrder(ctx, &pausingClaimer{first: first, release: release}, files, nil)
 		})
 	}()
 	return done
