@@ -38,8 +38,9 @@ const pwsh = (command, env) =>
 
 /** The driver for the webview that says `webview`: `driver`, or the one fetched into `dir`. */
 export async function driverFor(webview, driver, dir) {
-  const choice = driverChoice(webview, said(driver));
-  if (choice.keep) return { path: driver, version: said(driver) };
+  const given = said(driver);
+  const choice = driverChoice(webview, given);
+  if (choice.keep) return { path: driver, version: given };
   console.log(`the driver serves another major than the webview; fetching ${choice.url}`);
   mkdirSync(dir, { recursive: true });
   const zip = join(dir, 'edgedriver_win64.zip');
