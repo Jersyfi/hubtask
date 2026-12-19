@@ -362,6 +362,9 @@ file while its run waits or runs, and a page's image cover. The recount, the tak
 an erasure keeps the person's own picture out of the list, because it clears it. An erasure asks
 twice: once to decide, and again once every placement holding one of its files has committed,
 marking what goes before its bytes, so a file placed in between keeps its row and its bytes.
+Setting a page's image cover places its file on the page as attaching a picture does (the page
+holds it and claims it), so a cover never names a file marked for deletion and a revival never
+brings one back; the cover stays a source for the covers set before.
 
 Graces ([deployment.md](./deployment.md)): a confirmed object is an orphan only after pointing at
 nothing for `HUBTASK_MEDIA_UNREFERENCED_GRACE` (1 hour, never zero; the recount stamps when a row
