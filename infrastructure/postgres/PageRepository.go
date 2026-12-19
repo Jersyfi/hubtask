@@ -1230,7 +1230,8 @@ func (PageRepository) AttachMedia(ctx context.Context, pageID, mediaID shared.ID
 // pageMediaObjectKey is the foreign key from a page's holding to its media object.
 const pageMediaObjectKey = "page_media_object_fkey"
 
-// CountMedia answers how many media objects a page holds.
+// CountMedia answers how many media objects a page holds as pictures: the file its image cover
+// names is left out, so the cover never counts against the picture limit.
 func (PageRepository) CountMedia(ctx context.Context, pageID shared.ID) (int, error) {
 	queries, err := queriesFrom(ctx)
 	if err != nil {

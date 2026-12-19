@@ -106,12 +106,14 @@ the capacity run reads the web app's board. It writes `levels-<items>.json`.
 
 The media clean-up's run (`TestMediaPassAtScale`, in `make capacity` too) brings up its own
 container and seeds one workspace with 100,000 confirmed files (`HUBTASK_LOAD_MEDIA_FILES`) and
-10,000 pages (`HUBTASK_LOAD_MEDIA_PAGES`). Every kind of source names some of the files: one in
-three is attached to an entry, one page in ten has an image cover, one file in twenty is on an intake
-entry, on a board and on an inventory object, one in a hundred on a board template, one in fifty is
-an earlier version; two imports wait or run, twenty desks show a logo, the workspace its three
-pictures and every account an avatar. One file in twenty lies unused past the grace, so the pass
-marks it, and one in fifty is marked and named by nothing, so the take removes it. It runs one pass
+10,000 pages (`HUBTASK_LOAD_MEDIA_PAGES`). Every kind of source names some of the files: every
+third file is attached to one of the 20,000 entries, as far as they reach (20,000 files, one in
+five); one page in ten has an image cover its page holds; one file in twenty is on an intake entry
+(two an entry), on a board and on an inventory object; one in a hundred is on a board template; one
+in fifty is an earlier version; two imports wait or run; the first twenty collections show a logo
+(the seed has three); the workspace shows its three pictures and every account an avatar. One file
+in twenty lies unused past the grace, so the pass marks it, and one in seventy-five (two thirds of
+every fiftieth) is marked and named by nothing, so the take removes it. It runs one pass
 alone and one beside pgbench placements claiming random files twenty times a second, and writes
 `media-pass-<files>.json`. The pass is the generated SQL - the statements sqlc sends, `RecountBatch`
 rows per transaction, as the application's role - run in a `DO` block, not the Go service: the

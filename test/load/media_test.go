@@ -205,12 +205,13 @@ func recountBatch(t *testing.T) int {
 }
 
 // seedMedia writes files confirmed uploads into the workspace and names them from every kind of
-// source, in proportion: one in three attached to an entry; pages pages, one in ten with an image
-// cover its page holds; one in twenty on an intake entry (two an entry), on a board (ten a board), on
-// an inventory object (five each), one in a hundred on a board template, one in fifty saved as an
-// earlier version of another; an import waiting and one running; a logo on twenty desks, the
-// workspace's three pictures and every account's avatar. One in twenty more lie unused past the
-// grace, for the pass to mark, and one in fifty are marked and named by nothing, for the take.
+// source, in proportion: every third attached to an entry, as far as the entries reach; pages
+// pages, one in ten with an image cover its page holds; one in twenty on an intake entry (two an
+// entry), on a board (ten a board), on an inventory object (five each), one in a hundred on a board
+// template, one in fifty saved as an earlier version of another; an import waiting and one running;
+// a logo on the first twenty collections, the workspace's three pictures and every account's avatar.
+// One in twenty more lie unused past the grace, for the pass to mark, and two thirds of every
+// fiftieth are marked and named by nothing, for the take.
 func seedMedia(ctx context.Context, container *tcpostgres.PostgresContainer, tenant, hub, account string, files, pages int) error {
 	n := strconv.Itoa(files)
 	file := func(expr string) string { return "md5('media' || (" + expr + "))::uuid" }
