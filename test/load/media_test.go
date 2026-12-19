@@ -23,11 +23,11 @@ import (
 
 // The media clean-up's budget (data-protection.md §5): the longest one batch holds its rows,
 // which is the longest a placement waits on a pass - well under the API role's lock wait of 15 s -
-// and one whole pass over a workspace of 100,000 files and 10,000 pages, half the job's deadline of
-// 60 s.
+// and one whole pass over a workspace of 100,000 files and 10,000 pages, a sixth of the job's
+// deadline of 60 s.
 const (
 	mediaPlacementBudget = time.Second
-	mediaPassBudget      = 30 * time.Second
+	mediaPassBudget      = 10 * time.Second
 )
 
 // MediaPassFinding is one measured pass of the media clean-up over one workspace: the pass alone,

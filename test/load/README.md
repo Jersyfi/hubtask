@@ -116,7 +116,7 @@ alone and one beside pgbench placements claiming random files twenty times a sec
 `media-pass-<files>.json`. The pass is the generated SQL - the statements sqlc sends, `RecountBatch`
 rows per transaction, as the application's role - run in a `DO` block, not the Go service: the
 service's round trips, its logging and the store's byte removal are not in the figures. It fails
-when a batch or a placement takes longer than 1 s or the pass longer than 30 s
+when a batch or a placement takes longer than 1 s or the pass longer than 10 s
 (`data-protection.md` §5); those budgets are asserted only when `make capacity` runs, and no CI job
 runs it.
 

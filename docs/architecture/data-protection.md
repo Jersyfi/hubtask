@@ -346,10 +346,13 @@ job coming back daily, and leaves that state through the operator's *Cancel dele
    `core/` claims or moves a count, and that nothing outside `core/` but the media repository runs
    the statements that do. The budget (`TestMediaPassAtScale`, `make capacity`):
    one batch holds its rows at most 1 s, so no placement waits longer, well under the API's lock
-   wait of 15 s; a whole pass over 100,000 files and 10,000 pages takes at most 30 s, half the
-   job's deadline. The pass has no resume point: a workspace whose walk does not end within the
-   job's deadline of 60 s never reaches the take, as the single recount before the batches never
-   did either. Every placement claims its object in the
+   wait of 15 s; a whole pass over 100,000 files and 10,000 pages, every kind of source among them,
+   takes at most 10 s, a sixth of the job's deadline; it takes about 5 s. The pass has no resume
+   point: a workspace whose walk does not end within the job's deadline of 60 s never reaches the
+   take, as the single recount before the batches never did either - at the measured pace, a
+   workspace of some 1.3 million files. Each source is asked per file through an index, an intake
+   entry's files and a page's image cover by reading them once per statement (migrations 0478 to
+   0480). Every placement claims its object in the
    transaction that writes the reference, refuses a marked one and clears the stamp, so a recount
    beside it cannot mark it, in this batch or a later one; a person's *Delete* of a file anything names is refused. Every read
    path refuses a marked object. A marked object something still names comes back in its batch, before the recount, if
