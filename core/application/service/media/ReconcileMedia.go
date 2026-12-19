@@ -77,9 +77,9 @@ type Outcome struct {
 	Marked int
 	// Reclaimed is how many rows went for good, bytes and all.
 	Reclaimed int
-	// Failed is how many orphans kept their bytes because storage would not let go. They stay
-	// marked, and the next pass tries again - which is why a failure here is a number rather than
-	// an error.
+	// Failed is how many orphans kept their bytes because storage would not let go, or lost them
+	// and kept their rows because the removal's transaction failed. They stay marked, and the next
+	// pass tries again - which is why a byte failure is a number rather than an error.
 	Failed int
 }
 
@@ -103,7 +103,10 @@ func (h ReconcileMedia) Execute(
 		if err := h.forget(ctx, actor, removed, now); err != nil {
 			// The bytes are gone and the rows are not. The next pass takes the same rows, finds no
 			// bytes - which storage reports as success - and finishes the job. That is the whole
-			// reason deleting what is not there is not an error (core/port/storage).
+			// reason deleting what is not there is not an error (core/port/storage). Reported
+			// before the error, so a pass that keeps failing here is a number an operator sees.
+			outcome.Failed += len(removed)
+			h.report(ctx, outcome)
 			return outcome, err
 		}
 		outcome.Reclaimed = len(removed)

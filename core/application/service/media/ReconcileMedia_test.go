@@ -311,3 +311,25 @@ func TestAJournalThatCannotBeWrittenLeavesTheRows(t *testing.T) {
 		t.Error("the row went without its journal entry")
 	}
 }
+
+// UC-MED-03 check 2: a batch whose rows cannot be dropped is reported before the pass returns its
+// error, so a reclamation that stalls on its last step is a number an operator sees.
+func TestARemovalThatFailsIsCounted(t *testing.T) {
+	handler, records, bytes, _, published := reconcilingHarness()
+	records.orphans = []repository.Orphan{orphan(mintedID), orphan(strangerA)}
+	for _, o := range records.orphans {
+		bytes.content[o.StorageKey] = []byte("gone soon")
+	}
+	records.removeErr = shared.ErrUnavailable.WithDetail("postgres.query_failed")
+
+	outcome, err := handler.Execute(t.Context(), systemActor())
+	if !errors.Is(err, shared.ErrUnavailable) {
+		t.Fatalf("error %v, want the dependency failure", err)
+	}
+	if outcome.Failed != 2 || outcome.Reclaimed != 0 {
+		t.Errorf("the outcome is %+v, want the batch of 2 failed", outcome)
+	}
+	if published.failed != 2 || published.reclaimed != 0 {
+		t.Errorf("published %d failed and %d reclaimed, want 2 and 0", published.failed, published.reclaimed)
+	}
+}
