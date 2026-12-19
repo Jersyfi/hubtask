@@ -14,13 +14,14 @@ import (
 	"time"
 )
 
-// The seven statements that ask whether a page's image cover names a file, against
-// page_image_cover_idx (migration 0478): each, as sqlc sends it, is planned as the application's
-// role with sequential scans off, and reads the workspace's image covers once - a CTE that scans
-// the index - rather than once per file. Under row level security `cover->>'key' = …` is no index
-// condition (known-traps.md, "A function under row-level security"), so a per-file subquery would
-// read every image cover of the workspace for every file.
-func TestTheMediaStatementsReadTheImageCoversOnceThroughTheirIndex(t *testing.T) {
+// The seven statements that ask whether a page's image cover or an intake entry names a file,
+// against page_image_cover_idx (migration 0478) and jumble_entry_attachments_idx (migration 0479):
+// each, as sqlc sends it, is planned as the application's role with sequential scans off, and reads
+// the workspace's image covers and the entries that carry files once - a CTE that scans the index -
+// rather than once per file. Under row level security neither `cover->>'key' = …` nor an array
+// operator is an index condition (known-traps.md, "A function under row-level security"), so a
+// per-file subquery would read every image cover or intake entry of the workspace for every file.
+func TestTheMediaStatementsReadTheImageCoversAndIntakeOnceThroughTheirIndexes(t *testing.T) {
 	ctx := context.Background()
 	seedContainerTenants(ctx, t)
 	hub, _ := hubWithCollection(ctx, t, tenantA, authorA)
@@ -37,6 +38,8 @@ func TestTheMediaStatementsReadTheImageCoversOnceThroughTheirIndex(t *testing.T)
 	pool := appPool(ctx, t)
 	once := regexp.MustCompile(`(?m)CTE covers\n\s+->\s+(Index Scan using page_image_cover_idx on page pc|` +
 		`Bitmap Heap Scan on page pc\n(.*\n)*?\s+->\s+Bitmap Index Scan on page_image_cover_idx)`)
+	intakeOnce := regexp.MustCompile(`(?m)CTE intake\n(.*\n)*?\s+->\s+(Index Scan using jumble_entry_attachments_idx on jumble_entry j|` +
+		`Bitmap Heap Scan on jumble_entry j\n(.*\n)*?\s+->\s+Bitmap Index Scan on jumble_entry_attachments_idx)`)
 	for file, names := range map[string][]string{
 		"../../infrastructure/postgres/sqlc/Media.sql.go": {
 			"deleteMediaObjectRow", "recountMediaReferences", "reviveReferencedMediaObjects", "takeMediaOrphans",
@@ -52,6 +55,9 @@ func TestTheMediaStatementsReadTheImageCoversOnceThroughTheirIndex(t *testing.T)
 				plan := genericPlan(ctx, t, pool, tenantA, generated, name)
 				if !once.MatchString(plan) || strings.Count(plan, " on page pc") != 1 {
 					t.Errorf("%s does not read the image covers once through page_image_cover_idx:\n%s", name, plan)
+				}
+				if !intakeOnce.MatchString(plan) || strings.Count(plan, " on jumble_entry ") != 1 {
+					t.Errorf("%s does not read the intake entries once through jumble_entry_attachments_idx:\n%s", name, plan)
 				}
 			})
 		}

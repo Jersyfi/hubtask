@@ -481,6 +481,11 @@ WITH covers AS MATERIALIZED (
   -- because under row level security ->> is no index condition.
   SELECT pc.cover->>'key' AS key FROM page pc
   WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
+), intake AS MATERIALIZED (
+  -- An intake entry's attachments: read once through jumble_entry_attachments_idx, because
+  -- under row level security no array operator is an index condition.
+  SELECT unnest(j.attachments) AS id FROM jumble_entry j
+  WHERE j.tenant_id = current_tenant_id() AND j.attachments <> '{}'
 )
 SELECT m.id, m.storage_key
 FROM media_object m
@@ -488,7 +493,7 @@ WHERE m.tenant_id = current_tenant_id()
   AND m.created_by = sqlc.arg('created_by')
   AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.tenant_id = m.tenant_id AND a.media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM work_item w WHERE w.tenant_id = m.tenant_id AND w.cover_media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM jumble_entry j WHERE j.tenant_id = m.tenant_id AND m.id = ANY(j.attachments))
+  AND NOT EXISTS (SELECT 1 FROM intake ji WHERE ji.id = m.id)
   AND NOT EXISTS (SELECT 1 FROM account p
                   WHERE p.avatar_media_id = m.id AND p.id <> sqlc.arg('created_by'))
   AND NOT EXISTS (SELECT 1 FROM container d WHERE d.tenant_id = m.tenant_id AND d.logo_media_id = m.id)
@@ -526,12 +531,20 @@ WITH covers AS MATERIALIZED (
   SELECT pc.cover->>'key' AS key FROM page pc
   WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
     AND pc.cover->>'key' = ANY(sqlc.arg('ids')::uuid[]::text[])
+), intake AS MATERIALIZED (
+  -- An intake entry's attachments: read once through jumble_entry_attachments_idx, because
+  -- under row level security no array operator is an index condition.
+  SELECT e.id FROM (
+    SELECT unnest(j.attachments) AS id FROM jumble_entry j
+    WHERE j.tenant_id = current_tenant_id() AND j.attachments <> '{}'
+  ) e
+  WHERE e.id = ANY(sqlc.arg('ids')::uuid[])
 )
 UPDATE media_object m SET deleted_at = COALESCE(m.deleted_at, sqlc.arg('at'))
 WHERE m.tenant_id = current_tenant_id() AND m.id = ANY(sqlc.arg('ids')::uuid[])
   AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.tenant_id = m.tenant_id AND a.media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM work_item w WHERE w.tenant_id = m.tenant_id AND w.cover_media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM jumble_entry j WHERE j.tenant_id = m.tenant_id AND m.id = ANY(j.attachments))
+  AND NOT EXISTS (SELECT 1 FROM intake ji WHERE ji.id = m.id)
   AND NOT EXISTS (SELECT 1 FROM account p WHERE p.avatar_media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM container d WHERE d.tenant_id = m.tenant_id AND d.logo_media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM workspace_picture w WHERE w.tenant_id = m.tenant_id AND w.media_id = m.id)
@@ -557,12 +570,20 @@ WITH covers AS MATERIALIZED (
   SELECT pc.cover->>'key' AS key FROM page pc
   WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
     AND pc.cover->>'key' = sqlc.arg('id')::uuid::text
+), intake AS MATERIALIZED (
+  -- An intake entry's attachments: read once through jumble_entry_attachments_idx, because
+  -- under row level security no array operator is an index condition.
+  SELECT e.id FROM (
+    SELECT unnest(j.attachments) AS id FROM jumble_entry j
+    WHERE j.tenant_id = current_tenant_id() AND j.attachments <> '{}'
+  ) e
+  WHERE e.id = sqlc.arg('id')::uuid
 )
 SELECT m.id FROM media_object m
 WHERE m.tenant_id = current_tenant_id() AND m.id = sqlc.arg('id') AND m.deleted_at IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.tenant_id = m.tenant_id AND a.media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM work_item w WHERE w.tenant_id = m.tenant_id AND w.cover_media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM jumble_entry j WHERE j.tenant_id = m.tenant_id AND m.id = ANY(j.attachments))
+  AND NOT EXISTS (SELECT 1 FROM intake ji WHERE ji.id = m.id)
   AND NOT EXISTS (SELECT 1 FROM account p WHERE p.avatar_media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM container d WHERE d.tenant_id = m.tenant_id AND d.logo_media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM workspace_picture w WHERE w.tenant_id = m.tenant_id AND w.media_id = m.id)

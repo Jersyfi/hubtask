@@ -2684,6 +2684,8 @@ CREATE TABLE jumble_entry (
   intake_reason  text
 );
 CREATE INDEX jumble_status_idx ON jumble_entry (tenant_id, status, received_at DESC);
+-- Migration 0479: the entries that carry files, which the media clean-up reads once per statement.
+CREATE INDEX jumble_entry_attachments_idx ON jumble_entry (tenant_id) WHERE attachments <> '{}';
 
 -- The jumble's webhook intake (migration 0060): one token-protected address per tenant,
 -- stored as a hash under the intake's own purpose label. Rotating replaces it in one statement.

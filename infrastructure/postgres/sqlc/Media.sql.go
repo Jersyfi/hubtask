@@ -129,12 +129,20 @@ WITH covers AS MATERIALIZED (
   SELECT pc.cover->>'key' AS key FROM page pc
   WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
     AND pc.cover->>'key' = $2::uuid::text
+), intake AS MATERIALIZED (
+  -- An intake entry's attachments: read once through jumble_entry_attachments_idx, because
+  -- under row level security no array operator is an index condition.
+  SELECT e.id FROM (
+    SELECT unnest(j.attachments) AS id FROM jumble_entry j
+    WHERE j.tenant_id = current_tenant_id() AND j.attachments <> '{}'
+  ) e
+  WHERE e.id = $2::uuid
 )
 UPDATE media_object m SET deleted_at = $1
 WHERE m.id = $2::uuid AND m.ref_count = 0 AND m.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM work_item w WHERE w.cover_media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM jumble_entry j WHERE m.id = ANY(j.attachments))
+  AND NOT EXISTS (SELECT 1 FROM intake ji WHERE ji.id = m.id)
   AND NOT EXISTS (SELECT 1 FROM account p WHERE p.avatar_media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM container d WHERE d.logo_media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM workspace_picture w WHERE w.media_id = m.id)
@@ -1131,6 +1139,14 @@ WITH covers AS MATERIALIZED (
   SELECT pc.cover->>'key' AS key FROM page pc
   WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
     AND pc.cover->>'key' = ANY($2::uuid[]::text[])
+), intake AS MATERIALIZED (
+  -- An intake entry's attachments: read once through jumble_entry_attachments_idx, because
+  -- under row level security no array operator is an index condition.
+  SELECT e.entry, e.id FROM (
+    SELECT j.id AS entry, unnest(j.attachments) AS id FROM jumble_entry j
+    WHERE j.tenant_id = current_tenant_id() AND j.attachments <> '{}'
+  ) e
+  WHERE e.id = ANY($2::uuid[])
 )
 UPDATE media_object m SET
   ref_count = c.total,
@@ -1144,7 +1160,7 @@ FROM (
     + (SELECT count(*) FROM work_item w WHERE w.cover_media_id = o.id)
     -- A jumble entry's attachments are references too: an object a mail brought in must
     -- not be reclaimed while the entry that carries it is still readable.
-    + (SELECT count(*) FROM jumble_entry j WHERE o.id = ANY(j.attachments))
+    + (SELECT count(DISTINCT ji.entry) FROM intake ji WHERE ji.id = o.id)
     -- A person's picture: reclaimed only once nobody shows it any more.
     + (SELECT count(*) FROM account p WHERE p.avatar_media_id = o.id)
     -- A desk's logo, a trashed collection's included: it may come back.
@@ -1264,6 +1280,14 @@ WITH covers AS MATERIALIZED (
   SELECT pc.cover->>'key' AS key FROM page pc
   WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
     AND pc.cover->>'key' = ANY($1::uuid[]::text[])
+), intake AS MATERIALIZED (
+  -- An intake entry's attachments: read once through jumble_entry_attachments_idx, because
+  -- under row level security no array operator is an index condition.
+  SELECT e.id FROM (
+    SELECT unnest(j.attachments) AS id FROM jumble_entry j
+    WHERE j.tenant_id = current_tenant_id() AND j.attachments <> '{}'
+  ) e
+  WHERE e.id = ANY($1::uuid[])
 ), named AS (
   SELECT m.id,
     COALESCE(m.deleted_at > $2::timestamptz, false) AS revived
@@ -1271,7 +1295,7 @@ WITH covers AS MATERIALIZED (
   WHERE m.id = ANY($1::uuid[]) AND m.deleted_at IS NOT NULL
     AND (EXISTS (SELECT 1 FROM item_attachment a WHERE a.media_id = m.id)
       OR EXISTS (SELECT 1 FROM work_item w WHERE w.cover_media_id = m.id)
-      OR EXISTS (SELECT 1 FROM jumble_entry j WHERE m.id = ANY(j.attachments))
+      OR EXISTS (SELECT 1 FROM intake ji WHERE ji.id = m.id)
       OR EXISTS (SELECT 1 FROM account p WHERE p.avatar_media_id = m.id)
       OR EXISTS (SELECT 1 FROM container d WHERE d.logo_media_id = m.id)
       OR EXISTS (SELECT 1 FROM workspace_picture w WHERE w.media_id = m.id)
@@ -1385,13 +1409,18 @@ WITH covers AS MATERIALIZED (
   -- because under row level security ->> is no index condition.
   SELECT pc.cover->>'key' AS key FROM page pc
   WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
+), intake AS MATERIALIZED (
+  -- An intake entry's attachments: read once through jumble_entry_attachments_idx, because
+  -- under row level security no array operator is an index condition.
+  SELECT unnest(j.attachments) AS id FROM jumble_entry j
+  WHERE j.tenant_id = current_tenant_id() AND j.attachments <> '{}'
 )
 SELECT m.id, m.storage_key
 FROM media_object m
 WHERE m.deleted_at IS NOT NULL AND m.deleted_at <= $1
   AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM work_item w WHERE w.cover_media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM jumble_entry j WHERE m.id = ANY(j.attachments))
+  AND NOT EXISTS (SELECT 1 FROM intake ji WHERE ji.id = m.id)
   AND NOT EXISTS (SELECT 1 FROM account p WHERE p.avatar_media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM container d WHERE d.logo_media_id = m.id)
   AND NOT EXISTS (SELECT 1 FROM workspace_picture w WHERE w.media_id = m.id)
