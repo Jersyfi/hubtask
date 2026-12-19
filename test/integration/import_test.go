@@ -262,6 +262,9 @@ func pagesWithReference(ctx context.Context, t *testing.T, hub shared.ID, from, 
 	if n := importedCount(ctx, t, `SELECT count(*) FROM page WHERE hub_id = $1 AND title IN ($2, $3)`, hub.String(), from, to); n != 2 {
 		t.Errorf("the pages %s and %s: %d", from, to, n)
 	}
+	if n := importedCount(ctx, t, `SELECT count(*) FROM page WHERE hub_id = $1`, hub.String()); n != 2 {
+		t.Errorf("the hub's pages: %d, want the two", n)
+	}
 	if n := importedCount(ctx, t, `SELECT count(*) FROM page f JOIN page s ON s.hub_id = f.hub_id AND s.tenant_id = f.tenant_id
 		WHERE f.hub_id = $1 AND f.title = $2 AND s.title = $3 AND f.body LIKE '%hubtask:page/' || s.id::text || '%'`, hub.String(), from, to); n != 1 {
 		t.Errorf("%s refers to %s: %d", from, to, n)
