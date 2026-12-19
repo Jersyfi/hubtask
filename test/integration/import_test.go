@@ -9,7 +9,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 
 	importrepo "github.com/Jersyfi/hubtask/core/application/repository/importer"
 	backupservice "github.com/Jersyfi/hubtask/core/application/service/backup"
@@ -101,6 +104,59 @@ func TestAnImportRunIsWrittenAndReadBackWhole(t *testing.T) {
 		return importRunRepo().Finish(ctx, domain.Outcome{ID: id, Status: domain.StatusFailed, FinishedAt: created})
 	}); !errors.Is(err, shared.ErrConflict) {
 		t.Errorf("a second outcome should conflict: %v", err)
+	}
+}
+
+// Every kind the contract offers is one a run can be written with (UC-IMP-05 checks 6 and 7,
+// UC-IMP-01 check 10). The list is read from api/openapi.yaml rather than written here again: the
+// generated type holds no list of its values, and a kind the contract and the domain know but
+// import_run_kind_check does not fails every import of that kind at the insert, where no unit test
+// looks.
+func TestARunOfEveryContractKindIsWritten(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+
+	raw, err := os.ReadFile("../../api/openapi.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec struct {
+		Components struct {
+			Schemas map[string]struct {
+				Enum []string `yaml:"enum"`
+			} `yaml:"schemas"`
+		} `yaml:"components"`
+	}
+	if err := yaml.Unmarshal(raw, &spec); err != nil {
+		t.Fatalf("parsing the contract: %v", err)
+	}
+	kinds := spec.Components.Schemas["ImportKind"].Enum
+	if len(kinds) == 0 {
+		t.Fatal("the contract declares no ImportKind enum")
+	}
+
+	for _, value := range kinds {
+		t.Run(value, func(t *testing.T) {
+			kind, err := domain.ParseKind(value)
+			if err != nil {
+				t.Fatalf("the domain refuses the contract's kind: %v", err)
+			}
+			run := importRunIn(tenantA, freshID(t), freshID(t), freshID(t))
+			run.Kind = kind
+			var found domain.Run
+			if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+				if err := importRunRepo().Insert(ctx, run); err != nil {
+					return err
+				}
+				found, err = importRunRepo().Find(ctx, run.ID)
+				return err
+			}); err != nil {
+				t.Fatalf("a run of %s is not written: %v", value, err)
+			}
+			if found.Kind != kind {
+				t.Errorf("read back as %q", found.Kind)
+			}
+		})
 	}
 }
 
