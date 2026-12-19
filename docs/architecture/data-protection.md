@@ -340,11 +340,15 @@ job coming back daily, and leaves that state through the operator's *Cancel dele
    points at among them. A placement waits for one batch at most, never for the pass. Every
    claim and release of a file goes through one helper (`mediarepo`: `ClaimInOrder`, `Replace`,
    `Release`); in a transaction it holds them until just before the commit and then takes all of
-   them, from every use case the transaction joins, in ascending id order, so no claim and no batch
-   wait on each other in a circle. An import run's end alone releases its one file at once, since
-   it marks the file next. `test/architecture/media_claims_test.go` holds that nothing else in
-   `core/` claims or moves a count, and that nothing outside `core/` but the media repository runs
-   the statements that do. The budget (`TestMediaPassAtScale`, `make capacity`):
+   them, from every use case the transaction joins, in ascending id order. A savepoint takes its
+   own in that order before it is released, so the order holds per transaction and per savepoint:
+   a transaction whose savepoint and own work both claim takes two ordered groups and can meet a
+   deadlock, which the database ends by refusing one transaction, no file lost. No code that runs
+   under a savepoint claims a file today; no test holds that, because what a savepoint runs is
+   chosen at run time (a timer's or an alert's handler). An import run's end alone releases its one
+   file at once, since it marks the file next. `test/architecture/media_claims_test.go` holds that
+   nothing else in `core/` claims or moves a count, and that nothing outside `core/` but the media
+   repository runs the statements that do. The budget (`TestMediaPassAtScale`, `make capacity`):
    one batch holds its rows at most 1 s, so no placement waits longer, well under the API's lock
    wait of 15 s; a whole pass over 100,000 files and 10,000 pages, every kind of source among them,
    takes at most 10 s, a sixth of the job's deadline; it takes about 5 s. The pass has no resume
