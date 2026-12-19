@@ -406,3 +406,42 @@ func TestThePassRevivesOnlyFromTheMomentEveryServerCounts(t *testing.T) {
 		})
 	}
 }
+
+// recountOnce fails the first recount, as a pass whose transaction rolls back.
+type recountOnce struct {
+	*revivingObjects
+	failed bool
+}
+
+func (o *recountOnce) Recount(ctx context.Context, now time.Time) error {
+	if !o.failed {
+		o.failed = true
+		return shared.ErrUnavailable.WithDetail("postgres.query_failed")
+	}
+	return o.revivingObjects.Recount(ctx, now)
+}
+
+// A pass whose transaction fails rolls back its record of the release and asked the moment in a
+// transaction that did not commit: the next pass records and asks again.
+func TestAFailedPassRemembersNeitherTheRecordNorTheMoment(t *testing.T) {
+	handler, records, _, _, _ := reconcilingHarness()
+	objects := &recountOnce{revivingObjects: &revivingObjects{reconcilingObjects: records}}
+	journal := &census{}
+	handler.Objects = objects
+	handler.Counting = &Counting{Census: journal, IDs: fixedIDs{}, Release: "1.2.3"}
+
+	if _, err := handler.Execute(t.Context(), systemActor()); err == nil {
+		t.Fatal("the failing pass succeeded")
+	}
+	at := now.Add(-time.Hour)
+	journal.moment = &at
+	if _, err := handler.Execute(t.Context(), systemActor()); err != nil {
+		t.Fatalf("the second pass: %v", err)
+	}
+	if len(journal.counted) != 2 {
+		t.Errorf("the release was recorded %d times, want again after the failed pass", len(journal.counted))
+	}
+	if asked := objects.asked; len(asked) != 2 || asked[1] == nil || !asked[1].Equal(at) {
+		t.Errorf("the second pass revived from %v, want the moment it found", asked)
+	}
+}

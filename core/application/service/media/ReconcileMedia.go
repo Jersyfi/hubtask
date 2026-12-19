@@ -73,8 +73,9 @@ type ReconcileMedia struct {
 // first record of the second release that wrote one is the moment: a release runs only beside
 // the one before it (versioning-release.md §4).
 //
-// Both answers are kept for the process's life. A server that found no moment is of a release
-// that runs beside one that may not count, and stays that way; one that found it keeps it.
+// Both answers are kept for the process's life, once the pass that found them has committed. A
+// server that found no moment is of a release that runs beside one that may not count, and stays
+// that way; one that found it keeps it.
 type Counting struct {
 	Census  repository.Census
 	IDs     clock.IDGenerator
@@ -86,27 +87,36 @@ type Counting struct {
 	moment   *time.Time
 }
 
-// since records this release once and answers the moment, nil while there is none.
-func (c *Counting) since(ctx context.Context, now time.Time) (*time.Time, error) {
+// since records this release unless a committed pass did, and answers the moment, nil while there
+// is none. Both are written and read in the pass's transaction, so they are kept only by keep,
+// which the pass calls after its commit: a pass that rolls back leaves them to the next.
+func (c *Counting) since(ctx context.Context, now time.Time) (*time.Time, func(), error) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	if !c.recorded {
+	recorded, decided, moment := c.recorded, c.decided, c.moment
+	c.mu.Unlock()
+	if !recorded {
 		if err := c.Census.Counted(ctx, c.IDs.NewID(), c.Release, now); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		c.recorded = true
 	}
-	if !c.decided {
-		moment, found, err := c.Census.CountedEverywhere(ctx)
+	if !decided {
+		at, found, err := c.Census.CountedEverywhere(ctx)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if found {
-			c.moment = &moment
+			moment = &at
 		}
-		c.decided = true
 	}
-	return c.moment, nil
+	keep := func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if !c.decided {
+			c.moment = moment
+		}
+		c.recorded, c.decided = true, true
+	}
+	return moment, keep, nil
 }
 
 // ReconciliationSignals is the slice of the metrics adapter a pass reports through.
@@ -188,15 +198,16 @@ func (h ReconcileMedia) plan(
 	var (
 		outcome Outcome
 		orphans []repository.Orphan
+		keep    func()
 	)
 
 	err := h.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		// Before the recount, so a file that comes back is counted in the same pass.
-		revived, err := h.revive(ctx, now)
+		revived, settled, err := h.revive(ctx, now)
 		if err != nil {
 			return err
 		}
-		outcome.Revived = revived
+		outcome.Revived, keep = revived, settled
 		if err := h.Objects.Recount(ctx, now); err != nil {
 			return err
 		}
@@ -223,23 +234,26 @@ func (h ReconcileMedia) plan(
 	if err != nil {
 		return Outcome{}, nil, err
 	}
+	if keep != nil {
+		keep()
+	}
 	return outcome, orphans, nil
 }
 
 // revive brings back what something names and was marked after every server counted, and tells
 // an operator how many marked files something names stay marked. Identifiers and counts only
 // (rule 10).
-func (h ReconcileMedia) revive(ctx context.Context, now time.Time) (int, error) {
+func (h ReconcileMedia) revive(ctx context.Context, now time.Time) (int, func(), error) {
 	if h.Counting == nil {
-		return 0, nil
+		return 0, nil, nil
 	}
-	since, err := h.Counting.since(ctx, now)
+	since, keep, err := h.Counting.since(ctx, now)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	revival, err := h.Objects.Revive(ctx, since)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	for _, id := range revival.Revived {
 		slog.WarnContext(ctx, "a marked media object something still names came back",
@@ -249,7 +263,7 @@ func (h ReconcileMedia) revive(ctx context.Context, now time.Time) (int, error) 
 		slog.WarnContext(ctx, "marked media objects something still names stay marked",
 			slog.Int("count", revival.Kept))
 	}
-	return len(revival.Revived), nil
+	return len(revival.Revived), keep, nil
 }
 
 // discard removes the bytes and reports which rows may now follow them.
