@@ -4034,7 +4034,8 @@ CREATE TABLE import_run (
   id            uuid PRIMARY KEY,
   tenant_id     uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
   requested_by  uuid NOT NULL,
-  kind          text NOT NULL CHECK (kind IN ('CSV','TRELLO','GOOGLE_TASKS','MICROSOFT_TODO','JIRA','CONFLUENCE')),
+  kind          text NOT NULL CHECK (kind IN ('CSV','TRELLO','GOOGLE_TASKS','MICROSOFT_TODO','JIRA','CONFLUENCE',
+                                          'MARKDOWN','HTML','DOCX','XLSX')),
   media_id      uuid NOT NULL,
   hub_id        uuid NOT NULL,
   -- The existing collection an import writes into, held to its types' forms (migration 0200).

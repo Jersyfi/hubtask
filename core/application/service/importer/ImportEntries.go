@@ -332,11 +332,7 @@ func (h ImportEntries) Descriptor() usecase.Descriptor {
 			{Name: "media_id", Kind: usecase.KindID, Required: true, Description: "The uploaded file, staged with usage IMPORT and confirmed."},
 			{
 				Name: "kind", Kind: usecase.KindString, Required: true,
-				Enum: []string{
-					string(domain.KindCSV), string(domain.KindTrello), string(domain.KindGoogleTasks), string(domain.KindMicrosoftTodo),
-					string(domain.KindIssueTracker), string(domain.KindWiki), string(domain.KindMarkdown), string(domain.KindHTML),
-					string(domain.KindDOCX), string(domain.KindXLSX),
-				},
+				Enum:        kindNames(),
 				Description: "The system the file came from.",
 			},
 			{Name: "hub_id", Kind: usecase.KindID, Required: true, Description: "The hub the imported collections land under."},
@@ -393,4 +389,14 @@ func (h ImportEntries) invoke(
 		"result_url": "/imports/" + accepted.ImportID.String(),
 		"request_id": correlation.RequestIDFrom(ctx),
 	}, nil
+}
+
+// kindNames is the operation's enum, read from the domain's one list of kinds.
+func kindNames() []string {
+	kinds := domain.Kinds()
+	names := make([]string, len(kinds))
+	for i, kind := range kinds {
+		names[i] = string(kind)
+	}
+	return names
 }
