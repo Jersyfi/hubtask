@@ -37,6 +37,24 @@ func TestTheMediaStatementsReadTheImageCoversAndIntakeOnceThroughTheirIndexes(t 
 			t.Fatal(err)
 		}
 	}
+	// Most entries carry no file, as quick captures do; on statistics where most do, the tenant's
+	// own index is as good, and the plan would depend on what the tests before had written. In a
+	// workspace of their own, so no other test counts them.
+	captures := freshID(t)
+	if _, err := adminPool(ctx, t).Exec(ctx, `INSERT INTO tenant (id, slug, display_name) VALUES ($1, $2, 'Captures')`,
+		captures.String(), slugOf(captures)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := adminPool(ctx, t).Exec(ctx, `
+		INSERT INTO jumble_entry (id, tenant_id, channel, attachments)
+		SELECT gen_random_uuid(), $1, 'QUICK_CAPTURE',
+		       CASE WHEN g % 100 = 0 THEN ARRAY[gen_random_uuid()] ELSE '{}' END
+		FROM generate_series(1, 1000) g`, captures.String()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := adminPool(ctx, t).Exec(ctx, `ANALYZE jumble_entry`); err != nil {
+		t.Fatal(err)
+	}
 	pool := appPool(ctx, t)
 	once := regexp.MustCompile(`(?m)CTE covers\n\s+->\s+(Index Scan using page_image_cover_idx on page pc|` +
 		`Bitmap Heap Scan on page pc\n(.*\n)*?\s+->\s+Bitmap Index Scan on page_image_cover_idx)`)
