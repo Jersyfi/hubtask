@@ -46,6 +46,8 @@ const (
 // used at all, is the media domain's answer (media.Object.Attachable).
 type MediaReferences interface {
 	Find(ctx context.Context, id shared.ID) (media.Object, error)
+	// Claim counts an added reference and refuses an object marked for deletion (UC-MED-03).
+	Claim(ctx context.Context, id shared.ID) error
 	AdjustRefCount(ctx context.Context, id shared.ID, delta int) error
 }
 
@@ -368,7 +370,7 @@ func (w CoverWriter) adjustReferences(ctx context.Context, before, after domain.
 	}
 
 	if !arrived.IsZero() {
-		if err := w.Media.AdjustRefCount(ctx, arrived, 1); err != nil {
+		if err := w.Media.Claim(ctx, arrived); err != nil {
 			return err
 		}
 	}

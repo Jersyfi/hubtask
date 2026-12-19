@@ -1028,7 +1028,7 @@ func (h DuplicateWorkItem) copyAttachments(
 		if !added {
 			continue
 		}
-		if err := h.Media.AdjustRefCount(ctx, mediaID, 1); err != nil {
+		if err := h.Media.Claim(ctx, mediaID); err != nil {
 			return err
 		}
 		if err := h.recordElement(ctx, actor, plan, copied, domain.SetAttachments, mediaID, tag); err != nil {
@@ -1039,7 +1039,7 @@ func (h DuplicateWorkItem) copyAttachments(
 	// The cover is a reference of its own rather than an attachment, and it is counted the same
 	// way: the copy points at the same image, so the image has one more entry standing on it.
 	if copied.Cover != nil && !copied.Cover.MediaID.IsZero() {
-		return h.Media.AdjustRefCount(ctx, copied.Cover.MediaID, 1)
+		return h.Media.Claim(ctx, copied.Cover.MediaID)
 	}
 	return nil
 }

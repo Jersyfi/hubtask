@@ -84,7 +84,7 @@ func swapLogo(
 		return err
 	}
 	if !after.IsZero() {
-		if err := objects.AdjustRefCount(ctx, after, 1); err != nil {
+		if err := objects.Claim(ctx, after); err != nil {
 			return err
 		}
 	}

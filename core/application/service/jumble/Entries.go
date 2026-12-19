@@ -61,6 +61,7 @@ type Authorizer interface {
 // actual references, jumble entries included, so the counter stays a cache.
 type Media interface {
 	Find(ctx context.Context, id shared.ID) (media.Object, error)
+	Claim(ctx context.Context, id shared.ID) error
 	AdjustRefCount(ctx context.Context, id shared.ID, delta int) error
 }
 
@@ -173,7 +174,7 @@ func (w Writer) attach(ctx context.Context, attachments []shared.ID) error {
 			}
 			return err
 		}
-		if err := w.Media.AdjustRefCount(ctx, id, 1); err != nil {
+		if err := w.Media.Claim(ctx, id); err != nil {
 			return err
 		}
 	}

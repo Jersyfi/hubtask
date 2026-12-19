@@ -258,7 +258,7 @@ func (w ItemAttachmentWriter) apply(
 	if err != nil || !added {
 		return false, err
 	}
-	return true, w.Media.AdjustRefCount(ctx, cmd.MediaID, 1)
+	return true, w.Media.Claim(ctx, cmd.MediaID)
 }
 
 // ensureFileUsable refuses a media object the media context will not stand behind.

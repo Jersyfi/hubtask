@@ -61,6 +61,11 @@ func (m *mediaObjects) Find(_ context.Context, id shared.ID) (media.Object, erro
 	return object, nil
 }
 
+// Claim counts as an added reference does.
+func (m *mediaObjects) Claim(ctx context.Context, id shared.ID) error {
+	return m.AdjustRefCount(ctx, id, 1)
+}
+
 func (m *mediaObjects) AdjustRefCount(_ context.Context, id shared.ID, delta int) error {
 	m.deltas[id] += delta
 	m.order = append(m.order, id)
