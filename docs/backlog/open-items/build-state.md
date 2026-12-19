@@ -1,0 +1,100 @@
+# Open items — the build record
+
+The memory of this run. Every worker reads it first. At the end it becomes the pull request's
+description and is removed in its own commit. The concept is [`README.md`](./README.md), the
+steps are [`specification/build.md`](./specification/build.md).
+
+## 1. How this build runs
+
+The owner's word of 2026-12-19: "Everything is approved as proposed", "Ship everything else", and
+no further issue is created out of this round; whatever comes up is handled inside this run
+([`README.md`](./README.md) §6, "The release").
+
+- **CI:** the owner named no other way, so `build-concept` holds: one CI run by hand at each
+  checkpoint, and CI again when the pull request leaves draft.
+- **The demo:** a fresh database and server on the pushed head, after the final runs.
+- **The urgent start** (point 72, route A): #1982 and #2030 are task pull requests of their own on
+  `main`, before stage 1. This branch takes `main` in once both are merged; its migrations start at
+  0478.
+- **The page restore** (point 73): Part 1 is built in stage 5. Part 2 is built after it, once a
+  review of its own has passed.
+- **The skill change** to `run-concept` is not part of this run's build; the owner reads it at the
+  end.
+
+## 2. Which local checks run where
+
+| When | Checks |
+|---|---|
+| Every commit | `make check` |
+| The end of a server stage | `make check`; `make generate` with no diff; `make verify`; `make gate-integration`; `make gate-data`; `make gate-upgrade` |
+| The end of a screen stage | the above where server code changed; the pnpm chain `build`, `lint`, `typecheck`, `test`, one at a time; the stage's `make e2e SUITES="…"`; from stage 6 on the whole `make e2e RECORD=1` and `make gate-walks` |
+| Measurements | `make gate-load`; `make capacity` for every new query path, against the specification's budgets |
+| After the last stage | `make verify`; `make gate-integration`; `make gate-data`; `make e2e`; `make gate-pr` |
+
+Never two full runs at once, and nothing beside `make gate-selftest`. Each gate runs on its own
+line. A long run goes to the background and is awaited by its notification. A flaky test is run
+alone five times and its cause is found and recorded; it is never retried until it passes.
+
+## 3. Rules for every worker
+
+- Read `AGENTS.md`, the `AGENTS.md` of every directory you touch, this file, your stage file, and
+  the specification sections and scenes your brief names.
+- The mockups ([`mockups.html`](./mockups.html)) are the specification: every visual detail binds.
+- Report only what you checked, ran or looked at. Say what did not run.
+- One concern per commit, a Conventional Commit title, the trailer `Task: open-items`, pushed when
+  `make check` is green on that exact tree. No amend, reset or stash.
+- See each test and walk red on an assertion before its code; report each one that was not.
+- A use case's *Goal*, *How to check* and *Where it ends* change only as [`README.md`](./README.md)
+  §5.2 words them.
+- A finding outside your step: fix it on the branch in its own commit when it is one small step.
+  Otherwise write it under *Not done* in your stage file. Never open an issue.
+- An item "for the owner" is only an item of `AGENTS.md`, "What you do not decide yourself". Name
+  it in your report; the orchestrator triages it at once. Decide everything else and record the
+  choice with its reason.
+- Write only your stage file, your stage's row in §4 and §5 here. Wrap at 100 characters.
+- Hand over before your context passes about 250,000 tokens: update §5, commit, push, leave the
+  tree clean.
+
+## 4. Steps
+
+| Stage | State | Record |
+|---|---|---|
+| 0 Housekeeping on GitHub | in progress | no stage file: nothing on the branch |
+| U.1 Import kinds (#1982), own pull request | in progress | its pull request |
+| U.2 Files claimed (#2030), own pull request | open | its pull request |
+| 1 Supply chain and CI | open | `stages/s1.md` |
+| 2 Files, erasure and privacy | open | `stages/s2.md` |
+| 3 Audit trail, managed database, restore, recovery doors | open | `stages/s3.md` |
+| 4 The copy on the device and the offline queue | open | `stages/s4.md` |
+| 5 Live documents and the sync engine | open | `stages/s5.md` |
+| 5p1 Page restore, Part 1 | open | `stages/s5.md` |
+| 5p2 Page restore, Part 2, after its own review | open | `stages/s5.md` |
+| 6 Design system, accessibility, phone, messages, tour | open | `stages/s6.md` |
+| 7 Search, import, the inventory's speed | open | `stages/s7.md` |
+| 8 Convergence | open | `stages/s8.md` |
+| Final runs | open | §7 |
+
+## 5. Next step
+
+The builder of U.1 works in a worktree of its own on the branch `fix/import-run-kinds`. Next: its
+independent review, then U.2 on `fix/files-claimed`, then the owner's word to merge both. After
+that this branch takes `main` in and stage 1 starts with its cut (`stages/s1.md`).
+
+## 6. Decisions
+
+Every owner's point of [`README.md`](./README.md) §6.1 is decided as its recommendation says, on
+2026-12-19, by the release. No `decision` issue is opened for a point that had none; the record is
+the release paragraph of §6 and reaches `main` with this pull request.
+
+| Point | Answer | Built in |
+|---|---|---|
+| 72 | route A: two task pull requests first | U.1, U.2 |
+| 2 | a wrongly marked file comes back, from one release after the counting ships | U.2, stage 2 |
+| 6 | release v0.11.0 now, apart from the concept | after U.1 and U.2 merge |
+| 73 | Part 1 now, Part 2 later with its own review | 5p1, 5p2 |
+| 1 | the count is the owner's to run | stage 0 asks |
+| all others | as recommended | the stage each point names |
+
+## 7. Final runs
+
+Empty until the last stage is closed.
