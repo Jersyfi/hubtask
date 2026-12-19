@@ -7,6 +7,9 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	importer "github.com/Jersyfi/hubtask/core/domain/model/importer"
+	"github.com/Jersyfi/hubtask/presentation/openapi"
 )
 
 // Microsoft To Do has no export: the verb without a file says which two requests the file comes
@@ -45,5 +48,46 @@ func TestImportRefusesAMalformedCollectionBeforeUploading(t *testing.T) {
 	}
 	if stub.body != "" {
 		t.Errorf("something was sent: %s", stub.body)
+	}
+}
+
+// Every kind the server takes has a name hubctl knows, and the usage names each of them.
+func TestImportKnowsEveryKind(t *testing.T) {
+	named := map[openapi.ImportKind]string{}
+	for name, kind := range importKinds {
+		named[kind] = name
+	}
+	for _, kind := range importer.Kinds() {
+		name, ok := named[openapi.ImportKind(kind)]
+		if !ok {
+			t.Errorf("hubctl has no name for %s", kind)
+			continue
+		}
+		if !strings.Contains(importGroup().usage, name) {
+			t.Errorf("the usage does not name %q", name)
+		}
+	}
+}
+
+// The claim the server holds against the bytes: one HTML file is HTML, and a ZIP - a Markdown or
+// HTML folder, a document, a workbook - is a ZIP.
+func TestImportClaimsTheTypeOfItsFile(t *testing.T) {
+	zipped := []byte("PK\x03\x04rest")
+	for _, c := range []struct {
+		kind openapi.ImportKind
+		data []byte
+		want string
+	}{
+		{openapi.ImportKindCSV, []byte("title\nA\n"), "text/csv"},
+		{openapi.ImportKindHTML, []byte("<html><title>A</title></html>"), "text/html"},
+		{openapi.ImportKindHTML, zipped, "application/zip"},
+		{openapi.ImportKindMARKDOWN, zipped, "application/zip"},
+		{openapi.ImportKindDOCX, zipped, "application/zip"},
+		{openapi.ImportKindXLSX, zipped, "application/zip"},
+		{openapi.ImportKindTRELLO, []byte("{}"), "application/json"},
+	} {
+		if got := importContentType(c.kind, c.data); got != c.want {
+			t.Errorf("%s: %q, want %q", c.kind, got, c.want)
+		}
 	}
 }

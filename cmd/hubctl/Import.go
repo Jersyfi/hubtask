@@ -23,14 +23,16 @@ const importsPath = "/imports"
 func importGroup() group {
 	return group{
 		name:    "import",
-		summary: "bring another system's entries in: a CSV, a Trello board, a Google Tasks export, a Microsoft To Do dump, Jira projects, a Confluence space",
-		usage:   "<csv|trello|google-tasks|microsoft-todo|jira|confluence> <file> --hub <id> [--collection <id>] [--map <field>=<column>]... [--wait <d>]",
+		summary: "bring another system's work in: a CSV or a workbook, a Trello board, a Google Tasks export, a Microsoft To Do dump, Jira projects, a Confluence space, Markdown, HTML or Word files",
+		usage:   importUsage + " [--wait <d>]",
 		run:     importRun,
 		// The job is followed to its end: bounded by --wait rather than by the per-command
 		// deadline, which a file of a few thousand rows would outrun.
 		unbounded: true,
 	}
 }
+
+const importUsage = "<csv|xlsx|trello|google-tasks|microsoft-todo|jira|confluence|markdown|html|docx> <file> --hub <id> [--collection <id>] [--map <field>=<column>]..."
 
 var importKinds = map[string]openapi.ImportKind{
 	"csv":            openapi.ImportKindCSV,
@@ -41,6 +43,9 @@ var importKinds = map[string]openapi.ImportKind{
 	"todo":           openapi.ImportKindMICROSOFTTODO,
 	"jira":           openapi.ImportKindJIRA,
 	"confluence":     openapi.ImportKindCONFLUENCE,
+	"markdown":       openapi.ImportKindMARKDOWN,
+	"html":           openapi.ImportKindHTML,
+	"docx":           openapi.ImportKindDOCX,
 }
 
 // graphRequests is what `hubctl import microsoft-todo` without a file prints: the two requests
@@ -57,7 +62,7 @@ reads {"value": [{"id": ..., "displayName": ..., "tasks": {"value": [...]}}, ...
   hubctl import microsoft-todo <file> --hub <id>`
 
 func importRun(ctx context.Context, cli *CLI, args []string) error {
-	const usage = "import <csv|trello|google-tasks|microsoft-todo> <file> --hub <id> [--collection <id>] [--map <field>=<column>]..."
+	const usage = "import " + importUsage
 	// Microsoft To Do has no export: the file is what the Graph API
 	// answers, fetched by the person. `hubctl import microsoft-todo` alone says how.
 	if len(args) == 1 && (strings.EqualFold(args[0], "microsoft-todo") || strings.EqualFold(args[0], "todo")) {
@@ -163,13 +168,17 @@ func importRun(ctx context.Context, cli *CLI, args []string) error {
 }
 
 // importContentType is the claim the server holds against the bytes: a ZIP - a wiki's export,
-// or an issue tracker's answers with their attachments - says so by its first bytes.
+// an issue tracker's answers with their attachments, a folder of files, a document or a workbook -
+// says so by its first bytes, and one HTML file is HTML.
 func importContentType(kind openapi.ImportKind, data []byte) string {
 	if kind == openapi.ImportKindCSV {
 		return "text/csv"
 	}
 	if bytes.HasPrefix(data, []byte("PK\x03\x04")) {
 		return "application/zip"
+	}
+	if kind == openapi.ImportKindHTML {
+		return "text/html"
 	}
 	return "application/json"
 }
