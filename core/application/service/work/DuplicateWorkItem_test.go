@@ -823,3 +823,17 @@ func TestACopiedSubtreeStaysWithinTheDepth(t *testing.T) {
 		})
 	}
 }
+
+// A copy of an entry whose file is marked for deletion but still attached is refused as a single
+// placement is, naming the file by where the source holds it.
+func TestACopyOfAnEntryWithAMarkedFileNamesTheFile(t *testing.T) {
+	h := newDuplicateHarness(t)
+	original := h.withTask()
+	h.media.marked = map[shared.ID]bool{attachedFileID: true}
+
+	_, err := h.handler.Execute(t.Context(), actor(), DuplicateWorkItemCommand{ItemID: original.ID})
+	e := shared.AsError(err)
+	if e == nil || e.DetailCode != "media.not_found" || len(e.Fields) != 1 || e.Fields[0].Path != "/attachments/0" {
+		t.Fatalf("the copy answered %+v, want media.not_found naming /attachments/0", e)
+	}
+}

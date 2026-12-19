@@ -42,6 +42,7 @@ type mediaObjects struct {
 	deltas  map[shared.ID]int
 	order   []shared.ID
 	findErr error
+	marked  map[shared.ID]bool
 }
 
 func newMediaObjects() *mediaObjects {
@@ -63,6 +64,9 @@ func (m *mediaObjects) Find(_ context.Context, id shared.ID) (media.Object, erro
 
 // Claim counts as an added reference does.
 func (m *mediaObjects) Claim(ctx context.Context, id shared.ID) error {
+	if m.marked[id] {
+		return shared.ErrNotFound.WithDetail("media.not_found")
+	}
 	return m.AdjustRefCount(ctx, id, 1)
 }
 

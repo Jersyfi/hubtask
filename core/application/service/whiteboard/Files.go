@@ -51,23 +51,31 @@ func (s Studio) placeFile(ctx context.Context, boardID, mediaID shared.ID) error
 	return s.claim(ctx, mediaID)
 }
 
-// placeFiles puts the files on a board and claims them in ascending id order
+// placeFiles puts the files the scene names on a board and claims them in ascending id order
 // (mediarepo.ClaimInOrder), so two saves, or a save and the recount, never deadlock on them.
-func (s Studio) placeFiles(ctx context.Context, boardID shared.ID, ids []shared.ID) error {
+func (s Studio) placeFiles(ctx context.Context, boardID shared.ID, scene domain.Scene, ids []shared.ID) error {
 	for _, id := range ids {
 		if err := s.Boards.AttachMedia(ctx, boardID, id); err != nil {
 			return err
 		}
 	}
-	return s.claimAll(ctx, ids)
+	return s.claimAll(ctx, scene, ids)
 }
 
-// claimAll counts several placements in ascending id order.
-func (s Studio) claimAll(ctx context.Context, ids []shared.ID) error {
+// claimAll counts several placements in ascending id order; a file marked for deletion is
+// refused, named by the first element of the scene that draws it.
+func (s Studio) claimAll(ctx context.Context, scene domain.Scene, ids []shared.ID) error {
 	if s.Media == nil {
 		return nil
 	}
-	return mediarepo.ClaimInOrder(ctx, s.Media, ids)
+	return mediarepo.ClaimInOrder(ctx, s.Media, ids, func(id shared.ID) string {
+		for i, element := range scene.Elements {
+			if element.Media == id {
+				return "/elements/" + strconv.Itoa(i) + "/media_id"
+			}
+		}
+		return "/elements"
+	})
 }
 
 // claim counts a placement; a studio without media places none of its own.
@@ -264,7 +272,7 @@ func (s Studio) placeNamed(ctx context.Context, actor appshared.ActorContext, bo
 		return nil, shared.ErrConflict.WithDetail("whiteboards.media_full").
 			WithParams(map[string]string{"maximum": strconv.Itoa(domain.MaxFiles)})
 	}
-	if err := s.placeFiles(ctx, board.ID, placing); err != nil {
+	if err := s.placeFiles(ctx, board.ID, scene, placing); err != nil {
 		return nil, err
 	}
 	return unplaced, s.Audit.Append(ctx, audit.Entry{

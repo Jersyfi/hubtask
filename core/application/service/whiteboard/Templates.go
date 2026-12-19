@@ -277,7 +277,7 @@ func (h CreateWhiteboardTemplate) Execute(ctx context.Context, actor appshared.A
 				return err
 			}
 		}
-		if err := t.Studio.claimAll(ctx, files); err != nil {
+		if err := t.Studio.claimAll(ctx, template.Scene, files); err != nil {
 			return err
 		}
 		return t.recordTemplate(ctx, actor, TemplateCreatedAction, template,
@@ -674,7 +674,7 @@ func (s Studio) placeGranted(ctx context.Context, actor appshared.ActorContext, 
 		return shared.ErrConflict.WithDetail("whiteboards.media_full").
 			WithParams(map[string]string{"maximum": strconv.Itoa(domain.MaxFiles)})
 	}
-	if err := s.placeFiles(ctx, board.ID, placing); err != nil {
+	if err := s.placeFiles(ctx, board.ID, board.Scene, placing); err != nil {
 		return err
 	}
 	return s.Audit.Append(ctx, audit.Entry{

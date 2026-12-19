@@ -110,7 +110,7 @@ func (h CopyWhiteboard) Execute(ctx context.Context, actor appshared.ActorContex
 		if err := h.Studio.Boards.Insert(ctx, board); err != nil {
 			return err
 		}
-		if err := h.Studio.placeFiles(ctx, board.ID, files); err != nil {
+		if err := h.Studio.placeFiles(ctx, board.ID, board.Scene, files); err != nil {
 			return err
 		}
 		if len(board.Scene.Elements) > 0 {

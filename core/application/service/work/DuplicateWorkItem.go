@@ -5,6 +5,7 @@ package work
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"time"
 
@@ -1040,7 +1041,13 @@ func (h DuplicateWorkItem) copyAttachments(
 	if copied.Cover != nil && !copied.Cover.MediaID.IsZero() {
 		claims = append(claims, copied.Cover.MediaID)
 	}
-	return mediarepo.ClaimInOrder(ctx, h.Media, claims)
+	// A file marked for deletion refuses the duplicate, named by where the source holds it.
+	return mediarepo.ClaimInOrder(ctx, h.Media, claims, func(id shared.ID) string {
+		if i := slices.Index(files, id); i >= 0 {
+			return "/attachments/" + strconv.Itoa(i)
+		}
+		return "/cover/media_id"
+	})
 }
 
 // recordElement writes what an offline client has to be told about one element of one set.

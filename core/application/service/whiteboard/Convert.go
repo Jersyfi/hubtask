@@ -615,7 +615,7 @@ func (h ConvertWhiteboardFile) finish(ctx context.Context, actor appshared.Actor
 			for _, i := range placing {
 				ids = append(ids, result.Files[i].MediaID)
 			}
-			if err := h.Studio.placeFiles(ctx, board.ID, ids); err != nil {
+			if err := h.Studio.placeFiles(ctx, board.ID, board.Scene, ids); err != nil {
 				return err
 			}
 			for _, i := range placing {
