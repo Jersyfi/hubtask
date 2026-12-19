@@ -347,8 +347,7 @@ job coming back daily, and leaves that state through the operator's *Cancel dele
    the statements that do. The budget (`TestMediaPassAtScale`, `make capacity`):
    one batch holds its rows at most 1 s, so no placement waits longer, well under the API's lock
    wait of 15 s; a whole pass over 100,000 files and 10,000 pages takes at most 30 s, half the
-   job's deadline. Measured on 2026-12-19 on a workstation (Apple silicon): 100 batches of 1,000
-   in 3.0 s, the longest batch 39 ms, the longest of 259 placements beside it 9 ms. Every placement claims its object in the
+   job's deadline. Every placement claims its object in the
    transaction that writes the reference, refuses a marked one and clears the stamp, so a recount
    beside it cannot mark it, in this batch or a later one; a person's *Delete* of a file anything names is refused. Every read
    path refuses a marked object. A marked object something still names comes back in its batch, before the recount, if

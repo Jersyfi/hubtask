@@ -43,11 +43,21 @@ type MediaPassFinding struct {
 		Pages       int `json:"pages"`
 		ImageCovers int `json:"image_covers"`
 		Attached    int `json:"attached"`
+		// Sources counts the rows of every other kind of source that names a file.
+		Sources map[string]int `json:"sources"`
+		// PastGrace and Marked are the files the pass may mark and take.
+		PastGrace int `json:"unused_past_grace"`
+		Marked    int `json:"marked_unnamed"`
 	} `json:"dataset"`
-	Batch      int     `json:"batch"`
-	Batches    int     `json:"batches"`
-	PassAlone  float64 `json:"pass_alone_s"`
-	PassBeside float64 `json:"pass_beside_placements_s"`
+	Batch int `json:"batch"`
+	// MarkedAlone and TakenAlone are the rows the first pass marked and took; the second pass, beside
+	// the placements, finds the rest.
+	MarkedAlone int     `json:"marked_alone"`
+	TakenAlone  int     `json:"taken_alone"`
+	TakenBeside int     `json:"taken_beside"`
+	Batches     int     `json:"batches"`
+	PassAlone   float64 `json:"pass_alone_s"`
+	PassBeside  float64 `json:"pass_beside_placements_s"`
 	// LongestBatch is the longest one batch's transaction held its rows, beside the placements.
 	LongestBatch float64 `json:"longest_batch_ms"`
 	Placements   int     `json:"placements"`
@@ -90,15 +100,38 @@ func TestMediaPassAtScale(t *testing.T) {
 	if err := seedMedia(ctx, container, tenant, hub, account, files, pages); err != nil {
 		t.Fatalf("seeding the files: %v", err)
 	}
-	for query, into := range map[string]*int{
-		"SELECT count(*) FROM page WHERE cover->>'source' = 'IMAGE'": &finding.Dataset.ImageCovers,
-		"SELECT count(*) FROM item_attachment":                       &finding.Dataset.Attached,
+	finding.Dataset.Sources = map[string]int{}
+	sources := map[string]*int{}
+	counted := map[string]*int{
+		"SELECT count(*) FROM page WHERE cover->>'source' = 'IMAGE'":                                    &finding.Dataset.ImageCovers,
+		"SELECT count(*) FROM item_attachment":                                                          &finding.Dataset.Attached,
+		"SELECT count(*) FROM media_object WHERE unreferenced_since IS NOT NULL AND deleted_at IS NULL": &finding.Dataset.PastGrace,
+		"SELECT count(*) FROM media_object WHERE deleted_at IS NOT NULL":                                &finding.Dataset.Marked,
+	}
+	for name, query := range map[string]string{
+		"intake_attachments": "SELECT coalesce(sum(cardinality(attachments)), 0) FROM jumble_entry",
+		"board_files":        "SELECT count(*) FROM whiteboard_media",
+		"template_files":     "SELECT count(*) FROM whiteboard_template_media",
+		"inventory_files":    "SELECT count(*) FROM cmdb_ci_media",
+		"versions":           "SELECT count(*) FROM media_version",
+		"imports_waiting":    "SELECT count(*) FROM import_run WHERE status IN ('PENDING', 'RUNNING')",
+		"logos":              "SELECT count(*) FROM container WHERE logo_media_id IS NOT NULL",
+		"workspace_pictures": "SELECT count(*) FROM workspace_picture",
+		"avatars":            "SELECT count(*) FROM account WHERE avatar_media_id IS NOT NULL",
 	} {
+		into := new(int)
+		counted[query] = into
+		sources[name] = into
+	}
+	for query, into := range counted {
 		value, err := psqlValue(ctx, container, query)
 		if err != nil {
 			t.Fatal(err)
 		}
 		*into, _ = strconv.Atoi(value)
+	}
+	for name, into := range sources {
+		finding.Dataset.Sources[name] = *into
 	}
 
 	pass, err := mediaPassScript(finding.Batch)
@@ -109,8 +142,9 @@ func TestMediaPassAtScale(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the pass alone: %v", err)
 	}
-	finding.PassAlone = alone.seconds
-	t.Logf("the pass alone: %d batches in %.1f s, the longest batch %.0f ms", alone.batches, alone.seconds, alone.longest)
+	finding.PassAlone, finding.MarkedAlone, finding.TakenAlone = alone.seconds, alone.marked, alone.taken
+	t.Logf("the pass alone: %d batches in %.1f s, the longest batch %.0f ms; marked %d, took %d",
+		alone.batches, alone.seconds, alone.longest, alone.marked, alone.taken)
 
 	// The placements start before the second pass and end after it.
 	placed, failed := make(chan []float64, 1), make(chan error, 1)
@@ -128,6 +162,7 @@ func TestMediaPassAtScale(t *testing.T) {
 		t.Fatalf("the pass beside the placements: %v", err)
 	}
 	finding.PassBeside, finding.Batches, finding.LongestBatch = beside.seconds, beside.batches, beside.longest
+	finding.TakenBeside = beside.taken
 	var samples []float64
 	select {
 	case err := <-failed:
@@ -169,26 +204,86 @@ func recountBatch(t *testing.T) int {
 	return size
 }
 
-// seedMedia writes files confirmed uploads into the workspace, one for each of its entries
-// attached to it, and pages pages, one in ten with an image cover naming a file its page holds.
+// seedMedia writes files confirmed uploads into the workspace and names them from every kind of
+// source, in proportion: one in three attached to an entry; pages pages, one in ten with an image
+// cover its page holds; one in twenty on an intake entry (two an entry), on a board (ten a board), on
+// an inventory object (five each), one in a hundred on a board template, one in fifty saved as an
+// earlier version of another; an import waiting and one running; a logo on twenty desks, the
+// workspace's three pictures and every account's avatar. One in twenty more lie unused past the
+// grace, for the pass to mark, and one in fifty are marked and named by nothing, for the take.
 func seedMedia(ctx context.Context, container *tcpostgres.PostgresContainer, tenant, hub, account string, files, pages int) error {
+	n := strconv.Itoa(files)
+	file := func(expr string) string { return "md5('media' || (" + expr + "))::uuid" }
 	for _, statement := range []string{
 		`INSERT INTO media_object (id, tenant_id, storage_key, mime_type, byte_size, usage, status, created_by, created_at)
-		 SELECT md5('media' || g)::uuid, '` + tenant + `', 'media/` + tenant + `/' || g, 'image/png', 9, 'ATTACHMENT',
+		 SELECT ` + file("g") + `, '` + tenant + `', 'media/` + tenant + `/' || g, 'image/png', 9, 'ATTACHMENT',
 		        'READY', '` + account + `', now() - interval '2 days'
-		 FROM generate_series(1, ` + strconv.Itoa(files) + `) g`,
+		 FROM generate_series(1, ` + n + `) g`,
 		`INSERT INTO item_attachment (tenant_id, item_id, media_id)
-		 SELECT '` + tenant + `', w.id, md5('media' || (w.n * 3))::uuid
+		 SELECT '` + tenant + `', w.id, ` + file("w.n * 3") + `
 		 FROM (SELECT id, row_number() OVER (ORDER BY id) AS n FROM work_item WHERE tenant_id = '` + tenant + `') w
-		 WHERE w.n * 3 <= ` + strconv.Itoa(files),
+		 WHERE w.n * 3 <= ` + n,
 		`INSERT INTO page (id, tenant_id, hub_id, title, order_key, created_by, created_at, updated_by, updated_at, cover)
 		 SELECT md5('page' || g)::uuid, '` + tenant + `', '` + hub + `', 'Page ' || g, lpad(g::text, 8, '0'),
 		        '` + account + `', now(), '` + account + `', now(),
 		        CASE WHEN g % 10 = 0 THEN jsonb_build_object('source', 'IMAGE', 'key',
-		          md5('media' || (g * 7))::uuid::text, 'position', 50) END
+		          ` + file("g * 7") + `::text, 'position', 50) END
 		 FROM generate_series(1, ` + strconv.Itoa(pages) + `) g`,
 		`INSERT INTO page_media (tenant_id, page_id, media_id)
 		 SELECT tenant_id, id, (cover->>'key')::uuid FROM page WHERE cover->>'source' = 'IMAGE'`,
+		// Intake entries, two files each.
+		`INSERT INTO jumble_entry (id, tenant_id, channel, attachments)
+		 SELECT md5('intake' || g)::uuid, '` + tenant + `', 'EMAIL', ARRAY[` + file("g * 40 + 1") + `, ` + file("g * 40 + 21") + `]
+		 FROM generate_series(0, ` + n + ` / 40 - 1) g`,
+		// Boards, ten files each, and board templates.
+		`INSERT INTO whiteboard (id, tenant_id, hub_id, title, created_by, created_at, updated_by, updated_at)
+		 SELECT md5('board' || b)::uuid, '` + tenant + `', '` + hub + `', 'Board ' || b, '` + account + `', now(),
+		        '` + account + `', now()
+		 FROM generate_series(0, ` + n + ` / 200) b`,
+		`INSERT INTO whiteboard_media (tenant_id, whiteboard_id, media_id)
+		 SELECT '` + tenant + `', md5('board' || (g / 200))::uuid, ` + file("g") + `
+		 FROM generate_series(1, ` + n + `) g WHERE g % 20 = 2`,
+		`INSERT INTO whiteboard_template (id, tenant_id, name, scene, created_by, created_at, updated_by, updated_at)
+		 SELECT md5('template' || b)::uuid, '` + tenant + `', 'Template ' || b, '[{"type": "note"}]', '` + account + `', now(),
+		        '` + account + `', now()
+		 FROM generate_series(0, ` + n + ` / 2000) b`,
+		`INSERT INTO whiteboard_template_media (tenant_id, template_id, media_id)
+		 SELECT '` + tenant + `', md5('template' || (g / 2000))::uuid, ` + file("g") + `
+		 FROM generate_series(1, ` + n + `) g WHERE g % 100 = 4`,
+		// Inventory objects, five files each.
+		`INSERT INTO cmdb_ci (id, tenant_id, hub_id, class_key, name, stage, status, created_by, created_at,
+		                      updated_by, updated_at)
+		 SELECT md5('ci' || c)::uuid, '` + tenant + `', '` + hub + `', 'hardware', 'Object ' || c, 'IN_USE', 'OK',
+		        '` + account + `', now(), '` + account + `', now()
+		 FROM generate_series(0, ` + n + ` / 100) c`,
+		`INSERT INTO cmdb_ci_media (tenant_id, ci_id, media_id)
+		 SELECT '` + tenant + `', md5('ci' || (g / 100))::uuid, ` + file("g") + `
+		 FROM generate_series(1, ` + n + `) g WHERE g % 20 = 6`,
+		// Earlier versions of files.
+		`INSERT INTO media_version (tenant_id, media_id, number, earlier_media_id, saved_by, saved_at)
+		 SELECT '` + tenant + `', ` + file("g") + `, 1, ` + file("g + 1") + `, '` + account + `', now()
+		 FROM generate_series(1, ` + n + ` - 1) g WHERE g % 50 = 8`,
+		// An import waiting and one running.
+		`INSERT INTO import_run (id, tenant_id, requested_by, kind, media_id, hub_id, status)
+		 SELECT md5('import' || g)::uuid, '` + tenant + `', '` + account + `', 'CSV', ` + file("g * 50 + 10") + `,
+		        '` + hub + `', CASE g WHEN 0 THEN 'PENDING' ELSE 'RUNNING' END
+		 FROM generate_series(0, 1) g`,
+		// Logos, the workspace's pictures and every account's avatar.
+		`UPDATE container SET logo_media_id = ` + file("1000 + n.r * 100 + 12") + `
+		 FROM (SELECT id, row_number() OVER (ORDER BY id) AS r FROM container
+		       WHERE tenant_id = '` + tenant + `' AND type = 'COLLECTION' LIMIT 20) n
+		 WHERE container.id = n.id`,
+		`INSERT INTO workspace_picture (tenant_id, picture, media_id)
+		 SELECT '` + tenant + `', p, ` + file("200 + i") + `
+		 FROM unnest(ARRAY['LOGO_LIGHT', 'LOGO_DARK', 'SYMBOL']) WITH ORDINALITY AS x(p, i)`,
+		`UPDATE account SET avatar_media_id = ` + file("300 + n.r * 100 + 14") + `
+		 FROM (SELECT id, row_number() OVER (ORDER BY id) AS r FROM account WHERE tenant_id = '` + tenant + `') n
+		 WHERE account.id = n.id AND 300 + n.r * 100 + 14 <= ` + n,
+		// Unused past the grace, for the mark; marked and named by nothing, for the take.
+		`UPDATE media_object SET unreferenced_since = now() - interval '2 days'
+		 WHERE id IN (SELECT ` + file("g") + ` FROM generate_series(1, ` + n + `) g WHERE g % 20 = 13)`,
+		`UPDATE media_object SET deleted_at = now() - interval '2 days'
+		 WHERE id IN (SELECT ` + file("g") + ` FROM generate_series(1, ` + n + `) g WHERE g % 50 = 17 AND g % 3 <> 0)`,
 		`ANALYZE`,
 	} {
 		if err := psql(ctx, container, oneLine(statement)); err != nil {
@@ -199,8 +294,9 @@ func seedMedia(ctx context.Context, container *tcpostgres.PostgresContainer, ten
 }
 
 // mediaPassScript is the pass as the server runs it: each batch's statements, as sqlc sends them,
-// in a transaction of its own, then the take. It reports the batches, the longest one and the
-// whole pass.
+// in a transaction of its own, then the take and the removal of the rows it took (the bytes are the
+// store's, outside the database). It reports the batches, the longest one, the whole pass, and the
+// rows it marked and removed.
 func mediaPassScript(batch int) (string, error) {
 	generated, err := os.ReadFile(repositoryRoot() + "/infrastructure/postgres/sqlc/Media.sql.go")
 	if err != nil {
@@ -208,7 +304,7 @@ func mediaPassScript(batch int) (string, error) {
 	}
 	texts := map[string]string{}
 	for _, name := range []string{"lockMediaBatch", "reviveReferencedMediaObjects", "recountMediaReferences",
-		"markMediaOrphans", "takeMediaOrphans"} {
+		"markMediaOrphans", "takeMediaOrphans", "removeMediaObjectRows"} {
 		found := regexp.MustCompile("(?s)const " + name + " = `(.*?)`").FindSubmatch(generated)
 		if found == nil {
 			return "", fmt.Errorf("no statement %s", name)
@@ -223,6 +319,10 @@ DECLARE
   started timestamptz;
   longest interval := interval '0';
   batches int := 0;
+  rows int;
+  marked int := 0;
+  taken uuid[];
+  removed int := 0;
 BEGIN
   LOOP
     started := clock_timestamp();
@@ -235,15 +335,23 @@ BEGIN
     EXECUTE ` + texts["reviveReferencedMediaObjects"] + ` USING ids, now() - interval '1 day';
     EXECUTE ` + texts["recountMediaReferences"] + ` USING now(), ids;
     EXECUTE ` + texts["markMediaOrphans"] + ` USING now(), ids, now() - interval '1 hour', now() - interval '1 day';
+    GET DIAGNOSTICS rows = ROW_COUNT;
+    marked := marked + rows;
     COMMIT;
     longest := greatest(longest, clock_timestamp() - started);
     batches := batches + 1;
     after := ids[array_upper(ids, 1)];
   END LOOP;
-  EXECUTE ` + texts["takeMediaOrphans"] + ` USING now() - interval '1 hour', 100;
+  EXECUTE 'SELECT array_agg(id) FROM (' || ` + texts["takeMediaOrphans"] + ` || ') t'
+    INTO taken USING now() - interval '1 hour', 100;
+  IF taken IS NOT NULL THEN
+    EXECUTE ` + texts["removeMediaObjectRows"] + ` USING taken;
+    GET DIAGNOSTICS removed = ROW_COUNT;
+  END IF;
   COMMIT;
-  RAISE NOTICE 'pass batches=% longest_ms=% seconds=%', batches,
-    round(extract(epoch FROM longest) * 1000), round(extract(epoch FROM clock_timestamp() - began)::numeric, 2);
+  RAISE NOTICE 'pass batches=% longest_ms=% seconds=% marked=% taken=%', batches,
+    round(extract(epoch FROM longest) * 1000), round(extract(epoch FROM clock_timestamp() - began)::numeric, 2),
+    marked, removed;
 END
 $pass$;
 `, nil
@@ -253,6 +361,8 @@ type mediaPass struct {
 	batches int
 	longest float64
 	seconds float64
+	marked  int
+	taken   int
 }
 
 // runMediaPass runs the pass's script as the application's role inside the workspace.
@@ -274,7 +384,8 @@ func runMediaPass(ctx context.Context, container *tcpostgres.PostgresContainer, 
 	if err != nil {
 		return mediaPass{}, err
 	}
-	found := regexp.MustCompile(`pass batches=(\d+) longest_ms=(\d+) seconds=([\d.]+)`).FindStringSubmatch(out)
+	found := regexp.MustCompile(`pass batches=(\d+) longest_ms=(\d+) seconds=([\d.]+) marked=(\d+) taken=(\d+)`).
+		FindStringSubmatch(out)
 	if found == nil {
 		return mediaPass{}, fmt.Errorf("the pass reported nothing: %s", out)
 	}
@@ -282,6 +393,8 @@ func runMediaPass(ctx context.Context, container *tcpostgres.PostgresContainer, 
 	pass.batches, _ = strconv.Atoi(found[1])
 	pass.longest, _ = strconv.ParseFloat(found[2], 64)
 	pass.seconds, _ = strconv.ParseFloat(found[3], 64)
+	pass.marked, _ = strconv.Atoi(found[4])
+	pass.taken, _ = strconv.Atoi(found[5])
 	return pass, nil
 }
 
