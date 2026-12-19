@@ -8,6 +8,7 @@ import (
 	"errors"
 	"time"
 
+	mediarepo "github.com/Jersyfi/hubtask/core/application/repository/media"
 	metarepo "github.com/Jersyfi/hubtask/core/application/repository/meta"
 	"github.com/Jersyfi/hubtask/core/application/repository/outbox"
 	changelog "github.com/Jersyfi/hubtask/core/application/repository/sync"
@@ -369,15 +370,8 @@ func (w CoverWriter) adjustReferences(ctx context.Context, before, after domain.
 		return nil
 	}
 
-	if !arrived.IsZero() {
-		if err := w.Media.Claim(ctx, arrived); err != nil {
-			return err
-		}
-	}
-	if !displaced.IsZero() {
-		return w.Media.AdjustRefCount(ctx, displaced, -1)
-	}
-	return nil
+	// The lower id first, as every transaction that moves two media rows (mediarepo.Replace).
+	return mediarepo.Replace(ctx, w.Media, arrived, displaced)
 }
 
 // recordActivity writes the step of the entry's own history.

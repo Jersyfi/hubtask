@@ -905,6 +905,19 @@ func (q *Queries) ListMediaVersions(ctx context.Context, mediaID pgtype.UUID) ([
 	return items, nil
 }
 
+const lockLiveMediaObjects = `-- name: LockLiveMediaObjects :exec
+SELECT id FROM media_object WHERE deleted_at IS NULL ORDER BY id FOR NO KEY UPDATE
+`
+
+// The recount's first statement: every live row of the workspace, locked in ascending id order -
+// the order every use case that claims or releases several files keeps (ClaimInOrder) - so the
+// recount and a save never wait on each other in a circle. NO KEY UPDATE, as the recount's own
+// update takes, leaves a holding's foreign key check free to proceed.
+func (q *Queries) LockLiveMediaObjects(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockLiveMediaObjects)
+	return err
+}
+
 const lockMediaObjectForSave = `-- name: LockMediaObjectForSave :one
 SELECT id FROM media_object WHERE id = $1 AND deleted_at IS NULL FOR UPDATE
 `

@@ -248,6 +248,11 @@ func (r MediaRepository) Recount(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	if err := queries.LockLiveMediaObjects(ctx); err != nil {
+		return shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("locking the media rows to recount: %w", err))
+	}
 	if err := queries.RecountMediaReferences(ctx, timestampOf(now)); err != nil {
 		return shared.ErrUnavailable.
 			WithDetail("postgres.query_failed").

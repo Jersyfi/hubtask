@@ -92,6 +92,13 @@ WHERE m.id = sqlc.arg('id')::uuid AND m.ref_count = 0 AND m.deleted_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM import_run r
                   WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING'));
 
+-- name: LockLiveMediaObjects :exec
+-- The recount's first statement: every live row of the workspace, locked in ascending id order -
+-- the order every use case that claims or releases several files keeps (ClaimInOrder) - so the
+-- recount and a save never wait on each other in a circle. NO KEY UPDATE, as the recount's own
+-- update takes, leaves a holding's foreign key check free to proceed.
+SELECT id FROM media_object WHERE deleted_at IS NULL ORDER BY id FOR NO KEY UPDATE;
+
 -- name: RecountMediaReferences :exec
 -- The reconciliation's first pass: the counter becomes what the references say, and a row that
 -- nothing points at learns since when. Whole-tenant, which is a scan by design - the job runs in

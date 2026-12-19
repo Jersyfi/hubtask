@@ -189,7 +189,8 @@ func passBesideAWait(ctx context.Context, t *testing.T, pass mediaservice.Reconc
 		default:
 		}
 		if countIn(ctx, t, `SELECT count(*) FROM pg_stat_activity
-			WHERE wait_event_type = 'Lock' AND query LIKE '%UPDATE media_object m SET%'`) > 0 {
+			WHERE wait_event_type = 'Lock' AND (query LIKE '%UPDATE media_object m SET%'
+			  OR query LIKE '%FROM media_object WHERE deleted_at IS NULL ORDER BY id FOR NO KEY UPDATE%')`) > 0 {
 			return done
 		}
 		time.Sleep(20 * time.Millisecond)

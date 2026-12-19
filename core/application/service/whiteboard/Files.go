@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 
+	mediarepo "github.com/Jersyfi/hubtask/core/application/repository/media"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/media"
@@ -48,6 +49,25 @@ func (s Studio) placeFile(ctx context.Context, boardID, mediaID shared.ID) error
 		return err
 	}
 	return s.claim(ctx, mediaID)
+}
+
+// placeFiles puts the files on a board and claims them in ascending id order
+// (mediarepo.ClaimInOrder), so two saves, or a save and the recount, never deadlock on them.
+func (s Studio) placeFiles(ctx context.Context, boardID shared.ID, ids []shared.ID) error {
+	for _, id := range ids {
+		if err := s.Boards.AttachMedia(ctx, boardID, id); err != nil {
+			return err
+		}
+	}
+	return s.claimAll(ctx, ids)
+}
+
+// claimAll counts several placements in ascending id order.
+func (s Studio) claimAll(ctx context.Context, ids []shared.ID) error {
+	if s.Media == nil {
+		return nil
+	}
+	return mediarepo.ClaimInOrder(ctx, s.Media, ids)
 }
 
 // claim counts a placement; a studio without media places none of its own.
@@ -244,10 +264,8 @@ func (s Studio) placeNamed(ctx context.Context, actor appshared.ActorContext, bo
 		return nil, shared.ErrConflict.WithDetail("whiteboards.media_full").
 			WithParams(map[string]string{"maximum": strconv.Itoa(domain.MaxFiles)})
 	}
-	for _, id := range placing {
-		if err := s.placeFile(ctx, board.ID, id); err != nil {
-			return nil, err
-		}
+	if err := s.placeFiles(ctx, board.ID, placing); err != nil {
+		return nil, err
 	}
 	return unplaced, s.Audit.Append(ctx, audit.Entry{
 		TenantID: actor.TenantID, OccurredAt: s.Clock.Now(), Action: BoardMediaPlacedAction,

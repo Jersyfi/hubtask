@@ -1014,6 +1014,7 @@ func (h DuplicateWorkItem) copyAttachments(
 		return err
 	}
 
+	var claims []shared.ID
 	for _, mediaID := range files {
 		if !profile.Allows(domain.CapabilityAttachments) {
 			made.dropped = append(made.dropped, domain.DroppedCapability(
@@ -1028,9 +1029,7 @@ func (h DuplicateWorkItem) copyAttachments(
 		if !added {
 			continue
 		}
-		if err := h.Media.Claim(ctx, mediaID); err != nil {
-			return err
-		}
+		claims = append(claims, mediaID)
 		if err := h.recordElement(ctx, actor, plan, copied, domain.SetAttachments, mediaID, tag); err != nil {
 			return err
 		}
@@ -1039,9 +1038,9 @@ func (h DuplicateWorkItem) copyAttachments(
 	// The cover is a reference of its own rather than an attachment, and it is counted the same
 	// way: the copy points at the same image, so the image has one more entry standing on it.
 	if copied.Cover != nil && !copied.Cover.MediaID.IsZero() {
-		return h.Media.Claim(ctx, copied.Cover.MediaID)
+		claims = append(claims, copied.Cover.MediaID)
 	}
-	return nil
+	return mediarepo.ClaimInOrder(ctx, h.Media, claims)
 }
 
 // recordElement writes what an offline client has to be told about one element of one set.
