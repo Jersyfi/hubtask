@@ -250,6 +250,11 @@ func (h BulkUpdateWorkItems) atomically(
 	switch {
 	case err == nil:
 		return result, nil
+	case len(result.Outcomes) == len(cmd.Operations) && result.Failed == 0 && refusedAtCommit(err):
+		// Every operation ran, and what the transaction owes before its commit refused it - a
+		// media claim of a file marked meanwhile (data-protection.md §5). No one operation refused,
+		// so each carries the refusal, and the bulk is audited as a rolled-back one (audit.md §7).
+		return refusedWhole(shared.AsError(err), cmd.Operations), nil
 	case len(result.Outcomes) == 0 || result.Outcomes[len(result.Outcomes)-1].Err == nil:
 		// The transaction failed for a reason no operation reported - it could not be opened, or
 		// the commit itself failed. There is nothing per operation to say about that, so it is the
@@ -257,6 +262,26 @@ func (h BulkUpdateWorkItems) atomically(
 		return BulkResult{}, err
 	}
 	return rolledBack(result, cmd.Operations), nil
+}
+
+// refusedAtCommit tells a refusal at the commit from the commit failing: only a refusal is a
+// client's to act on.
+func refusedAtCommit(err error) bool {
+	switch shared.AsError(err).Category {
+	case shared.CategoryUnavailable, shared.CategoryInternal:
+		return false
+	}
+	return true
+}
+
+// refusedWhole reports every operation of an atomic bulk refused at its commit as not applied,
+// with the refusal.
+func refusedWhole(refusal *shared.Error, operations []BulkOperation) BulkResult {
+	refused := BulkResult{Outcomes: make([]BulkOutcome, 0, len(operations)), Failed: len(operations)}
+	for index, operation := range operations {
+		refused.Outcomes = append(refused.Outcomes, BulkOutcome{Index: index, Op: operation.Op, Err: refusal})
+	}
+	return refused
 }
 
 // rolledBack rewrites the outcomes of an atomic bulk that unwound: everything except the operation
