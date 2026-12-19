@@ -1217,10 +1217,18 @@ func (PageRepository) AttachMedia(ctx context.Context, pageID, mediaID shared.ID
 		return err
 	}
 	if err := queries.AttachPageMedia(ctx, sqlc.AttachPageMediaParams{PageID: ids[0], MediaID: ids[1]}); err != nil {
+		// A file erased since the use case judged it: not found, as any absent file is.
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation && pgErr.ConstraintName == pageMediaObjectKey {
+			return shared.ErrNotFound.WithDetail("media.not_found")
+		}
 		return pageFailed("holding a file", err)
 	}
 	return nil
 }
+
+// pageMediaObjectKey is the foreign key from a page's holding to its media object.
+const pageMediaObjectKey = "page_media_object_fkey"
 
 // CountMedia answers how many media objects a page holds.
 func (PageRepository) CountMedia(ctx context.Context, pageID shared.ID) (int, error) {

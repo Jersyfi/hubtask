@@ -215,6 +215,9 @@ func (s Space) placeCoverFile(ctx context.Context, pageID, mediaID shared.ID) er
 		return err
 	}
 	if err := s.Pages.AttachMedia(ctx, pageID, mediaID); err != nil {
+		if errors.Is(err, shared.ErrNotFound) {
+			return coverFileNotFound(mediaID)
+		}
 		return err
 	}
 	// Claimed before the write commits; a file marked meanwhile is refused at the cover's key.

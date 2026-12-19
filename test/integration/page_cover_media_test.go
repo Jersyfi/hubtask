@@ -264,3 +264,47 @@ func TestAPagesCoverLeavesItsPictureLimitAsItWas(t *testing.T) {
 		t.Errorf("a picture beyond the limit: %v, want pages.media_full", err)
 	}
 }
+
+// erasingMedia is the media repository that erases the file, as an erasure would, once the cover
+// has been judged and before the write places it.
+type erasingMedia struct {
+	postgres.MediaRepository
+	erase func()
+	asked *int
+}
+
+func (e erasingMedia) ReferencingPages(ctx context.Context, id shared.ID) ([]shared.ID, error) {
+	*e.asked++
+	if *e.asked == 2 {
+		e.erase()
+	}
+	return e.MediaRepository.ReferencingPages(ctx, id)
+}
+
+// A file erased between the cover's judgement and its placement is not found at the cover's key,
+// not a failure of the store.
+func TestAnImageCoverOfAFileErasedMeanwhileIsNotFound(t *testing.T) {
+	ctx := context.Background()
+	store := storage.NewLocalStorage(t.TempDir())
+	file, _ := raceFile(ctx, t, store, time.Time{})
+	page := coverPage(ctx, t)
+	asked := 0
+	space := coverSpace(ctx, t)
+	space.Media = erasingMedia{MediaRepository: mediaRepo(), asked: &asked, erase: func() {
+		if _, err := adminPool(ctx, t).Exec(ctx, `DELETE FROM media_object WHERE id = $1`, file.String()); err != nil {
+			t.Errorf("erasing the file: %v", err)
+		}
+	}}
+
+	_, err := knowledgeservice.UpdatePage{Space: space}.Descriptor().Handler.Invoke(ctx, coverActor(tenantA, authorA),
+		usecase.Input{"page_id": page.String(), "cover": map[string]any{"source": "IMAGE", "key": file.String()}})
+	if asked < 2 {
+		t.Fatalf("the file was not erased between the judgement and the placement (asked %d times)", asked)
+	}
+	if !isCoverFileRefusal(err) {
+		t.Errorf("a cover of a file erased meanwhile: %v, want media.not_found at /cover/key", err)
+	}
+	if got := pageCoverKey(ctx, t, page); got != "" {
+		t.Errorf("the page's cover names %q, want none", got)
+	}
+}
