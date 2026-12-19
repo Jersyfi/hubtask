@@ -190,3 +190,5 @@ func TestAttachingWhatAPageHoldsAgainIsARetry(t *testing.T) {
 		t.Fatalf("a new file on a full page answered %v", err)
 	}
 }
+
+func (uploads) Claim(context.Context, shared.ID) error { return nil }

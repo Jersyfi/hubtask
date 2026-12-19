@@ -612,7 +612,7 @@ func (h ConvertWhiteboardFile) finish(ctx context.Context, actor appshared.Actor
 					WithParams(map[string]string{"maximum": strconv.Itoa(domain.MaxFiles)})
 			}
 			for _, i := range placing {
-				if err := h.Studio.Boards.AttachMedia(ctx, board.ID, result.Files[i].MediaID); err != nil {
+				if err := h.Studio.placeFile(ctx, board.ID, result.Files[i].MediaID); err != nil {
 					return err
 				}
 				result.Files[i].Placed = true
