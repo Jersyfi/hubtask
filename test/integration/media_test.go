@@ -8,6 +8,7 @@ package integration
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -695,5 +696,76 @@ func TestAClaimCountsALiveObjectOfItsOwnWorkspaceOnly(t *testing.T) {
 	}
 	if stamp := unreferencedSince(ctx, t, live.ID); stamp != nil {
 		t.Errorf("the claim left the stamp %s", stamp)
+	}
+}
+
+// Gate SG-3 for the revival: a pass of workspace B neither revives nor answers a marked file of
+// A's that A's board names; A's own pass revives it.
+func TestARevivalReachesItsOwnWorkspaceOnly(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	file := sealMedia(ctx, t, tenantA, stagedMedia(ctx, t, tenantA, authorA, media.UsageAttachment))
+	_, board, _ := seedBoard(ctx, t)
+	if _, err := adminPool(ctx, t).Exec(ctx,
+		`INSERT INTO whiteboard_media (tenant_id, whiteboard_id, media_id) VALUES ($1, $2, $3)`,
+		tenantA.String(), board.String(), file.ID.String()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := adminPool(ctx, t).Exec(ctx,
+		`UPDATE media_object SET deleted_at = $2 WHERE id = $1`, file.ID.String(), created); err != nil {
+		t.Fatal(err)
+	}
+	moment := created.Add(-time.Hour)
+
+	revive := func(tenant shared.ID) mediarepo.Revival {
+		var revival mediarepo.Revival
+		if err := write(ctx, t, tenant, func(ctx context.Context) error {
+			var err error
+			revival, err = mediaRepo().Revive(ctx, &moment)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return revival
+	}
+	if slices.Contains(revive(tenantB).Revived, file.ID) {
+		t.Fatal("workspace B's pass revived A's file")
+	}
+	if countIn(ctx, t, `SELECT count(*) FROM media_object WHERE id = $1 AND deleted_at IS NOT NULL`, file.ID.String()) != 1 {
+		t.Fatal("workspace B's pass brought A's file back")
+	}
+	if !slices.Contains(revive(tenantA).Revived, file.ID) {
+		t.Error("A's own pass did not revive the file its board names")
+	}
+}
+
+// Gate SG-3 for the take: a pass of workspace B never takes a marked orphan of A's; A's own does.
+func TestATakeReachesItsOwnWorkspaceOnly(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	file := sealMedia(ctx, t, tenantA, stagedMedia(ctx, t, tenantA, authorA, media.UsageAttachment))
+	if _, err := adminPool(ctx, t).Exec(ctx,
+		`UPDATE media_object SET deleted_at = $2 WHERE id = $1`, file.ID.String(), created.Add(-48*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+
+	take := func(tenant shared.ID) []shared.ID {
+		var ids []shared.ID
+		if err := read(ctx, t, tenant, func(ctx context.Context) error {
+			orphans, err := mediaRepo().TakeOrphans(ctx, created, 100000)
+			for _, orphan := range orphans {
+				ids = append(ids, orphan.ID)
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return ids
+	}
+	if slices.Contains(take(tenantB), file.ID) {
+		t.Fatal("workspace B's pass took A's file")
+	}
+	if !slices.Contains(take(tenantA), file.ID) {
+		t.Error("A's own pass did not take its orphan")
 	}
 }
