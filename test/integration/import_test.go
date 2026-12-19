@@ -284,3 +284,79 @@ func TestARunnerLandsACsvUnderTheHubOnce(t *testing.T) {
 		t.Errorf("the second run's report = %+v", second.Report)
 	}
 }
+
+// UC-MED-03 for an import's file: the run's claim, and a pass that counted the waiting run, leave
+// a count the end of the run releases, so the file is still marked for deletion when it ends.
+func TestAnImportsFileIsMarkedWhenItsRunEndsAfterAPassCountedIt(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	hub := freshID(t)
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		_, err := containerRepo().Insert(ctx, containerIn(tenantA, authorA, hub, "Counted imports", "a3"))
+		return err
+	}); err != nil {
+		t.Fatalf("seeding the hub: %v", err)
+	}
+	file := []byte("title\nEins\n")
+	store := storage.NewLocalStorage(t.TempDir())
+	object, err := media.NewPendingObject(media.NewObjectInput{
+		ID: freshID(t), TenantID: tenantA, FileName: "tasks.csv", DeclaredSize: int64(len(file)), SizeLimit: 1 << 20,
+		Usage: media.UsageImport, CreatedBy: authorA, Now: created,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Put(ctx, storageport.Upload{Key: object.StorageKey, Content: bytes.NewReader(file), Size: int64(len(file)), ContentType: "text/csv"}); err != nil {
+		t.Fatal(err)
+	}
+	sealed, err := object.Sealed("text/csv", int64(len(file)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	runID := freshID(t)
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		if err := mediaRepo().Insert(ctx, object); err != nil {
+			return err
+		}
+		if err := mediaRepo().Seal(ctx, sealed); err != nil {
+			return err
+		}
+		run := importRunIn(tenantA, runID, hub, object.ID)
+		run.Mapping = nil
+		if err := importRunRepo().Insert(ctx, run); err != nil {
+			return err
+		}
+		return mediaRepo().Claim(ctx, object.ID)
+	}); err != nil {
+		t.Fatalf("staging: %v", err)
+	}
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		return mediaRepo().Recount(ctx, created)
+	}); err != nil {
+		t.Fatalf("the pass's recount: %v", err)
+	}
+
+	unitOfWork := postgres.NewUnitOfWork(appPool(ctx, t))
+	runner := importservice.Runner{
+		Runs: importRunRepo(), Objects: mediaRepo(), Store: store,
+		Converters: map[domain.Kind]importrepo.Converter{domain.KindCSV: importadapter.CSV{}},
+		Applier: backupservice.Applier{
+			Restores: restoreRepo(), Import: postgres.NewBackupImportRepository(),
+			Journal: postgres.NewDeletionJournalRepository(postgres.DefaultJournalBatch),
+			Cipher:  crypto.NewStream(clockadapter.CryptoRandom{}), Objects: store,
+			Epochs: postgres.NewEpochRepository(), UnitOfWork: unitOfWork,
+			Clock: clock.Fixed(created), Batch: backupservice.DefaultRestoreBatch,
+		},
+		UnitOfWork: unitOfWork, Clock: clock.Fixed(created), MaxBytes: 1 << 20,
+		SchemaVersion: "test", ProductVersion: "test",
+	}
+	if err := runner.Run(ctx, importservice.RunInput{ImportID: runID, TenantID: tenantA}); err != nil {
+		t.Fatalf("the runner failed: %v", err)
+	}
+	var deleted bool
+	var count int
+	if err := adminPool(ctx, t).QueryRow(ctx, `SELECT deleted_at IS NOT NULL, ref_count FROM media_object WHERE id = $1`,
+		object.ID.String()).Scan(&deleted, &count); err != nil || !deleted || count != 0 {
+		t.Errorf("the file at the run's end: marked %v, counts %d (%v); want marked and 0", deleted, count, err)
+	}
+}

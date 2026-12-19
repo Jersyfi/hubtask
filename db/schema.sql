@@ -4028,7 +4028,8 @@ CREATE TABLE field_clock (
 
 -- An import from another system (backup-restore.md §9): what was asked, where it stands,
 -- and the report the applier wrote in the restore's shape. Not a restore_run, which names a
--- target and an archive at it; an import's file is a media object deleted when the job ends.
+-- target and an archive at it; an import's file is a media object the run holds while it waits or
+-- runs, and that is marked for deletion when the run ends.
 CREATE TABLE import_run (
   id            uuid PRIMARY KEY,
   tenant_id     uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,

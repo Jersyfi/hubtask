@@ -58,6 +58,7 @@ type (
 	ObjectFinder interface {
 		Find(ctx context.Context, id shared.ID) (media.Object, error)
 		Claim(ctx context.Context, id shared.ID) error
+		AdjustRefCount(ctx context.Context, id shared.ID, delta int) error
 		MarkDeleted(ctx context.Context, id shared.ID, at time.Time) (bool, error)
 	}
 	// ContainerFinder answers the hub, and the collection an import lands in.
