@@ -188,9 +188,15 @@ func (q *queueDouble) Enqueue(_ context.Context, request queue.Request) (shared.
 	return shared.MustParseID("0192f000-0000-7000-8000-0000000000c1"), nil
 }
 
-type auditSink struct{ entries []audit.Entry }
+type auditSink struct {
+	entries []audit.Entry
+	fail    error
+}
 
 func (s *auditSink) Append(_ context.Context, entry audit.Entry) error {
+	if s.fail != nil {
+		return s.fail
+	}
 	if err := entry.Validate(); err != nil {
 		return err
 	}

@@ -238,7 +238,10 @@ are built.
   * **The record.** A partly completed case is `COMPLETED` and carries, per hold, what was kept
     (`erasure_kept`: counts, never content) and the legal basis, Art. 17(3)(e). The rows are written
     in the erasure's own transaction, under the case's row lock and the shared hold lock that every
-    deletion takes before reading the holds; placing and lifting a hold take it exclusively.
+    deletion takes before reading the holds; placing and lifting a hold take it exclusively. The
+    `dsr.erased` entry is written in that transaction too, before the case is completed, so no case
+    is completed without it; its `media` counts the files marked for removal, whose bytes go after
+    the commit.
   * **The rest.** Lifting a hold queues, in its own transaction, one job per case it kept part of;
     the job runs the same erasure against the holds in force, records what moved and writes
     `dsr.remainder_erased`. It is not stopped by the restriction its own erasure set. A full

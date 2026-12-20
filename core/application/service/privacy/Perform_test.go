@@ -481,3 +481,29 @@ func TestASecondJobAfterTheErasureErasesNothing(t *testing.T) {
 		})
 	}
 }
+
+// The trail's entry is written in the erasure's transaction before the case is completed: an entry
+// that fails leaves the case open for the next attempt, never completed without it (UC-PRV-03
+// check 7).
+func TestATrailEntryThatFailsLeavesTheCaseOpen(t *testing.T) {
+	for name, request := range map[string]domain.Request{
+		"an account": startedCase(domain.KindErasure, domain.ModeFullDelete),
+		"an address": addressCase(domain.ModeFullDelete),
+	} {
+		t.Run(name, func(t *testing.T) {
+			requests, h := newRequestStore(), newErasureHarness()
+			h.addresses = &addressStore{held: 2}
+			h.audit.fail = errors.New("the trail is unavailable")
+			requests.stored[request.ID] = request
+
+			if _, err := performerFor(requests, h).Perform(context.Background(), PerformInput{
+				RequestID: request.ID, TenantID: tenantID,
+			}); err == nil {
+				t.Fatal("the job succeeded without its trail entry")
+			}
+			if status := requests.stored[request.ID].Status; status != domain.StatusInProgress {
+				t.Errorf("the case is %s without its dsr.erased entry", status)
+			}
+		})
+	}
+}

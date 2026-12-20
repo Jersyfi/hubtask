@@ -731,8 +731,9 @@ func TestAMediumTheStoreWillNotReleaseKeepsItsRow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
-	if erased.Media != 0 {
-		t.Errorf("%d media were counted as removed", erased.Media)
+	// Counted as marked: the entry is written before the bytes go.
+	if erased.Media != 1 {
+		t.Errorf("%d media were counted as marked", erased.Media)
 	}
 	if len(h.storage.discarded) != 0 {
 		t.Error("a medium's row went while its bytes stayed")
