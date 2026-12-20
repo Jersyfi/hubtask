@@ -60,8 +60,10 @@ installation nobody can run any more gets one back on the machine:
 ([UC-INS-03](../usecases/admin/UC-INS-03-get-back-into-a-locked-installation.md)); a workspace
 suspended or set for deletion with every operator inside it comes back with
 `hubtask workspace cancel-deletion --workspace <short name>` and
-`hubtask workspace resume --workspace <short name>`. A person who forgot their password where no
-mail goes out gets the reset link printed on the machine:
+`hubtask workspace resume --workspace <short name>`; a workspace left without an owner who counts
+gets one of its active members as owner with
+`hubtask workspace grant-owner --workspace <short name> --email <address>`. A person who forgot
+their password where no mail goes out gets the reset link printed on the machine:
 `hubtask account reset-link --workspace <short name> --email <address>` - the reset mail's own
 one-time link (only its hash stored, thirty minutes, a newer one replaces it), journalled as the
 machine's (`instance.reset_link_issued`). Installation
