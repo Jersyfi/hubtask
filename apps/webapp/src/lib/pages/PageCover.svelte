@@ -87,8 +87,8 @@
     isUploading = true;
     try {
       const object = await media.upload(file, 'COVER', { idempotencyKey: crypto.randomUUID() });
-      await pages.attachMedia(pageId, object.id);
-      await onchange({ source: 'IMAGE', key: object.id, position: 50, ...(credit ? { credit } : {}) });
+      const attached = await pages.attachMedia(pageId, object.id);
+      await onchange({ source: 'IMAGE', key: attached.placed_media_id ?? object.id, position: 50, ...(credit ? { credit } : {}) });
       isPicking = false;
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });

@@ -811,9 +811,9 @@
     isUploading = true;
     try {
       const object = await media.upload(file, 'ATTACHMENT', { idempotencyKey: crypto.randomUUID() });
-      await pages.attachMedia(page.id, object.id);
+      const attached = await pages.attachMedia(page.id, object.id);
       if (!editor) return;
-      insertReference(editor, { kind: 'media', id: object.id, anchor: null }, true);
+      insertReference(editor, { kind: 'media', id: attached.placed_media_id ?? object.id, anchor: null }, true);
       changed(markdownOf(editor));
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });

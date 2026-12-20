@@ -12,7 +12,7 @@
  */
 
 import type {
-  Page, PageChange, PageComment, PageCommentCreate, PageCreate, PageExport, PageHitList, PageLabels, PageSearch, PageArticle, PageLanguageVariant, PageMove, PagePublicLinkMinted, PageShare, PageSpaceDrafts, PublicLinksPolicy, CoverImagesPolicy, CoverImageSearch, CoverImageFetched, PageTrashed, PageVersionNamed, WorkItem,
+  Page, PageChange, PageComment, PageCommentCreate, PageCreate, PageExport, PageHitList, PageLabels, PageSearch, PageArticle, PageLanguageVariant, PageMediaAttachment, PageMove, PagePublicLinkMinted, PageShare, PageSpaceDrafts, PublicLinksPolicy, CoverImagesPolicy, CoverImageSearch, CoverImageFetched, PageTrashed, PageVersionNamed, WorkItem,
 } from '@hubtask/sync-engine';
 
 import { engine, INTENT } from './engine.ts';
@@ -307,8 +307,12 @@ class Pages {
     return engine.mutate<Page>('POST', '/pages:today', {}, { invalidates: [personalSpacePath] });
   }
 
-  /** An upload made one of the page's pictures and files, so its readers read it (UC-DOC-14). */
-  attachMedia(pageId: string, mediaId: string): Promise<{ media_id: string }> {
+  /**
+   * An upload made one of the page's pictures and files, so its readers read it (UC-DOC-14); the
+   * answer names the file the page then holds, its own copy of an office file the person may only
+   * read (`placed_media_id`).
+   */
+  attachMedia(pageId: string, mediaId: string): Promise<PageMediaAttachment> {
     return engine.mutate('POST', `${pagePath(pageId)}/media`, { media_id: mediaId }, { invalidates: [] });
   }
 

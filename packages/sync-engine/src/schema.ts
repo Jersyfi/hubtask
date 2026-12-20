@@ -332,6 +332,7 @@ export type PageList = components['schemas']['PageList'];
 export type PageCreate = components['schemas']['PageCreate'];
 export type PageSubpage = components['schemas']['PageSubpage'];
 export type PageSpaceDrafts = components['schemas']['PageSpaceDrafts'];
+export type PageMediaAttachment = components['schemas']['PageMediaAttachment'];
 export type PageDraft = components['schemas']['PageDraft'];
 export type PageChange = components['schemas']['PageChange'];
 export type PageMove = components['schemas']['PageMove'];

@@ -142,6 +142,7 @@ export type {
   PageList,
   PageCreate,
   PageSubpage,
+  PageMediaAttachment,
   PageSpaceDrafts,
   PageDraft,
   PageChange,
