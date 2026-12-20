@@ -1303,10 +1303,9 @@ async function ladderAllows(fields: Record<string, unknown>, storage: Storage): 
   return !Array.isArray(above.children) || above.children.includes(level);
 }
 
-/** Whether the copy holds an entry that is not deleted. */
+/** Whether the copy holds the entry: a deletion removes it from the copy. */
 async function holds(storage: Storage, itemId: string): Promise<boolean> {
-  const record = await storage.get<StoredRecord<Document>>('items', itemId);
-  return record !== undefined && !record.tombstone;
+  return (await storage.get<StoredRecord<Document>>('items', itemId)) !== undefined;
 }
 
 export async function mutationFor(
@@ -1629,7 +1628,7 @@ async function moveOf(
 /** A held record that is not deleted, trashed or deleted on the server. */
 async function heldPlace(storage: Storage, collection: string, id: string): Promise<Document | undefined> {
   const record = await storage.get<StoredRecord<Document>>(collection, id);
-  if (!record || record.tombstone || record.document.trashed_at || record.document.deleted_at) return undefined;
+  if (!record || record.document.trashed_at || record.document.deleted_at) return undefined;
   return record.document;
 }
 
@@ -1678,10 +1677,8 @@ async function placeOf(
   // Pages and boards share one order under a parent, as `mergedByKey` lists them.
   const pages = (await documents(storage, 'pages')).filter((row) => (row.parent_id ?? null) === parentId);
   const boards = (await documents(storage, 'whiteboards')).filter((row) => (row.parent_page_id ?? null) === parentId);
-  const deleted = new Set([...(await storage.all<StoredRecord<Document>>('pages')), ...(await storage.all<StoredRecord<Document>>('whiteboards'))]
-    .filter((record) => record.tombstone).map((record) => record.id));
   const siblings = [...pages, ...boards]
-    .filter((row) => row.id !== id && row.hub_id === moving.hub_id && !row.trashed_at && !deleted.has(String(row.id)))
+    .filter((row) => row.id !== id && row.hub_id === moving.hub_id && !row.trashed_at)
     .sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : keyOf(a) > keyOf(b) ? 1 : 0));
   const after = typeof body.after_id === 'string' ? body.after_id : null;
   const at = after ? siblings.findIndex((row) => row.id === after) : -1;

@@ -225,9 +225,8 @@ test('SET_ADD, SET_REMOVE, ITEM_DELETE, COMMENT_ADD', async () => {
 
 test('UC-SYN-01 check 3: a change to an entry the copy lacks is not queued, so no partial entry is predicted', async () => {
   const storage = await workspace();
-  await storage.put('items', 'i-dead', { ...record({ id: 'i-dead', title: 'gone', collection_id: COLLECTION }), tombstone: true });
   const h = helpers(storage);
-  for (const id of ['i-absent', 'i-dead']) {
+  for (const id of ['i-absent']) {
     const writes: [method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown][] = [
       ['PATCH', `/items/${id}`, { title: 'renamed' }],
       ['POST', `/items/${id}:complete`],
@@ -1248,7 +1247,7 @@ async function contents(): Promise<MemoryStorage> {
   await storage.put('whiteboards', 'w-1', record({ id: 'w-1', hub_id: HUB, parent_page_id: null, title: 'Wall', order_key: 'a1' }));
   await storage.put('pages', 'p-2', record({ id: 'p-2', hub_id: HUB, parent_id: null, title: 'Release notes', position: 'a2' }));
   await storage.put('pages', 'p-3', record({ id: 'p-3', hub_id: HUB, parent_id: 'p-1', title: 'Onboarding', position: 'a0' }));
-  await storage.put('pages', 'p-dead', { ...record({ id: 'p-dead', hub_id: HUB, parent_id: null, title: 'gone', position: 'a3' }), tombstone: true });
+  await storage.put('pages', 'p-dead', record({ id: 'p-dead', hub_id: HUB, parent_id: null, title: 'gone', position: 'a3', trashed_at: '2026-12-01T09:00:00Z' }));
   return storage;
 }
 
