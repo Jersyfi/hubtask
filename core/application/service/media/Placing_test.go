@@ -47,7 +47,11 @@ func (r *rights) Permitted(
 	return answer, nil
 }
 
-type copier struct{ asked []shared.ID }
+// copier copies as CopyFiles does: only a ready file.
+type copier struct {
+	asked   []shared.ID
+	records *objects
+}
 
 var copiedID = shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")
 
@@ -55,6 +59,9 @@ func (c *copier) CopyOfficeFiles(
 	_ context.Context, _ appshared.ActorContext, ids []shared.ID,
 ) (map[shared.ID]shared.ID, error) {
 	c.asked = append(c.asked, ids...)
+	if c.records != nil && c.records.stored[ids[0]].Status != domain.StatusReady {
+		return nil, nil
+	}
 	return map[shared.ID]shared.ID{ids[0]: copiedID}, nil
 }
 
@@ -66,7 +73,7 @@ func placingOn(may rights) (Placing, *objects, *rights, *copier) {
 	records.boards = map[shared.ID][]shared.ID{mintedID: {hubID}}
 	permissions := &may
 	host.Read.Reader = permissions
-	copies := &copier{}
+	copies := &copier{records: records}
 	return Placing{Host: host, Copier: copies}, records, permissions, copies
 }
 
@@ -127,6 +134,20 @@ func TestAFileIsPlacedAsItselfOrAsTheOwnCopy(t *testing.T) {
 func ownOffice(object domain.Object, uploader shared.ID) domain.Object {
 	object.CreatedBy = uploader
 	return object
+}
+
+// A copy that is wanted and not made refuses the placing: a file held for its scan is not copied,
+// and putting the file itself would give the new place's writers the edit of a file they only read.
+func TestAFileWhoseCopyIsNotMadeIsNotPlaced(t *testing.T) {
+	placing, records, _, copies := placingOn(rights{reads: true})
+	object := records.stored[mintedID]
+	object.Status = domain.StatusPendingScan
+	records.stored[mintedID] = object
+
+	got, err := placing.Place(t.Context(), actor(), mintedID)
+	if err == nil || shared.AsError(err).DetailCode != "media.not_ready" || len(copies.asked) != 1 {
+		t.Fatalf("placed %q, %v, copy asked %v; want media.not_ready", got, err, copies.asked)
+	}
 }
 
 // Once an entry holds the file, editing it from the entry asks the right to change the entry - at

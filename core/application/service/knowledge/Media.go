@@ -160,10 +160,12 @@ func (h AttachPageMedia) ownCopy(ctx context.Context, actor appshared.ActorConte
 	if err != nil {
 		return "", err
 	}
-	if copied, ok := copies[object.ID]; ok {
-		return copied, nil
+	// A file not copied - no longer ready - is not put as itself in the copy's place.
+	copied, ok := copies[object.ID]
+	if !ok {
+		return "", media.NotReady()
 	}
-	return object.ID, nil
+	return copied, nil
 }
 
 // Descriptor is the catalogue entry.

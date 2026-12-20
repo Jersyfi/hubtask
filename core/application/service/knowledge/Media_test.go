@@ -272,10 +272,18 @@ func (w *holderWriters) WritesAHolder(_ context.Context, _ appshared.ActorContex
 	return w.writes, nil
 }
 
-type copier struct{ asked []shared.ID }
+// copier copies the file it is asked of; none copies nothing, as CopyFiles answers a file that is
+// no longer ready.
+type copier struct {
+	asked []shared.ID
+	none  bool
+}
 
 func (c *copier) CopyOfficeFiles(_ context.Context, _ appshared.ActorContext, ids []shared.ID) (map[shared.ID]shared.ID, error) {
 	c.asked = append(c.asked, ids...)
+	if c.none {
+		return nil, nil
+	}
 	return map[shared.ID]shared.ID{ids[0]: shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c2f0")}, nil
 }
 
@@ -312,5 +320,24 @@ func TestAReadersOfficeFileIsAttachedAsThePagesOwnCopy(t *testing.T) {
 		if _, err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(bert), other.ID, annasPicture); err != nil || len(writers.asked) != 1 {
 			t.Errorf("a picture was asked about: %v, %v", writers.asked, err)
 		}
+	}
+}
+
+// A copy that is wanted and not made refuses the attach: the file itself on the page would give
+// its writers the edit of a file they only read (UC-DOC-14 check 5).
+func TestAPageWhoseCopyIsNotMadeHoldsNothing(t *testing.T) {
+	f := newFixture()
+	f.space.Media = withPlan{uploads{store: f.store}}
+	f.space.Writers, f.space.Copier = &holderWriters{}, &copier{none: true}
+	ctx := context.Background()
+	annas := f.create(t, anna, hub, "", "Handbook", "")
+	if _, err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(anna), annas.ID, annasPlan); err != nil {
+		t.Fatal(err)
+	}
+	other := f.create(t, bert, hub, "", "Copy", "")
+
+	_, err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(bert), other.ID, annasPlan)
+	if err == nil || shared.AsError(err).DetailCode != "media.not_ready" || len(f.store.media[other.ID]) != 0 {
+		t.Fatalf("attached %v, %v; want media.not_ready", f.store.media[other.ID], err)
 	}
 }

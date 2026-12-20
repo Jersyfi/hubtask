@@ -260,7 +260,7 @@ func (o Object) Attachable(usage Usage) error {
 	// A held object joins: what it is attached to serves nothing of it until a scan clears it, and
 	// refusing it would turn a scanner that is down into uploads that are down.
 	if o.Status != StatusReady && o.Status != StatusPendingScan {
-		return notReady()
+		return NotReady()
 	}
 	if o.Usage != usage {
 		return shared.ErrValidation.
@@ -314,7 +314,7 @@ func (o Object) drawablePicture(usage Usage) error {
 	}
 	if o.Status != StatusReady {
 		// Drawn for others: a picture is drawn, so a held one is not one yet.
-		return notReady()
+		return NotReady()
 	}
 	if DeliveryFor(o.ContentType) != DispositionInline || !IsWorkspacePictureType(o.ContentType) {
 		return NotAPicture(usage)
@@ -364,7 +364,8 @@ func IsTooLargeToScan(err error) bool {
 	return err != nil && shared.AsError(err).DetailCode == "media.too_large_to_scan"
 }
 
-func notReady() error {
+// NotReady is the refusal of a file that is not ready for what is asked of it.
+func NotReady() error {
 	return shared.ErrValidation.
 		WithDetail("media.not_ready").
 		WithFields(shared.FieldError{Path: "/media_id", Code: "media.not_ready"})

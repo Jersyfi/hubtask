@@ -398,3 +398,21 @@ func TestAReadersOfficeFileIsPlacedAsTheBoardsOwnCopy(t *testing.T) {
 		}
 	}
 }
+
+// A copy that is wanted and not made refuses the placing: the file itself on the board would give
+// its writers the edit of a file they only read (UC-CNV-08 check 2).
+func TestABoardWhoseCopyIsNotMadeHoldsNothing(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	s.Media, s.Reader = heldPlan{}, reader{gate: gate{reader: true}}
+	s.Copier, s.Writers = &copier{office: map[shared.ID]bool{}}, &holderWriters{}
+	ctx := context.Background()
+	board, _, err := CreateWhiteboard{Studio: s}.Execute(ctx, actor(bert), CreateWhiteboardCommand{HubID: hub, Title: "Bert's"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = AttachWhiteboardMedia{Studio: s}.Execute(ctx, actor(bert), board.ID, annasBoardPlan)
+	if err == nil || shared.AsError(err).DetailCode != "media.not_ready" || len(boards.media[board.ID]) != 0 {
+		t.Fatalf("placed %v, %v; want media.not_ready", boards.media[board.ID], err)
+	}
+}

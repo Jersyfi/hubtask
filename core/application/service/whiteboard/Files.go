@@ -155,6 +155,10 @@ func (h AttachWhiteboardMedia) Execute(ctx context.Context, actor appshared.Acto
 		if err != nil {
 			return "", err
 		}
+		// A file not copied - no longer ready - is not put as itself in the copy's place.
+		if files[0] == mediaID && h.Studio.Copier != nil {
+			return "", media.NotReady()
+		}
 		placing = files[0]
 	}
 	return placing, h.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {

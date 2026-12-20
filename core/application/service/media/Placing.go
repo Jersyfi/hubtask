@@ -68,8 +68,10 @@ func (p Placing) Place(
 	if err != nil {
 		return "", err
 	}
-	if copied, ok := copies[mediaID]; ok {
-		return copied, nil
+	// A file not copied - one held for its scan - is not put as itself in the copy's place.
+	copied, ok := copies[mediaID]
+	if !ok {
+		return "", media.NotReady()
 	}
-	return mediaID, nil
+	return copied, nil
 }
