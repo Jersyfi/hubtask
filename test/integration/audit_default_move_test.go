@@ -80,7 +80,7 @@ func probeTheMove(ctx context.Context, t *testing.T, ownerDSN, appDSN string) {
 		})
 	}
 
-	// U2: the length of the move, from the detach to the commit, while the lock is held.
+	// The lock's length: from the detach to the commit, every audit write waits.
 	var detach, attach, whole time.Duration
 	var moved int64
 	var u1 string
@@ -116,13 +116,13 @@ func probeTheMove(ctx context.Context, t *testing.T, ownerDSN, appDSN string) {
 	if moved != 10000 {
 		t.Errorf("moved %d rows, want 10000", moved)
 	}
-	t.Logf("U2: 10,000 rows moved; detach %s, attach %s, detach to commit %s", detach, attach, whole)
+	t.Logf("the lock's length: 10,000 rows moved; detach %s, attach %s, detach to commit %s", detach, attach, whole)
 	// Measured at about 80 ms. Past a second the leader would make every audit write wait too long,
 	// and the move belongs to an operator in a quiet hour instead.
 	if whole > time.Second {
 		t.Errorf("the move held the trail's lock for %s, over the second the leader's move is bound by", whole)
 	}
-	t.Logf("U1: %s", u1)
+	t.Logf("the trail's delete trigger on the detached default: %s", u1)
 
 	// A row of a workspace that no longer exists: the loop over tenant never reaches it, and the
 	// attach meets it. The next month, since the first now has its partition.
