@@ -6,7 +6,8 @@
  * newest version holding it has no name, named - a named version is never folded into, so the
  * save after the restore cannot overwrite it in the history. Then the scene is replaced. A version
  * the board already shows changes nothing: nothing is kept, named or replaced, and no step is made
- * whose *Undo* would change nothing.
+ * whose *Undo* would change nothing. The person is told as the scene changes, not after the
+ * save that follows: the board shows the version from that moment.
  */
 
 /** A version as the list answers it: newest first. */
@@ -24,6 +25,8 @@ export interface RestoreSteps {
   name(seq: number, name: string): Promise<unknown>;
   /** Puts the version's objects in place of the scene; false when nothing changed. */
   replace(): boolean;
+  /** Says the version is back, as soon as it is drawn. */
+  replaced(): void;
 }
 
 /** `back`: the board now shows the version; `already`: it showed it before; `refused`: past the board's limit. */
@@ -35,6 +38,7 @@ export async function keepThenReplace(steps: RestoreSteps, seq: number, keptName
   const newest = (await steps.versions())[0];
   if (newest && newest.seq !== seq && !newest.name) await steps.name(newest.seq, keptName);
   if (!steps.replace()) return 'refused';
+  steps.replaced();
   await steps.save();
   return 'back';
 }

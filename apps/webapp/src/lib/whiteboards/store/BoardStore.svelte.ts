@@ -1908,18 +1908,20 @@ export class BoardStore {
           step = history.mark(before);
           return replaced;
         },
+        replaced: () => {
+          this.onRestored?.(version.created_at);
+          this.#restoreStep = step;
+          this.selected = [];
+          // A version that names covers switches private mode on (§10.2): said as the switch says it.
+          const said = [t(...versionWords(version.name, when, 'app.whiteboards.version_back', 'app.whiteboards.version_back_named')), ...(startedPrivate ? [t('app.whiteboards.private_started')] : [])];
+          this.#offer({ text: said.join(' '), tone: 'success', ...this.#undoing(step) });
+        },
       }, seq, t(...versionWords(version.name, when, 'app.whiteboards.before_restore', 'app.whiteboards.before_restore_named')));
       if (restored === 'already') {
         this.#offer({ text: t(...versionWords(version.name, when, 'app.whiteboards.version_already', 'app.whiteboards.version_already_named')), tone: 'info' });
         return;
       }
       if (restored === 'refused') return;
-      this.onRestored?.(version.created_at);
-      this.#restoreStep = step;
-      this.selected = [];
-      // A version that names covers switches private mode on (§10.2): said as the switch says it.
-      const said = [t(...versionWords(version.name, when, 'app.whiteboards.version_back', 'app.whiteboards.version_back_named')), ...(startedPrivate ? [t('app.whiteboards.private_started')] : [])];
-      this.#offer({ text: said.join(' '), tone: 'success', ...this.#undoing(step) });
       await this.openHistory();
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
