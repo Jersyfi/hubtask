@@ -181,7 +181,31 @@ func (h ConfirmMediaUpload) judge(ctx context.Context, object media.Object) (jud
 	if err != nil {
 		return judgement{}, err
 	}
+	if media.IsPicture(object.Usage) {
+		if err := h.measure(ctx, object); err != nil {
+			return judgement{}, err
+		}
+	}
 	return judgement{contentType: inspection.ContentType, size: stored.Size}, nil
+}
+
+// measure reads a picture's size from the stored bytes, once, here: no read path pays for it. The
+// stream is read again because the size marker may lie past the sniffing head (security.md §7).
+func (h ConfirmMediaUpload) measure(ctx context.Context, object media.Object) error {
+	stored, err := h.Store.Get(ctx, object.StorageKey)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = stored.Content.Close() }()
+
+	size, read, err := h.Guard.Measure(ctx, stored.Content, media.MaxAvatarBytes)
+	if err != nil {
+		return err
+	}
+	if !read {
+		return media.NotAPicture(object.Usage)
+	}
+	return media.PictureFits(size.Width, size.Height)
 }
 
 // sealWriteTimeout bounds the seal's write, which runs past the request's own deadline.

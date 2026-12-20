@@ -253,6 +253,17 @@ type guard struct {
 	judged string
 	err    error
 	asked  []string
+	// size is what Measure reads, nil where it reads none; measured counts its calls.
+	size     *storage.Dimensions
+	measured int
+}
+
+func (g *guard) Measure(_ context.Context, _ io.Reader, _ int64) (storage.Dimensions, bool, error) {
+	g.measured++
+	if g.size == nil {
+		return storage.Dimensions{}, false, nil
+	}
+	return *g.size, true, nil
 }
 
 func (g *guard) Inspect(content io.Reader, claimedType string, _ int64) (storage.Inspection, error) {

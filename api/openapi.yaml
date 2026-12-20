@@ -24450,7 +24450,10 @@ paths:
         object READY with the judged content type - never the claim. Where the installation
         scans uploads, the bytes are scanned too: a malicious file is refused with
         `media.infected`, and a file the scanner could not answer for is held PENDING_SCAN and
-        scanned again until it answers. A refusal removes the staged bytes. Idempotent:
+        scanned again until it answers. A picture staged as AVATAR, DESK_LOGO or WORKSPACE_LOGO
+        has its size read here, once, and never on a download: one wider or higher than the bound,
+        or larger in pixels, is refused with `media.picture_too_large`; one whose size cannot be
+        read is refused as not a picture. A refusal removes the staged bytes. Idempotent:
         confirming a READY or held object succeeds and changes nothing, which is what makes an
         upload confirmed twice one media object.
       parameters:
