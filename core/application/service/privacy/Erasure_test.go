@@ -57,6 +57,21 @@ type erasureStore struct {
 	// blanked instead of removed.
 	writingsGone map[repository.ContributionKind][]shared.ID
 	blankedOf    map[repository.ContributionKind]int
+	// signIn is what EndSignIn finds of the person's ways in; signInEnds records, per call, whether
+	// it was told the account ends.
+	signIn     repository.SignInEnded
+	signInEnds []bool
+}
+
+func (e *erasureStore) EndSignIn(_ context.Context, _ shared.ID, accountEnds bool, _ time.Time) (repository.SignInEnded, error) {
+	if err := e.step("sign-in"); err != nil {
+		return repository.SignInEnded{}, err
+	}
+	e.signInEnds = append(e.signInEnds, accountEnds)
+	if !accountEnds {
+		return repository.SignInEnded{Connections: e.signIn.Connections}, nil
+	}
+	return e.signIn, nil
 }
 
 func (e *erasureStore) DeleteWritings(
@@ -1039,5 +1054,70 @@ func TestAnAnonymisationLeavesWhatThePersonWroteOutsideEntries(t *testing.T) {
 	}
 	if erased.Writings != 0 || len(h.storage.writingsGone) != 0 {
 		t.Errorf("an anonymisation removed %v", h.storage.writingsGone)
+	}
+}
+
+// UC-PRV-03 check 3 (#1545): an erasure that ends the account ends every way in, and the trail
+// counts each kind; a passkey counts among the credentials.
+func TestAnErasureEndsEverySignInAndCountsEachKind(t *testing.T) {
+	h := newErasureHarness()
+	h.storage.signIn = repository.SignInEnded{
+		SecondFactors: 1, RecoveryCodes: 10, Passwords: 3, ProviderLinks: 2, Sessions: 4, AppGrants: 5,
+		Passkeys: 1, Connections: 6,
+	}
+
+	erased, err := h.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeAnonymize))
+	if err != nil {
+		t.Fatalf("erasing: %v", err)
+	}
+	if !reflect.DeepEqual(h.storage.signInEnds, []bool{true}) {
+		t.Fatalf("the sign-in step was told %v, want once that the account ends", h.storage.signInEnds)
+	}
+	if erased.Credentials != 3 {
+		t.Errorf("%d credentials, want the two tokens and the passkey", erased.Credentials)
+	}
+	trail := map[string]any{}
+	for field, change := range h.audit.entries[len(h.audit.entries)-1].Changes {
+		trail[field] = change.(map[string]any)["to"]
+	}
+	want := map[string]int{
+		"second_factors": 1, "recovery_codes": 10, "passwords": 3, "provider_links": 2, "sessions": 4,
+		"app_grants": 5, "connections": 6,
+	}
+	for field, count := range want {
+		if trail[field] != count {
+			t.Errorf("the trail's %s is %v, want %d", field, trail[field], count)
+		}
+	}
+}
+
+// Point 4, option (1): an account a hold keeps loses its connections to other servers and keeps
+// its passkeys and the rest of its ways in.
+func TestAKeptAccountEndsOnlyItsConnections(t *testing.T) {
+	h := newErasureHarness()
+	h.holds.holds = lifecycle.Holds{{ID: erasureHoldID, Scope: lifecycle.HoldAccount, ScopeID: subjectID}}
+	h.storage.signIn = repository.SignInEnded{Passkeys: 1, Sessions: 2, Connections: 1}
+
+	erased, err := h.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete))
+	if err != nil {
+		t.Fatalf("erasing: %v", err)
+	}
+	if !reflect.DeepEqual(h.storage.signInEnds, []bool{false}) {
+		t.Fatalf("the sign-in step was told %v, want once that the account stays", h.storage.signInEnds)
+	}
+	if erased.Connections != 1 || erased.Sessions != 0 || erased.Credentials != 2 {
+		t.Errorf("a kept account ended %+v", erased)
+	}
+}
+
+// A refused erasure ends no way in: the refusals come before the sign-in step.
+func TestARefusedErasureEndsNoSignIn(t *testing.T) {
+	h := newErasureHarness()
+	h.storage.runningRules = 1
+	if _, err := h.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete)); err == nil {
+		t.Fatal("a full deletion of a rule runner went ahead")
+	}
+	if slices.Contains(h.storage.order, "sign-in") {
+		t.Errorf("the refused erasure ran the sign-in step: %v", h.storage.order)
 	}
 }

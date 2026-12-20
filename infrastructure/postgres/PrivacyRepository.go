@@ -687,7 +687,6 @@ func (r PrivacyRepository) RevokeCredentials(
 		"the access tokens":  queries.DeleteCredentialsOfAccount,
 		"the calendar feeds": queries.DeleteFeedsOfAccount,
 		"the sync devices":   queries.DeleteDevicesOfAccount,
-		"the passkeys":       queries.DeletePasskeysOfAccount,
 	} {
 		rows, err := remove(ctx, id)
 		if err != nil {
@@ -702,6 +701,69 @@ func (r PrivacyRepository) RevokeCredentials(
 		return 0, erasureFailed("ending the invitation of an account", err)
 	}
 	return int(removed + rows), nil
+}
+
+// EndSignIn is the erasure's sign-in step (data-protection.md §4.1). Every statement stays in the
+// transaction's workspace by row level security.
+func (r PrivacyRepository) EndSignIn(
+	ctx context.Context, accountID shared.ID, accountEnds bool, at time.Time,
+) (repository.SignInEnded, error) {
+	queries, id, err := r.accountQuery(ctx, accountID)
+	if err != nil {
+		return repository.SignInEnded{}, err
+	}
+	var ended repository.SignInEnded
+	count := func(into *int, what string, rows int64, err error) error {
+		if err != nil {
+			return erasureFailed("ending "+what+" of an account", err)
+		}
+		*into += int(rows)
+		return nil
+	}
+
+	for what, remove := range map[string]func(context.Context, pgtype.UUID) (int64, error){
+		"the file store connections":    queries.DeleteFileStoreConnectionsOfAccount,
+		"the file store authorisations": queries.DeleteFileStoreAuthorizationsOfAccount,
+		"the calendar authorisations":   queries.DeleteCalendarPushAuthorizationsOfAccount,
+	} {
+		rows, err := remove(ctx, id)
+		if err := count(&ended.Connections, what, rows, err); err != nil {
+			return repository.SignInEnded{}, err
+		}
+	}
+	if !accountEnds {
+		return ended, nil
+	}
+
+	for _, step := range []struct {
+		what   string
+		into   *int
+		remove func(context.Context, pgtype.UUID) (int64, error)
+	}{
+		{"the second factor", &ended.SecondFactors, queries.DisableMfa},
+		{"the recovery codes", &ended.RecoveryCodes, queries.DeleteRecoveryCodes},
+		{"the earlier passwords", &ended.Passwords, queries.DeletePasswordHistoryOfAccount},
+		{"the provider links", &ended.ProviderLinks, queries.UnlinkAccountIdentities},
+		{"the passkeys", &ended.Passkeys, queries.DeletePasskeysOfAccount},
+	} {
+		rows, err := step.remove(ctx, id)
+		if err := count(step.into, step.what, rows, err); err != nil {
+			return repository.SignInEnded{}, err
+		}
+	}
+	rows, err := queries.RevokeAllSessionsForAccount(ctx, sqlc.RevokeAllSessionsForAccountParams{
+		AccountID: id, RevokedAt: timestampOf(at),
+	})
+	if err := count(&ended.Sessions, "the open sessions", rows, err); err != nil {
+		return repository.SignInEnded{}, err
+	}
+	rows, err = queries.RevokeOauthGrantsOfAccount(ctx, sqlc.RevokeOauthGrantsOfAccountParams{
+		AccountID: id, RevokedAt: timestampOf(at),
+	})
+	if err := count(&ended.AppGrants, "the app grants", rows, err); err != nil {
+		return repository.SignInEnded{}, err
+	}
+	return ended, nil
 }
 
 // DiscardNotifications removes what was sent to them and what was about to be, and the mark of an

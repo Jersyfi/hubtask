@@ -262,9 +262,15 @@ type Erasure interface {
 	IntegrationsNaming(ctx context.Context, accountID shared.ID) (IntegrationsAs, error)
 
 	// RevokeCredentials removes every token, calendar feed and sync device of the person, and ends
-	// an invitation nobody accepted at the given moment. Called in both modes: an anonymised account
-	// keeps its row and must not keep a credential that still works.
+	// an invitation nobody accepted at the given moment. Called in both modes and for a kept
+	// account: an anonymised account keeps its row and must not keep a credential that still works.
 	RevokeCredentials(ctx context.Context, accountID shared.ID, at time.Time) (int, error)
+	// EndSignIn removes the connections that act for the person on another server - file store
+	// connections, pending file store and calendar authorisations - in every erasure. Where the
+	// account ends it also removes every other way in: the second factor, the recovery codes, the
+	// earlier passwords, the provider links and the passkeys, and revokes the open sessions and the
+	// app grants at the given moment (data-protection.md §4.1).
+	EndSignIn(ctx context.Context, accountID shared.ID, accountEnds bool, at time.Time) (SignInEnded, error)
 
 	// DiscardNotifications removes what was sent to them and what was about to be.
 	DiscardNotifications(ctx context.Context, accountID shared.ID) (int, error)
@@ -493,3 +499,16 @@ type IntegrationsAs struct {
 
 // Any reports whether one of them acts as the account.
 func (i IntegrationsAs) Any() bool { return i.Connectors+i.Hooks+i.Agents > 0 }
+
+// SignInEnded is what EndSignIn removed or revoked, by kind. Connections counts the file store
+// connections with the pending file store and calendar authorisations.
+type SignInEnded struct {
+	SecondFactors int
+	RecoveryCodes int
+	Passwords     int
+	ProviderLinks int
+	Sessions      int
+	AppGrants     int
+	Passkeys      int
+	Connections   int
+}

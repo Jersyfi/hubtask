@@ -114,8 +114,18 @@ type LastMember interface {
 // what an operator reads afterwards: "the person is gone" is not a statement anybody can check,
 // and a count per location is.
 type Erased struct {
-	Mode          domain.ErasureMode
-	Credentials   int
+	Mode domain.ErasureMode
+	// Credentials are the tokens, feeds, devices and passkeys, and an invitation ended.
+	Credentials int
+	// SecondFactors to AppGrants are the ways in the sign-in step ended where the account ends;
+	// Connections are the file stores and pending authorisations it ends in every erasure.
+	SecondFactors int
+	RecoveryCodes int
+	Passwords     int
+	ProviderLinks int
+	Sessions      int
+	AppGrants     int
+	Connections   int
 	Notifications int
 	// AiDrafts are what AI drafted for the person alone and the words they asked with.
 	AiDrafts int
@@ -267,13 +277,22 @@ func (e Eraser) erase(
 		}
 
 		// Credentials and notifications go whatever is kept: they are no evidence, and no hold in
-		// this system reaches them (data-protection.md §4.1). A kept account keeps its password,
-		// so the person still signs in; an invitation nobody accepted ends.
+		// this system reaches them (data-protection.md §4.1). An invitation nobody accepted ends.
 		credentials, err := e.Erasure.RevokeCredentials(ctx, subject, now)
 		if err != nil {
 			return err
 		}
-		erased.Credentials = credentials
+		// The connections to other servers go in every erasure, for the same reason. A kept
+		// account keeps its other ways in, its password and passkeys, so the person still signs
+		// in (point 4's option (1)); an account that ends loses them all.
+		ended, err := e.Erasure.EndSignIn(ctx, subject, plan.Account != domain.AccountKept, now)
+		if err != nil {
+			return err
+		}
+		erased.Credentials = credentials + ended.Passkeys
+		erased.SecondFactors, erased.RecoveryCodes, erased.Passwords = ended.SecondFactors, ended.RecoveryCodes, ended.Passwords
+		erased.ProviderLinks, erased.Sessions, erased.AppGrants = ended.ProviderLinks, ended.Sessions, ended.AppGrants
+		erased.Connections = ended.Connections
 
 		// The person's own rules are their configuration, like an AI draft for them alone: they go
 		// whatever is kept. The count above is of the workspace's rules only.
@@ -644,6 +663,13 @@ func (e Eraser) record(
 	changes := []audit.Change{
 		{Field: "mode", Classification: audit.Open, To: string(erased.Mode)},
 		{Field: "credentials", Classification: audit.Open, To: erased.Credentials},
+		{Field: "second_factors", Classification: audit.Open, To: erased.SecondFactors},
+		{Field: "recovery_codes", Classification: audit.Open, To: erased.RecoveryCodes},
+		{Field: "passwords", Classification: audit.Open, To: erased.Passwords},
+		{Field: "provider_links", Classification: audit.Open, To: erased.ProviderLinks},
+		{Field: "sessions", Classification: audit.Open, To: erased.Sessions},
+		{Field: "app_grants", Classification: audit.Open, To: erased.AppGrants},
+		{Field: "connections", Classification: audit.Open, To: erased.Connections},
 		{Field: "notifications", Classification: audit.Open, To: erased.Notifications},
 		{Field: "ai_drafts", Classification: audit.Open, To: erased.AiDrafts},
 		{Field: "kudos", Classification: audit.Open, To: erased.Kudos},
