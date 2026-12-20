@@ -15,7 +15,7 @@ no further issue is created out of this round; whatever comes up is handled insi
 - **The demo:** a fresh database and server on the pushed head, after the final runs.
 - **The urgent start** (point 72, route A): #1982 and #2030 are task pull requests of their own on
   `main`, before stage 1. This branch takes `main` in once both are merged; its migrations start at
-  0478.
+  0481.
 - **The page restore** (point 73): Part 1 is built in stage 5. Part 2 is built after it, once a
   review of its own has passed.
 - **The skill change** to `run-concept` is not part of this run's build; the owner reads it at the
@@ -100,7 +100,7 @@ the release paragraph of §6 and reaches `main` with this pull request.
 | Point | Answer | Built in |
 |---|---|---|
 | 72 | route A: two task pull requests first | U.1, U.2 |
-| 2 | a wrongly marked file comes back, from one release after the counting ships | U.2, stage 2 |
+| 2 | a wrongly marked file comes back, from one release after the counting ships | U.2 (#2035) |
 | 6 | release v0.11.0 now, apart from the concept | after U.1 and U.2 merge |
 | 73 | Part 1 now, Part 2 later with its own review | 5p1, 5p2 |
 | 1 | the count is the owner's to run | stage 0 asks |
