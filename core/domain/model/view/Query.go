@@ -975,8 +975,18 @@ func editDistance(a, b string) int {
 
 // FormatQuery writes a query in the `field: value` spelling ParseQuery reads back to the same
 // query: the free words, the kinds, the filter, the flags, the sort. ok is false for a tree no
-// such text spells (an operator a field's spelling has no form for, a malformed node).
+// such text spells (an operator a field's spelling has no form for, a malformed node) and for one
+// written longer than MaxLineLength, which ParseQuery would refuse: the writer spaces its lists, so
+// a text that parsed near the bound can grow past it.
 func FormatQuery(q Query) (string, bool) {
+	text, ok := formatQuery(q)
+	if !ok || len(text) > MaxLineLength {
+		return "", false
+	}
+	return text, true
+}
+
+func formatQuery(q Query) (string, bool) {
 	var parts []string
 	if q.Words != "" {
 		parts = append(parts, spelled(q.Words))

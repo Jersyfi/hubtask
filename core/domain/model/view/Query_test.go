@@ -72,6 +72,34 @@ func FuzzParseQuery(f *testing.F) {
 	})
 }
 
+// A query that parses is written within the bound and reads back to itself, or it is not written:
+// the writer spells lists wider than the person typed them, so a text near MaxLineLength can grow
+// past it.
+func TestAWrittenQueryReadsBackOrIsNotWritten(t *testing.T) {
+	for name, text := range map[string]string{
+		"kinds written longer":  "type:task" + strings.Repeat(",task", 789),
+		"people written longer": "who:me" + strings.Repeat(",me", 1299),
+		"a short query":         "who: me, none due: 2026-01-01..+2w sort: -due",
+	} {
+		t.Run(name, func(t *testing.T) {
+			q, err := ParseQuery(text, "/q")
+			if err != nil {
+				t.Fatalf("%d bytes are refused: %v", len(text), err)
+			}
+			formatted, ok := FormatQuery(q)
+			if !ok {
+				return
+			}
+			if len(formatted) > MaxLineLength {
+				t.Fatalf("%d bytes are written as %d, past the bound of %d", len(text), len(formatted), MaxLineLength)
+			}
+			if again, err := ParseQuery(formatted, "/q"); err != nil || !reflect.DeepEqual(again, q) {
+				t.Fatalf("the written query reads otherwise: %v", err)
+			}
+		})
+	}
+}
+
 // UC-WRK-43 check 2: every key the catalogue serves is one the parser reads, with examples that
 // read, and its field is one the grammar knows.
 func TestEveryCatalogueKeyIsRead(t *testing.T) {
