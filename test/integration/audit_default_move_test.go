@@ -225,6 +225,48 @@ func deleteWithoutMarker(ctx context.Context, t *testing.T, tx pgx.Tx) string {
 	return "the trigger does not fire on the detached default: " + tag.String()
 }
 
+// While the move waits for its exclusive lock, every audit write of every workspace queues behind
+// it. So it waits for a reader that holds the trail open for a second at most, then fails, and the
+// leader tries again the next hour.
+func TestTheMoveGivesWayToAnOpenReader(t *testing.T) {
+	ctx := context.Background()
+	admin, _ := databaseMigratedTo(ctx, t, "audit_move_wait", latestMigration(t))
+	app := appPoolOf(ctx, t, "audit_move_wait")
+	tenant := freshID(t)
+	if _, err := admin.Exec(ctx, `INSERT INTO tenant (id, slug, display_name) VALUES ($1, $2, 'Wait')`,
+		tenant.String(), slugOf(tenant)); err != nil {
+		t.Fatalf("seeding the tenant: %v", err)
+	}
+	if _, err := admin.Exec(ctx, `
+		INSERT INTO audit_log (id, tenant_id, seq, occurred_at, action, outcome, actor_type, hash)
+		VALUES (gen_random_uuid(), $1, 1, $2, 'container.created', 'SUCCESS', 'SYSTEM', '\x00')`,
+		tenant.String(), moveMonth); err != nil {
+		t.Fatalf("writing a stray entry: %v", err)
+	}
+
+	reader, err := admin.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	defer func() { _ = reader.Rollback(ctx) }()
+	if _, err := reader.Exec(ctx, `LOCK audit_log IN ACCESS SHARE MODE`); err != nil {
+		t.Fatalf("holding the trail open: %v", err)
+	}
+
+	callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	start := time.Now()
+	_, err = app.Exec(callCtx, `SELECT * FROM move_audit_default_month(NULL)`)
+	took := time.Since(start)
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "55P03" {
+		t.Errorf("the move behind an open reader answered %v, want lock_not_available", err)
+	}
+	if took > 2*time.Second {
+		t.Errorf("the move waited %s for its lock, want about a second at most", took)
+	}
+}
+
 // Entries that landed in the catch-all partition move into their month, each workspace's whole and
 // as its own (UC-AUD-07 check 3): the month then goes whole like any other with each workspace's
 // count, and the chain still verifies. A row of a workspace that no longer exists stops its
@@ -356,6 +398,7 @@ func TestAStrayMonthMovesIntoItsOwnPartition(t *testing.T) {
 	if left := inDefault(blocked); left != 2 {
 		t.Errorf("the left-over month holds %d entries in the default after the next move, want 2", left)
 	}
+
 	if nothing := move(); nothing.Outcome != "" {
 		t.Errorf("with only a left-over month the move answered %+v, want nothing", nothing)
 	}

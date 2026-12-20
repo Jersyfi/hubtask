@@ -5748,7 +5748,7 @@ GRANT EXECUTE ON FUNCTION drop_audit_partition(integer) TO hubtask_app;
 -- left_over. With no month given it leaves out a month the instance journal records as left over.
 CREATE OR REPLACE FUNCTION move_audit_default_month(month date)
 RETURNS TABLE (moved_month date, moved bigint, outcome text)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp SET lock_timeout = '1s' AS $$
 DECLARE
   caller   text := coalesce(current_setting('app.tenant_id', true), '');
   everyone uuid[];

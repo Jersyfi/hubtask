@@ -7,6 +7,8 @@
 -- database. With no month given, it takes the oldest month the default holds that the instance
 -- journal does not record as left over. Rows of a workspace that no longer exists make the attach
 -- refuse; the move is then undone whole, nothing deleted, and the answer says left_over.
+-- While the detach waits for its lock, every audit write queues behind it: it waits a second at
+-- most and the call fails with lock_not_available; the leader tries again the next hour.
 --
 -- Forward-only and safe for a rolling update: a new function, which a pod of the previous release
 -- never calls.
@@ -15,7 +17,7 @@
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION move_audit_default_month(month date)
 RETURNS TABLE (moved_month date, moved bigint, outcome text)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp SET lock_timeout = '1s' AS $$
 DECLARE
   caller   text := coalesce(current_setting('app.tenant_id', true), '');
   everyone uuid[];
