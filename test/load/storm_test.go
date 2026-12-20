@@ -67,8 +67,9 @@ type StormFinding struct {
 // The claim is about the neighbour, not about the storm. A storm that is refused, throttled or
 // slowed is a correct outcome; a neighbour whose reads got slower because of it is not.
 //
-// Here the storm drives one token: once refused, it is refused for its whole Retry-After, so few
-// bulks are written and the run proves above all that the refusals cost the neighbour nothing.
+// Here the storm drives one token. A refused token waits out its Retry-After, yet the recorded runs
+// wrote 12 to 16 bulks with their fan-out, as many as the many tokens' storm: the workspace's share
+// of two in flight limits both, not the token's wait.
 func TestTheAutomationStormDoesNotStarveTheTenantNextDoor(t *testing.T) {
 	stack := runningStack(t)
 	defer scenario("storm")()
@@ -78,9 +79,10 @@ func TestTheAutomationStormDoesNotStarveTheTenantNextDoor(t *testing.T) {
 	runStorm(t, stack, "automation storm", "storm-latest.json", []string{stack.tenants[0].token}, 0)
 }
 
-// The same storm from many tokens of one workspace, so that a refused token's wait does not
-// stop the flood: the workspace keeps its share of the threshold writing through the whole
-// storm, its writes fan out, and the neighbour still barely notices.
+// The same storm from many tokens of one workspace, so that no worker ever waits on a refused
+// token. It gets as many bulks through as the one-token storm (12 to 16 in the recorded runs):
+// the workspace's share of two in flight is the limit. This test holds that share writing in
+// every third of the storm, and the neighbour still barely notices.
 func TestAStormFromManyTokensKeepsItsShareAndDoesNotStarveTheTenantNextDoor(t *testing.T) {
 	stack := runningStack(t)
 	defer scenario("storm")()
@@ -92,13 +94,14 @@ func TestAStormFromManyTokensKeepsItsShareAndDoesNotStarveTheTenantNextDoor(t *t
 }
 
 // stormTokens is how many tokens the second storm spreads over: four per worker, so that a worker
-// whose token waits out a refusal always holds another.
+// whose token waits out a refusal always holds another. It does not raise what is written; the
+// share does that.
 const stormTokens = 4 * stormWorkers
 
 // minAcceptedPerThird is the second storm's floor: in each third of the storm window, as many
 // accepted bulks as the workspace's share admits at once - two, a quarter of the stack's
-// threshold of eight. A bulk of two hundred creates with its fan-out holds its slot for seconds,
-// so a share that keeps writing passes it with room (four a third were measured).
+// threshold of eight. A bulk of two hundred creates with its fan-out holds its slot for seconds;
+// four a third were recorded, by the share, whichever the tokens.
 const minAcceptedPerThird = 2
 
 func runStorm(t *testing.T, stack *stack, name, evidence string, tokens []string, acceptedPerThird int64) {
@@ -143,8 +146,8 @@ func runStorm(t *testing.T, stack *stack, name, evidence string, tokens []string
 	writeEvidence(t, evidence, finding)
 
 	// 1. There was a storm. A run in which the bulk was refused before it did anything would
-	//    prove the shedder and nothing about fairness; the many tokens' storm must keep writing
-	//    through the whole window.
+	//    prove the shedder and nothing about fairness. The share keeps either storm writing
+	//    through the window; the floor per third is held for the many tokens' storm.
 	if finding.BulkAccepted == 0 {
 		t.Fatalf("no bulk write was accepted, so nothing stormed (%d were shed)", finding.BulkShed)
 	}
