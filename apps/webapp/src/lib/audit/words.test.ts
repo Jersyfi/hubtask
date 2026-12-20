@@ -35,3 +35,14 @@ test('an unknown verb or thing still reads as words', () => {
   assert.equal(actionWords('approval.frobnicated', 'approval', words), 'Something done to: Approval');
   assert.equal(actionWords('mystery.read', 'mystery', words), 'Something read');
 });
+
+// A privacy case the job set waiting reads as stopped in the trail, in both languages.
+test('a privacy request that waits reads as stopped', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { format } = await import('../i18n/format.ts');
+  for (const [language, want] of [['en', 'Privacy request stopped'], ['de', 'Datenschutzanfrage angehalten']]) {
+    const catalogue = JSON.parse(readFileSync(new URL(`../../../../../locales/${language}.json`, import.meta.url), 'utf8')) as Record<string, string>;
+    const real: Catalogue = { t: (code, params) => format(catalogue[code]!, params ?? {}, language!), has: (code) => code in catalogue };
+    assert.equal(actionWords('dsr.blocked', 'data_subject_request', real), want);
+  }
+});
