@@ -52,22 +52,33 @@ type ItemAttachmentWriter struct {
 	Gate        EntryGate
 	Attachments mediarepo.Attachments
 	Media       MediaReferences
-	Authorizer  Authorizer
-	Events      outbox.Events
-	Changes     changelog.ChangeLog
-	Audit       audit.Sink
-	Activity    ActivityJournal
-	UnitOfWork  persistence.UnitOfWork
-	Clock       clock.Clock
-	IDs         clock.IDGenerator
-	HLC         clock.HLCSource
+	// Placing answers the file an attach puts on the entry: the one named, or the placer's own
+	// copy; nil puts the one named (media.Placing).
+	Placing    FilePlacing
+	Authorizer Authorizer
+	Events     outbox.Events
+	Changes    changelog.ChangeLog
+	Audit      audit.Sink
+	Activity   ActivityJournal
+	UnitOfWork persistence.UnitOfWork
+	Clock      clock.Clock
+	IDs        clock.IDGenerator
+	HLC        clock.HLCSource
+}
+
+// FilePlacing is the media module's one answer to how a person puts a file they name at a place:
+// refused as not found where they neither uploaded it nor read it at a place that holds it, as
+// their own copy of an office file they may change at no place that holds it (UC-MED-06).
+type FilePlacing interface {
+	Place(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID) (shared.ID, error)
 }
 
 // AttachMedia puts a file on an entry.
 //
-// The bytes are shared, never copied: attaching the same object to three entries is three
-// references to one file, which is what the reference count counts and what the reconciliation job
-// decides deletion by (data-protection.md §5).
+// The bytes are shared: attaching the same object to three entries is three references to one
+// file, which is what the reference count counts and what the reconciliation job decides deletion
+// by (data-protection.md §5). The one exception is the placer's own copy of an office file that
+// FilePlacing answers.
 type AttachMedia struct {
 	Writer ItemAttachmentWriter
 }
@@ -170,6 +181,14 @@ func (w ItemAttachmentWriter) change(
 		On:         changing(subject),
 	}); err != nil {
 		return ItemAttachmentSet{}, err
+	}
+	// Outside the transaction, as storage is: a copy is written before the entry holds it.
+	if want == attaching && w.Placing != nil {
+		placed, err := w.Placing.Place(ctx, actor, cmd.MediaID)
+		if err != nil {
+			return ItemAttachmentSet{}, mediaOrNotFound(err, cmd.MediaID)
+		}
+		cmd.MediaID = placed
 	}
 
 	var carried ItemAttachmentSet
@@ -406,12 +425,15 @@ func (h AttachMedia) Descriptor() usecase.Descriptor {
 		Name:       AttachMediaName,
 		Summary: "Attaches a media object to an entry. The object has to be READY, staged as an " +
 			"attachment and of this workspace, and the entry's type has to carry attachments at " +
-			"all: an activity does not. The bytes are shared, never copied - attaching raises the " +
-			"object's reference count. Idempotent: an entry that already carries it succeeds and " +
-			"announces nothing.",
-		SideEffects: "Writes the link and its merge tag, raises the media reference count, " +
-			"announces " + string(event.AttachmentAdded) + ", records the change for offline " +
-			"clients, writes an audit entry and a step of the entry's history.",
+			"all: an activity does not. It is one the caller uploaded or one a place they read " +
+			"holds; any other is not found. An office file the caller may change at no place that " +
+			"holds it is attached as the caller's own copy; every other file is shared - attaching " +
+			"raises the object's reference count. Idempotent: an entry that already carries it " +
+			"succeeds and announces nothing.",
+		SideEffects: "Writes the link and its merge tag, raises the media reference count; for an " +
+			"office file it attaches as a copy, stores the copy, which counts against the " +
+			"workspace's storage; announces " + string(event.AttachmentAdded) + ", records the " +
+			"change for offline clients, writes an audit entry and a step of the entry's history.",
 		TokenScope: itemsWrite,
 		Input:      attachmentInput("The entry to attach to.", "The media object to attach."),
 		Audit: usecase.AuditDeclaration{

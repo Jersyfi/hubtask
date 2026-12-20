@@ -2598,6 +2598,10 @@ func run() error {
 	// Placing an office file asks the one question editing asks: may the person change a place
 	// that holds it (UC-CNV-08 check 2, UC-DOC-14 check 5). Set before the descriptors copy them.
 	boardStudio.Writers, pageSpace.Writers = wopiHost, wopiHost
+	// An entry and an inventory object put a file the placer neither uploaded nor reads at a place
+	// that holds it nowhere, and an office file they change at no such place as their own copy.
+	filePlacing := mediaservice.Placing{Host: wopiHost, Copier: officeCopies}
+	attachmentWriter.Placing, inventory.Placing = filePlacing, filePlacing
 	documentServers := mediaservice.DocumentServers{
 		Wopi: postgres.WopiRepository{}, Authorizer: authorizer, Audit: auditSink,
 		UnitOfWork: unitOfWork, Clock: clockadapter.System{},

@@ -33684,7 +33684,7 @@ type UploadMediaContentParams struct {
 
 // StartMediaEditingParams defines parameters for StartMediaEditing.
 type StartMediaEditingParams struct {
-	// Holder Where the person opened the file: `item:<id>`, `whiteboard:<id>` or `page:<id>`. Given, the right to change the file is asked at that holder alone, which must hold the file; absent, only at the place the file was first put, and the file opens read only where that place is not known.
+	// Holder Where the person opened the file: `item:<id>`, `whiteboard:<id>`, `page:<id>` or `ci:<id>`. Given, the right to change the file is asked at that holder alone, which must hold the file; absent, only at the place the file was first put, and the file opens read only where that place is not known.
 	Holder *string `form:"holder,omitempty" json:"holder,omitempty"`
 }
 

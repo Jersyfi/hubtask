@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/event"
 	"github.com/Jersyfi/hubtask/core/domain/model/activity"
 	media "github.com/Jersyfi/hubtask/core/domain/model/media"
@@ -360,4 +361,64 @@ func sweptAttachment() media.Object {
 	sweptAt := now
 	object.DeletedAt = &sweptAt
 	return object
+}
+
+// placer is the media module's answer to how a file is put (media.Placing).
+type placer struct {
+	answer shared.ID
+	err    error
+	asked  []shared.ID
+}
+
+func (p *placer) Place(_ context.Context, _ appshared.ActorContext, mediaID shared.ID) (shared.ID, error) {
+	p.asked = append(p.asked, mediaID)
+	if p.err != nil || !p.answer.IsZero() {
+		return p.answer, p.err
+	}
+	return mediaID, nil
+}
+
+// An entry holds what the media module answers for the file named: the file itself, the placer's
+// own copy of an office file they may change at no place that holds it, or nothing - a file they
+// neither uploaded nor read anywhere is not found, as an unknown one is (UC-MED-06, T-04).
+func TestAnEntryHoldsTheFileThePlacingAnswers(t *testing.T) {
+	copied := shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")
+	for name, tc := range map[string]struct {
+		placer *placer
+		want   []shared.ID
+	}{
+		"its own upload, as itself": {placer: &placer{}, want: []shared.ID{receiptID}},
+		"somebody else's office file, as the own copy": {
+			placer: &placer{answer: copied}, want: []shared.ID{copied},
+		},
+		"a file read at no place that holds it": {placer: &placer{err: shared.ErrNotFound}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newAttachmentHarness(t)
+			h.withItem(domain.ItemTask)
+			h.media.stored[copied] = readyAttachment(copied)
+			h.attach.Writer.Placing = tc.placer
+
+			set, err := h.attach.Execute(t.Context(), actor(), attachCmd())
+			if len(tc.placer.asked) != 1 || tc.placer.asked[0] != receiptID {
+				t.Errorf("the placing was asked about %v", tc.placer.asked)
+			}
+			if tc.want == nil {
+				if err == nil || shared.AsError(err).DetailCode != "media.not_found" ||
+					len(h.attachments.carried[attachedItem]) != 0 {
+					t.Fatalf("attached %v, %v; want media.not_found", set, err)
+				}
+				if len(h.audit.entries) != 0 || len(h.events.appended) != 0 {
+					t.Errorf("a refused attach wrote %v", h.audit.entries)
+				}
+				return
+			}
+			if err != nil || !slices.Equal(set.MediaIDs, tc.want) {
+				t.Fatalf("the entry carries %v, %v; want %v", set.MediaIDs, err, tc.want)
+			}
+			if h.media.deltas[tc.want[0]] != 1 {
+				t.Errorf("the counts moved %v", h.media.deltas)
+			}
+		})
+	}
 }
