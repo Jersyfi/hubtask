@@ -95,8 +95,11 @@ queued for the next account.
 completed, moved, sorted and trashed; labels, members and attachments added or removed (bytes
 uploaded online first, §4.2); comments added; reminders and an entry's series set, changed and
 removed; a template applied; hubs, collections, label definitions and columns created, renamed and
-deleted. What stays online although it is structure - a container's structure, policies, privacy
-and place, a column's place, a template's definition, views - is refused offline with
+deleted; and, where the server answers `features.offline_moves`, a page or a board moved in its hub
+and a hub or a collection ranked among its siblings. A change to an entry, page, board or container
+the copy does not hold is refused offline, so the copy never predicts a partial record. What stays
+online although it is structure - a container's structure, policies and privacy, a collection's
+move to another hub, a column's place, a template's definition, views - is refused offline with
 `sync.needs_connection`. A file captured offline stays refused in the browser, whose copy is not
 encrypted; the installed apps keep its bytes in their encrypted copy (the engine's `holdsFiles`)
 and, when the connection returns, upload them, then add the attachment, before anything made after
@@ -363,7 +366,7 @@ logged.
 | Sets | Labels, members, attachments | An **OR-set**: additions and removals carry their own tags, so a label added offline survives a concurrent removal of another. An attachment's bytes reach the server first, online (`RequestMediaUpload`, `ConfirmMediaUpload`); only then is the `SET_ADD` pushed. `watchers` is in the contract's enum but no use case writes one: a push naming it is `503 sync.set_unavailable`, not recorded, and kept by the client; any other unknown set is `sync.set_unknown` |
 | Maps | Custom field values (`custom_fields`) | **LWW per key**, via the HLC: one change log entry per key, carrying only that key, one key written per call. A cleared key travels as an explicit null; an absent key means "not touched" |
 | Ordering / position | Order in lists and boards | **Fractional indexing**: a lexicographic key between the neighbours, so devices insert without renumbering; collisions resolve through the device ID |
-| Hierarchy | `parent_id`, moving | LWW with server-side cycle detection; a cycle is rejected (`sync.cycle_detected`) and shown to the user |
+| Hierarchy | `parent_id`, moving | LWW with server-side cycle detection; a cycle is rejected (`sync.cycle_detected`) and shown to the user. A page's (`parent_id`), a board's (`parent_page_id`) and a hub's or collection's place (`order_key`) the same: the latest move wins on the place's own clock, which only a move stamps; an older one is answered `MERGED` with the place as it stands, a refused one `REJECTED` with the place as the person still reads it |
 | An entry's level and its parent in another place | `level`, `part_of_id` on an entry ([domain-model.md](./domain-model.md) §2, §3.4) | **Server-side, never merged.** `ITEM_CREATE` takes `level`, judged as `CreateWorkItem` judges it (a door that names none gets the default level), and refuses `part_of_id`; `ITEM_PATCH` refuses both (`sync.field_not_mergeable`). A change of an entry's level (`ChangeEntryLevel`) and a parent in another place set or cleared are written online only. Every entry record carries `level`, a system level's key included. `part_of_id` reaches only a device whose account may read the parent's collection, named beside it in the record; any other device gets `part_of: {available: false}` and no id, and a record that names the id without that collection loses it. The initial sync judges the same way (`StreamChanges.partOfNarrowed`) |
 | Appending lists | Comments, activities | Append-only, no conflicts |
 | Child entities with an identity | Reminders | **Whole** for creation and deletion (an `UPSERT` with the whole reminder, a payload-less `DELETE`), then **LWW per field**, one entry per field that moved. `channels` and `recipients` merge as scalars. `fire_at` (derived from the offset and the due date) and `state` are the server's and never merge; `state` reaches a device as its own entry when a reminder fires or is cancelled, for reconciling local notifications (§8) |
@@ -483,8 +486,10 @@ server reads, the timer being the caller's. The device's moments are held to the
 ahead of it is now, a start more than a day before it is `timers.ran_too_long` - so a timer started
 and stopped without the server records the minutes it ran, not the minutes the push waited. The
 answer names the caller's account, under which the walk hands the timer out; a stop answers nothing,
-and the record it wrote and the timer's removal arrive with the stream. While a stop waits, the web
-app reads the timer as stopped.
+and the record it wrote and the timer's removal arrive with the stream. A stop that finds no timer
+running, or whose moment lies before the running timer's start - a newer timer started on another
+device meanwhile - is answered `MERGED` and changes nothing: the newer timer runs on. While a stop
+waits, the web app reads the timer as stopped.
 
 The person's own time records are the second: `time_record` (user-experience.md §5.11). An upsert
 records time through `LogTime` - its key is the identifier the device minted, which the server's
@@ -542,6 +547,12 @@ A device may hold data whose access was revoked long ago.
 * The event stream also notifies the device.
 * **Devices.** A device identifier bound to another account is `sync.device_foreign`. A forgotten device is blocked, not erased: `sync.device_revoked` until it registers under a new identifier. A device silent longer than the `DEVICE` retention period (30 days by default) is removed by the retention sweep, which first revokes the session it last synchronised under, so it must sign in again and discards its cache.
 * Mutations on objects without current permission are rejected with `forbidden` and shown as rejected, never swallowed.
+* The device files every record by the container its envelope names (`container_id`, `null` for
+  what belongs to the whole workspace), so `ACCESS_REVOKED` removes a hub's pages, boards, board
+  comments, entry types and stored conflicts with it, and what belongs to the workspace stays. A
+  copy filed before this rule takes one fresh snapshot and drops the records it no longer delivers.
+  An answer to a push that arrives after the revocation brings nothing back; a refused change whose
+  subject is gone is listed as no longer available.
 * The local cache is personal data on an end device: encrypted at rest, deleted completely on sign-out, never holding another tenant's data (§9 rule 6).
 
 ---
