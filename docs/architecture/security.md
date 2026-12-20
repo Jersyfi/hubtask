@@ -266,12 +266,15 @@ by store and outcome, as `encryption.resealed` in the workspace's trail when any
 
 **The WOPI access token** ([ADR-0104](../adr/ADR-0104-wopi-host-and-file-viewer.md)) is a
 credential kind of its own: an HMAC under the purpose label `hubtask/wopi/v1`, carrying the tenant,
-the person, the file, a write flag and an expiry two hours out; never stored, never logged (the
+the person, the file, a write flag, the place it was opened from where one is named, and an expiry
+two hours out; never stored, never logged (the
 query string is not a log field), refused alike when forged, expired or presented for another
 file. The document server presents it on every call; each call is asked again in the application
-layer whether its person reads the file, and to write, whether they may change an entry, a board or a
-page holding it, never a file a template of the workspace keeps - a page's writers answered by the Knowledge context through a port, never read
-from its tables. The token's write flag only narrows.
+layer whether its person reads the file, and to write, whether they may change the one place the
+right is asked at - the place the token names, else the place the file was first put, else its
+single holder; a file with several holders and none of these opens read only -, never a file a
+template of the workspace keeps; a page's writers answered by the Knowledge context through a
+port, never read from its tables. The token's write flag only narrows.
 
 ---
 
