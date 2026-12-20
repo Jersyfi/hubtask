@@ -1357,15 +1357,16 @@ func formatLeaf(node map[string]any, top, negated bool) (string, bool) {
 			}
 			return prefix + text, true
 		}
+		// A sign only binds to a bare value: before a phrase it is read as a word of its own.
+		if strings.HasPrefix(text, `"`) {
+			return "", false
+		}
 		switch effective {
 		case "EQ":
 			return prefix + "=" + text, true
 		case "CONTAINS":
 			return prefix + "~" + text, true
 		case "STARTS_WITH":
-			if strings.HasPrefix(text, `"`) {
-				return "", false
-			}
 			return prefix + text + "*", true
 		}
 	}
