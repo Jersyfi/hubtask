@@ -5417,7 +5417,9 @@ func run() error {
 		// The synchronisation epoch a restore advances (backup-restore.md §8.3), so that every
 		// device's cursor minted before is refused and the restored rows reach them through the walk.
 		Epochs: postgres.NewEpochRepository(),
-		Clock:  clockadapter.System{}, IDs: ids,
+		// A purchase platform learns of a restore in place and of one into a new workspace.
+		Platform: platformEvents,
+		Clock:    clockadapter.System{}, IDs: ids,
 		SchemaVersion: schemaVersion(), Batch: backupservice.DefaultRestoreBatch,
 		// The archive carries no timers (§8.4): what a restore wrote gets its clocks back.
 		Clocks: []backupservice.ClockRearmer{

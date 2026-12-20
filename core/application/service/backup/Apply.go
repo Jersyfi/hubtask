@@ -13,6 +13,8 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/archive"
 	repository "github.com/Jersyfi/hubtask/core/application/repository/backup"
 	lifecyclerepo "github.com/Jersyfi/hubtask/core/application/repository/lifecycle"
+	"github.com/Jersyfi/hubtask/core/application/service/platform"
+	"github.com/Jersyfi/hubtask/core/domain/event"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/backup"
 	"github.com/Jersyfi/hubtask/core/domain/model/lifecycle"
 	"github.com/Jersyfi/hubtask/core/domain/model/media"
@@ -66,8 +68,11 @@ type Applier struct {
 	// the rows a restore wrote are in no change log entry. A restore into a new workspace advances
 	// nothing: no device holds its cursor yet.
 	Epochs EpochAdvancer
-	Clock  clock.Clock
-	IDs    clock.IDGenerator
+	// Platform tells a purchase platform a workspace was restored in place, or created by a
+	// restore into a new one (multi-tenancy.md §4.3). Its zero value tells nobody.
+	Platform platform.Recorder
+	Clock    clock.Clock
+	IDs      clock.IDGenerator
 	// Clocks re-arm the durable timers of what a restore wrote: the archive carries no timers
 	// (§8.4), so a goal, an approval or a page review it brought back would otherwise never fire.
 	Clocks []ClockRearmer
@@ -511,6 +516,16 @@ func (a Applier) takeSafetyCopy(ctx context.Context, in ApplyInput, ready *claim
 func (a Applier) succeed(
 	ctx context.Context, in ApplyInput, report domain.Report, ready claimed,
 ) error {
+	wrote := !ready.restore.DryRun && ready.restore.Mode.Writes()
+	if wrote && ready.restore.Mode == domain.RestoreNewTenant {
+		// The new workspace's own transaction: the event reads the row it is about, and the
+		// restore's row is the asker's. Keyed by the restore, so a resumed one writes it once.
+		if err := a.UnitOfWork.Within(ctx, ready.into, func(ctx context.Context) error {
+			return a.tellPlatform(ctx, event.WorkspaceCreated, in.RestoreID)
+		}); err != nil {
+			return err
+		}
+	}
 	return a.UnitOfWork.Within(ctx, persistence.Scope{TenantID: in.TenantID}, func(ctx context.Context) error {
 		if err := a.Restores.Finish(ctx, domain.RestoreOutcome{
 			ID: in.RestoreID, Status: domain.RestoreSucceeded, Report: report,
@@ -522,12 +537,21 @@ func (a Applier) succeed(
 		// in no change log entry, and every cursor minted before this moment - during the restore
 		// included - has to be refused (backup-restore.md §12 B-5). Not on a dry run, which wrote
 		// nothing, and not into a new workspace, whose cursor nobody holds.
-		if ready.restore.DryRun || !ready.restore.Mode.Writes() || ready.restore.Mode == domain.RestoreNewTenant {
+		if !wrote || ready.restore.Mode == domain.RestoreNewTenant {
 			return nil
 		}
-		_, err := a.Epochs.Advance(ctx)
-		return err
+		if _, err := a.Epochs.Advance(ctx); err != nil {
+			return err
+		}
+		return a.tellPlatform(ctx, event.WorkspaceRestored, in.RestoreID)
 	})
+}
+
+// tellPlatform writes the installation event about the transaction's workspace, once per restore.
+func (a Applier) tellPlatform(ctx context.Context, eventType event.Type, restoreID shared.ID) error {
+	_, err := a.Platform.RecordOnce(ctx, eventType, event.Actor{Kind: shared.ActorSystem}, a.Clock.Now(),
+		nil, "restore:"+restoreID.String())
+	return err
 }
 
 // Abandon closes a restore whose job the queue has given up on.

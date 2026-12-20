@@ -628,7 +628,10 @@ purchase or billing platform can drive Hubtask: it pushes state in and reads use
   but are never switched off for being unreachable: the operator is told and the dead letters stay
   re-deliverable. Every event carries the workspace's id, reference, status, plan, version and
   moment, never content; "a limit reached" is sent once per crossing - again only after a create of
-  that kind was admitted, or at a changed limit - and "the AI budget spent" once a day. The same events are read
+  that kind was admitted, or at a changed limit - and "the AI budget spent" once a day. A restore
+  in place sends "restored" once, the workspace's address and state kept and its version raised;
+  a restore into a new workspace sends "created"; a whole-installation restore sends none. The
+  same events are read
   forward from a cursor (`GET /admin/events`), numbered in commit order (a number is drawn under an
   installation-wide lock held until the transaction ends), so a platform that was down misses
   nothing.
