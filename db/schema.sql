@@ -5853,6 +5853,9 @@ BEGIN
     -- Taken after the search: a workspace that writes into the month meanwhile is missed, the
     -- attach then refuses, and the search runs once more under the lock, where nothing changes.
     LOCK TABLE ONLY audit_log IN ACCESS EXCLUSIVE MODE;
+    -- Only who reads the default by its name holds it now: the move gives way at once rather than
+    -- wait under the trail's lock, and holds the default across the retry the block's undo frees.
+    LOCK TABLE audit_log_default IN ACCESS EXCLUSIVE MODE NOWAIT;
     BEGIN
       ALTER TABLE audit_log DETACH PARTITION audit_log_default;
       PERFORM ensure_audit_partition(starts::date);

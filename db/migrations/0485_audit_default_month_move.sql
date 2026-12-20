@@ -14,7 +14,8 @@
 -- A workspace that wrote into the month between the search and the lock makes the attach refuse;
 -- the search then runs once more under the lock and the move once more. The lock is awaited a
 -- second at most; the call then fails with lock_not_available, the writes queued behind it go on,
--- and the leader tries again the next hour.
+-- and the leader tries again the next hour. A session reading the default by its name makes it
+-- fail at once with the same error, since the trail is held by then.
 --
 -- Forward-only and safe for a rolling update: a new function, which a pod of the previous release
 -- never calls.
@@ -115,6 +116,9 @@ BEGIN
     -- Taken after the search: a workspace that writes into the month meanwhile is missed, the
     -- attach then refuses, and the search runs once more under the lock, where nothing changes.
     LOCK TABLE ONLY audit_log IN ACCESS EXCLUSIVE MODE;
+    -- Only who reads the default by its name holds it now: the move gives way at once rather than
+    -- wait under the trail's lock, and holds the default across the retry the block's undo frees.
+    LOCK TABLE audit_log_default IN ACCESS EXCLUSIVE MODE NOWAIT;
     BEGIN
       ALTER TABLE audit_log DETACH PARTITION audit_log_default;
       PERFORM ensure_audit_partition(starts::date);

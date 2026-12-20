@@ -27,8 +27,11 @@ workspace's rows of the month into it, as that workspace, and attaches the defau
 month moves, every audit write and every read of the trail waits; for 10,000 entries that is about
 80 ms, with 1,000 workspaces about 100 ms. If an open transaction holds the trail, the move waits
 a second at most, and the writes and reads queued behind it with it; it then fails with
-`lock_not_available`, they go on, and the leader tries again the next hour. The instance journal records each
-move (`retention.default_month_moved`, with the month and the count).
+`lock_not_available`, they go on, and the leader tries again the next hour. If an open
+transaction reads the default partition by its name, as the queries below do, the move fails with
+the same error at once. A write is so held back at most that second and the move's own length.
+The instance journal records each move (`retention.default_month_moved`, with the month and the
+count).
 
 An alert that stays up past a few hours means the move cannot take a month by itself: the
 default partition holds a row of a workspace that no longer exists, so attaching it again fails

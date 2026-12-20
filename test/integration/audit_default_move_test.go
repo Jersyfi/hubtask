@@ -289,6 +289,79 @@ func TestTheMoveGivesWayToAnOpenReader(t *testing.T) {
 	}
 }
 
+// Somebody reading the default partition by its own name (RB-A34's first query) does not hold the
+// trail, so the move gets the trail and only then meets that reader at the detach. Waiting there
+// would hold every audit write behind the trail's exclusive lock for the move's whole second; the
+// move gives way at once instead, and the write queued behind it goes on.
+func TestTheMoveGivesWayAtOnceToAReaderOfTheDefault(t *testing.T) {
+	ctx := context.Background()
+	admin, _ := databaseMigratedTo(ctx, t, "audit_move_default_reader", latestMigration(t))
+	app := appPoolOf(ctx, t, "audit_move_default_reader")
+	tenant := freshID(t)
+	if _, err := admin.Exec(ctx, `INSERT INTO tenant (id, slug, display_name) VALUES ($1, $2, 'Reader')`,
+		tenant.String(), slugOf(tenant)); err != nil {
+		t.Fatalf("seeding the tenant: %v", err)
+	}
+	if _, err := admin.Exec(ctx, `
+		INSERT INTO audit_log (id, tenant_id, seq, occurred_at, action, outcome, actor_type, hash)
+		VALUES (gen_random_uuid(), $1, 1, $2, 'container.created', 'SUCCESS', 'SYSTEM', '\x00')`,
+		tenant.String(), moveMonth); err != nil {
+		t.Fatalf("writing a stray entry: %v", err)
+	}
+
+	operator, err := admin.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	defer func() { _ = operator.Rollback(ctx) }()
+	if _, err := operator.Exec(ctx, `SELECT count(*) FROM audit_log_default`); err != nil {
+		t.Fatalf("reading the default by its name: %v", err)
+	}
+	// A reader of the trail ends soon after the move and a write queue behind it.
+	reader, err := admin.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	defer func() { _ = reader.Rollback(ctx) }()
+	if _, err := reader.Exec(ctx, `LOCK audit_log IN ACCESS SHARE MODE`); err != nil {
+		t.Fatalf("holding the trail open: %v", err)
+	}
+
+	callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	moving := make(chan error, 1)
+	go func() {
+		_, err := app.Exec(callCtx, `SELECT * FROM move_audit_default_month(NULL)`)
+		moving <- err
+	}()
+	awaitLockWaiters(ctx, t, admin, 1)
+	writeStart := time.Now()
+	writing := make(chan error, 1)
+	go func() {
+		entry := auditEntry(tenant, "container.created", "reader")
+		writing <- postgres.NewUnitOfWork(app).Within(ctx, persistence.Scope{TenantID: tenant},
+			func(ctx context.Context) error { return postgres.NewAuditSink(generator{t}).Append(ctx, entry) })
+	}()
+	awaitLockWaiters(ctx, t, admin, 2)
+	if err := reader.Commit(ctx); err != nil {
+		t.Fatalf("closing the reader: %v", err)
+	}
+	err = <-moving
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "55P03" {
+		t.Errorf("the move beside a reader of the default answered %v, want lock_not_available", err)
+	}
+	if err := <-writing; err != nil {
+		t.Errorf("the write queued behind the move failed: %v, want it to go on", err)
+	}
+	held := time.Since(writeStart)
+	t.Logf("the write queued behind the move took %s", held)
+	// Waiting at the detach holds it a second and more; giving way at once, tens of milliseconds.
+	if held > 500*time.Millisecond {
+		t.Errorf("the write was held back %s, want the move to give way at once", held)
+	}
+}
+
 // A person's trail write is never failed by the move: it waits for it, at most for the move's own
 // bound, and lands in the month's partition once the move made it. A write takes the trail's locks
 // parent first (the chain's tail is read, then the entry inserted), so a move that held the default
