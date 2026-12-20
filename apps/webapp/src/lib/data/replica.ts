@@ -124,6 +124,17 @@ export function belowOf(
 }
 
 /**
+ * Whether the server applies a page's, a board's and a container's move from the queue
+ * (`features.offline_moves`), handed over with the manifest as the types are (C-86). Until it is
+ * known, a move is not queued: an older server would refuse each one as an unknown kind.
+ */
+let offlineMoves = false;
+
+export function useOfflineMoves(features: Readonly<Record<string, unknown>> | undefined): void {
+  offlineMoves = features?.offline_moves === true;
+}
+
+/**
  * The installation's types, handed over by `capabilities.svelte.ts` when the manifest arrives.
  * Until then no mark is answered: before the manifest nothing is shown as available, and a mark
  * derived from a guess would say something the client cannot know.
@@ -1423,6 +1434,9 @@ export async function mutationFor(
     return undefined;
   }
 
+  match = /^\/(pages|whiteboards|containers)\/([^/:]+):(move|reorder)$/.exec(pathname);
+  if (match?.[1] && match[2] && method === 'POST') return placeOf(match[1], match[3] ?? '', match[2], fields, helpers.storage);
+
   if (pathname === '/timer:start' || pathname === '/timer:stop' || pathname === '/timer') {
     return timerOf(method, pathname, fields, helpers);
   }
@@ -1603,6 +1617,73 @@ async function moveOf(
     return undefined;
   }
   return { kind: 'MOVE', itemId, payload: { parent_id: parentId, collection_id: collectionId, order_key: orderKey } };
+}
+
+/** A held record that is not deleted, trashed or deleted on the server. */
+async function heldPlace(storage: Storage, collection: string, id: string): Promise<Document | undefined> {
+  const record = await storage.get<StoredRecord<Document>>(collection, id);
+  if (!record || record.tombstone || record.document.trashed_at || record.document.deleted_at) return undefined;
+  return record.document;
+}
+
+/** A key between two neighbours, or `undefined` where the held keys name no place between them. */
+function keyBetween(previous: string, next: string): string | undefined {
+  try {
+    return orderKeyBetween(previous, next);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A page's or a board's move, or a hub's or collection's reorder, as `PAGE_MOVE`,
+ * `WHITEBOARD_MOVE` or `CONTAINER_REORDER` (offline-sync.md §4.2): the online body travels as it
+ * is, and the prediction is the place the server would give it - the parent and a key minted
+ * between the neighbours the copy holds, as `placeAfter` and `ReorderContainer` mint it. Only
+ * where the server applies these kinds; a subject, a parent or a neighbour the copy lacks names no
+ * place, and the move goes online (C-88). A collection's `:move` to another hub stays online.
+ */
+async function placeOf(
+  route: string, verb: string, id: string, body: Record<string, unknown>, storage: Storage,
+): Promise<QueuedWrite | undefined> {
+  if (!offlineMoves) return undefined;
+  const keyOf = (row: Document) => String((route === 'containers' ? row.order_key : row.position ?? row.order_key) ?? '');
+  if (route === 'containers') {
+    if (verb !== 'reorder') return undefined;
+    const moving = await heldPlace(storage, 'containers', id);
+    if (!moving) return undefined;
+    const siblings = (await documents(storage, 'containers'))
+      .filter((row) => row.id !== id && !row.deleted_at && (row.parent_id ?? null) === (moving.parent_id ?? null) && (moving.parent_id || row.type === moving.type))
+      .sort(byOrderKey);
+    const before = typeof body.before_container_id === 'string' ? body.before_container_id : null;
+    const at = before ? siblings.findIndex((row) => row.id === before) : siblings.length;
+    if (at < 0) return undefined;
+    const key = keyBetween(at > 0 ? keyOf(siblings[at - 1] as Document) : '', at < siblings.length ? keyOf(siblings[at] as Document) : '');
+    return key === undefined ? undefined : { kind: 'CONTAINER_REORDER', itemId: '', entityId: id, payload: body, fields: { order_key: key } };
+  }
+  if (verb !== 'move') return undefined;
+  const isPage = route === 'pages';
+  const moving = await heldPlace(storage, route, id);
+  if (!moving) return undefined;
+  const parentField = isPage ? 'parent_id' : 'parent_page_id';
+  const parentId = typeof body[parentField] === 'string' ? (body[parentField] as string) : null;
+  if (parentId && !(await heldPlace(storage, 'pages', parentId))) return undefined;
+  // Pages and boards share one order under a parent, as `mergedByKey` lists them.
+  const pages = (await documents(storage, 'pages')).filter((row) => (row.parent_id ?? null) === parentId);
+  const boards = (await documents(storage, 'whiteboards')).filter((row) => (row.parent_page_id ?? null) === parentId);
+  const deleted = new Set([...(await storage.all<StoredRecord<Document>>('pages')), ...(await storage.all<StoredRecord<Document>>('whiteboards'))]
+    .filter((record) => record.tombstone).map((record) => record.id));
+  const siblings = [...pages, ...boards]
+    .filter((row) => row.id !== id && row.hub_id === moving.hub_id && !row.trashed_at && !deleted.has(String(row.id)))
+    .sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : keyOf(a) > keyOf(b) ? 1 : 0));
+  const after = typeof body.after_id === 'string' ? body.after_id : null;
+  const at = after ? siblings.findIndex((row) => row.id === after) : -1;
+  if (after && at < 0) return undefined;
+  const key = keyBetween(at >= 0 ? keyOf(siblings[at] as Document) : '', at + 1 < siblings.length ? keyOf(siblings[at + 1] as Document) : '');
+  if (key === undefined) return undefined;
+  return isPage
+    ? { kind: 'PAGE_MOVE', itemId: '', entityId: id, payload: body, fields: { parent_id: parentId, position: key } }
+    : { kind: 'WHITEBOARD_MOVE', itemId: '', entityId: id, payload: body, fields: { parent_page_id: parentId, order_key: key } };
 }
 
 /** The Monday of a day's week, as the server counts weeks (ISO, Monday first). */
