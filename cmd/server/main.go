@@ -4352,6 +4352,22 @@ func run() error {
 
 	var api *http.Server
 	if cfg.HasRole(envport.RoleAPI) {
+		// Load shedding's refusals, written as a line per scope, workspace and minute
+		// (rest.ShedSummary); the timer writes a minute that no refusal follows.
+		shedSummary := rest.NewShedSummary(clockadapter.System{}.Now)
+		concurrency.Go(ctx, "shed.summary", func(ctx context.Context) {
+			ticker := time.NewTicker(10 * time.Second)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					shedSummary.Flush(ctx)
+					return
+				case <-ticker.C:
+					shedSummary.Flush(ctx)
+				}
+			}
+		})
 		// The routes come from api/openapi.yaml through the generated registration list; nothing
 		// here names a path (ADR-0004). Operations without a use case yet answer 404 - the route
 		// exists because the contract declares it, not because it works.
@@ -4362,7 +4378,7 @@ func run() error {
 		// object-storage installation they are never reached - the token this server would have to
 		// have minted is one it never mints there.
 		// The owner's way out without a target (UC-BAK-07 check 7): the export's archive, streamed.
-		controller.WorkspaceArchive = &rest.WorkspaceArchiveDoor{Concurrent: cfg.Backup.ConcurrentDownloads, Downloads: adminservice.DownloadWorkspaceArchive{
+		controller.WorkspaceArchive = &rest.WorkspaceArchiveDoor{Concurrent: cfg.Backup.ConcurrentDownloads, Signals: metrics, Summary: shedSummary, Downloads: adminservice.DownloadWorkspaceArchive{
 			Roles: authorizer, StepUp: stepUpVerifier, Downloads: postgres.NewAdminTenantRepository(),
 			Quota: quotaGuard, Audit: auditSink, UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids,
 			Archive: adminservice.TenantExportArchivist{
@@ -4863,7 +4879,7 @@ func run() error {
 						BaseURL: cfg.BaseURL, InstallationHost: installationHost, Tenancy: cfg.Tenancy,
 					},
 					Serve: rest.Secured{CORS: cfg.CORS, Next: rest.BuildMarked{Build: build, Routes: apiRoutes, Next: rest.Shedding{
-						Routes: apiRoutes, Admit: admit, Signals: metrics, Refused: refusedBearers,
+						Routes: apiRoutes, Admit: admit, Signals: metrics, Refused: refusedBearers, Summary: shedSummary,
 						Next: rest.Bounded{
 							MaxBodyBytes: cfg.Request.MaxBodyBytes,
 							// The mail door's own bound: a message is not a document, and the
@@ -4947,7 +4963,7 @@ func run() error {
 																		Bucket: rest.TenantBucket(
 																			cfg.RateLimit.TenantPerMinute, cfg.RateLimit.TenantDepth()),
 																		Next: rest.TenantShedding{
-																			Routes: apiRoutes, Admit: admitTenant, Signals: metrics, Refused: refusedBearers,
+																			Routes: apiRoutes, Admit: admitTenant, Signals: metrics, Refused: refusedBearers, Summary: shedSummary,
 																			Next: rest.Idempotent{
 																				Guard:  idempotency.Guard{Store: postgres.NewIdempotencyStore(), UnitOfWork: unitOfWork},
 																				Routes: apiRoutes,

@@ -42,6 +42,10 @@ type WorkspaceArchiveDoor struct {
 	// and a snapshot for hours - and refuses the next with 503 before anything is claimed. Zero is
 	// no bound.
 	Concurrent int
+	// Signals and Summary count and summarise a refused download as the shedder does its calls.
+	// Optional; nil records nothing.
+	Signals LimitSignals
+	Summary *ShedSummary
 
 	once  sync.Once
 	slots chan struct{}
@@ -72,6 +76,10 @@ func (d *WorkspaceArchiveDoor) DownloadWorkspaceArchive(
 	// Before the step-up proof and the day's window are spent on a download that cannot run.
 	release, admitted := d.admit()
 	if !admitted {
+		if d.Signals != nil {
+			d.Signals.RateLimited(r.Context(), "load_shed:archive_download")
+		}
+		d.Summary.refused("load_shed:archive_download", "")
 		w.Header().Set("Retry-After", strconv.Itoa(int(downloadRetryAfter.Seconds())))
 		WriteProblem(w, shared.ErrUnavailable.WithDetail("capacity.shed").WithParams(map[string]string{
 			"class": "archive_download", "retry_after_seconds": strconv.Itoa(int(downloadRetryAfter.Seconds())),

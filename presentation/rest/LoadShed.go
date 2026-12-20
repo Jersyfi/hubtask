@@ -82,6 +82,8 @@ type Shedding struct {
 	Signals LimitSignals
 	// Refused holds the bearers the second stage refused. Optional; nil remembers none.
 	Refused *RefusedBearers
+	// Summary writes the refusals as a line per scope and minute. Optional; nil writes none.
+	Summary *ShedSummary
 }
 
 func (s Shedding) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -97,8 +99,8 @@ func (s Shedding) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if DeferrableRoutes[route] && s.Refused != nil {
-		if err := s.Refused.refusal(r); err != nil {
-			s.refuse(w, r, err, "load_shed_tenant")
+		if workspace, err := s.Refused.refusal(r); err != nil {
+			s.refuse(w, r, err, "load_shed_tenant", workspace)
 			return
 		}
 	}
@@ -108,16 +110,17 @@ func (s Shedding) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		defer release()
 	}
 	if err != nil {
-		s.refuse(w, r, err, shedScope(DeferrableRoutes[route]))
+		s.refuse(w, r, err, shedScope(DeferrableRoutes[route]), "")
 		return
 	}
 	s.Next.ServeHTTP(w, r)
 }
 
-func (s Shedding) refuse(w http.ResponseWriter, r *http.Request, err error, scope string) {
+func (s Shedding) refuse(w http.ResponseWriter, r *http.Request, err error, scope, workspace string) {
 	if s.Signals != nil {
 		s.Signals.RateLimited(r.Context(), scope)
 	}
+	s.Summary.refused(scope, workspace)
 	if seconds := retryAfterOf(err); seconds != "" {
 		w.Header().Set("Retry-After", seconds)
 	}
@@ -170,6 +173,8 @@ type TenantShedding struct {
 	Signals LimitSignals
 	// Refused remembers a refused bearer for the first stage. Optional; nil remembers none.
 	Refused *RefusedBearers
+	// Summary writes the refusals as a line per workspace and minute. Optional; nil writes none.
+	Summary *ShedSummary
 }
 
 func (s TenantShedding) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -189,11 +194,12 @@ func (s TenantShedding) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		if s.Refused != nil {
-			s.Refused.remember(r, err)
+			s.Refused.remember(r, err, actor.TenantID.String())
 		}
 		if s.Signals != nil {
 			s.Signals.RateLimited(r.Context(), "load_shed_tenant")
 		}
+		s.Summary.refused("load_shed_tenant", actor.TenantID.String())
 		if seconds := retryAfterOf(err); seconds != "" {
 			w.Header().Set("Retry-After", seconds)
 		}

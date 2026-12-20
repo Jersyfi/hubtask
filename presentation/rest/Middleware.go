@@ -185,8 +185,9 @@ func logUnlogged(ctx context.Context, route, method string, recorder *statusReco
 	if recorder.problem != nil {
 		domainErr := shared.AsError(recorder.problem)
 		if domainErr.DetailCode == shedDetail {
-			// The shedder working as designed, counted by its signal; a line per refusal would be
-			// the load the refusal exists to avoid (multi-tenancy.md §4).
+			// The shedder working as designed: counted by its signal and summarised once a minute
+			// (ShedSummary); a line per refusal would be the load the refusal exists to avoid
+			// (observability-reliability.md §3.1, §6).
 			return
 		}
 		if domainErr.Category == shared.CategoryUnavailable {

@@ -30,8 +30,9 @@ type RefusedBearers struct {
 }
 
 type refusal struct {
-	err   *shared.Error
-	until time.Time
+	err       *shared.Error
+	until     time.Time
+	workspace string
 }
 
 // NewRefusedBearers takes the server's clock, so a test sets the time.
@@ -39,8 +40,9 @@ func NewRefusedBearers(now func() time.Time) *RefusedBearers {
 	return &RefusedBearers{now: now, refusals: map[string]refusal{}}
 }
 
-// remember keeps the request's bearer refused for the Retry-After its refusal carries.
-func (b *RefusedBearers) remember(r *http.Request, err error) {
+// remember keeps the request's bearer refused for the Retry-After its refusal carries, with the
+// workspace it was refused for.
+func (b *RefusedBearers) remember(r *http.Request, err error, workspace string) {
 	var problem *shared.Error
 	seconds, convErr := strconv.Atoi(retryAfterOf(err))
 	key, ok := bearerKey(r)
@@ -51,15 +53,15 @@ func (b *RefusedBearers) remember(r *http.Request, err error) {
 	b.mutex.Lock()
 	defer b.mutex.Unlock()
 	b.sweep(now)
-	b.refusals[key] = refusal{err: problem, until: now.Add(time.Duration(seconds) * time.Second)}
+	b.refusals[key] = refusal{err: problem, until: now.Add(time.Duration(seconds) * time.Second), workspace: workspace}
 }
 
-// refusal answers the remembered refusal with the time that remains, while some does, and nil
-// otherwise.
-func (b *RefusedBearers) refusal(r *http.Request) error {
+// refusal answers the remembered refusal with the time that remains and its workspace, while
+// some time remains, and nil otherwise.
+func (b *RefusedBearers) refusal(r *http.Request) (string, error) {
 	key, ok := bearerKey(r)
 	if !ok {
-		return nil
+		return "", nil
 	}
 	now := b.now()
 	b.mutex.Lock()
@@ -67,14 +69,14 @@ func (b *RefusedBearers) refusal(r *http.Request) error {
 	b.sweep(now)
 	held, found := b.refusals[key]
 	if !found || !now.Before(held.until) {
-		return nil
+		return "", nil
 	}
 	params := map[string]string{}
 	for name, value := range held.err.Params {
 		params[name] = value
 	}
 	params["retry_after_seconds"] = strconv.Itoa(int(math.Ceil(held.until.Sub(now).Seconds())))
-	return held.err.WithParams(params)
+	return held.workspace, held.err.WithParams(params)
 }
 
 // sweep drops expired refusals. Called under the lock, at most once per interval.

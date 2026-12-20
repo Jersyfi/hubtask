@@ -164,9 +164,9 @@ func TestAnOutageWhileAuthenticatingIsAWarningWithItsCause(t *testing.T) {
 	}
 }
 
-// A shed call is the shedder working as designed, counted by its signal (load_shed:*): it writes
-// no line, because a refusal must cost nothing and a storm is refused thousands of times a second
-// (multi-tenancy.md §4; test/load/storm_test.go).
+// A shed call is the shedder working as designed, counted by its signal (load_shed:*) and
+// summarised once a minute (ShedSummary): it writes no line of its own, as a storm is refused
+// thousands of times a second (observability-reliability.md §3.1, §6).
 func TestAShedCallWritesNoLine(t *testing.T) {
 	lines := captureLogs(t)
 	mux := http.NewServeMux()
