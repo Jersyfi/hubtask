@@ -261,10 +261,10 @@ func (h AttachCiMedia) Descriptor() usecase.Descriptor {
 		SideEffects: "Writes the link, raises the reference count, a step of the object's history and an audit " +
 			"entry; for an office file it puts on as a copy, stores the copy, which counts against the workspace's " +
 			"storage.",
-		TokenScope:  cisWrite,
-		Input:       filesInput("attach"),
-		Audit:       usecase.AuditDeclaration{Action: CIFileAttachedAction, TargetType: ciTarget, Severity: audit.SeverityInfo, Required: true},
-		Handler:     filesHandler(h.Execute),
+		TokenScope: cisWrite,
+		Input:      filesInput("attach"),
+		Audit:      usecase.AuditDeclaration{Action: CIFileAttachedAction, TargetType: ciTarget, Severity: audit.SeverityInfo, Required: true},
+		Handler:    filesHandler(h.Execute),
 	})
 }
 
