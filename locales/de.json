@@ -2186,7 +2186,7 @@
   "admin.reset_link_provider": "Dieses Konto meldet sich über seinen Anbieter an, der es weiter hereinlässt; es gibt kein Passwort zurückzusetzen. Melde dich dort an.",
   "admin.operator_not_active": "Nur ein aktives Konto kann Betreiber sein. Ein eingeladenes Konto wird es, sobald seine Person sich angemeldet hat; ein deaktiviertes, sobald es wieder aktiviert ist.",
   "admin.workspace_has_owner": "Dieser Arbeitsbereich hat noch einen Eigentümer, darum wird vom Rechner aus keiner benannt. Nichts wurde geändert.",
-  "admin.owner_cannot_act": "Eigentümer kann nur eine Person werden, deren Konto aktiv oder eingeschränkt ist; dieses ist keins von beiden.",
+  "admin.owner_cannot_act": "Eigentümer kann nur eine Person werden, deren Konto aktiv ist; dieses ist es nicht.",
   "admin.operator_not_registered": "Dieses Konto steht nicht im Betreiberverzeichnis. Lies die Liste neu.",
   "admin.operator_outcome_unknown": "Das Betreiberverzeichnis hat etwas geantwortet, das dieser Server nicht kennt. Nichts wurde festgehalten; versuche es noch einmal.",
   "cli.operator_usage": "Aufruf: hubtask operator add --workspace <Kurzname> --email <Adresse>",

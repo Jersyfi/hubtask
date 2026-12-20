@@ -29,8 +29,8 @@ type AccountByAddress interface {
 
 // GrantOwnerFromMachine is `hubtask workspace grant-owner --workspace <short name> --email
 // <address>` (UC-INS-03 check 6): the way back for a workspace that has no owner who counts, such
-// as one whose only owner's erasure was applied again. It makes one of the workspace's own members
-// who can act its owner, recorded in its trail and the installation's journal as the machine's.
+// as one whose only owner's erasure was applied again. It makes one of the workspace's own active
+// members its owner, recorded in its trail and the installation's journal as the machine's.
 //
 // The door is access to the machine, as for RecoverWorkspace: no route and no Descriptor. The
 // decision is here (rule 2): refused while an owner who counts remains, decided under the owners'
@@ -79,8 +79,8 @@ func (h GrantOwnerFromMachine) Execute(ctx context.Context, slug, email string) 
 		if err != nil {
 			return err
 		}
-		// The condition the owners' query applies: a person who can act.
-		if account.Kind != domain.AccountUser || !account.Status.MayAct() {
+		// Only an active person (UC-INS-03 check 6); a restricted owner still counts above.
+		if account.Kind != domain.AccountUser || account.Status != domain.AccountActive {
 			return shared.ErrValidation.WithDetail("admin.owner_cannot_act")
 		}
 

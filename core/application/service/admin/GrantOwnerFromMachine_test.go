@@ -105,7 +105,7 @@ func newGrantOwnerFixture(status domain.AccountStatus, paths ...identityrepo.Own
 // owner, in the workspace's trail and the installation's journal as the machine's, and the
 // purchase platform hears that the owners changed.
 func TestTheMachineGrantsAnOwnerlessWorkspaceAnOwner(t *testing.T) {
-	for _, status := range []domain.AccountStatus{domain.AccountActive, domain.AccountRestricted} {
+	for _, status := range []domain.AccountStatus{domain.AccountActive} {
 		t.Run(string(status), func(t *testing.T) {
 			f := newGrantOwnerFixture(status)
 
@@ -183,6 +183,10 @@ func TestTheMachineGrantsNoOwnerItMayNot(t *testing.T) {
 		},
 		{
 			name: "a disabled account", status: domain.AccountDisabled,
+			slug: "acme", email: "member@example.com", code: "admin.owner_cannot_act", kind: shared.ErrValidation,
+		},
+		{
+			name: "a restricted account", status: domain.AccountRestricted,
 			slug: "acme", email: "member@example.com", code: "admin.owner_cannot_act", kind: shared.ErrValidation,
 		},
 		{

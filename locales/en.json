@@ -575,7 +575,7 @@
   "admin.reset_link_provider": "This account signs in through its provider, which still lets it in; there is no password to reset. Sign in there.",
   "admin.operator_not_active": "Only an active account can be an operator. An invited account becomes one once its person has signed in; a disabled one, once it is enabled again.",
   "admin.workspace_has_owner": "This workspace still has an owner, so none is named from the machine. Nothing was changed.",
-  "admin.owner_cannot_act": "Only a person whose account is active or restricted can become the owner; this one is neither.",
+  "admin.owner_cannot_act": "Only a person whose account is active can become the owner; this one is not.",
   "admin.operator_not_registered": "This account is not in the operator register. Read the list again.",
   "admin.operator_outcome_unknown": "The operator register answered something this server does not know. Nothing was recorded; try again.",
   "cli.operator_usage": "Usage: hubtask operator add --workspace <short name> --email <address>",

@@ -445,8 +445,9 @@ takes the event with it.
    (`core/application/repository/identity/Port.go:473-482`). Any path whose account counts
    (`USER`, `ACTIVE` or `RESTRICTED`, `LastOwner.go:74-78`) refuses `admin.workspace_has_owner`.
 3. Find the account among the workspace's members by address. None: `admin.operator_unknown_account`
-   (whether its words fit is read at the step, ledger §8). Not a person who counts:
-   `admin.owner_cannot_act`.
+   (whether its words fit is read at the step, ledger §8). Not a `USER` whose account is `ACTIVE`
+   (UC-INS-03 check 6, "an active member"; a `RESTRICTED` one is refused although it counts as an
+   owner in step 2): `admin.owner_cannot_act`.
 4. Upsert the `OWNER` grant at the workspace scope; `membership.granted` in the workspace's trail,
    actor `SYSTEM`, label `machine`; `Recorder.OwnersChanged` in multi mode.
 5. Journal `instance.owner_granted` with the account's and the workspace's identifiers, never the
