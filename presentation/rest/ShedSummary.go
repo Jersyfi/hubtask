@@ -90,7 +90,7 @@ func writeShedLines(ctx context.Context, lines []shedLine) {
 			slog.Int("refused", line.count),
 		}
 		if line.key.workspace != "" {
-			attrs = append(attrs, slog.String("workspace", line.key.workspace))
+			attrs = append(attrs, slog.String("tenant_id", line.key.workspace))
 		}
 		slog.LogAttrs(ctx, slog.LevelWarn, "load shedding refused calls", attrs...)
 	}

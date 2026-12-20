@@ -4355,7 +4355,7 @@ func run() error {
 		// Load shedding's refusals, written as a line per scope, workspace and minute
 		// (rest.ShedSummary); the timer writes a minute that no refusal follows.
 		shedSummary := rest.NewShedSummary(clockadapter.System{}.Now)
-		concurrency.Go(ctx, "shed.summary", func(ctx context.Context) {
+		concurrency.Go(correlation.ContextWithComponent(ctx, "shed.summary"), "shed.summary", func(ctx context.Context) {
 			ticker := time.NewTicker(10 * time.Second)
 			defer ticker.Stop()
 			for {

@@ -45,10 +45,10 @@ func TestShedRefusalsAreSummarisedOncePerScopeAndMinute(t *testing.T) {
 			t.Errorf("line %+v, want WARN for the minute 10:00", line)
 		}
 	}
-	if line := byScope["load_shed:deferrable"]; line.attrs["refused"] != "3" || line.attrs["workspace"] != "" {
+	if line := byScope["load_shed:deferrable"]; line.attrs["refused"] != "3" || line.attrs["tenant_id"] != "" {
 		t.Errorf("the class's line %+v, want 3 refused and no workspace", line)
 	}
-	if line := byScope["load_shed_tenant"]; line.attrs["refused"] != "2" || line.attrs["workspace"] != noisy {
+	if line := byScope["load_shed_tenant"]; line.attrs["refused"] != "2" || line.attrs["tenant_id"] != noisy {
 		t.Errorf("the workspace's line %+v, want 2 refused for %s", line, noisy)
 	}
 
@@ -96,7 +96,7 @@ func TestBothStagesSummariseTheWorkspaceTheyRefused(t *testing.T) {
 	summary.Flush(t.Context())
 	got := lines()
 	if len(got) != 1 || got[0].attrs["scope"] != "load_shed_tenant" ||
-		got[0].attrs["workspace"] != noisy || got[0].attrs["refused"] != "2" {
+		got[0].attrs["tenant_id"] != noisy || got[0].attrs["refused"] != "2" {
 		t.Fatalf("lines %+v, want one line of 2 refusals for %s", got, noisy)
 	}
 }
