@@ -841,7 +841,8 @@ type LongRunning interface {
 }
 
 // Releaser is a handler that holds a lock outside the job table - a run row, a claim - and has to
-// let it go when the queue gives up on the job.
+// let it go when the queue gives up on the job, or whose own record must say that the queue gave
+// up - a privacy case that would otherwise read as being answered for ever.
 //
 // The runner calls Release once, when a job goes to the dead letter. Without it, a lock whose row
 // says RUNNING outlives the job that would have finished it: every later backup at that target is
