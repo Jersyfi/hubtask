@@ -258,3 +258,42 @@ func TestTimeRecordedOfflineIsSentThroughItsUseCases(t *testing.T) {
 		t.Errorf("the deletion's input was %v", in)
 	}
 }
+
+// UC-TIM-01 check 9, point 55: a stop queued offline that finds no timer running, or a running one
+// started after the device's moment - another timer, started since - is settled: MERGED, nothing
+// changed, the other timer left running. The use case's own refusal is what an online stop
+// answers, so the settling is the push's.
+func TestAStaleTimerStopIsSettledAndLeavesTheOtherTimer(t *testing.T) {
+	for _, code := range []string{"timers.not_running", "timers.not_started"} {
+		t.Run(code, func(t *testing.T) {
+			f := pushing(t)
+			f.catalogue.errs["StopTimer"] = shared.ErrValidation.WithDetail(code)
+			if code == "timers.not_running" {
+				f.catalogue.errs["StopTimer"] = shared.ErrNotFound.WithDetail(code)
+			}
+			stopped := pushOne(t, f, Mutation{
+				OpID: opB, Kind: domain.EntityPatch, Entity: domain.EntityTimer, EntityKey: "own",
+				Payload: map[string]any{"stopped_at": "2026-11-02T09:51:00Z", "zone": "Europe/Berlin"},
+			})
+			if stopped.Result != domain.Merged || stopped.Error != nil || stopped.ServerState != nil || stopped.EntityID != pusher().AccountID {
+				t.Errorf("a stale stop answered %+v, want MERGED without a state", stopped)
+			}
+			for _, name := range callNames(f) {
+				if name != "StopTimer" {
+					t.Errorf("a stale stop called %s", name)
+				}
+			}
+		})
+	}
+
+	// Any other refusal of a stop stays a refusal.
+	f := pushing(t)
+	f.catalogue.errs["StopTimer"] = shared.ErrValidation.WithDetail("timers.ran_too_long")
+	stopped := pushOne(t, f, Mutation{
+		OpID: opB, Kind: domain.EntityPatch, Entity: domain.EntityTimer, EntityKey: "own",
+		Payload: map[string]any{"stopped_at": "2026-11-02T09:51:00Z", "zone": "Europe/Berlin"},
+	})
+	if stopped.Result != domain.Rejected || stopped.Error.MessageCode != "timers.ran_too_long" {
+		t.Errorf("a stop run too long answered %+v, want REJECTED", stopped)
+	}
+}

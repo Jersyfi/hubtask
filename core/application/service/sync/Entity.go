@@ -97,9 +97,18 @@ func judgeEntity(m Mutation) error {
 	return nil
 }
 
+// staleStops are StopTimer's refusals of a stop whose timer is no longer the one running.
+var staleStops = map[string]bool{"timers.not_running": true, "timers.not_started": true}
+
 // entity applies one entity mutation.
 func (p PushChanges) entity(ctx context.Context, actor appshared.ActorContext, m Mutation) (Result, error) {
 	result, err := p.applyEntity(ctx, actor, m)
+	if err != nil && m.Entity == domain.EntityTimer && m.Kind == domain.EntityPatch && staleStops[shared.AsError(err).DetailCode] {
+		// A stop queued offline that finds no timer, or one started after the device's moment,
+		// stopped a timer that is gone: settled, nothing changed, the running one left (point 55).
+		// The use case refuses both, as it must for an online stop at a moment.
+		result, err = Result{OpID: m.OpID, Result: domain.Merged}, nil
+	}
 	if err != nil || m.Entity != domain.EntityTimer {
 		return result, err
 	}
