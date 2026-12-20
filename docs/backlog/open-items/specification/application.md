@@ -215,8 +215,8 @@ tokens, feeds, devices and file stores go.
 
 **Use case** `ReplaceCases`, behind `replaceCases` (`POST /admin/tenants/{tenantId}:replace-cases`)
 and `hubctl admin tenant replace-cases`. Authorisation: `admin:tenants` in the application
-service, as `reapplyErasures` (`core/application/service/privacy/ReapplyErasures.go`). No step-up:
-it deletes nothing.
+service, as `reapplyErasures` (`core/application/service/privacy/ReapplyErasures.go`), and a fresh
+step-up as `reapplyErasures` demands, per batch (decided 2026-12-20).
 
 What `hubctl` sends: every `data_subject_request` of the workspace received after the recovery
 point or whose state changed after it, read from the temporary cluster under the workspace's scope,

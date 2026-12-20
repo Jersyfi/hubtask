@@ -179,7 +179,7 @@ leaves a waiting case out of its list and its overdue count, and refuses a move 
         is moved to the later one; a completed restriction restricts its account again. A case the
         workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone.
         Each case written writes `dsr.case_replaced` into the workspace's trail. A second run
-        changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.
+        changes nothing. Demands `admin:tenants` and a fresh step-up, as `reapplyErasures` does.
       requestBody:
         required: true
         content:
@@ -271,7 +271,7 @@ The item schema is inline, because the ledger names only the two schemas.
 does (`core/application/service/privacy/ReapplyErasures.go:36`, `:356`). The operator acts in the
 workspace's transaction (rule 3).
 
-**Gate.** None: no step-up, because it erases nothing (`analysis-s2.md` §2.3). It is meant to run
+**Gate.** A fresh step-up, as `reapplyErasures` demands (decided 2026-12-20). It is meant to run
 while traffic is closed (`backup-restore.md` §8.5); nothing enforces that, as for
 `reapplyErasures`.
 

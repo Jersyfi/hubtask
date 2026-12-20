@@ -368,6 +368,7 @@ changed confirmations), English and German.
    a move without a moment of its own), with `erasure_kept` rows, read only, under the workspace's scope.
 2. A new operation `POST /admin/tenants/{tenantId}:replace-cases` (`admin:tenants`, no step-up — it
    deletes nothing) writes each case again with its own identifier, state, deadline and extension:
+   (Decided 2026-12-20: `replaceCases` demands a fresh step-up, as `reapplyErasures` does.)
    - a case the recovered workspace lacks: inserted as it was;
    - a case it holds in an earlier state: moved to the later one;
    - a completed `RESTRICTION`: the account is set `RESTRICTED` again if it is `ACTIVE`
