@@ -74226,6 +74226,14 @@
             ],
             "additionalProperties": true
           },
+          "placed_element": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "On APPLIED of a SET_ADD, the element the server put where it differs from the one sent: an office file the person may only read is attached as their own copy. The set holds this element, and not the one sent. Null where the two are the same.\n"
+          },
           "conflict": {
             "type": [
               "object",

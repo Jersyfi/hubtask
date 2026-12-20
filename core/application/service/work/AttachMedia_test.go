@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/event"
 	"github.com/Jersyfi/hubtask/core/domain/model/activity"
 	media "github.com/Jersyfi/hubtask/core/domain/model/media"
@@ -516,5 +517,32 @@ func TestTheUploaderAttachingTheOriginalGetsTheOriginal(t *testing.T) {
 	set, err := h.attach.Execute(t.Context(), actor(), attachCmd())
 	if err != nil || !slices.Contains(set.MediaIDs, receiptID) {
 		t.Fatalf("the entry carries %v, %v; want the original", set.MediaIDs, err)
+	}
+}
+
+// The attach's answer names the file it put, so that a push can tell the device which element
+// the entry holds when it differs from the one sent.
+func TestAnAttachAnswersTheFileItPut(t *testing.T) {
+	copied := shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")
+	for name, tc := range map[string]struct {
+		placer *placer
+		want   shared.ID
+	}{
+		"the file itself": {placer: &placer{}, want: receiptID},
+		"the own copy":    {placer: &placer{answer: copied}, want: copied},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newAttachmentHarness(t)
+			h.withItem(domain.ItemTask)
+			h.media.stored[copied] = readyAttachment(copied)
+			h.attach.Writer.Placing = tc.placer
+
+			out, err := h.attach.invoke(t.Context(), actor(), usecase.Input{
+				"item_id": attachedItem.String(), "media_id": receiptID.String(),
+			})
+			if err != nil || out["placed_media_id"] != tc.want.String() {
+				t.Fatalf("answered %v, %v; want placed_media_id %s", out, err, tc.want)
+			}
+		})
 	}
 }

@@ -45818,6 +45818,13 @@ components:
         result: { type: string, enum: [APPLIED, MERGED, REJECTED, CONFLICT] }
         entity_id: { type: [string, "null"], format: uuid }
         server_state: { type: [object, "null"], additionalProperties: true }
+        placed_element:
+          type: [string, "null"]
+          format: uuid
+          description: >
+            On APPLIED of a SET_ADD, the element the server put where it differs from the one sent:
+            an office file the person may only read is attached as their own copy. The set holds
+            this element, and not the one sent. Null where the two are the same.
         conflict:
           type: [object, "null"]
           description: Both versions on CONFLICT; the displaced one is preserved as a system comment.

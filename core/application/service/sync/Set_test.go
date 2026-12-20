@@ -199,3 +199,33 @@ func TestASetChangeNeedsItsElement(t *testing.T) {
 		t.Errorf("answered %+v", result)
 	}
 }
+
+// A file the server attaches as the person's own copy answers the copy's id, so that the device
+// holds the element the server put; an element put as sent answers none.
+func TestAnAppliedAdditionAnswersTheElementThePushPut(t *testing.T) {
+	placed := shared.ID("01936f2a-7c1e-7000-8000-00000000ab09")
+	for name, tc := range map[string]struct {
+		answered string
+		want     shared.ID
+	}{
+		"a copy":       {answered: placed.String(), want: placed},
+		"the file put": {answered: labelX.String()},
+		"no answer":    {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := setting(t)
+			out := usecase.Output{"item_id": itemX.String()}
+			if tc.answered != "" {
+				out["placed_media_id"] = tc.answered
+			}
+			f.catalogue.outputs["AttachMedia"] = out
+			response, err := f.push.Push(t.Context(), pusher(), setOf(domain.SetAdd, "attachments", labelX, reading(0, "dev-a")))
+			if err != nil {
+				t.Fatalf("pushing: %v", err)
+			}
+			if result := response.Results[0]; result.Result != domain.Applied || result.PlacedElement != tc.want {
+				t.Errorf("answered %s placing %q, want %q", result.Result, result.PlacedElement, tc.want)
+			}
+		})
+	}
+}

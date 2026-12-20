@@ -6112,6 +6112,7 @@ class SyncMutationResult(TypedDict, total=False):
     result: Required[Literal["APPLIED", "MERGED", "REJECTED", "CONFLICT"]]
     entity_id: str | None
     server_state: dict[str, Any] | None
+    placed_element: str | None
     conflict: dict[str, Any] | None
     error: dict[str, Any] | None
 

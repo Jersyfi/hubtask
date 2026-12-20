@@ -28740,9 +28740,12 @@ type SyncMutationResult struct {
 		// Params The values of the message, as a problem document's `params`.
 		Params *map[string]interface{} `json:"params,omitempty"`
 	} `json:"error,omitempty"`
-	OpId        openapi_types.UUID       `json:"op_id"`
-	Result      SyncMutationResultResult `json:"result"`
-	ServerState *map[string]interface{}  `json:"server_state,omitempty"`
+	OpId openapi_types.UUID `json:"op_id"`
+
+	// PlacedElement On APPLIED of a SET_ADD, the element the server put where it differs from the one sent: an office file the person may only read is attached as their own copy. The set holds this element, and not the one sent. Null where the two are the same.
+	PlacedElement *openapi_types.UUID      `json:"placed_element,omitempty"`
+	Result        SyncMutationResultResult `json:"result"`
+	ServerState   *map[string]interface{}  `json:"server_state,omitempty"`
 }
 
 // SyncMutationResultResult defines model for SyncMutationResult.Result.

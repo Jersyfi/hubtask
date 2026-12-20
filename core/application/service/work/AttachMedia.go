@@ -114,6 +114,8 @@ type AttachmentCommand struct {
 type ItemAttachmentSet struct {
 	ItemID   shared.ID
 	MediaIDs []shared.ID
+	// Placed is the file an attach put: the one named, or the placer's own copy of it.
+	Placed shared.ID
 }
 
 // Execute puts the file on the entry and returns what it now carries.
@@ -249,6 +251,9 @@ func (w ItemAttachmentWriter) change(
 			return err
 		}
 		carried = ItemAttachmentSet{ItemID: cmd.ItemID, MediaIDs: ids}
+		if want == attaching {
+			carried.Placed = cmd.MediaID
+		}
 
 		if !moved {
 			// The entry already carries the file, or already does not. The tag has been written
@@ -477,13 +482,18 @@ func (w ItemAttachmentWriter) recordAudit(
 }
 
 // attachmentSetOutput is the shape every channel returns: the field names of the contract
-// (api/openapi.yaml, schema ItemAttachments).
+// (api/openapi.yaml, schema ItemAttachments), and for an attach the file it put, which a push
+// answers as the placed element.
 func attachmentSetOutput(set ItemAttachmentSet) usecase.Output {
 	ids := make([]string, 0, len(set.MediaIDs))
 	for _, id := range set.MediaIDs {
 		ids = append(ids, id.String())
 	}
-	return usecase.Output{"item_id": set.ItemID.String(), "media_ids": ids}
+	out := usecase.Output{"item_id": set.ItemID.String(), "media_ids": ids}
+	if !set.Placed.IsZero() {
+		out["placed_media_id"] = set.Placed.String()
+	}
+	return out
 }
 
 // Descriptor is the catalogue entry.

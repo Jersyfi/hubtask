@@ -253,7 +253,8 @@ func TestAPushMapsTheQueueAndTheResults(t *testing.T) {
 	pusher := &fakePusher{response: syncservice.PushResponse{
 		Results: []syncservice.Result{
 			{OpID: shared.MustParseID("0192f000-0000-7000-8000-000000000f01"), Result: "APPLIED",
-				EntityID: itemID, ServerState: map[string]any{"title": "Fix the tap"}},
+				EntityID: itemID, ServerState: map[string]any{"title": "Fix the tap"},
+				PlacedElement: shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")},
 			{OpID: shared.MustParseID("0192f000-0000-7000-8000-000000000f02"), Result: "REJECTED",
 				Error: &syncservice.ResultError{Code: "gone", MessageCode: "sync.gone",
 					Params: map[string]string{"since": "2026-01-01"},
@@ -317,8 +318,12 @@ func TestAPushMapsTheQueueAndTheResults(t *testing.T) {
 		t.Fatalf("the answer is %s", recorder.Body.String())
 	}
 	if body.Results[0]["result"] != "APPLIED" || body.Results[0]["entity_id"] != itemID.String() ||
-		body.Results[0]["server_state"].(map[string]any)["title"] != "Fix the tap" {
+		body.Results[0]["server_state"].(map[string]any)["title"] != "Fix the tap" ||
+		body.Results[0]["placed_element"] != "0192f000-0000-7000-8000-0000000000c1" {
 		t.Errorf("the first result is %v", body.Results[0])
+	}
+	if _, named := body.Results[1]["placed_element"]; named {
+		t.Errorf("a refusal names a placed element: %v", body.Results[1])
 	}
 	failure, ok := body.Results[1]["error"].(map[string]any)
 	if !ok || failure["message_code"] != "sync.gone" || failure["params"].(map[string]any)["since"] != "2026-01-01" {

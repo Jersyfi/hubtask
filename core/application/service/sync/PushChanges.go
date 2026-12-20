@@ -87,8 +87,10 @@ type Result struct {
 	// ServerState is the object as the server holds it after the mutation, on APPLIED and
 	// MERGED, so that a client adopts the server's answer (offline-sync.md §9, requirement 5).
 	ServerState map[string]any
-	Conflict    *ConflictDetail
-	Error       *ResultError
+	// PlacedElement is the element an applied SET_ADD put where it differs from the one sent.
+	PlacedElement shared.ID
+	Conflict      *ConflictDetail
+	Error         *ResultError
 }
 
 // ConflictDetail is both versions of a free-text field that lost (offline-sync.md §5).
