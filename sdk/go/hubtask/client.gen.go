@@ -19111,7 +19111,7 @@ type DataSubjectRequest struct {
 	// `privacy.installation_erasure_refused`.
 	Scope *DataSubjectRequestScope `json:"scope,omitempty"`
 
-	// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it; a client that names it is refused with `privacy.transition_refused`.
+	// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it.
 	Status DataSubjectRequestStatus `json:"status"`
 
 	// SubjectAccountId The account the case is about, and null once a full deletion has taken it.
@@ -19182,7 +19182,7 @@ type DataSubjectRequestKind string
 // `privacy.installation_erasure_refused`.
 type DataSubjectRequestScope string
 
-// DataSubjectRequestStatus `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it; a client that names it is refused with `privacy.transition_refused`.
+// DataSubjectRequestStatus `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it.
 type DataSubjectRequestStatus string
 
 // DataSubjectRequestUpdate defines model for DataSubjectRequestUpdate.
@@ -19203,7 +19203,7 @@ type DataSubjectRequestUpdate struct {
 	// RejectionReason Required when the case is rejected. A refusal without a reason is not an answer.
 	RejectionReason *string `json:"rejection_reason,omitempty"`
 
-	// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it; a client that names it is refused with `privacy.transition_refused`.
+	// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it.
 	Status   *DataSubjectRequestStatus `json:"status,omitempty"`
 	TargetId *openapi_types.UUID       `json:"target_id,omitempty"`
 }
@@ -46279,9 +46279,10 @@ type ClientInterface interface {
 	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
 	// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
 	// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
-	// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or
-	// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
-	// a job, and the case is completed by that job rather than by a second call.
+	// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`,
+	// with `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to
+	// `IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the
+	// case is completed by that job rather than by a second call.
 	//
 	// An erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a
 	// former user and the workspace's content with it, `FULL_DELETE` takes the person's own
@@ -46298,9 +46299,10 @@ type ClientInterface interface {
 	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
 	// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
 	// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
-	// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or
-	// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
-	// a job, and the case is completed by that job rather than by a second call.
+	// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`,
+	// with `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to
+	// `IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the
+	// case is completed by that job rather than by a second call.
 	//
 	// An erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a
 	// former user and the workspace's content with it, `FULL_DELETE` takes the person's own
@@ -69714,9 +69716,10 @@ func (c *Client) CreateDataSubjectRequest(ctx context.Context, params *CreateDat
 // The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
 // erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
 // from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
-// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or
-// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
-// a job, and the case is completed by that job rather than by a second call.
+// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`,
+// with `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to
+// `IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the
+// case is completed by that job rather than by a second call.
 //
 // An erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a
 // former user and the workspace's content with it, `FULL_DELETE` takes the person's own
@@ -69743,9 +69746,10 @@ func (c *Client) UpdateDataSubjectRequestWithBody(ctx context.Context, requestId
 // The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
 // erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
 // from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
-// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or
-// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
-// a job, and the case is completed by that job rather than by a second call.
+// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`,
+// with `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to
+// `IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the
+// case is completed by that job rather than by a second call.
 //
 // An erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a
 // former user and the workspace's content with it, `FULL_DELETE` takes the person's own
@@ -131781,9 +131785,10 @@ type ClientWithResponsesInterface interface {
 	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
 	// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
 	// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
-	// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or
-	// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
-	// a job, and the case is completed by that job rather than by a second call.
+	// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`,
+	// with `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to
+	// `IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the
+	// case is completed by that job rather than by a second call.
 	//
 	// An erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a
 	// former user and the workspace's content with it, `FULL_DELETE` takes the person's own
@@ -131800,9 +131805,10 @@ type ClientWithResponsesInterface interface {
 	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
 	// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
 	// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
-	// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or
-	// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
-	// a job, and the case is completed by that job rather than by a second call.
+	// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`,
+	// with `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to
+	// `IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the
+	// case is completed by that job rather than by a second call.
 	//
 	// An erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a
 	// former user and the workspace's content with it, `FULL_DELETE` takes the person's own
@@ -198540,9 +198546,10 @@ func (c *ClientWithResponses) CreateDataSubjectRequestWithResponse(ctx context.C
 // The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
 // erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
 // from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
-// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or
-// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
-// a job, and the case is completed by that job rather than by a second call.
+// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`,
+// with `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to
+// `IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the
+// case is completed by that job rather than by a second call.
 //
 // An erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a
 // former user and the workspace's content with it, `FULL_DELETE` takes the person's own
@@ -198565,9 +198572,10 @@ func (c *ClientWithResponses) UpdateDataSubjectRequestWithBodyWithResponse(ctx c
 // The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
 // erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
 // from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
-// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or
-// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
-// a job, and the case is completed by that job rather than by a second call.
+// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`,
+// with `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to
+// `IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the
+// case is completed by that job rather than by a second call.
 //
 // An erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a
 // former user and the workspace's content with it, `FULL_DELETE` takes the person's own

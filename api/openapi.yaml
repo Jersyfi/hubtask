@@ -17606,9 +17606,10 @@ paths:
         The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
         erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
         from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
-        transition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or
-        `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
-        a job, and the case is completed by that job rather than by a second call.
+        transition is refused by name rather than ignored, and so is a client naming `BLOCKED`,
+        with `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to
+        `IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the
+        case is completed by that job rather than by a second call.
 
         An erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a
         former user and the workspace's content with it, `FULL_DELETE` takes the person's own
@@ -44021,8 +44022,7 @@ components:
       type: string
       description: >
         `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner
-        starts it again or it is rejected. It counts as open. Only the server moves a case into it;
-        a client that names it is refused with `privacy.transition_refused`.
+        starts it again or it is rejected. It counts as open. Only the server moves a case into it.
       enum: [RECEIVED, IN_PROGRESS, BLOCKED, COMPLETED, REJECTED]
 
     DataSubjectRequestScope:

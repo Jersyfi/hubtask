@@ -19105,7 +19105,7 @@ type DataSubjectRequest struct {
 	// `privacy.installation_erasure_refused`.
 	Scope *DataSubjectRequestScope `json:"scope,omitempty"`
 
-	// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it; a client that names it is refused with `privacy.transition_refused`.
+	// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it.
 	Status DataSubjectRequestStatus `json:"status"`
 
 	// SubjectAccountId The account the case is about, and null once a full deletion has taken it.
@@ -19176,7 +19176,7 @@ type DataSubjectRequestKind string
 // `privacy.installation_erasure_refused`.
 type DataSubjectRequestScope string
 
-// DataSubjectRequestStatus `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it; a client that names it is refused with `privacy.transition_refused`.
+// DataSubjectRequestStatus `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it.
 type DataSubjectRequestStatus string
 
 // DataSubjectRequestUpdate defines model for DataSubjectRequestUpdate.
@@ -19197,7 +19197,7 @@ type DataSubjectRequestUpdate struct {
 	// RejectionReason Required when the case is rejected. A refusal without a reason is not an answer.
 	RejectionReason *string `json:"rejection_reason,omitempty"`
 
-	// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it; a client that names it is refused with `privacy.transition_refused`.
+	// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it.
 	Status   *DataSubjectRequestStatus `json:"status,omitempty"`
 	TargetId *openapi_types.UUID       `json:"target_id,omitempty"`
 }

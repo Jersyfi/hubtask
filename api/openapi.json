@@ -25463,7 +25463,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-rest-answer": "dataSubjectRequestResponse",
         "summary": "Move a case along",
-        "description": "The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an\nerasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and\nfrom there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate\ntransition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or\n`ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as\na job, and the case is completed by that job rather than by a second call.\n\nAn erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a\nformer user and the workspace's content with it, `FULL_DELETE` takes the person's own\ncontributions too. The choice rests with the controller, because tenant data touches third\nparties' rights.\n",
+        "description": "The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an\nerasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and\nfrom there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate\ntransition is refused by name rather than ignored, and so is a client naming `BLOCKED`,\nwith `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to\n`IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the\ncase is completed by that job rather than by a second call.\n\nAn erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a\nformer user and the workspace's content with it, `FULL_DELETE` takes the person's own\ncontributions too. The choice rests with the controller, because tenant data touches third\nparties' rights.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -70742,7 +70742,7 @@
       },
       "DataSubjectRequestStatus": {
         "type": "string",
-        "description": "`BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it; a client that names it is refused with `privacy.transition_refused`.\n",
+        "description": "`BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it.\n",
         "enum": [
           "RECEIVED",
           "IN_PROGRESS",
