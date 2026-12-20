@@ -151,9 +151,9 @@ func TestTheAutomationStormDoesNotStarveTheTenantNextDoor(t *testing.T) {
 // deferrable call in would put the shedder's refusals into the sample the fairness claim is made
 // from.
 func quietTraffic(ctx context.Context, stack *stack, as tenant, recorder *harness.Recorder, pacer *harness.Pacer) {
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := keptAlive(30*time.Second, quietWorkers)
 	var wg sync.WaitGroup
-	for worker := range 8 {
+	for worker := range quietWorkers {
 		wg.Add(1)
 		go func(worker int) {
 			defer wg.Done()
@@ -189,9 +189,9 @@ func storm(ctx context.Context, stack *stack, as tenant, started time.Time) (acc
 	stormCtx, stop := context.WithDeadline(ctx, started.Add(stormBaseline+stormWindow))
 	defer stop()
 
-	client := &http.Client{Timeout: 60 * time.Second}
+	client := keptAlive(60*time.Second, stormWorkers)
 	var wg sync.WaitGroup
-	for worker := range 4 {
+	for worker := range stormWorkers {
 		wg.Add(1)
 		go func(worker int) {
 			defer wg.Done()
@@ -209,6 +209,23 @@ func storm(ctx context.Context, stack *stack, as tenant, started time.Time) (acc
 	}
 	wg.Wait()
 	return accepted, shed
+}
+
+// The storm's and the neighbour's clients each keep a connection per worker alive, as RT-6's and
+// the guard's do. The default transport keeps two per host: the storm's refusals, thousands a
+// second, then each opened a connection, the closed ones filled the machine's ephemeral ports,
+// and every client of the run - the neighbour's too - stalled for seconds on connecting. That
+// measured the test's own sockets rather than the server.
+const (
+	quietWorkers = 8
+	stormWorkers = 4
+)
+
+func keptAlive(timeout time.Duration, workers int) *http.Client {
+	return &http.Client{
+		Timeout:   timeout,
+		Transport: &http.Transport{MaxIdleConnsPerHost: workers, MaxConnsPerHost: workers},
+	}
 }
 
 func bulkBody(collection string, worker, round int) string {
