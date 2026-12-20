@@ -1715,6 +1715,28 @@ export async function takeTheTour(page) {
   await help.getByRole('button', { name: /^Take the tour( again)?$/ }).click({ timeout: 10_000 });
 }
 
+/**
+ * Waits until the device's copy holds a record. A change offline is queued only for an entry the
+ * copy holds (UC-SYN-01 check 3), so a walk that goes offline to change one waits for it first.
+ * Asked of the engine's own store, the account's database in this origin.
+ */
+export async function copyHolds(page, collection, id, account = ACCOUNT.id) {
+  await page.waitForFunction(async ([store, key, owner]) => {
+    const name = `hubtask:${location.origin}:${owner}`;
+    if (!(await indexedDB.databases()).some((each) => each.name === name)) return false;
+    return new Promise((resolve) => {
+      const open = indexedDB.open(name);
+      open.onerror = () => resolve(false);
+      open.onsuccess = () => {
+        const db = open.result;
+        const get = db.transaction('records', 'readonly').objectStore('records').get([store, key]);
+        get.onsuccess = () => { db.close(); resolve(get.result !== undefined); };
+        get.onerror = () => { db.close(); resolve(false); };
+      };
+    });
+  }, [collection, id, account], { timeout: 15_000 });
+}
+
 /** A workspace in which nobody wrote an entry yet: Today shows its first steps (user-experience.md §3.3). */
 export async function nothingWrittenYet(context, hubId) {
   await context.route('**/api/v1/items:query', async (route) => {

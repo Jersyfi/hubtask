@@ -22,7 +22,7 @@ import { join, dirname } from 'node:path';
 import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
-import { ACCOUNT, COLLECTION, HUB, ITEMS, OTHER, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, COLLECTION, HUB, ITEMS, OTHER, copyHolds, signedIn, stub } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const ENTRY = { ...ITEMS[0], notes: 'Tiles from the shop on the corner.' };
@@ -57,14 +57,8 @@ async function openEntry(browser, width, address = `/items/${ENTRY.id}`) {
   let named;
   /** The reader's name was read: a name asked for offline is not asked again until something else wants it. */
   const isNamed = new Promise((resolve) => (named = resolve));
-  let held;
-  /**
-   * The copy holds the entry: the first pull from the snapshot's cursor follows the snapshot read
-   * whole. A change offline to an entry the copy lacks is refused, not queued (UC-SYN-01 check 3).
-   */
-  const isHeld = new Promise((resolve) => (held = resolve));
   const state = {
-    entry: ENTRY, sent: [], log: [], history: [], comments: [], pushed: [], isOffline: false, theirsAway: undefined, isNamed, isHeld,
+    entry: ENTRY, sent: [], log: [], history: [], comments: [], pushed: [], isOffline: false, theirsAway: undefined, isNamed,
     refusePatches: 0, stalePatches: 0, refuseRead: false, patchHeld: undefined, readHeld: undefined, olderRefused: false, commentsRefused: false,
     quiet: false, quieted: undefined,
   };
@@ -76,6 +70,7 @@ async function openEntry(browser, width, address = `/items/${ENTRY.id}`) {
     const method = request.method();
     if (state.isOffline) return route.abort('internetdisconnected');
     if (path === `/accounts/${ACCOUNT.id}`) named();
+    // The copy holds the entry: a change offline to one it lacks is refused (UC-SYN-01 check 3).
     if (path === '/sync:snapshot') {
       const records = [
         ...[HUB, COLLECTION].map((c) => ({ op: 'UPSERT', entity: 'container', entity_id: c.id, container_id: c.parent_id, payload: c })),
@@ -83,7 +78,6 @@ async function openEntry(browser, width, address = `/items/${ENTRY.id}`) {
       ].map((each) => JSON.stringify(each));
       return route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: `${records.join('\n')}\n{"cursor":"c-e2e"}\n` });
     }
-    if (path === '/sync:pull' && request.postDataJSON()?.cursor) held();
     // A device's queued notes met notes somebody else wrote while it was away (offline-sync.md §5):
     // theirs stays, the pushed text is filed as the displaced version and answered as the conflict.
     if (path === '/sync:push' && method === 'POST') {
@@ -793,7 +787,7 @@ test('chromium: 1280 px — an address whose conversation could not be read at a
 /** Notes written offline meet notes somebody else wrote meanwhile; the strip offers both versions. */
 async function conflictWhileAway(page, context, state) {
   await state.isNamed;
-  await state.isHeld;
+  await copyHolds(page, 'items', ENTRY.id);
   state.isOffline = true;
   await context.setOffline(true);
   await page.waitForFunction(() => document.querySelector('.trigger')?.getAttribute('data-connection') === 'offline', null, { timeout: 5_000 });
