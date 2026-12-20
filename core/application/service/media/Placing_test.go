@@ -150,6 +150,43 @@ func TestAFileWhoseCopyIsNotMadeIsNotPlaced(t *testing.T) {
 	}
 }
 
+// jumble answers whether a jumble entry lists the file.
+type jumble bool
+
+func (j jumble) HeldByJumble(context.Context, shared.ID) (bool, error) { return bool(j), nil }
+
+// C-47: a mail's file a jumble entry lists is read at the workspace, as the jumble is; only the
+// delivery's own fresh upload, held by no place and no jumble entry, is placed without the question.
+func TestAJumbleEntrysFileIsPlacedByItsReaders(t *testing.T) {
+	for name, tc := range map[string]struct {
+		may      rights
+		listed   bool
+		notFound bool
+	}{
+		"listed, no read at the workspace": {listed: true, notFound: true},
+		"listed, read at the workspace":    {may: rights{reads: true}, listed: true},
+		"the delivery's fresh upload":      {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			placing, records, _, _ := placingOn(tc.may)
+			records.stored[mintedID] = ownOffice(records.stored[mintedID], "")
+			records.boards = map[shared.ID][]shared.ID{}
+			placing.Jumble = jumble(tc.listed)
+
+			got, err := placing.Place(t.Context(), actor(), mintedID)
+			if tc.notFound {
+				if !errors.Is(err, shared.ErrNotFound) {
+					t.Fatalf("placed %q, %v; want not found", got, err)
+				}
+				return
+			}
+			if err != nil || got != mintedID {
+				t.Fatalf("placed %q, %v; want %q", got, err, mintedID)
+			}
+		})
+	}
+}
+
 // Once an entry holds the file, editing it from the entry asks the right to change the entry - at
 // its collection - and no other place that holds the file (UC-MED-06).
 func TestAFileOnAnEntryIsEditedByTheEntrysRight(t *testing.T) {

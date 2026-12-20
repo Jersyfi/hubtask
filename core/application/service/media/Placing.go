@@ -6,7 +6,9 @@ package media
 import (
 	"context"
 
+	repository "github.com/Jersyfi/hubtask/core/application/repository/media"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	"github.com/Jersyfi/hubtask/core/domain/model/media"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
@@ -28,31 +30,26 @@ type OfficeCopier interface {
 type Placing struct {
 	Host   WopiHost
 	Copier OfficeCopier
+	// Jumble answers whether a jumble entry lists a file: a holder read at the workspace, as the
+	// jumble is (C-47). Nil lists none.
+	Jumble JumbleHolding
+}
+
+// JumbleHolding answers whether a jumble entry of the workspace lists a file.
+type JumbleHolding interface {
+	HeldByJumble(ctx context.Context, mediaID shared.ID) (bool, error)
 }
 
 // Place answers the file to put: the one named, or its copy.
 func (p Placing) Place(
 	ctx context.Context, actor appshared.ActorContext, mediaID shared.ID,
 ) (shared.ID, error) {
-	object, served, err := p.Host.Read.read(ctx, actor, mediaID)
+	object, served, holders, err := p.readable(ctx, actor, mediaID)
 	if err != nil {
 		return "", err
 	}
 	if object.CreatedBy == actor.AccountID {
 		return mediaID, nil
-	}
-	_, holders, err := p.Host.placements(ctx, actor, mediaID)
-	if err != nil {
-		return "", err
-	}
-	// A file the intake brought in has no uploader: until a place holds it, the intake and the
-	// jumble's settling put it, as the person they act for.
-	ingested := object.CreatedBy.IsZero() && len(holders) == 0 && !served.template &&
-		len(served.pages) == 0
-	if !ingested {
-		if err := p.Host.Read.ensureReadableWith(ctx, actor, object, served, ""); err != nil {
-			return "", err
-		}
 	}
 	sharedOut := len(holders) > 0 || served.template
 	if !media.IsOfficeFile(object.ContentType, object.FileName) || !sharedOut {
@@ -74,4 +71,52 @@ func (p Placing) Place(
 		return "", media.NotReady()
 	}
 	return copied, nil
+}
+
+// Reads asks Place's read question alone, for a reference that copies nothing: an entry's cover.
+func (p Placing) Reads(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID) error {
+	_, _, _, err := p.readable(ctx, actor, mediaID)
+	return err
+}
+
+// readable reads the file and asks whether the person may place it: their own upload, or one they
+// read at a place that holds it - a jumble entry that lists it read at the workspace (C-47).
+func (p Placing) readable(
+	ctx context.Context, actor appshared.ActorContext, mediaID shared.ID,
+) (media.Object, reach, []repository.Holder, error) {
+	object, served, err := p.Host.Read.read(ctx, actor, mediaID)
+	if err != nil {
+		return media.Object{}, reach{}, nil, err
+	}
+	if object.CreatedBy == actor.AccountID {
+		return object, served, nil, nil
+	}
+	_, holders, err := p.Host.placements(ctx, actor, mediaID)
+	if err != nil {
+		return media.Object{}, reach{}, nil, err
+	}
+	listed := false
+	if p.Jumble != nil {
+		err := p.Host.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+			var err error
+			listed, err = p.Jumble.HeldByJumble(ctx, mediaID)
+			return err
+		})
+		if err != nil {
+			return media.Object{}, reach{}, nil, err
+		}
+	}
+	if listed {
+		served.paths = append(served.paths, []identity.Scope{identity.TenantScope()})
+	}
+	// The delivery's own fresh upload: no uploader, and no place or jumble entry holds it yet. The
+	// intake puts it, as the person it acts for, in the request that stored it.
+	fresh := object.CreatedBy.IsZero() && len(holders) == 0 && !served.template &&
+		len(served.pages) == 0 && !listed
+	if !fresh {
+		if err := p.Host.Read.ensureReadableWith(ctx, actor, object, served, ""); err != nil {
+			return media.Object{}, reach{}, nil, err
+		}
+	}
+	return object, served, holders, nil
 }

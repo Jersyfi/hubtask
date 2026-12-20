@@ -2600,7 +2600,7 @@ func run() error {
 	boardStudio.Writers, pageSpace.Writers = wopiHost, wopiHost
 	// An entry and an inventory object put a file the placer neither uploaded nor reads at a place
 	// that holds it nowhere, and an office file they change at no such place as their own copy.
-	filePlacing := mediaservice.Placing{Host: wopiHost, Copier: officeCopies}
+	filePlacing := mediaservice.Placing{Host: wopiHost, Copier: officeCopies, Jumble: mediaObjects}
 	attachmentWriter.Placing, inventory.Placing = filePlacing, filePlacing
 	documentServers := mediaservice.DocumentServers{
 		Wopi: postgres.WopiRepository{}, Authorizer: authorizer, Audit: auditSink,

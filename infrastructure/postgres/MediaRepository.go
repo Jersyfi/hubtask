@@ -608,6 +608,25 @@ func (r MediaRepository) Holders(ctx context.Context, mediaID shared.ID) (string
 	return textOf(first), holders, nil
 }
 
+// HeldByJumble answers whether a jumble entry of the workspace lists a media object.
+func (r MediaRepository) HeldByJumble(ctx context.Context, mediaID shared.ID) (bool, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	id, err := uuidOf(mediaID)
+	if err != nil {
+		return false, err
+	}
+	held, err := queries.MediaHeldByJumble(ctx, id)
+	if err != nil {
+		return false, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("reading the jumble entries of %s: %w", mediaID, err))
+	}
+	return held, nil
+}
+
 // ReferencingPages returns the pages that hold the object.
 func (r MediaRepository) ReferencingPages(ctx context.Context, mediaID shared.ID) ([]shared.ID, error) {
 	queries, err := queriesFrom(ctx)

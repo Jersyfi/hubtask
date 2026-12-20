@@ -1120,6 +1120,21 @@ func (q *Queries) MediaFirstHolder(ctx context.Context, mediaID pgtype.UUID) (*s
 	return first_holder, err
 }
 
+const mediaHeldByJumble = `-- name: MediaHeldByJumble :one
+SELECT EXISTS (SELECT 1 FROM jumble_entry j
+               WHERE j.tenant_id = current_tenant_id() AND j.attachments <> '{}'
+                 AND $1::uuid = ANY (j.attachments))
+`
+
+// Whether a jumble entry of the workspace lists an object: it is then read at the workspace, as the
+// jumble is (Placing).
+func (q *Queries) MediaHeldByJumble(ctx context.Context, mediaID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, mediaHeldByJumble, mediaID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const mediaHeldByWhiteboardTemplate = `-- name: MediaHeldByWhiteboardTemplate :one
 SELECT EXISTS (SELECT 1 FROM whiteboard_template_media t
                 JOIN whiteboard_template w ON w.tenant_id = t.tenant_id AND w.id = t.template_id

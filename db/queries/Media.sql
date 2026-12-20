@@ -358,6 +358,13 @@ SELECT EXISTS (SELECT 1 FROM whiteboard_template_media t
                WHERE t.tenant_id = current_tenant_id() AND t.media_id = sqlc.arg('media_id')::uuid
                  AND w.deleted_at IS NULL);
 
+-- name: MediaHeldByJumble :one
+-- Whether a jumble entry of the workspace lists an object: it is then read at the workspace, as the
+-- jumble is (Placing).
+SELECT EXISTS (SELECT 1 FROM jumble_entry j
+               WHERE j.tenant_id = current_tenant_id() AND j.attachments <> '{}'
+                 AND sqlc.arg('media_id')::uuid = ANY (j.attachments));
+
 -- name: ListMediaReferencingPages :many
 -- The pages that hold an object, for GetMedia's authorisation: whoever may read one of those pages
 -- may read the object, which the Knowledge context decides. A trashed page serves nothing until it
