@@ -859,6 +859,28 @@ for (const [name, open] of STORES) {
   });
 }
 
+test('a placed element rewrites only its own entry\'s queue, and what follows the cut keeps its order', async () => {
+  const PLACED = '0192f000-0000-7000-8000-0000000000e9';
+  const OTHER = '0192f000-0000-7000-8000-000000000002';
+  const { transport, engine } = await synced();
+  placingServer(transport, PLACED);
+  transport.down = true;
+  await engine.mutate('PUT', `/items/${ITEM}/attachments/${FILE}`, undefined);
+  await engine.mutate('PUT', `/items/${OTHER}/attachments/${FILE}`, undefined);
+  await engine.mutate('DELETE', `/items/${ITEM}/attachments/${FILE}`, undefined);
+
+  transport.down = false;
+  await engine.push();
+
+  const sent = (transport.pushes as { mutations: SyncMutation[] }[])
+    .map((push) => push.mutations.map((each) => [each.kind, each.item_id, each.element]));
+  assert.deepEqual(sent, [
+    [['SET_ADD', ITEM, FILE]],
+    [['SET_ADD', OTHER, FILE], ['SET_REMOVE', ITEM, PLACED]],
+  ]);
+  assert.equal(engine.queueState.count, 0);
+});
+
 /** A store that fails the n-th write to the queue once it is armed, as a crash would end it. */
 class CrashingStorage implements Storage {
   crashAtQueueWrite = 0;
