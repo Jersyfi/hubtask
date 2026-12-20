@@ -40,6 +40,13 @@ WHERE p.tenant_id = current_tenant_id() AND p.id = ANY(sqlc.arg('ids')::uuid[])
   AND p.deleted_at IS NOT NULL AND p.deleted_at < sqlc.arg('cutoff')::timestamptz
   AND NOT EXISTS (SELECT 1 FROM page c WHERE c.tenant_id = p.tenant_id AND c.parent_id = p.id);
 
+-- name: PurgeClocksOfDeletedPages :exec
+-- After DeleteTrashedPages, in its transaction: the clocks of the pages that went (a move stamps a
+-- page's parent with the device's reading). A page the delete kept keeps its clocks.
+DELETE FROM field_clock f
+WHERE f.tenant_id = current_tenant_id() AND f.entity = 'page' AND f.entity_id = ANY(sqlc.arg('ids')::uuid[])
+  AND NOT EXISTS (SELECT 1 FROM page p WHERE p.tenant_id = f.tenant_id AND p.id = f.entity_id);
+
 -- name: ExpiredTrashedWhiteboards :many
 SELECT w.id, w.hub_id, w.deleted_at,
        ARRAY(
@@ -65,6 +72,12 @@ FOR UPDATE OF w SKIP LOCKED;
 DELETE FROM whiteboard w
 WHERE w.tenant_id = current_tenant_id() AND w.id = ANY(sqlc.arg('ids')::uuid[])
   AND w.deleted_at IS NOT NULL AND w.deleted_at < sqlc.arg('cutoff')::timestamptz;
+
+-- name: PurgeClocksOfDeletedWhiteboards :exec
+-- After DeleteTrashedWhiteboards, as PurgeClocksOfDeletedPages.
+DELETE FROM field_clock f
+WHERE f.tenant_id = current_tenant_id() AND f.entity = 'whiteboard' AND f.entity_id = ANY(sqlc.arg('ids')::uuid[])
+  AND NOT EXISTS (SELECT 1 FROM whiteboard w WHERE w.tenant_id = f.tenant_id AND w.id = f.entity_id);
 
 -- The five kinds trashed on their own beside pages and boards (concept §7.3): each read with the
 -- hub, and a sprint's or a time record's collection, that a hold names it by; the delete repeats the

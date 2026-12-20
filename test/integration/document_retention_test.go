@@ -255,3 +255,72 @@ func containsText(list []string, want string) bool {
 	}
 	return false
 }
+
+// P-S4-21: a page's and a board's place is stamped by its move (offline-sync.md §4.2), and the
+// stamp names the device that moved it. The retention pass removes a purged page's and board's
+// clocks with it, as the trash's purge does an entry's; a restored one keeps its own, and another
+// workspace's clock under the same identifier stays.
+func TestAPurgedPageOrBoardTakesItsFieldClocks(t *testing.T) {
+	ctx := context.Background()
+	collection := collectionFor(ctx, t, tenantA, authorA)
+	pool := adminPool(ctx, t)
+	var hub string
+	if err := pool.QueryRow(ctx, `SELECT parent_id::text FROM container WHERE tenant_id = $1 AND id = $2`,
+		tenantA.String(), collection.String()).Scan(&hub); err != nil {
+		t.Fatalf("reading the hub: %v", err)
+	}
+	long := time.Now().UTC().AddDate(0, 0, -200)
+	page, board, restored := freshID(t), freshID(t), freshID(t)
+	for _, id := range []shared.ID{page, restored} {
+		deleted := any(long)
+		if id == restored {
+			deleted = nil
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO page (id, tenant_id, hub_id, title, order_key, created_by,
+			created_at, updated_by, updated_at, deleted_at) VALUES ($1, $2, $3, 'P', 'a', $4, $5, $4, $5, $6)`,
+			id.String(), tenantA.String(), hub, authorA.String(), long, deleted); err != nil {
+			t.Fatalf("writing a page: %v", err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO whiteboard (id, tenant_id, hub_id, title, created_by, created_at,
+		updated_by, updated_at, deleted_at) VALUES ($1, $2, $3, 'B', $4, $5, $4, $5, $5)`,
+		board.String(), tenantA.String(), hub, authorA.String(), long); err != nil {
+		t.Fatalf("writing a board: %v", err)
+	}
+	clock := func(tenant shared.ID, entity string, id shared.ID, field string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, `INSERT INTO field_clock (tenant_id, entity, entity_id, field, hlc)
+			VALUES ($1, $2, $3, $4, '1797806278803:00000:device-1')`, tenant.String(), entity, id.String(), field); err != nil {
+			t.Fatalf("writing a clock: %v", err)
+		}
+	}
+	clock(tenantA, "page", page, "parent_id")
+	clock(tenantA, "page", restored, "parent_id")
+	clock(tenantA, "whiteboard", board, "parent_page_id")
+	clock(tenantB, "page", page, "parent_id")
+
+	trash := postgres.DocumentTrash{}
+	cutoff := time.Now().UTC().AddDate(0, 0, -30)
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		going := []lifecycle.TrashedDocument{
+			postgresDocument(page), postgresDocument(restored), {Entity: "whiteboard", ID: board},
+		}
+		if n, err := trash.Remove(ctx, going, cutoff); err != nil || n != 2 {
+			t.Errorf("removed %d (%v), want the page and the board", n, err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []shared.ID{page, board} {
+		if n := countIn(ctx, t, `SELECT count(*) FROM field_clock WHERE tenant_id = $1 AND entity_id = $2`, tenantA.String(), id.String()); n != 0 {
+			t.Errorf("%d clocks of the purged %s stayed", n, id)
+		}
+	}
+	if n := countIn(ctx, t, `SELECT count(*) FROM field_clock WHERE tenant_id = $1 AND entity_id = $2`, tenantA.String(), restored.String()); n != 1 {
+		t.Errorf("the page that stays lost its clock")
+	}
+	if n := countIn(ctx, t, `SELECT count(*) FROM field_clock WHERE tenant_id = $1 AND entity_id = $2`, tenantB.String(), page.String()); n != 1 {
+		t.Errorf("another workspace's clock went")
+	}
+}

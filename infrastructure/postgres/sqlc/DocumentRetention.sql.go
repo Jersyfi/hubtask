@@ -734,3 +734,28 @@ func (q *Queries) ExpiredTrashedWhiteboards(ctx context.Context, arg ExpiredTras
 	}
 	return items, nil
 }
+
+const purgeClocksOfDeletedPages = `-- name: PurgeClocksOfDeletedPages :exec
+DELETE FROM field_clock f
+WHERE f.tenant_id = current_tenant_id() AND f.entity = 'page' AND f.entity_id = ANY($1::uuid[])
+  AND NOT EXISTS (SELECT 1 FROM page p WHERE p.tenant_id = f.tenant_id AND p.id = f.entity_id)
+`
+
+// After DeleteTrashedPages, in its transaction: the clocks of the pages that went (a move stamps a
+// page's parent with the device's reading). A page the delete kept keeps its clocks.
+func (q *Queries) PurgeClocksOfDeletedPages(ctx context.Context, ids []pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, purgeClocksOfDeletedPages, ids)
+	return err
+}
+
+const purgeClocksOfDeletedWhiteboards = `-- name: PurgeClocksOfDeletedWhiteboards :exec
+DELETE FROM field_clock f
+WHERE f.tenant_id = current_tenant_id() AND f.entity = 'whiteboard' AND f.entity_id = ANY($1::uuid[])
+  AND NOT EXISTS (SELECT 1 FROM whiteboard w WHERE w.tenant_id = f.tenant_id AND w.id = f.entity_id)
+`
+
+// After DeleteTrashedWhiteboards, as PurgeClocksOfDeletedPages.
+func (q *Queries) PurgeClocksOfDeletedWhiteboards(ctx context.Context, ids []pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, purgeClocksOfDeletedWhiteboards, ids)
+	return err
+}
