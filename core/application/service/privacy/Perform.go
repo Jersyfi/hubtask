@@ -5,6 +5,7 @@ package privacy
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 	"strconv"
@@ -76,6 +77,9 @@ func (p Performer) Perform(ctx context.Context, in PerformInput) (domain.Request
 	switch {
 	case request.Kind == domain.KindErasure:
 		erased, err := p.Eraser.Erase(ctx, actor, request)
+		if errors.Is(err, errCaseMovedOn) {
+			return p.reread(ctx, actor, request.ID)
+		}
 		if problem := blockingRefusal(err); problem != nil {
 			// Asking again would meet the same answer: the case waits with the reason until an
 			// owner acts on it and starts it again (UC-PRV-03 check 5).
@@ -125,6 +129,17 @@ func (p Performer) Perform(ctx context.Context, in PerformInput) (domain.Request
 		return domain.Request{}, err
 	}
 	return done, nil
+}
+
+// reread answers the case as another writer left it.
+func (p Performer) reread(ctx context.Context, actor appshared.ActorContext, id shared.ID) (domain.Request, error) {
+	var request domain.Request
+	err := p.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		request, err = p.Requests.Find(ctx, id)
+		return err
+	})
+	return request, err
 }
 
 // GiveUp sets an erasure the queue gave up on waiting with the attempts it made

@@ -53,7 +53,9 @@ type requestStore struct {
 	deadlines repository.Deadlines
 	missing   bool
 	err       error
-	locked    int
+	// onLock is another writer that moved the case before the lock was granted.
+	onLock func(*requestStore)
+	locked int
 	// moveBeforeBlock is a state another writer moves the case to just before the job blocks it.
 	moveBeforeBlock domain.Status
 }
@@ -139,6 +141,9 @@ func (s *requestStore) Block(_ context.Context, request domain.Request) (bool, e
 
 func (s *requestStore) Lock(context.Context, shared.ID) (bool, error) {
 	s.locked++
+	if s.onLock != nil {
+		s.onLock(s)
+	}
 	return true, nil
 }
 

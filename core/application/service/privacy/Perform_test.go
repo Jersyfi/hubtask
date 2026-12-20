@@ -370,3 +370,31 @@ func TestAFailureThatIsNoRefusalIsTriedAgain(t *testing.T) {
 		})
 	}
 }
+
+// Two jobs of one case: the second takes the case's lock after the first completed it, finds it no
+// longer in progress, and erases nothing.
+func TestAnErasureWhoseCaseWasCompletedMeanwhileErasesNothing(t *testing.T) {
+	requests, h := newRequestStore(), newErasureHarness()
+	request := startedCase(domain.KindErasure, domain.ModeFullDelete)
+	if err := requests.Insert(context.Background(), request); err != nil {
+		t.Fatalf("recording: %v", err)
+	}
+	requests.onLock = func(s *requestStore) {
+		done := s.stored[request.ID]
+		done.Status, done.CompletedAt = domain.StatusCompleted, now
+		s.stored[request.ID] = done
+	}
+
+	done, err := performerFor(requests, h).Perform(context.Background(), PerformInput{
+		RequestID: request.ID, TenantID: tenantID,
+	})
+	if err != nil {
+		t.Fatalf("performing: %v", err)
+	}
+	if done.Status != domain.StatusCompleted || requests.stored[request.ID].SubjectAccountID != subjectID {
+		t.Errorf("the case came back as %+v, stored %+v", done, requests.stored[request.ID])
+	}
+	if len(h.storage.order) != 0 || h.storage.deleted {
+		t.Errorf("the second job erased: %v", h.storage.order)
+	}
+}

@@ -6,6 +6,7 @@ package privacy
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -168,6 +169,9 @@ func integrationsBlock(acting repository.IntegrationsAs) error {
 		})
 }
 
+// errCaseMovedOn is an erasure whose case was no longer in progress once its lock was granted.
+var errCaseMovedOn = errors.New("privacy: the case moved on before the erasure held it")
+
 // Erase carries out the case's erasure, as far as no legal hold keeps it.
 //
 // The order is the one the data catalogue's deletion paths imply, and it is deliberate: the case is
@@ -206,7 +210,7 @@ func (e Eraser) erase(
 	var orphaned []repository.Medium
 
 	err := e.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		plan, err := e.plan(ctx, request)
+		plan, err := e.plan(ctx, request, action == ErasedAction)
 		if err != nil {
 			return err
 		}
@@ -410,13 +414,24 @@ func (e Eraser) erase(
 }
 
 // plan locks the case, reads the holds and the person's rows on entries, and decides what goes.
-func (e Eraser) plan(ctx context.Context, request domain.Request) (domain.Plan, error) {
+// The job's erasure (inProgress) then reads the case under the lock: a second job of the case
+// waits there for the first, and finds it completed or moved by an owner meanwhile.
+func (e Eraser) plan(ctx context.Context, request domain.Request, inProgress bool) (domain.Plan, error) {
 	found, err := e.Requests.Lock(ctx, request.ID)
 	if err != nil {
 		return domain.Plan{}, err
 	}
 	if !found {
 		return domain.Plan{}, shared.ErrNotFound.WithDetail(domain.CodeRequestNotFound)
+	}
+	if inProgress {
+		held, err := e.Requests.Find(ctx, request.ID)
+		if err != nil && !errors.Is(err, shared.ErrNotFound) {
+			return domain.Plan{}, err
+		}
+		if err == nil && held.Status != domain.StatusInProgress {
+			return domain.Plan{}, errCaseMovedOn
+		}
 	}
 	return e.decide(ctx, request.SubjectAccountID, request.ErasureMode)
 }
