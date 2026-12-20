@@ -175,7 +175,7 @@ export const DECLARED = {
     'dumbbell': 'dumbbell',
     'stethoscope': 'stethoscope',
     'plane': 'plane',
-    'bike': 'bike',
+    'bike': 'person-cycling', // lucide renamed `bike`; the product's name is a stored look value
     'shopping-cart': 'shopping-cart',
     'wallet': 'wallet',
     'wrench': 'wrench',
