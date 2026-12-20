@@ -77,6 +77,16 @@ type Guard interface {
 	// and hands back a stream that enforces the limit while it is consumed. A limit of zero is no
 	// limit.
 	Inspect(content io.Reader, claimedType string, limit int64) (Inspection, error)
+	// Measure reads a picture's width and height from its stream, as far as the size marker and
+	// never past limit, and stops when ctx ends. False where it could not read them: a picture
+	// whose size is unknown is never taken for a small one (security.md §7).
+	Measure(ctx context.Context, content io.Reader, limit int64) (Dimensions, bool, error)
+}
+
+// Dimensions are a picture's width and height in pixels, as its header declares them.
+type Dimensions struct {
+	Width  int
+	Height int
 }
 
 // Transfer is one side of the byte movement, as the contract's MediaTransfer carries it: a URL

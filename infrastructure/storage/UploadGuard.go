@@ -12,6 +12,7 @@ package storage
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -38,6 +39,11 @@ var _ port.Guard = UploadGuard{}
 
 func (UploadGuard) Inspect(content io.Reader, claimedType string, limit int64) (port.Inspection, error) {
 	return Inspect(content, claimedType, limit)
+}
+
+// Measure reads a picture's size from its header (port.Guard).
+func (UploadGuard) Measure(ctx context.Context, content io.Reader, limit int64) (port.Dimensions, bool, error) {
+	return Measure(ctx, content, limit)
 }
 
 // Inspect judges one upload before a byte of it reaches a store.
