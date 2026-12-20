@@ -84,17 +84,18 @@ in practice. Rules:
   entry's.
 * **Moving a case to `IN_PROGRESS` starts the work**; the job completes the case. An erasure needs
   its mode and an export its target first; a case without them is refused at that step.
-* **An erasure that cannot go on waits** (`BLOCKED`, shown as *waiting*). Only the job sets it, and
+* **A case that cannot go on waits** (`BLOCKED`, shown as *waiting*). Only the job sets it, and
   only from `IN_PROGRESS`: when the erasure is refused because a rule or a switched-on integration
   acts as the person (`privacy.erasure_blocked_by_rule`, `privacy.erasure_blocked_by_integration`)
   or because the person is the workspace's only owner (`memberships.last_owner`), and when the queue
-  gave up on it (`privacy.erasure_gave_up`, with the attempts made). Nothing is erased; the case
+  gave up on it (`privacy.erasure_gave_up`, with the attempts made; an access or portability case's
+  archive: `privacy.export_gave_up`). Nothing is erased; the case
   keeps the code, its counts and the moment (`refusal_code`, `refusal_params`, `refused_at`), the
   trail gets `dsr.blocked`, and the job is not retried. A waiting case counts as open: its deadline
   runs, it is listed, watched and may be extended. An owner starts it again on the same case
   (`DELETE_CONTAINER`), which clears the reason; an owner or administrator may reject it, which
-  keeps the reason. It cannot be completed, and no client sets it. Only an erasure ever waits: an
-  access or portability case the queue gave up on stays in progress.
+  keeps the reason. It cannot be completed, and no client sets it. A waiting access or portability
+  case is started again with `MANAGE_MEMBERS`, as it was started.
 * **Permissions.** Recording, listing and refusing a case, and starting an export, need
   `MANAGE_MEMBERS`; starting an erasure needs `DELETE_CONTAINER` — it destroys work that belongs to
   the workspace as much as to the person.

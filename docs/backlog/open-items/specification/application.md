@@ -128,7 +128,9 @@ at `:90-93`, `Closed()` at `:83`. Targeted:
   `Complete` refuses it.
 - The new code `privacy.erasure_gave_up` with the parameter `attempts`.
 
-**The case's moves.** Only an erasure ever waits. "Job" is the erasure job's system actor.
+**The case's moves.** An erasure waits for any of its reasons, an access or portability case only
+when the queue gave up on it (`privacy.export_gave_up`, stage 2's second fix review, finding 5).
+"Job" is the job's system actor.
 
 | From | By whom | With which right | To |
 |---|---|---|---|

@@ -231,6 +231,7 @@ New codes, each with words in English and German in `contract.md`, the page-rest
 | Code | Parameters | Stage | Item |
 |---|---|---|---|
 | `privacy.erasure_gave_up` | `attempts` | 2 | #1615 |
+| `privacy.export_gave_up` | `attempts` | 2 | #1615 |
 | `media.picture_too_large` | `max_side`, `max_pixels` | 2 | #1903 |
 | `admin.workspace_has_owner` | — | 3 | #1616 |
 | `admin.owner_cannot_act` | — | 3 | #1616 |

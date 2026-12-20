@@ -78,8 +78,8 @@ No operation, field or code changes.
               type: string
               description: >
                 `privacy.erasure_blocked_by_rule`, `privacy.erasure_blocked_by_integration`,
-                `memberships.last_owner` or `privacy.erasure_gave_up`. A client words a code it does
-                not know by the generic problem wording.
+                `memberships.last_owner`, `privacy.erasure_gave_up` or `privacy.export_gave_up`. A
+                client words a code it does not know by the generic problem wording.
             params:
               type: object
               additionalProperties: { type: string, pattern: "^[0-9]+$" }
@@ -116,6 +116,8 @@ rewritten, not appended to (`docs/README.md`, "What a change removes").
 
 - `privacy.erasure_gave_up` (new), parameter `attempts`: a case's `refusal`, set at the dead
   letter. Not an HTTP answer.
+- `privacy.export_gave_up` (new), parameter `attempts`: the same for an access or portability
+  case. Not an HTTP answer.
 - `privacy.erasure_blocked_by_rule`, parameter `rules`: the job's refusal, now kept on the case.
   Not an HTTP answer.
 - `privacy.erasure_blocked_by_integration`, parameters `connectors`, `hooks`, `agents`: the same,

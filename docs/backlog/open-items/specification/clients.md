@@ -139,6 +139,9 @@ New, en and de:
   one {# attempt} other {# attempts}}, so it stopped. Start it again." — de: "Wartet: Die Löschung
   ist nach {attempts, plural, one {# Versuch} other {# Versuchen}} nicht fertig geworden und wurde
   angehalten. Starte sie neu."
+- `app.privacy.blocked_export_gave_up` — the same for an access or portability case's export:
+  en "Waiting: the export did not finish after …, so it stopped. Start it again." — de "Wartet:
+  Der Export ist nach … nicht fertig geworden und wurde angehalten. Starte ihn neu."
 - `app.privacy.blocked_since` — en: "Waiting since {at}" — de: "Wartet seit {at}"
 - `app.privacy.restart` — en: "Start again" — de: "Neu starten"
 - `app.privacy.restart_owner_only` — en: "Only an owner can start it again." — de: "Nur ein
