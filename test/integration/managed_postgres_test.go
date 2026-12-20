@@ -318,3 +318,66 @@ func TestTheBoundaryHoldsOnADatabaseWithoutASuperuser(t *testing.T) {
 		}
 	})
 }
+
+// 0336 drew the stable keys of hubs, saved views and rules written before 0293, as the owner -
+// which FORCE showed no row on a database whose owner is neither superuser nor BYPASSRLS, so the
+// walk found nothing and reported success. 0483 walks again with a policy for its own length.
+func TestTheStableKeysAreDrawnOnADatabaseWithoutASuperuser(t *testing.T) {
+	ctx := context.Background()
+	ownerDSN, appDSN := managedDatabase(ctx, t, "hubtask_managed_keys")
+	if err := dbtest.MigrateTo(ctx, ownerDSN, 292); err != nil {
+		t.Fatalf("migrating to 292: %v", err)
+	}
+	app, err := pgxpool.New(ctx, appDSN)
+	if err != nil {
+		t.Fatalf("application pool: %v", err)
+	}
+	defer app.Close()
+
+	const (
+		workspace = "51111111-1111-4111-8111-111111111111"
+		author    = "52222222-2222-4222-8222-222222222222"
+	)
+	inRawTenant(ctx, t, app, workspace, true, func(tx pgx.Tx) {
+		for _, statement := range []string{
+			`INSERT INTO tenant (id, slug, display_name) VALUES ($1, 'managed-keys', 'Keys')`,
+			`INSERT INTO account (id, tenant_id, display_name) VALUES ('` + author + `', $1, 'Ines')`,
+			`INSERT INTO container (id, tenant_id, type, name, order_key, created_by, created_at)
+			 VALUES (gen_random_uuid(), $1, 'HUB', 'Operations', 'a', gen_random_uuid(), now())`,
+			`INSERT INTO saved_view (id, tenant_id, scope_type, name, layout, query, created_at)
+			 VALUES (gen_random_uuid(), $1, 'TENANT', 'Open work', 'LIST_COLLAPSED', '{}'::jsonb, now())`,
+			`INSERT INTO automation_rule (id, tenant_id, scope_type, name, run_as, trigger, actions, created_by)
+			 VALUES (gen_random_uuid(), $1, 'TENANT', 'Close stale', '` + author + `', '{}'::jsonb,
+			         '[]'::jsonb, '` + author + `')`,
+		} {
+			if _, err := tx.Exec(ctx, statement, workspace); err != nil {
+				t.Fatalf("seeding at 292: %v", err)
+			}
+		}
+	})
+
+	if err := dbtest.Migrate(ctx, ownerDSN); err != nil {
+		t.Fatalf("migrating on: %v", err)
+	}
+	inRawTenant(ctx, t, app, workspace, false, func(tx pgx.Tx) {
+		var hubs, views, rules int
+		if err := tx.QueryRow(ctx, `
+			SELECT (SELECT count(*) FROM container WHERE type = 'HUB' AND handle IS NULL),
+			       (SELECT count(*) FROM saved_view WHERE key IS NULL),
+			       (SELECT count(*) FROM automation_rule WHERE key IS NULL)`).Scan(&hubs, &views, &rules); err != nil {
+			t.Fatalf("reading the keys: %v", err)
+		}
+		if hubs != 0 || views != 0 || rules != 0 {
+			t.Errorf("without a key: %d hubs, %d views, %d rules; want none", hubs, views, rules)
+		}
+	})
+	owner, err := pgxpool.New(ctx, ownerDSN)
+	if err != nil {
+		t.Fatalf("owner pool: %v", err)
+	}
+	defer owner.Close()
+	var left int
+	if err := owner.QueryRow(ctx, `SELECT count(*) FROM pg_policy WHERE polname = 'keys_backfill'`).Scan(&left); err != nil || left != 0 {
+		t.Errorf("the walk left %d of its policies (%v)", left, err)
+	}
+}
