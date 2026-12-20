@@ -111,10 +111,13 @@ load is nightly.**
   questions belong to the release tier of the [load suite](../../test/load/README.md)
   ([observability-reliability.md](./observability-reliability.md) §13.2).
 * The automation storm (`test/load/storm_test.go`) runs nightly in a step of its own in `deep`
-  that reports and does not fail the nightly: its numbers go to the job summary and the
-  `load-evidence` artifact, and a red storm is a warning on the run. Load tests belong on the
-  standing integration server, not in CI; the storm reports only until they move there. Every
-  other test of `make gate-load` still fails the job.
+  that reports and does not fail the nightly: its numbers go to the job summary and to `storm/`
+  in the `load-evidence` artifact, apart from the other load tests' error report, and a red storm
+  is a warning on the run. A report that cannot read the evidence does not fail the job. The step
+  stops after 20 minutes; GitHub's workflow syntax does not say whether a step cut by its
+  `timeout-minutes` passes under `continue-on-error`, and no nightly has shown it yet. Load tests
+  belong on the standing integration server, not in CI; the storm reports only until they move
+  there. Every other test of `make gate-load` still fails the job.
 
 ### 3.1 Where a job runs, and where it does not
 
