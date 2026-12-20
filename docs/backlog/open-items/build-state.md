@@ -90,7 +90,7 @@ State on 2026-12-20:
   web app, exactly as `s2.md` *Not done* lists it (`placeCarried` with `placed_media_id`, the
   paste and the new board from an export, the page's attach, the viewer's `holder` on
   `startEditing`), tests red first, then the walks `whiteboardmedia` and `fileviewer`; then step
-  10 (its documents include `data.md` §2.5's false sentence, P-S2-9); then the scene
+  10 (its documents include `data.md` §2.5's false sentence, P-S2-15); then the scene
   `pictures-refused`, the trail's *About* and the MCP check of `replaceCases`; then the
   checkpoint's gates, each on its own line, with `make e2e SUITES="privacy whiteboardmedia
   fileviewer branding"`. `make check` compares its own `make generate`: run it on the committed
