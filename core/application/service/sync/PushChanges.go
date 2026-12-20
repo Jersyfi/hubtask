@@ -324,7 +324,11 @@ func (p PushChanges) apply(
 	// The use case refused. The transaction it ran in is gone with whatever it half-did; the
 	// refusal is recorded in a fresh one, so that the repeat answers the same refusal rather
 	// than trying again (SY-7).
-	return p.record(ctx, actor, deviceID, rejected(m, err))
+	refused, err := p.refusedPlace(ctx, actor, bounded, rejected(m, err))
+	if err != nil {
+		return Result{}, err
+	}
+	return p.record(ctx, actor, deviceID, refused)
 }
 
 // momentOf is when the device made the mutation, as far as the server honours it: the bounded
@@ -476,6 +480,9 @@ func (p PushChanges) appliers() map[domain.MutationKind]applier {
 		domain.EntityUpsert:  p.entity,
 		domain.EntityPatch:   p.entity,
 		domain.EntityDelete:  p.entity,
+	}
+	for kind := range places {
+		appliers[kind] = p.placeMove
 	}
 	for _, kind := range domain.MutationKinds() {
 		if _, _, found := domain.FamilyOf(kind); found {
