@@ -392,8 +392,9 @@ read `restore_run` for the result instead.
   are not brought in. A replace's `DELETE FROM media_object` cascades into
   `whiteboard_template_media` and empties the templates' file links, so nothing holds those files
   and the media reconciliation later removes them. Nothing refuses such a
-  restore, and the operator has no switch to hold one: the release notes ask administrators not
-  to restore until every pod runs the new release.
+  restore, and the operator has no switch to hold one. The levels' release is no rolling update
+  (`docs/releases/v0.11.0.md`, *Upgrading*): every pod of the release before stops first, and
+  administrators restore only once every pod runs the new release.
 
 ### 8.5 The operator procedure: point-in-time recovery
 
