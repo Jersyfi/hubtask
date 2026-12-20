@@ -5646,6 +5646,8 @@ DECLARE
   n         bigint;
   aged      bigint := 0;
   candidate record;
+  doomed    text[] := '{}';
+  name      text;
   is_held   boolean;
   any_rows  boolean;
 BEGIN
@@ -5721,8 +5723,7 @@ BEGIN
       RETURN NEXT;
     END IF;
 
-    EXECUTE format('ALTER TABLE audit_log DETACH PARTITION %I', candidate.name);
-    EXECUTE format('DROP TABLE %I', candidate.name);
+    doomed := doomed || candidate.name::text;
   END LOOP;
 
   IF to_regclass('public.audit_log_default') IS NOT NULL THEN
@@ -5742,6 +5743,11 @@ BEGIN
     entries := aged; outcome := 'default_aged';
     RETURN NEXT;
   END IF;
+
+  FOREACH name IN ARRAY doomed LOOP
+    EXECUTE format('ALTER TABLE audit_log DETACH PARTITION %I', name);
+    EXECUTE format('DROP TABLE %I', name);
+  END LOOP;
   RETURN;
 END $$;
 
@@ -5760,6 +5766,8 @@ DECLARE
   caller   text := coalesce(current_setting('app.tenant_id', true), '');
   across   boolean;
   everyone uuid[];
+  present  uuid[] := '{}';
+  has_rows boolean;
   skipped  date[];
   one      uuid;
   oldest   timestamptz;
@@ -5772,6 +5780,7 @@ BEGIN
   IF to_regclass('public.audit_log_default') IS NULL THEN
     RETURN;
   END IF;
+  LOCK TABLE audit_log_default IN SHARE MODE;
   SELECT r.rolsuper OR r.rolbypassrls INTO across FROM pg_roles r WHERE r.rolname = current_user;
   SELECT coalesce(array_agg(t.id ORDER BY t.id), '{}') INTO everyone FROM tenant t;
 
@@ -5818,11 +5827,22 @@ BEGIN
     RETURN;
   END IF;
 
+  FOREACH one IN ARRAY everyone LOOP
+    PERFORM set_config('app.tenant_id', one::text, true);
+    SELECT EXISTS (SELECT 1 FROM audit_log_default d
+                   WHERE d.tenant_id = one AND d.occurred_at >= starts AND d.occurred_at < ends)
+      INTO has_rows;
+    IF has_rows THEN
+      present := present || one;
+    END IF;
+  END LOOP;
+  PERFORM set_config('app.tenant_id', caller, true);
+
   BEGIN
     ALTER TABLE audit_log DETACH PARTITION audit_log_default;
     PERFORM ensure_audit_partition(starts::date);
 
-    FOREACH one IN ARRAY everyone LOOP
+    FOREACH one IN ARRAY present LOOP
       PERFORM set_config('app.tenant_id', one::text, true);
       INSERT INTO audit_log
       SELECT d.* FROM audit_log_default d

@@ -5,6 +5,8 @@
 -- its predicate, which is what bounds it on a superuser database, where the setting binds nothing.
 -- Where the owner may read across workspaces (superuser or BYPASSRLS), the default's aged count
 -- also takes the rows of workspaces no longer in tenant; on a managed database it cannot see them.
+-- Every count is made before the first detach, so the exclusive lock a detach takes on the trail
+-- is not held while the function reads one workspace after another.
 --
 -- These functions set app.tenant_id themselves, one workspace at a time, and restore the caller's
 -- value before they return: the exception to rule 3's wrapper that multi-tenancy.md §2.1 bounds.
@@ -29,6 +31,8 @@ DECLARE
   n         bigint;
   aged      bigint := 0;
   candidate record;
+  doomed    text[] := '{}';
+  name      text;
   is_held   boolean;
   any_rows  boolean;
 BEGIN
@@ -104,8 +108,7 @@ BEGIN
       RETURN NEXT;
     END IF;
 
-    EXECUTE format('ALTER TABLE audit_log DETACH PARTITION %I', candidate.name);
-    EXECUTE format('DROP TABLE %I', candidate.name);
+    doomed := doomed || candidate.name::text;
   END LOOP;
 
   IF to_regclass('public.audit_log_default') IS NOT NULL THEN
@@ -125,6 +128,11 @@ BEGIN
     entries := aged; outcome := 'default_aged';
     RETURN NEXT;
   END IF;
+
+  FOREACH name IN ARRAY doomed LOOP
+    EXECUTE format('ALTER TABLE audit_log DETACH PARTITION %I', name);
+    EXECUTE format('DROP TABLE %I', name);
+  END LOOP;
   RETURN;
 END $$;
 -- +goose StatementEnd

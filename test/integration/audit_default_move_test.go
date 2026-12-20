@@ -436,3 +436,94 @@ func TestAStrayMonthMovesIntoItsOwnPartition(t *testing.T) {
 		t.Errorf("with only a left-over month the move answered %+v, want nothing", nothing)
 	}
 }
+
+// The drop's default count and the move read the default one workspace at a time, so their length
+// grows with the number of workspaces (security-performance.md §3, measured at 1,000). This seeds
+// 1,000 workspaces and times, on both databases, the drop's pass over the default and a move of
+// 10,000 entries held by ten workspaces, then of 10,000 entries spread over all of them. A move is
+// bound by the second the leader's move may make every audit write wait.
+func TestTheMoveAtAThousandWorkspaces(t *testing.T) {
+	ctx := context.Background()
+	t.Run("on a self-hosted database", func(t *testing.T) {
+		_, ownerDSN := databaseMigratedTo(ctx, t, "audit_scale_self", latestMigration(t))
+		timeTheMoveAtScale(ctx, t, rewrite(t, ownerDSN, "hubtask_app", dbtest.AppPassword, "audit_scale_self"))
+	})
+	t.Run("on a managed database", func(t *testing.T) {
+		ownerDSN, appDSN := managedDatabase(ctx, t, "audit_scale_managed")
+		if err := dbtest.Migrate(ctx, ownerDSN); err != nil {
+			t.Fatalf("migrating: %v", err)
+		}
+		timeTheMoveAtScale(ctx, t, appDSN)
+	})
+}
+
+func timeTheMoveAtScale(ctx context.Context, t *testing.T, appDSN string) {
+	t.Helper()
+	app, err := pgxpool.New(ctx, appDSN)
+	if err != nil {
+		t.Fatalf("application pool: %v", err)
+	}
+	defer app.Close()
+
+	few := time.Date(2025, time.March, 1, 0, 0, 0, 0, time.UTC)
+	all := few.AddDate(0, 1, 0)
+	// One statement as the application, each workspace written as itself. The numbers are
+	// constants of this test.
+	if _, err := app.Exec(ctx, `
+		DO $seed$
+		DECLARE
+		  i  int;
+		  id uuid;
+		BEGIN
+		  FOR i IN 1..1000 LOOP
+		    id := ('5' || lpad(to_hex(i), 7, '0') || '-0000-4000-8000-000000000000')::uuid;
+		    PERFORM set_config('app.tenant_id', id::text, true);
+		    INSERT INTO tenant (id, slug, display_name) VALUES (id, 'scale-' || i, 'Scale');
+		    IF i <= 10 THEN
+		      INSERT INTO audit_log (id, tenant_id, seq, occurred_at, action, outcome, actor_type, hash)
+		      SELECT gen_random_uuid(), id, s.n, '2025-03-01'::timestamptz + s.n * interval '1 minute',
+		             'probe.written', 'SUCCESS', 'SYSTEM', '\x00'
+		      FROM generate_series(1, 1000) AS s(n);
+		    END IF;
+		    INSERT INTO audit_log (id, tenant_id, seq, occurred_at, action, outcome, actor_type, hash)
+		    SELECT gen_random_uuid(), id, 10000 + s.n, '2025-04-01'::timestamptz + s.n * interval '1 minute',
+		           'probe.written', 'SUCCESS', 'SYSTEM', '\x00'
+		    FROM generate_series(1, 10) AS s(n);
+		  END LOOP;
+		END $seed$`); err != nil {
+		t.Fatalf("seeding 1,000 workspaces: %v", err)
+	}
+
+	start := time.Now()
+	var aged int64
+	if err := app.QueryRow(ctx, `SELECT entries FROM drop_audit_partition(400) WHERE outcome = 'default_aged'`).
+		Scan(&aged); err != nil {
+		t.Fatalf("dropping: %v", err)
+	}
+	drop := time.Since(start)
+	if aged != 20000 {
+		t.Errorf("the default's aged entries were counted %d, want 20000", aged)
+	}
+
+	for _, want := range []struct {
+		name  string
+		month time.Time
+	}{{"held by ten workspaces", few}, {"spread over 1,000 workspaces", all}} {
+		var month time.Time
+		var moved int64
+		start := time.Now()
+		if err := app.QueryRow(ctx, `SELECT moved_month, moved FROM move_audit_default_month(NULL)`).
+			Scan(&month, &moved); err != nil {
+			t.Fatalf("moving: %v", err)
+		}
+		took := time.Since(start)
+		if moved != 10000 || !month.Equal(want.month) {
+			t.Errorf("the move answered %d entries of %s, want 10000 of %s", moved, month.Format("2006-01"),
+				want.month.Format("2006-01"))
+		}
+		t.Logf("1,000 workspaces: the drop's pass %s; the move of 10,000 entries %s, %s", drop, want.name, took)
+		if took > time.Second {
+			t.Errorf("the move of 10,000 entries %s took %s, over the second its lock is bound by", want.name, took)
+		}
+	}
+}

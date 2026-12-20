@@ -8,8 +8,11 @@
 -- journal does not record as left over; where the owner may read across workspaces, a month only
 -- rows of a workspace no longer in tenant hold is found too. Such rows make the attach refuse; the
 -- move is then undone whole, nothing deleted, and the answer says left_over.
--- While the detach waits for its lock, every audit write queues behind it: it waits a second at
--- most and the call fails with lock_not_available; the leader tries again the next hour.
+-- The default is held in SHARE mode first, which stops only writes into the default: the
+-- workspaces with rows of the month are then found before the detach, and the exclusive lock's
+-- length grows with them, not with every workspace. While a lock is awaited, every audit write
+-- queues behind it: it waits a second at most and the call fails with lock_not_available; the
+-- leader tries again the next hour.
 --
 -- Forward-only and safe for a rolling update: a new function, which a pod of the previous release
 -- never calls.
@@ -23,6 +26,8 @@ DECLARE
   caller   text := coalesce(current_setting('app.tenant_id', true), '');
   across   boolean;
   everyone uuid[];
+  present  uuid[] := '{}';
+  has_rows boolean;
   skipped  date[];
   one      uuid;
   oldest   timestamptz;
@@ -35,6 +40,7 @@ BEGIN
   IF to_regclass('public.audit_log_default') IS NULL THEN
     RETURN;
   END IF;
+  LOCK TABLE audit_log_default IN SHARE MODE;
   SELECT r.rolsuper OR r.rolbypassrls INTO across FROM pg_roles r WHERE r.rolname = current_user;
   SELECT coalesce(array_agg(t.id ORDER BY t.id), '{}') INTO everyone FROM tenant t;
 
@@ -81,11 +87,22 @@ BEGIN
     RETURN;
   END IF;
 
+  FOREACH one IN ARRAY everyone LOOP
+    PERFORM set_config('app.tenant_id', one::text, true);
+    SELECT EXISTS (SELECT 1 FROM audit_log_default d
+                   WHERE d.tenant_id = one AND d.occurred_at >= starts AND d.occurred_at < ends)
+      INTO has_rows;
+    IF has_rows THEN
+      present := present || one;
+    END IF;
+  END LOOP;
+  PERFORM set_config('app.tenant_id', caller, true);
+
   BEGIN
     ALTER TABLE audit_log DETACH PARTITION audit_log_default;
     PERFORM ensure_audit_partition(starts::date);
 
-    FOREACH one IN ARRAY everyone LOOP
+    FOREACH one IN ARRAY present LOOP
       PERFORM set_config('app.tenant_id', one::text, true);
       INSERT INTO audit_log
       SELECT d.* FROM audit_log_default d
