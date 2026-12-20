@@ -742,3 +742,30 @@ test('§9.6: with nothing owed, an ended session deletes the store as sign-out d
   assert.equal(await engine.release(), 0);
   assert.equal((await storage.collections()).length, 0, 'nothing is left behind');
 });
+
+test('an APPLIED SET_ADD that names a placed element holds it in place of the one pushed', async () => {
+  const PLACED = '0192f000-0000-7000-8000-0000000000e9';
+  const { transport, engine, storage } = await synced();
+  transport.down = true;
+  await engine.mutate('PUT', `/items/${ITEM}/labels/${LABEL}`, undefined);
+  assert.deepEqual((await item(storage))?.sets?.labels, [LABEL], 'the prediction holds the element pushed');
+
+  transport.down = false;
+  transport.results = (mutation) => ({
+    op_id: mutation.op_id, result: 'APPLIED', entity_id: mutation.item_id, placed_element: PLACED,
+    server_state: { id: mutation.item_id, title: 'Buy milk', version: 3 },
+  });
+  await engine.push();
+
+  assert.deepEqual((await item(storage))?.sets?.labels, [PLACED], 'the set holds the element the server put');
+});
+
+test('an APPLIED SET_ADD without a placed element keeps the element pushed', async () => {
+  const { transport, engine, storage } = await synced();
+  transport.down = true;
+  await engine.mutate('PUT', `/items/${ITEM}/labels/${LABEL}`, undefined);
+  transport.down = false;
+  await engine.push();
+
+  assert.deepEqual((await item(storage))?.sets?.labels, [LABEL]);
+});

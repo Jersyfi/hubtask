@@ -7,7 +7,8 @@
 // Three things are decided here and nowhere else. **The prediction**: a queued mutation is applied
 // to the replica at once, marked `pending`, so that the screen shows what the person did - and it
 // is a prediction, not a merge: the server's answer overwrites it whole (§9.5). **The answer**:
-// `APPLIED` and `MERGED` write the server's state over the prediction; `CONFLICT` writes the
+// `APPLIED` and `MERGED` write the server's state over the prediction, and a placed element over
+// the one pushed; `CONFLICT` writes the
 // server's state and keeps both values beside the entry for the resolver to show (§5);
 // `REJECTED` takes the mutation out of the queue and keeps it, with its code, until the person
 // dismisses it - `sync.gone` (§7) and `forbidden` (§6) by name. **The order**: what was made
@@ -276,6 +277,7 @@ export class Queue {
     switch (result.result) {
       case 'APPLIED':
       case 'MERGED':
+        await this.#placed(pending, result);
         await this.#adopt(entity, entityId, result.server_state ?? null, pending);
         return;
       case 'CONFLICT':
@@ -321,6 +323,18 @@ export class Queue {
       default:
         return;
     }
+  }
+
+  /**
+   * The element the server put where it differs from the one pushed - an office file attached as
+   * the person's own copy - takes the pushed one's place in the set. Transcription of the answer.
+   */
+  async #placed(pending: PendingMutation, result: SyncMutationResult): Promise<void> {
+    const { set, element } = pending.mutation;
+    const placed = result.placed_element;
+    if (pending.kind !== 'SET_ADD' || !set || !element || !placed || placed === element) return;
+    await this.#replica.apply(record('UPSERT', 'item', pending.itemId, { set, element_id: element, op: 'remove' }));
+    await this.#replica.apply(record('UPSERT', 'item', pending.itemId, { set, element_id: placed, op: 'add' }));
   }
 
   /** The server's state over the prediction, and the mark cleared. */
