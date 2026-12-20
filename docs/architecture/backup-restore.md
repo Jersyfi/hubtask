@@ -470,9 +470,42 @@ with `hubctl` and a credential that holds `admin:tenants`.
 The workspaces are those the recovered installation lists (`hubctl admin tenant ls`); a workspace
 created after the recovery point is not among them, and its holds went with it.
 
+#### Step 5's cases, by hand
+
+After the holds and before the erasures, per workspace, from the same temporary cluster and with a
+credential that holds `admin:tenants` (the operation erases nothing, so it takes no step-up):
+
+```bash
+export PGPASSWORD=…    # the temporary cluster's app role
+hubctl admin tenant replace-cases <workspace> --recovery-point <step 1's moment> \
+  --from-cluster "postgres://hubtask_app@<temporary>-rw.<namespace>.svc:5432/<database>"
+```
+
+`hubctl` reads the workspace's data subject cases received, completed or set waiting after the
+recovery point, or named by a case's trail entry after it, under the workspace's own scope. An
+erasure completed after the point is left out: the erasures' step below writes and completes it.
+Where the workspace's own deletion was requested or carried out after the point, or the temporary
+cluster no longer holds the workspace, `hubctl` says so; the recovery brought the workspace back as
+it was, and the operator decides about it and notes it in the incident record.
+
+The server writes each case in the workspace's transaction and `dsr.case_replaced` into its trail.
+A case it lacks must have been received after the recovery point; a case it holds must be the same
+case (kind, scope, subject) and moves only forwards. The answer lists each case:
+
+| Outcome | Meaning |
+|---|---|
+| `REPLACED` | The case was written with its own identifier, state, deadline, extension and reason for waiting. |
+| `ALREADY_PRESENT` | The workspace holds the case in the same state. A second run changes nothing. |
+| `ADVANCED` | The workspace held the case in an earlier state; it was moved on. |
+| `RESTRICTION_REAPPLIED` | A completed restriction restricted its account again. |
+| `SUBJECT_ABSENT` | The case names an account the recovered workspace does not have. It is written; nothing is restricted or queued. |
+| `CASE_MISMATCH` | The case contradicts what the workspace holds or could not have been lost (`privacy.erasure_record_mismatch`), or it is an erasure completed after the point (`privacy.erasure_left_to_reapply`). It was left alone. |
+
+An access, portability or erasure case in progress is queued again under the case's own key.
+
 #### Step 5's erasures, by hand
 
-After the holds, per workspace, from the same temporary cluster and with a credential that holds
+After the holds and the cases, per workspace, from the same temporary cluster and with a credential that holds
 `admin:tenants` and can prove itself afresh (the operation deletes for good, so it takes a step-up,
 [identity.md](./identity.md) §16.3):
 
