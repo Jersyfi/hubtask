@@ -30,8 +30,7 @@
 
   import { actor } from '../data/account.svelte.ts';
   import { manifest } from '../data/capabilities.svelte.ts';
-  import { engine } from '../data/engine.ts';
-  import { referencesIn, resolveRequest, targetLabel } from '../data/links.svelte.ts';
+  import { referencesIn, resolveAll, targetLabel } from '../data/links.svelte.ts';
   import { items } from '../data/items.svelte.ts';
   import { media } from '../data/media.svelte.ts';
   import { caretOf, pages, writersHere, writtenBody } from '../data/pages.svelte.ts';
@@ -44,6 +43,8 @@
   import { isLiveUnreachable } from '../data/liveunreachable.ts';
   import MentionDialog from '../entries/MentionDialog.svelte';
   import LiveEmbed from './LiveEmbed.svelte';
+  import { boardOfPaste } from './boardpaste.ts';
+  import BoardEmbedDialog from './BoardEmbedDialog.svelte';
   import PagePicture from './PagePicture.svelte';
   import EmojiPicker from './EmojiPicker.svelte';
   import { pictureColours } from '../data/whiteboards.ts';
@@ -98,6 +99,10 @@
   let isMentioning = $state(false);
   let isLinkingPage = $state(false);
   let isEmbedding = $state(false);
+  /** "/" › *Whiteboard*'s dialog: the hub's boards, then the chosen board's frames (§12.5 of the whiteboard concept). */
+  let isEmbeddingBoard = $state(false);
+  /** The whiteboard module is on: "/" offers a board (P-17). */
+  const offersBoards = $derived((manifest.value?.modules_on ?? []).includes('WHITEBOARD'));
   let isAddingBlock = $state(false);
   let embedAddress = $state('');
   let statusLabel = $state('');
@@ -182,16 +187,16 @@
     const found = referencesIn(markdown).map((each) => each.reference);
     if (found.length === 0) return;
     const mine = (resolving += 1);
-    const state = await engine.refresh<{ data: ReferenceTarget[] }>(resolveRequest(found));
-    if (mine !== resolving || state.status !== 'ready') return;
-    for (const target of state.data.data) targets.set(keyOf(target), target);
-    for (const listener of listeners) listener();
-    // A line made a task is ticked as its entry stands (UC-DOC-03).
-    const completed = new Map<string, boolean>();
-    for (const target of state.data.data) {
-      if (target.kind === 'ENTRY' && target.available && target.completed !== undefined) completed.set(target.id.toLowerCase(), target.completed);
-    }
-    if (editor && completed.size > 0) mirrorCompletion(editor, completed);
+    await resolveAll(found, (answered) => {
+      for (const target of answered) targets.set(keyOf(target), target);
+      for (const listener of listeners) listener();
+      // A line made a task is ticked as its entry stands (UC-DOC-03).
+      const completed = new Map<string, boolean>();
+      for (const target of answered) {
+        if (target.kind === 'ENTRY' && target.available && target.completed !== undefined) completed.set(target.id.toLowerCase(), target.completed);
+      }
+      if (editor && completed.size > 0) mirrorCompletion(editor, completed);
+    }, () => mine !== resolving);
   }
 
   // --- A checklist line made a task (UC-DOC-03) --------------------------------------------------
@@ -529,6 +534,7 @@
     {
       label: t('app.pages.insert_hubtask'),
       choices: [
+        ...(offersBoards ? [{ id: 'whiteboard', label: t('app.pages.tool_whiteboard'), detail: t('app.pages.insert_detail_whiteboard'), icon: 'frame' as const }] : []),
         { id: 'view', label: t('app.pages.tool_view'), detail: t('app.pages.insert_detail_view'), icon: 'table' as const },
         { id: 'mention', label: t('app.pages.tool_mention'), detail: t('app.pages.insert_detail_mention'), icon: 'at-sign' as const },
         { id: 'page', label: t('app.pages.tool_page'), detail: t('app.pages.insert_detail_page'), icon: 'file-text' as const },
@@ -557,6 +563,11 @@
   function choose(id: string) {
     dropSlash();
     const at = line?.box;
+    if (id === 'whiteboard') {
+      closeInsert();
+      isEmbeddingBoard = true;
+      return;
+    }
     if (id === 'view' || id === 'page' || id === 'emoji') {
       closeInsert();
       if (id === 'view') isEmbedding = true;
@@ -707,6 +718,7 @@
             onChange: changed,
             onBlock: blockSeen,
             onTick: (entryId, checked) => void ticked(entryId, checked),
+            pastedBlock: (text) => (offersBoards ? boardOfPaste(text, location.origin) : undefined),
           });
           editor = current;
           isLive = true;
@@ -830,6 +842,12 @@
     if (!editor) return;
     insertReference(editor, { kind: 'view', id, anchor: null }, true);
     isEmbedding = false;
+    changed(markdownOf(editor));
+  }
+
+  function embedBoard(id: string, frame: string | null) {
+    if (!editor) return;
+    insertReference(editor, { kind: 'whiteboard', id, anchor: frame }, true);
     changed(markdownOf(editor));
   }
 
@@ -998,6 +1016,7 @@
 </div>
 
 <MentionDialog bind:isOpen={isMentioning} selfId="" oninsert={insertAddressText} />
+{#if offersBoards}<BoardEmbedDialog bind:isOpen={isEmbeddingBoard} hubId={page.hub_id} oninsert={embedBoard} />{/if}
 
 <style>
   /* One track no wider than the column: a long unbroken line in a block never widens a phone's page. */

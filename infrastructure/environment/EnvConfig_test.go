@@ -1077,6 +1077,36 @@ func TestTheWorkspaceWallsDefaultByMode(t *testing.T) {
 	}
 }
 
+// A signed-in token takes a page load at once (a third of its minute) while the sign-in keeps the
+// shallow burst, in either mode, and a raised burst is never cut by the token's depth.
+func TestATokenIsDeeperThanTheSignIn(t *testing.T) {
+	for _, tc := range []struct {
+		mode         string
+		depth, burst int
+	}{
+		{"single", 2000, 60},
+		{"multi", 200, 60},
+	} {
+		t.Run(tc.mode, func(t *testing.T) {
+			withRequiredSecrets(t)
+			t.Setenv("HUBTASK_TENANCY_MODE", tc.mode)
+			cfg, err := load(t)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := []int{cfg.RateLimit.TokenDepth(), cfg.RateLimit.Burst}; !slices.Equal(got, []int{tc.depth, tc.burst}) {
+				t.Errorf("token depth, burst = %v, want %v", got, []int{tc.depth, tc.burst})
+			}
+		})
+	}
+	withRequiredSecrets(t)
+	t.Setenv("HUBTASK_TENANCY_MODE", "multi")
+	t.Setenv("HUBTASK_RATE_LIMIT_BURST", "600")
+	if cfg, err := load(t); err != nil || cfg.RateLimit.TokenDepth() != 600 {
+		t.Errorf("a burst of 600: token depth %d, %v", cfg.RateLimit.TokenDepth(), err)
+	}
+}
+
 // A restore-drill record named where the process cannot read it - a Compose path no volume
 // mounts - kept A-20 silent for good; it is said instead (A-14). A missing file in a directory
 // that exists is a drill not yet run, the honest absence, and says nothing.

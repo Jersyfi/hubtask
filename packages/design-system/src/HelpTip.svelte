@@ -54,7 +54,8 @@
     ...props,
     onclick: (event: MouseEvent) => {
       (event.currentTarget as HTMLElement).focus();
-      (props.onclick as () => void)();
+      // The press itself travels on: the popover reads from it whether a key or a pointer opened it.
+      (props.onclick as (event: MouseEvent) => void)(event);
     },
   });
 </script>

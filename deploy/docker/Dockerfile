@@ -19,7 +19,7 @@ ARG PREVIOUS_IMAGE=scratch
 # the release image is built by the Node that CI verified. Moving it past 24 also costs a line:
 # Node stopped shipping corepack in v25, so `corepack enable` becomes `npm install -g corepack`
 # first. Dependabot is told to leave this major alone (.github/dependabot.yml).
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS ui
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS ui
 WORKDIR /ui
 ENV CI=true
 RUN corepack enable
@@ -52,7 +52,7 @@ RUN pnpm --filter @hubtask/api-client build \
  && pnpm --filter @hubtask/design-system build \
  && pnpm --filter @hubtask/webapp build
 
-FROM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+FROM golang:1.27-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS build
 WORKDIR /src
 ENV CGO_ENABLED=0
 # Dependencies first - their own layer, so that code changes do not discard the cache.
@@ -86,13 +86,13 @@ RUN mkdir -p /out/state/media /out/state/backups
 # The previous release's assets, where its image has them (from the release after the one that
 # first wrote /app/ui/assets); an empty directory otherwise.
 FROM ${PREVIOUS_IMAGE} AS previous
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS previous-assets
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS previous-assets
 RUN --mount=type=bind,from=previous,target=/previous \
     mkdir -p /out/assets && \
     if [ -d /previous/app/ui/assets ]; then cp -R /previous/app/ui/assets/. /out/assets/; fi
 
 # Time zone data and root certificates from a package image, not hand-assembled.
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS certs
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS certs
 RUN apk add --no-cache ca-certificates tzdata
 
 # Debian 13: distroless' Debian 12 image ships tzdata and ca-certificates the LTS advisories have

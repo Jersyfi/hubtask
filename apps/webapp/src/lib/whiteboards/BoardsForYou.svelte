@@ -15,12 +15,16 @@
   import { actor } from '../data/account.svelte.ts';
   import { accounts } from '../data/accounts.svelte.ts';
   import { engine } from '../data/engine.ts';
-  import { openToYou, type ToYou } from '../data/whiteboards.ts';
+  import { mentionWord, openToYou, peopleNamed, type ToYou } from '../data/whiteboards.ts';
   import { boardCommentsPath, boardPath } from '../data/whiteboards.svelte.ts';
   import { formatRelative } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import BoardCard from './BoardCard.svelte';
-  import BoardTemplates, { STARTS, type BoardStart } from './BoardTemplates.svelte';
+  import { shownWords } from './store/cover.ts';
+  import { TEMPLATES } from '@hubtask/whiteboard';
+  import BoardTemplates from './BoardTemplates.svelte';
+  import { ownTemplates } from './ownTemplates.svelte.ts';
+  import { workspaceStart, type Start } from './starts.ts';
 
   type Comment = WhiteboardCommentList['data'][number];
 
@@ -32,7 +36,7 @@
     opened: boolean;
     hubName: (id: string) => string;
     /** Starts a board from a template card; absent where the reader may make none. */
-    onstart?: (choice: BoardStart) => void;
+    onstart?: (choice: Start) => void;
     /** How many open comments name the reader, for the band. */
     oncomments?: (count: number) => void;
     onnavigate: (path: string) => void;
@@ -40,7 +44,10 @@
 
   const { boards, drawn, opened, hubName, onstart, oncomments, onnavigate }: Props = $props();
 
-  const ROW: readonly BoardStart[] = ['RETRO_START_STOP_CONTINUE', 'RETRO_FOUR_LS', 'RETRO_MAD_SAD_GLAD', 'BRAINSTORM', 'FLOWCHART'];
+  // The row draws five: the workspace's own first, then these shipped ones (`specification.md` §7.1).
+  const SHIPPED_ROW: readonly Start[] = ['RETRO_START_STOP_CONTINUE', 'RETRO_FOUR_LS', 'RETRO_MAD_SAD_GLAD', 'BRAINSTORM', 'FLOWCHART'];
+  const own = ownTemplates();
+  const row = $derived([...own.list.map((each) => workspaceStart(each.id)), ...SHIPPED_ROW].slice(0, SHIPPED_ROW.length));
 
   let commentsAt = $state<Record<string, readonly Comment[]>>({});
   const watched = $derived(boards.map((board) => board.id).join(','));
@@ -57,25 +64,25 @@
   const me = $derived(actor.account?.id ?? '');
   const toYou = $derived(
     me
-      ? boards.flatMap((board) => openToYou(commentsAt[board.id] ?? [], me).map((each) => ({ ...each, board }))).sort((a, b) => (a.said.created_at < b.said.created_at ? 1 : -1))
+      ? boards.flatMap((board) => openToYou(commentsAt[board.id] ?? [], me, mentionWord((person) => accounts.nameOf(person), t('app.people.unnamed'))).map((each) => ({ ...each, board }))).sort((a, b) => (a.said.created_at < b.said.created_at ? 1 : -1))
       : ([] as (ToYou<Comment> & { board: Whiteboard })[]),
   );
   $effect(() => oncomments?.(toYou.length));
   $effect(() => {
-    const ids = [...drawn.flatMap((board) => [board.created_by, board.updated_by]), ...toYou.map((each) => each.said.author_id)];
+    const ids = [...drawn.flatMap((board) => [board.created_by, board.updated_by]), ...toYou.map((each) => each.said.author_id), ...peopleNamed(toYou.map((each) => each.said))];
     untrack(() => accounts.resolve(ids));
   });
 
   /** The objects of the boards a comment names the reader on, for the words of the object it is pinned to. */
-  let wordsAt = $state<Record<string, Record<string, { kind: string; text: string }>>>({});
+  let wordsAt = $state<Record<string, Record<string, { id: string; kind: string; text: string; covered_by?: string }>>>({});
   const named = $derived([...new Set(toYou.filter((each) => each.thread.element_id).map((each) => each.board.id))].join(','));
   $effect(() => {
     const ids = named === '' ? [] : named.split(',');
     return untrack(() => {
       const stops = ids.map((id) => engine.subscribe<WhiteboardRead>({ path: boardPath(id) }, (next) => {
         if (next.status !== 'ready') return;
-        const objects = (next.data.elements ?? []) as readonly { id: string; kind: string; text?: string | null }[];
-        wordsAt = { ...wordsAt, [id]: Object.fromEntries(objects.map((e) => [e.id, { kind: e.kind, text: e.text ?? '' }])) };
+        const objects = (next.data.elements ?? []) as readonly { id: string; kind: string; text?: string | null; covered_by?: string }[];
+        wordsAt = { ...wordsAt, [id]: Object.fromEntries(objects.map((e) => [e.id, { id: e.id, kind: e.kind, text: e.text ?? '', covered_by: e.covered_by }])) };
       }));
       return () => stops.forEach((stop) => stop());
     });
@@ -84,8 +91,10 @@
   const short = (words: string) => (words.length > 40 ? `${words.slice(0, 39).trimEnd()} …` : words);
   function whereOf(each: ToYou<Comment> & { board: Whiteboard }): string {
     const object = each.thread.element_id ? wordsAt[each.board.id]?.[each.thread.element_id] : undefined;
-    if (!object?.text) return each.board.title;
-    return t(object.kind === 'FRAME' ? 'app.product_home.boards_comment_in' : 'app.product_home.boards_comment_on', { board: each.board.title, words: short(object.text) });
+    // A note private mode covers for the reader names its board alone, as the board draws it (§10.2).
+    const words = shownWords(object, actor.account?.id);
+    if (!object || !words) return each.board.title;
+    return t(object.kind === 'FRAME' ? 'app.product_home.boards_comment_in' : 'app.product_home.boards_comment_on', { board: each.board.title, words: short(words) });
   }
   const peopleOf = (board: Whiteboard) =>
     [...new Set([board.created_by, board.updated_by].filter((id): id is string => !!id))].map((id) => accounts.nameOf(id) ?? '').filter(Boolean);
@@ -113,10 +122,10 @@
       <div class="head">
         <h2 class="heading" id="boards-start">{t('app.product_home.boards_start')}</h2>
         <a class="more" href="/whiteboards?tab=templates" onclick={(event) => { event.preventDefault(); onnavigate('/whiteboards?tab=templates'); }}>
-          {t('app.product_home.boards_all_templates', { count: STARTS.length })}<Icon name="chevron-right" size="sm" />
+          {t('app.product_home.boards_all_templates', { count: TEMPLATES.length + own.list.length })}<Icon name="chevron-right" size="sm" />
         </a>
       </div>
-      <BoardTemplates look="tiles" only={ROW} onpick={onstart} />
+      <BoardTemplates look="tiles" only={row} onpick={onstart ? (choice) => onstart(choice) : undefined} />
     </Stack>
   </section>
 {/if}
@@ -128,7 +137,7 @@
       {#each toYou as each (each.said.id)}
         <li data-board-comment={each.thread.id}>
           <ListRow href={at(each)} onactivate={() => onnavigate(at(each))} label={t('app.product_home.boards_comment_open')}>
-            {#snippet leading()}<span class="tile"><Icon name="layout-template" size="sm" /></span>{/snippet}
+            {#snippet leading()}<span class="tile"><Icon name="frame" size="sm" /></span>{/snippet}
             <span class="said">{t('app.product_home.boards_comment_said', { name: accounts.nameOf(each.said.author_id) ?? t('app.people.unnamed'), words: each.words })}</span>
             <span class="where">{whereOf(each)}</span>
             {#snippet trailing()}<span class="open">{t('app.product_home.boards_comment_open')}</span>{/snippet}

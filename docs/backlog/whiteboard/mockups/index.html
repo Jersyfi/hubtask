@@ -1,0 +1,117 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!--
+  Mockups of docs/backlog/whiteboard/README.md: the 32 scenes of concept §16, drawn after the change,
+  at desktop 1440 and, where the arrangement changes, tablet 820 and phone 390. Draws the generated
+  token sheet only (rule 15), so serve it from the checkout's root (python3 -m http.server) after
+  `make tokens` and open /docs/backlog/whiteboard/mockups/ — or open the file directly. The labels inside
+  the drawn screens are the product's German strings; the prose around them is English. The red numbers
+  in a screen belong to the numbered list beside it.
+  ?scene=<id>&w=d|t|m&theme=light|dark draws one screen alone at its natural size (for screenshots).
+-->
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockups — the whiteboard, grown up</title>
+<link rel="stylesheet" href="../../../../packages/design-system/dist/tokens.css">
+<link rel="stylesheet" href="../../../../packages/design-system/dist/fonts.css">
+<link rel="stylesheet" href="kit.css">
+<link rel="stylesheet" href="board.css">
+<style>
+  /* ===== presentation chrome (not the product) ===== */
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg-canvas); color: var(--text-primary); font-family: var(--font-ui); font-size: var(--fs-200); line-height: var(--lh-normal); }
+  .page { padding: 0 var(--sp-200) var(--sp-1000); }
+  .cx { max-width: 880px; margin-inline: auto; }
+  .wide { max-width: 1680px; margin-inline: auto; }
+  header.top { padding-block: var(--sp-800) var(--sp-400); }
+  .eyebrow { font-family: var(--font-mono); font-size: var(--fs-090); color: var(--text-brand); }
+  h1.title { font-family: var(--font-display); font-size: var(--fs-800); line-height: var(--lh-tight); margin: var(--sp-150) 0 var(--sp-250); text-wrap: balance; }
+  .lede { font-size: var(--fs-300); color: var(--text-secondary); margin: 0; }
+  .metaline { display: flex; flex-wrap: wrap; gap: var(--sp-100) var(--sp-300); margin-top: var(--sp-300); font-family: var(--font-mono); font-size: var(--fs-090); color: var(--text-secondary); }
+  .metaline a { color: var(--text-brand); }
+  nav.chapters { position: sticky; top: 0; z-index: 50; background: var(--bg-canvas); border-block: var(--bw-hairline) solid var(--border-subtle); padding: var(--sp-100) 0; display: flex; flex-wrap: wrap; gap: var(--sp-050); align-items: center; }
+  nav.chapters a { display: inline-block; padding: var(--sp-050) var(--sp-150); border-radius: var(--r-md); color: var(--text-secondary); text-decoration: none; font-size: var(--fs-100); }
+  nav.chapters a:hover, nav.chapters a:focus-visible { background: var(--accent-primary-subtle); color: var(--text-primary); outline: none; }
+  nav.chapters .tog { margin-inline-start: auto; }
+  section.chap { padding-top: var(--sp-800); }
+  h2.ch { font-family: var(--font-display); font-size: var(--fs-600); line-height: var(--lh-tight); margin: 0 0 var(--sp-100); }
+  h2.ch small { display: block; font-family: var(--font-mono); font-size: var(--fs-090); color: var(--text-brand); margin-bottom: var(--sp-150); }
+  p { margin: 0 0 var(--sp-200); }
+  .code { font-family: var(--font-mono); font-size: var(--fs-090); }
+  .rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-200); margin-top: var(--sp-200); }
+  @media (max-width: 860px) { .rules { grid-template-columns: minmax(0, 1fr); } }
+  .rcard { background: var(--bg-surface); border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-xl); padding: var(--sp-250); min-width: 0; }
+  .rcard h4 { margin: 0 0 var(--sp-050); font-size: var(--fs-200); }
+  .rcard p { font-size: var(--fs-100); color: var(--text-secondary); margin: 0; }
+  .rcard b.id { font-family: var(--font-mono); font-size: var(--fs-090); color: var(--text-brand); margin-inline-end: var(--sp-100); }
+  .scene { margin-top: var(--sp-600); border-top: var(--bw-hairline) solid var(--border-subtle); padding-top: var(--sp-300); }
+  .scene-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--sp-400); align-items: start; }
+  @media (max-width: 1000px) { .scene-head { grid-template-columns: minmax(0, 1fr); gap: var(--sp-150); } }
+  .scene-head h3 { font-family: var(--font-display); font-size: var(--fs-500); line-height: var(--lh-tight); margin: 0 0 var(--sp-100); }
+  .scene .where { font-family: var(--font-mono); font-size: var(--fs-090); color: var(--text-secondary); }
+  .scene .sid { font-family: var(--font-mono); font-size: var(--fs-075); color: var(--text-subtle); margin-top: var(--sp-050); }
+  .scene .widths { font-size: var(--fs-090); color: var(--text-secondary); margin-top: var(--sp-150); }
+  ol.changes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-100); font-size: var(--fs-100); }
+  ol.changes li { display: grid; grid-template-columns: var(--sp-300) minmax(0, 1fr); gap: var(--sp-100); }
+  ol.changes li b.n { display: inline-grid; place-items: center; width: var(--sp-300); height: var(--sp-300); border-radius: var(--r-full); background: var(--accent-signature); color: var(--text-inverse); font-size: var(--fs-075); }
+  .controls { display: flex; flex-wrap: wrap; gap: var(--sp-150); align-items: center; margin: var(--sp-250) 0 var(--sp-150); }
+  .seg2 { display: inline-flex; border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-lg); padding: var(--sp-025); background: var(--bg-surface); }
+  .seg2 button { border: 0; background: none; padding: var(--sp-050) var(--sp-150); border-radius: var(--r-md); font: inherit; font-size: var(--fs-100); color: var(--text-secondary); cursor: pointer; }
+  .seg2 button[aria-pressed="true"] { background: var(--accent-primary); color: var(--text-inverse); }
+  .seg2 button:focus-visible, .tog input:focus-visible { outline: var(--bw-ring) solid var(--focus-ring); outline-offset: var(--sp-025); }
+  .tog { display: inline-flex; gap: var(--sp-050); align-items: center; font-size: var(--fs-100); color: var(--text-secondary); cursor: pointer; }
+  .shot { border: var(--bw-hairline) solid var(--border-subtle); border-radius: var(--r-lg); overflow: hidden; background: var(--bg-surface); margin-inline: auto; }
+  .scaler { position: relative; overflow: hidden; }
+  .stage { transform-origin: top left; position: absolute; top: 0; left: 0; }
+  footer.end { margin-top: var(--sp-1000); padding-top: var(--sp-300); border-top: var(--bw-hairline) solid var(--border-subtle); color: var(--text-secondary); font-size: var(--fs-100); }
+  body.solo { background: var(--bg-canvas); }
+  body.solo .page { display: none; }
+  #solo .stage { position: static; }
+</style>
+</head>
+<body>
+<div class="page">
+<header class="top cx">
+  <div class="eyebrow">Concept · draft shown to the owner on 2026-11-28 · drawn against main 4ef5b1b9a</div>
+  <h1 class="title">The whiteboard, grown up</h1>
+  <p class="lede">Every screen of the whiteboard concept, after the change: a board whose basics hold, whose objects say more, that takes boards in from files and other tools, runs sessions well, and looks and behaves like the rest of Hubtask.</p>
+  <div class="metaline"><span>32 scenes · after the change</span><span>Desktop 1440 · Tablet 820 · Phone 390</span><span>Drawn with the Hubtask tokens only</span><span>The concept: <a href="../README.md">README.md</a></span></div>
+</header>
+
+<div class="cx"><nav class="chapters" aria-label="Chapters">
+  <a href="#rules">Rules</a><a href="#surface">Surface</a><a href="#objects">Objects</a><a href="#inout">In and out</a><a href="#together">Together</a><a href="#manage">Make and manage</a><a href="#reach">States and reach</a><a href="#round1">Round 1</a><a href="#round2">Round 2</a>
+  <label class="tog"><input type="checkbox" id="pins" checked> Numbers</label><label class="tog"><input type="checkbox" id="dark"> Dark</label>
+</nav></div>
+
+<section class="chap cx" id="rules">
+  <h2 class="ch"><small>Rules W-8 … W-15</small>What every scene below holds to</h2>
+  <p>W-1 to W-7 of the work-surface concept stay. The mockups continue its board kit — the same canvas, islands, dock and notes — one step further. Where a scene here shows something the work-surface scenes <span class="code">wboard</span>, <span class="code">wsel</span>, <span class="code">wsess</span>, <span class="code">whome</span> and <span class="code">wnew</span> show differently, this scene is the new truth.</p>
+  <div class="rules" id="rules-w"></div>
+</section>
+<section class="chap" id="surface"><div class="cx"><h2 class="ch"><small>The surface</small>Frame, dock, selection</h2><p>The four islands and the dock, built from design-system components (W-15); one bar at the selection, in a fixed order.</p></div><div class="wide" id="sc-surface"></div></section>
+<section class="chap" id="objects"><div class="cx"><h2 class="ch"><small>The objects</small>Text, connectors, tables, trees, frames, pictures</h2><p>Nothing is cut, shrunk or dropped without a word (W-8); a person sets a size and the board keeps it (W-9).</p></div><div class="wide" id="sc-objects"></div></section>
+<section class="chap" id="inout"><div class="cx"><h2 class="ch"><small>In and out</small>Import with a report, export with pictures</h2><p>What comes in is told (W-13): the import shows what it will make before it makes it, and ends with a report.</p></div><div class="wide" id="sc-inout"></div></section>
+<section class="chap" id="together"><div class="cx"><h2 class="ch"><small>Together</small>Sessions, presenting, comments, history, connected work</h2></div><div class="wide" id="sc-together"></div></section>
+<section class="chap" id="manage"><div class="cx"><h2 class="ch"><small>Make and manage</small>One way to make a board, templates, administration</h2></div><div class="wide" id="sc-manage"></div></section>
+<section class="chap" id="reach"><div class="cx"><h2 class="ch"><small>States and reach</small>Read only, locked, offline, full, embedded, every key, dark</h2></div><div class="wide" id="sc-reach"></div></section>
+<section class="chap" id="round1"><div class="cx"><h2 class="ch"><small>Feedback round 1 · released 2026-12-09</small>Pen and marker, the background, Focus</h2><p>The concept round of findings F7 to F9 (concept §18, D-44 to D-61): options chosen before drawing, the line drawn as it is stored, the eraser's ring; a background for the board and snap for the person; Focus without the app around the board.</p></div><div class="wide" id="sc-round1"></div></section>
+<section class="chap" id="round2"><div class="cx"><h2 class="ch"><small>Feedback round 2 · released 2026-12-14</small>The board's colour, pictures in either light</h2><p>Findings F11 and F12 (concept §19, D-62 to D-82): colours stay names each person sees in their own light; a see-through picture that would vanish for a person stands on a plate for that person; the board has one colour for everyone, chosen with the pattern in one panel. The colours and the plate draw the tokens board.paper.* and board.picture-plate once <span class="code">make tokens</span> writes them, and a stand-in until then (board.css).</p></div><div class="wide" id="sc-round2"></div></section>
+<footer class="end cx">The whiteboard, grown up · the drawn screens use the demo workspace's hub "Produktentwicklung" and invented content.</footer>
+</div>
+<div id="solo"></div>
+
+<script src="icons.js"></script>
+<script src="kit.js"></script>
+<script src="scenes-surface.js"></script>
+<script src="scenes-objects.js"></script>
+<script src="scenes-inout.js"></script>
+<script src="scenes-together.js"></script>
+<script src="scenes-manage.js"></script>
+<script src="scenes-reach.js"></script>
+<script src="scenes-round1.js"></script>
+<script src="scenes-round2.js"></script>
+<script src="index.js"></script>
+</body>
+</html>

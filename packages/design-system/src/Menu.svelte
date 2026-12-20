@@ -18,6 +18,7 @@
 
   import CheckMark from './CheckMark.svelte';
   import Icon from './Icon.svelte';
+  import Kbd from './Kbd.svelte';
   import Reason from './_Reason.svelte';
   import Sheet from './Sheet.svelte';
   import { isCompactWidth, closeName } from './media.ts';
@@ -177,9 +178,6 @@
 </script>
 
 {#snippet row(item: MenuItem, index: number)}
-  {#if item.hasSeparatorBefore && index > 0}
-    <hr class="separator" />
-  {/if}
   {@const locked = item.disabledReason !== undefined}
   <button
     type="button"
@@ -190,6 +188,7 @@
     data-destructive={item.isDestructive ? 'true' : undefined}
     tabindex={index === active ? 0 : -1}
     aria-disabled={locked ? 'true' : undefined}
+    aria-keyshortcuts={item.shortcut?.aria}
     aria-describedby={[locked ? `${id}-${item.id}-reason` : undefined, item.description ? `${id}-${item.id}-description` : undefined].filter(Boolean).join(' ') || undefined}
     onclick={() => select(item)}
     bind:this={rows[item.id]}
@@ -198,6 +197,8 @@
     <span class="label">{item.label}</span>
     {#if locked}
       <span class="mark" data-reason-mark="" aria-hidden="true"><Icon name="info" size="sm" /></span>
+    {:else if item.shortcut}
+      <span class="shortcut" aria-hidden="true">{#each item.shortcut.drawn as key (key)}<Kbd size="sm">{key}</Kbd>{/each}</span>
     {/if}
     {#if item.kind === 'checkbox'}
       <span class="check" aria-hidden="true"><CheckMark density="sm" checked={item.checked === true} isUnavailable={locked} /></span>
@@ -238,10 +239,20 @@
     onkeydown={onKeydown}
     {@attach scrollEdges}
   >
+    <!-- A named run is a group labelled by its heading, so a screen reader says the name the eye
+         reads; a set of radio items among plain ones is a group of its own (APG menu), one chosen
+         within it. The items stay in one list for the arrows and type-ahead. -->
     {#each runs as run (run.items[0]?.item.id)}
-      {#if run.isGroup}
-        <!-- A set of radio items among plain ones is a group of its own (APG menu): one is chosen
-             within it, not within the whole menu. -->
+      {#if run.hasSeparatorBefore}
+        <hr class="separator" />
+      {/if}
+      {#if run.heading}
+        {@const headId = `${id}-${run.items[0]?.item.id}-group`}
+        <div class="group" role="group" aria-labelledby={headId}>
+          <p class="group-heading" id={headId} aria-hidden="true">{run.heading}</p>
+          {#each run.items as { item, index } (item.id)}{@render row(item, index)}{/each}
+        </div>
+      {:else if run.isGroup}
         <div role="group" class="run">
           {#each run.items as { item, index } (item.id)}{@render row(item, index)}{/each}
         </div>
@@ -407,6 +418,15 @@
     color: var(--text-subtle);
   }
 
+  /* The item's keys at its end, on its first line, in the mark's column. */
+  .shortcut {
+    grid-column: 3;
+    grid-row: 1;
+    display: inline-flex;
+    gap: var(--sp-025);
+    padding-inline-start: var(--sp-200);
+  }
+
   /* A choice's mark at the item's end, as a status menu's tick: a column of its own, so the ⓘ of a
      locked choice stands before it and every label starts at one line. A radio's tick is the
      brand's colour; an unticked radio keeps the room. */
@@ -419,13 +439,27 @@
     inline-size: var(--fs-100);
     color: var(--text-brand);
   }
-
   /* Whole and wrapped, never cut: the words are what tells two such items apart. */
   .description {
     grid-column: 2;
     color: var(--text-secondary);
     font-size: var(--fs-075);
     overflow-wrap: anywhere;
+  }
+
+  /* A named run stands in the list as its items do: the group is for a screen reader alone. */
+  .group { display: contents; }
+
+  /* A group's name, set as a section's head: small, spaced capitals in the subtle tone. */
+  .group-heading {
+    margin: 0;
+    padding: var(--sp-100) var(--sp-100) var(--sp-050);
+    color: var(--text-subtle);
+    font-size: var(--fs-065);
+    font-weight: var(--fw-semibold);
+    /* design-system-lint-ignore: tracking in em follows the type step it spaces */
+    letter-spacing: var(--ls-caps);
+    text-transform: uppercase;
   }
 
   .separator {

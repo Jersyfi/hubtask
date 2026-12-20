@@ -32,16 +32,14 @@
     details?: Snippet;
     /** A small drawing of what the template makes, in place of the mark (a board's frames, a page's outline). */
     preview?: Snippet;
-    /** The card is the one chosen in a gallery that is a choice (a create dialog); the act says it in words too. */
-    isChosen?: boolean;
     /** Tighter, for a gallery inside a dialog where the cards share the space with a form. */
     isCompact?: boolean;
   }
 
-  const { name, summary, mark = 'layout-template', products = [], note, isNoteNews = false, action, details, preview, isChosen = false, isCompact = false, ...rest }: Props = $props();
+  const { name, summary, mark = 'layout-template', products = [], note, isNoteNews = false, action, details, preview, isCompact = false, ...rest }: Props = $props();
 </script>
 
-<li class="template" data-chosen={isChosen ? '' : undefined} data-compact={isCompact ? '' : undefined} {...rest}>
+<li class="template" data-compact={isCompact ? '' : undefined} {...rest}>
   {#if preview}
     <span class="preview" aria-hidden="true">{@render preview()}</span>
   {:else}
@@ -71,12 +69,6 @@
     background: var(--bg-surface);
     box-shadow: var(--shadow-raised);
     min-inline-size: 0;
-  }
-
-  /* The chosen card differs by its edge's width as well as its colour (SC 1.4.1). */
-  .template[data-chosen] {
-    border-color: var(--accent-primary);
-    box-shadow: 0 0 0 var(--bw-thick) var(--accent-primary);
   }
 
   .preview {

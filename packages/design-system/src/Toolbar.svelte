@@ -33,6 +33,9 @@
   // selection.
   function onKeydown(event: KeyboardEvent) {
     if (!bar) return;
+    // A menu or a list opened from a control here is drawn inside this element: its arrows are its own.
+    const owner = (event.target as HTMLElement | null)?.closest?.('[role="menu"], [role="listbox"], [role="dialog"]');
+    if (owner && bar.contains(owner)) return;
     const controls = focusables(bar);
     if (controls.length === 0) return;
 

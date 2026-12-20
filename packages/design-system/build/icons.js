@@ -62,12 +62,15 @@ export const DECLARED = {
     'panel-left': 'panel-left',
     'panel-right': 'panel-right',
     'maximize-2': 'maximize-2',
+    'minimize-2': 'minimize-2', // leave Focus, where maximize-2 entered it
+    'scan': 'scan', // fit what the canvas holds in the view
   },
   'State and feedback': {
     'circle-check': 'circle-check',
     'circle-alert': 'circle-exclamation-point',
     'triangle-alert': 'triangle-exclamation-point',
     'info': 'info',
+    'circle-help': 'circle-question-mark',
     'loader-circle': 'loader-circle',
     'ban': 'ban',
     'eye': 'eye',
@@ -157,7 +160,7 @@ export const DECLARED = {
     // turning anything: `shield` was taken by the operator register, and two sections' rows must
     // not share a glyph where they sit in one column.
     'lock': 'lock',
-    // A ladder the workspace has not locked (scene #s4): the lock's own glyph, open.
+    // A ladder the workspace has not locked (scene #s4) and the locked bar's Unlock (W-10): the lock's own glyph, open.
     'lock-open': 'lock-open',
   },
   'A hub or collection of its own': {
@@ -218,6 +221,9 @@ export const DECLARED = {
     'list-checks': 'list-checks',
     'layout-grid': 'layout-grid',
     'file-spreadsheet': 'file-spreadsheet',
+    // A board's export formats (scene export): a picture's file and a document's plain page.
+    'file-image': 'file-image',
+    'file': 'file',
     'file-archive': 'file-archive',
     'list': 'list',
     'at-sign': 'at-sign',
@@ -258,6 +264,31 @@ export const DECLARED = {
     'align-start-vertical': 'align-start-vertical', // align the chosen notes
     'group': 'group', // group the chosen
     'layers': 'layers', // bring to the front
+    'a-large-small': 'a-large-small', // the bar's text size (scene select)
+    'rotate-cw': 'rotate-cw', // HandleSet's turn (scene select)
+    'align-center-vertical': 'align-center-vertical', // align the chosen to their centres (scene arrange)
+    'align-end-vertical': 'align-end-vertical', // align the chosen to their end
+    'align-start-horizontal': 'align-start-horizontal', // align the chosen to their top
+    'align-center-horizontal': 'align-center-horizontal', // align the chosen to their middles
+    'align-end-horizontal': 'align-end-horizontal', // align the chosen to their bottom
+    'align-horizontal-distribute-center': 'align-horizontal-distribute-center', // distribute the chosen across
+    'align-vertical-distribute-center': 'align-vertical-distribute-center', // distribute the chosen down
+    // A text's alignment, its numbered list and the emoji of its editing field (scene text).
+    'text-align-start': 'text-align-start',
+    'text-align-center': 'text-align-center',
+    'text-align-end': 'text-align-end',
+    // A line's look, a connector's route and its label on the selection bar (scenes select, connect).
+    'pen-line': 'pen-line',
+    'spline': 'spline',
+    'corner-down-right': 'corner-down-right', // a connector's angled route in its object's menu
+    'captions': 'captions',
+    'list-ordered': 'list-ordered',
+    smile: 'face-slightly-smiling',
+    // Presenting a board and bringing everyone to the caller (scenes board, session, present).
+    'presentation': 'presentation',
+    'locate-fixed': 'locate-fixed',
+    // The timer's sound turned off on this device, beside `bell` while it is on (scene session).
+    'bell-off': 'bell-off',
   },
 };
 

@@ -5,9 +5,9 @@ context: whiteboard
 actors: [PE-member]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-01, P-05, P-18]
-state: verified
+state: built
 tasks: []
-checked_by: [packages/whiteboard/test/tools.test.ts, core/application/service/whiteboard/Boards_test.go, apps/webapp/e2e/whiteboardtemplate.test.mjs, apps/webapp/e2e/whiteboardwork.test.mjs]
+checked_by: [packages/whiteboard/test/tools.test.ts, core/application/service/whiteboard/Boards_test.go, apps/webapp/e2e/whiteboardtemplate.test.mjs, apps/webapp/e2e/whiteboardwork.test.mjs, apps/webapp/e2e/whiteboardchoose.test.mjs, packages/whiteboard/test/arrange.test.ts, packages/whiteboard/test/scene.test.ts, apps/webapp/src/lib/whiteboards/store/livescene.test.ts, apps/webapp/e2e/whiteboardconnect.test.mjs, apps/webapp/e2e/whiteboardkeys.test.mjs, packages/whiteboard/test/tree.test.ts, apps/webapp/e2e/whiteboardtouch.test.mjs, apps/webapp/e2e/whiteboardnew.test.mjs, apps/webapp/src/lib/whiteboards/words.test.ts, apps/webapp/src/lib/whiteboards/tools/router.test.ts, apps/webapp/src/lib/whiteboards/tools/select.test.ts, apps/webapp/src/lib/whiteboards/bars.test.ts]
 ---
 
 # Arrange a whiteboard quickly
@@ -29,8 +29,21 @@ Anna starts the team's retro from the "Start, stop, continue" template, circles 
 5. The templates "Retrospective: start, stop, continue", "Retrospective: liked, learned, lacked, longed for", "Retrospective: mad, sad, glad", "Kanban board", "Brainstorm", "Flowchart" and "User story map" put their frames, notes, shapes and connectors on the board in the reader's language.
 6. A chosen object carries a bar above it in a fixed order: colour, size, arrow, comment, lock, task from it, more.
 7. On a tablet the pen draws whatever tool is chosen and a finger moves the board.
+8. Several chosen objects are aligned (left, centre, right, top, middle, bottom) and distributed
+   (across, down); moving one shows equal gaps between three objects.
+9. A right click, a long press or Shift+F10 opens the chosen object's menu with every act of its
+   bar and of ⋯, each with its key.
+10. *Tidy as tree* lays out everything connected to the chosen object to the right, downwards or
+    to both sides; on a chosen note or shape, Tab in its editing field puts a connected child and
+    Ctrl or ⌘ Enter a connected sibling.
+11. A frame dragged by its name or edge carries what lies wholly in it; a frame lies under what it
+    holds and keeps the size it was dragged to.
+12. A locked object is not moved, changed, cut or deleted, by key or menu, and shows its lock.
+13. The templates "Mind map", "SWOT", "Lean canvas", "Impact and effort", "Customer journey",
+    "Weekly plan", "Team agreement" and "Icebreaker" put their objects in the reader's language,
+    besides the seven of check 5.
+14. The template gallery shows the workspace's own templates (UC-CNV-12) before the shipped ones.
 
 ## Where it ends
 
-* No shape libraries, icon sets, tables, mind-map nodes with automatic layout or diagram types beyond the flowchart's shapes - the research's *Should* rows.
-* No template a workspace makes and governs itself.
+* No shape libraries, icon sets or diagram types beyond the twenty outlines - the research's *Should* rows.

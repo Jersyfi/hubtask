@@ -83,11 +83,11 @@ func placed(t *testing.T) (Studio, *store) {
 func TestABoardIsCreatedUnderAPageAndMovedAmongThePages(t *testing.T) {
 	s, _ := placed(t)
 	ctx := context.Background()
-	retro, err := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Retro", ParentPageID: team})
+	retro, _, err := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Retro", ParentPageID: team})
 	if err != nil || retro.ParentPageID != team || retro.OrderKey == "" {
 		t.Fatalf("created %+v, %v; want it under Team with a key", retro, err)
 	}
-	second, err := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Second", ParentPageID: team, AfterID: retro.ID})
+	second, _, err := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Second", ParentPageID: team, AfterID: retro.ID})
 	if err != nil || second.OrderKey <= retro.OrderKey {
 		t.Fatalf("created after the retro %+v, %v", second, err)
 	}
@@ -114,18 +114,18 @@ func TestABoardIsCreatedUnderAPageAndMovedAmongThePages(t *testing.T) {
 func TestABoardStandsOnlyUnderAPageOfItsHub(t *testing.T) {
 	s, _ := placed(t)
 	ctx := context.Background()
-	board, err := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Map"})
+	board, _, err := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Map"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := (MoveWhiteboard{Studio: s}).Execute(ctx, actor(anna), MoveWhiteboardCommand{WhiteboardID: board.ID, ParentPageID: foreign}); detail(err) != "whiteboards.parent_other_space" {
 		t.Errorf("under another hub's page: %v", err)
 	}
-	other, _ := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Other"})
+	other, _, _ := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Other"})
 	if _, err := (MoveWhiteboard{Studio: s}).Execute(ctx, actor(anna), MoveWhiteboardCommand{WhiteboardID: board.ID, ParentPageID: other.ID}); detail(err) != "whiteboards.no_children" {
 		t.Errorf("under a board: %v", err)
 	}
-	if _, err := (CreateWhiteboard{Studio: s}).Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Child", ParentPageID: other.ID}); detail(err) != "whiteboards.no_children" {
+	if _, _, err := (CreateWhiteboard{Studio: s}).Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Child", ParentPageID: other.ID}); detail(err) != "whiteboards.no_children" {
 		t.Errorf("created under a board: %v", err)
 	}
 }
@@ -135,8 +135,8 @@ func TestABoardStandsOnlyUnderAPageOfItsHub(t *testing.T) {
 func TestLiftingPutsTheBoardsWhereThePageStood(t *testing.T) {
 	s, boards := placed(t)
 	ctx := context.Background()
-	first, _ := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "One", ParentPageID: team, Scene: nil})
-	second, _ := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Two", ParentPageID: team, AfterID: first.ID})
+	first, _, _ := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "One", ParentPageID: team, Scene: nil})
+	second, _, _ := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Two", ParentPageID: team, AfterID: first.ID})
 	if err := s.LiftFrom(ctx, actor(anna), []shared.ID{team}, "", "a0", "a1"); err != nil {
 		t.Fatalf("lifting: %v", err)
 	}

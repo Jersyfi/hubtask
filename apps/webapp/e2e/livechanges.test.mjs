@@ -28,7 +28,8 @@ test.after(() => served.close());
 const BOARD_ID = '01a0e2e0-0000-7000-8000-00000000b1f1';
 const ELEMENTS = [{ id: 's1', kind: 'STICKY', x: 20, y: 30, width: 180, height: 150, text: 'Pairing worked', color_token: 'green' }];
 const BOARD = {
-  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', element_count: ELEMENTS.length, elements: ELEMENTS, writable: true, trashed_at: null,
+  id: BOARD_ID, hub_id: HUB.id, title: 'Retro', background: 'DOTS', background_color: 'DEFAULT', element_count: ELEMENTS.length, elements: ELEMENTS, writable: true, trashed_at: null,
+  scene_version: 2, scene_bytes: JSON.stringify(ELEMENTS).length, file_count: 0,
   created_by: ACCOUNT.id, created_at: '2026-10-30T09:00:00Z', updated_by: OTHER.id, updated_at: '2026-10-30T09:00:00Z', version: 1,
 };
 
@@ -148,8 +149,9 @@ test('chromium: a board comment written and resolved on one client appears on th
   let reloads = 0;
   reader.page.on('load', () => (reloads += 1));
 
-  await writer.page.locator('[data-board-part=comments]').getByPlaceholder('New comment').fill('Move this to the left');
-  await writer.page.locator('[data-board-part=comments]').getByRole('button', { name: 'Send', exact: true }).click();
+  // The composer stands at the pane's foot (scene comments).
+  await writer.page.locator('[data-board-side]').getByRole('textbox', { name: 'New comment' }).fill('Move this to the left');
+  await writer.page.locator('[data-board-side]').getByRole('button', { name: 'Send', exact: true }).click();
   await threads(writer.page).first().waitFor({ timeout: 10_000 });
 
   // The other client was told by the record alone: nothing there asked for the thread.
@@ -157,6 +159,8 @@ test('chromium: a board comment written and resolved on one client appears on th
   await arrived.waitFor({ timeout: 15_000 });
   assert.match((await arrived.textContent()) ?? '', /Move this to the left/);
 
+  // A thread's verbs stand on the thread open in the pane: its head opens it.
+  await threads(writer.page).first().getByRole('button', { name: 'at a place on the whiteboard' }).click();
   await threads(writer.page).first().getByRole('button', { name: 'Resolve', exact: true }).click();
   await reader.page.waitForFunction(() => document.querySelectorAll('[data-board-part=comments] [data-board-thread]:not(.resolved)').length === 0, null, { timeout: 15_000 });
   assert.equal(reloads, 0, 'the other client reloaded');

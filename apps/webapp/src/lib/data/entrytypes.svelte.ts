@@ -112,7 +112,7 @@ class EntryTypes {
   async evaluate(key: string, draft: EntryFormDraft): Promise<EntryFormState> {
     try {
       return await engine.mutate<EntryFormState>('POST', `${PATH}/${encodeURIComponent(key)}/form:evaluate`, draft, {
-        invalidates: [],
+        read: true,
       });
     } catch (cause) {
       // The server cannot be reached: the browser's evaluator stands in until it can.

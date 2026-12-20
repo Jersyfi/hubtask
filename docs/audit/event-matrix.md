@@ -1397,6 +1397,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | Action | Use case | Target | Severity | Recorded |
 |---|---|---|---|---|
 | `whiteboard.changed` | UpdateWhiteboard | `whiteboard` | INFO | Every time |
+| `whiteboard.converted` | ConvertWhiteboardFile | `whiteboard` | INFO | Every time |
 | `whiteboard.copied` | CopyWhiteboard | `whiteboard` | INFO | Every time |
 | `whiteboard.created` | CreateWhiteboard | `whiteboard` | INFO | Every time |
 | `whiteboard.exported` | ExportWhiteboard | `whiteboard` | INFO | Every time |
@@ -1406,6 +1407,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `whiteboard.moved_to_hub` | PreviewWhiteboardMoveToHub | `whiteboard` |  | When refused |
 | `whiteboard.read` | ListWhiteboardBacklinks | `whiteboard` | INFO | When refused |
 | `whiteboard.read` | ListWhiteboardComments | `whiteboard` | INFO | When refused |
+| `whiteboard.read` | ListWhiteboardMedia | `whiteboard` | INFO | When refused |
 | `whiteboard.read` | ListWhiteboardVersions | `whiteboard` | INFO | When refused |
 | `whiteboard.read` | ListWhiteboards | `whiteboard` | INFO | When refused |
 | `whiteboard.read` | ReadWhiteboard | `whiteboard` | INFO | When refused |
@@ -1421,6 +1423,16 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 | `whiteboard_comment.added` | AddWhiteboardComment | `whiteboard_comment` | INFO | Every time |
 | `whiteboard_comment.changed` | ChangeWhiteboardComment | `whiteboard_comment` | INFO | Every time |
 | `whiteboard_comment.deleted` | DeleteWhiteboardComment | `whiteboard_comment` | INFO | Every time |
+
+## Whiteboard_template
+
+| Action | Use case | Target | Severity | Recorded |
+|---|---|---|---|---|
+| `whiteboard_template.changed` | ChangeWhiteboardTemplate | `whiteboard_template` | INFO | Every time |
+| `whiteboard_template.created` | CreateWhiteboardTemplate | `whiteboard_template` | INFO | Every time |
+| `whiteboard_template.read` | ListWhiteboardTemplates | `whiteboard_template` | INFO | When refused |
+| `whiteboard_template.read` | ReadWhiteboardTemplate | `whiteboard_template` | INFO | When refused |
+| `whiteboard_template.removed` | RemoveWhiteboardTemplate | `whiteboard_template` | INFO | Every time |
 
 ## Workflow
 

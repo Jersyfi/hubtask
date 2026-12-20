@@ -52,8 +52,9 @@ type Usage string
 const (
 	UsageCover      Usage = "COVER"
 	UsageAttachment Usage = "ATTACHMENT"
-	// UsageImport is a file for POST /imports: it attaches to nothing, covers nothing, and is
-	// deleted when the import's job ends.
+	// UsageImport is a file for POST /imports or a whiteboard's conversion: it attaches to nothing
+	// and covers nothing. An import's job deletes it when it ends; one a conversion read is
+	// reclaimed by the media reconciliation, since nothing references it.
 	UsageImport Usage = "IMPORT"
 	// UsageAvatar is a person's picture of themselves (PUT /accounts/me/avatar): read by every
 	// member of the workspace, so it is bounded tighter than an attachment and must be an image a

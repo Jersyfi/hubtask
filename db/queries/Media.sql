@@ -19,6 +19,13 @@ SELECT id, tenant_id, storage_key, file_name, mime_type, byte_size, checksum, us
 FROM media_object
 WHERE id = $1;
 
+-- name: FindMediaObjects :many
+-- Several objects at once, for a board's save that places the saver's own; at most a board's 500.
+SELECT id, tenant_id, storage_key, file_name, mime_type, byte_size, checksum, usage, status,
+       ref_count, created_by, created_at, deleted_at
+FROM media_object
+WHERE tenant_id = current_tenant_id() AND id = ANY(sqlc.arg('ids')::uuid[]);
+
 -- name: SealMediaObject :execrows
 -- The confirmation's write: PENDING becomes READY - or PENDING_SCAN, held for a scanner that could
 -- not answer - carrying the judged type and the measured size. Matches only a live PENDING row,
@@ -102,6 +109,8 @@ FROM (
     + (SELECT count(*) FROM workspace_picture w WHERE w.media_id = o.id)
     -- A board's pictures and files, trashed boards included: they may come back.
     + (SELECT count(*) FROM whiteboard_media b WHERE b.media_id = o.id)
+    -- A workspace template's pictures and files, deleted templates under a hold included.
+    + (SELECT count(*) FROM whiteboard_template_media t WHERE t.media_id = o.id)
     -- A page's pictures and files, trashed pages included, for the same reason.
     + (SELECT count(*) FROM page_media g WHERE g.media_id = o.id)
     -- An inventory object's files, until the object goes.
@@ -165,6 +174,13 @@ SELECT DISTINCT w.hub_id
 FROM whiteboard_media b JOIN whiteboard w ON w.tenant_id = b.tenant_id AND w.id = b.whiteboard_id
 WHERE b.media_id = sqlc.arg('media_id')::uuid AND w.deleted_at IS NULL
 LIMIT 50;
+
+-- name: MediaHeldByWhiteboardTemplate :one
+-- Whether a living template of the workspace holds an object: any member may then read and place it.
+SELECT EXISTS (SELECT 1 FROM whiteboard_template_media t
+                JOIN whiteboard_template w ON w.tenant_id = t.tenant_id AND w.id = t.template_id
+               WHERE t.tenant_id = current_tenant_id() AND t.media_id = sqlc.arg('media_id')::uuid
+                 AND w.deleted_at IS NULL);
 
 -- name: ListMediaReferencingPages :many
 -- The pages that hold an object, for GetMedia's authorisation: whoever may read one of those pages

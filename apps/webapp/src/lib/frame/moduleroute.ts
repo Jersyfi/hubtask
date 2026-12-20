@@ -17,6 +17,7 @@ const ROUTE_MODULES: Readonly<Record<string, string>> = {
   workflows: 'WORKFLOWS',
   levels: 'WORKFLOWS',
   'time-settings': 'TIME',
+  'whiteboard-settings': 'WHITEBOARD',
   'assets-classes': 'ASSETS',
   'assets-class': 'ASSETS',
   'assets-sources': 'ASSETS',
@@ -60,12 +61,17 @@ const OWN_HOMES: Readonly<Record<string, string>> = {
   insight: 'INSIGHT',
 };
 
+/** A product's own pages beside its home, whose address an old link keeps: a board says it as its home does. */
+const PRODUCT_PAGES: Readonly<Record<string, string>> = {
+  whiteboard: 'WHITEBOARD',
+};
+
 // A product's home reached by a link while its module is off draws the neutral screen with its way
 // forward (user-experience.md §2.8), not an empty list.
-export const moduleOfRoute = (route: string): string | undefined => ROUTE_MODULES[route] ?? PRODUCT_HOMES[route] ?? OWN_HOMES[route];
+export const moduleOfRoute = (route: string): string | undefined => ROUTE_MODULES[route] ?? PRODUCT_HOMES[route] ?? OWN_HOMES[route] ?? PRODUCT_PAGES[route];
 
-/** Whether the route is a product's home, whose trail is *Products* rather than the administration's. */
-export const isProductHome = (route: string): boolean => route in PRODUCT_HOMES || route in OWN_HOMES;
+/** Whether the route is a product's home or one of its pages, whose trail is *Products* rather than the administration's. */
+export const isProductHome = (route: string): boolean => route in PRODUCT_HOMES || route in OWN_HOMES || route in PRODUCT_PAGES;
 
 /**
  * The module the page belongs to where it is off in the workspace; none while the manifest is

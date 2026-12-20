@@ -11,12 +11,14 @@
  * (rule 15). A caret's colour is a class (`page-caret--0` … `--7`), not a value.
  */
 
-import { Editor, Extension, Node, mergeAttributes, type JSONContent } from '@tiptap/core';
+import { Editor, Extension, Node, markInputRule, markPasteRule, mergeAttributes, resolveExtensions, type JSONContent } from '@tiptap/core';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
-import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { ListItem, TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey, Selection, type EditorState, type Transaction } from '@tiptap/pm/state';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import type * as Y from 'yjs';
 
@@ -435,7 +437,51 @@ export interface PageEditorOptions {
   readonly label?: string;
   /** The words an empty, writable document shows in its first line (`placeholder.ts`). */
   readonly placeholder?: string;
+  /**
+   * The block a pasted text stands for, where it is one on a line of its own (a board's address
+   * pasted into an empty line becomes the live board); undefined keeps the paste as it is.
+   */
+  readonly pastedBlock?: (text: string) => ReferenceAttrs | undefined;
 }
+
+/**
+ * A pasted address put as its block (`specification-client.md` §12.5): only into an empty
+ * paragraph of the document's own, with nothing selected, which the block takes the place of. Null anywhere else, so
+ * pasted inside words it stays the link the paste makes of it.
+ */
+export function blockInEmptyLine(state: EditorState, ref: ReferenceAttrs): Transaction | null {
+  const { selection, schema } = state;
+  const line = selection.$from.parent;
+  // Only a line of the document itself: in a list item, a quote or a cell the block breaks the schema.
+  if (!selection.empty || selection.$from.depth !== 1 || line.type.name !== 'paragraph' || line.content.size > 0 || !schema.nodes['referenceBlock']) return null;
+  const at = selection.$from;
+  return state.tr.replaceWith(at.before(), at.after(), schema.nodes['referenceBlock'].create({ ...ref })).scrollIntoView();
+}
+
+/**
+ * The link library takes a scheme only before it first reads words, and its reset - which every
+ * link mark ran when its editor was destroyed - forgets every scheme of every editor. So each editor
+ * names the same schemes, the first one created registers them once, and none resets: `hubtask:`
+ * addresses pasted inside words stay links on every page (`specification-client.md` §12.5).
+ */
+const LINK_PROTOCOLS = [{ scheme: 'hubtask', optionalSlashes: true }];
+let areSchemesRegistered = false;
+const Kit = StarterKit.extend({
+  addExtensions() {
+    return (this.parent?.() ?? []).map((extension) => {
+      if (extension.name !== 'link') return extension;
+      const register = extension.config.onCreate as ((this: unknown) => void) | undefined;
+      return extension.extend({
+        onCreate() {
+          if (areSchemesRegistered) return;
+          areSchemesRegistered = true;
+          register?.call(this);
+        },
+        onDestroy() {},
+      });
+    });
+  },
+});
 
 /** Builds the editor. The caller destroys it with the screen. */
 /** Before every keymap: a key acts on the selection the browser holds (`selection.ts`). */
@@ -455,12 +501,12 @@ export function createPageEditor(options: PageEditorOptions): Editor {
   const fallback = options.fallback ?? '…';
   const extensions = [
     SelectionFirst,
-    StarterKit.configure({
+    Kit.configure({
       // The live document keeps its own history; a second one would undo another writer's typing.
       undoRedo: options.live ? false : {},
       // Markdown has no underline; a page that drew one would lose it on the next save.
       underline: false,
-      link: { openOnClick: false, autolink: true, protocols: ['hubtask'] },
+      link: { openOnClick: false, autolink: true, protocols: LINK_PROTOCOLS },
     }),
     TaskList,
     TaskItem.configure({ nested: true }),
@@ -501,6 +547,23 @@ export function createPageEditor(options: PageEditorOptions): Editor {
       },
     }) as never);
     extensions.push(CaretLabels);
+  }
+  if (options.pastedBlock) {
+    const blockOf = options.pastedBlock;
+    extensions.push(Extension.create({
+      name: 'pastedBlock',
+      addProseMirrorPlugins: () => [new Plugin({
+        props: {
+          handlePaste: (view, event) => {
+            const ref = blockOf((event.clipboardData?.getData('text/plain') ?? '').trim());
+            const tr = ref ? blockInEmptyLine(view.state, ref) : null;
+            if (!tr) return false;
+            view.dispatch(tr);
+            return true;
+          },
+        },
+      })],
+    }));
   }
   if (options.editable && options.placeholder) {
     const words = options.placeholder;
@@ -703,3 +766,208 @@ export function actOnLine(editor: Editor, start: number, act: 'up' | 'down' | 'r
 }
 
 export type { Editor };
+
+/** What the field of a whiteboard's object is built with (`createTextEditor`). */
+export interface TextEditorOptions {
+  readonly element: HTMLElement;
+  /** The words' first document: one paragraph per line, the one level of list. */
+  readonly doc: DocNode;
+  /** The text box's accessible name, resolved by the application. */
+  readonly label?: string;
+  /** Called after each change of the words, with the document. */
+  readonly onChange?: (doc: DocNode) => void;
+  /** Whether a changed document may stand; a change it refuses is not made, and `onRefused` is told. */
+  readonly accepts?: (doc: DocNode) => boolean;
+  readonly onRefused?: () => void;
+  /**
+   * The field's own keys, by TipTap's names (`Escape`, `Tab`, `Mod-Enter`, `Mod-k`): each answers
+   * whether it acted. None acts while a composition is under way (IME).
+   */
+  readonly keys?: Readonly<Record<string, () => boolean>>;
+  /**
+   * How far a list item's words stand in after its marker (`•`, or a number as written), in
+   * pixels: the board's layout decides, so the field breaks and places the lines where it does.
+   */
+  readonly listIndent?: (marker: string) => number;
+  /** Whether the words take a list; without, `- ` and `1. ` stay the characters typed (a connector's label). */
+  readonly hasLists?: boolean;
+}
+
+/** A list item's marker in the field, as the board draws it: `•`, or its own number, else the one after the item before. */
+export function itemMarkers(doc: PMNode): { pos: number; marker: string }[] {
+  const out: { pos: number; marker: string }[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name !== 'bulletList' && node.type.name !== 'orderedList') return true;
+    let next = Number(node.attrs['start'] ?? 1) || 1;
+    node.forEach((item, offset) => {
+      const own = item.attrs['number'];
+      const digits = node.type.name === 'bulletList' ? undefined : typeof own === 'string' && /^\d{1,9}$/u.test(own) ? own : String(next);
+      if (digits !== undefined) next = Number(digits) + 1;
+      out.push({ pos: pos + 1 + offset, marker: digits === undefined ? '•' : `${digits}.` });
+    });
+    return false;
+  });
+  return out;
+}
+
+/** Bold and italic written with `*` only: on a board `_` is no mark (§2.4 of the whiteboard's specification). */
+const STAR_BOLD = /(?:^|\s)(\*\*(?!\s+\*\*)((?:[^*]+))\*\*(?!\s+\*\*))$/u;
+const STAR_BOLD_PASTED = /(?:^|\s)(\*\*(?!\s+\*\*)((?:[^*]+))\*\*(?!\s+\*\*))/gu;
+const STAR_ITALIC = /(?:^|\s)(\*(?!\s+\*)((?:[^*]+))\*(?!\s+\*))$/u;
+const STAR_ITALIC_PASTED = /(?:^|\s)(\*(?!\s+\*)((?:[^*]+))\*(?!\s+\*))/gu;
+
+/**
+ * What a whiteboard's words hold that the field does not edit as marks - a reference or a mention,
+ * a code span, a date, a status, a picture, a link to another scheme: one piece that keeps the
+ * characters it was written with (`source`) and shows the words the board draws (`words`), so
+ * editing the words around it never changes it.
+ */
+const BoardSource = Node.create({
+  name: 'source',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes: () => ({ source: { default: '' }, words: { default: '' }, chip: { default: false } }),
+  parseHTML: () => [{
+    tag: 'span[data-board-source]',
+    getAttrs: (dom: HTMLElement) => ({ source: dom.dataset['boardSource'] ?? '', words: dom.textContent ?? '', chip: dom.hasAttribute('data-chip') }),
+  }],
+  renderHTML: ({ node }) => [
+    'span',
+    { 'data-board-source': String(node.attrs['source']), ...(node.attrs['chip'] ? { 'data-chip': '' } : {}), contenteditable: 'false' },
+    String(node.attrs['words']),
+  ],
+});
+
+/**
+ * The field a whiteboard's object is written in (`specification-client.md` §4.5): the board's
+ * marks - bold, italic, strike, link - and one level of list, with the field's own undo; no
+ * headings, quotes, code or rules, which the board draws as their characters. Nothing is shared
+ * while typing: the board writes the words once, when the field closes.
+ */
+/** The names of every extension but those named: whose input and paste rules stay on. */
+function rulesBut(extensions: Parameters<typeof resolveExtensions>[0], without: readonly string[]): string[] {
+  return resolveExtensions(extensions).map((each) => each.name).filter((name) => !without.includes(name));
+}
+
+/**
+ * Puts the caret at the end of the words and the focus in the field, now. The editor's own focus
+ * command waits for a frame and then writes back the selection it had, which undoes a key a fast
+ * typist pressed in between (a Shift+Arrow, a letter).
+ */
+export function focusAtEnd(editor: Editor): void {
+  if (editor.isDestroyed) return;
+  editor.view.dispatch(editor.state.tr.setSelection(Selection.atEnd(editor.state.doc)));
+  editor.view.focus();
+}
+
+export function createTextEditor(options: TextEditorOptions): Editor {
+  let made: Editor | undefined;
+  const composing = () => made?.view.composing === true;
+  const own: Record<string, () => boolean> = Object.fromEntries(Object.entries(options.keys ?? {}).map(([key, act]) => [key, () => !composing() && act()]));
+  const extensions = [
+    SelectionFirst,
+    Kit.configure({
+      heading: false,
+      codeBlock: false,
+      blockquote: false,
+      horizontalRule: false,
+      code: false,
+      underline: false,
+      // A board's words end where they end: no empty line added after a list.
+      trailingNode: false,
+      link: { openOnClick: false, autolink: false, protocols: LINK_PROTOCOLS },
+      listItem: false,
+      ...(options.hasLists === false ? { bulletList: false, orderedList: false } : {}),
+    }),
+    // A board's list has one level: an item splits on Enter and never nests or lifts on Tab. A
+    // numbered item keeps the number it was written with; the one Enter makes has none of its own.
+    ...(options.hasLists === false ? [] : [ListItem.extend({
+      addKeyboardShortcuts() { return { Enter: () => this.editor.commands.splitListItem(this.name) }; },
+      addAttributes: () => ({ number: { default: null, keepOnSplit: false, rendered: false } }),
+      // The indent the layout gives the item's marker, set through the style object (the policy refuses a style attribute).
+      addNodeView: () => ({ node, decorations }) => {
+        const dom = document.createElement('li');
+        const indent = (all: readonly unknown[]) => {
+          const spec = (all as readonly { spec?: { indent?: number } }[]).find((each) => each.spec?.indent !== undefined)?.spec;
+          dom.style.setProperty('--indent', `${spec?.indent ?? 0}px`);
+        };
+        indent(decorations);
+        return {
+          dom,
+          contentDOM: dom,
+          update: (next, again) => { if (next.type !== node.type) return false; indent(again); return true; },
+          ignoreMutation: (mutation) => mutation.type === 'attributes' && mutation.target === dom,
+        };
+      },
+    })]),
+    Reference.configure({ fallback: '…' }),
+    BoardSource,
+    EmojiShortcodes,
+    Extension.create({
+      name: 'boardKeys',
+      priority: 1_000,
+      addKeyboardShortcuts: () => own,
+    }),
+    Extension.create({
+      name: 'boardMarks',
+      addInputRules() {
+        const { bold, italic } = this.editor.schema.marks;
+        return bold && italic ? [markInputRule({ find: STAR_BOLD, type: bold }), markInputRule({ find: STAR_ITALIC, type: italic })] : [];
+      },
+      addPasteRules() {
+        const { bold, italic } = this.editor.schema.marks;
+        return bold && italic ? [markPasteRule({ find: STAR_BOLD_PASTED, type: bold }), markPasteRule({ find: STAR_ITALIC_PASTED, type: italic })] : [];
+      },
+    }),
+    Extension.create({
+      name: 'boardMarkers',
+      addProseMirrorPlugins: () => [new Plugin({
+        key: new PluginKey('boardMarkers'),
+        props: {
+          decorations: (state) => DecorationSet.create(state.doc, itemMarkers(state.doc).flatMap(({ pos, marker }) => {
+            const item = state.doc.nodeAt(pos);
+            const indent = options.listIndent?.(marker) ?? 0;
+            return item ? [
+              Decoration.node(pos, pos + item.nodeSize, {}, { indent }),
+              Decoration.widget(pos + 2, () => {
+                const span = document.createElement('span');
+                span.className = 'board-marker';
+                span.contentEditable = 'false';
+                span.textContent = marker;
+                return span;
+              }, { side: -1, ignoreSelection: true, marks: [], key: `marker:${marker}` }),
+            ] : [];
+          })),
+        },
+      })],
+    }),
+    Extension.create({
+      name: 'boardLimit',
+      addProseMirrorPlugins: () => [new Plugin({
+        key: new PluginKey('boardLimit'),
+        filterTransaction: (transaction) => {
+          if (!transaction.docChanged || !options.accepts) return true;
+          const fits = options.accepts(transaction.doc.toJSON() as DocNode);
+          if (!fits) options.onRefused?.();
+          return fits;
+        },
+      })],
+    }),
+  ];
+  const editor = new Editor({
+    element: options.element,
+    injectCSS: false,
+    extensions,
+    content: options.doc as JSONContent,
+    // Bold and italic from `_` and `__` would make marks a board's words do not have: only `boardMarks`' rules make them.
+    enableInputRules: rulesBut(extensions, ['bold', 'italic']),
+    enablePasteRules: rulesBut(extensions, ['bold', 'italic']),
+    // The field never scrolls the page: the board moves its view to keep the caret in sight (`onCaret`).
+    editorProps: { attributes: { class: 'board-field', role: 'textbox', 'aria-multiline': 'true', ...(options.label ? { 'aria-label': options.label } : {}) }, handleScrollToSelection: () => true },
+    onUpdate: ({ editor: current }) => options.onChange?.(current.getJSON() as DocNode),
+  });
+  made = editor;
+  return editor;
+}

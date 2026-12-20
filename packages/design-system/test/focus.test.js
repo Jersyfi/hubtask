@@ -149,3 +149,24 @@ test('a dialog\'s focus lost to the body goes to the safe answer, else the headi
   assert.equal(keptFocus({ ...alert, isAlert: false, active: null, foot: [off], dismiss: close }).target, close);
   assert.equal(keptFocus({ ...alert, isAlert: false, active: null, foot: [off], dismiss: undefined }).target, heading);
 });
+
+test('a menu\'s items stand in runs: a named group from its heading to the next divider or heading, its name for a screen reader', async () => {
+  const { menuRuns } = await import('../src/overlay.ts');
+  const items = [
+    { id: 'a', label: 'A' },
+    { id: 'b', label: 'B' },
+    { id: 'c', label: 'C', hasSeparatorBefore: true, groupHeading: 'From elsewhere' },
+    { id: 'd', label: 'D' },
+    { id: 'e', label: 'E', hasSeparatorBefore: true },
+    { id: 'f', label: 'F', groupHeading: 'Named' },
+  ];
+  const runs = menuRuns(items);
+  assert.deepEqual(runs.map((run) => [run.heading, run.items.map((each) => `${each.item.id}${each.index}`)]), [
+    [undefined, ['a0', 'b1']],
+    ['From elsewhere', ['c2', 'd3']],
+    [undefined, ['e4']],
+    ['Named', ['f5']],
+  ]);
+  assert.deepEqual(runs.map((run) => run.hasSeparatorBefore), [false, true, true, false]);
+  assert.deepEqual(menuRuns([]), []);
+});

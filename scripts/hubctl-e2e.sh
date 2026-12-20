@@ -374,7 +374,7 @@ hubctl item unassign "$KEPT_ID" >/dev/null
 
 echo "--- the stream, watched ---"
 # A beat first, and it is not padding. The rate limiter's burst is a minute's budget that may be
-# spent at once (HUBTASK_RATE_LIMIT_BURST, 20 by default), and everything above spends it in about
+# spent at once (HUBTASK_RATE_LIMIT_BURST, 60 by default; a token takes a third of its minute), and everything above spends it in about
 # half a second - a script compressing a person's first hour into one. Every command so far can be
 # refused and retried; the watch cannot, because it opens a stream that starts "from now", so a
 # refusal there loses the events the loop below is waiting for rather than delaying them. Two

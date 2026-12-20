@@ -161,7 +161,6 @@
   "app.webhooks.scope_hint": "description",
   "app.webhooks.secret_hint": "needed",
   "app.whiteboards.file_hint": "description",
-  "app.whiteboards.hint_write": "unseen",
   "app.workspace.edit_preset_hint": "short",
   "app.workspace.private_hint": "description",
   "voice.help": "spoken"

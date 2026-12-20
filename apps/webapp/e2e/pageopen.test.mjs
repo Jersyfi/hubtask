@@ -198,7 +198,8 @@ test('a page shows its writing tools only while writing; "/" on an empty line of
   // A listbox as every menu: the focus stays in the line, the arrows choose (wrapping), Enter takes.
   const list = panel.getByRole('listbox', { name: 'Insert' });
   const activeName = async () => (await page.locator(`[id="${await list.getAttribute('aria-activedescendant')}"]`).innerText()).split('\n')[0];
-  assert.equal(await activeName(), 'Show a view', 'the first choice is active');
+  // With the whiteboard module on, the Hubtask group starts with Whiteboard (scene embed).
+  assert.equal(await activeName(), 'Whiteboard', 'the first choice is active');
   assert.match(await panel.innerText(), /↑↓ choose/);
   await page.keyboard.press('ArrowUp');
   assert.equal(await activeName(), 'Embed', 'ArrowUp from the first wraps to the last');
@@ -232,7 +233,7 @@ test('a page shows its writing tools only while writing; "/" on an empty line of
   // Listening switches the browser's file choice to interception, which reaches the browser
   // separately from the key; a round trip first keeps a fast Enter from opening it unseen.
   const choice = page.waitForEvent('filechooser', { timeout: 5_000 });
-  for (let i = 0; i < 4; i += 1) await page.keyboard.press('ArrowDown');
+  for (let i = 0; i < 5; i += 1) await page.keyboard.press('ArrowDown');
   assert.equal(await activeName(), 'Picture or file');
   const [chooser] = await Promise.all([choice, page.keyboard.press('Enter')]);
   assert.ok(chooser, 'the file choice opened');

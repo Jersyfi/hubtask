@@ -927,3 +927,20 @@ func TestTheManifestSaysHowAWorkspaceGetsItsHost(t *testing.T) {
 		}
 	}
 }
+
+// UC-CNV-01 check 24: the manifest names a whiteboard's three limits, so that a board says how
+// full it is before a save is refused.
+func TestTheCapabilitiesNameTheBoardsLimits(t *testing.T) {
+	capabilities, err := handler(profiles{list: systemDefaults()}, &unitOfWork{}).
+		Execute(t.Context(), appshared.Anonymous("en", "UTC"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]int64{
+		"max_board_elements": 5000, "max_board_scene_bytes": 4194304, "max_board_files": 500,
+	} {
+		if got := capabilities.Limits[name]; got != want {
+			t.Errorf("%s = %d, want %d", name, got, want)
+		}
+	}
+}

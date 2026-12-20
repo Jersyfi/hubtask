@@ -33,7 +33,9 @@ func boardFailed(what string, err error) error {
 }
 
 // sceneElement is an object as the `scene` column stores it: the contract's shape (schema
-// WhiteboardElement), which the trigger of migration 0240 reads for `kind`, `text` and `target`.
+// WhiteboardElement), which the triggers of migrations 0240 and 0469 read for `kind`, `text`,
+// `cells` and `target`. A member of version 2 is left out where it holds its absent value, so a
+// scene of version 1 is stored byte for byte as before.
 type sceneElement struct {
 	ID         string       `json:"id"`
 	Kind       string       `json:"kind"`
@@ -56,12 +58,33 @@ type sceneElement struct {
 	URL        string       `json:"url,omitempty"`
 	Group      string       `json:"group,omitempty"`
 	MediaID    string       `json:"media_id,omitempty"`
+
+	StrokeToken string     `json:"stroke_token,omitempty"`
+	StrokeWidth string     `json:"stroke_width,omitempty"`
+	StrokeStyle string     `json:"stroke_style,omitempty"`
+	Fill        string     `json:"fill,omitempty"`
+	Rotation    float64    `json:"rotation,omitempty"`
+	TextSize    int        `json:"text_size,omitempty"`
+	TextAlign   string     `json:"text_align,omitempty"`
+	FromSide    string     `json:"from_side,omitempty"`
+	ToSide      string     `json:"to_side,omitempty"`
+	Rows        int        `json:"rows,omitempty"`
+	Cols        int        `json:"cols,omitempty"`
+	Cells       [][]string `json:"cells,omitempty"`
+	ColWidths   []float64  `json:"col_widths,omitempty"`
+	Head        *bool      `json:"head,omitempty"`
+	Slide       int        `json:"slide,omitempty"`
+	CoveredBy   string     `json:"covered_by,omitempty"`
 }
 
 type sceneTarget struct {
-	Kind string `json:"kind"`
-	ID   string `json:"id"`
+	Kind   string `json:"kind"`
+	ID     string `json:"id"`
+	Anchor string `json:"anchor,omitempty"`
 }
+
+// noHead is how a table without a head row is stored; a table with one leaves `head` out.
+var noHead = false
 
 // EncodeScene is the scene as the column and the archive store it.
 func EncodeScene(scene whiteboard.Scene) ([]byte, error) {
@@ -71,16 +94,32 @@ func EncodeScene(scene whiteboard.Scene) ([]byte, error) {
 			ID: e.ID, Kind: string(e.Kind), X: e.X, Y: e.Y, Width: e.Width, Height: e.Height, Text: e.Text,
 			ColorToken: string(e.Colour), Shape: string(e.Shape), From: e.From, To: e.To, Route: string(e.Route),
 			Start: string(e.Start), End: string(e.End), Locked: e.Locked, Pen: string(e.Pen), URL: e.URL, Group: e.Group,
-			MediaID: e.Media.String(),
+			MediaID: e.Media.String(), StrokeToken: string(e.StrokeColour), StrokeWidth: string(e.StrokeWidth),
+			StrokeStyle: string(e.StrokeStyle), Fill: string(e.Fill), Rotation: e.Rotation, TextSize: e.TextSize,
+			TextAlign: string(e.TextAlign), FromSide: string(e.FromSide), ToSide: string(e.ToSide), Rows: e.Rows, Cols: e.Cols,
+			Cells: e.Cells, ColWidths: e.ColWidths, Slide: e.Slide, CoveredBy: e.CoveredBy.String(),
 		}
 		for _, point := range e.Points {
 			out[i].Points = append(out[i].Points, point.X, point.Y)
 		}
 		if e.Kind == whiteboard.KindCard {
-			out[i].Target = &sceneTarget{Kind: string(e.Target.Kind), ID: e.Target.ID.String()}
+			out[i].Target = &sceneTarget{Kind: string(e.Target.Kind), ID: e.Target.ID.String(), Anchor: e.Target.Anchor}
+		}
+		if e.NoHead {
+			out[i].Head = &noHead
 		}
 	}
 	return json.Marshal(out)
+}
+
+// WhiteboardSceneSizer measures a scene as the column stores it, so the limit of a board's size
+// is held on exactly what is written.
+type WhiteboardSceneSizer struct{}
+
+// Bytes answers the stored form's length.
+func (WhiteboardSceneSizer) Bytes(scene whiteboard.Scene) (int, error) {
+	raw, err := EncodeScene(scene)
+	return len(raw), err
 }
 
 // DecodeScene reads a stored scene.
@@ -96,6 +135,11 @@ func DecodeScene(raw []byte) (whiteboard.Scene, error) {
 			Colour: shared.LabelToken(e.ColorToken), Shape: whiteboard.Shape(e.Shape), From: e.From, To: e.To,
 			Route: whiteboard.Route(e.Route), Start: whiteboard.Head(e.Start), End: whiteboard.Head(e.End), Locked: e.Locked,
 			Pen: whiteboard.Pen(e.Pen), URL: e.URL, Group: e.Group, Media: shared.ID(e.MediaID),
+			StrokeColour: shared.LabelToken(e.StrokeToken), StrokeWidth: whiteboard.StrokeWidth(e.StrokeWidth),
+			StrokeStyle: whiteboard.StrokeStyle(e.StrokeStyle), Fill: whiteboard.Fill(e.Fill), Rotation: e.Rotation,
+			TextSize: e.TextSize, TextAlign: whiteboard.Align(e.TextAlign), FromSide: whiteboard.Side(e.FromSide),
+			ToSide: whiteboard.Side(e.ToSide), Rows: e.Rows, Cols: e.Cols, Cells: e.Cells, ColWidths: e.ColWidths,
+			NoHead: e.Head != nil && !*e.Head, Slide: e.Slide, CoveredBy: shared.ID(e.CoveredBy),
 		}
 		for j := 0; j+1 < len(e.Points); j += 2 {
 			scene.Elements[i].Points = append(scene.Elements[i].Points, whiteboard.Point{X: e.Points[j], Y: e.Points[j+1]})
@@ -105,7 +149,7 @@ func DecodeScene(raw []byte) (whiteboard.Scene, error) {
 			if err != nil {
 				return whiteboard.Scene{}, shared.ErrInternal.WithDetail("postgres.scene_unreadable").WithCause(err)
 			}
-			scene.Elements[i].Target = reference.Reference{Kind: reference.Kind(e.Target.Kind), ID: id}
+			scene.Elements[i].Target = reference.Reference{Kind: reference.Kind(e.Target.Kind), ID: id, Anchor: e.Target.Anchor}
 		}
 	}
 	return scene, nil
@@ -131,7 +175,8 @@ func (WhiteboardRepository) Insert(ctx context.Context, board whiteboard.Board) 
 	}
 	if err := queries.InsertWhiteboard(ctx, sqlc.InsertWhiteboardParams{
 		ID: ids[0], HubID: ids[1], Title: board.Title, Scene: scene, CreatedBy: ids[2], At: timestampOf(board.CreatedAt),
-		ParentPageID: parent, OrderKey: optionalText(board.OrderKey),
+		ParentPageID: parent, OrderKey: optionalText(board.OrderKey), Background: string(board.Background),
+		BackgroundColor: string(board.BackgroundColor),
 	}); err != nil {
 		return boardFailed("writing the board", err)
 	}
@@ -192,7 +237,7 @@ func (WhiteboardRepository) Update(ctx context.Context, board whiteboard.Board, 
 	}
 	rows, err := queries.UpdateWhiteboard(ctx, sqlc.UpdateWhiteboardParams{
 		ParentPageID: parent, OrderKey: optionalText(board.OrderKey),
-		Title: board.Title, Scene: scene, DeletedAt: optionalTimestamp(board.DeletedAt), UpdatedBy: ids[1],
+		Title: board.Title, Scene: scene, Background: string(board.Background), BackgroundColor: string(board.BackgroundColor), DeletedAt: optionalTimestamp(board.DeletedAt), UpdatedBy: ids[1],
 		UpdatedAt: timestampOf(board.UpdatedAt), ID: ids[0], DeletedByType: optionalText(string(board.DeletedByKind)),
 		ExpectedVersion: int32(expected), //nolint:gosec // a row's version
 	})
@@ -256,7 +301,8 @@ func (WhiteboardRepository) List(ctx context.Context, hubID shared.ID, trashed b
 		board, err := boardFrom(sqlc.FindWhiteboardRow{
 			ID: row.ID, HubID: row.HubID, Title: row.Title, Scene: []byte("[]"), DeletedAt: row.DeletedAt,
 			CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt, UpdatedBy: row.UpdatedBy, UpdatedAt: row.UpdatedAt,
-			Version: row.Version, ParentPageID: row.ParentPageID, OrderKey: row.OrderKey,
+			Version: row.Version, ParentPageID: row.ParentPageID, OrderKey: row.OrderKey, Background: row.Background,
+			BackgroundColor: row.BackgroundColor,
 		})
 		return repository.Summary{Board: board, Elements: int(row.Elements)}, err
 	})
@@ -282,7 +328,8 @@ func (WhiteboardRepository) Tree(ctx context.Context, hubID shared.ID, limit int
 		board, err := boardFrom(sqlc.FindWhiteboardRow{
 			ID: row.ID, HubID: row.HubID, Title: row.Title, Scene: []byte("[]"), DeletedAt: row.DeletedAt,
 			CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt, UpdatedBy: row.UpdatedBy, UpdatedAt: row.UpdatedAt,
-			Version: row.Version, ParentPageID: row.ParentPageID, OrderKey: row.OrderKey,
+			Version: row.Version, ParentPageID: row.ParentPageID, OrderKey: row.OrderKey, Background: row.Background,
+			BackgroundColor: row.BackgroundColor,
 		})
 		return repository.Summary{Board: board, Elements: int(row.Elements)}, err
 	})
@@ -383,7 +430,8 @@ func boardFrom(row sqlc.FindWhiteboardRow) (whiteboard.Board, error) {
 		ParentPageID: parent, OrderKey: stringFrom(row.OrderKey),
 		ID: ids[0], HubID: ids[1], Title: row.Title, Scene: scene, DeletedAt: optionalTime(row.DeletedAt),
 		CreatedBy: ids[2], CreatedAt: timeFrom(row.CreatedAt), UpdatedBy: ids[3], UpdatedAt: timeFrom(row.UpdatedAt),
-		Version: int(row.Version),
+		Version: int(row.Version), Background: whiteboard.Background(row.Background),
+		BackgroundColor: whiteboard.BackgroundColor(row.BackgroundColor),
 	}, nil
 }
 
@@ -602,6 +650,60 @@ func (WhiteboardRepository) HoldsMedia(ctx context.Context, boardID, mediaID sha
 		return false, boardFailed("reading the files", err)
 	}
 	return held, nil
+}
+
+// PlacedMedia answers the media a board holds.
+func (WhiteboardRepository) PlacedMedia(ctx context.Context, boardID shared.ID) ([]shared.ID, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	board, err := uuidOf(boardID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.PlacedBoardMedia(ctx, board)
+	if err != nil {
+		return nil, boardFailed("reading the placed files", err)
+	}
+	out := make([]shared.ID, 0, len(rows))
+	for _, row := range rows {
+		id, err := idFrom(row)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, nil
+}
+
+// Files answers the files placed on a board with their names, types and sizes.
+func (WhiteboardRepository) Files(ctx context.Context, boardID shared.ID) ([]repository.BoardFile, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	board, err := uuidOf(boardID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.ListBoardFiles(ctx, board)
+	if err != nil {
+		return nil, boardFailed("reading the board's files", err)
+	}
+	out := make([]repository.BoardFile, 0, len(rows))
+	for _, row := range rows {
+		id, err := idFrom(row.ID)
+		if err != nil {
+			return nil, err
+		}
+		file := repository.BoardFile{MediaID: id, ContentType: row.MimeType, ByteSize: row.ByteSize}
+		if row.FileName != nil {
+			file.Name = *row.FileName
+		}
+		out = append(out, file)
+	}
+	return out, nil
 }
 
 // CountMedia answers how many media objects a board holds.

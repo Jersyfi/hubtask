@@ -132,7 +132,8 @@ class Jobs {
     // has already said it is not interested.
     if (!this.#watches[jobId]) return;
 
-    const read = await engine.refresh<Job>({ path: `${JOBS}/${jobId}`, timeoutMs: READ_TIMEOUT_MS });
+    // Paced: a refusal is asked again on `pollDelay`'s schedule, not first by the engine.
+    const read = await engine.refresh<Job>({ path: `${JOBS}/${jobId}`, timeoutMs: READ_TIMEOUT_MS }, { paced: true });
 
     // Gone again: the screen may have been destroyed while the read was in flight.
     if (!this.#watches[jobId]) return;

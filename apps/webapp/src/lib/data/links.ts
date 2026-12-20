@@ -14,6 +14,16 @@
 
 import type { EntryLink, EntryLinks, LinkType, Reference, ReferenceKind, ReferenceStrength, ReferenceTarget } from '@hubtask/sync-engine';
 
+/** The most references one resolve asks for, as the contract bounds it. */
+export const RESOLVE_MAX = 100;
+
+/** A set of references cut into the requests the resolve door takes, in their order. */
+export function inChunks<T>(references: readonly T[], size = RESOLVE_MAX): T[][] {
+  const chunks: T[][] = [];
+  for (let at = 0; at < references.length; at += size) chunks.push(references.slice(at, at + size));
+  return chunks;
+}
+
 /** The six types every workspace has. A shipped type answers null names; the client words them. */
 export const SYSTEM_LINK_KEYS = ['blocks', 'depends_on', 'duplicates', 'runs_on', 'affects', 'implements'] as const;
 
@@ -120,9 +130,24 @@ export interface FoundReference {
 const KINDS: readonly ReferenceKind[] = ['ENTRY', 'HUB', 'COLLECTION', 'VIEW', 'PAGE', 'WHITEBOARD', 'DASHBOARD', 'GOAL', 'SPRINT', 'CI'];
 const VIEWABLE: ReadonlySet<ReferenceKind> = new Set(['VIEW', 'DASHBOARD', 'WHITEBOARD']);
 
-/** The server's grammar (`reference.Extract`): a Markdown link to an address, an image of one for a card. */
-const ADDRESS =
-  /(!?)\[[^\]]*\]\(hubtask:([a-z]+)\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:#([A-Za-z0-9_-]{1,64}))?\)/g;
+/**
+ * A label's bound in units of the grammar - a character, or a backslash and the character it
+ * escapes - as the server's `reference.MaxLabelLength`: a label past it makes no reference, and the
+ * search stays linear on a text of brackets (specification.md §2.4).
+ */
+export const MAX_LABEL_LENGTH = 500;
+
+/**
+ * The server's grammar (`reference.Extract`): a Markdown link to an address, an image of one for a
+ * card. An escape pair is a match of its own without a kind, so an escaped bracket neither starts
+ * nor ends a reference. In a label a backslash escapes any one character, a line end too (`[^]`);
+ * `u` counts characters, not halves of one, as Go and PostgreSQL count them.
+ */
+const ADDRESS = new RegExp(
+  String.raw`\\[*_~${'`'}[\]()\\-]|(!?)\[((?:[^\]\\]|\\[^]){0,${MAX_LABEL_LENGTH}})\]\(hubtask:([a-z]+)\/` +
+    String.raw`([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:#([A-Za-z0-9_-]{1,64}))?\)`,
+  'gu',
+);
 
 const RANK: Record<ReferenceStrength, number> = { MENTION: 0, CARD: 1, EMBED: 2 };
 
@@ -136,10 +161,10 @@ export function referencesIn(markdown: string): FoundReference[] {
   const found: FoundReference[] = [];
   const index = new Map<string, number>();
   for (const match of markdown.matchAll(ADDRESS)) {
-    const kind = (match[2] ?? '').toUpperCase() as ReferenceKind;
+    const kind = (match[3] ?? '').toUpperCase() as ReferenceKind;
     if (!KINDS.includes(kind)) continue;
-    const id = (match[3] ?? '').toLowerCase();
-    const anchor = match[4];
+    const id = (match[4] ?? '').toLowerCase();
+    const anchor = match[5];
     const strength: ReferenceStrength = match[1] !== '!' ? 'MENTION' : VIEWABLE.has(kind) ? 'EMBED' : 'CARD';
     const key = `${kind}/${id}#${anchor ?? ''}`;
     const at = index.get(key);

@@ -11803,6 +11803,54 @@ func (e WebhookSubscriptionUpdateState) Valid() bool {
 	}
 }
 
+// Defines values for WhiteboardBackground.
+const (
+	WhiteboardBackgroundDOTS  WhiteboardBackground = "DOTS"
+	WhiteboardBackgroundLINES WhiteboardBackground = "LINES"
+	WhiteboardBackgroundNONE  WhiteboardBackground = "NONE"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardBackground enum.
+func (e WhiteboardBackground) Valid() bool {
+	switch e {
+	case WhiteboardBackgroundDOTS:
+		return true
+	case WhiteboardBackgroundLINES:
+		return true
+	case WhiteboardBackgroundNONE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardBackgroundColor.
+const (
+	WhiteboardBackgroundColorAMBER   WhiteboardBackgroundColor = "AMBER"
+	WhiteboardBackgroundColorBLUE    WhiteboardBackgroundColor = "BLUE"
+	WhiteboardBackgroundColorDEFAULT WhiteboardBackgroundColor = "DEFAULT"
+	WhiteboardBackgroundColorGREEN   WhiteboardBackgroundColor = "GREEN"
+	WhiteboardBackgroundColorVIOLET  WhiteboardBackgroundColor = "VIOLET"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardBackgroundColor enum.
+func (e WhiteboardBackgroundColor) Valid() bool {
+	switch e {
+	case WhiteboardBackgroundColorAMBER:
+		return true
+	case WhiteboardBackgroundColorBLUE:
+		return true
+	case WhiteboardBackgroundColorDEFAULT:
+		return true
+	case WhiteboardBackgroundColorGREEN:
+		return true
+	case WhiteboardBackgroundColorVIOLET:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WhiteboardBacklinkListDataSourceKind.
 const (
 	WhiteboardBacklinkListDataSourceKindCOMMENT    WhiteboardBacklinkListDataSourceKind = "COMMENT"
@@ -11848,10 +11896,200 @@ func (e WhiteboardBacklinkListDataStrength) Valid() bool {
 	}
 }
 
+// Defines values for WhiteboardChangeBackground.
+const (
+	WhiteboardChangeBackgroundDOTS  WhiteboardChangeBackground = "DOTS"
+	WhiteboardChangeBackgroundLINES WhiteboardChangeBackground = "LINES"
+	WhiteboardChangeBackgroundNONE  WhiteboardChangeBackground = "NONE"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardChangeBackground enum.
+func (e WhiteboardChangeBackground) Valid() bool {
+	switch e {
+	case WhiteboardChangeBackgroundDOTS:
+		return true
+	case WhiteboardChangeBackgroundLINES:
+		return true
+	case WhiteboardChangeBackgroundNONE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardChangeBackgroundColor.
+const (
+	WhiteboardChangeBackgroundColorAMBER   WhiteboardChangeBackgroundColor = "AMBER"
+	WhiteboardChangeBackgroundColorBLUE    WhiteboardChangeBackgroundColor = "BLUE"
+	WhiteboardChangeBackgroundColorDEFAULT WhiteboardChangeBackgroundColor = "DEFAULT"
+	WhiteboardChangeBackgroundColorGREEN   WhiteboardChangeBackgroundColor = "GREEN"
+	WhiteboardChangeBackgroundColorVIOLET  WhiteboardChangeBackgroundColor = "VIOLET"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardChangeBackgroundColor enum.
+func (e WhiteboardChangeBackgroundColor) Valid() bool {
+	switch e {
+	case WhiteboardChangeBackgroundColorAMBER:
+		return true
+	case WhiteboardChangeBackgroundColorBLUE:
+		return true
+	case WhiteboardChangeBackgroundColorDEFAULT:
+		return true
+	case WhiteboardChangeBackgroundColorGREEN:
+		return true
+	case WhiteboardChangeBackgroundColorVIOLET:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardChangeSceneVersion.
+const (
+	WhiteboardChangeSceneVersionN1 WhiteboardChangeSceneVersion = 1
+	WhiteboardChangeSceneVersionN2 WhiteboardChangeSceneVersion = 2
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardChangeSceneVersion enum.
+func (e WhiteboardChangeSceneVersion) Valid() bool {
+	switch e {
+	case WhiteboardChangeSceneVersionN1:
+		return true
+	case WhiteboardChangeSceneVersionN2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardConversionFilesState.
+const (
+	WhiteboardConversionFilesStatePENDINGSCAN WhiteboardConversionFilesState = "PENDING_SCAN"
+	WhiteboardConversionFilesStateREADY       WhiteboardConversionFilesState = "READY"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardConversionFilesState enum.
+func (e WhiteboardConversionFilesState) Valid() bool {
+	switch e {
+	case WhiteboardConversionFilesStatePENDINGSCAN:
+		return true
+	case WhiteboardConversionFilesStateREADY:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardConvertFormat.
+const (
+	WhiteboardConvertFormatCSV                 WhiteboardConvertFormat = "CSV"
+	WhiteboardConvertFormatDRAWIO              WhiteboardConvertFormat = "DRAWIO"
+	WhiteboardConvertFormatEXCALIDRAW          WhiteboardConvertFormat = "EXCALIDRAW"
+	WhiteboardConvertFormatEXCALIDRAWCLIPBOARD WhiteboardConvertFormat = "EXCALIDRAW_CLIPBOARD"
+	WhiteboardConvertFormatFREEMIND            WhiteboardConvertFormat = "FREEMIND"
+	WhiteboardConvertFormatJSONCANVAS          WhiteboardConvertFormat = "JSON_CANVAS"
+	WhiteboardConvertFormatMARKDOWN            WhiteboardConvertFormat = "MARKDOWN"
+	WhiteboardConvertFormatNATIVE              WhiteboardConvertFormat = "NATIVE"
+	WhiteboardConvertFormatNATIVEPACKAGE       WhiteboardConvertFormat = "NATIVE_PACKAGE"
+	WhiteboardConvertFormatNATIVESVG           WhiteboardConvertFormat = "NATIVE_SVG"
+	WhiteboardConvertFormatOPML                WhiteboardConvertFormat = "OPML"
+	WhiteboardConvertFormatPDF                 WhiteboardConvertFormat = "PDF"
+	WhiteboardConvertFormatPICTURE             WhiteboardConvertFormat = "PICTURE"
+	WhiteboardConvertFormatPLAINTEXT           WhiteboardConvertFormat = "PLAIN_TEXT"
+	WhiteboardConvertFormatTLDRAW              WhiteboardConvertFormat = "TLDRAW"
+	WhiteboardConvertFormatTSV                 WhiteboardConvertFormat = "TSV"
+	WhiteboardConvertFormatXMIND               WhiteboardConvertFormat = "XMIND"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardConvertFormat enum.
+func (e WhiteboardConvertFormat) Valid() bool {
+	switch e {
+	case WhiteboardConvertFormatCSV:
+		return true
+	case WhiteboardConvertFormatDRAWIO:
+		return true
+	case WhiteboardConvertFormatEXCALIDRAW:
+		return true
+	case WhiteboardConvertFormatEXCALIDRAWCLIPBOARD:
+		return true
+	case WhiteboardConvertFormatFREEMIND:
+		return true
+	case WhiteboardConvertFormatJSONCANVAS:
+		return true
+	case WhiteboardConvertFormatMARKDOWN:
+		return true
+	case WhiteboardConvertFormatNATIVE:
+		return true
+	case WhiteboardConvertFormatNATIVEPACKAGE:
+		return true
+	case WhiteboardConvertFormatNATIVESVG:
+		return true
+	case WhiteboardConvertFormatOPML:
+		return true
+	case WhiteboardConvertFormatPDF:
+		return true
+	case WhiteboardConvertFormatPICTURE:
+		return true
+	case WhiteboardConvertFormatPLAINTEXT:
+		return true
+	case WhiteboardConvertFormatTLDRAW:
+		return true
+	case WhiteboardConvertFormatTSV:
+		return true
+	case WhiteboardConvertFormatXMIND:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardConvertRequestValuesAs.
+const (
+	WhiteboardConvertRequestValuesAsNOTEPERCELL WhiteboardConvertRequestValuesAs = "NOTE_PER_CELL"
+	WhiteboardConvertRequestValuesAsNOTEPERROW  WhiteboardConvertRequestValuesAs = "NOTE_PER_ROW"
+	WhiteboardConvertRequestValuesAsTABLE       WhiteboardConvertRequestValuesAs = "TABLE"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardConvertRequestValuesAs enum.
+func (e WhiteboardConvertRequestValuesAs) Valid() bool {
+	switch e {
+	case WhiteboardConvertRequestValuesAsNOTEPERCELL:
+		return true
+	case WhiteboardConvertRequestValuesAsNOTEPERROW:
+		return true
+	case WhiteboardConvertRequestValuesAsTABLE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardCreateSceneVersion.
+const (
+	WhiteboardCreateSceneVersionN1 WhiteboardCreateSceneVersion = 1
+	WhiteboardCreateSceneVersionN2 WhiteboardCreateSceneVersion = 2
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardCreateSceneVersion enum.
+func (e WhiteboardCreateSceneVersion) Valid() bool {
+	switch e {
+	case WhiteboardCreateSceneVersionN1:
+		return true
+	case WhiteboardCreateSceneVersionN2:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WhiteboardElementEnd.
 const (
-	WhiteboardElementEndARROW WhiteboardElementEnd = "ARROW"
-	WhiteboardElementEndNONE  WhiteboardElementEnd = "NONE"
+	WhiteboardElementEndARROW    WhiteboardElementEnd = "ARROW"
+	WhiteboardElementEndBAR      WhiteboardElementEnd = "BAR"
+	WhiteboardElementEndCIRCLE   WhiteboardElementEnd = "CIRCLE"
+	WhiteboardElementEndDIAMOND  WhiteboardElementEnd = "DIAMOND"
+	WhiteboardElementEndNONE     WhiteboardElementEnd = "NONE"
+	WhiteboardElementEndTRIANGLE WhiteboardElementEnd = "TRIANGLE"
 )
 
 // Valid indicates whether the value is a known member of the WhiteboardElementEnd enum.
@@ -11859,7 +12097,57 @@ func (e WhiteboardElementEnd) Valid() bool {
 	switch e {
 	case WhiteboardElementEndARROW:
 		return true
+	case WhiteboardElementEndBAR:
+		return true
+	case WhiteboardElementEndCIRCLE:
+		return true
+	case WhiteboardElementEndDIAMOND:
+		return true
 	case WhiteboardElementEndNONE:
+		return true
+	case WhiteboardElementEndTRIANGLE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardElementFill.
+const (
+	WhiteboardElementFillNONE  WhiteboardElementFill = "NONE"
+	WhiteboardElementFillSOLID WhiteboardElementFill = "SOLID"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardElementFill enum.
+func (e WhiteboardElementFill) Valid() bool {
+	switch e {
+	case WhiteboardElementFillNONE:
+		return true
+	case WhiteboardElementFillSOLID:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardElementFromSide.
+const (
+	WhiteboardElementFromSideBOTTOM WhiteboardElementFromSide = "BOTTOM"
+	WhiteboardElementFromSideLEFT   WhiteboardElementFromSide = "LEFT"
+	WhiteboardElementFromSideRIGHT  WhiteboardElementFromSide = "RIGHT"
+	WhiteboardElementFromSideTOP    WhiteboardElementFromSide = "TOP"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardElementFromSide enum.
+func (e WhiteboardElementFromSide) Valid() bool {
+	switch e {
+	case WhiteboardElementFromSideBOTTOM:
+		return true
+	case WhiteboardElementFromSideLEFT:
+		return true
+	case WhiteboardElementFromSideRIGHT:
+		return true
+	case WhiteboardElementFromSideTOP:
 		return true
 	default:
 		return false
@@ -11877,6 +12165,7 @@ const (
 	WhiteboardElementKindSHAPE     WhiteboardElementKind = "SHAPE"
 	WhiteboardElementKindSTICKY    WhiteboardElementKind = "STICKY"
 	WhiteboardElementKindSTROKE    WhiteboardElementKind = "STROKE"
+	WhiteboardElementKindTABLE     WhiteboardElementKind = "TABLE"
 	WhiteboardElementKindTEXT      WhiteboardElementKind = "TEXT"
 )
 
@@ -11900,6 +12189,8 @@ func (e WhiteboardElementKind) Valid() bool {
 	case WhiteboardElementKindSTICKY:
 		return true
 	case WhiteboardElementKindSTROKE:
+		return true
+	case WhiteboardElementKindTABLE:
 		return true
 	case WhiteboardElementKindTEXT:
 		return true
@@ -11949,28 +12240,70 @@ func (e WhiteboardElementRoute) Valid() bool {
 
 // Defines values for WhiteboardElementShape.
 const (
-	DIAMOND       WhiteboardElementShape = "DIAMOND"
-	ELLIPSE       WhiteboardElementShape = "ELLIPSE"
-	PARALLELOGRAM WhiteboardElementShape = "PARALLELOGRAM"
-	RECTANGLE     WhiteboardElementShape = "RECTANGLE"
-	ROUNDED       WhiteboardElementShape = "ROUNDED"
-	TRIANGLE      WhiteboardElementShape = "TRIANGLE"
+	WhiteboardElementShapeARROWLEFT     WhiteboardElementShape = "ARROW_LEFT"
+	WhiteboardElementShapeARROWRIGHT    WhiteboardElementShape = "ARROW_RIGHT"
+	WhiteboardElementShapeCLOUD         WhiteboardElementShape = "CLOUD"
+	WhiteboardElementShapeCROSS         WhiteboardElementShape = "CROSS"
+	WhiteboardElementShapeCYLINDER      WhiteboardElementShape = "CYLINDER"
+	WhiteboardElementShapeDIAMOND       WhiteboardElementShape = "DIAMOND"
+	WhiteboardElementShapeDOCUMENT      WhiteboardElementShape = "DOCUMENT"
+	WhiteboardElementShapeELLIPSE       WhiteboardElementShape = "ELLIPSE"
+	WhiteboardElementShapeHEXAGON       WhiteboardElementShape = "HEXAGON"
+	WhiteboardElementShapeOCTAGON       WhiteboardElementShape = "OCTAGON"
+	WhiteboardElementShapePARALLELOGRAM WhiteboardElementShape = "PARALLELOGRAM"
+	WhiteboardElementShapePENTAGON      WhiteboardElementShape = "PENTAGON"
+	WhiteboardElementShapePILL          WhiteboardElementShape = "PILL"
+	WhiteboardElementShapeRECTANGLE     WhiteboardElementShape = "RECTANGLE"
+	WhiteboardElementShapeROUNDED       WhiteboardElementShape = "ROUNDED"
+	WhiteboardElementShapeSPEECHBUBBLE  WhiteboardElementShape = "SPEECH_BUBBLE"
+	WhiteboardElementShapeSTAR          WhiteboardElementShape = "STAR"
+	WhiteboardElementShapeSUBPROCESS    WhiteboardElementShape = "SUBPROCESS"
+	WhiteboardElementShapeTRAPEZOID     WhiteboardElementShape = "TRAPEZOID"
+	WhiteboardElementShapeTRIANGLE      WhiteboardElementShape = "TRIANGLE"
 )
 
 // Valid indicates whether the value is a known member of the WhiteboardElementShape enum.
 func (e WhiteboardElementShape) Valid() bool {
 	switch e {
-	case DIAMOND:
+	case WhiteboardElementShapeARROWLEFT:
 		return true
-	case ELLIPSE:
+	case WhiteboardElementShapeARROWRIGHT:
 		return true
-	case PARALLELOGRAM:
+	case WhiteboardElementShapeCLOUD:
 		return true
-	case RECTANGLE:
+	case WhiteboardElementShapeCROSS:
 		return true
-	case ROUNDED:
+	case WhiteboardElementShapeCYLINDER:
 		return true
-	case TRIANGLE:
+	case WhiteboardElementShapeDIAMOND:
+		return true
+	case WhiteboardElementShapeDOCUMENT:
+		return true
+	case WhiteboardElementShapeELLIPSE:
+		return true
+	case WhiteboardElementShapeHEXAGON:
+		return true
+	case WhiteboardElementShapeOCTAGON:
+		return true
+	case WhiteboardElementShapePARALLELOGRAM:
+		return true
+	case WhiteboardElementShapePENTAGON:
+		return true
+	case WhiteboardElementShapePILL:
+		return true
+	case WhiteboardElementShapeRECTANGLE:
+		return true
+	case WhiteboardElementShapeROUNDED:
+		return true
+	case WhiteboardElementShapeSPEECHBUBBLE:
+		return true
+	case WhiteboardElementShapeSTAR:
+		return true
+	case WhiteboardElementShapeSUBPROCESS:
+		return true
+	case WhiteboardElementShapeTRAPEZOID:
+		return true
+	case WhiteboardElementShapeTRIANGLE:
 		return true
 	default:
 		return false
@@ -11979,8 +12312,12 @@ func (e WhiteboardElementShape) Valid() bool {
 
 // Defines values for WhiteboardElementStart.
 const (
-	WhiteboardElementStartARROW WhiteboardElementStart = "ARROW"
-	WhiteboardElementStartNONE  WhiteboardElementStart = "NONE"
+	WhiteboardElementStartARROW    WhiteboardElementStart = "ARROW"
+	WhiteboardElementStartBAR      WhiteboardElementStart = "BAR"
+	WhiteboardElementStartCIRCLE   WhiteboardElementStart = "CIRCLE"
+	WhiteboardElementStartDIAMOND  WhiteboardElementStart = "DIAMOND"
+	WhiteboardElementStartNONE     WhiteboardElementStart = "NONE"
+	WhiteboardElementStartTRIANGLE WhiteboardElementStart = "TRIANGLE"
 )
 
 // Valid indicates whether the value is a known member of the WhiteboardElementStart enum.
@@ -11988,7 +12325,57 @@ func (e WhiteboardElementStart) Valid() bool {
 	switch e {
 	case WhiteboardElementStartARROW:
 		return true
+	case WhiteboardElementStartBAR:
+		return true
+	case WhiteboardElementStartCIRCLE:
+		return true
+	case WhiteboardElementStartDIAMOND:
+		return true
 	case WhiteboardElementStartNONE:
+		return true
+	case WhiteboardElementStartTRIANGLE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardElementStrokeStyle.
+const (
+	WhiteboardElementStrokeStyleDASHED WhiteboardElementStrokeStyle = "DASHED"
+	WhiteboardElementStrokeStyleDOTTED WhiteboardElementStrokeStyle = "DOTTED"
+	WhiteboardElementStrokeStyleSOLID  WhiteboardElementStrokeStyle = "SOLID"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardElementStrokeStyle enum.
+func (e WhiteboardElementStrokeStyle) Valid() bool {
+	switch e {
+	case WhiteboardElementStrokeStyleDASHED:
+		return true
+	case WhiteboardElementStrokeStyleDOTTED:
+		return true
+	case WhiteboardElementStrokeStyleSOLID:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardElementStrokeWidth.
+const (
+	MEDIUM WhiteboardElementStrokeWidth = "MEDIUM"
+	THICK  WhiteboardElementStrokeWidth = "THICK"
+	THIN   WhiteboardElementStrokeWidth = "THIN"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardElementStrokeWidth enum.
+func (e WhiteboardElementStrokeWidth) Valid() bool {
+	switch e {
+	case MEDIUM:
+		return true
+	case THICK:
+		return true
+	case THIN:
 		return true
 	default:
 		return false
@@ -11997,13 +12384,64 @@ func (e WhiteboardElementStart) Valid() bool {
 
 // Defines values for WhiteboardElementTargetKind.
 const (
-	WhiteboardElementTargetKindENTRY WhiteboardElementTargetKind = "ENTRY"
+	WhiteboardElementTargetKindENTRY      WhiteboardElementTargetKind = "ENTRY"
+	WhiteboardElementTargetKindPAGE       WhiteboardElementTargetKind = "PAGE"
+	WhiteboardElementTargetKindWHITEBOARD WhiteboardElementTargetKind = "WHITEBOARD"
 )
 
 // Valid indicates whether the value is a known member of the WhiteboardElementTargetKind enum.
 func (e WhiteboardElementTargetKind) Valid() bool {
 	switch e {
 	case WhiteboardElementTargetKindENTRY:
+		return true
+	case WhiteboardElementTargetKindPAGE:
+		return true
+	case WhiteboardElementTargetKindWHITEBOARD:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardElementTextAlign.
+const (
+	WhiteboardElementTextAlignCENTER WhiteboardElementTextAlign = "CENTER"
+	WhiteboardElementTextAlignLEFT   WhiteboardElementTextAlign = "LEFT"
+	WhiteboardElementTextAlignRIGHT  WhiteboardElementTextAlign = "RIGHT"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardElementTextAlign enum.
+func (e WhiteboardElementTextAlign) Valid() bool {
+	switch e {
+	case WhiteboardElementTextAlignCENTER:
+		return true
+	case WhiteboardElementTextAlignLEFT:
+		return true
+	case WhiteboardElementTextAlignRIGHT:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardElementToSide.
+const (
+	WhiteboardElementToSideBOTTOM WhiteboardElementToSide = "BOTTOM"
+	WhiteboardElementToSideLEFT   WhiteboardElementToSide = "LEFT"
+	WhiteboardElementToSideRIGHT  WhiteboardElementToSide = "RIGHT"
+	WhiteboardElementToSideTOP    WhiteboardElementToSide = "TOP"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardElementToSide enum.
+func (e WhiteboardElementToSide) Valid() bool {
+	switch e {
+	case WhiteboardElementToSideBOTTOM:
+		return true
+	case WhiteboardElementToSideLEFT:
+		return true
+	case WhiteboardElementToSideRIGHT:
+		return true
+	case WhiteboardElementToSideTOP:
 		return true
 	default:
 		return false
@@ -12027,13 +12465,250 @@ func (e WhiteboardExportFormat) Valid() bool {
 
 // Defines values for WhiteboardExportVersion.
 const (
-	N1 WhiteboardExportVersion = 1
+	WhiteboardExportVersionN1 WhiteboardExportVersion = 1
+	WhiteboardExportVersionN2 WhiteboardExportVersion = 2
 )
 
 // Valid indicates whether the value is a known member of the WhiteboardExportVersion enum.
 func (e WhiteboardExportVersion) Valid() bool {
 	switch e {
-	case N1:
+	case WhiteboardExportVersionN1:
+		return true
+	case WhiteboardExportVersionN2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardReadBackground.
+const (
+	WhiteboardReadBackgroundDOTS  WhiteboardReadBackground = "DOTS"
+	WhiteboardReadBackgroundLINES WhiteboardReadBackground = "LINES"
+	WhiteboardReadBackgroundNONE  WhiteboardReadBackground = "NONE"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardReadBackground enum.
+func (e WhiteboardReadBackground) Valid() bool {
+	switch e {
+	case WhiteboardReadBackgroundDOTS:
+		return true
+	case WhiteboardReadBackgroundLINES:
+		return true
+	case WhiteboardReadBackgroundNONE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardReadBackgroundColor.
+const (
+	WhiteboardReadBackgroundColorAMBER   WhiteboardReadBackgroundColor = "AMBER"
+	WhiteboardReadBackgroundColorBLUE    WhiteboardReadBackgroundColor = "BLUE"
+	WhiteboardReadBackgroundColorDEFAULT WhiteboardReadBackgroundColor = "DEFAULT"
+	WhiteboardReadBackgroundColorGREEN   WhiteboardReadBackgroundColor = "GREEN"
+	WhiteboardReadBackgroundColorVIOLET  WhiteboardReadBackgroundColor = "VIOLET"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardReadBackgroundColor enum.
+func (e WhiteboardReadBackgroundColor) Valid() bool {
+	switch e {
+	case WhiteboardReadBackgroundColorAMBER:
+		return true
+	case WhiteboardReadBackgroundColorBLUE:
+		return true
+	case WhiteboardReadBackgroundColorDEFAULT:
+		return true
+	case WhiteboardReadBackgroundColorGREEN:
+		return true
+	case WhiteboardReadBackgroundColorVIOLET:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardReadSceneVersion.
+const (
+	WhiteboardReadSceneVersionN1 WhiteboardReadSceneVersion = 1
+	WhiteboardReadSceneVersionN2 WhiteboardReadSceneVersion = 2
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardReadSceneVersion enum.
+func (e WhiteboardReadSceneVersion) Valid() bool {
+	switch e {
+	case WhiteboardReadSceneVersionN1:
+		return true
+	case WhiteboardReadSceneVersionN2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardReportRowCode.
+const (
+	ColourNearest         WhiteboardReportRowCode = "colour_nearest"
+	ContainerAsFrame      WhiteboardReportRowCode = "container_as_frame"
+	CropDropped           WhiteboardReportRowCode = "crop_dropped"
+	DataLeftOut           WhiteboardReportRowCode = "data_left_out"
+	DepthFlattened        WhiteboardReportRowCode = "depth_flattened"
+	EmbedLeftOut          WhiteboardReportRowCode = "embed_left_out"
+	FileDamaged           WhiteboardReportRowCode = "file_damaged"
+	FileNotCarried        WhiteboardReportRowCode = "file_not_carried"
+	FillStyleSolid        WhiteboardReportRowCode = "fill_style_solid"
+	FontDropped           WhiteboardReportRowCode = "font_dropped"
+	GroupFlattened        WhiteboardReportRowCode = "group_flattened"
+	HandDrawnDropped      WhiteboardReportRowCode = "hand_drawn_dropped"
+	HeadReplaced          WhiteboardReportRowCode = "head_replaced"
+	IconLeftOut           WhiteboardReportRowCode = "icon_left_out"
+	LayerFlattened        WhiteboardReportRowCode = "layer_flattened"
+	LayoutRedone          WhiteboardReportRowCode = "layout_redone"
+	LineAsStroke          WhiteboardReportRowCode = "line_as_stroke"
+	LinkOnObjectLeftOut   WhiteboardReportRowCode = "link_on_object_left_out"
+	NodeNoteLeftOut       WhiteboardReportRowCode = "node_note_left_out"
+	OpacityDropped        WhiteboardReportRowCode = "opacity_dropped"
+	OutlineReplaced       WhiteboardReportRowCode = "outline_replaced"
+	PackageEntryLeftOut   WhiteboardReportRowCode = "package_entry_left_out"
+	PageAsFrame           WhiteboardReportRowCode = "page_as_frame"
+	PdfPagesLeftOut       WhiteboardReportRowCode = "pdf_pages_left_out"
+	PictureHeldForScan    WhiteboardReportRowCode = "picture_held_for_scan"
+	PictureInfected       WhiteboardReportRowCode = "picture_infected"
+	PictureUnreadable     WhiteboardReportRowCode = "picture_unreadable"
+	PositionMoved         WhiteboardReportRowCode = "position_moved"
+	PressureDropped       WhiteboardReportRowCode = "pressure_dropped"
+	RemotePictureLeftOut  WhiteboardReportRowCode = "remote_picture_left_out"
+	RichTextPlain         WhiteboardReportRowCode = "rich_text_plain"
+	RotationDropped       WhiteboardReportRowCode = "rotation_dropped"
+	RoutePointsDropped    WhiteboardReportRowCode = "route_points_dropped"
+	SizeClamped           WhiteboardReportRowCode = "size_clamped"
+	StrokeSplit           WhiteboardReportRowCode = "stroke_split"
+	StrokeWidthNearest    WhiteboardReportRowCode = "stroke_width_nearest"
+	TextShortened         WhiteboardReportRowCode = "text_shortened"
+	TextSizeClamped       WhiteboardReportRowCode = "text_size_clamped"
+	UnknownElementLeftOut WhiteboardReportRowCode = "unknown_element_left_out"
+	VaultFileLeftOut      WhiteboardReportRowCode = "vault_file_left_out"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardReportRowCode enum.
+func (e WhiteboardReportRowCode) Valid() bool {
+	switch e {
+	case ColourNearest:
+		return true
+	case ContainerAsFrame:
+		return true
+	case CropDropped:
+		return true
+	case DataLeftOut:
+		return true
+	case DepthFlattened:
+		return true
+	case EmbedLeftOut:
+		return true
+	case FileDamaged:
+		return true
+	case FileNotCarried:
+		return true
+	case FillStyleSolid:
+		return true
+	case FontDropped:
+		return true
+	case GroupFlattened:
+		return true
+	case HandDrawnDropped:
+		return true
+	case HeadReplaced:
+		return true
+	case IconLeftOut:
+		return true
+	case LayerFlattened:
+		return true
+	case LayoutRedone:
+		return true
+	case LineAsStroke:
+		return true
+	case LinkOnObjectLeftOut:
+		return true
+	case NodeNoteLeftOut:
+		return true
+	case OpacityDropped:
+		return true
+	case OutlineReplaced:
+		return true
+	case PackageEntryLeftOut:
+		return true
+	case PageAsFrame:
+		return true
+	case PdfPagesLeftOut:
+		return true
+	case PictureHeldForScan:
+		return true
+	case PictureInfected:
+		return true
+	case PictureUnreadable:
+		return true
+	case PositionMoved:
+		return true
+	case PressureDropped:
+		return true
+	case RemotePictureLeftOut:
+		return true
+	case RichTextPlain:
+		return true
+	case RotationDropped:
+		return true
+	case RoutePointsDropped:
+		return true
+	case SizeClamped:
+		return true
+	case StrokeSplit:
+		return true
+	case StrokeWidthNearest:
+		return true
+	case TextShortened:
+		return true
+	case TextSizeClamped:
+		return true
+	case UnknownElementLeftOut:
+		return true
+	case VaultFileLeftOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardTemplateCreateSceneVersion.
+const (
+	WhiteboardTemplateCreateSceneVersionN1 WhiteboardTemplateCreateSceneVersion = 1
+	WhiteboardTemplateCreateSceneVersionN2 WhiteboardTemplateCreateSceneVersion = 2
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardTemplateCreateSceneVersion enum.
+func (e WhiteboardTemplateCreateSceneVersion) Valid() bool {
+	switch e {
+	case WhiteboardTemplateCreateSceneVersionN1:
+		return true
+	case WhiteboardTemplateCreateSceneVersionN2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardTemplateReadSceneVersion.
+const (
+	WhiteboardTemplateReadSceneVersionN1 WhiteboardTemplateReadSceneVersion = 1
+	WhiteboardTemplateReadSceneVersionN2 WhiteboardTemplateReadSceneVersion = 2
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardTemplateReadSceneVersion enum.
+func (e WhiteboardTemplateReadSceneVersion) Valid() bool {
+	switch e {
+	case WhiteboardTemplateReadSceneVersionN1:
+		return true
+	case WhiteboardTemplateReadSceneVersionN2:
 		return true
 	default:
 		return false
@@ -15608,7 +16283,9 @@ type Capabilities struct {
 
 	// Legal The four links this installation is obliged to show, resolved for the caller's workspace or - where the caller has none - for the installation itself.
 	// Here as well as on `GET /auth/sign-in-rules`, and not by duplication: that route is what a signed-out card reads, and a footer inside the application needs the same four without asking a sign-in route for them. A link the installation never set is **absent**, not empty: a private installation owes nobody an imprint, and four links pointing nowhere are worse than none.
-	Legal  *LegalLinks             `json:"legal,omitempty"`
+	Legal *LegalLinks `json:"legal,omitempty"`
+
+	// Limits The installation's bounds a client reads instead of being refused - among them a whiteboard's: max_board_elements objects, max_board_scene_bytes bytes of objects as stored, and max_board_files files placed on it; and what a conversion reads: max_convert_content bytes of text given inline, and a native package of at most max_package_entries entries and max_package_bytes bytes unpacked.
 	Limits *map[string]interface{} `json:"limits,omitempty"`
 
 	// ModulesOn The modules on at the caller's workspace, in the order of `Module`; empty in a new workspace. Caller-scoped like `workspace_permissions`: absent for an anonymous caller. A client shows a module's screens, menus, fields and words only where it is listed here; an operation of a module that is off is refused through every door with `403 module.off`, the module as its parameter.
@@ -26573,7 +27250,7 @@ type SearchAllHit struct {
 		Kind SearchAllHitOnKind `json:"kind"`
 	} `json:"on"`
 
-	// Snippet The passage that matched, the words found between « and »; for pages, posts, comments, and entries and tickets whose notes hold a word asked for.
+	// Snippet The passage that matched, the words found between « and »; for pages, posts, comments, whiteboards found by their words and not by their title (the board's words as written, Markdown marks included), and entries and tickets whose notes hold a word asked for.
 	Snippet *string `json:"snippet"`
 
 	// State An entry's or a ticket's OPEN or DONE, a page's VERIFIED or REVIEW_DUE (null when never verified), a goal's or a portfolio's status, a release's or a sprint's state, an inventory object's stage, a dashboard's sharing, a person's account status.
@@ -28980,8 +29657,13 @@ type WebhookSubscriptionUpdateState string
 
 // Whiteboard A whiteboard of a hub. Its objects (`elements`) are left out of a list's rows; the live document (`/realtime/documents/whiteboard/{id}`) is where several people draw at once.
 type Whiteboard struct {
-	CreatedAt time.Time          `json:"created_at"`
-	CreatedBy openapi_types.UUID `json:"created_by"`
+	// Background The board's background pattern, the same for everyone. Pictures never draw it.
+	Background WhiteboardBackground `json:"background"`
+
+	// BackgroundColor The board's colour, the same for everyone; each person sees its light or dark tone. DEFAULT is the canvas of the person's appearance.
+	BackgroundColor WhiteboardBackgroundColor `json:"background_color"`
+	CreatedAt       time.Time                 `json:"created_at"`
+	CreatedBy       openapi_types.UUID        `json:"created_by"`
 
 	// ElementCount How many objects the board holds.
 	ElementCount int                  `json:"element_count"`
@@ -29004,6 +29686,12 @@ type Whiteboard struct {
 	// Version The optimistic lock.
 	Version int `json:"version"`
 }
+
+// WhiteboardBackground The board's background pattern, the same for everyone. Pictures never draw it.
+type WhiteboardBackground string
+
+// WhiteboardBackgroundColor The board's colour, the same for everyone; each person sees its light or dark tone. DEFAULT is the canvas of the person's appearance.
+type WhiteboardBackgroundColor string
 
 // WhiteboardBacklinkList defines model for WhiteboardBacklinkList.
 type WhiteboardBacklinkList struct {
@@ -29028,10 +29716,28 @@ type WhiteboardBacklinkListDataStrength string
 
 // WhiteboardChange defines model for WhiteboardChange.
 type WhiteboardChange struct {
+	// Background Sets the board's background; only whoever may write the board. Another value is refused with whiteboards.background_invalid. On a board whose background was once chosen in the app, the app's next save writes that choice back.
+	Background *WhiteboardChangeBackground `json:"background,omitempty"`
+
+	// BackgroundColor Sets the board's colour; only whoever may write the board. Another value is refused with whiteboards.background_color_invalid. On a board whose colour was once chosen in the app, the app's next save writes that choice back.
+	BackgroundColor *WhiteboardChangeBackgroundColor `json:"background_color,omitempty"`
+
 	// Elements The board's objects, sent whole in drawing order, the last on top.
 	Elements *[]WhiteboardElement `json:"elements,omitempty"`
-	Title    *string              `json:"title,omitempty"`
+
+	// SceneVersion The version of the scene the client writes; 1 when not sent. A save of objects that does not name version 2 is refused with whiteboards.scene_version_old while the board's saved objects hold tables, the new outlines, heads, lines, rotation, text sizes or page and board cards, since it would drop what it does not know.
+	SceneVersion *WhiteboardChangeSceneVersion `json:"scene_version,omitempty"`
+	Title        *string                       `json:"title,omitempty"`
 }
+
+// WhiteboardChangeBackground Sets the board's background; only whoever may write the board. Another value is refused with whiteboards.background_invalid. On a board whose background was once chosen in the app, the app's next save writes that choice back.
+type WhiteboardChangeBackground string
+
+// WhiteboardChangeBackgroundColor Sets the board's colour; only whoever may write the board. Another value is refused with whiteboards.background_color_invalid. On a board whose colour was once chosen in the app, the app's next save writes that choice back.
+type WhiteboardChangeBackgroundColor string
+
+// WhiteboardChangeSceneVersion The version of the scene the client writes; 1 when not sent. A save of objects that does not name version 2 is refused with whiteboards.scene_version_old while the board's saved objects hold tables, the new outlines, heads, lines, rotation, text sizes or page and board cards, since it would drop what it does not know.
+type WhiteboardChangeSceneVersion int
 
 // WhiteboardComment defines model for WhiteboardComment.
 type WhiteboardComment struct {
@@ -29080,6 +29786,90 @@ type WhiteboardCommentList struct {
 	Data []WhiteboardComment `json:"data"`
 }
 
+// WhiteboardConversion defines model for WhiteboardConversion.
+type WhiteboardConversion struct {
+	// Counts How many objects of each kind were made.
+	Counts []struct {
+		Count int    `json:"count"`
+		Kind  string `json:"kind"`
+	} `json:"counts"`
+	Elements []WhiteboardElement `json:"elements"`
+
+	// Files The pictures and files the objects draw, stored as the caller's uploads (or, for a native file, the ones already held that the caller may place).
+	Files []struct {
+		ElementIds []string `json:"element_ids"`
+
+		// MediaId null in a dry run.
+		MediaId *openapi_types.UUID `json:"media_id"`
+
+		// Placed Whether it is placed on whiteboard_id.
+		Placed bool `json:"placed"`
+
+		// State PENDING_SCAN where the installation's scanner could not answer; such a file draws as its place until it is cleared.
+		State WhiteboardConversionFilesState `json:"state"`
+	} `json:"files"`
+
+	// Format The kinds of file a conversion reads; an import format carries its name.
+	Format WhiteboardConvertFormat `json:"format"`
+
+	// Height The height of what was made.
+	Height float32 `json:"height"`
+
+	// Report What the file held that the board does not hold as it was. `counts` is what was brought in.
+	Report WhiteboardConversionReport `json:"report"`
+
+	// Title The file's own title where it holds one (a native file's, an outline's), one line; null otherwise.
+	Title *string `json:"title"`
+
+	// Width The width of what was made.
+	Width float32 `json:"width"`
+}
+
+// WhiteboardConversionFilesState PENDING_SCAN where the installation's scanner could not answer; such a file draws as its place until it is cleared.
+type WhiteboardConversionFilesState string
+
+// WhiteboardConversionReport What the file held that the board does not hold as it was. `counts` is what was brought in.
+type WhiteboardConversionReport struct {
+	Approximated []WhiteboardReportRow `json:"approximated"`
+	LeftOut      []WhiteboardReportRow `json:"left_out"`
+}
+
+// WhiteboardConvertFormat The kinds of file a conversion reads; an import format carries its name.
+type WhiteboardConvertFormat string
+
+// WhiteboardConvertRequest defines model for WhiteboardConvertRequest.
+type WhiteboardConvertRequest struct {
+	// At Where the objects' top left lands; (0, 0) when not sent.
+	At *struct {
+		X float32 `json:"x"`
+		Y float32 `json:"y"`
+	} `json:"at,omitempty"`
+
+	// Content The file's text, UTF-8 - a clipboard's. Exactly one of media_id and content.
+	Content *string `json:"content,omitempty"`
+
+	// DryRun Answer the objects and the report and store nothing: pictures are counted, not stored, and their objects carry no media_id.
+	DryRun *bool `json:"dry_run,omitempty"`
+
+	// Format The kinds of file a conversion reads; an import format carries its name.
+	Format *WhiteboardConvertFormat `json:"format,omitempty"`
+
+	// HeadRow Whether the values' first row is a head; true when not sent.
+	HeadRow *bool `json:"head_row,omitempty"`
+
+	// MediaId An upload of the caller's own, confirmed, staged as an import or an attachment. Exactly one of media_id and content.
+	MediaId *openapi_types.UUID `json:"media_id,omitempty"`
+
+	// ValuesAs What values (CSV, TSV) become; TABLE when not sent.
+	ValuesAs *WhiteboardConvertRequestValuesAs `json:"values_as,omitempty"`
+
+	// WhiteboardId The board of this hub the objects are for: its pictures are placed there and its room is judged.
+	WhiteboardId *openapi_types.UUID `json:"whiteboard_id,omitempty"`
+}
+
+// WhiteboardConvertRequestValuesAs What values (CSV, TSV) become; TABLE when not sent.
+type WhiteboardConvertRequestValuesAs string
+
 // WhiteboardCreate defines model for WhiteboardCreate.
 type WhiteboardCreate struct {
 	// AfterId The sibling page or board it follows; absent or null for after the last.
@@ -29091,58 +29881,117 @@ type WhiteboardCreate struct {
 
 	// ParentPageId The page of the same hub the board stands under; absent or null for the top of the space. Another hub's page is refused `whiteboards.parent_other_space`, a board `whiteboards.no_children`.
 	ParentPageId *openapi_types.UUID `json:"parent_page_id,omitempty"`
-	Title        string              `json:"title"`
+
+	// SceneVersion The version of the scene the client writes (the whiteboard's scene, version 2, adds tables, outlines, heads, lines, rotation and text sizes); 1 when not sent.
+	SceneVersion *WhiteboardCreateSceneVersion `json:"scene_version,omitempty"`
+
+	// TemplateId A workspace template to start from: its objects become the board's when elements is not sent, its pictures are placed on the board, and each of its office files as a copy of the board's own.
+	TemplateId *openapi_types.UUID `json:"template_id,omitempty"`
+	Title      string              `json:"title"`
 }
 
-// WhiteboardElement One object of a board. A connector's ends are the objects it is attached to (`from`, `to`) and follow them; an end attached to nothing is a point - the start at (x, y), the end at (x + width, y + height), so a connector's width and height may be negative. Members another kind does not draw are dropped.
+// WhiteboardCreateSceneVersion The version of the scene the client writes (the whiteboard's scene, version 2, adds tables, outlines, heads, lines, rotation and text sizes); 1 when not sent.
+type WhiteboardCreateSceneVersion int
+
+// WhiteboardElement One object of a board. A connector's ends are the objects it is attached to (`from`, `to`) and follow them; an end attached to nothing is a point - the start at (x, y), the end at (x + width, y + height), so a connector's width and height may be negative. Members another kind does not draw are dropped. An answer writes every member of the object's kind; a member not sent takes the value the description names.
 type WhiteboardElement struct {
-	// ColorToken One of the ten label colour tokens, never a colour value; null for the kind's own.
+	// Cells A table's words, row by row, each row `cols` cells in the Markdown subset, at most 2000 characters each.
+	Cells *[][]string `json:"cells,omitempty"`
+
+	// ColWidths A table's column widths; the width shared evenly when not sent.
+	ColWidths *[]float32 `json:"col_widths,omitempty"`
+
+	// ColorToken The object's colour: one of the ten label colour tokens, never a colour value; null for the kind's own. A shape's fill, a stroke's ink, a connector's line, a text's words, a table's head row.
 	ColorToken *string `json:"color_token,omitempty"`
+
+	// Cols A table's columns.
+	Cols *int `json:"cols,omitempty"`
+
+	// CoveredBy A sticky note's, shape's or text's cover in private mode: the account that put it while private mode was on. Clients draw its words for that account only, until someone reveals them. It is a courtesy of the screen, not a permission: the words are stored and returned to every reader. Absent when not covered.
+	CoveredBy *openapi_types.UUID `json:"covered_by,omitempty"`
 
 	// End A connector's end head; ARROW when not sent.
 	End *WhiteboardElementEnd `json:"end,omitempty"`
 
+	// Fill A shape's fill: its colour (or paper), or none. SOLID when not sent.
+	Fill *WhiteboardElementFill `json:"fill,omitempty"`
+
 	// From A connector's start: the object it is attached to.
 	From *string `json:"from,omitempty"`
 
+	// FromSide The side of its object an attached start keeps; chosen anew as the objects move when not sent.
+	FromSide *WhiteboardElementFromSide `json:"from_side,omitempty"`
+
 	// Group The group the object belongs to: chosen, moved and copied together.
-	Group  *string  `json:"group,omitempty"`
+	Group *string `json:"group,omitempty"`
+
+	// Head Whether a table's first row is its head; true when not sent.
+	Head   *bool    `json:"head,omitempty"`
 	Height *float32 `json:"height,omitempty"`
 
 	// Id Unique on the board; a reference's anchor names a frame by it.
 	Id   string                `json:"id"`
 	Kind WhiteboardElementKind `json:"kind"`
 
-	// Locked Not moved or changed by a pointer until unlocked.
+	// Locked Not moved, changed or deleted until unlocked.
 	Locked *bool `json:"locked,omitempty"`
 
-	// MediaId The uploaded file a picture or a file draws, placed on the board first (attachWhiteboardMedia).
+	// MediaId The uploaded file a picture or a file draws; a save places the caller's own (attachWhiteboardMedia places any other).
 	MediaId *openapi_types.UUID `json:"media_id,omitempty"`
 
 	// Pen What a stroke is drawn with; PEN when not sent.
 	Pen *WhiteboardElementPen `json:"pen,omitempty"`
 
 	// Points A stroke's line, x and y after each other, relative to (x, y) and within its width and height; at most 1000 points.
-	Points *[]float32              `json:"points,omitempty"`
-	Route  *WhiteboardElementRoute `json:"route,omitempty"`
+	Points *[]float32 `json:"points,omitempty"`
+
+	// Rotation Degrees clockwise about the object's centre, for a sticky note, shape, text or picture; 0 when not sent.
+	Rotation *float32                `json:"rotation,omitempty"`
+	Route    *WhiteboardElementRoute `json:"route,omitempty"`
+
+	// Rows A table's rows.
+	Rows *int `json:"rows,omitempty"`
 
 	// Shape A shape's outline; RECTANGLE when not sent.
 	Shape *WhiteboardElementShape `json:"shape,omitempty"`
 
+	// Slide A frame's place among the slides of a presentation; frames without one follow in reading order.
+	Slide *int `json:"slide,omitempty"`
+
 	// Start A connector's start head; NONE when not sent.
 	Start *WhiteboardElementStart `json:"start,omitempty"`
 
-	// Target What a card draws - an entry, resolved for each reader.
+	// StrokeStyle SOLID when not sent.
+	StrokeStyle *WhiteboardElementStrokeStyle `json:"stroke_style,omitempty"`
+
+	// StrokeToken A shape's outline colour, a label colour token; null for the ink.
+	StrokeToken *string `json:"stroke_token,omitempty"`
+
+	// StrokeWidth The line of a shape, connector, stroke or frame. THIN for a shape and a frame, MEDIUM for a connector and a stroke when not sent.
+	StrokeWidth *WhiteboardElementStrokeWidth `json:"stroke_width,omitempty"`
+
+	// Target What a card draws - an entry, a page or a whiteboard (one frame of it with `anchor`), resolved for each reader.
 	Target *struct {
-		Id   openapi_types.UUID          `json:"id"`
-		Kind WhiteboardElementTargetKind `json:"kind"`
+		// Anchor A frame of the whiteboard; only with kind WHITEBOARD.
+		Anchor *string                     `json:"anchor,omitempty"`
+		Id     openapi_types.UUID          `json:"id"`
+		Kind   WhiteboardElementTargetKind `json:"kind"`
 	} `json:"target,omitempty"`
 
-	// Text A sticky note's or shape's words, a text, a connector's label, a frame's name. `hubtask:` links are references.
+	// Text A sticky note's, shape's or text's words, a connector's label, a frame's name, a picture's or file's caption, in the Markdown subset the whiteboard draws. `hubtask:` links are references.
 	Text *string `json:"text,omitempty"`
+
+	// TextAlign CENTER for a shape, LEFT otherwise, when not sent.
+	TextAlign *WhiteboardElementTextAlign `json:"text_align,omitempty"`
+
+	// TextSize The words' size in board units; 14 when not sent.
+	TextSize *int `json:"text_size,omitempty"`
 
 	// To A connector's end: the object it is attached to.
 	To *string `json:"to,omitempty"`
+
+	// ToSide The side of its object an attached end keeps; chosen anew when not sent.
+	ToSide *WhiteboardElementToSide `json:"to_side,omitempty"`
 
 	// Url A web link's address, http or https. The board draws its card and never loads the page.
 	Url   *string  `json:"url,omitempty"`
@@ -29153,6 +30002,12 @@ type WhiteboardElement struct {
 
 // WhiteboardElementEnd A connector's end head; ARROW when not sent.
 type WhiteboardElementEnd string
+
+// WhiteboardElementFill A shape's fill: its colour (or paper), or none. SOLID when not sent.
+type WhiteboardElementFill string
+
+// WhiteboardElementFromSide The side of its object an attached start keeps; chosen anew as the objects move when not sent.
+type WhiteboardElementFromSide string
 
 // WhiteboardElementKind defines model for WhiteboardElement.Kind.
 type WhiteboardElementKind string
@@ -29169,16 +30024,36 @@ type WhiteboardElementShape string
 // WhiteboardElementStart A connector's start head; NONE when not sent.
 type WhiteboardElementStart string
 
+// WhiteboardElementStrokeStyle SOLID when not sent.
+type WhiteboardElementStrokeStyle string
+
+// WhiteboardElementStrokeWidth The line of a shape, connector, stroke or frame. THIN for a shape and a frame, MEDIUM for a connector and a stroke when not sent.
+type WhiteboardElementStrokeWidth string
+
 // WhiteboardElementTargetKind defines model for WhiteboardElement.Target.Kind.
 type WhiteboardElementTargetKind string
 
+// WhiteboardElementTextAlign CENTER for a shape, LEFT otherwise, when not sent.
+type WhiteboardElementTextAlign string
+
+// WhiteboardElementToSide The side of its object an attached end keeps; chosen anew when not sent.
+type WhiteboardElementToSide string
+
 // WhiteboardExport defines model for WhiteboardExport.
 type WhiteboardExport struct {
-	Elements   []WhiteboardElement     `json:"elements"`
-	ExportedAt time.Time               `json:"exported_at"`
-	Format     WhiteboardExportFormat  `json:"format"`
-	Title      string                  `json:"title"`
-	Version    WhiteboardExportVersion `json:"version"`
+	Elements   []WhiteboardElement `json:"elements"`
+	ExportedAt time.Time           `json:"exported_at"`
+
+	// Files The files the exported objects name, as the board holds them.
+	Files *[]struct {
+		ByteSize    int                `json:"byte_size"`
+		ContentType string             `json:"content_type"`
+		MediaId     openapi_types.UUID `json:"media_id"`
+		Name        *string            `json:"name"`
+	} `json:"files,omitempty"`
+	Format  WhiteboardExportFormat  `json:"format"`
+	Title   string                  `json:"title"`
+	Version WhiteboardExportVersion `json:"version"`
 }
 
 // WhiteboardExportFormat defines model for WhiteboardExport.Format.
@@ -29203,6 +30078,9 @@ type WhiteboardList struct {
 type WhiteboardMediaPlacement struct {
 	// MediaId A confirmed upload.
 	MediaId openapi_types.UUID `json:"media_id"`
+
+	// PlacedMediaId The file the board now holds: the upload named, or for an office file a template of the workspace keeps, the board's own copy of it. Objects put on the board name this one.
+	PlacedMediaId *openapi_types.UUID `json:"placed_media_id,omitempty"`
 }
 
 // WhiteboardMove defines model for WhiteboardMove.
@@ -29220,14 +30098,22 @@ type WhiteboardMoveToHub struct {
 	TargetHubId openapi_types.UUID `json:"target_hub_id"`
 }
 
-// WhiteboardRead A board with its objects and whether the reader may draw on it.
+// WhiteboardRead A board with its objects, how full it is and whether the reader may draw on it.
 type WhiteboardRead struct {
-	CreatedAt time.Time          `json:"created_at"`
-	CreatedBy openapi_types.UUID `json:"created_by"`
+	// Background The board's background pattern, the same for everyone. Pictures never draw it.
+	Background WhiteboardReadBackground `json:"background"`
+
+	// BackgroundColor The board's colour, the same for everyone; each person sees its light or dark tone. DEFAULT is the canvas of the person's appearance.
+	BackgroundColor WhiteboardReadBackgroundColor `json:"background_color"`
+	CreatedAt       time.Time                     `json:"created_at"`
+	CreatedBy       openapi_types.UUID            `json:"created_by"`
 
 	// ElementCount How many objects the board holds.
 	ElementCount int                 `json:"element_count"`
 	Elements     []WhiteboardElement `json:"elements"`
+
+	// FileCount How many files are placed on the board; at most max_board_files.
+	FileCount int `json:"file_count"`
 
 	// HubId The hub the board belongs to.
 	HubId openapi_types.UUID `json:"hub_id"`
@@ -29238,10 +30124,19 @@ type WhiteboardRead struct {
 
 	// ParentPageId The page of the same hub the board stands under in the content tree; null for the top of the space. A board has no children of its own, and its access stays its hub's.
 	ParentPageId *openapi_types.UUID `json:"parent_page_id,omitempty"`
-	Title        string              `json:"title"`
-	TrashedAt    *time.Time          `json:"trashed_at"`
-	UpdatedAt    time.Time           `json:"updated_at"`
-	UpdatedBy    openapi_types.UUID  `json:"updated_by"`
+
+	// SceneBytes The stored objects' size in bytes. A save larger than max_board_scene_bytes (/meta/capabilities) is refused; a board stored before that limit existed may be larger.
+	SceneBytes int `json:"scene_bytes"`
+
+	// SceneVersion The version of the stored scene.
+	SceneVersion WhiteboardReadSceneVersion `json:"scene_version"`
+	Title        string                     `json:"title"`
+	TrashedAt    *time.Time                 `json:"trashed_at"`
+
+	// UnplacedMedia Only in the answer to a make or a save, and only when there are any: files the saved objects name that are not placed on the board and were not the caller's own to place. They draw as their place until placed (attachWhiteboardMedia). The caller's own confirmed uploads staged as attachments are placed by the save itself.
+	UnplacedMedia *[]openapi_types.UUID `json:"unplaced_media,omitempty"`
+	UpdatedAt     time.Time             `json:"updated_at"`
+	UpdatedBy     openapi_types.UUID    `json:"updated_by"`
 
 	// Version The optimistic lock.
 	Version int `json:"version"`
@@ -29249,6 +30144,91 @@ type WhiteboardRead struct {
 	// Writable The reader may draw on the board.
 	Writable bool `json:"writable"`
 }
+
+// WhiteboardReadBackground The board's background pattern, the same for everyone. Pictures never draw it.
+type WhiteboardReadBackground string
+
+// WhiteboardReadBackgroundColor The board's colour, the same for everyone; each person sees its light or dark tone. DEFAULT is the canvas of the person's appearance.
+type WhiteboardReadBackgroundColor string
+
+// WhiteboardReadSceneVersion The version of the stored scene.
+type WhiteboardReadSceneVersion int
+
+// WhiteboardReportRow defines model for WhiteboardReportRow.
+type WhiteboardReportRow struct {
+	// Code A stable code the client says in words.
+	Code  WhiteboardReportRowCode `json:"code"`
+	Count int                     `json:"count"`
+
+	// ElementIds The objects this row concerns, where they were made.
+	ElementIds *[]string `json:"element_ids,omitempty"`
+
+	// Sources The source format's own names of what this row counts, such as `embeddable`.
+	Sources *[]string `json:"sources,omitempty"`
+}
+
+// WhiteboardReportRowCode A stable code the client says in words.
+type WhiteboardReportRowCode string
+
+// WhiteboardTemplate defines model for WhiteboardTemplate.
+type WhiteboardTemplate struct {
+	CreatedAt    time.Time           `json:"created_at"`
+	CreatedBy    *openapi_types.UUID `json:"created_by"`
+	Description  string              `json:"description"`
+	ElementCount int                 `json:"element_count"`
+	Id           openapi_types.UUID  `json:"id"`
+	Name         string              `json:"name"`
+	UpdatedAt    time.Time           `json:"updated_at"`
+	UpdatedBy    *openapi_types.UUID `json:"updated_by"`
+	Version      int                 `json:"version"`
+}
+
+// WhiteboardTemplateChange defines model for WhiteboardTemplateChange.
+type WhiteboardTemplateChange struct {
+	Description *string `json:"description,omitempty"`
+	Name        *string `json:"name,omitempty"`
+}
+
+// WhiteboardTemplateCreate defines model for WhiteboardTemplateCreate.
+type WhiteboardTemplateCreate struct {
+	Description *string              `json:"description,omitempty"`
+	Elements    *[]WhiteboardElement `json:"elements,omitempty"`
+
+	// Frame With whiteboard_id: one frame's objects only.
+	Frame        *string                               `json:"frame,omitempty"`
+	Name         string                                `json:"name"`
+	SceneVersion *WhiteboardTemplateCreateSceneVersion `json:"scene_version,omitempty"`
+
+	// WhiteboardId The board whose objects are kept. Exactly one of whiteboard_id and elements.
+	WhiteboardId *openapi_types.UUID `json:"whiteboard_id,omitempty"`
+}
+
+// WhiteboardTemplateCreateSceneVersion defines model for WhiteboardTemplateCreate.SceneVersion.
+type WhiteboardTemplateCreateSceneVersion int
+
+// WhiteboardTemplateList defines model for WhiteboardTemplateList.
+type WhiteboardTemplateList struct {
+	Data []WhiteboardTemplate `json:"data"`
+	Page PageInfo             `json:"page"`
+}
+
+// WhiteboardTemplateRead defines model for WhiteboardTemplateRead.
+type WhiteboardTemplateRead struct {
+	CreatedAt    time.Time                          `json:"created_at"`
+	CreatedBy    *openapi_types.UUID                `json:"created_by"`
+	Description  string                             `json:"description"`
+	ElementCount int                                `json:"element_count"`
+	Elements     []WhiteboardElement                `json:"elements"`
+	Id           openapi_types.UUID                 `json:"id"`
+	Name         string                             `json:"name"`
+	SceneVersion WhiteboardTemplateReadSceneVersion `json:"scene_version"`
+	UpdatedAt    time.Time                          `json:"updated_at"`
+	UpdatedBy    *openapi_types.UUID                `json:"updated_by"`
+	Version      int                                `json:"version"`
+}
+
+// WhiteboardTemplateReadSceneVersion defines model for WhiteboardTemplateRead.SceneVersion.
+type WhiteboardTemplateReadSceneVersion int
 
 // WhiteboardVersion defines model for WhiteboardVersion.
 type WhiteboardVersion struct {
@@ -30336,6 +31316,9 @@ type WeekOfTimesheet = openapi_types.Date
 
 // WhiteboardId defines model for WhiteboardId.
 type WhiteboardId = openapi_types.UUID
+
+// WhiteboardTemplateId defines model for WhiteboardTemplateId.
+type WhiteboardTemplateId = openapi_types.UUID
 
 // WopiAccessToken defines model for WopiAccessToken.
 type WopiAccessToken = string
@@ -31817,6 +32800,12 @@ type ListWhiteboardsParams struct {
 
 // ListWhiteboardsParamsOrder defines parameters for ListWhiteboards.
 type ListWhiteboardsParamsOrder string
+
+// ConvertWhiteboardFileParams defines parameters for ConvertWhiteboardFile.
+type ConvertWhiteboardFileParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
 
 // ConfigureFirstIdentityProviderParams defines parameters for ConfigureFirstIdentityProvider.
 type ConfigureFirstIdentityProviderParams struct {
@@ -33596,10 +34585,40 @@ type ChangeWhiteboardCommentParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// ListWhiteboardTemplatesParams defines parameters for ListWhiteboardTemplates.
+type ListWhiteboardTemplatesParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
+}
+
+// CreateWhiteboardTemplateParams defines parameters for CreateWhiteboardTemplate.
+type CreateWhiteboardTemplateParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// RemoveWhiteboardTemplateParams defines parameters for RemoveWhiteboardTemplate.
+type RemoveWhiteboardTemplateParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// ChangeWhiteboardTemplateParams defines parameters for ChangeWhiteboardTemplate.
+type ChangeWhiteboardTemplateParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
 // UpdateWhiteboardParams defines parameters for UpdateWhiteboard.
 type UpdateWhiteboardParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// ListWhiteboardMediaParams defines parameters for ListWhiteboardMedia.
+type ListWhiteboardMediaParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
 }
 
 // ListWhiteboardVersionsParams defines parameters for ListWhiteboardVersions.
@@ -34310,6 +35329,9 @@ type AddHubTemplatePageJSONRequestBody AddHubTemplatePageJSONBody
 // CreateWhiteboardJSONRequestBody defines body for CreateWhiteboard for application/json ContentType.
 type CreateWhiteboardJSONRequestBody = WhiteboardCreate
 
+// ConvertWhiteboardFileJSONRequestBody defines body for ConvertWhiteboardFile for application/json ContentType.
+type ConvertWhiteboardFileJSONRequestBody = WhiteboardConvertRequest
+
 // ConfigureFirstIdentityProviderJSONRequestBody defines body for ConfigureFirstIdentityProvider for application/json ContentType.
 type ConfigureFirstIdentityProviderJSONRequestBody = IdentityProviderConfiguration
 
@@ -34945,6 +35967,12 @@ type TryVoiceSentenceJSONRequestBody = VoiceTry
 
 // ChangeWhiteboardCommentApplicationMergePatchPlusJSONRequestBody defines body for ChangeWhiteboardComment for application/merge-patch+json ContentType.
 type ChangeWhiteboardCommentApplicationMergePatchPlusJSONRequestBody = WhiteboardCommentChange
+
+// CreateWhiteboardTemplateJSONRequestBody defines body for CreateWhiteboardTemplate for application/json ContentType.
+type CreateWhiteboardTemplateJSONRequestBody = WhiteboardTemplateCreate
+
+// ChangeWhiteboardTemplateApplicationMergePatchPlusJSONRequestBody defines body for ChangeWhiteboardTemplate for application/merge-patch+json ContentType.
+type ChangeWhiteboardTemplateApplicationMergePatchPlusJSONRequestBody = WhiteboardTemplateChange
 
 // UpdateWhiteboardApplicationMergePatchPlusJSONRequestBody defines body for UpdateWhiteboard for application/merge-patch+json ContentType.
 type UpdateWhiteboardApplicationMergePatchPlusJSONRequestBody = WhiteboardChange
@@ -41668,7 +42696,7 @@ type ClientInterface interface {
 
 	// CreateWhiteboardWithBody Make a new whiteboard
 	//
-	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Needs WRITE_ITEMS on the hub.
+	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent; its pictures are placed on the board, and each of its office files as a copy of the board's own. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -41677,12 +42705,30 @@ type ClientInterface interface {
 
 	// CreateWhiteboard Make a new whiteboard
 	//
-	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Needs WRITE_ITEMS on the hub.
+	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent; its pictures are placed on the board, and each of its office files as a copy of the board's own. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /hubs/{hubId}/whiteboards (the `CreateWhiteboard` operationId).
 	CreateWhiteboard(ctx context.Context, hubId openapi_types.UUID, body CreateWhiteboardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ConvertWhiteboardFileWithBody Read a file as whiteboard objects
+	//
+	// Reads a file - one uploaded (`media_id`, an upload of the caller's own) or a text given inline (`content`, a clipboard's) - and answers the objects it makes, the pictures it carried stored as the caller's uploads, and a report of what was brought in, approximated and left out. Nothing is put on a board: `createWhiteboard` makes a board of the objects, and an open board's client puts them. With `whiteboard_id` the pictures are placed on that board and its room is judged. The kind of file is recognised from its content. A file that makes more than a board holds is refused with the number, not cut. Nothing is fetched from elsewhere. One conversion runs at a time; a second waits up to five seconds and is then answered 503 with `Retry-After`. An upload of the caller's own that the installation's scanner still holds is answered `409` until it is cleared. Recorded in the audit trail. Needs WRITE_ITEMS on the hub.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /hubs/{hubId}/whiteboards:convert (the `ConvertWhiteboardFile` operationId).
+	ConvertWhiteboardFileWithBody(ctx context.Context, hubId HubId, params *ConvertWhiteboardFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ConvertWhiteboardFile Read a file as whiteboard objects
+	//
+	// Reads a file - one uploaded (`media_id`, an upload of the caller's own) or a text given inline (`content`, a clipboard's) - and answers the objects it makes, the pictures it carried stored as the caller's uploads, and a report of what was brought in, approximated and left out. Nothing is put on a board: `createWhiteboard` makes a board of the objects, and an open board's client puts them. With `whiteboard_id` the pictures are placed on that board and its room is judged. The kind of file is recognised from its content. A file that makes more than a board holds is refused with the number, not cut. Nothing is fetched from elsewhere. One conversion runs at a time; a second waits up to five seconds and is then answered 503 with `Retry-After`. An upload of the caller's own that the installation's scanner still holds is answered `409` until it is cleared. Recorded in the audit trail. Needs WRITE_ITEMS on the hub.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /hubs/{hubId}/whiteboards:convert (the `ConvertWhiteboardFile` operationId).
+	ConvertWhiteboardFile(ctx context.Context, hubId HubId, params *ConvertWhiteboardFileParams, body ConvertWhiteboardFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReadIdentityProvider The workspace's first identity provider
 	//
@@ -47730,6 +48776,63 @@ type ClientInterface interface {
 	// Corresponds with PATCH /whiteboard-comments/{commentId} (the `ChangeWhiteboardComment` operationId).
 	ChangeWhiteboardCommentWithApplicationMergePatchPlusJSONBody(ctx context.Context, commentId openapi_types.UUID, params *ChangeWhiteboardCommentParams, body ChangeWhiteboardCommentApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListWhiteboardTemplates The workspace's whiteboard templates
+	//
+	// The templates the workspace keeps for its boards, by name, without their objects. Any member of the workspace reads them. At most 200 exist.
+	//
+	// Corresponds with GET /whiteboard-templates (the `ListWhiteboardTemplates` operationId).
+	ListWhiteboardTemplates(ctx context.Context, params *ListWhiteboardTemplatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateWhiteboardTemplateWithBody Keep a board or a frame as a template of the workspace
+	//
+	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures the objects draw are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /whiteboard-templates (the `CreateWhiteboardTemplate` operationId).
+	CreateWhiteboardTemplateWithBody(ctx context.Context, params *CreateWhiteboardTemplateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateWhiteboardTemplate Keep a board or a frame as a template of the workspace
+	//
+	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures the objects draw are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /whiteboard-templates (the `CreateWhiteboardTemplate` operationId).
+	CreateWhiteboardTemplate(ctx context.Context, params *CreateWhiteboardTemplateParams, body CreateWhiteboardTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveWhiteboardTemplate Remove a whiteboard template
+	//
+	// Deletes the template at once; there is no trash. The board it was made from and the boards made from it keep their objects and files. Under a legal hold on the workspace it is kept, unreadable, until the hold ends. Needs the right to change the workspace's shape.
+	//
+	// Corresponds with DELETE /whiteboard-templates/{whiteboardTemplateId} (the `RemoveWhiteboardTemplate` operationId).
+	RemoveWhiteboardTemplate(ctx context.Context, whiteboardTemplateId WhiteboardTemplateId, params *RemoveWhiteboardTemplateParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReadWhiteboardTemplate Read a whiteboard template with its objects
+	//
+	// Any member of the workspace reads it.
+	//
+	// Corresponds with GET /whiteboard-templates/{whiteboardTemplateId} (the `ReadWhiteboardTemplate` operationId).
+	ReadWhiteboardTemplate(ctx context.Context, whiteboardTemplateId WhiteboardTemplateId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeWhiteboardTemplateWithBody Rename or describe a whiteboard template
+	//
+	// Needs the right to change the workspace's shape.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /whiteboard-templates/{whiteboardTemplateId} (the `ChangeWhiteboardTemplate` operationId).
+	ChangeWhiteboardTemplateWithBody(ctx context.Context, whiteboardTemplateId WhiteboardTemplateId, params *ChangeWhiteboardTemplateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeWhiteboardTemplateWithApplicationMergePatchPlusJSONBody Rename or describe a whiteboard template
+	//
+	// Needs the right to change the workspace's shape.
+	//
+	// Takes a body of the `application/merge-patch+json` content type.
+	//
+	// Corresponds with PATCH /whiteboard-templates/{whiteboardTemplateId} (the `ChangeWhiteboardTemplate` operationId).
+	ChangeWhiteboardTemplateWithApplicationMergePatchPlusJSONBody(ctx context.Context, whiteboardTemplateId WhiteboardTemplateId, params *ChangeWhiteboardTemplateParams, body ChangeWhiteboardTemplateApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// TrashWhiteboard Put a whiteboard in the trash
 	//
 	// Puts the board in its hub's trash; `:restore` brings it back. Nothing is removed. Needs WRITE_ITEMS on the hub.
@@ -47739,14 +48842,14 @@ type ClientInterface interface {
 
 	// ReadWhiteboard Read a whiteboard
 	//
-	// The board with its objects in drawing order and whether the reader may draw on it. A card names its entry only: what it shows is resolved for each reader (`/references:resolve`). A board in the trash is not found. Needs READ on the board's hub.
+	// The board with its objects in drawing order and whether the reader may draw on it. A card names its entry, page or board only: what it shows is resolved for each reader (`/references:resolve`). A board in the trash is not found. Needs READ on the board's hub.
 	//
 	// Corresponds with GET /whiteboards/{whiteboardId} (the `ReadWhiteboard` operationId).
 	ReadWhiteboard(ctx context.Context, whiteboardId WhiteboardId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateWhiteboardWithBody Rename a whiteboard or save its objects
 	//
-	// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -47755,7 +48858,7 @@ type ClientInterface interface {
 
 	// UpdateWhiteboardWithApplicationMergePatchPlusJSONBody Rename a whiteboard or save its objects
 	//
-	// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
 	//
@@ -47794,9 +48897,16 @@ type ClientInterface interface {
 	// Corresponds with POST /whiteboards/{whiteboardId}/comments (the `AddWhiteboardComment` operationId).
 	AddWhiteboardComment(ctx context.Context, whiteboardId WhiteboardId, body AddWhiteboardCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListWhiteboardMedia A whiteboard's files with their download targets
+	//
+	// The board's files with a download target each, so a client draws a board's pictures without reading each record. A file not yet READY comes without a target, as `getMedia` answers it. Ordered by the file's id; continue with `page.next_cursor`. Needs read access to the board and the `media:read` scope.
+	//
+	// Corresponds with GET /whiteboards/{whiteboardId}/media (the `ListWhiteboardMedia` operationId).
+	ListWhiteboardMedia(ctx context.Context, whiteboardId WhiteboardId, params *ListWhiteboardMediaParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// AttachWhiteboardMediaWithBody Place an uploaded file on a whiteboard
 	//
-	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -47805,7 +48915,7 @@ type ClientInterface interface {
 
 	// AttachWhiteboardMedia Place an uploaded file on a whiteboard
 	//
-	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -47864,7 +48974,7 @@ type ClientInterface interface {
 
 	// ExportWhiteboardWithBody Export a whiteboard
 	//
-	// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
+	// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 2, with the files it names), whose `title` and `elements` make a new board again. A card exports what it names, not its words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -47873,7 +48983,7 @@ type ClientInterface interface {
 
 	// ExportWhiteboard Export a whiteboard
 	//
-	// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
+	// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 2, with the files it names), whose `title` and `elements` make a new board again. A card exports what it names, not its words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -60816,7 +61926,7 @@ func (c *Client) ListWhiteboards(ctx context.Context, hubId openapi_types.UUID, 
 
 // CreateWhiteboardWithBody Make a new whiteboard
 //
-// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Needs WRITE_ITEMS on the hub.
+// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent; its pictures are placed on the board, and each of its office files as a copy of the board's own. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -60835,13 +61945,51 @@ func (c *Client) CreateWhiteboardWithBody(ctx context.Context, hubId openapi_typ
 
 // CreateWhiteboard Make a new whiteboard
 //
-// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Needs WRITE_ITEMS on the hub.
+// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent; its pictures are placed on the board, and each of its office files as a copy of the board's own. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /hubs/{hubId}/whiteboards (the `CreateWhiteboard` operationId).
 func (c *Client) CreateWhiteboard(ctx context.Context, hubId openapi_types.UUID, body CreateWhiteboardJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateWhiteboardRequest(c.Server, hubId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ConvertWhiteboardFileWithBody Read a file as whiteboard objects
+//
+// Reads a file - one uploaded (`media_id`, an upload of the caller's own) or a text given inline (`content`, a clipboard's) - and answers the objects it makes, the pictures it carried stored as the caller's uploads, and a report of what was brought in, approximated and left out. Nothing is put on a board: `createWhiteboard` makes a board of the objects, and an open board's client puts them. With `whiteboard_id` the pictures are placed on that board and its room is judged. The kind of file is recognised from its content. A file that makes more than a board holds is refused with the number, not cut. Nothing is fetched from elsewhere. One conversion runs at a time; a second waits up to five seconds and is then answered 503 with `Retry-After`. An upload of the caller's own that the installation's scanner still holds is answered `409` until it is cleared. Recorded in the audit trail. Needs WRITE_ITEMS on the hub.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /hubs/{hubId}/whiteboards:convert (the `ConvertWhiteboardFile` operationId).
+func (c *Client) ConvertWhiteboardFileWithBody(ctx context.Context, hubId HubId, params *ConvertWhiteboardFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewConvertWhiteboardFileRequestWithBody(c.Server, hubId, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ConvertWhiteboardFile Read a file as whiteboard objects
+//
+// Reads a file - one uploaded (`media_id`, an upload of the caller's own) or a text given inline (`content`, a clipboard's) - and answers the objects it makes, the pictures it carried stored as the caller's uploads, and a report of what was brought in, approximated and left out. Nothing is put on a board: `createWhiteboard` makes a board of the objects, and an open board's client puts them. With `whiteboard_id` the pictures are placed on that board and its room is judged. The kind of file is recognised from its content. A file that makes more than a board holds is refused with the number, not cut. Nothing is fetched from elsewhere. One conversion runs at a time; a second waits up to five seconds and is then answered 503 with `Retry-After`. An upload of the caller's own that the installation's scanner still holds is answered `409` until it is cleared. Recorded in the audit trail. Needs WRITE_ITEMS on the hub.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /hubs/{hubId}/whiteboards:convert (the `ConvertWhiteboardFile` operationId).
+func (c *Client) ConvertWhiteboardFile(ctx context.Context, hubId HubId, params *ConvertWhiteboardFileParams, body ConvertWhiteboardFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewConvertWhiteboardFileRequest(c.Server, hubId, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -73738,6 +74886,133 @@ func (c *Client) ChangeWhiteboardCommentWithApplicationMergePatchPlusJSONBody(ct
 	return c.Client.Do(req)
 }
 
+// ListWhiteboardTemplates The workspace's whiteboard templates
+//
+// The templates the workspace keeps for its boards, by name, without their objects. Any member of the workspace reads them. At most 200 exist.
+//
+// Corresponds with GET /whiteboard-templates (the `ListWhiteboardTemplates` operationId).
+func (c *Client) ListWhiteboardTemplates(ctx context.Context, params *ListWhiteboardTemplatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListWhiteboardTemplatesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateWhiteboardTemplateWithBody Keep a board or a frame as a template of the workspace
+//
+// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures the objects draw are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /whiteboard-templates (the `CreateWhiteboardTemplate` operationId).
+func (c *Client) CreateWhiteboardTemplateWithBody(ctx context.Context, params *CreateWhiteboardTemplateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateWhiteboardTemplateRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateWhiteboardTemplate Keep a board or a frame as a template of the workspace
+//
+// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures the objects draw are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /whiteboard-templates (the `CreateWhiteboardTemplate` operationId).
+func (c *Client) CreateWhiteboardTemplate(ctx context.Context, params *CreateWhiteboardTemplateParams, body CreateWhiteboardTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateWhiteboardTemplateRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveWhiteboardTemplate Remove a whiteboard template
+//
+// Deletes the template at once; there is no trash. The board it was made from and the boards made from it keep their objects and files. Under a legal hold on the workspace it is kept, unreadable, until the hold ends. Needs the right to change the workspace's shape.
+//
+// Corresponds with DELETE /whiteboard-templates/{whiteboardTemplateId} (the `RemoveWhiteboardTemplate` operationId).
+func (c *Client) RemoveWhiteboardTemplate(ctx context.Context, whiteboardTemplateId WhiteboardTemplateId, params *RemoveWhiteboardTemplateParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveWhiteboardTemplateRequest(c.Server, whiteboardTemplateId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReadWhiteboardTemplate Read a whiteboard template with its objects
+//
+// Any member of the workspace reads it.
+//
+// Corresponds with GET /whiteboard-templates/{whiteboardTemplateId} (the `ReadWhiteboardTemplate` operationId).
+func (c *Client) ReadWhiteboardTemplate(ctx context.Context, whiteboardTemplateId WhiteboardTemplateId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadWhiteboardTemplateRequest(c.Server, whiteboardTemplateId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeWhiteboardTemplateWithBody Rename or describe a whiteboard template
+//
+// Needs the right to change the workspace's shape.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /whiteboard-templates/{whiteboardTemplateId} (the `ChangeWhiteboardTemplate` operationId).
+func (c *Client) ChangeWhiteboardTemplateWithBody(ctx context.Context, whiteboardTemplateId WhiteboardTemplateId, params *ChangeWhiteboardTemplateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeWhiteboardTemplateRequestWithBody(c.Server, whiteboardTemplateId, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeWhiteboardTemplateWithApplicationMergePatchPlusJSONBody Rename or describe a whiteboard template
+//
+// Needs the right to change the workspace's shape.
+//
+// Takes a body of the `application/merge-patch+json` content type.
+//
+// Corresponds with PATCH /whiteboard-templates/{whiteboardTemplateId} (the `ChangeWhiteboardTemplate` operationId).
+func (c *Client) ChangeWhiteboardTemplateWithApplicationMergePatchPlusJSONBody(ctx context.Context, whiteboardTemplateId WhiteboardTemplateId, params *ChangeWhiteboardTemplateParams, body ChangeWhiteboardTemplateApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeWhiteboardTemplateRequestWithApplicationMergePatchPlusJSONBody(c.Server, whiteboardTemplateId, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // TrashWhiteboard Put a whiteboard in the trash
 //
 // Puts the board in its hub's trash; `:restore` brings it back. Nothing is removed. Needs WRITE_ITEMS on the hub.
@@ -73757,7 +75032,7 @@ func (c *Client) TrashWhiteboard(ctx context.Context, whiteboardId WhiteboardId,
 
 // ReadWhiteboard Read a whiteboard
 //
-// The board with its objects in drawing order and whether the reader may draw on it. A card names its entry only: what it shows is resolved for each reader (`/references:resolve`). A board in the trash is not found. Needs READ on the board's hub.
+// The board with its objects in drawing order and whether the reader may draw on it. A card names its entry, page or board only: what it shows is resolved for each reader (`/references:resolve`). A board in the trash is not found. Needs READ on the board's hub.
 //
 // Corresponds with GET /whiteboards/{whiteboardId} (the `ReadWhiteboard` operationId).
 func (c *Client) ReadWhiteboard(ctx context.Context, whiteboardId WhiteboardId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -73774,7 +75049,7 @@ func (c *Client) ReadWhiteboard(ctx context.Context, whiteboardId WhiteboardId, 
 
 // UpdateWhiteboardWithBody Rename a whiteboard or save its objects
 //
-// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Needs WRITE_ITEMS on the hub.
+// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -73793,7 +75068,7 @@ func (c *Client) UpdateWhiteboardWithBody(ctx context.Context, whiteboardId Whit
 
 // UpdateWhiteboardWithApplicationMergePatchPlusJSONBody Rename a whiteboard or save its objects
 //
-// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Needs WRITE_ITEMS on the hub.
+// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/merge-patch+json` content type.
 //
@@ -73882,9 +75157,26 @@ func (c *Client) AddWhiteboardComment(ctx context.Context, whiteboardId Whiteboa
 	return c.Client.Do(req)
 }
 
+// ListWhiteboardMedia A whiteboard's files with their download targets
+//
+// The board's files with a download target each, so a client draws a board's pictures without reading each record. A file not yet READY comes without a target, as `getMedia` answers it. Ordered by the file's id; continue with `page.next_cursor`. Needs read access to the board and the `media:read` scope.
+//
+// Corresponds with GET /whiteboards/{whiteboardId}/media (the `ListWhiteboardMedia` operationId).
+func (c *Client) ListWhiteboardMedia(ctx context.Context, whiteboardId WhiteboardId, params *ListWhiteboardMediaParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListWhiteboardMediaRequest(c.Server, whiteboardId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // AttachWhiteboardMediaWithBody Place an uploaded file on a whiteboard
 //
-// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -73903,7 +75195,7 @@ func (c *Client) AttachWhiteboardMediaWithBody(ctx context.Context, whiteboardId
 
 // AttachWhiteboardMedia Place an uploaded file on a whiteboard
 //
-// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -74032,7 +75324,7 @@ func (c *Client) CopyWhiteboard(ctx context.Context, whiteboardId WhiteboardId, 
 
 // ExportWhiteboardWithBody Export a whiteboard
 //
-// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
+// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 2, with the files it names), whose `title` and `elements` make a new board again. A card exports what it names, not its words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 //
 // Takes any type of body and a specified content type.
 //
@@ -74051,7 +75343,7 @@ func (c *Client) ExportWhiteboardWithBody(ctx context.Context, whiteboardId Whit
 
 // ExportWhiteboard Export a whiteboard
 //
-// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
+// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 2, with the files it names), whose `title` and `elements` make a new board again. A card exports what it names, not its words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -95649,6 +96941,68 @@ func NewCreateWhiteboardRequestWithBody(server string, hubId openapi_types.UUID,
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewConvertWhiteboardFileRequest calls the generic ConvertWhiteboardFile builder with application/json body
+func NewConvertWhiteboardFileRequest(server string, hubId HubId, params *ConvertWhiteboardFileParams, body ConvertWhiteboardFileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewConvertWhiteboardFileRequestWithBody(server, hubId, params, "application/json", bodyReader)
+}
+
+// NewConvertWhiteboardFileRequestWithBody constructs an http.Request for the ConvertWhiteboardFile method, with any body, and a specified content type
+func NewConvertWhiteboardFileRequestWithBody(server string, hubId HubId, params *ConvertWhiteboardFileParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hubId", hubId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/hubs/%s/whiteboards:convert", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uuid"})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
 
 	return req, nil
 }
@@ -117963,6 +119317,272 @@ func NewChangeWhiteboardCommentRequestWithBody(server string, commentId openapi_
 	return req, nil
 }
 
+// NewListWhiteboardTemplatesRequest constructs an http.Request for the ListWhiteboardTemplates method
+func NewListWhiteboardTemplatesRequest(server string, params *ListWhiteboardTemplatesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/whiteboard-templates")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Size != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "size", *params.Size, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateWhiteboardTemplateRequest calls the generic CreateWhiteboardTemplate builder with application/json body
+func NewCreateWhiteboardTemplateRequest(server string, params *CreateWhiteboardTemplateParams, body CreateWhiteboardTemplateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateWhiteboardTemplateRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewCreateWhiteboardTemplateRequestWithBody constructs an http.Request for the CreateWhiteboardTemplate method, with any body, and a specified content type
+func NewCreateWhiteboardTemplateRequestWithBody(server string, params *CreateWhiteboardTemplateParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/whiteboard-templates")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uuid"})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewRemoveWhiteboardTemplateRequest constructs an http.Request for the RemoveWhiteboardTemplate method
+func NewRemoveWhiteboardTemplateRequest(server string, whiteboardTemplateId WhiteboardTemplateId, params *RemoveWhiteboardTemplateParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "whiteboardTemplateId", whiteboardTemplateId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/whiteboard-templates/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IfMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-Match", *params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Match", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewReadWhiteboardTemplateRequest constructs an http.Request for the ReadWhiteboardTemplate method
+func NewReadWhiteboardTemplateRequest(server string, whiteboardTemplateId WhiteboardTemplateId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "whiteboardTemplateId", whiteboardTemplateId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/whiteboard-templates/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeWhiteboardTemplateRequestWithApplicationMergePatchPlusJSONBody calls the generic ChangeWhiteboardTemplate builder with application/merge-patch+json body
+func NewChangeWhiteboardTemplateRequestWithApplicationMergePatchPlusJSONBody(server string, whiteboardTemplateId WhiteboardTemplateId, params *ChangeWhiteboardTemplateParams, body ChangeWhiteboardTemplateApplicationMergePatchPlusJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeWhiteboardTemplateRequestWithBody(server, whiteboardTemplateId, params, "application/merge-patch+json", bodyReader)
+}
+
+// NewChangeWhiteboardTemplateRequestWithBody constructs an http.Request for the ChangeWhiteboardTemplate method, with any body, and a specified content type
+func NewChangeWhiteboardTemplateRequestWithBody(server string, whiteboardTemplateId WhiteboardTemplateId, params *ChangeWhiteboardTemplateParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "whiteboardTemplateId", whiteboardTemplateId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/whiteboard-templates/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IfMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-Match", *params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Match", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewTrashWhiteboardRequest constructs an http.Request for the TrashWhiteboard method
 func NewTrashWhiteboardRequest(server string, whiteboardId WhiteboardId) (*http.Request, error) {
 	var err error
@@ -118204,6 +119824,79 @@ func NewAddWhiteboardCommentRequestWithBody(server string, whiteboardId Whiteboa
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListWhiteboardMediaRequest constructs an http.Request for the ListWhiteboardMedia method
+func NewListWhiteboardMediaRequest(server string, whiteboardId WhiteboardId, params *ListWhiteboardMediaParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "whiteboardId", whiteboardId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/whiteboards/%s/media", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Size != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "size", *params.Size, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -126119,7 +127812,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateWhiteboardWithBodyWithResponse Make a new whiteboard
 	//
-	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Needs WRITE_ITEMS on the hub.
+	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent; its pictures are placed on the board, and each of its office files as a copy of the board's own. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -126128,12 +127821,30 @@ type ClientWithResponsesInterface interface {
 
 	// CreateWhiteboardWithResponse Make a new whiteboard
 	//
-	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Needs WRITE_ITEMS on the hub.
+	// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent; its pictures are placed on the board, and each of its office files as a copy of the board's own. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /hubs/{hubId}/whiteboards (the `CreateWhiteboard` operationId).
 	CreateWhiteboardWithResponse(ctx context.Context, hubId openapi_types.UUID, body CreateWhiteboardJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWhiteboardResult, error)
+
+	// ConvertWhiteboardFileWithBodyWithResponse Read a file as whiteboard objects
+	//
+	// Reads a file - one uploaded (`media_id`, an upload of the caller's own) or a text given inline (`content`, a clipboard's) - and answers the objects it makes, the pictures it carried stored as the caller's uploads, and a report of what was brought in, approximated and left out. Nothing is put on a board: `createWhiteboard` makes a board of the objects, and an open board's client puts them. With `whiteboard_id` the pictures are placed on that board and its room is judged. The kind of file is recognised from its content. A file that makes more than a board holds is refused with the number, not cut. Nothing is fetched from elsewhere. One conversion runs at a time; a second waits up to five seconds and is then answered 503 with `Retry-After`. An upload of the caller's own that the installation's scanner still holds is answered `409` until it is cleared. Recorded in the audit trail. Needs WRITE_ITEMS on the hub.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /hubs/{hubId}/whiteboards:convert (the `ConvertWhiteboardFile` operationId).
+	ConvertWhiteboardFileWithBodyWithResponse(ctx context.Context, hubId HubId, params *ConvertWhiteboardFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConvertWhiteboardFileResult, error)
+
+	// ConvertWhiteboardFileWithResponse Read a file as whiteboard objects
+	//
+	// Reads a file - one uploaded (`media_id`, an upload of the caller's own) or a text given inline (`content`, a clipboard's) - and answers the objects it makes, the pictures it carried stored as the caller's uploads, and a report of what was brought in, approximated and left out. Nothing is put on a board: `createWhiteboard` makes a board of the objects, and an open board's client puts them. With `whiteboard_id` the pictures are placed on that board and its room is judged. The kind of file is recognised from its content. A file that makes more than a board holds is refused with the number, not cut. Nothing is fetched from elsewhere. One conversion runs at a time; a second waits up to five seconds and is then answered 503 with `Retry-After`. An upload of the caller's own that the installation's scanner still holds is answered `409` until it is cleared. Recorded in the audit trail. Needs WRITE_ITEMS on the hub.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /hubs/{hubId}/whiteboards:convert (the `ConvertWhiteboardFile` operationId).
+	ConvertWhiteboardFileWithResponse(ctx context.Context, hubId HubId, params *ConvertWhiteboardFileParams, body ConvertWhiteboardFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ConvertWhiteboardFileResult, error)
 
 	// ReadIdentityProviderWithResponse The workspace's first identity provider
 	//
@@ -132769,6 +134480,69 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /whiteboard-comments/{commentId} (the `ChangeWhiteboardComment` operationId).
 	ChangeWhiteboardCommentWithApplicationMergePatchPlusJSONBodyWithResponse(ctx context.Context, commentId openapi_types.UUID, params *ChangeWhiteboardCommentParams, body ChangeWhiteboardCommentApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeWhiteboardCommentResult, error)
 
+	// ListWhiteboardTemplatesWithResponse The workspace's whiteboard templates
+	//
+	// The templates the workspace keeps for its boards, by name, without their objects. Any member of the workspace reads them. At most 200 exist.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /whiteboard-templates (the `ListWhiteboardTemplates` operationId).
+	ListWhiteboardTemplatesWithResponse(ctx context.Context, params *ListWhiteboardTemplatesParams, reqEditors ...RequestEditorFn) (*ListWhiteboardTemplatesResult, error)
+
+	// CreateWhiteboardTemplateWithBodyWithResponse Keep a board or a frame as a template of the workspace
+	//
+	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures the objects draw are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /whiteboard-templates (the `CreateWhiteboardTemplate` operationId).
+	CreateWhiteboardTemplateWithBodyWithResponse(ctx context.Context, params *CreateWhiteboardTemplateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWhiteboardTemplateResult, error)
+
+	// CreateWhiteboardTemplateWithResponse Keep a board or a frame as a template of the workspace
+	//
+	// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures the objects draw are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /whiteboard-templates (the `CreateWhiteboardTemplate` operationId).
+	CreateWhiteboardTemplateWithResponse(ctx context.Context, params *CreateWhiteboardTemplateParams, body CreateWhiteboardTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWhiteboardTemplateResult, error)
+
+	// RemoveWhiteboardTemplateWithResponse Remove a whiteboard template
+	//
+	// Deletes the template at once; there is no trash. The board it was made from and the boards made from it keep their objects and files. Under a legal hold on the workspace it is kept, unreadable, until the hold ends. Needs the right to change the workspace's shape.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /whiteboard-templates/{whiteboardTemplateId} (the `RemoveWhiteboardTemplate` operationId).
+	RemoveWhiteboardTemplateWithResponse(ctx context.Context, whiteboardTemplateId WhiteboardTemplateId, params *RemoveWhiteboardTemplateParams, reqEditors ...RequestEditorFn) (*RemoveWhiteboardTemplateResult, error)
+
+	// ReadWhiteboardTemplateWithResponse Read a whiteboard template with its objects
+	//
+	// Any member of the workspace reads it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /whiteboard-templates/{whiteboardTemplateId} (the `ReadWhiteboardTemplate` operationId).
+	ReadWhiteboardTemplateWithResponse(ctx context.Context, whiteboardTemplateId WhiteboardTemplateId, reqEditors ...RequestEditorFn) (*ReadWhiteboardTemplateResult, error)
+
+	// ChangeWhiteboardTemplateWithBodyWithResponse Rename or describe a whiteboard template
+	//
+	// Needs the right to change the workspace's shape.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /whiteboard-templates/{whiteboardTemplateId} (the `ChangeWhiteboardTemplate` operationId).
+	ChangeWhiteboardTemplateWithBodyWithResponse(ctx context.Context, whiteboardTemplateId WhiteboardTemplateId, params *ChangeWhiteboardTemplateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeWhiteboardTemplateResult, error)
+
+	// ChangeWhiteboardTemplateWithApplicationMergePatchPlusJSONBodyWithResponse Rename or describe a whiteboard template
+	//
+	// Needs the right to change the workspace's shape.
+	//
+	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /whiteboard-templates/{whiteboardTemplateId} (the `ChangeWhiteboardTemplate` operationId).
+	ChangeWhiteboardTemplateWithApplicationMergePatchPlusJSONBodyWithResponse(ctx context.Context, whiteboardTemplateId WhiteboardTemplateId, params *ChangeWhiteboardTemplateParams, body ChangeWhiteboardTemplateApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeWhiteboardTemplateResult, error)
+
 	// TrashWhiteboardWithResponse Put a whiteboard in the trash
 	//
 	// Puts the board in its hub's trash; `:restore` brings it back. Nothing is removed. Needs WRITE_ITEMS on the hub.
@@ -132780,7 +134554,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReadWhiteboardWithResponse Read a whiteboard
 	//
-	// The board with its objects in drawing order and whether the reader may draw on it. A card names its entry only: what it shows is resolved for each reader (`/references:resolve`). A board in the trash is not found. Needs READ on the board's hub.
+	// The board with its objects in drawing order and whether the reader may draw on it. A card names its entry, page or board only: what it shows is resolved for each reader (`/references:resolve`). A board in the trash is not found. Needs READ on the board's hub.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -132789,7 +134563,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWhiteboardWithBodyWithResponse Rename a whiteboard or save its objects
 	//
-	// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -132798,7 +134572,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWhiteboardWithApplicationMergePatchPlusJSONBodyWithResponse Rename a whiteboard or save its objects
 	//
-	// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -132841,9 +134615,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /whiteboards/{whiteboardId}/comments (the `AddWhiteboardComment` operationId).
 	AddWhiteboardCommentWithResponse(ctx context.Context, whiteboardId WhiteboardId, body AddWhiteboardCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*AddWhiteboardCommentResult, error)
 
+	// ListWhiteboardMediaWithResponse A whiteboard's files with their download targets
+	//
+	// The board's files with a download target each, so a client draws a board's pictures without reading each record. A file not yet READY comes without a target, as `getMedia` answers it. Ordered by the file's id; continue with `page.next_cursor`. Needs read access to the board and the `media:read` scope.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /whiteboards/{whiteboardId}/media (the `ListWhiteboardMedia` operationId).
+	ListWhiteboardMediaWithResponse(ctx context.Context, whiteboardId WhiteboardId, params *ListWhiteboardMediaParams, reqEditors ...RequestEditorFn) (*ListWhiteboardMediaResult, error)
+
 	// AttachWhiteboardMediaWithBodyWithResponse Place an uploaded file on a whiteboard
 	//
-	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -132852,7 +134635,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttachWhiteboardMediaWithResponse Place an uploaded file on a whiteboard
 	//
-	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -132915,7 +134698,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExportWhiteboardWithBodyWithResponse Export a whiteboard
 	//
-	// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
+	// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 2, with the files it names), whose `title` and `elements` make a new board again. A card exports what it names, not its words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -132924,7 +134707,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExportWhiteboardWithResponse Export a whiteboard
 	//
-	// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
+	// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 2, with the files it names), whose `title` and `elements` make a new board again. A card exports what it names, not its words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -154939,6 +156722,61 @@ func (r CreateWhiteboardResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateWhiteboardResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ConvertWhiteboardFileResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WhiteboardConversion
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ConvertWhiteboardFileResult) GetJSON200() *WhiteboardConversion {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ConvertWhiteboardFileResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ConvertWhiteboardFileResult) GetApplicationproblemJSON503() *Problem {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ConvertWhiteboardFileResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ConvertWhiteboardFileResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ConvertWhiteboardFileResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ConvertWhiteboardFileResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -177935,6 +179773,239 @@ func (r ChangeWhiteboardCommentResult) ContentType() string {
 	return ""
 }
 
+type ListWhiteboardTemplatesResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WhiteboardTemplateList
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListWhiteboardTemplatesResult) GetJSON200() *WhiteboardTemplateList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ListWhiteboardTemplatesResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ListWhiteboardTemplatesResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListWhiteboardTemplatesResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListWhiteboardTemplatesResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListWhiteboardTemplatesResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateWhiteboardTemplateResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *WhiteboardTemplateRead
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateWhiteboardTemplateResult) GetJSON201() *WhiteboardTemplateRead {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r CreateWhiteboardTemplateResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateWhiteboardTemplateResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateWhiteboardTemplateResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateWhiteboardTemplateResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateWhiteboardTemplateResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveWhiteboardTemplateResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r RemoveWhiteboardTemplateResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveWhiteboardTemplateResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveWhiteboardTemplateResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveWhiteboardTemplateResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveWhiteboardTemplateResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReadWhiteboardTemplateResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WhiteboardTemplateRead
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReadWhiteboardTemplateResult) GetJSON200() *WhiteboardTemplateRead {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ReadWhiteboardTemplateResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ReadWhiteboardTemplateResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReadWhiteboardTemplateResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReadWhiteboardTemplateResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReadWhiteboardTemplateResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeWhiteboardTemplateResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WhiteboardTemplate
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeWhiteboardTemplateResult) GetJSON200() *WhiteboardTemplate {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ChangeWhiteboardTemplateResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeWhiteboardTemplateResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeWhiteboardTemplateResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeWhiteboardTemplateResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeWhiteboardTemplateResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type TrashWhiteboardResult struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -178217,6 +180288,54 @@ func (r AddWhiteboardCommentResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AddWhiteboardCommentResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListWhiteboardMediaResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MediaPage
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListWhiteboardMediaResult) GetJSON200() *MediaPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ListWhiteboardMediaResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ListWhiteboardMediaResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListWhiteboardMediaResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListWhiteboardMediaResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListWhiteboardMediaResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -189927,7 +192046,7 @@ func (c *ClientWithResponses) ListWhiteboardsWithResponse(ctx context.Context, h
 
 // CreateWhiteboardWithBodyWithResponse Make a new whiteboard
 //
-// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Needs WRITE_ITEMS on the hub.
+// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent; its pictures are placed on the board, and each of its office files as a copy of the board's own. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -189942,7 +192061,7 @@ func (c *ClientWithResponses) CreateWhiteboardWithBodyWithResponse(ctx context.C
 
 // CreateWhiteboardWithResponse Make a new whiteboard
 //
-// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Needs WRITE_ITEMS on the hub.
+// Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent; its pictures are placed on the board, and each of its office files as a copy of the board's own. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -189953,6 +192072,36 @@ func (c *ClientWithResponses) CreateWhiteboardWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseCreateWhiteboardResult(rsp)
+}
+
+// ConvertWhiteboardFileWithBodyWithResponse Read a file as whiteboard objects
+//
+// Reads a file - one uploaded (`media_id`, an upload of the caller's own) or a text given inline (`content`, a clipboard's) - and answers the objects it makes, the pictures it carried stored as the caller's uploads, and a report of what was brought in, approximated and left out. Nothing is put on a board: `createWhiteboard` makes a board of the objects, and an open board's client puts them. With `whiteboard_id` the pictures are placed on that board and its room is judged. The kind of file is recognised from its content. A file that makes more than a board holds is refused with the number, not cut. Nothing is fetched from elsewhere. One conversion runs at a time; a second waits up to five seconds and is then answered 503 with `Retry-After`. An upload of the caller's own that the installation's scanner still holds is answered `409` until it is cleared. Recorded in the audit trail. Needs WRITE_ITEMS on the hub.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /hubs/{hubId}/whiteboards:convert (the `ConvertWhiteboardFile` operationId).
+func (c *ClientWithResponses) ConvertWhiteboardFileWithBodyWithResponse(ctx context.Context, hubId HubId, params *ConvertWhiteboardFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConvertWhiteboardFileResult, error) {
+	rsp, err := c.ConvertWhiteboardFileWithBody(ctx, hubId, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseConvertWhiteboardFileResult(rsp)
+}
+
+// ConvertWhiteboardFileWithResponse Read a file as whiteboard objects
+//
+// Reads a file - one uploaded (`media_id`, an upload of the caller's own) or a text given inline (`content`, a clipboard's) - and answers the objects it makes, the pictures it carried stored as the caller's uploads, and a report of what was brought in, approximated and left out. Nothing is put on a board: `createWhiteboard` makes a board of the objects, and an open board's client puts them. With `whiteboard_id` the pictures are placed on that board and its room is judged. The kind of file is recognised from its content. A file that makes more than a board holds is refused with the number, not cut. Nothing is fetched from elsewhere. One conversion runs at a time; a second waits up to five seconds and is then answered 503 with `Retry-After`. An upload of the caller's own that the installation's scanner still holds is answered `409` until it is cleared. Recorded in the audit trail. Needs WRITE_ITEMS on the hub.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /hubs/{hubId}/whiteboards:convert (the `ConvertWhiteboardFile` operationId).
+func (c *ClientWithResponses) ConvertWhiteboardFileWithResponse(ctx context.Context, hubId HubId, params *ConvertWhiteboardFileParams, body ConvertWhiteboardFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ConvertWhiteboardFileResult, error) {
+	rsp, err := c.ConvertWhiteboardFile(ctx, hubId, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseConvertWhiteboardFileResult(rsp)
 }
 
 // ReadIdentityProviderWithResponse The workspace's first identity provider
@@ -200693,6 +202842,111 @@ func (c *ClientWithResponses) ChangeWhiteboardCommentWithApplicationMergePatchPl
 	return ParseChangeWhiteboardCommentResult(rsp)
 }
 
+// ListWhiteboardTemplatesWithResponse The workspace's whiteboard templates
+//
+// The templates the workspace keeps for its boards, by name, without their objects. Any member of the workspace reads them. At most 200 exist.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /whiteboard-templates (the `ListWhiteboardTemplates` operationId).
+func (c *ClientWithResponses) ListWhiteboardTemplatesWithResponse(ctx context.Context, params *ListWhiteboardTemplatesParams, reqEditors ...RequestEditorFn) (*ListWhiteboardTemplatesResult, error) {
+	rsp, err := c.ListWhiteboardTemplates(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListWhiteboardTemplatesResult(rsp)
+}
+
+// CreateWhiteboardTemplateWithBodyWithResponse Keep a board or a frame as a template of the workspace
+//
+// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures the objects draw are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /whiteboard-templates (the `CreateWhiteboardTemplate` operationId).
+func (c *ClientWithResponses) CreateWhiteboardTemplateWithBodyWithResponse(ctx context.Context, params *CreateWhiteboardTemplateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWhiteboardTemplateResult, error) {
+	rsp, err := c.CreateWhiteboardTemplateWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWhiteboardTemplateResult(rsp)
+}
+
+// CreateWhiteboardTemplateWithResponse Keep a board or a frame as a template of the workspace
+//
+// Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures the objects draw are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /whiteboard-templates (the `CreateWhiteboardTemplate` operationId).
+func (c *ClientWithResponses) CreateWhiteboardTemplateWithResponse(ctx context.Context, params *CreateWhiteboardTemplateParams, body CreateWhiteboardTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWhiteboardTemplateResult, error) {
+	rsp, err := c.CreateWhiteboardTemplate(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWhiteboardTemplateResult(rsp)
+}
+
+// RemoveWhiteboardTemplateWithResponse Remove a whiteboard template
+//
+// Deletes the template at once; there is no trash. The board it was made from and the boards made from it keep their objects and files. Under a legal hold on the workspace it is kept, unreadable, until the hold ends. Needs the right to change the workspace's shape.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /whiteboard-templates/{whiteboardTemplateId} (the `RemoveWhiteboardTemplate` operationId).
+func (c *ClientWithResponses) RemoveWhiteboardTemplateWithResponse(ctx context.Context, whiteboardTemplateId WhiteboardTemplateId, params *RemoveWhiteboardTemplateParams, reqEditors ...RequestEditorFn) (*RemoveWhiteboardTemplateResult, error) {
+	rsp, err := c.RemoveWhiteboardTemplate(ctx, whiteboardTemplateId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveWhiteboardTemplateResult(rsp)
+}
+
+// ReadWhiteboardTemplateWithResponse Read a whiteboard template with its objects
+//
+// Any member of the workspace reads it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /whiteboard-templates/{whiteboardTemplateId} (the `ReadWhiteboardTemplate` operationId).
+func (c *ClientWithResponses) ReadWhiteboardTemplateWithResponse(ctx context.Context, whiteboardTemplateId WhiteboardTemplateId, reqEditors ...RequestEditorFn) (*ReadWhiteboardTemplateResult, error) {
+	rsp, err := c.ReadWhiteboardTemplate(ctx, whiteboardTemplateId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadWhiteboardTemplateResult(rsp)
+}
+
+// ChangeWhiteboardTemplateWithBodyWithResponse Rename or describe a whiteboard template
+//
+// Needs the right to change the workspace's shape.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /whiteboard-templates/{whiteboardTemplateId} (the `ChangeWhiteboardTemplate` operationId).
+func (c *ClientWithResponses) ChangeWhiteboardTemplateWithBodyWithResponse(ctx context.Context, whiteboardTemplateId WhiteboardTemplateId, params *ChangeWhiteboardTemplateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeWhiteboardTemplateResult, error) {
+	rsp, err := c.ChangeWhiteboardTemplateWithBody(ctx, whiteboardTemplateId, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeWhiteboardTemplateResult(rsp)
+}
+
+// ChangeWhiteboardTemplateWithApplicationMergePatchPlusJSONBodyWithResponse Rename or describe a whiteboard template
+//
+// Needs the right to change the workspace's shape.
+//
+// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /whiteboard-templates/{whiteboardTemplateId} (the `ChangeWhiteboardTemplate` operationId).
+func (c *ClientWithResponses) ChangeWhiteboardTemplateWithApplicationMergePatchPlusJSONBodyWithResponse(ctx context.Context, whiteboardTemplateId WhiteboardTemplateId, params *ChangeWhiteboardTemplateParams, body ChangeWhiteboardTemplateApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeWhiteboardTemplateResult, error) {
+	rsp, err := c.ChangeWhiteboardTemplateWithApplicationMergePatchPlusJSONBody(ctx, whiteboardTemplateId, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeWhiteboardTemplateResult(rsp)
+}
+
 // TrashWhiteboardWithResponse Put a whiteboard in the trash
 //
 // Puts the board in its hub's trash; `:restore` brings it back. Nothing is removed. Needs WRITE_ITEMS on the hub.
@@ -200710,7 +202964,7 @@ func (c *ClientWithResponses) TrashWhiteboardWithResponse(ctx context.Context, w
 
 // ReadWhiteboardWithResponse Read a whiteboard
 //
-// The board with its objects in drawing order and whether the reader may draw on it. A card names its entry only: what it shows is resolved for each reader (`/references:resolve`). A board in the trash is not found. Needs READ on the board's hub.
+// The board with its objects in drawing order and whether the reader may draw on it. A card names its entry, page or board only: what it shows is resolved for each reader (`/references:resolve`). A board in the trash is not found. Needs READ on the board's hub.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -200725,7 +202979,7 @@ func (c *ClientWithResponses) ReadWhiteboardWithResponse(ctx context.Context, wh
 
 // UpdateWhiteboardWithBodyWithResponse Rename a whiteboard or save its objects
 //
-// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Needs WRITE_ITEMS on the hub.
+// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -200740,7 +202994,7 @@ func (c *ClientWithResponses) UpdateWhiteboardWithBodyWithResponse(ctx context.C
 
 // UpdateWhiteboardWithApplicationMergePatchPlusJSONBodyWithResponse Rename a whiteboard or save its objects
 //
-// Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Needs WRITE_ITEMS on the hub.
+// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -200813,9 +203067,24 @@ func (c *ClientWithResponses) AddWhiteboardCommentWithResponse(ctx context.Conte
 	return ParseAddWhiteboardCommentResult(rsp)
 }
 
+// ListWhiteboardMediaWithResponse A whiteboard's files with their download targets
+//
+// The board's files with a download target each, so a client draws a board's pictures without reading each record. A file not yet READY comes without a target, as `getMedia` answers it. Ordered by the file's id; continue with `page.next_cursor`. Needs read access to the board and the `media:read` scope.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /whiteboards/{whiteboardId}/media (the `ListWhiteboardMedia` operationId).
+func (c *ClientWithResponses) ListWhiteboardMediaWithResponse(ctx context.Context, whiteboardId WhiteboardId, params *ListWhiteboardMediaParams, reqEditors ...RequestEditorFn) (*ListWhiteboardMediaResult, error) {
+	rsp, err := c.ListWhiteboardMedia(ctx, whiteboardId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListWhiteboardMediaResult(rsp)
+}
+
 // AttachWhiteboardMediaWithBodyWithResponse Place an uploaded file on a whiteboard
 //
-// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -200830,7 +203099,7 @@ func (c *ClientWithResponses) AttachWhiteboardMediaWithBodyWithResponse(ctx cont
 
 // AttachWhiteboardMediaWithResponse Place an uploaded file on a whiteboard
 //
-// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -200935,7 +203204,7 @@ func (c *ClientWithResponses) CopyWhiteboardWithResponse(ctx context.Context, wh
 
 // ExportWhiteboardWithBodyWithResponse Export a whiteboard
 //
-// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
+// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 2, with the files it names), whose `title` and `elements` make a new board again. A card exports what it names, not its words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -200950,7 +203219,7 @@ func (c *ClientWithResponses) ExportWhiteboardWithBodyWithResponse(ctx context.C
 
 // ExportWhiteboardWithResponse Export a whiteboard
 //
-// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
+// The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 2, with the files it names), whose `title` and `elements` make a new board again. A card exports what it names, not its words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -216772,6 +219041,46 @@ func ParseCreateWhiteboardResult(rsp *http.Response) (*CreateWhiteboardResult, e
 			return nil, err
 		}
 		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseConvertWhiteboardFileResult parses an HTTP response from a ConvertWhiteboardFileWithResponse call
+func ParseConvertWhiteboardFileResult(rsp *http.Response) (*ConvertWhiteboardFileResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ConvertWhiteboardFileResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WhiteboardConversion
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 
@@ -233119,6 +235428,167 @@ func ParseChangeWhiteboardCommentResult(rsp *http.Response) (*ChangeWhiteboardCo
 	return response, nil
 }
 
+// ParseListWhiteboardTemplatesResult parses an HTTP response from a ListWhiteboardTemplatesWithResponse call
+func ParseListWhiteboardTemplatesResult(rsp *http.Response) (*ListWhiteboardTemplatesResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListWhiteboardTemplatesResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WhiteboardTemplateList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateWhiteboardTemplateResult parses an HTTP response from a CreateWhiteboardTemplateWithResponse call
+func ParseCreateWhiteboardTemplateResult(rsp *http.Response) (*CreateWhiteboardTemplateResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateWhiteboardTemplateResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest WhiteboardTemplateRead
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveWhiteboardTemplateResult parses an HTTP response from a RemoveWhiteboardTemplateWithResponse call
+func ParseRemoveWhiteboardTemplateResult(rsp *http.Response) (*RemoveWhiteboardTemplateResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveWhiteboardTemplateResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReadWhiteboardTemplateResult parses an HTTP response from a ReadWhiteboardTemplateWithResponse call
+func ParseReadWhiteboardTemplateResult(rsp *http.Response) (*ReadWhiteboardTemplateResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReadWhiteboardTemplateResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WhiteboardTemplateRead
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeWhiteboardTemplateResult parses an HTTP response from a ChangeWhiteboardTemplateWithResponse call
+func ParseChangeWhiteboardTemplateResult(rsp *http.Response) (*ChangeWhiteboardTemplateResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeWhiteboardTemplateResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WhiteboardTemplate
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseTrashWhiteboardResult parses an HTTP response from a TrashWhiteboardWithResponse call
 func ParseTrashWhiteboardResult(rsp *http.Response) (*TrashWhiteboardResult, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -233304,6 +235774,39 @@ func ParseAddWhiteboardCommentResult(rsp *http.Response) (*AddWhiteboardCommentR
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListWhiteboardMediaResult parses an HTTP response from a ListWhiteboardMediaWithResponse call
+func ParseListWhiteboardMediaResult(rsp *http.Response) (*ListWhiteboardMediaResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListWhiteboardMediaResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MediaPage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
 		var dest Problem

@@ -42,6 +42,7 @@
   import { stars } from '../data/stars.svelte.ts';
   import { levelRows } from '../data/levelrows.svelte.ts';
   import HelpDialog from './HelpDialog.svelte';
+  import { help } from './help.svelte.ts';
   import UnsentChangesDialog from './UnsentChangesDialog.svelte';
   import AskDialog from '../ask/AskDialog.svelte';
   import { offersAsk } from '../ask/answer.ts';
@@ -363,7 +364,8 @@
   const captureHere = $derived({
     collection: route.name === 'collection' ? route.params.id : undefined,
     item: route.name === 'item' ? route.params.id : undefined,
-    hub: route.name === 'hub' ? route.params.id : undefined,
+    // Every screen of a hub stands in it, its contents and plan as much as its overview (C-2).
+    hub: route.name === 'hub' || route.name?.startsWith('hub-') ? route.params.id : undefined,
   });
 
   // The palette's state belongs to one drawing at a time: a width change closes it rather than
@@ -697,6 +699,10 @@
 
   /** *Help and shortcuts*, open: from the account group, the palette, or `?`. */
   let isHelpOpen = $state(false);
+  // A part of the page asked for the dialog (a board's corner); the first run, before any ask, opens nothing.
+  $effect(() => {
+    if (help.asked > 0) untrack(() => (isHelpOpen = true));
+  });
 
   /**
    * *Ask* in the palette (UC-AI-08): one row for the words typed, only where the workspace has
@@ -845,10 +851,11 @@
   {/snippet}
   {#if isOutside}
     <PortalFrameBar {route} {isPhone} onnavigate={go} account={outsiderAccount} />
-  {:else if isPhone && page.takesScreen}
-    <!-- A page that is the phone's whole screen draws its own bar: ✕ and its title (`page.svelte.ts`). -->
+  {:else if page.isFrameHidden || (isPhone && page.takesScreen)}
+    <!-- A page that is the phone's whole screen draws its own bar: ✕ and its title (`page.svelte.ts`).
+         A board in Focus has the window without the frame's bars (UC-CNV-01/34). -->
   {:else if isPhone}
-    <PhoneBar label={t('app.nav.bar')} title={page.title} back={phoneBack} onback={back} star={phoneStar} menu={page.menu}>
+    <PhoneBar label={t('app.nav.bar')} title={page.title} back={phoneBack} onback={back} star={phoneStar} menu={page.menu} note={page.note}>
       {#snippet account()}
         <AccountMenu destinations={accountGroup} name={actor.account?.display_name ?? t('app.nav.you')} email={actor.account?.email} picture={accounts.pictureOf(actor.account?.id)} isSheet bind:isSheetOpen={isAccountOpen} {elsewhere}
           workspaces={phoneWorkspaces} hereSymbol={shownPictures.SYMBOL} onworkspace={(host) => deviceList.open(host)} onchoose={chooseAccount} />
@@ -920,7 +927,7 @@
          view that rendered it would rebuild it on every navigation. Pinned from `expanded`, where
          the tour's `hubs` step finds it; below that the same tree is in the drawer and the step
          finds the bar's ☰ instead. -->
-    {#if session.isSignedIn && !isOutside}
+    {#if session.isSignedIn && !isOutside && !page.isFrameHidden}
       {#if viewport.isBelowExpanded && !isPhone}
         <NavDrawer bind:isOpen={isDrawerOpen} title={section?.label ?? t('app.nav.title')} dismissLabel={t('app.nav.close')}>
           {#if section}
@@ -1082,8 +1089,9 @@
       }}
     />
   {/if}
-  <!-- The palette's second drawing, below `medium`: the same field and list, in a dialog. -->
-  {#if session.isSignedIn && !isOutside && viewport.isBelowExpanded && palette.isOpen}
+  <!-- The palette's second drawing, below `medium` and while the bar stands aside for a board in
+       Focus: the same field and list, in a dialog. -->
+  {#if session.isSignedIn && !isOutside && (viewport.isBelowExpanded || page.isFrameHidden) && palette.isOpen}
     <Palette host="dialog" onnavigate={go} onaccount={accountVerb} here={captureHere} />
   {/if}
   <!-- One capture field for the three ways in: `Q`, the bar's button, the bottom bar's ＋. -->
@@ -1121,7 +1129,7 @@
   <!-- The tour: walks routes, so it lives where every route is. -->
   {#if session.isSignedIn && !isOutside}
     <TourGuide {onnavigate} />
-    <ProductTourGuide routeName={route.name} routeTab={route.query['tab']} {onnavigate} />
+    <ProductTourGuide routeName={route.name} routeQuery={route.query} {onnavigate} />
     <!-- A private hub of the reader's was opened through the emergency access: told once, in a
          dialog, at a moment nothing else holds the reader (ADR-0073 §4). -->
     <EmergencyNotices onnavigate={go} />

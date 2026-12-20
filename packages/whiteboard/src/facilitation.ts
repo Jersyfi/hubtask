@@ -13,11 +13,21 @@
  * keep both; the votes past the voter's number, given at once, are not counted. A board that kept
  * a voter's votes as one list (`session:voter`) is still read.
  *
+ * **Votes shown at the end** (`specification-client.md` §10.2): while such a vote runs each device
+ * draws only its own votes on the objects; everyone's appear once it ends. The votes are in the
+ * document every participant holds, so this is the screen's courtesy, as private mode is.
+ *
  * **The timer** keeps when it ends (or, paused, what was left), not a ticking number, so every
  * device counts down by its own clock.
+ *
+ * **Private mode** (§10.2) is `private` in the map while it is on: who switched it on and when.
+ * The objects put meanwhile carry `covered` in their own map (`Board.add`); *Reveal* takes every
+ * cover off and ends it in one change.
  */
 
 import * as Y from 'yjs';
+
+import type { Board } from './scene.ts';
 
 export interface Voting {
   id: string;
@@ -26,6 +36,14 @@ export interface Voting {
   anonymous: boolean;
   open: boolean;
   startedBy: string;
+  /** Each person sees only their own votes until the vote ends. */
+  shownAtEnd: boolean;
+}
+
+/** Private mode while it is on: who switched it on, and when (epoch ms). */
+export interface Private {
+  by: string;
+  since: number;
 }
 
 export interface Timer {
@@ -47,20 +65,38 @@ interface Ballot {
   listed?: number;
 }
 
+/** The live document's map of the session: the vote's state, the timer, private mode. */
+const SESSION = 'facilitation';
+
+/**
+ * The origin of *Reveal*'s change: nobody's to undo. Undone, it would cover every note again for
+ * everyone while private mode stays ended.
+ */
+const REVEALED = Symbol('revealed');
+
+/** The origin of private mode's start: the old covers it takes off are nobody's to undo either. */
+const STARTED = Symbol('started');
+
+/** Whether private mode is on in a board's live document: a cover counts only while it is (§10.2). */
+export function isPrivateOn(doc: Y.Doc): boolean {
+  const raw = doc.getMap(SESSION).get('private') as { on?: unknown } | undefined;
+  return raw?.on === true;
+}
+
 /** A board's voting session and timer in its live document. */
 export class Facilitation {
   readonly #map: Y.Map<unknown>;
   readonly #votes: Y.Map<string[] | string>;
 
   constructor(doc: Y.Doc) {
-    this.#map = doc.getMap('facilitation');
+    this.#map = doc.getMap(SESSION);
     this.#votes = doc.getMap<string[] | string>('votes');
   }
 
   get voting(): Voting | undefined {
     const raw = this.#map.get('voting') as Partial<Voting> | undefined;
     if (!raw || typeof raw.id !== 'string') return undefined;
-    return { id: raw.id, perPerson: Number(raw.perPerson ?? 3), anonymous: raw.anonymous === true, open: raw.open === true, startedBy: String(raw.startedBy ?? '') };
+    return { id: raw.id, perPerson: Number(raw.perPerson ?? 3), anonymous: raw.anonymous === true, open: raw.open === true, startedBy: String(raw.startedBy ?? ''), shownAtEnd: raw.shownAtEnd === true };
   }
 
   /** Starts a new session; the votes of an earlier one are cleared. */
@@ -114,6 +150,18 @@ export class Facilitation {
     kept.splice(ballot.listed, 1);
     this.#votes.set(ballot.key, kept);
     return true;
+  }
+
+  /**
+   * The counts this voter's device draws on the objects, and whether they are the voter's own:
+   * while a vote shown at the end runs, only theirs; otherwise everyone's.
+   */
+  shownTo(voter: string): { counts: Map<string, number>; isOwn: boolean } {
+    const voting = this.voting;
+    if (!voting?.open || !voting.shownAtEnd) return { counts: this.results().counts, isOwn: false };
+    const counts = new Map<string, number>();
+    for (const id of this.votesOf(voter)) counts.set(id, (counts.get(id) ?? 0) + 1);
+    return { counts, isOwn: true };
   }
 
   /** The votes each object got, most first; and how many people voted. */
@@ -202,8 +250,50 @@ export class Facilitation {
     return { left: timer.left ?? 0, running: false };
   }
 
-  observe(changed: () => void): () => void {
-    const handler = () => changed();
+  get private(): Private | undefined {
+    const raw = this.#map.get('private') as Partial<Private> & { on?: unknown } | undefined;
+    if (!raw || !this.#map.doc || !isPrivateOn(this.#map.doc)) return undefined;
+    return { by: String(raw.by ?? ''), since: Number(raw.since ?? 0) };
+  }
+
+  /**
+   * Switches private mode on: the objects put from now on are covered for all but their maker. A
+   * cover that counts for nothing comes off in the same change, so it never counts: one on a note
+   * put, or brought back by an undo, a redo or a restore, on a device that had not yet received
+   * another person's *Reveal* - its words everyone has read since.
+   */
+  startPrivate(board: Board, by: string, now: number): void {
+    const start = () => {
+      board.uncoverAll();
+      this.#map.set('private', { on: true, by, since: now });
+    };
+    if (this.#map.doc) this.#map.doc.transact(start, STARTED);
+    else start();
+  }
+
+  /**
+   * Switches private mode on where it is off, for a cover that a restore, an undo or a redo puts on
+   * the board (§10.2): written in the caller's change, so the cover counts from the change that
+   * brings it. No cover comes off, unlike `startPrivate`: these are the ones to count.
+   */
+  holdPrivate(by: string, now: number): void {
+    if (!this.#map.doc || !isPrivateOn(this.#map.doc)) this.#map.set('private', { on: true, by, since: now });
+  }
+
+  /**
+   * Takes every object's cover off and ends private mode, in one change everyone sees at once and
+   * nobody undoes.
+   */
+  reveal(board: Board): void {
+    this.#map.doc?.transact(() => {
+      board.uncoverAll();
+      this.#map.delete('private');
+    }, REVEALED);
+  }
+
+  /** Tells `changed` of each change, and whether this device made it (`isOwn`) or it arrived. */
+  observe(changed: (isOwn: boolean) => void): () => void {
+    const handler = (_: unknown, transaction: Y.Transaction) => changed(transaction.local);
     this.#map.observe(handler);
     this.#votes.observe(handler);
     return () => {

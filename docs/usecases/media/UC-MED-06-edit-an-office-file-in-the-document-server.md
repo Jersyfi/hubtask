@@ -7,7 +7,7 @@ deployments: [D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-05, P-06, P-09]
 state: verified
 tasks: []
-checked_by: [infrastructure/httpclient/EnteredServer_test.go, presentation/webui/Framing_test.go, core/application/service/media/Framing_test.go, test/integration/wopi_contract_test.go, apps/webapp/e2e/fileviewer.test.mjs, core/application/service/media/Wopi_test.go, core/application/service/knowledge/Media_test.go, apps/webapp/src/lib/files/documentServer.test.ts, infrastructure/documentserver/Server_test.go, test/integration/wopi_repository_test.go, infrastructure/security/WopiToken_test.go, core/domain/model/media/Wopi_test.go]
+checked_by: [infrastructure/httpclient/EnteredServer_test.go, presentation/webui/Framing_test.go, core/application/service/media/Framing_test.go, test/integration/wopi_contract_test.go, apps/webapp/e2e/fileviewer.test.mjs, core/application/service/media/Wopi_test.go, test/integration/whiteboard_template_files_test.go, core/application/service/knowledge/Media_test.go, apps/webapp/src/lib/files/documentServer.test.ts, infrastructure/documentserver/Server_test.go, test/integration/wopi_repository_test.go, infrastructure/security/WopiToken_test.go, core/domain/model/media/Wopi_test.go]
 ---
 
 # Edit an office file in the document server
@@ -30,8 +30,9 @@ is kept.
    vendor's browser office, with an https address, in the workspace's settings; only STRUCTURE at
    the workspace may, never an agent.
 2. *Bearbeiten* appears only on an office file, only where a document server is chosen, and only
-   for a person who may change an entry, a board or a page holding the file; a page's writers
-   are those who may write it, as the knowledge module answers (UC-DOC-14).
+   for a person who may change an entry, a board or a page holding the file, never for a file a
+   template of the workspace keeps; a page's writers are those who may write it, as the knowledge
+   module answers (UC-DOC-14).
 3. The document server reaches the file only with a token for this person and this file, short
    lived, never logged; a forged, expired or foreign token opens nothing.
 4. Each call of the server is asked again whether its person may still read the file, and to save,

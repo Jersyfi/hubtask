@@ -35,6 +35,7 @@ func TestTheOperatorPlacesTheHoldsOfARewoundPeriodAgain(t *testing.T) {
 	recoveredTo := created.Add(-24 * time.Hour)
 	placedAt := created.Add(2 * time.Hour)
 	inForce, released := freshID(t), freshID(t)
+	releaseAfter(ctx, t, inForce, released)
 
 	unitOfWork := postgres.NewUnitOfWork(appPool(ctx, t))
 	fixed := portclock.Fixed(created.Add(72 * time.Hour))
@@ -128,6 +129,7 @@ func TestTheHoldsOfARewoundPeriodAreReadFromTheTemporaryCluster(t *testing.T) {
 	collection := collectionFor(ctx, t, tenantA, authorA)
 	placedAt := created.Add(3 * time.Hour)
 	mine, mineReleased, theirs := freshID(t), freshID(t), freshID(t)
+	releaseAfter(ctx, t, mine, mineReleased)
 	cluster, err := pgxpool.New(ctx, adminDSN)
 	if err != nil {
 		t.Fatal(err)
@@ -216,6 +218,22 @@ func TestTheHoldsOfARewoundPeriodAreReadFromTheTemporaryCluster(t *testing.T) {
 	if n := countIn(ctx, t, `SELECT count(*) FROM legal_hold WHERE id = $1`, theirs.String()); n != 0 {
 		t.Error("another workspace's hold was placed")
 	}
+}
+
+// releaseAfter releases the holds a test placed in force in the shared workspace once it ends: a
+// workspace-wide hold left standing turns every later removal there into a mark.
+func releaseAfter(ctx context.Context, t *testing.T, holds ...shared.ID) {
+	t.Helper()
+	ids := make([]string, 0, len(holds))
+	for _, id := range holds {
+		ids = append(ids, id.String())
+	}
+	t.Cleanup(func() {
+		if _, err := adminPool(ctx, t).Exec(ctx, `UPDATE legal_hold SET released_at = now(), released_by = placed_by
+			WHERE id = ANY($1::uuid[]) AND released_at IS NULL`, ids); err != nil {
+			t.Errorf("releasing the holds: %v", err)
+		}
+	})
 }
 
 // recoveredCluster is a second database on the test server, migrated like the suite's own: the

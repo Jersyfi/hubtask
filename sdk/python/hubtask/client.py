@@ -3837,6 +3837,10 @@ class Client:
         """Make a new whiteboard"""
         return self._call("POST", "/hubs/{hubId}/whiteboards", {"hubId": hub_id}, None, {}, body, "json", "application/json", "json")
 
+    def convert_whiteboard_file(self, hub_id: str, body: "WhiteboardConvertRequest", *, idempotency_key: str | None = None) -> "WhiteboardConversion":
+        """Read a file as whiteboard objects"""
+        return self._call("POST", "/hubs/{hubId}/whiteboards:convert", {"hubId": hub_id}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
+
     def read_whiteboard(self, whiteboard_id: str) -> "WhiteboardRead":
         """Read a whiteboard"""
         return self._call("GET", "/whiteboards/{whiteboardId}", {"whiteboardId": whiteboard_id}, None, {}, None, "none", None, "json")
@@ -3893,6 +3897,10 @@ class Client:
         """Take a whiteboard comment back"""
         return self._call("DELETE", "/whiteboard-comments/{commentId}", {"commentId": comment_id}, None, {}, None, "none", None, "void")
 
+    def list_whiteboard_media(self, whiteboard_id: str, *, query: dict[str, Any] | None = None) -> "MediaPage":
+        """A whiteboard's files with their download targets"""
+        return self._call("GET", "/whiteboards/{whiteboardId}/media", {"whiteboardId": whiteboard_id}, query, {}, None, "none", None, "json")
+
     def attach_whiteboard_media(self, whiteboard_id: str, body: "WhiteboardMediaPlacement") -> "WhiteboardMediaPlacement":
         """Place an uploaded file on a whiteboard"""
         return self._call("POST", "/whiteboards/{whiteboardId}/media", {"whiteboardId": whiteboard_id}, None, {}, body, "json", "application/json", "json")
@@ -3908,3 +3916,23 @@ class Client:
     def name_whiteboard_version(self, whiteboard_id: str, seq: str, body: "PageVersionName") -> "PageVersionNamed":
         """Name a version of a whiteboard"""
         return self._call("PATCH", "/whiteboards/{whiteboardId}/versions/{seq}", {"whiteboardId": whiteboard_id, "seq": seq}, None, {}, body, "json", "application/merge-patch+json", "json")
+
+    def list_whiteboard_templates(self, *, query: dict[str, Any] | None = None) -> "WhiteboardTemplateList":
+        """The workspace's whiteboard templates"""
+        return self._call("GET", "/whiteboard-templates", {}, query, {}, None, "none", None, "json")
+
+    def create_whiteboard_template(self, body: "WhiteboardTemplateCreate", *, idempotency_key: str | None = None) -> "WhiteboardTemplateRead":
+        """Keep a board or a frame as a template of the workspace"""
+        return self._call("POST", "/whiteboard-templates", {}, None, {"Idempotency-Key": idempotency_key}, body, "json", "application/json", "json")
+
+    def read_whiteboard_template(self, whiteboard_template_id: str) -> "WhiteboardTemplateRead":
+        """Read a whiteboard template with its objects"""
+        return self._call("GET", "/whiteboard-templates/{whiteboardTemplateId}", {"whiteboardTemplateId": whiteboard_template_id}, None, {}, None, "none", None, "json")
+
+    def change_whiteboard_template(self, whiteboard_template_id: str, body: "WhiteboardTemplateChange", *, if_match: str | None = None) -> "WhiteboardTemplate":
+        """Rename or describe a whiteboard template"""
+        return self._call("PATCH", "/whiteboard-templates/{whiteboardTemplateId}", {"whiteboardTemplateId": whiteboard_template_id}, None, {"If-Match": if_match}, body, "json", "application/merge-patch+json", "json")
+
+    def remove_whiteboard_template(self, whiteboard_template_id: str, *, if_match: str | None = None) -> None:
+        """Remove a whiteboard template"""
+        return self._call("DELETE", "/whiteboard-templates/{whiteboardTemplateId}", {"whiteboardTemplateId": whiteboard_template_id}, None, {"If-Match": if_match}, None, "none", None, "void")

@@ -74,7 +74,7 @@ func (r reader) Permitted(_ context.Context, actor appshared.ActorContext, reque
 func TestABoardListsWhatPointsAtIt(t *testing.T) {
 	s, boards, _ := studio(gate{})
 	s.Texts, s.Entries, s.Reader = texts{}, entries{}, reader{}
-	created, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Retro"})
+	created, _, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Retro"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestABoardListsWhatPointsAtIt(t *testing.T) {
 func TestABoardsBacklinksAreClosedToWhoCannotReadIt(t *testing.T) {
 	s, _, _ := studio(gate{})
 	s.Texts, s.Entries, s.Reader = texts{}, entries{}, reader{}
-	created, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: private, Title: "Reorg"})
+	created, _, err := CreateWhiteboard{Studio: s}.Execute(context.Background(), actor(anna), CreateWhiteboardCommand{HubID: private, Title: "Reorg"})
 	if err != nil {
 		t.Fatal(err)
 	}

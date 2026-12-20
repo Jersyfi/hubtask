@@ -271,6 +271,71 @@ test('a hundred tabs whose streams a drain ended come back spread, not in the sa
   assert.ok(seconds.size >= 8, `100 waits fell into ${seconds.size} quarter-seconds: not spread`);
 });
 
+/** A wait that never ends by itself: the hour the server asked for, as long as a test lasts. */
+function hours() {
+  const seen: number[] = [];
+  return { seen, wait: (ms: number) => {
+    seen.push(ms);
+    return new Promise<void>(() => {});
+  } };
+}
+
+test('a stream the server closed with its word is opened again only after it, or when the network returns', async () => {
+  const transport = new FakeTransport().streamSessions({ events: [{ data: '', retryMs: 3_600_000 }] });
+  const engine = new SyncEngine({ transport });
+  const pause = hours();
+
+  const stop = engine.listen({ pathsFor, wait: pause.wait, random: () => 0.5 });
+  await settle();
+  assert.deepEqual(pause.seen, [3_600_000]);
+  assert.equal(transport.streams.length, 1, 'opened again before the hour the server asked for');
+
+  engine.reconnect();
+  await settle();
+  stop();
+  assert.equal(transport.streams.length, 2, 'the network returned and the stream waited on');
+  assert.deepEqual(pause.seen, [3_600_000, 3_600_000], 'the server\'s word holds for the next close again');
+});
+
+test('a read that failed is asked again once when the network returns, not on a loop', async () => {
+  const transport = new FakeTransport()
+    .fail(`/items/${ITEM}`, new TransportError('offline'))
+    .streamSessions({ events: [{ data: '', retryMs: 3_600_000 }] });
+  const engine = new SyncEngine({ transport });
+  const pause = hours();
+  const stop = engine.listen({ pathsFor, wait: pause.wait, random: () => 0.5 });
+  await settle();
+
+  engine.subscribe({ path: `/items/${ITEM}` }, () => {});
+  await settle();
+  const reads = () => transport.calls.filter((call) => call.path === `/items/${ITEM}`).length;
+  assert.equal(reads(), 1);
+
+  transport.recover(`/items/${ITEM}`).answer(`/items/${ITEM}`, { id: ITEM });
+  engine.reconnect();
+  await settle(12);
+  stop();
+  assert.equal(reads(), 2, 'read again once at the reconnect');
+  assert.equal(pause.seen.length, 2, 'and the loop waits the server\'s word again');
+});
+
+test('a wait the server named in Retry-After is not cut short by the network returning', async () => {
+  const transport = new FakeTransport().streamSessions(
+    { refuse: new TransportError('problem', { status: 503, code: 'sync.stream_unavailable', retryAfterMs: 12_000 }) },
+    { open: true },
+  );
+  const engine = new SyncEngine({ transport });
+  const pause = hours();
+
+  const stop = engine.listen({ pathsFor, wait: pause.wait, random: () => 0 });
+  await settle();
+  engine.reconnect();
+  await settle();
+  stop();
+  assert.deepEqual(pause.seen, [12_000]);
+  assert.equal(transport.streams.length, 1, 'asked again before the Retry-After the server named');
+});
+
 test('a connection that will not open backs off, doubling', async () => {
   const transport = new FakeTransport().streamSessions({ refuse: new TransportError('offline') });
   const engine = new SyncEngine({ transport });

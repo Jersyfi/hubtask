@@ -4836,6 +4836,11 @@ export class HubtaskClient {
     return this.call("POST", "/hubs/{hubId}/whiteboards", { "hubId": hubId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** Read a file as whiteboard objects */
+  convertWhiteboardFile(hubId: string, body: NonNullable<operations["convertWhiteboardFile"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["convertWhiteboardFile"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/hubs/{hubId}/whiteboards:convert", { "hubId": hubId }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** Read a whiteboard */
   readWhiteboard(whiteboardId: string, options: CallOptions = {}): Promise<operations["readWhiteboard"]['responses'][200]['content']["application/json"]> {
     return this.call("GET", "/whiteboards/{whiteboardId}", { "whiteboardId": whiteboardId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
@@ -4906,6 +4911,11 @@ export class HubtaskClient {
     return this.call("DELETE", "/whiteboard-comments/{commentId}", { "commentId": commentId }, undefined, {  }, undefined, "none", undefined, "void", options.signal);
   }
 
+  /** A whiteboard's files with their download targets */
+  listWhiteboardMedia(whiteboardId: string, options: CallOptions & { readonly query?: NonNullable<operations["listWhiteboardMedia"]['parameters']['query']> } = {}): Promise<operations["listWhiteboardMedia"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/whiteboards/{whiteboardId}/media", { "whiteboardId": whiteboardId }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
   /** Place an uploaded file on a whiteboard */
   attachWhiteboardMedia(whiteboardId: string, body: NonNullable<operations["attachWhiteboardMedia"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["attachWhiteboardMedia"]['responses'][200]['content']["application/json"]> {
     return this.call("POST", "/whiteboards/{whiteboardId}/media", { "whiteboardId": whiteboardId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
@@ -4924,5 +4934,30 @@ export class HubtaskClient {
   /** Name a version of a whiteboard */
   nameWhiteboardVersion(whiteboardId: string, seq: string, body: NonNullable<operations["nameWhiteboardVersion"]['requestBody']>['content']["application/merge-patch+json"], options: CallOptions = {}): Promise<operations["nameWhiteboardVersion"]['responses'][200]['content']["application/json"]> {
     return this.call("PATCH", "/whiteboards/{whiteboardId}/versions/{seq}", { "whiteboardId": whiteboardId, "seq": seq }, undefined, {  }, body, "json", "application/merge-patch+json", "json", options.signal);
+  }
+
+  /** The workspace's whiteboard templates */
+  listWhiteboardTemplates(options: CallOptions & { readonly query?: NonNullable<operations["listWhiteboardTemplates"]['parameters']['query']> } = {}): Promise<operations["listWhiteboardTemplates"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/whiteboard-templates", {  }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Keep a board or a frame as a template of the workspace */
+  createWhiteboardTemplate(body: NonNullable<operations["createWhiteboardTemplate"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly idempotencyKey?: string } = {}): Promise<operations["createWhiteboardTemplate"]['responses'][201]['content']["application/json"]> {
+    return this.call("POST", "/whiteboard-templates", {  }, undefined, { "Idempotency-Key": options.idempotencyKey }, body, "json", "application/json", "json", options.signal);
+  }
+
+  /** Read a whiteboard template with its objects */
+  readWhiteboardTemplate(whiteboardTemplateId: string, options: CallOptions = {}): Promise<operations["readWhiteboardTemplate"]['responses'][200]['content']["application/json"]> {
+    return this.call("GET", "/whiteboard-templates/{whiteboardTemplateId}", { "whiteboardTemplateId": whiteboardTemplateId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
+  }
+
+  /** Rename or describe a whiteboard template */
+  changeWhiteboardTemplate(whiteboardTemplateId: string, body: NonNullable<operations["changeWhiteboardTemplate"]['requestBody']>['content']["application/merge-patch+json"], options: CallOptions & { readonly ifMatch?: string } = {}): Promise<operations["changeWhiteboardTemplate"]['responses'][200]['content']["application/json"]> {
+    return this.call("PATCH", "/whiteboard-templates/{whiteboardTemplateId}", { "whiteboardTemplateId": whiteboardTemplateId }, undefined, { "If-Match": options.ifMatch }, body, "json", "application/merge-patch+json", "json", options.signal);
+  }
+
+  /** Remove a whiteboard template */
+  removeWhiteboardTemplate(whiteboardTemplateId: string, options: CallOptions & { readonly ifMatch?: string } = {}): Promise<void> {
+    return this.call("DELETE", "/whiteboard-templates/{whiteboardTemplateId}", { "whiteboardTemplateId": whiteboardTemplateId }, undefined, { "If-Match": options.ifMatch }, undefined, "none", undefined, "void", options.signal);
   }
 }

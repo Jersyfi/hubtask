@@ -5,6 +5,8 @@ package security
 
 import (
 	"encoding/base64"
+	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -92,4 +94,29 @@ func swapTenant(t *testing.T, token string, from, to shared.ID) string {
 		t.Fatalf("the token does not carry the tenant where it was expected")
 	}
 	return base64.RawURLEncoding.EncodeToString(append(head, to.String()...))
+}
+
+// A token is no longer than mediaTokenMaxLength, and a longer one is refused before it is decoded.
+func TestAMediaTokenLongerThanOneCanBeIsRefused(t *testing.T) {
+	issuer := NewMediaTokenIssuer(secret.New("an installation secret of decent length"))
+	tenantID := shared.ID("018f2a1b-0000-7000-8000-0000000000aa")
+	mediaID := shared.ID("018f2a1b-0000-7000-8000-0000000000bb")
+	now := time.Unix(1_800_000_000, 0)
+	token := issuer.Issue(MediaTokenDownload, tenantID, mediaID, now.Add(time.Hour))
+	if len(token) != mediaTokenMaxLength {
+		t.Fatalf("a token is %d long, the bound %d", len(token), mediaTokenMaxLength)
+	}
+	if _, err := issuer.Validate(token, MediaTokenDownload, mediaID, now); err != nil {
+		t.Fatalf("a token of the bound's length: %v", err)
+	}
+	long := token + strings.Repeat("A", 1<<20)
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	if _, err := issuer.Validate(long, MediaTokenDownload, mediaID, now); err == nil {
+		t.Fatal("a token past the bound was accepted")
+	}
+	runtime.ReadMemStats(&after)
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 64<<10 {
+		t.Errorf("a token of 1 MiB took %d KiB; it is refused before it is decoded", allocated>>10)
+	}
 }

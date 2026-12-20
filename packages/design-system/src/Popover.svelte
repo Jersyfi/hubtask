@@ -34,6 +34,8 @@
      * opening the same picker the rail opens (one picker from every door).
      */
     at?: HTMLElement;
+    /** Opened from `at` by a press, not a key: focus moves in without the keyboard's ring, as from a trigger. */
+    isOpenedByPress?: boolean;
     children: Snippet;
     /**
      * Stays at its trigger on every width: the navigation's and the app bar's own. Every other
@@ -58,6 +60,7 @@
     children,
     isAnchored = false,
     at,
+    isOpenedByPress = false,
     sheetActions,
     hasTip = false,
   }: Props = $props();
@@ -85,17 +88,26 @@
     'aria-expanded': isOpen,
     'aria-controls': isOpen ? id : undefined,
     'aria-haspopup': 'dialog',
-    onclick: () => toggle(),
+    onclick: (event: MouseEvent) => toggle(event),
   });
 
-  function toggle() {
+  /**
+   * Opened by a press, not a key: the first row takes the focus without the keyboard's ring, which
+   * the browser would otherwise hand on from a field that was typed in (2.4.7 asks it of keys).
+   */
+  let isPressed = false;
+
+  function toggle(event: MouseEvent) {
     opener = document.activeElement;
+    // A click from a key press carries no count of presses.
+    isPressed = event.detail > 0;
     isOpen = !isOpen;
   }
 
   function close() {
     if (!isOpen) return;
     isOpen = false;
+    isPressed = false;
     // The trigger can be gone - the popover's own content may have removed it - and focusing a
     // detached element drops focus on the body without saying so.
     if (!focusReturn(opener)) focusReturn(anchor?.firstElementChild);
@@ -131,7 +143,7 @@
     const release = openOverlay({ layer: 'popover', trigger: from, surface, placement, tip: hasTip ? { onLost: lose } : undefined, onDismiss: close });
     // Focus moves into the surface: a popover that opened behind the reader's focus is one they
     // have to hunt for with the Tab key.
-    focusables(surface)[0]?.focus();
+    focusables(surface)[0]?.focus(isPressed || isOpenedByPress ? { focusVisible: false } : undefined);
     return release;
   });
 </script>

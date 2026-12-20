@@ -14,7 +14,7 @@
 // the reason this package can be exercised headlessly at all (ADR-0033 §2).
 
 import { TransportError } from './errors.ts';
-import type { ByteReceive, ByteTransfer, Clock, RequestOptions, Storage, Transport } from './ports.ts';
+import type { ByteReceive, ByteTransfer, Clock, RequestOptions, Response, Storage, Transport } from './ports.ts';
 import { systemClock } from './ports.ts';
 import type { ChangeRecord } from './schema.ts';
 import { META, Replica, collectionOf } from './replica.ts';
@@ -40,6 +40,40 @@ export const DEFAULT_IDLE_TIMEOUT_MS = 45_000;
 export const RECONNECT_BASE_MS = 1_000;
 /** The longest the engine waits between attempts. A tab left open overnight still comes back. */
 export const RECONNECT_MAX_MS = 30_000;
+/** How many refusals by the limiter in a row a read or a write meets before its caller is told. */
+const REFUSED_TRIES = 6;
+/** The longest wait the server may name for a refusal the engine still asks again by itself. */
+const REFUSED_LONGEST_WAIT_MS = 5_000;
+/** The wait a refusal by the limiter names, at least a second: none named counts as one. */
+const refusedWait = (error: TransportError): number => Math.max(error.retryAfterMs ?? 0, 1_000);
+/**
+ * The wait, before its spread, after which a refusal is asked again - or nothing: a longer wait is
+ * the caller's to say, and so is the sixth refusal in a row.
+ */
+const askAgainAfter = (error: TransportError, refusals: number): number | undefined => {
+  const named = refusedWait(error);
+  return named > REFUSED_LONGEST_WAIT_MS || refusals >= REFUSED_TRIES ? undefined : named;
+};
+/**
+ * What a request of a session that ended fails with: the failure of a stopped request. After
+ * `reset` or `release` the token may be the next person's, so nothing the last one asked goes out.
+ */
+const sessionEnded = (session: AbortSignal): TransportError => new TransportError('timeout', { cause: session.reason });
+/** The caller's signal and its session's, as one. */
+const stopOf = (signal: AbortSignal | undefined, session: AbortSignal): AbortSignal =>
+  signal ? AbortSignal.any([signal, session]) : session;
+/** The limiter's levels that count a signed-in caller: its token, its workspace's ceiling, its workspace. */
+const SIGNED_IN_LEVELS: ReadonlySet<string> = new Set(['credential', 'token', 'tenant']);
+/**
+ * A write the rate limiter refused on a signed-in caller's budget. The limiter answers before
+ * anything reads or stores the request, the idempotency guard included, so it never ran and may be
+ * sent again unchanged (RFC 9110 §9.2.2, offline-sync.md §1). A use case's own 429 carries its own
+ * code; a request without a bearer - a sign-in, a public form - spends the address's budget against
+ * guessing, which is not asked again.
+ */
+const refusedByLimiter = (cause: unknown, bearer: string | undefined): cause is TransportError =>
+  cause instanceof TransportError && cause.status === 429 && cause.detailCode === 'access.rate_limit_exceeded' &&
+  bearer !== undefined && SIGNED_IN_LEVELS.has(cause.params?.['level'] ?? '');
 /** The server's code for a stream refused at a cap: the server is up and busy. */
 const STREAM_REFUSED = 'sync.stream_unavailable';
 /** Why the stream is not attached, where it is known: refused at the server's cap. */
@@ -219,6 +253,24 @@ export interface MutateOptions {
    * queued rather than sent is not stopped by it - it is no longer this call's to stop.
    */
   readonly signal?: AbortSignal;
+  /**
+   * The call is a read sent as a `POST` - a search, a preview, an evaluation: it changes nothing,
+   * so it is never queued and makes nothing stale, and a refusal by the limiter (`429`) is asked
+   * again by the rule of a read while the caller awaits it and its `signal` has not stopped it.
+   * Never set on a call that changes anything: a write is sent again after the limiter's own
+   * refusal only, never after a 429 a use case answered.
+   * Taken on a `POST` only; any other method with it is refused before it is sent.
+   */
+  readonly read?: boolean;
+}
+
+/** What `refresh` takes beyond the request. */
+export interface RefreshOptions {
+  /**
+   * The caller paces the limiter's refusals itself, as the board's pictures do: a `429` is answered
+   * at once instead of being asked again here.
+   */
+  readonly paced?: boolean;
 }
 
 /**
@@ -285,7 +337,8 @@ export interface ListenOptions {
    * How the engine waits between attempts, injected so a test does not spend the wait.
    *
    * The default is a timer that ends early when the listener is stopped — a tab closing must not
-   * be held open by a thirty-second backoff nobody is waiting for any more.
+   * be held open by a thirty-second backoff nobody is waiting for any more. `reconnect` ends either
+   * early too, unless the server named the wait in `Retry-After`.
    */
   readonly wait?: (ms: number) => Promise<void>;
 }
@@ -380,6 +433,13 @@ export interface SyncEngineOptions {
    * apps walk pages: their copy is the offline promise, and a phone is cut short more often.
    */
   readonly firstSynchronisation?: 'snapshot' | 'pages';
+  /**
+   * A number in [0, 1) that spreads the wait before a read the limiter refused is asked again,
+   * injected so a test can fix it. The default is `Math.random`: it schedules, it identifies nothing.
+   */
+  readonly random?: () => number;
+  /** How the engine waits before asking a refused read again, injected so a test does not spend the wait. */
+  readonly wait?: (ms: number) => Promise<void>;
 }
 
 /** The subprotocol the server answers a live document with, and the prefix that carries a bearer. */
@@ -416,10 +476,16 @@ export class SyncEngine {
   #scope: HeldScope | undefined;
   readonly #holdsFiles: boolean;
   readonly #snapshotFirst: boolean;
+  readonly #random: () => number;
+  readonly #wait: (ms: number) => Promise<void>;
   /** The queue, once a store is attached. */
   #queue: Queue | undefined;
   /** Whether the last call reached the server: the other half of offline-sync.md §1's write rule. */
   #reachable = true;
+  /** The direct writes made while an earlier one waits after the limiter's refusal (`#write`). */
+  #chain: WriteChain | undefined;
+  /** Stopped at `reset` and `release`: what the session that ended still waits to send ends with it. */
+  #session = new AbortController();
   /** The push in flight, so that a second trigger joins it rather than racing it. */
   #pushing: Promise<void> | undefined;
   /** What the queue's subscribers were last told, and who they are. */
@@ -434,6 +500,8 @@ export class SyncEngine {
   #hlc: HybridClock | undefined;
   /** Ends the stream connection of each running listen loop, so its next turn catches up at once. */
   readonly #turns = new Set<() => void>();
+  /** Ends the wait of each listen loop waiting to reconnect, where the network returning may end it. */
+  readonly #waits = new Set<() => void>();
 
   constructor(options: SyncEngineOptions) {
     this.#transport = options.transport;
@@ -449,6 +517,8 @@ export class SyncEngine {
     this.#bound = options.bound;
     this.#holdsFiles = options.holdsFiles === true;
     this.#snapshotFirst = options.firstSynchronisation !== 'pages';
+    this.#random = options.random ?? Math.random;
+    this.#wait = options.wait ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
   /**
@@ -587,26 +657,37 @@ export class SyncEngine {
    * subscribe registers a listener for a resource and starts loading it.
    *
    * The listener is called at once with the current state - `idle` on the first subscriber,
-   * whatever is already known on the second - so a caller never has to ask separately what it
-   * missed. It returns the unsubscribe, and the last unsubscriber leaves the entry in place: a
-   * component that unmounts and remounts finds what it had.
+   * whatever is already known on the second, `loading` for a refusal nobody saw - so a caller
+   * never has to ask separately what it missed. It returns the unsubscribe, and the last
+   * unsubscriber leaves the entry in place: a component that unmounts and remounts finds what it had.
    */
   subscribe<T>(request: ResourceRequest, listener: Listener<T>): Unsubscribe {
     const entry = this.#entryFor<T>(request);
     entry.listeners.add(listener as Listener<unknown>);
-    listener(entry.state as ResourceState<T>);
+    // A refusal nobody saw is asked again below: the screen waits for that answer rather than show it.
+    listener((entry.unasked && entry.state.status === 'failed' ? { status: 'loading' } : entry.state) as ResourceState<T>);
 
-    if (entry.state.status === 'idle') void this.#load(request, entry);
+    if (entry.state.status === 'idle' || entry.unasked) void this.#load(request, entry);
 
     return () => {
       entry.listeners.delete(listener as Listener<unknown>);
     };
   }
 
-  /** Reads the resource again, whatever state it is in. What a "retry" button calls. */
-  async refresh<T>(request: ResourceRequest): Promise<ResourceState<T>> {
+  /**
+   * Reads the resource again, whatever state it is in. What a "retry" button calls. Its caller
+   * awaits the answer, so it listens as a screen does: a read the limiter refused is asked again
+   * until it is answered, unless the caller paces itself.
+   */
+  async refresh<T>(request: ResourceRequest, options: RefreshOptions = {}): Promise<ResourceState<T>> {
     const entry = this.#entryFor<T>(request);
-    await this.#load(request, entry);
+    const awaits = options.paced ? 0 : 1;
+    entry.awaited = (entry.awaited ?? 0) + awaits;
+    try {
+      await this.#load(request, entry);
+    } finally {
+      entry.awaited -= awaits;
+    }
     return entry.state as ResourceState<T>;
   }
 
@@ -643,7 +724,7 @@ export class SyncEngine {
    *
    * `idempotencyKey` is passed through rather than minted here, because it belongs to the
    * *intent* - a retry of the same intent is the same key, and only the caller knows where one
-   * intent ends. `ifMatch` is the version the caller read, and a stale one comes back as
+   * intent ends. A direct write the limiter refused is sent again under it by `#write`. `ifMatch` is the version the caller read, and a stale one comes back as
    * `version_conflict` (ADR-0025), which `TransportError.isVersionConflict` answers.
    */
   async mutate<T>(
@@ -652,6 +733,13 @@ export class SyncEngine {
     body: unknown,
     options: MutateOptions = {},
   ): Promise<T> {
+    const session = this.#session.signal;
+    if (options.read) {
+      // A PATCH, PUT or DELETE changes something by its method: taken as a read, it would be asked
+      // again after a 429 a use case answered.
+      if (method !== 'POST') throw new TypeError(`read: true is taken on a POST only, not on a ${method}`);
+      return this.#ask<T>(path, body, options, session);
+    }
     // offline-sync.md §1: direct while the queue is empty and the last call reached the server, queued
     // otherwise - and a direct write that fails to reach the server is queued too, where the
     // application knows how. Order is what decides it: a write made behind a queued one has to
@@ -665,20 +753,144 @@ export class SyncEngine {
       }
     }
     try {
-      const answer = await this.#attempt(
-        () => this.#transport.send<T>(method, path, body, this.#options(options)),
-        options.signal,
-      );
+      const answer = await this.#write<T>(method, path, body, options, session);
       this.#invalidate(options.invalidates);
       return answer.body;
     } catch (cause) {
-      // Stopped by its caller: nothing to queue - the caller no longer wants it sent.
-      if (options.signal?.aborted) throw cause;
+      // Stopped by its caller or its session: nothing to queue - nobody wants it sent any more.
+      if (options.signal?.aborted || session.aborted) throw cause;
       if (!(cause instanceof TransportError) || !unreachable(cause) || !queue || !this.#mutationFor) throw cause;
       const queued = await this.#enqueue(method, path, body, options);
       if (!queued) throw cause;
       return queued.prediction as T;
     }
+  }
+
+  /**
+   * A read sent through `mutate`: sent at once, never queued, invalidating nothing, and asked again
+   * after the limiter's refusal by the rule `#asksAgain` keeps for a resource, its caller standing
+   * in for the screen until its `signal` stops it.
+   */
+  async #ask<T>(path: string, body: unknown, options: MutateOptions, session: AbortSignal): Promise<T> {
+    const answer = await this.#sendWhileRefused(
+      () => this.#transport.send<T>('POST', path, body, this.#options(options)),
+      (cause) => cause instanceof TransportError && cause.status === 429,
+      options.signal,
+      session,
+    );
+    return answer.body;
+  }
+
+  /**
+   * A direct write, sent again unchanged - its body, key and `If-Match` - after the limiter's own
+   * refusal by the rule of a read. While it waits, a direct write made after it joins its chain and
+   * waits for it to be answered or thrown, so changes reach the server in the order they were made.
+   * The chain spends one budget: a write thrown for the limiter's refusal throws the writes held
+   * behind it with the same refusal, since the bucket that refused it refuses them too, and a write
+   * made after that starts a chain of its own. A write already on its way when an earlier one is
+   * refused is not held back: it left within one round trip of the other, and a caller whose writes
+   * depend on each other awaits the first.
+   */
+  async #write<T>(
+    method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body: unknown, options: MutateOptions, session: AbortSignal,
+  ): Promise<Response<T>> {
+    let answered = () => {};
+    const own = new Promise<void>((resolve) => { answered = resolve; });
+    let chain: WriteChain | undefined;
+    // Later writes wait for this one and for every write held before it, even when this one's caller
+    // stopped it before its turn.
+    const join = (to: WriteChain) => {
+      chain = to;
+      const turn = to.last.then(() => own);
+      to.last = turn;
+      void turn.then(() => {
+        if (this.#chain === to && to.last === turn) this.#chain = undefined;
+      });
+    };
+    const stop = stopOf(options.signal, session);
+    let bearer: string | undefined;
+    try {
+      const held = this.#chain;
+      if (held) {
+        const before = held.last;
+        join(held);
+        await this.#untilStopped(() => before, stop);
+        if (held.refusal) throw held.refusal;
+      }
+      return await this.#sendWhileRefused(
+        () => {
+          const sent = this.#options(options);
+          bearer = sent.token;
+          return this.#transport.send<T>(method, path, body, sent);
+        },
+        (cause) => refusedByLimiter(cause, bearer),
+        options.signal,
+        session,
+        () => {
+          if (!chain) join(this.#chain ??= { last: Promise.resolve() });
+        },
+      );
+    } catch (cause) {
+      if (chain && !chain.refusal && !stop.aborted && refusedByLimiter(cause, bearer)) {
+        chain.refusal = cause;
+        if (this.#chain === chain) this.#chain = undefined;
+      }
+      throw cause;
+    } finally {
+      answered();
+    }
+  }
+
+  /**
+   * Sends a request and, after a refusal `again` names, sends it again while its caller awaits it:
+   * after the wait the server names, at least a second, spread up to twice that, and up to six
+   * refusals in a row; a longer wait or the sixth refusal is thrown. `refused` is told before each wait.
+   * Nothing is sent once `session` ended, and its end ends the wait at once.
+   */
+  async #sendWhileRefused<T>(
+    send: () => Promise<Response<T>>,
+    again: (cause: unknown) => boolean,
+    signal: AbortSignal | undefined,
+    session: AbortSignal,
+    refused?: () => void,
+  ): Promise<Response<T>> {
+    const stop = stopOf(signal, session);
+    const sendInSession = () => {
+      if (session.aborted) throw sessionEnded(session);
+      return send();
+    };
+    for (let refusals = 1; ; refusals += 1) {
+      try {
+        return await this.#attempt(sendInSession, stop);
+      } catch (cause) {
+        if (!again(cause) || stop.aborted) throw cause;
+        const named = askAgainAfter(cause as TransportError, refusals);
+        if (named === undefined) throw cause;
+        refused?.();
+        await this.#untilStopped(() => this.#wait(named * (1 + this.#random())), stop);
+      }
+    }
+  }
+
+  /**
+   * Waits for what `settles` answers, ended at once by the caller's `signal` with the failure a
+   * stopped request has (`timeout`): the injected `wait` does not know the signal.
+   */
+  async #untilStopped(settles: () => Promise<void>, signal: AbortSignal | undefined): Promise<void> {
+    const failure = () => new TransportError('timeout', { cause: signal?.reason });
+    if (!signal) return settles();
+    if (signal.aborted) throw failure();
+    let stop = () => {};
+    const stopped = new Promise<never>((_, reject) => {
+      stop = () => reject(failure());
+      signal.addEventListener('abort', stop, { once: true });
+    });
+    try {
+      await Promise.race([settles(), stopped]);
+    } finally {
+      signal.removeEventListener('abort', stop);
+    }
+    if (signal.aborted) throw failure();
   }
 
   /**
@@ -797,9 +1009,9 @@ export class SyncEngine {
   /**
    * Pushes the queue: batches of at most `PUSH_BATCH`, in order, every result applied as the
    * server's word (`Queue.settle`), the push's cursor advancing the store's. Runs on every
-   * reconnect and at once when a mutation is queued while the server answers; a second trigger
-   * while one push is on its way joins it. A push that fails to reach the server leaves the
-   * queue as it was.
+   * reconnect, when the network returns and at once when a mutation is queued while the server
+   * answers; a second trigger while one push is on its way joins it. A push that fails to reach
+   * the server leaves the queue as it was.
    */
   push(): Promise<void> {
     this.#pushing ??= this.#push().finally(() => {
@@ -811,8 +1023,11 @@ export class SyncEngine {
   async #push(): Promise<void> {
     const queue = this.#queue;
     const replica = this.#replica;
+    // The queue and the replica are the session's; the token is asked per batch and may be the next one's.
+    const session = this.#session.signal;
     if (!queue || !replica) return;
     for (;;) {
+      if (session.aborted) return this.#pushEnded();
       const waiting = await queue.pending();
       if (waiting.length === 0) break;
       await this.#publishQueue({ pushing: true });
@@ -828,10 +1043,14 @@ export class SyncEngine {
       const pending = waiting.slice(0, capture < 0 ? PUSH_BATCH : Math.min(capture, PUSH_BATCH));
       let answer: { results?: readonly SyncMutationResult[]; cursor?: string | null };
       try {
-        answer = (await this.#attempt(() => this.#transport.send<{ results?: readonly SyncMutationResult[]; cursor?: string | null }>(
-          'POST', '/sync:push', { ...this.#deviceBody(), mutations: pending.map((p) => p.mutation) }, this.#options({}),
-        ))).body;
+        answer = (await this.#attempt(() => {
+          if (session.aborted) throw sessionEnded(session);
+          return this.#transport.send<{ results?: readonly SyncMutationResult[]; cursor?: string | null }>(
+            'POST', '/sync:push', { ...this.#deviceBody(), mutations: pending.map((p) => p.mutation) }, this.#options({}),
+          );
+        }, session)).body;
       } catch (cause) {
+        if (session.aborted) return this.#pushEnded();
         const error = cause instanceof TransportError ? cause : undefined;
         if (error?.detailCode === 'sync.device_revoked') {
           // This device was forgotten: nothing it holds may be pushed under its name, and
@@ -861,10 +1080,20 @@ export class SyncEngine {
         await queue.settle(mutation, result, at);
         stale.push(...(mutation.invalidates ?? []));
       }
-      if (answer.cursor) await replica.hold({ ...(await replica.position()), cursor: answer.cursor });
+      // After a release the store holds no copy: a cursor alone would make the next sign-in
+      // pull only a delta.
+      if (answer.cursor && !session.aborted) await replica.hold({ ...(await replica.position()), cursor: answer.cursor });
       await this.#publishQueue({ pushing: false });
       this.#invalidate(stale.length > 0 ? [...new Set(stale)] : undefined);
     }
+  }
+
+  /**
+   * A push whose session ended shows no push: a release may land while it publishes that it is
+   * pushing, and that state would otherwise outlive the session and carry into the next attach.
+   */
+  async #pushEnded(): Promise<void> {
+    await this.#publishQueue({ pushing: false });
   }
 
   /**
@@ -1076,7 +1305,6 @@ export class SyncEngine {
    *   hammering a server that is already shedding load.
    */
   async #listen(options: ListenOptions, signal: AbortSignal): Promise<void> {
-    const wait = options.wait ?? sleeper(signal);
     const path = options.path ?? '/stream';
     /**
      * The last cursor seen. With a store attached it is the store's, read here and written on
@@ -1090,6 +1318,8 @@ export class SyncEngine {
 
     while (!signal.aborted) {
       let pause: number;
+      /** Whether the network returning ends the wait: not one the server named in `Retry-After`. */
+      let isWakeable = true;
       // This turn's connection, which `resynchronise` ends early so that the next turn catches up
       // at once. Made before the catch-up, so that an end asked for during it is not lost.
       const turn = new AbortController();
@@ -1184,8 +1414,9 @@ export class SyncEngine {
         pause = refused
           ? // The server's word is the floor; past it the wait grows and spreads, so a full pod is
             // not asked again by every refused tab at the same second, each with a catch-up pull.
-            Math.max(error.retryAfterMs ?? 0, backoff(attempt - 1)) * (1 + 0.5 * (options.random ?? Math.random)())
+            spreadAbove(Math.max(error.retryAfterMs ?? 0, backoff(attempt - 1)), options.random ?? Math.random)
           : spread(error.retryAfterMs ?? backoff(attempt - 1), options.random ?? Math.random);
+        isWakeable = error.retryAfterMs === undefined;
         // An attempt failed and the next one is a wait away: the caller is told, once per change,
         // so that what it draws says what is true rather than what last arrived through it.
         options.onConnection?.(false, refused ? 'refused' : undefined);
@@ -1195,8 +1426,36 @@ export class SyncEngine {
       }
 
       if (signal.aborted) return;
-      if (pause > 0) await wait(pause);
+      if (pause > 0) await this.#pause(pause, isWakeable, options.wait, signal);
     }
+  }
+
+  /** The wait before the next turn; `reconnect` ends a wakeable one early. */
+  async #pause(ms: number, isWakeable: boolean, wait: ListenOptions['wait'], signal: AbortSignal): Promise<void> {
+    const woken = new AbortController();
+    const wake = () => woken.abort();
+    if (isWakeable) this.#waits.add(wake);
+    try {
+      if (!wait) return await sleeper(AbortSignal.any([signal, woken.signal]))(ms);
+      await Promise.race([
+        wait(ms),
+        new Promise<void>((resolve) => woken.signal.addEventListener('abort', () => resolve(), { once: true })),
+      ]);
+    } finally {
+      this.#waits.delete(wake);
+    }
+  }
+
+  /**
+   * The network is back - a browser's `online` event: what waited for it goes now. The queue is
+   * pushed at once, whether or not a stream runs, and a listen loop waiting to reconnect stops
+   * waiting, so its next turn catches up, pushes and reads again what failed. A stream's `retry`
+   * hint was the server asking for calm while it was reachable; it does not hold back a device
+   * that was away. A wait the server named in `Retry-After` is kept (offline-sync.md §3.3).
+   */
+  reconnect(): void {
+    void this.push().catch(() => {});
+    for (const wake of this.#waits) wake();
   }
 
   /**
@@ -1205,6 +1464,7 @@ export class SyncEngine {
    * (`offline-sync.md` §9.6).
    */
   async reset(): Promise<void> {
+    this.#endSession();
     for (const entry of this.#resources.values()) entry.listeners.clear();
     this.#resources.clear();
     const replica = this.#replica;
@@ -1226,6 +1486,7 @@ export class SyncEngine {
    * kept.
    */
   async release(): Promise<number> {
+    this.#endSession();
     const { count, rejected, conflicts } = this.#queueState;
     const owed = count + rejected.length + conflicts.length;
     const replica = this.#replica;
@@ -1243,6 +1504,16 @@ export class SyncEngine {
     this.#queueState = { count: 0, pushing: false, rejected: [], conflicts: [] };
     await replica.empty();
     return owed;
+  }
+
+  /**
+   * Ends what the session still waits to send: a write or a read waiting after the limiter's
+   * refusal, and every write held behind one, fail at once and are never sent under the next token.
+   */
+  #endSession(): void {
+    this.#session.abort();
+    this.#session = new AbortController();
+    this.#chain = undefined;
   }
 
   /**
@@ -1566,13 +1837,14 @@ export class SyncEngine {
     return entry.loading;
   }
 
-  async #read<T>(request: ResourceRequest, entry: ResourceEntry<T>): Promise<void> {
+  async #read<T>(request: ResourceRequest, entry: ResourceEntry<T>, refusals = 0, session = this.#session.signal): Promise<void> {
     // A screen that holds data keeps it while the next answer is on its way. Publishing
     // `loading` over a `ready` state tore every list down to its skeleton after every write - and
     // took the keyboard's focus to `body` with it, so a reorder by menu cost the reader the whole
     // tab order back to the row. Only the first read, and a retry after a failure, show `loading`;
     // a reload is invisible until it lands, and lands as `ready` like the first.
-    if (entry.state.status !== 'ready') this.#publish(entry, { status: 'loading' });
+    if (refusals === 0) entry.unasked = false;
+    if (entry.state.status !== 'ready' && refusals === 0) this.#publish(entry, { status: 'loading' });
     const held = request.revalidate && entry.state.status === 'ready' && entry.state.source === 'server' &&
       entry.state.etag !== undefined && (entry.pages ?? 1) === 1
       ? entry.state
@@ -1582,11 +1854,13 @@ export class SyncEngine {
       // is dropped here, because a read that invalidated would make a board reload itself. The
       // options are taken inside the call, so the retry after an exchange carries the new bearer.
       const answer = await this.#attempt(() => {
+        // A read asked again after `reset` would answer the last session's caller with the next one's data.
+        if (session.aborted) throw sessionEnded(session);
         const options = { ...this.#options(request), ifNoneMatch: held?.etag };
         return request.body === undefined
           ? this.#transport.get<T>(request.path, options)
           : this.#transport.send<T>('POST', request.path, request.body, options);
-      });
+      }, session);
       if (answer.status === 304) {
         if (!held) throw new TransportError('malformed', { status: 304 });
         const etag = answer.etag ?? held.etag;
@@ -1595,7 +1869,7 @@ export class SyncEngine {
         return;
       }
       entry.etag = answer.etag;
-      const data = (entry.pages ?? 1) > 1 ? await this.#pagesAfter(request, entry, answer.body) : answer.body;
+      const data = (entry.pages ?? 1) > 1 ? await this.#pagesAfter(request, entry, answer.body, session) : answer.body;
       this.#publish(entry, {
         status: 'ready',
         data,
@@ -1609,6 +1883,11 @@ export class SyncEngine {
       const error = cause instanceof TransportError
         ? cause
         : new TransportError('malformed', { cause });
+      if (session.aborted) {
+        // Neither the next session's copy nor a wait: the caller still awaiting it is the last session's.
+        this.#publish(entry, { status: 'failed', error: sessionEnded(session) });
+        return;
+      }
       // A read that did not reach the server is answered from the replica where one is attached
       // and can answer it: `ready` as of the store's last synchronisation, with no etag.
       // A refusal the server answered is the server's answer and is never replaced by the copy.
@@ -1619,6 +1898,22 @@ export class SyncEngine {
           return;
         }
       }
+      // Awaited only for the limiter's refusal: any other failure is published in this turn.
+      const again = error.status === 429 ? await this.#asksAgain(error, entry, refusals + 1, session) : 'no';
+      if (again === 'ended') {
+        this.#publish(entry, { status: 'failed', error: sessionEnded(session) });
+        return;
+      }
+      if (again === 'asked') return this.#read(request, entry, refusals + 1, session);
+      if (again === 'unheard') {
+        // The refusal would greet the next screen without a question asked; it asks instead.
+        if (entry.state.status === 'ready') entry.unasked = true;
+        else entry.state = { status: 'idle' };
+        return;
+      }
+      // Nobody shows it - a paced refresh, or a screen closed while the read was on its way: the
+      // caller is told at once, and the next screen asks rather than greet with the refusal.
+      if (again === 'unshown') entry.unasked = true;
       // The refusal itself was already reported by `#attempt`, which is the one place that sees
       // a 401 - here it only becomes a state a screen can render.
       this.#publish(entry, { status: 'failed', error: this.#needsConnection(error) });
@@ -1626,17 +1921,44 @@ export class SyncEngine {
   }
 
   /**
+   * Whether a read the limiter refused (`429`) is asked again: after the server's `Retry-After`,
+   * at least a second, spread up to twice that so reads refused together do not return together,
+   * and only while a screen listens or a `refresh` awaits it - before and after the wait. Nothing is published meanwhile,
+   * so the screen keeps `loading` or its data. A longer wait is the screen's to say, so the read
+   * fails at once with it, listened to or not. A screen that closed during the wait leaves the read
+   * `unheard`; any other refusal nobody listens to is `unshown`. The end of `session` ends the
+   * wait at once, as `ended`.
+   */
+  async #asksAgain<T>(
+    error: TransportError, entry: ResourceEntry<T>, refusals: number, session: AbortSignal,
+  ): Promise<'asked' | 'unheard' | 'unshown' | 'ended' | 'no'> {
+    const named = askAgainAfter(error, refusals);
+    if (named === undefined) return 'no';
+    const listened = () => entry.listeners.size > 0 || (entry.awaited ?? 0) > 0;
+    if (!listened()) return 'unshown';
+    try {
+      await this.#untilStopped(() => this.#wait(named * (1 + this.#random())), session);
+    } catch (cause) {
+      if (session.aborted) return 'ended';
+      throw cause;
+    }
+    return listened() ? 'asked' : 'unheard';
+  }
+
+  /**
    * A reload of a list the reader had paged through reads as many pages again, following the
    * fresh first page's cursor: re-reading the first alone dropped every row loadMore had appended
    * at the next change anybody made. A page that does not arrive ends the walk there, with the
-   * rows that did - fewer rows rather than none.
+   * rows that did - fewer rows rather than none. The end of `session` ends the read: no page is
+   * asked under the next session's token.
    */
-  async #pagesAfter<T>(request: ResourceRequest, entry: ResourceEntry<T>, first: T): Promise<T> {
+  async #pagesAfter<T>(request: ResourceRequest, entry: ResourceEntry<T>, first: T, session: AbortSignal): Promise<T> {
     let combined = first as Paged;
     let read = 1;
     for (; read < (entry.pages ?? 1); read += 1) {
       const cursor = combined?.page?.next_cursor;
       if (!cursor) break;
+      if (session.aborted) throw sessionEnded(session);
       try {
         const options = this.#options(request);
         const answer = request.body === undefined
@@ -1852,12 +2174,20 @@ function recordOf(data: string): ChangeRecord | undefined {
   return record as ChangeRecord;
 }
 
-/** Doubling, to a ceiling. Deterministic, because a test that cannot predict the wait cannot assert it. */
 /** A wait spread over half to one and a half of itself, so waits begun together end apart. */
 function spread(ms: number, random: () => number): number {
   return ms * (0.5 + random());
 }
 
+/**
+ * A wait of at least `ms`, spread over one to one and a half of it: where `ms` is the server's word,
+ * refused callers do not all ask again at the same second, and none asks before it.
+ */
+export function spreadAbove(ms: number, random: () => number): number {
+  return ms * (1 + 0.5 * random());
+}
+
+/** Doubling, to a ceiling. Deterministic, because a test that cannot predict the wait cannot assert it. */
 function backoff(attempt: number): number {
   return Math.min(RECONNECT_BASE_MS * 2 ** attempt, RECONNECT_MAX_MS);
 }
@@ -1896,6 +2226,14 @@ function nextPage(body: unknown, cursor: string): unknown {
   return { ...document, page: { ...page, cursor } };
 }
 
+/** Direct writes made while an earlier one waits after the limiter's refusal (`SyncEngine.#write`). */
+interface WriteChain {
+  /** Settles once the last write of the chain is answered or thrown. */
+  last: Promise<void>;
+  /** The limiter's refusal a write of the chain was thrown with: the writes held behind it end with it. */
+  refusal?: TransportError;
+}
+
 interface ResourceEntry<T> {
   /** What the map holds it under: the path, plus the document where there is one. */
   readonly key: string;
@@ -1918,4 +2256,8 @@ interface ResourceEntry<T> {
   etag?: string;
   /** How many pages the reader holds, loadMore's included, which a reload reads again. */
   pages?: number;
+  /** A refused read the next screen asks again: `unshown` published the failure over any data, `unheard` kept the data. */
+  unasked?: boolean;
+  /** How many `refresh` calls await the read: each listens as a screen does until it is answered. */
+  awaited?: number;
 }

@@ -8,6 +8,9 @@
  */
 
 import { toSegment, touches } from './draw.ts';
+import { toLocal, toWorld, turnOf, worldBox } from './rotation.ts';
+import { endsOf, pointAlong, routeOf } from './route.ts';
+import { edgeOf } from './shapes.ts';
 import type { Element } from './scene.ts';
 
 export interface Point { x: number; y: number }
@@ -19,7 +22,14 @@ export interface Viewport { x: number; y: number; zoom: number; width: number; h
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 4;
 
+/** An object's box on the board: a turned object's world box, round its turned corners (§5.1). */
 export function box(e: Element): Box {
+  if (turnOf(e) !== 0) return worldBox(e);
+  return localBox(e);
+}
+
+/** An object's box unturned, in its own frame. */
+export function localBox(e: Element): Box {
   return {
     left: Math.min(e.x, e.x + e.width), top: Math.min(e.y, e.y + e.height),
     right: Math.max(e.x, e.x + e.width), bottom: Math.max(e.y, e.y + e.height),
@@ -30,32 +40,18 @@ export function center(e: Element): Point {
   return { x: e.x + e.width / 2, y: e.y + e.height / 2 };
 }
 
-/**
- * The corners of a shape whose outline is straight-edged but not its box, in drawing order;
- * undefined for a box, a rounded box and an ellipse. The same corners `outlinePath` draws.
- */
+/** The edge of an outline that is not its box or an ellipse, as a polygon (`edgeOf`); undefined for the rest. */
 export function corners(e: Element): Point[] | undefined {
-  if (e.kind !== 'SHAPE') return undefined;
-  const { x, y, width: w, height: h } = e;
-  switch (e.shape) {
-    case 'DIAMOND':
-      return [{ x: x + w / 2, y }, { x: x + w, y: y + h / 2 }, { x: x + w / 2, y: y + h }, { x, y: y + h / 2 }];
-    case 'TRIANGLE':
-      return [{ x: x + w / 2, y }, { x: x + w, y: y + h }, { x, y: y + h }];
-    case 'PARALLELOGRAM': {
-      const slant = Math.min(w / 4, h / 2);
-      return [{ x: x + slant, y }, { x: x + w, y }, { x: x + w - slant, y: y + h }, { x, y: y + h }];
-    }
-    default:
-      return undefined;
-  }
+  return edgeOf(e);
 }
 
 /**
- * Where the line from an object's centre toward a point leaves its outline: the ellipse's or the
- * polygon's of a shape drawn so, the box's of everything else.
+ * Where the line from an object's centre toward a point leaves its outline: the ellipse's, or the
+ * edge of a shape drawn with straight or curved lines, the box's of everything else.
  */
 export function outline(e: Element, toward: Point): Point {
+  // A turned object is crossed in its own frame, and the crossing turned back onto the board.
+  if (turnOf(e) !== 0) return toWorld(e, outline({ ...e, rotation: 0 }, toLocal(e, toward)));
   const c = center(e);
   const dx = toward.x - c.x;
   const dy = toward.y - c.y;
@@ -89,42 +85,30 @@ export function outline(e: Element, toward: Point): Point {
 }
 
 /**
- * A connector's two ends: on the outline of the object each is attached to, facing the other
- * end, or the free point (x, y) and (x + width, y + height) where it is attached to nothing - or
- * to an object no longer on the board.
+ * A connector's two ends: on the outline or the side of the object each is attached to, or the
+ * free point (x, y) and (x + width, y + height) where it is attached to nothing - or to an object
+ * no longer on the board.
  */
 export function ends(connector: Element, byId: ReadonlyMap<string, Element>): [Point, Point] {
-  const from = connector.from ? byId.get(connector.from) : undefined;
-  const to = connector.to ? byId.get(connector.to) : undefined;
-  const freeStart = { x: connector.x, y: connector.y };
-  const freeEnd = { x: connector.x + connector.width, y: connector.y + connector.height };
-  const startAim = to ? center(to) : freeEnd;
-  const endAim = from ? center(from) : freeStart;
-  return [from ? outline(from, startAim) : freeStart, to ? outline(to, endAim) : freeEnd];
+  const [a, b] = endsOf(connector, byId);
+  return [a.at, b.at];
 }
 
 /** The SVG path a connector runs along. */
 export function connectorPath(connector: Element, byId: ReadonlyMap<string, Element>): string {
-  const [a, b] = ends(connector, byId);
-  const n = (value: number) => Math.round(value * 10) / 10;
-  switch (connector.route) {
-    case 'ELBOW': {
-      const midX = (a.x + b.x) / 2;
-      return `M ${n(a.x)} ${n(a.y)} H ${n(midX)} V ${n(b.y)} H ${n(b.x)}`;
-    }
-    case 'CURVED': {
-      const bend = Math.abs(b.x - a.x) / 2;
-      return `M ${n(a.x)} ${n(a.y)} C ${n(a.x + bend)} ${n(a.y)} ${n(b.x - bend)} ${n(b.y)} ${n(b.x)} ${n(b.y)}`;
-    }
-    default:
-      return `M ${n(a.x)} ${n(a.y)} L ${n(b.x)} ${n(b.y)}`;
-  }
+  return routeOf(connector, byId).d;
 }
 
-/** Where a connector's label stands: half way along. */
+/** Where a connector's label stands: half way along its path. */
 export function labelPoint(connector: Element, byId: ReadonlyMap<string, Element>): Point {
-  const [a, b] = ends(connector, byId);
-  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  return pointAlong(routeOf(connector, byId), 0.5);
+}
+
+/** The box round some points. */
+export function pointsBox(points: readonly Point[]): Box {
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
 }
 
 function overlaps(a: Box, b: Box): boolean {
@@ -140,60 +124,42 @@ export function visibleBox(view: Viewport): Box {
  * The objects a viewport shows, in drawing order: those whose box meets it, and the connectors
  * with an end among them or running across it. Everything else is not drawn at all.
  */
-export function culled(elements: readonly Element[], view: Viewport, margin = 0): Element[] {
+export function culled(
+  elements: readonly Element[], view: Viewport, margin = 0, byId: ReadonlyMap<string, Element> = new Map(elements.map((e) => [e.id, e])),
+): Element[] {
   const seen = visibleBox(view);
   const area = { left: seen.left - margin, top: seen.top - margin, right: seen.right + margin, bottom: seen.bottom + margin };
-  const byId = new Map(elements.map((e) => [e.id, e]));
   return elements.filter((e) => {
     if (e.kind !== 'CONNECTOR') return overlaps(box(e), area);
-    const [a, b] = ends(e, byId);
-    return overlaps({ left: Math.min(a.x, b.x), top: Math.min(a.y, b.y), right: Math.max(a.x, b.x), bottom: Math.max(a.y, b.y) }, area);
+    return overlaps(pointsBox(connectorPoints(e, byId)), area);
   });
 }
 
 /** The points a connector's line runs through: its route's corners, a curve sampled. */
 export function connectorPoints(connector: Element, byId: ReadonlyMap<string, Element>): Point[] {
-  const [a, b] = ends(connector, byId);
-  switch (connector.route) {
-    case 'ELBOW': {
-      const midX = (a.x + b.x) / 2;
-      return [a, { x: midX, y: a.y }, { x: midX, y: b.y }, b];
-    }
-    case 'CURVED': {
-      const bend = Math.abs(b.x - a.x) / 2;
-      const c1 = { x: a.x + bend, y: a.y };
-      const c2 = { x: b.x - bend, y: b.y };
-      return Array.from({ length: 17 }, (_, k) => {
-        const t = k / 16;
-        const u = 1 - t;
-        return {
-          x: u ** 3 * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t ** 3 * b.x,
-          y: u ** 3 * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t ** 3 * b.y,
-        };
-      });
-    }
-    default:
-      return [a, b];
-  }
+  return routeOf(connector, byId).points;
 }
 
-/** How near a point must come to a connector's line to take it: a thin line, a finger's reach. */
+/** How near a press must come to a connector's line to take it, in screen pixels: a fine pointer's and a finger's (§6.5). */
 export const CONNECTOR_REACH = 8;
+export const CONNECTOR_REACH_COARSE = 22;
 
 /**
- * The top-most object under a point; else a connector whose line the point lies on, so an object
- * keeps its edge where a connector leaves it; a frame only where nothing else is.
+ * The top-most object under a point; else a connector whose line the point lies within `reach`
+ * board units of, so an object keeps its edge where a connector leaves it; a frame only where
+ * nothing else is. The caller gives the reach as `CONNECTOR_REACH` screen pixels at its zoom.
  */
-export function hit(elements: readonly Element[], point: Point): Element | undefined {
+export function hit(
+  elements: readonly Element[], point: Point, byId: ReadonlyMap<string, Element> = new Map(elements.map((each) => [each.id, each])), reach = CONNECTOR_REACH,
+): Element | undefined {
   const object = objectAt(elements, point);
   if (object && object.kind !== 'FRAME') return object;
-  const byId = new Map(elements.map((each) => [each.id, each]));
   for (let i = elements.length - 1; i >= 0; i--) {
     const e = elements[i];
     if (e?.kind !== 'CONNECTOR') continue;
     const line = connectorPoints(e, byId);
     for (let k = 1; k < line.length; k++) {
-      if (toSegment(point, line[k - 1] as Point, line[k] as Point) <= CONNECTOR_REACH) return e;
+      if (toSegment(point, line[k - 1] as Point, line[k] as Point) <= reach) return e;
     }
   }
   return object;
@@ -208,8 +174,10 @@ function objectAt(elements: readonly Element[], point: Point): Element | undefin
       if (touches(e, point, 6)) return e;
       continue;
     }
-    const b = box(e);
-    if (point.x < b.left || point.x > b.right || point.y < b.top || point.y > b.bottom) continue;
+    // A turned object is hit in its own frame: its turned corners are not its.
+    const p = toLocal(e, point);
+    const b = localBox(e);
+    if (p.x < b.left || p.x > b.right || p.y < b.top || p.y > b.bottom) continue;
     if (e.kind !== 'FRAME') return e;
     frame ??= e;
   }
@@ -239,15 +207,16 @@ export function withinFrame(elements: readonly Element[], frame: Element): Eleme
   );
 }
 
-/** The box around objects, connectors' ends included; undefined for none. */
-export function bounds(elements: readonly Element[]): Box | undefined {
-  const byId = new Map(elements.map((e) => [e.id, e]));
+/**
+ * The box around objects, a connector by the route it is drawn along; undefined for none. `byId`
+ * holds the board's objects, where a connector's end objects are not among those asked about.
+ */
+export function bounds(elements: readonly Element[], byId: ReadonlyMap<string, Element> = new Map(elements.map((e) => [e.id, e]))): Box | undefined {
   let out: Box | undefined;
   for (const e of elements) {
     let b = box(e);
     if (e.kind === 'CONNECTOR') {
-      const [p, q] = ends(e, byId);
-      b = { left: Math.min(p.x, q.x), top: Math.min(p.y, q.y), right: Math.max(p.x, q.x), bottom: Math.max(p.y, q.y) };
+      b = pointsBox(connectorPoints(e, byId));
     }
     out = out
       ? { left: Math.min(out.left, b.left), top: Math.min(out.top, b.top), right: Math.max(out.right, b.right), bottom: Math.max(out.bottom, b.bottom) }
@@ -267,8 +236,11 @@ export function zoomAt(view: Viewport, screen: Point, factor: number): Viewport 
   return { ...view, zoom, x: at.x - screen.x / zoom, y: at.y - screen.y / zoom };
 }
 
+/** The margin `fit` leaves around what it shows, in screen units. */
+export const FIT_MARGIN = 48;
+
 /** The viewport that shows a box whole, centred, with a margin of screen units. */
-export function fit(view: Viewport, area: Box, margin = 48): Viewport {
+export function fit(view: Viewport, area: Box, margin = FIT_MARGIN): Viewport {
   const w = Math.max(1, area.right - area.left);
   const h = Math.max(1, area.bottom - area.top);
   const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min((view.width - 2 * margin) / w, (view.height - 2 * margin) / h)));

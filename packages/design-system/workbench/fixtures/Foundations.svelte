@@ -41,6 +41,10 @@
 
   /** `Object.entries` with the shape the loops below want, and the token name kept. */
   const entries = (group: Record<string, string>) => Object.entries(group);
+  /** A group's values by their dotted names, a nested group's included (elevation.lift.near). */
+  type Nested = { readonly [name: string]: string | Nested };
+  const leaves = (group: Nested, prefix = ''): [string, string][] =>
+    Object.entries(group).flatMap(([name, value]) => (typeof value === 'string' ? [[`${prefix}${name}`, value] as [string, string]] : leaves(value, `${prefix}${name}.`)));
 
   const families = Object.entries(primitive.color) as [string, Record<string, string>][];
   const statuses = Object.entries(tokens.status) as [string, Record<string, string>][];
@@ -229,7 +233,7 @@
       glass is a temporary overlay — no shadow without one of those three reasons.
     </p>
     <div class="cards">
-      {#each entries(tokens.elevation) as [name, value] (name)}
+      {#each leaves(tokens.elevation) as [name, value] (name)}
         <div class="card" style:box-shadow={value}>{name}</div>
       {/each}
     </div>

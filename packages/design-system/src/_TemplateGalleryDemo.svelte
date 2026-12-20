@@ -22,11 +22,11 @@
 {:else if mode === 'choice'}
   <TemplateGallery label="Templates">
     {#each [{ name: 'Blank', summary: '' }, { name: 'Retrospective', summary: 'Went well, to improve, actions' }, { name: 'Brainstorm', summary: 'A topic with ideas around it' }] as { name, summary }, i (name)}
-      <TemplateCard {name} {summary} isChosen={i === 1}>
+      <TemplateCard {name} {summary}>
         {#snippet preview()}
           <svg viewBox="0 0 120 60" width="100%" height="100%"><rect x={10 + i * 30} y="10" width="30" height="40" rx="3" fill="currentColor" opacity="0.3" /></svg>
         {/snippet}
-        {#snippet action()}<Button size="sm" tone={i === 1 ? 'primary' : 'secondary'} aria-pressed={i === 1}>{i === 1 ? 'Chosen' : 'Choose'}</Button>{/snippet}
+        {#snippet action()}<Button size="sm" tone={i === 0 ? 'secondary' : 'primary'}>Use</Button>{/snippet}
       </TemplateCard>
     {/each}
   </TemplateGallery>

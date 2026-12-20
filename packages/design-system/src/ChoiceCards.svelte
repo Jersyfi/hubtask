@@ -51,6 +51,8 @@
   // a gallery card, the tick in the top end corner. A gallery whose card carries its own act is
   // `TemplateCard`.
 
+  import type { Snippet } from 'svelte';
+
   import type { Disableable } from './control.ts';
   import Icon from './Icon.svelte';
   import LadderLine from './LadderLine.svelte';
@@ -73,6 +75,16 @@
     mark?: 'dot' | 'tick';
     /** `stack` in one column, or `grid` of tiles that fill the width; one per row on a phone. */
     layout?: 'stack' | 'grid';
+    /**
+     * `sm` draws a stack as rows: no edge until chosen or pointed at, a small dot and words, close
+     * together - for a pane beside a canvas, where the whole question has to stand at once.
+     */
+    size?: 'sm' | 'md';
+    /**
+     * A drawing of what a tile puts, at its top in `grid` (a board's templates, told apart by their
+     * drawings). Decoration: the tile's name and summary say what it is.
+     */
+    picture?: Snippet<[value: string]>;
   }
 
   const instanceId = $props.id();
@@ -86,6 +98,8 @@
     value = $bindable(''),
     mark = 'dot',
     layout = 'stack',
+    size = 'md',
+    picture,
   }: Props = $props();
 
   const uid = `choice-cards-${instanceId}`;
@@ -125,7 +139,8 @@
         option.message ? `${optionId}-message` : undefined,
         option.disabledReason ? `${optionId}-reason` : undefined,
       ].filter(Boolean).join(' ')}
-      <label class="card" data-icon={option.icon ? '' : undefined} data-blank={option.isBlank ? '' : undefined}>
+      <label class="card" data-icon={option.icon ? '' : undefined} data-blank={option.isBlank ? '' : undefined} data-picture={picture && layout === 'grid' ? '' : undefined}>
+        {#if picture && layout === 'grid'}<span class="picture" aria-hidden="true">{@render picture(option.value)}</span>{/if}
         <span class="control">
           <input
             id={optionId}
@@ -164,7 +179,7 @@
   </div>
 {/snippet}
 
-<fieldset class="choices" role="radiogroup" aria-describedby={reasonId} data-mark={mark} data-layout={layout} data-label-hidden={isLabelHidden ? '' : undefined}>
+<fieldset class="choices" role="radiogroup" aria-describedby={reasonId} data-mark={mark} data-layout={layout} data-size={size} data-label-hidden={isLabelHidden ? '' : undefined}>
   <legend class="legend">{label}</legend>
 
   {#if options.length > 0}{@render cards(options)}{/if}
@@ -286,6 +301,20 @@
   .card:has(.native:disabled):hover { border-color: var(--border-subtle); }
   .card:has(.native:disabled) .title { color: var(--text-subtle); }
 
+  /* The picture spans the tile's top, above the words, and keeps clear of the tick. */
+  .picture {
+    grid-column: 1 / -1;
+    display: block;
+    box-sizing: border-box;
+    block-size: var(--sp-1000);
+    padding: var(--sp-050);
+    border-radius: var(--r-md);
+    background: var(--bg-surface-sunken);
+    overflow: hidden;
+  }
+  .choices[data-mark='tick'] .card[data-picture] { padding-inline-end: var(--sp-150); }
+  .choices[data-mark='tick'] .card[data-picture] .picture { margin-inline-end: var(--sp-300); }
+
   /* The start from nothing is dashed until chosen: a choice that sets up nothing reads as one. */
   .card[data-blank]:not(:has(.native:checked)) { border-style: dashed; }
 
@@ -307,7 +336,11 @@
     cursor: inherit;
   }
 
+  /* Measured by its border and never shrunk: its column is as wide as the dot, and a dot that grew by
+     its border and shrank to the column was drawn as an oval. Chosen, a filled dot inside its ring. */
   .dot {
+    box-sizing: border-box;
+    flex: none;
     pointer-events: none;
     display: inline-block;
     width: var(--sp-250);
@@ -320,7 +353,8 @@
 
   .native:checked + .dot {
     border-color: var(--accent-primary);
-    box-shadow: inset 0 0 0 var(--sp-050) var(--accent-primary);
+    background: var(--accent-primary);
+    box-shadow: inset 0 0 0 var(--sp-050) var(--bg-surface);
   }
 
   .native:disabled + .dot { background: var(--bg-surface-sunken); border-color: var(--border-subtle); }
@@ -462,6 +496,29 @@
   }
 
   .choices[data-layout='grid'] .title { font-size: var(--fs-100); line-height: var(--lh-snug); }
+
+  /* Rows: no edge until chosen or pointed at; the chosen one tinted with its edge, its dot filled -
+     a shape besides the colour. */
+  .choices[data-size='sm'] .cards { gap: var(--sp-025); }
+  .choices[data-size='sm'] .card {
+    column-gap: var(--sp-100);
+    /* The edge inside the row's measure: a row is as tall with its edge as without. */
+    padding: calc(var(--sp-050) - var(--bw-hairline)) var(--sp-100);
+    border-color: transparent;
+    background: transparent;
+    grid-template-columns: var(--sp-200) minmax(0, 1fr);
+  }
+  .choices[data-size='sm'] .card[data-icon] { grid-template-columns: var(--sp-200) auto minmax(0, 1fr); }
+  .choices[data-size='sm'] .card:hover { border-color: var(--border-subtle); }
+  .choices[data-size='sm'] .card:has(.native:checked) { border-color: var(--accent-primary); background: var(--accent-primary-subtle); }
+  .choices[data-size='sm'] .card:has(.native:disabled):hover { border-color: transparent; }
+  .choices[data-size='sm'] .words { gap: 0; }
+  .choices[data-size='sm'] .title { font-size: var(--fs-090); font-weight: var(--fw-medium); }
+  .choices[data-size='sm'] .line { font-size: var(--fs-075); }
+  .choices[data-size='sm'] :is(.control, .mark) { margin-block-start: calc((1lh - var(--sp-200)) / 2); }
+  .choices[data-size='sm'] .dot { width: var(--sp-200); height: var(--sp-200); }
+  .choices[data-size='sm'] .native:checked + .dot { box-shadow: inset 0 0 0 var(--sp-025) var(--bg-surface); }
+  .choices[data-size='sm'] .mark :global(.icon) { inline-size: var(--sp-200); block-size: var(--sp-200); }
 
   /* A tile keeps its lines: the name and its line at two each, the chips and the views on one line
      that ends in an ellipsis, a level's types on one line beside its chip. The tiles of a row share

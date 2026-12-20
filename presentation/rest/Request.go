@@ -10,6 +10,7 @@ import (
 	"time"
 
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 	env "github.com/Jersyfi/hubtask/core/port/environment"
 	"github.com/Jersyfi/hubtask/core/port/i18n"
 	"github.com/Jersyfi/hubtask/core/shared/correlation"
@@ -45,6 +46,26 @@ const mailIntakePath = "/jumble/mail/"
 
 // addressedMailPath is the receiving domain's door (ADR-0092), bounded as the mail door is.
 const addressedMailPath = "/mail/inbound"
+
+// boardSaveBytes bounds a request that saves a board's objects whole: twice the saved scene's
+// limit, since a request carries members the stored form leaves out, and a scene the limit accepts
+// must never be refused by the bound.
+const boardSaveBytes = 2 * whiteboard.MaxSceneBytes
+
+// isBoardSave recognises the two operations that carry a board's objects whole - making a board
+// in a hub and saving one - by method and shape, as the byte route is recognised.
+func isBoardSave(r *http.Request) bool {
+	switch r.Method {
+	case http.MethodPost:
+		rest, ok := strings.CutPrefix(r.URL.Path, APIBasePath+"/hubs/")
+		hub, found := strings.CutSuffix(rest, "/whiteboards")
+		return ok && found && hub != "" && !strings.ContainsAny(hub, "/:")
+	case http.MethodPatch:
+		board, ok := strings.CutPrefix(r.URL.Path, APIBasePath+"/whiteboards/")
+		return ok && board != "" && !strings.ContainsAny(board, "/:")
+	}
+	return false
+}
 
 // streamSuffix and liveDocumentPrefix are the routes with no end of their own: a stream and a live
 // document's socket are held open until the client leaves or the process drains, which is the
@@ -91,6 +112,9 @@ func (b Bounded) limitFor(r *http.Request) int64 {
 		// than to no bound at all: a route that reads a whole request into memory is the last
 		// place a missing configuration value should mean "unbounded" (T-17).
 		return b.MaxMailBytes
+	}
+	if isBoardSave(r) {
+		return max(b.MaxBodyBytes, boardSaveBytes)
 	}
 	return b.MaxBodyBytes
 }

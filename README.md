@@ -116,7 +116,7 @@ bin/hubctl sync pull --all > state.jsonl     # the offline synchronisation, as a
 bin/hubctl sync push --file queue.jsonl      # one mutation per line; one result per line back
 bin/hubctl sync devices ls                   # and `sync devices forget <id>`
 bin/hubctl sync snapshot --out state.ndjson --apply   # the initial synchronisation as one stream; the cursor is the last line
-bin/hubctl import trello board.json --hub "$HUB" --wait 5m   # also csv, google-tasks, microsoft-todo; the report on the run
+bin/hubctl import trello board.json --hub "$HUB" --wait 5m   # every kind: hubctl help; the report on the run
 
 bin/hubctl due set "$ITEM" --at 2026-09-10   # a day; a timestamp is a moment instead
 bin/hubctl remind add "$ITEM" --at -PT30M    # half an hour before it is due

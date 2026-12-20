@@ -119,7 +119,9 @@ Evaluated in this order; the first that applies wins:
    last hold is lifted, and the sweep removes the row then; without a hold, deleting it removes the
    row at once. What reaches a template is a hold on the workspace or on the hub or collection it is
    defined on — it sits on no entry and names no author, so neither an entry hold nor an account
-   hold does.
+   hold does. A workspace's whiteboard template removed under a hold is kept the same way,
+   unreadable and no longer offered, and the sweep removes it with its files' placements once the
+   hold ends; only a hold on the workspace reaches it, because it belongs to no hub.
 
    **A hold also stops the workspace's own deletion and a destructive restore**: while any hold in
    the workspace is in force, a deletion request is refused, a workspace already pending deletion

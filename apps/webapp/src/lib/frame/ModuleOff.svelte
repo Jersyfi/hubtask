@@ -11,6 +11,7 @@
 
   import ObjectsExportDialog from '../assets/ObjectsExportDialog.svelte';
   import TimeExportDialog from '../time/TimeExportDialog.svelte';
+  import BoardKept from '../whiteboards/BoardKept.svelte';
   import { holdsHere } from '../data/capability.svelte.ts';
   import { containers } from '../data/containers.svelte.ts';
   import { createHubPath } from '../workspace/createHub.ts';
@@ -34,8 +35,9 @@
   // `isProduct`: a product's home, whose trail is *Products* rather than the administration's.
   // `onnavigate`: where a template taken from its cards opens the product (user-experience.md §3.2).
   // `hubId`: a hub's screen of the product; where it holds objects they are exported here, the
-  // product off or not (P-03, UC-WRK-50 check 18).
-  const { module, isProduct = false, onnavigate, hubId }: { module: string; isProduct?: boolean; onnavigate?: (path: string) => void; hubId?: string } = $props();
+  // product off or not (P-03, UC-WRK-50 check 18). `boardId`: a board's address, whose board is
+  // exported here the same way.
+  const { module, isProduct = false, onnavigate, hubId, boardId }: { module: string; isProduct?: boolean; onnavigate?: (path: string) => void; hubId?: string; boardId?: string } = $props();
   const exportsObjects = $derived(module === 'ASSETS' && hubId !== undefined);
   let isExportAsked = $state(false);
   // Time records are the reader's own and those they approve; exported here, in a hub its records.
@@ -200,6 +202,7 @@
       <Button size="sm" tone="secondary" onclick={() => (isTimeExportAsked = true)}>{t('app.export.export_time')}</Button>
     </div>
   {/if}
+  {#if module === 'WHITEBOARD' && boardId}<BoardKept {boardId} />{/if}
   {#if refusal}<p class="refusal" role="alert">{refusal}</p>{/if}
 </Stack>
 

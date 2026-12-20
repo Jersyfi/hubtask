@@ -133,6 +133,11 @@ export function claimBubble(hide: () => void): void {
   showing = hide;
 }
 
+/** Hides the bubble that shows, if one does: what opened over it (a dock's fan) takes the place. */
+export function dismissBubble(): void {
+  showing?.();
+}
+
 /** Called by a bubble that hid: it no longer holds the place, and the moment is kept. */
 export function releaseBubble(hide: () => void): void {
   if (showing !== hide) return;
@@ -143,6 +148,15 @@ export function releaseBubble(hide: () => void): void {
 /** Whether the next bubble skips the pointer's rest: one shows, or went a moment ago. */
 export function isWarm(element: Element | null): boolean {
   return showing !== undefined || performance.now() - lastGone < intentOf(element);
+}
+
+/**
+ * Whether the bubble listens for the control's focus. A drawn mark in an SVG without a `tabindex`
+ * is a pointer mark: Chromium makes an SVG element focusable once it has a focus listener, and a
+ * press would then move focus off the canvas and draw the browser's outline.
+ */
+export function takesFocus(control: Element): boolean {
+  return !(control instanceof SVGElement) || control.hasAttribute('tabindex');
 }
 
 function durationOf(element: Element | null, property: string): number {

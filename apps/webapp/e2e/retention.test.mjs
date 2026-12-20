@@ -165,6 +165,7 @@ test('chromium: the rules and the form name each class of data in words', async 
     const kinds = [
       { data_kind: 'COMPLETED_ITEM', anchor: 'completed_at', actions: ['ARCHIVE', 'TRASH', 'NOTIFY_ONLY'] },
       { data_kind: 'AI_SUGGESTION', anchor: 'created_at', actions: ['HARD_DELETE'] },
+      { data_kind: 'AUDIT', anchor: 'created_at', actions: [] },
     ];
     const policies = [{
       id: '01a0e2e0-0000-7000-8000-0000000003b1', scope: { kind: 'TENANT' }, data_kind: 'AI_SUGGESTION',
@@ -172,11 +173,16 @@ test('chromium: the rules and the form name each class of data in words', async 
     }];
     const { page, failures, close } = await open(browser, 'OWNER', { policies, kinds, section: 'rules', ready: 'AI suggestions' });
     await page.locator('.name', { hasText: 'AI suggestions' }).waitFor();
+    assert.equal(await page.getByText('Rules that archive, anonymise or delete on their own what is old enough — and the instructions that stop them.', { exact: true }).count(), 1);
     const text = await page.locator('main').innerText();
     await page.getByRole('button', { name: 'Write a rule' }).click();
     const options = await labelsOffered(page.getByRole('dialog', { name: 'Write a rule' }).getByLabel('What it applies to'));
     assert.ok(options.includes('Completed entries'), options.join(' | '));
     assert.ok(options.includes('AI suggestions'), options.join(' | '));
+    // A class the installation names but has no act for: the form says why a rule would be refused.
+    const form = page.getByRole('dialog', { name: 'Write a rule' });
+    await choose(form.getByLabel('What it applies to'), { label: 'The audit trail' });
+    await form.getByText('This installation names that class of data but cannot act on it, so a rule for it would be refused.', { exact: true }).waitFor();
     for (const key of ['AI_SUGGESTION', 'COMPLETED_ITEM']) assert.ok(!text.includes(key), `${key} is on the screen`);
     assert.deepEqual(failures, []);
     await close();
@@ -209,7 +215,7 @@ test('chromium: a rule whose condition failed is shown as failing, with the reas
     // The reason is said above the table, for the failing rule alone (UC-LIF-04 check 10).
     assert.equal(await page.locator('[data-failing]').count(), 1);
     const said = await page.locator('[data-failing="01a0e2e0-0000-7000-8000-0000000003c1"]').innerText();
-    assert.ok(said.includes('announces and removes nothing until a pass evaluates it again'), said);
+    assert.ok(said.includes('announces nothing and acts on nothing until a pass evaluates it again'), said);
     assert.ok(said.includes('failed on the values it was given'), said);
     assert.ok(!said.includes('expression.evaluation_failed'), 'the code is on the screen');
     const clean = rows.filter({ hasText: '90 days' });

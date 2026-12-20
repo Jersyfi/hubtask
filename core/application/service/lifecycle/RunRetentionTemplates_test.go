@@ -140,3 +140,40 @@ func TestATenantWideHoldKeepsEveryDeletedTemplate(t *testing.T) {
 		t.Errorf("read %d pages and removed %v under a workspace hold", store.pages, store.removed)
 	}
 }
+
+// UC-CNV-12 check 8: a workspace's whiteboard templates deleted under its hold are kept while the
+// hold stands, and the pass removes them, journalled as whiteboard templates, once it ends; a hold
+// on a hub does not keep them, since a whiteboard template belongs to the workspace.
+func TestThePassRemovesTheWhiteboardTemplatesOnceTheWorkspaceHoldEnds(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		holds   domain.Holds
+		removed []shared.ID
+	}{
+		{"a hold on the workspace", domain.Holds{{ID: holdID, Scope: domain.HoldTenant}}, nil},
+		{"a hold on a hub", domain.Holds{{ID: holdID, Scope: domain.HoldContainer, ScopeID: hubID}}, []shared.ID{templateA}},
+		{"no hold", nil, []shared.ID{templateA}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := newRunHarness()
+			h.holds.holds = c.holds
+			store := &deletedTemplateStore{templates: []repository.DeletedTemplate{{ID: templateA}}}
+			h.run.DeletedWhiteboardTemplates = store
+			if _, err := h.run.Execute(t.Context(), actor()); err != nil {
+				t.Fatalf("the run failed: %v", err)
+			}
+			if !slices.Equal(store.removed, c.removed) {
+				t.Errorf("removed %v, want %v", store.removed, c.removed)
+			}
+			var journalled []shared.ID
+			for _, removal := range h.removals.recorded {
+				if removal.Entity == "whiteboard_template" {
+					journalled = append(journalled, removal.EntityID)
+				}
+			}
+			if !slices.Equal(journalled, c.removed) {
+				t.Errorf("journalled %v, want %v", journalled, c.removed)
+			}
+		})
+	}
+}

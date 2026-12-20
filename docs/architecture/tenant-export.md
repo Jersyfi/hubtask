@@ -179,7 +179,7 @@ re-mints identities must rewrite exactly these).
 | 48 | `pages` | `page` | `id` | `hub_id`→containers, `parent_id`→pages, `owner_id`→accounts (a hub's pages, migration 0238; `body` is Markdown with `hubtask:` references; the search document and the references are rebuilt on import; `parent_id` may point forward, a moved page coming before a newer parent, and the schema checks it at the commit) |
 | 49 | `page_versions` | `page_version` | `page_id/seq` | `page_id`→pages, `author_id`→accounts (a page's history, one row per editing session) |
 | 50 | `page_comments` | `page_comment` | `id` | `page_id`→pages, `parent_id`→page_comments, `author_id`→accounts |
-| 51 | `whiteboards` | `whiteboard` | `id` | `hub_id`→containers, `parent_page_id`→pages (a hub's boards, migration 0240, their place in the content tree with `order_key`, migration 0390; `scene` is the board's objects as JSON in the contract's shape, a card naming its entry by identifier; where the board points is rebuilt on import) |
+| 51 | `whiteboards` | `whiteboard` | `id` | `hub_id`→containers, `parent_page_id`→pages (a hub's boards, migration 0240, their place in the content tree with `order_key`, migration 0390; `scene` is the board's objects as JSON in the contract's shape, a card naming its entry, page or board by identifier; where the board points and the words it is found by are rebuilt on import) |
 | 52 | `whiteboard_versions` | `whiteboard_version` | `whiteboard_id`, `seq` | `whiteboard_id`→whiteboards, `author_id`→accounts (cleared when absent) (a board's history, migration 0241: one version per drawing session, its scene as JSON in the contract's shape) |
 | 53 | `whiteboard_media` | `whiteboard_media` | `whiteboard_id`, `media_id` | `whiteboard_id`→whiteboards, `media_id`→media_objects (the pictures and files placed on a board, migration 0242) |
 | 54 | `cmdb_classes` | `cmdb_class` | `id` | — (the workspace's own configuration item classes, migration 0243; attributes, identifier rules and required relations as JSON) |
@@ -278,6 +278,8 @@ re-mints identities must rewrite exactly these).
 | 149 | `cmdb_asset_moves` | `cmdb_asset_move` | `id` | `ci_id`→cmdb_assets, `hub_id`→containers, `assigned_to`→accounts, `stockroom_id`→cmdb_cis (each cleared when absent) (each step of an asset's life with its moment and who moved it, migration 0430, UC-AST-12) |
 | 150 | `cmdb_ci_media` | `cmdb_ci_media` | `ci_id/media_id` | `ci_id`→cmdb_cis, `media_id`→media_objects (the files an inventory object holds, migration 0434, UC-AST-01) |
 | 151 | `cmdb_ci_history` | `cmdb_ci_history` | `id` | `ci_id`→cmdb_cis (an inventory object's own history: who did what and when, migration 0435, UC-AST-01) |
+| 152 | `whiteboard_templates` | `whiteboard_template` | `id` | — (a workspace's own whiteboard templates, migration 0468, UC-CNV-12: a name, a description and `scene`, the objects as JSON in the contract's shape) |
+| 153 | `whiteboard_template_media` | `whiteboard_template_media` | `template_id`, `media_id` | `template_id`→whiteboard_templates, `media_id`→media_objects (the pictures and files placed on a template, migration 0468) |
 | 54 | `audit` | `audit_log` | `seq` | — (last, and read-only on import: an insert into the middle of a hash chain is a rewrite, not a restore) |
 
 Cross-references between two rows of the same file (a collection's hub, a subtask's parent, a

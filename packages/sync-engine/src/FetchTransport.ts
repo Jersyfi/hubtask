@@ -9,9 +9,11 @@
 // every request has a deadline.
 
 import { TransportError, type FieldProblem } from './errors.ts';
+import { systemClock } from './ports.ts';
 import type {
   ByteReceive,
   ByteTransfer,
+  Clock,
   SnapshotLine,
   SnapshotOptions,
   TransportDocument,
@@ -36,6 +38,8 @@ export interface FetchTransportOptions {
   readonly clientBuild?: string;
   /** Told the `X-Hubtask-Build` of every answer that names one. */
   readonly onServerBuild?: (build: string) => void;
+  /** What a `Retry-After` given as a date is measured from; the system's clock where none is given. */
+  readonly clock?: Clock;
 }
 
 /** How often a route unknown to a server of another build is tried again before it surfaces. */
@@ -65,6 +69,7 @@ export class FetchTransport implements Transport {
   readonly #fetch: typeof globalThis.fetch;
   readonly #clientBuild?: string;
   readonly #onServerBuild?: (build: string) => void;
+  readonly #clock: Clock;
 
   constructor(options: FetchTransportOptions) {
     // Trailing slash removed once, here, so that every path below is written the same way.
@@ -75,6 +80,7 @@ export class FetchTransport implements Transport {
     this.#fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
     this.#clientBuild = options.clientBuild;
     this.#onServerBuild = options.onServerBuild;
+    this.#clock = options.clock ?? systemClock;
   }
 
   get<T>(path: string, options: RequestOptions): Promise<Response<T>> {
@@ -140,7 +146,7 @@ export class FetchTransport implements Transport {
           throw new TransportError(error.kind, {
             status: error.status, code: error.code, detailCode: error.detailCode,
             params: error.params, fieldErrors: error.fieldErrors, requestId: error.requestId,
-            retryAfterMs: retryAfterOf(answer.headers), cause: error,
+            retryAfterMs: retryAfterOf(answer.headers, this.#clock.now()), cause: error,
           });
         }
         throw error;
@@ -203,7 +209,7 @@ export class FetchTransport implements Transport {
           throw new TransportError(error.kind, {
             status: error.status, code: error.code, detailCode: error.detailCode,
             params: error.params, fieldErrors: error.fieldErrors, requestId: error.requestId,
-            retryAfterMs: retryAfterOf(answer.headers), cause: error,
+            retryAfterMs: retryAfterOf(answer.headers, this.#clock.now()), cause: error,
           });
         }
         throw error;
@@ -251,11 +257,14 @@ export class FetchTransport implements Transport {
       ...(streamed ? { duplex: 'half' } : {}),
     } as RequestInit);
 
+    // A browser speaks HTTP/2 over TLS only, so a stream to a plain `http:` address is always
+    // refused (the development server, a plain-HTTP bucket): sent whole at once, no request lost.
+    const streams = supportsStreamingUploads() && !isPlainHttp(transfer.url);
     let answer: globalThis.Response;
     try {
-      answer = await send(supportsStreamingUploads());
+      answer = await send(streams);
     } catch (cause) {
-      if (aborted(cause) || !supportsStreamingUploads()) {
+      if (aborted(cause) || !streams) {
         throw new TransportError(aborted(cause) ? 'timeout' : 'offline', { cause });
       }
       // The runtime streams, and the connection does not: Chromium sends a streamed request body
@@ -301,7 +310,7 @@ export class FetchTransport implements Transport {
     } catch (cause) {
       throw new TransportError(aborted(cause) ? 'timeout' : 'offline', { cause });
     }
-    throw new TransportError('problem', { status: answer.status });
+    throw new TransportError('problem', { status: answer.status, retryAfterMs: retryAfterOf(answer.headers, this.#clock.now()) });
   }
 
   /**
@@ -486,7 +495,7 @@ export class FetchTransport implements Transport {
       code: problem.code,
       detailCode: problem.detail_code,
       params: problem.params,
-      retryAfterMs: retryAfterOf(answer.headers),
+      retryAfterMs: retryAfterOf(answer.headers, this.#clock.now()),
       // Passed on rather than interpreted: which field a message belongs under is the frame's
       // question, and it needs the server's `path` to answer it (ADR-0025).
       fieldErrors: Array.isArray(problem.field_errors) ? problem.field_errors : undefined,
@@ -511,15 +520,18 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+/** The longest a refusal's `Retry-After` is followed; past it the caller asks again, and is told again. */
+const MOST_RETRY_AFTER_MS = 60_000;
+
 /**
- * The `Retry-After` of a refusal, in milliseconds. Delta-seconds only: the HTTP-date form would
- * need the machine's clock, and this package reads it in exactly one place (`systemClock`).
+ * The `Retry-After` of a refusal, in milliseconds, in either of its forms - seconds or an HTTP date,
+ * measured from now - and at most MOST_RETRY_AFTER_MS, so that no answer stalls a reader for a day.
  */
-function retryAfterOf(headers: Headers): number | undefined {
-  const value = headers.get('Retry-After');
-  if (value === null) return undefined;
-  const seconds = Number(value);
-  return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
+function retryAfterOf(headers: Headers, now: number): number | undefined {
+  const value = headers.get('Retry-After')?.trim();
+  if (!value) return undefined;
+  const wait = /^\d+$/.test(value) ? Number(value) * 1000 : /[a-z]/i.test(value) ? Date.parse(value) - now : Number.NaN;
+  return Number.isFinite(wait) ? Math.min(Math.max(wait, 0), MOST_RETRY_AFTER_MS) : undefined;
 }
 
 /**
@@ -639,6 +651,7 @@ async function* readEvents(
   let idle = setTimeout(() => controller.abort(), idleTimeoutMs);
   let buffered = '';
   let pending: { id?: string; event?: string; data: string[]; retryMs?: number } = { data: [] };
+  let isRetried = false;
 
   try {
     for (;;) {
@@ -662,10 +675,13 @@ async function* readEvents(
         newline = buffered.indexOf('\n');
 
         if (line === '') {
-          if (pending.data.length > 0) {
+          // A block of `retry:` alone is the server's word on when to come back, and the engine
+          // needs it even when the stream ends before any record does.
+          if (pending.data.length > 0 || isRetried) {
             yield { id: pending.id, event: pending.event, data: pending.data.join('\n'), retryMs: pending.retryMs };
           }
           pending = { data: [], retryMs: pending.retryMs };
+          isRetried = false;
           continue;
         }
         if (line.startsWith(':')) continue;
@@ -680,7 +696,10 @@ async function* readEvents(
           case 'data': pending.data.push(value); break;
           case 'retry': {
             const ms = Number(value);
-            if (Number.isInteger(ms) && ms >= 0) pending.retryMs = ms;
+            if (Number.isInteger(ms) && ms >= 0) {
+              pending.retryMs = ms;
+              isRetried = true;
+            }
             break;
           }
           default: break;
@@ -694,6 +713,15 @@ async function* readEvents(
     controller.abort();
     await reader.cancel().catch(() => {});
     reader.releaseLock();
+  }
+}
+
+/** Whether an absolute address names plain HTTP; one that does not parse is left to the fetch. */
+function isPlainHttp(url: string): boolean {
+  try {
+    return new URL(url).protocol === 'http:';
+  } catch {
+    return false;
   }
 }
 

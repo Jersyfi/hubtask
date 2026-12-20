@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { boxWithin, placeWithTip, positionArea, raiseToTopLayer, tipSides } from '../src/anchor.ts';
+import { boxWithin, placeWithTip, pointWithin, positionArea, raiseToTopLayer, tipSides } from '../src/anchor.ts';
 
 test('a placement reads as the position-area the engine expects', () => {
   // `span-inline-end` runs from the anchor's inline start towards its end, which is what
@@ -245,4 +245,19 @@ test('the tip points at its aim, not at the anchor: a sheet row\'s ⓘ', () => {
   assert.equal(placed.side, 'top');
   assert.equal(placed.left, 16);
   assert.equal(placed.left + placed.at, 358);
+});
+
+test('a menu opened at a point inside a room opens below and after it, moved up and back so its box stays in the room', () => {
+  const room = { top: 120, left: 8, right: 1432, bottom: 800 };
+  const menu = { width: 240, height: 520 };
+  // Room below: it opens at the point.
+  assert.deepEqual(pointWithin({ x: 300, y: 200 }, menu, room, 'ltr'), { x: 300, y: 200 });
+  // Low in the room: moved up until its foot meets the room's, never over the top islands.
+  assert.deepEqual(pointWithin({ x: 300, y: 700 }, menu, room, 'ltr'), { x: 300, y: 280 });
+  // At the end edge: moved back inside.
+  assert.deepEqual(pointWithin({ x: 1400, y: 200 }, menu, room, 'ltr'), { x: 1192, y: 200 });
+  // Right to left, it opens towards the start and is held at the room's left.
+  assert.deepEqual(pointWithin({ x: 100, y: 200 }, menu, room, 'rtl'), { x: 248, y: 200 });
+  // Taller than the room: it stands at the room's top, where its scrolled box begins.
+  assert.deepEqual(pointWithin({ x: 300, y: 700 }, { width: 240, height: 900 }, room, 'ltr'), { x: 300, y: 120 });
 });

@@ -3,20 +3,20 @@
 
 -- name: InsertWhiteboard :exec
 INSERT INTO whiteboard (id, tenant_id, hub_id, title, scene, created_by, created_at, updated_by, updated_at, version,
-  parent_page_id, order_key)
+  parent_page_id, order_key, background, background_color)
 VALUES (sqlc.arg('id'), current_tenant_id(), sqlc.arg('hub_id'), sqlc.arg('title'), sqlc.arg('scene'),
   sqlc.arg('created_by'), sqlc.arg('at'), sqlc.arg('created_by'), sqlc.arg('at'), 1,
-  sqlc.narg('parent_page_id'), sqlc.narg('order_key'));
+  sqlc.narg('parent_page_id'), sqlc.narg('order_key'), sqlc.arg('background'), sqlc.arg('background_color'));
 
 -- name: FindWhiteboard :one
 SELECT id, hub_id, title, scene, deleted_at, created_by, created_at, updated_by, updated_at, version,
-       parent_page_id, order_key
+       parent_page_id, order_key, background, background_color
 FROM whiteboard
 WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id');
 
 -- name: FindWhiteboardForUpdate :one
 SELECT id, hub_id, title, scene, deleted_at, created_by, created_at, updated_by, updated_at, version,
-       parent_page_id, order_key
+       parent_page_id, order_key, background, background_color
 FROM whiteboard
 WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id')
 FOR UPDATE;
@@ -33,7 +33,8 @@ WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id') AND version = sqlc
 -- name: UpdateWhiteboard :execrows
 -- Optimistic: zero rows is a board changed meanwhile.
 UPDATE whiteboard SET
-  title = sqlc.arg('title'), scene = sqlc.arg('scene'), deleted_at = sqlc.narg('deleted_at'),
+  title = sqlc.arg('title'), scene = sqlc.arg('scene'), background = sqlc.arg('background'),
+  background_color = sqlc.arg('background_color'), deleted_at = sqlc.narg('deleted_at'),
   updated_by = sqlc.arg('updated_by'), updated_at = sqlc.arg('updated_at'), version = version + 1,
   parent_page_id = sqlc.narg('parent_page_id'), order_key = sqlc.narg('order_key'),
   -- Who trashed it is written by the write that trashes it - its writer - and kept while it stays
@@ -52,7 +53,7 @@ WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id') AND version = sqlc
 -- A hub's boards, the last changed first, without their scenes; the trash or the rest; after the
 -- board `after` names when it is given (a page's cursor).
 SELECT w.id, w.hub_id, w.title, jsonb_array_length(w.scene)::int AS elements, w.deleted_at,
-       w.created_by, w.created_at, w.updated_by, w.updated_at, w.version, w.parent_page_id, w.order_key
+       w.created_by, w.created_at, w.updated_by, w.updated_at, w.version, w.parent_page_id, w.order_key, w.background, w.background_color
 FROM whiteboard w
 WHERE w.tenant_id = current_tenant_id() AND w.hub_id = sqlc.arg('hub_id')
   AND (w.deleted_at IS NOT NULL) = sqlc.arg('trashed')::boolean
@@ -67,7 +68,7 @@ LIMIT sqlc.arg('batch');
 -- top first, then by key; a board a pod of the previous release wrote without a key after the
 -- keyed ones, by title.
 SELECT w.id, w.hub_id, w.title, jsonb_array_length(w.scene)::int AS elements, w.deleted_at,
-       w.created_by, w.created_at, w.updated_by, w.updated_at, w.version, w.parent_page_id, w.order_key
+       w.created_by, w.created_at, w.updated_by, w.updated_at, w.version, w.parent_page_id, w.order_key, w.background, w.background_color
 FROM whiteboard w
 WHERE w.tenant_id = current_tenant_id() AND w.hub_id = sqlc.arg('hub_id') AND w.deleted_at IS NULL
 ORDER BY w.parent_page_id NULLS FIRST, w.order_key NULLS LAST, w.title COLLATE hubtask_name, w.id
@@ -139,6 +140,31 @@ SELECT EXISTS (
   SELECT 1 FROM whiteboard_media
   WHERE tenant_id = current_tenant_id() AND whiteboard_id = sqlc.arg('whiteboard_id') AND media_id = sqlc.arg('media_id')
 ) AS held;
+
+-- name: PlacedBoardMedia :many
+-- The media a board holds, for a save that places the files its objects name.
+SELECT media_id FROM whiteboard_media
+WHERE tenant_id = current_tenant_id() AND whiteboard_id = sqlc.arg('whiteboard_id')::uuid;
+
+-- name: ListBoardFiles :many
+-- The files placed on a board with what the native file names of each.
+SELECT m.id, m.file_name, m.mime_type, m.byte_size
+FROM whiteboard_media b JOIN media_object m ON m.tenant_id = b.tenant_id AND m.id = b.media_id
+WHERE b.tenant_id = current_tenant_id() AND b.whiteboard_id = sqlc.arg('whiteboard_id')::uuid
+  AND m.deleted_at IS NULL
+ORDER BY m.id;
+
+-- name: PageBoardMedia :many
+-- One page of the files placed on a board as media objects, by the file's id: the keyset is
+-- whiteboard_media's primary key (api-guidelines.md §4).
+SELECT m.id, m.tenant_id, m.storage_key, m.file_name, m.mime_type, m.byte_size, m.checksum,
+       m.usage, m.status, m.ref_count, m.created_by, m.created_at, m.deleted_at
+FROM whiteboard_media b JOIN media_object m ON m.tenant_id = b.tenant_id AND m.id = b.media_id
+WHERE b.tenant_id = current_tenant_id() AND b.whiteboard_id = sqlc.arg('whiteboard_id')::uuid
+  AND m.deleted_at IS NULL
+  AND (sqlc.narg('after')::uuid IS NULL OR b.media_id > sqlc.narg('after')::uuid)
+ORDER BY b.media_id
+LIMIT sqlc.arg('page_size');
 
 -- name: CountWhiteboardMedia :one
 SELECT count(*)::int FROM whiteboard_media

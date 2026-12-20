@@ -226,6 +226,19 @@
   );
   const hubId = $derived(level.kind === 'hub' ? level.hubId : undefined);
   const hub = $derived(hubId ? containers.find(hubId) : undefined);
+  // `NavLevel` puts the focus on *‹ All hubs* when its hub changes, and not when it is first drawn.
+  // A change made while something outside the sidebar holds the focus - a board of another hub
+  // opened from the palette takes it - draws the level anew, so the focus stays with the person.
+  let column = $state<HTMLElement | null>(null);
+  let drawnHub: string | undefined;
+  let hubDrawing = 0;
+  const hubDrawn = $derived.by(() => {
+    const at = document.activeElement;
+    const isElsewhere = at !== null && at !== document.body && !column?.contains(at);
+    if (hubId !== drawnHub && drawnHub !== undefined && isElsewhere) hubDrawing += 1;
+    drawnHub = hubId;
+    return hubDrawing;
+  });
   const tool = $derived(toolOf(route));
 
   // Every hub's level is read, as the tree always did: a collection's hub is then known on a deep
@@ -437,7 +450,7 @@
   const toTree = (node: ContentNode): NavTreeNode => ({
     id: node.id,
     label: node.title,
-    icon: node.kind === 'page' ? 'file-text' : 'layout-template',
+    icon: node.kind === 'page' ? 'file-text' : 'frame',
     kind: node.kind,
     part: 'contents',
     canHoldChildren: node.kind === 'page' && isWiki,
@@ -512,7 +525,7 @@
       key: place.id ?? '',
       label: place.label,
       depth: place.id === null ? 0 : place.depth + 1,
-      icon: place.id === null ? 'hub' : boardRows.some((each) => each.id === place.id) ? 'layout-template' : 'file-text',
+      icon: place.id === null ? 'hub' : boardRows.some((each) => each.id === place.id) ? 'frame' : 'file-text',
       reason: place.refusal ? refusalLabel(place.refusal) : undefined,
     })),
   );
@@ -909,7 +922,7 @@
     DASHBOARD: (id) => `/dashboards/${id}`,
     PORTFOLIO: (id) => `/portfolios/${id}`,
   };
-  const STAR_ICONS = { HUB: 'hub', COLLECTION: 'collection', VIEW: 'columns-3', PAGE: 'file-text', WHITEBOARD: 'layout-template', DASHBOARD: 'gauge', PORTFOLIO: 'flag' } as const;
+  const STAR_ICONS = { HUB: 'hub', COLLECTION: 'collection', VIEW: 'columns-3', PAGE: 'file-text', WHITEBOARD: 'frame', DASHBOARD: 'gauge', PORTFOLIO: 'flag' } as const;
   // A starred queue's count and its danger surface, from its hub's queues (§7.4) - one read per
   // hub, the same the hub level makes.
   let starQueues = $state<Record<string, HubQueueList['data']>>({});
@@ -1089,7 +1102,7 @@
   // whiteboard has no children and so no ＋. Templates are the create dialog's, not the tree's.
   const createItems = $derived([
     { id: 'page', label: t(isWiki ? 'app.nav.create_page' : 'app.nav.create_note'), icon: 'file-text' as const },
-    ...(isOn('WHITEBOARD') ? [{ id: 'whiteboard', label: t('app.nav.create_whiteboard'), icon: 'layout-template' as const }] : []),
+    ...(isOn('WHITEBOARD') ? [{ id: 'whiteboard', label: t('app.nav.create_whiteboard'), icon: 'frame' as const }] : []),
   ]);
   const createPath = (at: string, kind: string, under?: string) =>
     kind === 'whiteboard'
@@ -1479,7 +1492,7 @@
         {#each contentTree.slice(0, CONTENTS_SHOWN) as node (node.id)}
           {@const path = node.kind === 'whiteboard' ? `/whiteboards/${node.id}` : `/pages/${node.id}`}
           {@const below = node.children?.length ?? 0}
-          <NavItem id={node.id} label={node.label} icon={node.kind === 'page' ? 'file-text' : 'layout-template'} href={path} size="touch" waitingLabel={node.waitingLabel}
+          <NavItem id={node.id} label={node.label} icon={node.kind === 'page' ? 'file-text' : 'frame'} href={path} size="touch" waitingLabel={node.waitingLabel}
             isReordering={reordering === 'contents'} dropState={phoneDrop(node.id)} onpointerdown={(event) => beginReorder(event, node.id)} onmovekey={reordering ? (key) => reorderKey(node.id, key) : undefined}
             onnavigate={() => !reordering && onnavigate(path)}
             descendLabel={below > 0 && !reordering ? t('app.nav.descend', { name: node.label }) : undefined}
@@ -1549,7 +1562,7 @@
     {/if}
     <ul class="card-list" aria-label={t('app.nav.contents_of', { hub: under?.node.title ?? hub.name })} data-press-row data-reordering={reordering === 'contents' ? '' : undefined}>
       {#each stepRows as node (node.id)}
-        <NavItem id={node.id} label={node.title} icon={node.kind === 'page' ? 'file-text' : 'layout-template'} href={contentPath(node)} size="touch" onnavigate={() => !reordering && onnavigate(contentPath(node))}
+        <NavItem id={node.id} label={node.title} icon={node.kind === 'page' ? 'file-text' : 'frame'} href={contentPath(node)} size="touch" onnavigate={() => !reordering && onnavigate(contentPath(node))}
           isReordering={reordering === 'contents'} dropState={phoneDrop(node.id)} onpointerdown={(event) => beginReorder(event, node.id)} onmovekey={reordering ? (key) => reorderKey(node.id, key) : undefined}
           waitingLabel={pendingContent?.isWaiting && pendingContent.id === node.id ? t('app.nav.waiting') : undefined}
           descendLabel={node.children.length > 0 && !reordering ? t('app.nav.descend', { name: node.title }) : undefined}
@@ -1575,7 +1588,7 @@
   {/if}
   {#if contextRow}
     {@const row = contextRow}
-    <Sheet title={row.name} icon={row.kind === 'product' ? (productSets.all.find((each) => each.module === row.id)?.icon ?? 'ellipsis') : row.kind === 'hub' ? 'hub' : row.kind === 'collection' ? 'collection' : row.kind === 'whiteboard' ? 'layout-template' : 'file-text'} closeLabel={t('app.sheet_close')} bind:isOpen={() => contextRow !== undefined, (open) => { if (!open) contextRow = undefined; }}>
+    <Sheet title={row.name} icon={row.kind === 'product' ? (productSets.all.find((each) => each.module === row.id)?.icon ?? 'ellipsis') : row.kind === 'hub' ? 'hub' : row.kind === 'collection' ? 'collection' : row.kind === 'whiteboard' ? 'frame' : 'file-text'} closeLabel={t('app.sheet_close')} bind:isOpen={() => contextRow !== undefined, (open) => { if (!open) contextRow = undefined; }}>
       <ul>
         {#each contextItems as item (item.id)}
           <NavItem label={item.label} icon={item.icon} size="touch" onnavigate={() => chooseContext(item.id)} />
@@ -1585,7 +1598,7 @@
   {/if}
 </div>
 {:else}
-<div class="column" data-rail={isRail ? '' : undefined}>
+<div class="column" data-rail={isRail ? '' : undefined} bind:this={column}>
   {#if topRows.length > 0}
   <ul class="foryou" aria-label={t('app.nav.for_you')}>
     {#each topRows as row (row.id)}
@@ -1636,6 +1649,7 @@
       {/if}
     </ul>
   {:else if level.kind === 'hub' && hub}
+    {#key hubDrawn}
     <NavLevel
       levelKey={hub.id}
       label={hub.name}
@@ -1817,6 +1831,7 @@
         </NavGroup>
       {/if}
     </NavLevel>
+    {/key}
   {:else}
     <NavLevel levelKey="workspace" label={t('app.nav.workspace_band')}>
       <ReplicaMark state={containers.hubsState} />

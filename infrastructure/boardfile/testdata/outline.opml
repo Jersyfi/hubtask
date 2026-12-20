@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head><title>Reading list</title></head>
+  <body>
+    <outline text="Books" _status="open">
+      <outline text="&lt;b&gt;Dune&lt;/b&gt; &lt;font color=&quot;red&quot;&gt;again&lt;/font&gt;"/>
+      <outline text="Solaris"/>
+    </outline>
+    <outline text="Articles"/>
+  </body>
+</opml>

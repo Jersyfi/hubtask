@@ -7,17 +7,19 @@
  *
  * **A scene write is not an edit of a form.** While people draw together the live document is the
  * board; the canvas saves the scene beside it without `If-Match`, the write landing on what stands,
- * so two writers' saves never refuse each other. A title is written with the board's version.
+ * so two writers' saves never refuse each other. A title is written with the newest version known
+ * of the board, its own saves' answers among them (`BoardVersions`).
  */
 
 import type {
-  Whiteboard, WhiteboardChange, WhiteboardCreate, WhiteboardExport, WhiteboardRead, WhiteboardVersionList, WhiteboardVersionRead,
-  WhiteboardBacklinkList, WhiteboardComment, WhiteboardCommentCreate, WhiteboardMove,
+  Whiteboard, WhiteboardChange, WhiteboardConversion, WhiteboardConvertRequest, WhiteboardCreate, WhiteboardExport, WhiteboardRead, WhiteboardVersionList, WhiteboardVersionRead,
+  WhiteboardBacklinkList, WhiteboardComment, WhiteboardCommentCreate, WhiteboardMediaPlacement, WhiteboardMove,
 } from '@hubtask/sync-engine';
+import { SCENE_VERSION } from '@hubtask/whiteboard';
 
 import { engine, INTENT } from './engine.ts';
 import { etagFor } from './etag.ts';
-import { liveBoardPath } from './whiteboards.ts';
+import { BoardVersions, liveBoardPath, sceneChange } from './whiteboards.ts';
 
 export * from './whiteboards.ts';
 
@@ -27,11 +29,17 @@ export const boardCommentsPath = (boardId: string) => `/whiteboards/${boardId}/c
 /** Where a board just made opens: at once, its templates as a sheet (scene wnew). */
 export const newBoardPath = (boardId: string) => `/whiteboards/${boardId}?new=1`;
 
+/** The server's conversion stops at 25 s inside the request's 30 (`specification.md` §4.3). */
+const CONVERT_TIMEOUT_MS = 32_000;
+
 const touched = (hubId: string, boardId: string) => [boardPath(boardId), boardsPath(hubId)];
 
 class Whiteboards {
+  readonly #versions = new BoardVersions();
+
+  /** Makes a board; every make names the version of the scene this client writes. */
   create(hubId: string, body: WhiteboardCreate): Promise<WhiteboardRead> {
-    return engine.mutate<WhiteboardRead>('POST', boardsPath(hubId), body, {
+    return engine.mutate<WhiteboardRead>('POST', boardsPath(hubId), { ...body, scene_version: SCENE_VERSION }, {
       idempotencyKey: INTENT,
       invalidates: [boardsPath(hubId)],
     });
@@ -40,19 +48,25 @@ class Whiteboards {
   rename(board: Whiteboard, title: string): Promise<WhiteboardRead> {
     const change: WhiteboardChange = { title };
     return engine.mutate<WhiteboardRead>('PATCH', boardPath(board.id), change, {
-      ifMatch: `"${board.version}"`,
+      ifMatch: `"${this.#versions.of(board)}"`,
       invalidates: touched(board.hub_id, board.id),
-    });
+    }).then((read) => this.#saw(read));
   }
 
   /**
-   * The canvas's scene, saved beside the live document. It invalidates the hub's list only: the
-   * board itself is not read again, or the screen would draw a scene over the one being drawn.
+   * The canvas's scene, saved beside the live document (`sceneChange`). It invalidates the hub's
+   * list only: the board itself is not read again, or the screen would draw a scene over the one
+   * being drawn.
    */
-  saveScene(board: Whiteboard, elements: NonNullable<WhiteboardChange['elements']>): Promise<WhiteboardRead> {
-    return engine.mutate<WhiteboardRead>('PATCH', boardPath(board.id), { elements }, {
+  saveScene(board: Whiteboard, elements: NonNullable<WhiteboardChange['elements']>, background?: WhiteboardChange['background'], colour?: WhiteboardChange['background_color']): Promise<WhiteboardRead> {
+    return engine.mutate<WhiteboardRead>('PATCH', boardPath(board.id), sceneChange(elements, background, colour), {
       invalidates: [boardsPath(board.hub_id)],
-    });
+    }).then((read) => this.#saw(read));
+  }
+
+  #saw(read: WhiteboardRead): WhiteboardRead {
+    this.#versions.saw(read);
+    return read;
   }
 
   /** Places the board in the content tree: under a page of its hub or at the top (UC-CNV-10 check 2). */
@@ -91,6 +105,16 @@ class Whiteboards {
     return engine.mutate<WhiteboardExport>('POST', `${boardPath(boardId)}:export`, frame ? { frame } : {}, { invalidates: [] });
   }
 
+  /**
+   * A file read as a board's objects with its report (UC-CNV-11): synchronous on the server within
+   * its own 25 seconds, so the call waits a little longer than that. Nothing is put on a board.
+   */
+  convert(hubId: string, body: WhiteboardConvertRequest, signal?: AbortSignal): Promise<WhiteboardConversion> {
+    return engine.mutate<WhiteboardConversion>('POST', `/hubs/${hubId}/whiteboards:convert`, body, {
+      idempotencyKey: crypto.randomUUID(), timeoutMs: CONVERT_TIMEOUT_MS, invalidates: [], signal,
+    });
+  }
+
   /** The board's history, newest first (UC-CNV-06). */
   async versions(boardId: string): Promise<WhiteboardVersionList['data']> {
     const state = await engine.refresh<WhiteboardVersionList>({ path: `${boardPath(boardId)}/versions` });
@@ -110,7 +134,7 @@ class Whiteboards {
   }
 
   /** An upload made one of the board's files, so its readers read it (UC-CNV-08). */
-  placeMedia(boardId: string, mediaId: string): Promise<{ media_id: string }> {
+  placeMedia(boardId: string, mediaId: string): Promise<WhiteboardMediaPlacement> {
     return engine.mutate('POST', `${boardPath(boardId)}/media`, { media_id: mediaId }, { invalidates: [] });
   }
 
