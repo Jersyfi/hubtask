@@ -25,7 +25,7 @@ GitHub-specific; the pipeline may.
 | `ci.yml` | A pull request once it is ready (opened ready, leaving draft, or pushed to while ready); a push to `main`; manual dispatch on a pushed branch (§3.4) | The pull request gates (§3) |
 | `codeql.yml` | A ready pull request, a push to `main`, weekly | Static security analysis of Go, of JavaScript and TypeScript, and of the workflows, one job per language. Not part of `CI required`; a red CodeQL is a finding to fix, not to suppress |
 | `scorecard.yml` | A push to `main`; weekly (Monday, 06:00 UTC) | OpenSSF Scorecard (§12): reads the repository's supply chain, publishes the result the README's badge shows, and uploads it as code scanning alerts. Not part of `CI required` |
-| `after-ci.yml` | A `ci.yml` run ends; every 15 minutes; manual dispatch | A failed run is re-run once; a red `main` opens the issue "CI: main is red" and holds the green pull requests; a green `main` closes it and re-runs the pull requests that waited (§3.5) |
+| `after-ci.yml` | A `ci.yml` run ends; a schedule that asks every 15 minutes, which GitHub starts hours apart (§3.5); manual dispatch | A failed run is re-run once; a red `main` opens the issue "CI: main is red" and holds the green pull requests; a green `main` closes it and re-runs the pull requests that waited (§3.5) |
 | `pr-description-rerun.yml` | A pull request's description or title is edited | If the head commit's latest `ci.yml` run failed, re-runs its description job and `CI required` (§3.1) |
 | `nightly.yml` | Schedule (overnight) | Long runs (§9): `deep` (fuzzing, load, resilience), the `matrix-*` cells, the PITR drill (`make gate-pitr`), the image scan, the action pins; the arm64 cell also runs `make gate-privacy-full` and `make gate-selftest`. A failure files an issue |
 | `flow.yml` | Weekly (Monday, 05:00 UTC); manual dispatch | The flow report (§11): `make flowstats` for the last seven days beside the seven before, as a comment on the issue "Flow report"; a measure over its threshold opens a `finding`. It starts no work |
@@ -313,8 +313,12 @@ so what merged meanwhile is first checked by `main`'s own run. Four things keep 
   jobs and the revert, and re-runs `CI required` alone on every green ready pull request so that the
   guard holds it; a green `main` closes the issue and re-runs the failed jobs of every pull request
   that failed only at the guard. GitHub starts no workflow for what its own token caused, a re-run's
-  end included, so the same workflow sweeps every 15 minutes and on dispatch. A write GitHub refuses
-  (a Dependabot run's read-only token, a run already re-running) is a warning.
+  end included, so the same workflow sweeps on a schedule and on dispatch. The schedule asks every
+  15 minutes; GitHub starts it hours apart (the 12 scheduled sweeps up to 2026-12-19 started 2.9 to
+  6.7 hours apart, and the nightly's 02:00 started between 07:05 and 20:55 UTC). So the end of a
+  re-run that GitHub reports to no workflow is picked up hours late; the guard itself does not
+  wait for the sweep, because `main-green.sh` reads `main`'s runs on every pull request. A write
+  GitHub refuses (a Dependabot run's read-only token, a run already re-running) is a warning.
 * **No number twice.** The `numbers` job fails a pull request that adds a migration or ADR number
   another open pull request adds, drafts included, under another file name, and any tree with two
   files of one number. Each run looks after its own push, so of two such pull requests the second
