@@ -167,9 +167,9 @@ export class Element {
     return this.session.script('arguments[0].focus(); arguments[0].select();', { [ELEMENT]: this.id });
   }
 
-  /** Whether a press reaches it: neither disabled nor marked unavailable. */
+  /** Whether a press reaches it (`pressable`), asked in the page. */
   available() {
-    return this.session.script('return !arguments[0].disabled && arguments[0].getAttribute("aria-disabled") !== "true";', { [ELEMENT]: this.id });
+    return this.session.script(`return (${pressable})(arguments[0]);`, { [ELEMENT]: this.id });
   }
 
   /** Whether the field takes typing: not read-only, not disabled. */
@@ -184,6 +184,14 @@ export class Element {
   checked() {
     return this.session.script('return arguments[0].checked === true || arguments[0].getAttribute("aria-checked") === "true";', { [ELEMENT]: this.id });
   }
+}
+
+/**
+ * Whether a press reaches a control: neither disabled, marked unavailable nor busy. Sent to the
+ * page as its source, so it reads only the element it is given.
+ */
+export function pressable(element) {
+  return !element.disabled && element.getAttribute('aria-disabled') !== 'true' && element.getAttribute('aria-busy') !== 'true';
 }
 
 export const ENTER = '';

@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { Session } from '../e2e/webview/webdriver.mjs';
+import { Session, pressable } from '../e2e/webview/webdriver.mjs';
 
 test('presses a control only once it is available', async () => {
   let asked = 0;
@@ -21,4 +21,13 @@ test('presses a control only once it is available', async () => {
   session.find = async () => control;
   await session.click('button', 'Mark it as done', { ms: 5_000 });
   assert.deepEqual(pressed, [3]);
+});
+
+test('a control that is disabled, unavailable or busy is not pressable', () => {
+  const control = (attributes, disabled = false) => ({ disabled, getAttribute: (name) => attributes[name] ?? null });
+  assert.equal(pressable(control({})), true);
+  assert.equal(pressable(control({}, true)), false);
+  assert.equal(pressable(control({ 'aria-disabled': 'true' })), false);
+  // A busy mark answers a press with nothing (StateMark), as an unavailable one does.
+  assert.equal(pressable(control({ 'aria-busy': 'true' })), false);
 });
