@@ -862,8 +862,9 @@ test('chromium: a link field holds the workspace\'s own, with the installation\'
 // UC-ID-12 check 4, UC-ID-18 check 2, UC-WRK-32 check 5: a rule or a link locked by the
 // installation or by a plan carries one chip with its lock - whose value, and whom to ask - its
 // control is not usable, and the reason is the control's own description. UC-INS-09 check 5: in
-// single mode the installation's lock applies to every workspace and names no installation
-// (deployments.md D1); an installation of many keeps its words.
+// single mode the chip, the reason and the pressed chip's sentence say the lock applies to every
+// workspace and name no installation (deployments.md D1); the pressed chip's line on who changes
+// it still names one. An installation of many keeps its words.
 for (const [tenancy, installationChip, installationReason, installationSentence] of [
   ['single', 'Locked for every workspace', 'Applies to every workspace.', 'Applies to every workspace, and locked: it cannot be changed here.'],
   ['multi', 'Locked by the installation', 'Set by the installation for every workspace.', 'Set by the installation for every workspace, and locked: it cannot be changed here.'],
