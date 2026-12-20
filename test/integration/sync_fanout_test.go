@@ -18,6 +18,7 @@ import (
 	integrationdomain "github.com/Jersyfi/hubtask/core/domain/model/integration"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	syncdomain "github.com/Jersyfi/hubtask/core/domain/model/sync"
+	portclock "github.com/Jersyfi/hubtask/core/port/clock"
 	"github.com/Jersyfi/hubtask/core/port/queue"
 	clockadapter "github.com/Jersyfi/hubtask/infrastructure/clock"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres"
@@ -44,11 +45,15 @@ func TestFourHundredOfflineChangesToFortyEntriesOweFortyDeliveries(t *testing.T)
 	}
 	subscription := seedSubscriptionFor(ctx, t, tenant, author, string(event.ItemUpdated))
 
-	// The device: ten changes to each of forty entries, made over the last four minutes - within
-	// the skew, so that the readings stand as the moments the person acted.
+	// The device: ten changes to each of forty entries, made over the four minutes before the
+	// push's clock - within the skew, so that the readings stand as the moments the person acted.
+	// The push reads the anchor, not the wall clock, so a host that sleeps between the two moves
+	// neither.
 	push := mergingPushFor(ctx, t)
+	anchor := time.Now()
+	push.Stream.Clock = portclock.Fixed(anchor)
 	device := freshID(t)
-	wall := time.Now().Add(-4 * time.Minute)
+	wall := anchor.Add(-4 * time.Minute)
 	mutations := make([]syncservice.Mutation, 0, entries*changesEach)
 	for round := range changesEach {
 		for i, item := range items {

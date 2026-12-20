@@ -444,7 +444,9 @@ func TestAFloodingTenantDoesNotMonopoliseTheClaim(t *testing.T) {
 
 	// Its own kind alone: the package's other tests leave due jobs of their own tenants behind, and
 	// with enough of them their first-place rows fill a batch of ten before either tenant here.
-	claimed := claimOf(ctx, t, time.Now().UTC(), time.Minute, 10, queue.Kind("test.fairness"))
+	// Claimed at a moment after both, not the wall clock's: a host that slept between the enqueue
+	// and the claim would otherwise leave the modest tenant's jobs not yet due.
+	claimed := claimOf(ctx, t, moment.Add(2*time.Second), time.Minute, 10, queue.Kind("test.fairness"))
 	if len(claimed) != 10 {
 		t.Fatalf("claimed %d, want the full batch", len(claimed))
 	}
