@@ -7,7 +7,7 @@ deployments: [D1, D4, D5, D6, D7]
 serves: [P-06, P-07, P-08, P-10, P-12]
 state: verified
 tasks: [SI-05, SI-12, SI-17, SC-07, CP-11]
-checked_by: [core/application/service/admin/InstanceLevels_test.go, core/application/service/admin/Instance_test.go, core/application/service/admin/InstanceDoors_test.go, test/integration/instance_values_test.go, cmd/hubctl/AdminInstance_test.go, apps/webapp/e2e/instancesettings.test.mjs, apps/webapp/e2e/settings.test.mjs, docs/evidence/SC-07-2026-10-12.md, apps/webapp/e2e/quotas.test.mjs, test/integration/quota_test.go, core/application/service/quota/Quota_test.go, docs/evidence/SC-15-D1-2026-10-13.md, core/application/service/admin/InstanceVersion_test.go, core/application/service/admin/InstancePlan_test.go, test/integration/instance_level_version_test.go, docs/evidence/CP-11-2026-10-15.md]
+checked_by: [core/application/service/admin/InstanceLevels_test.go, core/application/service/admin/Instance_test.go, core/application/service/admin/InstanceDoors_test.go, test/integration/instance_values_test.go, cmd/hubctl/AdminInstance_test.go, apps/webapp/e2e/instancesettings.test.mjs, apps/webapp/e2e/settings.test.mjs, apps/webapp/e2e/signinsettings.test.mjs, docs/evidence/SC-07-2026-10-12.md, apps/webapp/e2e/quotas.test.mjs, test/integration/quota_test.go, core/application/service/quota/Quota_test.go, docs/evidence/SC-15-D1-2026-10-13.md, core/application/service/admin/InstanceVersion_test.go, core/application/service/admin/InstancePlan_test.go, test/integration/instance_level_version_test.go, docs/evidence/CP-11-2026-10-15.md]
 ---
 
 # Decide defaults and locks for every workspace
@@ -33,8 +33,9 @@ and lands in the instance journal.
 2. Every value can be saved from the screen, and a saved number is stored as a number.
 3. The lock column says in words what a workspace may still do, specific to the kind of value.
 4. Language, time zone and week start take a default and never a lock.
-5. A workspace's screen shows each of these values as "set by the installation" where locked, and
-   as the default where not.
+5. A workspace's screen shows each of these values as set for every workspace where locked — in
+   single mode as "applies to every workspace", never naming an installation —, and as the default
+   where not.
 6. The same values can be read and written with `hubctl admin settings` and through the instance
    file, with the same refusals.
 7. In `enforce` mode, the screen shows the values and the file's path, and offers no control.
