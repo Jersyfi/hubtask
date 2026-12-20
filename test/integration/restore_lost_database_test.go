@@ -8,7 +8,6 @@ package integration
 import (
 	"context"
 	"errors"
-	"fmt"
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/application/archive"
@@ -69,21 +68,13 @@ func encryptedBackupOfAForeignWorkspace(ctx context.Context, t *testing.T, f for
 	return run.ArchivePath
 }
 
-// mintedWorkspace is an identifier whose first twelve digits differ from every other test's.
-func mintedWorkspace(t *testing.T) shared.ID {
-	t.Helper()
-	return shared.MustParseID(fmt.Sprintf("%08x-7c1e-7000-8f00-000000000001", 0x0aa00000+fixtureCounter.Add(1)))
-}
-
 // restoreWith runs the operator's NEW_TENANT restore of prefix on an installation whose ring is
 // the given envelope's.
 func (f foreignRestore) restoreWith(
 	ctx context.Context, t *testing.T, keys cryptoadapter.Envelope, prefix string,
 ) (shared.ID, error) {
 	t.Helper()
-	// The minted workspace's slug is derived from the first twelve digits of its identifier, which
-	// freshID keeps the same for every fixture; one of its own keeps two restores in one run apart.
-	restoreID, minted := freshID(t), mintedWorkspace(t)
+	restoreID, minted := freshID(t), freshID(t)
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
 		return restoreRepo().Insert(ctx, domain.Restore{
 			ID: restoreID, TargetID: f.target, TenantID: minted, SourceArchive: prefix,

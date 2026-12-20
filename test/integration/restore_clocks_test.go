@@ -7,7 +7,6 @@ package integration
 
 import (
 	"context"
-	"fmt"
 	"testing"
 	"time"
 
@@ -51,10 +50,7 @@ func TestARestoredWorkspacesGoalsGetTheirClocksBack(t *testing.T) {
 	)
 	deleteForGood(ctx, t, source)
 
-	// A NEW_TENANT copy's slug is derived from the first digits of its identity; another prefix
-	// than freshID's keeps it apart from the other restores of this package.
-	restoreID := freshID(t)
-	minted := shared.MustParseID(fmt.Sprintf("%08x-7c1e-7000-8f00-000000000001", 0x0bb00000+fixtureCounter.Add(1)))
+	restoreID, minted := freshID(t), freshID(t)
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
 		return restoreRepo().Insert(ctx, domain.Restore{
 			ID: restoreID, TargetID: f.target, TenantID: minted, SourceArchive: prefix,
