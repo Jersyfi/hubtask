@@ -1432,7 +1432,9 @@ any case. #1882.
 **25. The storm test's bound, only if stage 1's fix does not hold it.** Low. #1762.
 - *Recommendation:* build the fix and measure first; bring a looser bound only with the measured
   pool wait.
-- *Whose:* the owner's: a deviation from `multi-tenancy.md` §4.
+- *Whose:* the owner's. No subject document names the factor 2 or the 50 ms floor: they are
+  `fairnessFactor` and its floor in `test/load/storm_test.go` alone (corrected 2026-12-20:
+  `multi-tenancy.md` §4 says neither).
 
 **26. Confirm one reading of feedback round 2.** Low. `decision #1945`.
 - The whiteboard's D-78 read "Option 1 as proposed" as including the board's colour. One line from

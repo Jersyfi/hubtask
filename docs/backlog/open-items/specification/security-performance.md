@@ -18,8 +18,8 @@ The service objectives are `docs/architecture/observability-reliability.md` §2:
 
 Other bounds the concept is held to, each from its own place:
 - the storm test: the quiet workspace's P95 during the storm at most twice its P95 before, with a
-  floor of 50 ms (`test/load/storm_test.go:131-134`), which holds the rule of `multi-tenancy.md`
-  §4 and `observability-reliability.md:181`;
+  floor of 50 ms (`fairnessFactor` in `test/load/storm_test.go`); no subject document names the
+  factor, and `observability-reliability.md` §6 says what shedding keeps from the neighbour;
 - the inventory: health and map at 20,000 configuration items under SLO-2, the server's peak under
   `GOMEMLIMIT` 768 MiB with eight callers (`docs/evidence/cmdb-ceiling-2026-11-05.md`);
 - QS-32 (`docs/architecture/arc42.md:612`): a board of 5,000 objects opens in under 3 seconds and
