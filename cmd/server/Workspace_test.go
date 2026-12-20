@@ -104,9 +104,9 @@ func TestTheWorkspaceCommand(t *testing.T) {
 			exit: 1, asked: "grant-owner demo ann@example.com", err: []string{"still has an owner", "Nothing was changed."},
 		},
 		{
-			name: "a member who cannot act", args: []string{"grant-owner", "--workspace", "demo", "--email", "ann@example.com"},
+			name: "an account that cannot be the owner", args: []string{"grant-owner", "--workspace", "demo", "--email", "ann@example.com"},
 			fake: &recovererFake{err: shared.ErrValidation.WithDetail("admin.owner_cannot_act")},
-			exit: 1, asked: "grant-owner demo ann@example.com", err: []string{"whose account is active can become"},
+			exit: 1, asked: "grant-owner demo ann@example.com", err: []string{"Only an active member of the workspace can become its owner"},
 		},
 		{name: "grant-owner without an address", args: []string{"grant-owner", "--workspace", "demo"}, exit: 2, err: []string{"grant-owner --workspace <short name> --email <address>"}},
 		{name: "an address for resume", args: []string{"resume", "--workspace", "demo", "--email", "ann@example.com"}, exit: 2, err: []string{"Usage:"}},

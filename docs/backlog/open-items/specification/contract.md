@@ -465,8 +465,9 @@ after `Owners.LockOwners`: refused while an owner who counts exists.
   - de: "Dieser Arbeitsbereich hat noch einen Eigentümer, darum wird vom Rechner aus keiner
     benannt. Nichts wurde geändert."
 - `admin.owner_cannot_act` (new), no parameter.
-  - en: "Only a person whose account is active can become the owner; this one is not."
-  - de: "Eigentümer kann nur eine Person werden, deren Konto aktiv ist; dieses ist es nicht."
+  - en: "Only an active member of the workspace can become its owner; this account is not one."
+  - de: "Eigentümer kann nur ein aktives Mitglied des Arbeitsbereichs werden; dieses Konto ist
+    keines."
 - `admin.operator_unknown_account` (existing, `en.json:573`, `de.json:2182`), no parameter.
   - en: "There is no such account on this installation."
   - de: "Auf dieser Installation gibt es kein solches Konto."
