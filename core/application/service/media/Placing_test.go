@@ -122,7 +122,11 @@ func TestAFileIsPlacedAsItselfOrAsTheOwnCopy(t *testing.T) {
 			if tt.delivered {
 				ctx = Delivering(ctx, []shared.ID{mintedID})
 			}
+			copying, copyErr := placing.Copies(ctx, actor(), mintedID)
 			got, err := placing.Place(ctx, actor(), mintedID)
+			if !errors.Is(copyErr, shared.ErrNotFound) == tt.notFound || copying != (tt.want == copiedID) {
+				t.Errorf("Copies answered %v, %v", copying, copyErr)
+			}
 			if tt.notFound {
 				if !errors.Is(err, shared.ErrNotFound) || len(copies.asked) != 0 {
 					t.Fatalf("placed %q, %v, copied %v; want not found", got, err, copies.asked)

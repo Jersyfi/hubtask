@@ -942,8 +942,8 @@ func (p *placingThenAttaching) Place(_ context.Context, _ appshared.ActorContext
 	return id, nil
 }
 
-func (p *placingThenAttaching) Reads(context.Context, appshared.ActorContext, shared.ID) error {
-	return nil
+func (p *placingThenAttaching) Copies(context.Context, appshared.ActorContext, shared.ID) (bool, error) {
+	return false, nil
 }
 
 // A file attached to the source after the placing was asked refuses the copy at its path: nothing

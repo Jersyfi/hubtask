@@ -60,33 +60,48 @@ type JumbleHolding interface {
 func (p Placing) Place(
 	ctx context.Context, actor appshared.ActorContext, mediaID shared.ID,
 ) (shared.ID, error) {
-	object, served, holders, err := p.readable(ctx, actor, mediaID)
+	copies, err := p.Copies(ctx, actor, mediaID)
 	if err != nil {
 		return "", err
 	}
-	if object.CreatedBy == actor.AccountID {
+	if !copies {
 		return mediaID, nil
 	}
-	sharedOut := len(holders) > 0 || served.template
-	if !media.IsOfficeFile(object.ContentType, object.FileName) || !sharedOut {
-		return mediaID, nil
-	}
-	if !served.template {
-		writes, err := p.Host.writes(ctx, actor, mediaID, holders, "")
-		if err != nil || writes {
-			return mediaID, err
-		}
-	}
-	copies, err := p.Copier.CopyOfficeFiles(ctx, actor, []shared.ID{mediaID})
+	made, err := p.Copier.CopyOfficeFiles(ctx, actor, []shared.ID{mediaID})
 	if err != nil {
 		return "", err
 	}
 	// A file not copied - one held for its scan - is not put as itself in the copy's place.
-	copied, ok := copies[mediaID]
+	copied, ok := made[mediaID]
 	if !ok {
 		return "", media.NotReady()
 	}
 	return copied, nil
+}
+
+// Copies asks Place's read question and answers whether Place would put a copy.
+func (p Placing) Copies(
+	ctx context.Context, actor appshared.ActorContext, mediaID shared.ID,
+) (bool, error) {
+	object, served, holders, err := p.readable(ctx, actor, mediaID)
+	if err != nil {
+		return false, err
+	}
+	if object.CreatedBy == actor.AccountID {
+		return false, nil
+	}
+	sharedOut := len(holders) > 0 || served.template
+	if !media.IsOfficeFile(object.ContentType, object.FileName) || !sharedOut {
+		return false, nil
+	}
+	if served.template {
+		return true, nil
+	}
+	writes, err := p.Host.writes(ctx, actor, mediaID, holders, "")
+	if err != nil {
+		return false, err
+	}
+	return !writes, nil
 }
 
 // Reads asks Place's read question alone, for a reference that copies nothing: an entry's cover.

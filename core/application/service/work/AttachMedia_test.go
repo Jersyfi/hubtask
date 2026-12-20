@@ -373,12 +373,13 @@ type placer struct {
 	read    []shared.ID
 }
 
-func (p *placer) Reads(_ context.Context, _ appshared.ActorContext, mediaID shared.ID) error {
+// Copies answers that the placing would copy where it answers another file than the one named.
+func (p *placer) Copies(_ context.Context, _ appshared.ActorContext, mediaID shared.ID) (bool, error) {
 	p.read = append(p.read, mediaID)
 	if p.readErr != nil {
-		return p.readErr
+		return false, p.readErr
 	}
-	return p.err
+	return !p.answer.IsZero() && p.answer != mediaID, p.err
 }
 
 func (p *placer) Place(_ context.Context, _ appshared.ActorContext, mediaID shared.ID) (shared.ID, error) {
@@ -411,8 +412,8 @@ func TestAnEntryHoldsTheFileThePlacingAnswers(t *testing.T) {
 			h.attach.Writer.Placing = tc.placer
 
 			set, err := h.attach.Execute(t.Context(), actor(), attachCmd())
-			if len(tc.placer.asked) != 1 || tc.placer.asked[0] != receiptID {
-				t.Errorf("the placing was asked about %v", tc.placer.asked)
+			if !slices.Equal(tc.placer.read, []shared.ID{receiptID}) {
+				t.Errorf("the placing was asked about %v", tc.placer.read)
 			}
 			if tc.want == nil {
 				if err == nil || shared.AsError(err).DetailCode != "media.not_found" ||
@@ -498,5 +499,22 @@ func TestAnAttachOfAFileTheEntryHoldsACopyOfAsksTheRead(t *testing.T) {
 	set, err := h.attach.Execute(t.Context(), actor(), attachCmd())
 	if err == nil || shared.AsError(err).DetailCode != "media.not_found" {
 		t.Fatalf("answered %v, %v; want media.not_found", set.MediaIDs, err)
+	}
+}
+
+// The held copy answers only an attach that would copy: the uploader attaching their own original
+// to an entry that holds somebody's copy of it gets the original (UC-MED-06).
+func TestTheUploaderAttachingTheOriginalGetsTheOriginal(t *testing.T) {
+	h := newAttachmentHarness(t)
+	h.withItem(domain.ItemTask)
+	copied := shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")
+	h.media.stored[copied] = readyAttachment(copied)
+	h.attachments.carried[attachedItem] = []shared.ID{copied}
+	h.attach.Writer.Placing = &placer{}
+	h.attach.Writer.Copies = heldCopies{receiptID: copied}
+
+	set, err := h.attach.Execute(t.Context(), actor(), attachCmd())
+	if err != nil || !slices.Contains(set.MediaIDs, receiptID) {
+		t.Fatalf("the entry carries %v, %v; want the original", set.MediaIDs, err)
 	}
 }
