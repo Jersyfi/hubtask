@@ -483,6 +483,12 @@ hubctl admin tenant replace-cases <workspace> --recovery-point <step 1's moment>
   --from-cluster "postgres://hubtask_app@<temporary>-rw.<namespace>.svc:5432/<database>"
 ```
 
+`hubctl` sends the cases in batches of 1,000, and the server spends one proof on each batch. A
+signed-in session is asked to prove itself once per batch. A personal access token cannot prove
+itself: mint one proof per batch with `hubctl step-up` where you are signed in, and pass them in
+`HUBTASK_STEP_UP`, separated by spaces, within the minutes each lives. With fewer proofs than
+batches the command sends nothing and says how many it needs.
+
 `hubctl` reads the workspace's data subject cases received, completed or set waiting after the
 recovery point, or named by a case's trail entry after it, under the workspace's own scope. An
 erasure completed after the point is left out: the erasures' step below writes and completes it.

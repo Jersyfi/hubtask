@@ -6,7 +6,9 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -73,5 +75,69 @@ func TestReplacingCasesSendsTheClustersCases(t *testing.T) {
 	}
 	if !strings.Contains(errOut, "PENDING_DELETION") || !strings.Contains(out, "REPLACED") {
 		t.Errorf("out %q, err %q", out, errOut)
+	}
+}
+
+// manyCases is one more case than a batch holds: two batches, each behind its own proof.
+func manyCases() []domain.Request {
+	received := time.Date(2026, 8, 17, 9, 0, 0, 0, time.UTC)
+	cases := make([]domain.Request, reapplyBatch+1)
+	for i := range cases {
+		cases[i] = domain.Request{
+			ID:   shared.ID(fmt.Sprintf("0192f000-0000-7000-8000-%012d", i)),
+			Kind: domain.KindAccess, Status: domain.StatusReceived, Scope: domain.ScopeTenant,
+			SubjectAccountID: itemID, ReceivedAt: received, DueAt: received.Add(720 * time.Hour),
+		}
+	}
+	return cases
+}
+
+// The server spends a proof on the one request it is presented to, so each batch carries its own
+// from the environment, in order (C-48).
+func TestReplacingCasesSpendsOneProofPerBatch(t *testing.T) {
+	recoveredCases = func(context.Context, string, shared.ID, time.Time, time.Duration) (postgres.RecoveredCases, error) {
+		return postgres.RecoveredCases{Cases: manyCases()}, nil
+	}
+	t.Cleanup(func() { recoveredCases = postgres.ReadRecoveredCases })
+	var proofs []string
+	stub := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		proofs = append(proofs, r.Header.Get(stepUpHeader))
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"cases":[]}`))
+	})
+	env := signedIn(stub)
+	env[envStepUp] = "hbt_" + "sup_first hbt_" + "sup_second"
+
+	code, _, errOut := invokeAgainst(t, stub, env, "", "admin", "tenant", "replace-cases", replaceTenantID,
+		"--recovery-point", "2026-08-16T00:00:00Z", "--from-cluster", "postgres://recovered/hubtask")
+	if code != exitOK {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if want := []string{"hbt_" + "sup_first", "hbt_" + "sup_second"}; !slices.Equal(proofs, want) {
+		t.Errorf("the batches carried %q", proofs)
+	}
+}
+
+// Fewer proofs than batches is refused before anything is sent: a run cut short after its first
+// batch would leave the rest unsent, and the message says how many proofs the run needs.
+func TestReplacingCasesWithTooFewProofsSendsNothing(t *testing.T) {
+	recoveredCases = func(context.Context, string, shared.ID, time.Time, time.Duration) (postgres.RecoveredCases, error) {
+		return postgres.RecoveredCases{Cases: manyCases()}, nil
+	}
+	t.Cleanup(func() { recoveredCases = postgres.ReadRecoveredCases })
+	sent := 0
+	stub := serve(t, func(w http.ResponseWriter, _ *http.Request) {
+		sent++
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"cases":[]}`))
+	})
+
+	code, _, errOut := invokeAgainst(t, stub, withProof(stub), "", "admin", "tenant", "replace-cases", replaceTenantID,
+		"--recovery-point", "2026-08-16T00:00:00Z", "--from-cluster", "postgres://recovered/hubtask")
+	if code == exitOK || sent != 0 {
+		t.Fatalf("exit %d after %d requests", code, sent)
+	}
+	if !strings.Contains(errOut, "2 batches") || !strings.Contains(errOut, "holds 1") {
+		t.Errorf("the refusal reads %q", errOut)
 	}
 }

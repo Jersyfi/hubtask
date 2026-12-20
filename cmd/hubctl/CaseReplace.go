@@ -103,17 +103,20 @@ func adminTenantReplaceCases(ctx context.Context, cli *CLI, args []string) error
 	if err != nil {
 		return err
 	}
-	for start := 0; start < len(records); start += reapplyBatch {
+	batches := (len(records) + reapplyBatch - 1) / reapplyBatch
+	err = cli.proveEach(ctx, client, "replace-cases", batches, func(n int, stepUp string) error {
+		start := n * reapplyBatch
 		batch := records[start:min(start+reapplyBatch, len(records))]
 		var answered openapi.CaseReplaceResult
-		err := cli.proveAgain(ctx, client, func(stepUp string) error {
-			return client.PostWithHeader(ctx, adminTenantsPath+"/"+tenantID.String()+":replace-cases",
-				caseReplaceRequest{RecoveryPoint: point, Cases: batch}, stepUpProof(stepUp), &answered)
-		})
-		if err != nil {
+		if err := client.PostWithHeader(ctx, adminTenantsPath+"/"+tenantID.String()+":replace-cases",
+			caseReplaceRequest{RecoveryPoint: point, Cases: batch}, stepUpProof(stepUp), &answered); err != nil {
 			return err
 		}
 		all.Cases = append(all.Cases, answered.Cases...)
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 	return cli.Emit(all, casesTable(all))
 }
