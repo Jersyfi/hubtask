@@ -27,7 +27,7 @@ import { manifest } from './capabilities.svelte.ts';
 import { engine, holdOfflineAccount } from './engine.ts';
 import { figures } from './figures.svelte.ts';
 import { LIVE_BATCH_MS, pathsFor, revokedContainerOf, unaffected } from './live.ts';
-import { fetchStructureAfresh } from './replica.ts';
+import { fetchStructureAfresh, fileAfresh } from './replica.ts';
 
 /**
  * Where the connection stands, for the notice a reader sees.
@@ -148,6 +148,7 @@ class Live {
       // Before the stream opens, so that its first catch-up takes the snapshot rather than a
       // reconnect; the manifest's own arrival asks too, where it comes later (replica.ts).
       await fetchStructureAfresh(engine, manifest.value?.features).catch(() => false);
+      await fileAfresh(engine).catch(() => false);
       if (stopped) return;
       stopListening = engine.listen({
         pathsFor,

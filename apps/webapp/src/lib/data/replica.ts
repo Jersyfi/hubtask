@@ -27,7 +27,7 @@
  * that without knowing the language. A board grouped by bucket is the same question in columns.
  */
 
-import { orderKeyBetween, type QueuedWrite, type ResourceRequest, type Storage, type StoredRecord, type VocabularyEntity } from '@hubtask/sync-engine';
+import { OWN_COLLECTIONS, orderKeyBetween, type QueuedWrite, type ResourceRequest, type Storage, type StoredRecord, type VocabularyEntity } from '@hubtask/sync-engine';
 import { ticketKeyOf } from './ticket.ts';
 
 type Document = Record<string, unknown>;
@@ -179,6 +179,26 @@ export async function fetchStructureAfresh(
   const containers = await storage.all<StoredRecord<Document>>('containers');
   if (!containers.some((held) => held.document?.structure === undefined)) return false;
   return sync.resynchronise('structure');
+}
+
+/**
+ * Asks for the fresh snapshot that files a copy taken before the engine filed each record by the
+ * container the server named (UC-SYN-04 check 1, point 54): where any record of the server's is
+ * held without `containerId`. Until it completes, a revocation judges such a record by its
+ * document; once it has, the engine sweeps what the snapshot no longer delivered. Once per device,
+ * waiting offline, as `fetchStructureAfresh`.
+ */
+export async function fileAfresh(
+  sync: { readonly storage: Storage | undefined; resynchronise(reason: string): Promise<boolean> },
+): Promise<boolean> {
+  const storage = sync.storage;
+  if (!storage) return false;
+  for (const name of await storage.collections()) {
+    if (OWN_COLLECTIONS.has(name)) continue;
+    const held = await storage.all<StoredRecord<Document>>(name);
+    if (held.some((record) => !('containerId' in record))) return sync.resynchronise('filing');
+  }
+  return false;
 }
 
 /** The entries with their marks, where the installation and the container's structure are known. */

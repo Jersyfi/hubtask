@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 import { MemoryStorage, SyncEngine, TransportError, type Response, type StoredRecord, type SyncMutation, type Transport } from '@hubtask/sync-engine';
 
-import { belowOf, fetchStructureAfresh, hiddenOf, mondayOf, storeFor, useBound, type BoundType, type EntryHidden, type HeldEntry, type StructureShape } from './replica.ts';
+import { belowOf, fetchStructureAfresh, fileAfresh, hiddenOf, mondayOf, storeFor, useBound, type BoundType, type EntryHidden, type HeldEntry, type StructureShape } from './replica.ts';
 
 const HUB = 'h-1';
 const COLLECTION = 'c-1';
@@ -437,6 +437,27 @@ test('a copy held without a container\'s structure is fetched afresh where the m
   await current.put('containers', COLLECTION, record({ id: COLLECTION, type: 'COLLECTION', parent_id: HUB, structure: STRUCTURE }));
   assert.deepEqual(await asked(current, { structure: true }), [], 'every container holds its structure');
   assert.deepEqual(await asked(new MemoryStorage(), { structure: true }), [], 'an empty copy waits for its first snapshot');
+});
+
+// UC-SYN-04 check 1, point 54: a copy held from before the filing is taken afresh once, so that a
+// revocation finds every record of a lost hub by the container it is filed under.
+test('a copy holding a record without its filing is taken afresh under \'filing\'', async () => {
+  const asked = async (storage: MemoryStorage | undefined) => {
+    const reasons: string[] = [];
+    await fileAfresh({ storage, resynchronise: async (reason: string) => (reasons.push(reason), true) });
+    return reasons;
+  };
+  const before = new MemoryStorage();
+  await before.put('pages', 'p1', record({ id: 'p1', hub_id: HUB }));
+  assert.deepEqual(await asked(before), ['filing'], 'a page held without its filing');
+
+  const filed = new MemoryStorage();
+  await filed.put('pages', 'p1', { ...record({ id: 'p1', hub_id: HUB }), containerId: HUB });
+  await filed.put('entry_types', 't1', { ...record({ id: 't1' }), containerId: null });
+  await filed.put('queue', 'op-1', { id: 'op-1' });
+  assert.deepEqual(await asked(filed), [], 'every record filed; the device\'s own collections are not the server\'s');
+  assert.deepEqual(await asked(new MemoryStorage()), [], 'an empty copy waits for its first snapshot');
+  assert.deepEqual(await asked(undefined), [], 'no store, online-only');
 });
 
 // A page read while the server is away (M3): a hub's tree without the bodies, in the server's
