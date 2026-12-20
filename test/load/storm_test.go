@@ -67,9 +67,9 @@ type StormFinding struct {
 // The claim is about the neighbour, not about the storm. A storm that is refused, throttled or
 // slowed is a correct outcome; a neighbour whose reads got slower because of it is not.
 //
-// Here the storm drives one token. A refused token waits out its Retry-After, yet the recorded runs
-// wrote 12 to 16 bulks with their fan-out, as many as the many tokens' storm: the workspace's share
-// of two in flight limits both, not the token's wait.
+// Here the storm drives one token. Once the share refuses it, the server refuses it for its whole
+// Retry-After, yet the runs write about as many bulks as the many tokens' storm: the workspace's
+// share of two in flight limits both, not the token's wait.
 func TestTheAutomationStormDoesNotStarveTheTenantNextDoor(t *testing.T) {
 	stack := runningStack(t)
 	defer scenario("storm")()
@@ -80,9 +80,9 @@ func TestTheAutomationStormDoesNotStarveTheTenantNextDoor(t *testing.T) {
 }
 
 // The same storm from many tokens of one workspace, so that no worker ever waits on a refused
-// token. It gets as many bulks through as the one-token storm (12 to 16 in the recorded runs):
-// the workspace's share of two in flight is the limit. This test holds that share writing in
-// every third of the storm, and the neighbour still barely notices.
+// token. It gets about as many bulks through as the one-token storm: the workspace's share of two
+// in flight is the limit. This test holds that share writing in every third of the storm, and the
+// neighbour still barely notices.
 func TestAStormFromManyTokensKeepsItsShareAndDoesNotStarveTheTenantNextDoor(t *testing.T) {
 	stack := runningStack(t)
 	defer scenario("storm")()
@@ -214,13 +214,16 @@ func quietTraffic(ctx context.Context, stack *stack, as tenant, recorder *harnes
 	wg.Wait()
 }
 
-// storm is the neighbour nobody wants: bulk writes as fast as they are answered, for the storm
-// window only, each from the next of its tokens.
-//
-// Unpaced, deliberately. The rest of the harness paces because it is measuring; this one is the
-// load being measured *against*, and a storm that waited politely between requests would not be
-// one. It counts its own refusals rather than recording them, because a shed bulk is the
-// shedder's correct answer and belongs in no latency sample.
+// stormPace is the gap each storm worker keeps between its sends: 80 a second from four workers,
+// far above the share's bulk every few seconds, so the share stays full. Unpaced, the test's own
+// client would build a body for each of hundreds of thousands of sends and take the CPU it measures.
+const stormPace = 50 * time.Millisecond
+
+// storm is the neighbour nobody wants: bulk writes at stormPace per worker, for the storm window
+// only, each from the next of its tokens. A refused worker keeps its pace rather than waiting out
+// the Retry-After, so the share is offered more than it admits through the whole window. It
+// counts its own refusals rather than recording them, because a shed bulk is the shedder's
+// correct answer and belongs in no latency sample.
 func storm(ctx context.Context, stack *stack, as tenant, tokens []string, started time.Time) *stormOutcome {
 	outcome := &stormOutcome{}
 
@@ -241,7 +244,14 @@ func storm(ctx context.Context, stack *stack, as tenant, tokens []string, starte
 		wg.Add(1)
 		go func(worker int) {
 			defer wg.Done()
-			for n := 0; stormCtx.Err() == nil; n++ {
+			pace := time.NewTicker(stormPace)
+			defer pace.Stop()
+			for n := 0; ; n++ {
+				select {
+				case <-stormCtx.Done():
+					return
+				case <-pace.C:
+				}
 				from := as
 				from.token = tokens[int(next.Add(1))%len(tokens)]
 				status := send(stormCtx, client, stack.baseURL, from,
@@ -275,10 +285,9 @@ func (o *stormOutcome) accepted() int64 {
 }
 
 // The storm's and the neighbour's clients each keep a connection per worker alive, as RT-6's and
-// the guard's do. The default transport keeps two per host: a share of the storm's refusals,
-// thousands a second, then opened a connection each, the closed ones filled the machine's
-// ephemeral ports, and every client of the run - the neighbour's too - stalled for seconds on
-// connecting. That measured the test's own sockets rather than the server.
+// the guard's do. The default transport keeps two per host, so a share of the refusals opened a
+// connection each; unpaced, the closed ones filled the machine's ephemeral ports and every client
+// stalled on connecting, which measured the test's own sockets rather than the server.
 const (
 	quietWorkers = 8
 	stormWorkers = 4
