@@ -472,10 +472,10 @@ created after the recovery point is not among them, and its holds went with it.
 
 #### Step 5's cases, by hand
 
-After the holds and before the erasures, per workspace, from the same temporary cluster and with a
-credential that holds `admin:tenants` and can prove itself afresh (an erasure case in progress is
-queued again and deletes for good, so the operation takes a step-up, [identity.md](./identity.md)
-§16.3):
+After the holds and before the erasures, for every workspace the recovered installation lists
+(`hubctl admin tenant ls`), from the same temporary cluster and with a credential that holds
+`admin:tenants` and can prove itself afresh (an erasure case in progress is queued again and
+deletes for good, so the operation takes a step-up, [identity.md](./identity.md) §16.3):
 
 ```bash
 export PGPASSWORD=…    # the temporary cluster's app role
