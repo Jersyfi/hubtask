@@ -158,7 +158,7 @@ func TestAdaptersDoNotCallUseCases(t *testing.T) {
 
 // TestDriverStaysInThePostgresAdapter checks rule 3: every query goes through the transaction
 // wrapper, which is the only place in the application that sets `SET LOCAL app.tenant_id`
-// (ADR-0010); the database's own exception, the trail's drop functions, is bounded in
+// (ADR-0010); the database's own exception, the trail's drop and move functions, is bounded in
 // multi-tenancy.md §2.1. Anything holding the driver itself can bypass that wrapper - so nothing
 // else may hold it.
 func TestDriverStaysInThePostgresAdapter(t *testing.T) {

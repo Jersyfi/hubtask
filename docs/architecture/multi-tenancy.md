@@ -52,9 +52,10 @@ CREATE POLICY tenant_isolation ON work_item
   `SET LOCAL app.actor_id = $2` before every transaction — bound to the transaction, so safe under
   `pgbouncer` transaction pooling.
 * One exception sits inside the database: the trail's and the streams' drop functions
-  (`drop_audit_partition`, `drop_stream_partition`, migration 0484) set `app.tenant_id` themselves,
-  so that a partition's own policy admits each workspace's rows on a database whose owner is
-  neither superuser nor `BYPASSRLS` (§2.1.1). Its bound: owner's functions the leader calls in its
+  (`drop_audit_partition`, `drop_stream_partition`, migration 0484) and the move of a stray month
+  out of the trail's default partition (`move_audit_default_month`, 0485) set `app.tenant_id`
+  themselves, so that a partition's own policy admits each workspace's rows on a database whose
+  owner is neither superuser nor `BYPASSRLS` (§2.1.1). Its bound: owner's functions the leader calls in its
   system scope; one workspace at a time; every read also names the workspace in its predicate, which
   is what bounds it where the owner is a superuser; the caller's value restored before the function
   returns. No standing read across workspaces is added.
