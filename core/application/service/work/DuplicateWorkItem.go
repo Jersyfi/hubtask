@@ -70,7 +70,10 @@ type DuplicateWorkItem struct {
 	Containers  repository.Containers
 	Attachments mediarepo.Attachments
 	Media       MediaReferences
-	Profiles    metarepo.CapabilityProfiles
+	// Placing answers the file a copy holds for each file of its source, as an attach asks it;
+	// nil holds the source's files themselves (media.Placing).
+	Placing  FilePlacing
+	Profiles metarepo.CapabilityProfiles
 	// Gate is what the entry's collection offers it: the refusal before a write of what it
 	// hides, and the mark on the answer (domain-model.md §2).
 	Gate EntryGate
@@ -188,6 +191,9 @@ type duplication struct {
 	// notes replaces the root copy's notes, and is nil for an ordinary duplicate. A split sets it:
 	// the part split off is described by what the person wrote for it.
 	notes *string
+	// placed is the file each copied entry holds for each file of its source (placeFiles); nil
+	// where no placing is wired, as for a series, whose copies sit in their template's collection.
+	placed map[shared.ID]shared.ID
 }
 
 // plan reads what the copy depends on and asks the permission questions.
@@ -255,7 +261,51 @@ func (h DuplicateWorkItem) plan(
 	); err != nil {
 		return duplication{}, err
 	}
+	if plan.placed, err = h.placeFiles(ctx, actor, plan); err != nil {
+		return duplication{}, err
+	}
 	return plan, nil
+}
+
+// placeFiles asks the placing about every file the entries to copy hold, as an attach asks it: a
+// copy holds the file itself, or the duplicator's own copy of an office file they may change at no
+// place that holds it (UC-MED-06). Outside the write transaction, as storage is.
+func (h DuplicateWorkItem) placeFiles(
+	ctx context.Context, actor appshared.ActorContext, plan duplication,
+) (map[shared.ID]shared.ID, error) {
+	if h.Placing == nil {
+		return nil, nil
+	}
+	var files []shared.ID
+	err := h.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		entries, err := h.entriesToCopy(ctx, plan)
+		if err != nil {
+			return err
+		}
+		for _, entry := range entries {
+			ids, err := h.Attachments.MediaIDs(ctx, entry.ID)
+			if err != nil {
+				return err
+			}
+			files = append(files, ids...)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	placed := make(map[shared.ID]shared.ID, len(files))
+	for _, id := range files {
+		if _, asked := placed[id]; asked {
+			continue
+		}
+		to, err := h.Placing.Place(ctx, actor, id)
+		if err != nil {
+			return nil, mediaOrNotFound(err, id)
+		}
+		placed[id] = to
+	}
+	return placed, nil
 }
 
 // read resolves the entry, the destination parent and both collections.
@@ -396,6 +446,7 @@ func (h DuplicateWorkItem) copyInto(
 		fresh.seriesSource = plan.seriesSource
 		fresh.createdBy = plan.createdBy
 		fresh.notes = plan.notes
+		fresh.placed = plan.placed
 		if err := fresh.destination.EnsureAcceptsItems(); err != nil {
 			return err
 		}
@@ -1035,9 +1086,9 @@ func (h DuplicateWorkItem) copyMembers(
 	return nil
 }
 
-// copyAttachments links the copy to the same files and keeps them for the copy's one claim
-// (copies.claims). The bytes are not copied: an attachment is a reference to an object of this
-// tenant, and two entries pointing at one file is what the counter exists to describe.
+// copyAttachments links the copy to the files the placing answered (placeFiles) and keeps them for
+// the copy's one claim (copies.claims). The bytes are shared but for an office file placed as the
+// duplicator's own copy: two entries pointing at one file is what the counter exists to describe.
 func (h DuplicateWorkItem) copyAttachments(
 	ctx context.Context, actor appshared.ActorContext, plan duplication,
 	source, copied domain.WorkItem, profile domain.CapabilityProfile, made *copies,
@@ -1053,6 +1104,16 @@ func (h DuplicateWorkItem) copyAttachments(
 			made.dropped = append(made.dropped, domain.DroppedCapability(
 				copied.ID, domain.ReferenceAttachment, mediaID.String()))
 			continue
+		}
+		if plan.placed != nil {
+			to, asked := plan.placed[mediaID]
+			if !asked {
+				// Attached to the source after the placing was asked: refused as a file the copy
+				// cannot stand behind, which a second attempt asks about.
+				return atField(mediaOrNotFound(shared.ErrNotFound, mediaID),
+					"/attachments/"+strconv.Itoa(index))
+			}
+			mediaID = to
 		}
 		tag := h.HLC.Next()
 		added, err := h.Attachments.Add(ctx, copied.ID, mediaID, tag)
@@ -1205,7 +1266,9 @@ func (h DuplicateWorkItem) Descriptor() usecase.Descriptor {
 		SideEffects: "Writes one new entry per copied entry, announces " + string(event.ItemCreated) +
 			" for each of them, records a change for offline clients and a step of each new " +
 			"entry's history, raises the reference count of every file the copy points at, and " +
-			"writes one audit entry for the duplication.",
+			"writes one audit entry for the duplication. An office file the caller may change at " +
+			"no place that holds it is held as their own copy, stored and counted against the " +
+			"workspace's storage.",
 		TokenScope: itemsWrite,
 		Input: []usecase.Field{
 			{

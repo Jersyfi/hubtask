@@ -858,3 +858,44 @@ func TestACopyWithItsSubtreeClaimsEveryFileInOneAscendingOrder(t *testing.T) {
 		t.Errorf("claimed %v, want every file of the copy in one ascending order %v", h.media.order, want)
 	}
 }
+
+// A copy holds what the placing answers for each file, as an attach would: a reader who may write
+// the destination copies an office file as their own, so the copy's writers edit no file the
+// source's writers share (UC-MED-06).
+func TestAReaderOnlyCopyHoldsItsOwnCopyOfAFile(t *testing.T) {
+	h := newDuplicateHarness(t)
+	original := h.withTask()
+	ownCopy := shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")
+	h.media.stored[ownCopy] = readyAttachment(ownCopy)
+	places := &placer{answer: ownCopy}
+	h.handler.Placing = places
+
+	result, err := h.handler.Execute(t.Context(), actor(), DuplicateWorkItemCommand{ItemID: original.ID})
+	if err != nil {
+		t.Fatalf("the copy was refused: %v", err)
+	}
+	if !slices.Equal(places.asked, []shared.ID{attachedFileID}) {
+		t.Errorf("the placing was asked about %v", places.asked)
+	}
+	if files := h.attachments.carried[result.Item.ID]; !slices.Equal(files, []shared.ID{ownCopy}) {
+		t.Errorf("the copy holds %v, want its own copy", files)
+	}
+	if h.media.deltas[ownCopy] != 1 || h.media.deltas[attachedFileID] != 0 {
+		t.Errorf("the counts moved %v", h.media.deltas)
+	}
+	if files := h.attachments.carried[original.ID]; !slices.Equal(files, []shared.ID{attachedFileID}) {
+		t.Errorf("the original holds %v", files)
+	}
+}
+
+// A file the duplicator may not read at a place that holds it refuses the copy as not found.
+func TestACopyOfAFileThePlacingRefusesIsRefused(t *testing.T) {
+	h := newDuplicateHarness(t)
+	original := h.withTask()
+	h.handler.Placing = &placer{err: shared.ErrNotFound}
+
+	_, err := h.handler.Execute(t.Context(), actor(), DuplicateWorkItemCommand{ItemID: original.ID})
+	if err == nil || shared.AsError(err).DetailCode != "media.not_found" || len(h.items.stored) != 1 {
+		t.Fatalf("copied %d entries, %v; want media.not_found", len(h.items.stored), err)
+	}
+}
