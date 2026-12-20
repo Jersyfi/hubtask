@@ -120,7 +120,38 @@ the release paragraph of §6 and reaches `main` with this pull request.
 | all others | as recommended | the stage each point names |
 | — | 2026-12-20: the third review of stage 1 found ten things; 4 to 10 are fixed (`b1a381014`, `c128a311b`, `500d6ff1d`, `7f2d25873`, `e742d84b8`, `f67a3ec97`, `98c094449`, the record); 1 to 3, the storm's bound near its limit and never run on CI and the second storm's floor never run, keep stage 1 in progress | stage 1 |
 | 6 | 2026-12-20: found while preparing v0.11.0 and handled as own pull requests against `main` before the tag, no issue opened: #2038 (the dompurify override, the same hunk as this branch's), #2039 (a client that reads a board through an older server neither seeds nor saves it); the notes of #2031 brought to `main` at `ed6f794e9`. The tag waits for these three | before the tag |
+| 6 | 2026-12-20, the owner: the step from v0.10.2 to v0.11.0 is stop-then-start, not a rolling update, and the notes say so (#2031). #2039 is closed unmerged. The rule that a release runs beside the one before does not change | before the tag |
+| 25 | 2026-12-20, the owner: the proposal is accepted to get #1762 running — factor 2 stays and the storm's clients are paced. Load tests do not belong in CI: they run on the integration server, which stands and is not built up for every run. Until §8's concept moves them there, the nightly's storm reports its numbers and does not fail the nightly (the orchestrator's reading of the two sentences together; the owner may overrule it) | stage 1 |
 
 ## 7. Final runs
 
 Empty until the last stage is closed.
+
+## 8. After everything else: the owner's task of 2026-12-20
+
+The owner asked on 2026-12-20 for a second concept, worked out with `run-concept` once everything
+else of this run is done. It is recorded here so that a worker who resumes finds it. Nothing of it
+is built before its own concept is released.
+
+The topic, in the owner's sense:
+
+- A complete study of the storm test behind #1762: the test, the changes made to it and around
+  it, what went wrong since, and what is learned from it.
+- Which tests run where. Load tests, and every other kind of test for which it makes sense, run
+  on the integration server: a real environment that stands, is checked constantly and is learned
+  from, instead of one built up anew for each run. How it is configured today is to be read, not
+  assumed. #1309 (the review of the merge flow) belongs to the topic.
+- Only tests that pay: what a real scenario shows. No test against a concurrency problem nobody
+  has shown, and no test that costs time and brings nothing.
+- What the repository documents today about how a test, a CI job, a walk or a load test is
+  written and where it runs, whether that knowledge is decided anew each time, and whether a
+  skill makes sense for it.
+- A study of this run itself — why its checks, reviews and fixes went as they did — for what it
+  teaches.
+- The aim: development that is as safe as it can be (the independent review by a fresh agent
+  before every merge among it) with a CI that is as safe and as short as it can be; the balance
+  between the two is the concept's question.
+
+How it is to be done: every finding and every plan is proven by what was read, run or measured;
+nothing is guessed. The concept presents its architecture as diagrams in its mockups, and its
+review is a short report that reads easily.
