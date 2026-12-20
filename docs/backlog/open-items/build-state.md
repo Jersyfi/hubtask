@@ -60,9 +60,9 @@ alone five times and its cause is found and recorded; it is never retried until 
 | Stage | State | Record |
 |---|---|---|
 | 0 Housekeeping on GitHub | closed (2026-12-19) | no stage file: nothing on the branch |
-| U.1 Import kinds (#1982), own pull request | in progress | its pull request |
-| U.2 Files claimed (#2030), own pull request | open | its pull request |
-| 1 Supply chain and CI | built; the storm's pool wait and the checkpoint open | `stages/s1.md` |
+| U.1 Import kinds (#1982), own pull request | closed (merged 2026-12-19) | its pull request |
+| U.2 Files claimed (#2030), own pull request | closed (merged 2026-12-20) | its pull request (#2035) |
+| 1 Supply chain and CI | in progress: #2037's walk, the gates and the checkpoint open | `stages/s1.md` |
 | 2 Files, erasure and privacy | open | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | open | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | open | `stages/s4.md` |
@@ -78,16 +78,18 @@ alone five times and its cause is found and recorded; it is never retried until 
 
 State on 2026-12-20:
 
-- `main` with #2034 and #2036 is taken in. Stage 1's steps are built and pushed
-  (`stages/s1.md`, *Record*); the end-of-stage checks are green on `d24e39ffd`.
-- The storm (#1762) is still over its bound after the fix: 22 -> 86 ms. Next: measure the
-  database pool's wait and processor time during the storm, then point 25 goes to the owner with
-  those numbers.
+- `main` with the file fix (#2035), #1929 and #1939 is taken in (merge `6ebcee93b`). The concept's
+  planned migrations moved by three (0481 to 0499); the specification says what the file fix
+  built, and stage 2 builds none of it again.
+- Stage 1: the review's findings are answered (`stages/s1.md`, *Reviews*). The storm's cause was
+  the test's own connections, not the database: see *The storm* in `stages/s1.md` for the pool
+  wait and the run after the fix.
+- Next: #2037's walk `whiteboardcards` alone five times on its head (worktree
+  `open-items-dep-2037` is made, nothing installed yet) and the walk's wait for the second message
+  (`stages/s1.md`, *Dependabot*); #1940's CI; then the checkpoint's gates on the final tree
+  (`make generate`, `make check`, `make verify`, `make gate-integration`, `make gate-data`,
+  `make gate-upgrade`), the independent review of the new commits and one CI run by hand.
 - Alert 153 waits on the owner (`stages/s1.md`, *Not done*).
-- The Dependabot pull requests carry their fixes: #1929 and #1939 green; #1940's rule fix and
-  #2037's re-run not ended, and #2037's walk `whiteboardcards` red once, its cause not yet found
-  (`stages/s1.md`, *Dependabot*). Each merges on the owner's word. #1926 is closed.
-- Then the checkpoint: the independent review of the stage's diff and one CI run by hand.
 
 ## 6. Decisions
 
