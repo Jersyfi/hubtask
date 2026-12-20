@@ -64,7 +64,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | U.2 Files claimed (#2030), own pull request | closed (merged 2026-12-20) | its pull request (#2035) |
 | 1 Supply chain and CI | done (worker): point 25 built as the owner decided (the storm paced, reporting only in the nightly); the review of this change and the CI run open | `stages/s1.md` |
 | 2 Files, erasure and privacy | done (worker): the fourth to sixth fix reviews and the leftovers answered; the orchestrator's check and the CI run open | `stages/s2.md` |
-| 3 Audit trail, managed database, restore, recovery doors | in progress: steps 1 to 10 of 13 built (`32e5a8302` to `6a37609b4`) | `stages/s3.md` |
+| 3 Audit trail, managed database, restore, recovery doors | in progress: steps 1 to 12 built or measured, step 13 in part (`32e5a8302` to `d392a4c77`) | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | open | `stages/s4.md` |
 | 5 Live documents and the sync engine | open | `stages/s5.md` |
 | 5p1 Page restore, Part 1 | open | `stages/s5.md` |
@@ -78,12 +78,15 @@ alone five times and its cause is found and recorded; it is never retried until 
 
 State on 2026-12-20:
 
-- Stage 3 is in progress (`stages/s3.md`, *Record*). The cut is `32e5a8302`; steps 1 to 10 are
-  built and pushed, `make check` exit 0 on `6a37609b4`. U2 measured about 80 ms for 10,000 rows,
-  so the leader moves a stray month (point 48, option 1). Next, exactly: step 11, #1616
-  `hubtask workspace grant-owner` (`application.md` §3.4, `contract.md` §3.1 with C-67 and C-68),
-  red first in `core/application/service/admin/GrantOwnerFromMachine_test.go`; then steps 12 and
-  13, then checkpoint 3. One finding waits for the checkpoint's review (`s3.md`, *Not done*).
+- Stage 3 is in progress (`stages/s3.md`, *Record*). Steps 1 to 11 are built; step 12 (#1584)
+  is measured and builds no index: 0486 and 0487 as specified are not used by the plan (C-76);
+  the reads need rewriting first (*Not done*). Step 13: UC-ID-04 and UC-ID-10 are worded. Next,
+  exactly: #1407 in the web app with UC-INS-12 check 2 and UC-INS-09 check 5 (`clients.md` §3),
+  red first in `apps/webapp/src/lib/data/source.test.ts`; then checkpoint 3. Two findings wait
+  for the checkpoint's review (`s3.md`, *Not done*).
+- The browser job's hang (the owner's finding from stages 1 and 2's CI run) is fixed in
+  `2e8678b06`: each walk bound at ten minutes, the shard ends with its last test (`s1.md`,
+  P-S1-10, C-77). The next CI run shows it on the runner.
 
 - Stage 1 is done by the worker: point 25 is built as the owner decided (`98ff64699` the storm
   paced, `f957c6903` the nightly's storm reports and does not fail it; C-60, C-61), measured in
