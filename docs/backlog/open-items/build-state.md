@@ -94,7 +94,11 @@ State on 2026-12-20:
   `live`) property on `Banner` that leaves today's users as they are, with its story and test, then
   `PrivacyCaseView.svelte`'s banner passes it.
 - Also for stage 6: `UploadField`'s refusal differs from the scene `pictures-refused` (the target
-  drawn red, no warning icon, no upload icon on the button; `s2.md`, *Not done*).
+  drawn red, no warning icon, no upload icon on the button; `s2.md`, *Not done*). And
+  `UploadField` needs a polite live region for its `error`: `PictureField` and `DeskLogoPanel`
+  have the refusal said only by moving the focus to the upload, so a refusal that arrives while
+  the focus is already there is not said again. The walks `settings` and `container` hold the
+  focus and the description; the announcement is for the component's own test.
 
 ## 6. Decisions
 

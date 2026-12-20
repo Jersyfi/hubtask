@@ -209,6 +209,20 @@ test('chromium: 1280 px — a desk sets its portal logo in its settings\' Genera
   assert.match(described, /A desk's logo has to be/, 'the reason is not the upload\'s description');
   assert.equal(await page.locator('[role="alert"]', { hasText: "A desk's logo has to be" }).count(), 0, 'the reason is said twice');
   assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Choose a logo');
+
+  // A second refusal with the keyboard's focus already on the upload: the focus stays and the
+  // reason is still its description. Whether it is said again is not asserted: that needs a
+  // polite live region on `UploadField`'s error (stage 6, build-state.md §5).
+  await upload.focus();
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Choose a logo');
+  await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/media') && response.status() === 422),
+    field.locator('input[type="file"]').setInputFiles({ name: 'clip-2.png', mimeType: 'image/png', buffer: Buffer.from('still not a picture') }),
+  ]);
+  await page.getByText("A desk's logo has to be").first().waitFor({ timeout: 10_000 });
+  const again = await upload.evaluate((button) => document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent?.trim() ?? '');
+  assert.match(again, /A desk's logo has to be/, 'the second reason is not the upload\'s description');
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Choose a logo', 'the focus left the upload');
   assert.deepEqual(failures, []);
 });
 
