@@ -62,7 +62,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | 0 Housekeeping on GitHub | closed (2026-12-19) | no stage file: nothing on the branch |
 | U.1 Import kinds (#1982), own pull request | closed (merged 2026-12-19) | its pull request |
 | U.2 Files claimed (#2030), own pull request | closed (merged 2026-12-20) | its pull request (#2035) |
-| 1 Supply chain and CI | done (worker) | `stages/s1.md` |
+| 1 Supply chain and CI | in progress: the storm's bound near its limit and never run on CI, the second storm's floor never run (third review, findings 1 to 3) | `stages/s1.md` |
 | 2 Files, erasure and privacy | open | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | open | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | open | `stages/s4.md` |
@@ -78,11 +78,10 @@ alone five times and its cause is found and recorded; it is never retried until 
 
 State on 2026-12-20:
 
-- Stage 1 is done by its worker: the second review's findings answered, the restore walk's gap
-  fixed in the product, the checkpoint's gates green, the storms run five times each
-  (`stages/s1.md`, *Record of the second round*). Factor 2 failed once in ten local runs.
-- Next: the review of the stage's second round (from `444494170`), one CI run by hand on the
-  pushed head, then stage 2's cut.
+- Stage 1 is in progress: the third review's findings 4 to 10 are fixed, findings 1 to 3 (the
+  storm) stay open (`stages/s1.md`, *Reviews*).
+- Next: the nightly run 50577373233 on the branch decides the storm; then the checkpoint's CI
+  run; then stage 2's cut.
 - Alert 153 waits on the owner (`stages/s1.md`, *Not done*).
 
 ## 6. Decisions
@@ -99,6 +98,8 @@ the release paragraph of §6 and reaches `main` with this pull request.
 | 73 | Part 1 now, Part 2 later with its own review | 5p1, 5p2 |
 | 1 | the count is the owner's to run | stage 0 asks |
 | all others | as recommended | the stage each point names |
+| — | 2026-12-20: the third review of stage 1 found ten things; 4 to 10 are fixed (`b1a381014`, `c128a311b`, `500d6ff1d`, `7f2d25873`, `e742d84b8`, `f67a3ec97`, `98c094449`, the record); 1 to 3, the storm's bound near its limit and never run on CI and the second storm's floor never run, keep stage 1 in progress | stage 1 |
+| 6 | 2026-12-20: found while preparing v0.11.0 and handled as own pull requests against `main` before the tag, no issue opened: #2038 (the dompurify override, the same hunk as this branch's), #2039 (a client that reads a board through an older server neither seeds nor saves it); the notes of #2031 brought to `main` at `ed6f794e9`. The tag waits for these three | before the tag |
 
 ## 7. Final runs
 
