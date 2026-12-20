@@ -101,7 +101,7 @@ without a row here, a row without a mark, and a mark for a preset the server doe
 | [github.com/apapsch/go-jsonmerge/v2](https://pkg.go.dev/github.com/apapsch/go-jsonmerge/v2?tab=licenses) | MIT |
 | [github.com/beevik/etree](https://pkg.go.dev/github.com/beevik/etree?tab=licenses) | BSD-2-Clause |
 | [github.com/beorn7/perks/quantile](https://pkg.go.dev/github.com/beorn7/perks/quantile?tab=licenses) | MIT |
-| [github.com/cenkalti/backoff/v5](https://pkg.go.dev/github.com/cenkalti/backoff/v5?tab=licenses) | MIT |
+| [github.com/cenkalti/backoff/v7](https://pkg.go.dev/github.com/cenkalti/backoff/v7?tab=licenses) | MIT |
 | [github.com/cespare/xxhash/v2](https://pkg.go.dev/github.com/cespare/xxhash/v2?tab=licenses) | MIT |
 | [github.com/coder/websocket](https://pkg.go.dev/github.com/coder/websocket?tab=licenses) | ISC |
 | [github.com/coreos/go-oidc/v3/oidc](https://pkg.go.dev/github.com/coreos/go-oidc/v3/oidc?tab=licenses) | Apache-2.0 |
@@ -125,6 +125,7 @@ without a row here, a row without a mark, and a mark for a preset the server doe
 | [github.com/nats-io/nkeys](https://pkg.go.dev/github.com/nats-io/nkeys?tab=licenses) | Apache-2.0 |
 | [github.com/nats-io/nuid](https://pkg.go.dev/github.com/nats-io/nuid?tab=licenses) | Apache-2.0 |
 | [github.com/oapi-codegen/runtime](https://pkg.go.dev/github.com/oapi-codegen/runtime?tab=licenses) | Apache-2.0 |
+| [github.com/pandatix/go-abnf](https://pkg.go.dev/github.com/pandatix/go-abnf?tab=licenses) | MIT |
 | [github.com/pressly/goose/v3](https://pkg.go.dev/github.com/pressly/goose/v3?tab=licenses) | MIT |
 | [github.com/prometheus/client_golang/internal/github.com/golang/gddo/httputil](https://pkg.go.dev/github.com/prometheus/client_golang/internal/github.com/golang/gddo/httputil?tab=licenses) | BSD-3-Clause |
 | [github.com/prometheus/client_golang/prometheus](https://pkg.go.dev/github.com/prometheus/client_golang/prometheus?tab=licenses) | Apache-2.0 |
@@ -133,7 +134,6 @@ without a row here, a row without a mark, and a mark for a preset the server doe
 | [github.com/prometheus/otlptranslator](https://pkg.go.dev/github.com/prometheus/otlptranslator?tab=licenses) | Apache-2.0 |
 | [github.com/prometheus/procfs](https://pkg.go.dev/github.com/prometheus/procfs?tab=licenses) | Apache-2.0 |
 | [github.com/russellhaering/goxmldsig](https://pkg.go.dev/github.com/russellhaering/goxmldsig?tab=licenses) | Apache-2.0 |
-| [github.com/sethvargo/go-retry](https://pkg.go.dev/github.com/sethvargo/go-retry?tab=licenses) | Apache-2.0 |
 | [github.com/teambition/rrule-go](https://pkg.go.dev/github.com/teambition/rrule-go?tab=licenses) | MIT |
 | [go.opentelemetry.io/auto/sdk](https://pkg.go.dev/go.opentelemetry.io/auto/sdk?tab=licenses) | Apache-2.0 |
 | [go.opentelemetry.io/otel](https://pkg.go.dev/go.opentelemetry.io/otel?tab=licenses) | Apache-2.0 |
