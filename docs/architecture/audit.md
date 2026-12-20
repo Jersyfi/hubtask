@@ -101,7 +101,10 @@ ends ([data-retention.md](./data-retention.md) §3, kind `AUDIT`). Entries in th
 are moved into their month first, one month an hour (`move_audit_default_month`, the second
 writer of the purge marker beside `purge_tenant_trail`: it copies each entry whole before it
 deletes it from the detached default), and then go with it; a month an entry of a workspace that
-no longer exists keeps there stays, counted, until an operator handles it (RB-A34). A chain whose
+no longer exists keeps there stays until an operator handles it (RB-A34). The gauge
+`hubtask_audit_default_partition_aged_rows` counts every entry past the period still in the
+default. A gone workspace's entries are counted and their month found only where the owner may read
+across workspaces (superuser or `BYPASSRLS`); on a managed database neither sees them. A chain whose
 oldest months went still verifies: the walk starts at the oldest entry that remains.
 
 ---
