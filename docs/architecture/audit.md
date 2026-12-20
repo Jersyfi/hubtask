@@ -54,7 +54,10 @@ Three levels:
    `DELETE` or `TRUNCATE`. Enforced by `GRANT`, checked by gate SG-4.
 2. **Trigger lock:** a `BEFORE UPDATE OR DELETE` trigger raises an exception. One narrow exception: a
    `DELETE` passes while a transaction-scoped marker names exactly the row's tenant — set only by
-   `purge_tenant_trail`, the hard delete's act, which clears it before it returns (§6).
+   `purge_tenant_trail`, the hard delete's act (§6), and by `move_audit_default_month`, which
+   deletes a stray month's entries from the detached default partition after it copied them whole
+   into their month; both clear it before they return. The trigger does not fire on the detached
+   default, where only the owner's function can delete at all.
 3. **Hash chain:** `hash = SHA-256(prev_hash ‖ canonical serialisation of the entry)`, one chain per
    tenant, plus a gapless `seq`. `POST /audit:verify` walks the chain and reports the break point
    and any sequence gap.
@@ -95,8 +98,11 @@ whose owner is neither superuser nor `BYPASSRLS` too, and each workspace that ha
 transaction; the instance journal records the partition and its total. A month in which a workspace
 under a tenant-wide legal hold has entries stays whole, for every workspace in it, until the hold
 ends ([data-retention.md](./data-retention.md) §3, kind `AUDIT`). Entries in the default partition
-are counted, not dropped. A chain whose oldest months went still verifies: the walk starts at the
-oldest entry that remains.
+are moved into their month first, one month an hour (`move_audit_default_month`, the second
+writer of the purge marker beside `purge_tenant_trail`: it copies each entry whole before it
+deletes it from the detached default), and then go with it; a month an entry of a workspace that
+no longer exists keeps there stays, counted, until an operator handles it (RB-A34). A chain whose
+oldest months went still verifies: the walk starts at the oldest entry that remains.
 
 ---
 

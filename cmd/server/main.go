@@ -7051,6 +7051,32 @@ func (b streamEvidenceInBackground) PartitionDropped(
 	})
 }
 
+// DefaultMonthMoved records a month moved out of the trail's catch-all partition. The month is
+// its first day, the form move_audit_default_month reads back.
+func (b streamEvidenceInBackground) DefaultMonthMoved(
+	ctx context.Context, table string, month time.Time, rows int64,
+) error {
+	return b.record(ctx, "retention.default_month_moved", map[string]any{
+		"table": table, "month": month.Format("2006-01-02"), "rows": rows,
+	})
+}
+
+// DefaultMonthLeftOver records a month the move left in the catch-all partition; the next moves
+// skip it.
+func (b streamEvidenceInBackground) DefaultMonthLeftOver(ctx context.Context, table string, month time.Time) error {
+	return b.record(ctx, "retention.default_month_left_over", map[string]any{
+		"table": table, "month": month.Format("2006-01-02"),
+	})
+}
+
+func (b streamEvidenceInBackground) record(ctx context.Context, action string, details map[string]any) error {
+	return b.Work.Within(ctx, persistenceport.SystemScope(), func(ctx context.Context) error {
+		return b.Journal.Record(ctx, adminrepo.InstanceEvent{
+			ID: b.IDs.NewID(), OccurredAt: b.Clock.Now(), Action: action, Details: details,
+		})
+	})
+}
+
 // streamPartitionsInBackground is auditPartitionsInBackground's shape for the three monthly
 // streams: the system-scoped transaction both narrow acts run in.
 type streamPartitionsInBackground struct {

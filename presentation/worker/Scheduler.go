@@ -422,6 +422,8 @@ func (s Scheduler) dropAgedAuditPartitions(ctx context.Context, due time.Time) {
 	dutyCtx, cancel := context.WithTimeout(ctx, bookkeepingTimeout)
 	defer cancel()
 
+	s.moveStrayAuditMonth(ctx, dutyCtx)
+
 	var drops []auditrepo.TrailDrop
 	err := s.UnitOfWork.Within(dutyCtx, persistence.SystemScope(), func(txCtx context.Context) error {
 		var err error
@@ -481,6 +483,43 @@ func (s Scheduler) dropAgedAuditPartitions(ctx context.Context, due time.Time) {
 	if s.Signals != nil {
 		s.Signals.AuditPartitionsHeld(ctx, held)
 		s.Signals.AuditDefaultAgedRows(ctx, defaultAged)
+	}
+}
+
+// moveStrayAuditMonth moves one month of entries out of the trail's catch-all partition into the
+// month's own (RB-A34), before the drop, so that an aged month then goes whole like any other. In
+// a transaction of its own: the move holds the lock every audit write waits on until it commits,
+// about 80 ms for 10,000 entries. A month a gone workspace's entry keeps is recorded as left over
+// and skipped from then on; the gauge and A-34 stay up for it.
+func (s Scheduler) moveStrayAuditMonth(ctx, dutyCtx context.Context) {
+	var move auditrepo.TrailMove
+	err := s.UnitOfWork.Within(dutyCtx, persistence.SystemScope(), func(txCtx context.Context) error {
+		var err error
+		move, err = s.AuditTrail.MoveDefaultMonth(txCtx)
+		return err
+	})
+	if err != nil {
+		if ctx.Err() == nil {
+			slog.WarnContext(ctx, "a stray month of the trail could not be moved", slog.String("error", shared.AsError(err).Code))
+		}
+		return
+	}
+	month := slog.String("month", move.Month.Format("2006-01"))
+	switch move.Outcome {
+	case auditrepo.TrailMoved:
+		slog.InfoContext(ctx, "a stray month of the trail moved into its partition", month, slog.Int64("rows", move.Entries))
+		if s.StreamEvidence != nil {
+			err = s.StreamEvidence.DefaultMonthMoved(dutyCtx, "audit_log", move.Month, move.Entries)
+		}
+	case auditrepo.TrailLeftOver:
+		slog.WarnContext(ctx, "a stray month of the trail is left over: an entry of a workspace that no longer exists keeps it",
+			month, slog.String("outcome", move.Outcome))
+		if s.StreamEvidence != nil {
+			err = s.StreamEvidence.DefaultMonthLeftOver(dutyCtx, "audit_log", move.Month)
+		}
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "a stray month's move could not be evidenced", month, slog.String("error", shared.AsError(err).Code))
 	}
 }
 
@@ -751,6 +790,10 @@ func (r *reportedMonths) firstTime(table string, month time.Time) bool {
 // StreamEvidence is the instance journal's slice the drop duty writes through.
 type StreamEvidence interface {
 	PartitionDropped(ctx context.Context, table, partition string, rows int64) error
+	// DefaultMonthMoved and DefaultMonthLeftOver record a move out of the trail's catch-all
+	// partition; a month recorded as left over is skipped by the next moves.
+	DefaultMonthMoved(ctx context.Context, table string, month time.Time, rows int64) error
+	DefaultMonthLeftOver(ctx context.Context, table string, month time.Time) error
 }
 
 // dropAgedStreamPartitions is the retention half of the stream duty: an aged-out month of a
