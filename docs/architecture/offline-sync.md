@@ -304,6 +304,18 @@ for the same entry and set that names the sent element is rewritten to the place
 answer arrives; so that it is, a push ends after an attachment's `SET_ADD` that such a mutation
 follows. Only an attachment can be placed differently: the other sets stay one push.
 
+`PAGE_MOVE`, `WHITEBOARD_MOVE` and `CONTAINER_REORDER` move a place: a page or a board under
+another page, a hub or a collection among its siblings, named by `entity_id` and carrying the
+online move's body (`parent_id` and `after_id`; `parent_page_id` and `after_id`;
+`before_container_id`). Each is the online move (`MovePage`, `MoveWhiteboard`,
+`ReorderContainer`) called as the pushing person; the subject is first read as that person
+(`ReadPage`, `ReadWhiteboard`, `GetContainer`), and every state answered is that read. The latest
+move wins on the place's own clock — `parent_id`, `parent_page_id` or `order_key` — which only
+the online move stamps (§4.2); an older move is `merged` with the place as it stands. A refused
+move is `rejected` with the place as the person still reads it, or with none. A server answers
+these kinds where `Capabilities.features.offline_moves` is true; moving a collection to another
+hub has no kind and stays online.
+
 * **The client assigns IDs** (UUIDv7): a repeated push is idempotent, and an item created offline has its final identity at once. An identifier already held — in this workspace or another, since every primary key is global — refuses the creation as `<area>.id_taken` (a `REJECTED` result, not a failure pushed again); it never reaches the row that holds it.
 * **An `op_id` per mutation** is kept server-side for the offline window (`HUBTASK_TOMBSTONE_WINDOW`, 90 days by default — the one period the change log, the operation log and the tombstones share, retention kind `SYNC_LOG`); a duplicate push takes effect exactly once.
 * **A mutation's effect and its `sync_op_log` record commit in one transaction.**
