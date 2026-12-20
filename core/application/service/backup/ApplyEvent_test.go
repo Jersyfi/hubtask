@@ -106,3 +106,19 @@ func TestARestoreTellsThePlatform(t *testing.T) {
 		})
 	}
 }
+
+// The same restore applied twice, as a retried job applies it, tells the platform once: the event
+// is keyed by the restore.
+func TestARestoreAppliedTwiceTellsThePlatformOnce(t *testing.T) {
+	h := newApplyHarness(t, containerRows)
+	applier, log := eventApplier(h, env.TenancyMulti)
+	restore := h.accept(t, func(*domain.Restore) {})
+	for range 2 {
+		if _, err := applier.Apply(context.Background(), restore); err != nil {
+			t.Fatalf("restoring: %v", err)
+		}
+	}
+	if len(log.events) != 1 || log.events[0].Type != event.WorkspaceRestored {
+		t.Errorf("wrote %+v, want one %s", log.events, event.WorkspaceRestored)
+	}
+}
