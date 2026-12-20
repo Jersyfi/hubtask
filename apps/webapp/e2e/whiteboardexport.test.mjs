@@ -727,8 +727,13 @@ test('chromium: a note just put is in the notes as values: the drawing is saved 
   const downloading = page.waitForEvent('download', { timeout: 20_000 });
   await exportButton(pane).click();
   const csv = await readFile(await (await downloading).path());
-  const order = asked.map(([kind]) => kind).filter((kind) => kind === 'save' || kind === 'export');
-  assert.deepEqual(order.slice(0, 2), ['save', 'export'], 'saved before the server was asked');
+  // The saver may save the board as opened before the note is put (a scene stored in another
+  // order than the board draws it is saved once in its own): the last save before the first
+  // export is the one that has to hold the note.
+  const firstExport = asked.findIndex(([kind]) => kind === 'export');
+  const savedBefore = asked.slice(0, Math.max(firstExport, 0)).filter(([kind]) => kind === 'save').at(-1)?.[1] ?? [];
+  assert.ok(firstExport > 0 && savedBefore.some((e) => e.kind === 'STICKY' && !ELEMENTS.some((o) => o.id === e.id)),
+    `the drawing with the new note was saved before the server was asked: ${JSON.stringify(asked.map(([kind]) => kind))}`);
   assert.equal(csv.toString('utf8').slice(1).split('\r\n').filter(Boolean).length, 4, `the new note is a row: ${csv}`);
   assert.deepEqual(failures, []);
 });
