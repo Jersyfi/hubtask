@@ -724,6 +724,9 @@ test('the timer is started, stopped and discarded from the queue', async () => {
   assert.equal(stop?.itemId, 'me');
   assert.equal(stop?.payload?.zone, 'Europe/Berlin');
   assert.ok(typeof stop?.payload?.stopped_at === 'string', "the stop carries the device's moment");
+  const chosen = '2026-11-02T10:15:00.000Z';
+  const until = await mutationFor('POST', '/timer:stop', { zone: 'Europe/Berlin', stopped_at: chosen }, helpers(storage));
+  assert.equal(until?.payload?.stopped_at, chosen, 'a stop at a chosen moment, Record until…, keeps it');
   assert.deepEqual(await mutationFor('DELETE', '/timer', undefined, helpers(storage)), {
     kind: 'ENTITY_DELETE', entity: 'time_timer', entityKey: 'own', itemId: 'me',
   });

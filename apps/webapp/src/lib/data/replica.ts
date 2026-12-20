@@ -1470,7 +1470,9 @@ async function timerOf(
   }
   if (!held) return undefined;
   if (method === 'POST' && pathname === '/timer:stop') {
-    return { kind: 'ENTITY_PATCH', entity: 'time_timer', entityKey: 'own', itemId: held.id, payload: { ...fields, stopped_at: now } };
+    // *Record until…* names its moment; a plain stop takes the device's.
+    const stoppedAt = typeof fields.stopped_at === 'string' ? fields.stopped_at : now;
+    return { kind: 'ENTITY_PATCH', entity: 'time_timer', entityKey: 'own', itemId: held.id, payload: { ...fields, stopped_at: stoppedAt } };
   }
   if (method === 'DELETE' && pathname === '/timer') {
     return { kind: 'ENTITY_DELETE', entity: 'time_timer', entityKey: 'own', itemId: held.id };
