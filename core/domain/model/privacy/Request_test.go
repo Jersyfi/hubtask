@@ -242,12 +242,13 @@ func TestAnAddressIsEnoughOfASubject(t *testing.T) {
 func TestTheStateMachineIsTheOneTheDocumentNames(t *testing.T) {
 	allowed := map[privacy.Status][]privacy.Status{
 		privacy.StatusReceived:   {privacy.StatusInProgress, privacy.StatusRejected},
-		privacy.StatusInProgress: {privacy.StatusCompleted, privacy.StatusRejected},
+		privacy.StatusInProgress: {privacy.StatusCompleted, privacy.StatusRejected, privacy.StatusBlocked},
+		privacy.StatusBlocked:    {privacy.StatusInProgress, privacy.StatusRejected},
 		privacy.StatusCompleted:  {},
 		privacy.StatusRejected:   {},
 	}
 	every := []privacy.Status{
-		privacy.StatusReceived, privacy.StatusInProgress,
+		privacy.StatusReceived, privacy.StatusInProgress, privacy.StatusBlocked,
 		privacy.StatusCompleted, privacy.StatusRejected,
 	}
 
@@ -465,5 +466,87 @@ func TestACasesTextIsStoredInNormalFormC(t *testing.T) {
 	_, err = privacy.NewRequest(input(func(in *privacy.NewRequestInput) { in.Notes, in.Text = "u\u0308ber", nil }))
 	if shared.AsError(err).DetailCode != "text.normalizer_missing" {
 		t.Errorf("without a port the decomposed notes were accepted: %v", err)
+	}
+}
+
+// A case the job cannot carry on waits with its reason (UC-PRV-03 check 5, UC-PRV-01 check 3): only
+// from in progress; it stays open; *Start again* clears the reason, a rejection keeps it, and it
+// cannot be completed while it waits.
+func TestACaseWaitsWithItsReasonUntilItIsStartedAgainOrRejected(t *testing.T) {
+	request, _ := privacy.NewRequest(input(func(in *privacy.NewRequestInput) {
+		in.Kind = privacy.KindErasure
+	}))
+	refusal, err := privacy.RefusalOf(privacy.CodeErasureBlockedByRule, map[string]string{"rules": "2"}, now)
+	if err != nil {
+		t.Fatalf("reading the refusal: %v", err)
+	}
+	if _, err := request.Block(refusal); err == nil {
+		t.Error("a received case was set waiting")
+	}
+
+	started, _ := request.Start("", "", handlerID)
+	waiting, err := started.Block(refusal)
+	if err != nil {
+		t.Fatalf("blocking: %v", err)
+	}
+	if waiting.Status != privacy.StatusBlocked || waiting.Status.Closed() {
+		t.Errorf("the waiting case is %s, closed %v", waiting.Status, waiting.Status.Closed())
+	}
+	if waiting.Refusal.Code != privacy.CodeErasureBlockedByRule || waiting.Refusal.Params["rules"] != 2 ||
+		!waiting.Refusal.At.Equal(now) {
+		t.Errorf("the waiting case says %+v", waiting.Refusal)
+	}
+	if !waiting.Overdue(waiting.DueAt.Add(time.Hour)) {
+		t.Error("a waiting case past its deadline is not overdue")
+	}
+
+	if _, err := waiting.Complete(now, ""); err == nil {
+		t.Error("a waiting case was completed")
+	}
+	again, err := waiting.Start("", "", handlerID)
+	if err != nil {
+		t.Fatalf("starting again: %v", err)
+	}
+	if again.Status != privacy.StatusInProgress || !again.Refusal.IsZero() {
+		t.Errorf("started again as %s with %+v", again.Status, again.Refusal)
+	}
+	rejected, err := waiting.Reject("the rules stay", handlerID, nil, now)
+	if err != nil {
+		t.Fatalf("rejecting a waiting case: %v", err)
+	}
+	if rejected.Refusal.Code != privacy.CodeErasureBlockedByRule {
+		t.Errorf("the rejected case lost why it waited: %+v", rejected.Refusal)
+	}
+	if fresh, _ := request.Reject("not ours", handlerID, nil, now); !fresh.Refusal.IsZero() {
+		t.Errorf("a case rejected before it waited carries %+v", fresh.Refusal)
+	}
+}
+
+// A refusal carries a code and counts, never a name (rules 8 and 10): a parameter that is not a
+// whole number is refused, and so is a refusal without a code or a moment.
+func TestARefusalHoldsCountsOnly(t *testing.T) {
+	for name, params := range map[string]map[string]string{
+		"a name":     {"rules": "Ada"},
+		"a negative": {"attempts": "-1"},
+		"a fraction": {"attempts": "1.5"},
+		"empty":      {"attempts": ""},
+	} {
+		if _, err := privacy.RefusalOf(privacy.CodeErasureGaveUp, params, now); err == nil {
+			t.Errorf("%s was admitted as a count", name)
+		}
+	}
+	if _, err := privacy.RefusalOf("", map[string]string{}, now); err == nil {
+		t.Error("a refusal without a code was admitted")
+	}
+	if _, err := privacy.RefusalOf(privacy.CodeErasureGaveUp, nil, time.Time{}); err == nil {
+		t.Error("a refusal without a moment was admitted")
+	}
+	refusal, err := privacy.RefusalOf("memberships.last_owner", nil, now)
+	if err != nil || refusal.Params == nil || len(refusal.Params) != 0 {
+		t.Errorf("a refusal without parameters came back as %+v (%v)", refusal, err)
+	}
+	gaveUp, _ := privacy.RefusalOf(privacy.CodeErasureGaveUp, map[string]string{"attempts": "5"}, now)
+	if got := gaveUp.ParamStrings()["attempts"]; got != "5" {
+		t.Errorf("the count is carried as %q", got)
 	}
 }
