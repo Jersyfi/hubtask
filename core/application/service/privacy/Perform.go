@@ -52,8 +52,15 @@ type PerformInput struct {
 	TenantID  shared.ID
 }
 
+// Performed is what one job came to: the case as it now stands, and whether this job moved it. A
+// job that found the case moved on by another writer did nothing, and answers no reason as its own.
+type Performed struct {
+	domain.Request
+	Acted bool
+}
+
 // Perform does the work and completes the case.
-func (p Performer) Perform(ctx context.Context, in PerformInput) (domain.Request, error) {
+func (p Performer) Perform(ctx context.Context, in PerformInput) (Performed, error) {
 	actor := systemActor(in.TenantID)
 
 	var request domain.Request
@@ -62,14 +69,14 @@ func (p Performer) Perform(ctx context.Context, in PerformInput) (domain.Request
 		request, err = p.Requests.Find(ctx, in.RequestID)
 		return err
 	}); err != nil {
-		return domain.Request{}, err
+		return Performed{}, err
 	}
 
 	if request.Status != domain.StatusInProgress {
 		// Somebody refused or completed the case between the job being queued and it being
 		// claimed. Not an error to retry into: the case has an answer, and doing the work now
 		// would be doing it against a decision that has already been taken.
-		return request, nil
+		return Performed{Request: request}, nil
 	}
 
 	switch {
@@ -86,7 +93,8 @@ func (p Performer) Perform(ctx context.Context, in PerformInput) (domain.Request
 			return err
 		})
 		if errors.Is(err, errCaseMovedOn) {
-			return p.reread(ctx, actor, request.ID)
+			moved, err := p.reread(ctx, actor, request.ID)
+			return Performed{Request: moved}, err
 		}
 		if problem := blockingRefusal(err); problem != nil {
 			// Asking again would meet the same answer: the case waits with the reason until an
@@ -94,13 +102,13 @@ func (p Performer) Perform(ctx context.Context, in PerformInput) (domain.Request
 			return p.block(ctx, actor, request, problem.DetailCode, problem.Params)
 		}
 		if err != nil {
-			return domain.Request{}, err
+			return Performed{}, err
 		}
-		return done, nil
+		return Performed{Request: done, Acted: true}, nil
 	case request.Kind.ProducesArchive():
 		written, err := p.Exporter.Export(ctx, actor, request)
 		if err != nil {
-			return domain.Request{}, err
+			return Performed{}, err
 		}
 		return p.completeAlone(ctx, actor, request, written.Archive)
 	default:
@@ -114,7 +122,7 @@ func (p Performer) Perform(ctx context.Context, in PerformInput) (domain.Request
 // completeAlone completes the case in a transaction of its own.
 func (p Performer) completeAlone(
 	ctx context.Context, actor appshared.ActorContext, request domain.Request, archive string,
-) (domain.Request, error) {
+) (Performed, error) {
 	var done domain.Request
 	err := p.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		var err error
@@ -122,9 +130,9 @@ func (p Performer) completeAlone(
 		return err
 	})
 	if err != nil {
-		return domain.Request{}, err
+		return Performed{}, err
 	}
-	return done, nil
+	return Performed{Request: done, Acted: true}, nil
 }
 
 // complete saves the case completed, inside the caller's transaction.
@@ -190,28 +198,29 @@ func (p Performer) GiveUp(ctx context.Context, in PerformInput, attempts int) er
 
 // block sets the case waiting and records why, in a unit of work of its own: the erasure's
 // transaction rolled back, and the reason must not go with it. A case another writer moved first
-// is answered as it now stands.
+// is answered as it now stands, not acted on by this job.
 func (p Performer) block(
 	ctx context.Context, actor appshared.ActorContext, request domain.Request,
 	code string, params map[string]string,
-) (domain.Request, error) {
+) (Performed, error) {
 	now := p.Clock.Now()
 	refusal, err := domain.RefusalOf(code, params, now)
 	if err != nil {
-		return domain.Request{}, err
+		return Performed{}, err
 	}
 	blocked, err := request.Block(refusal)
 	if err != nil {
-		return domain.Request{}, err
+		return Performed{}, err
 	}
-	answer := blocked
+	answer := Performed{Request: blocked, Acted: true}
 	err = p.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		moved, err := p.Requests.Block(ctx, blocked)
 		if err != nil {
 			return err
 		}
 		if !moved {
-			answer, err = p.Requests.Find(ctx, request.ID)
+			answer = Performed{}
+			answer.Request, err = p.Requests.Find(ctx, request.ID)
 			return err
 		}
 		changes := []audit.Change{{Field: "code", Classification: audit.Open, To: code}}
@@ -231,7 +240,7 @@ func (p Performer) block(
 		})
 	})
 	if err != nil {
-		return domain.Request{}, err
+		return Performed{}, err
 	}
 	return answer, nil
 }

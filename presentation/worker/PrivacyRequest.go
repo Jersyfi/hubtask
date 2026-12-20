@@ -50,28 +50,42 @@ func (h PrivacyRequest) Run(ctx context.Context, job queue.Job) (queue.Result, e
 		return queue.Result{}, err
 	}
 
-	request, err := h.Performer.Perform(ctx, in)
+	performed, err := h.Performer.Perform(ctx, in)
 	if err != nil {
 		return queue.Result{}, err
 	}
+	return resultOf(ctx, performed), nil
+}
 
-	// The kind, the state and a reason's code, and nothing about the person: a log line is not the
-	// audit trail, and what it is for is an operator seeing what the work came to (rule 10).
-	if request.Status == domain.StatusBlocked {
+// resultOf logs what the job came to and answers the queue. The kind, the state and a reason's
+// code, and nothing about the person: a log line is not the audit trail, and what it is for is an
+// operator seeing what the work came to (rule 10).
+func resultOf(ctx context.Context, performed service.Performed) queue.Result {
+	request := performed.Request
+	switch {
+	case !performed.Acted:
+		// Another writer answered or set the case waiting first; its reason is not this job's.
+		slog.InfoContext(ctx, "a data subject request had moved on; the job did nothing",
+			slog.String("request_id", request.ID.String()),
+			slog.String("kind", string(request.Kind)),
+			slog.String("status", string(request.Status)))
+		return queue.Result{}
+	case request.Status == domain.StatusBlocked:
 		slog.InfoContext(ctx, "a data subject request waits with its reason",
-			slog.String("request_id", in.RequestID.String()),
+			slog.String("request_id", request.ID.String()),
 			slog.String("kind", string(request.Kind)),
 			slog.String("code", request.Refusal.Code))
 		// Asking again would meet the same answer.
 		return queue.Result{Refusal: &queue.Refusal{
 			Code: request.Refusal.Code, Params: request.Refusal.ParamStrings(),
-		}}, nil
+		}}
+	default:
+		slog.InfoContext(ctx, "a data subject request was carried out",
+			slog.String("request_id", request.ID.String()),
+			slog.String("kind", string(request.Kind)),
+			slog.String("status", string(request.Status)))
+		return queue.Result{}
 	}
-	slog.InfoContext(ctx, "a data subject request was carried out",
-		slog.String("request_id", in.RequestID.String()),
-		slog.String("kind", string(request.Kind)),
-		slog.String("status", string(request.Status)))
-	return queue.Result{}, nil
 }
 
 // Release sets a case the queue gave up on waiting with the attempts made, so the case says why

@@ -53,7 +53,7 @@ func TestAnErasureCompletesTheCaseAndForgetsTheSubject(t *testing.T) {
 		t.Fatalf("performing: %v", err)
 	}
 
-	if done.Status != domain.StatusCompleted || done.CompletedAt.IsZero() {
+	if done.Status != domain.StatusCompleted || done.CompletedAt.IsZero() || !done.Acted {
 		t.Errorf("the case came back as %+v", done)
 	}
 	// The subject is gone, and the case may not keep pointing at a row that no longer exists - the
@@ -105,8 +105,8 @@ func TestACaseThatWasAnsweredInTheMeantimeIsLeftAlone(t *testing.T) {
 	if err != nil {
 		t.Fatalf("performing: %v", err)
 	}
-	if done.Status != domain.StatusRejected {
-		t.Errorf("the case came back as %s", done.Status)
+	if done.Status != domain.StatusRejected || done.Acted {
+		t.Errorf("the case came back as %s, acted on by this job: %t", done.Status, done.Acted)
 	}
 	if len(h.storage.order) != 0 {
 		t.Errorf("a refused case was carried out anyway: %v", h.storage.order)
@@ -204,7 +204,7 @@ func TestACopyCompletesTheCaseWithItsArchive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("performing: %v", err)
 	}
-	if done.Status != domain.StatusCompleted || done.ResultArchive != ArchiveName(request.ID, now) {
+	if done.Status != domain.StatusCompleted || !done.Acted || done.ResultArchive != ArchiveName(request.ID, now) {
 		t.Fatalf("the case came back %s with the archive %q", done.Status, done.ResultArchive)
 	}
 	if len(target.opened) != 1 || target.opened[0] != tenantID {
@@ -264,7 +264,7 @@ func TestAnErasureThatIsRefusedWaitsWithItsReason(t *testing.T) {
 				t.Fatalf("a refusal was handed back to be retried: %v", err)
 			}
 			stored := requests.stored[request.ID]
-			if got.Status != domain.StatusBlocked || stored.Status != domain.StatusBlocked {
+			if got.Status != domain.StatusBlocked || !got.Acted || stored.Status != domain.StatusBlocked {
 				t.Fatalf("the case is %s, stored %s", got.Status, stored.Status)
 			}
 			if stored.Refusal.Code != tc.code || !reflect.DeepEqual(stored.Refusal.Params, tc.params) ||
@@ -303,7 +303,8 @@ func TestACaseRejectedMeanwhileIsNotSetWaiting(t *testing.T) {
 	if err != nil {
 		t.Fatalf("performing: %v", err)
 	}
-	if requests.stored[request.ID].Status != domain.StatusRejected || got.Status == domain.StatusBlocked {
+	if requests.stored[request.ID].Status != domain.StatusRejected || got.Status == domain.StatusBlocked ||
+		got.Acted {
 		t.Errorf("the case is %s, the job answered %s", requests.stored[request.ID].Status, got.Status)
 	}
 }
@@ -408,7 +409,8 @@ func TestAnErasureWhoseCaseWasCompletedMeanwhileErasesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("performing: %v", err)
 	}
-	if done.Status != domain.StatusCompleted || requests.stored[request.ID].SubjectAccountID != subjectID {
+	if done.Status != domain.StatusCompleted || done.Acted ||
+		requests.stored[request.ID].SubjectAccountID != subjectID {
 		t.Errorf("the case came back as %+v, stored %+v", done, requests.stored[request.ID])
 	}
 	if len(h.storage.order) != 0 || h.storage.deleted {

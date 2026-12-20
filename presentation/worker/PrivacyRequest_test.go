@@ -20,9 +20,9 @@ import (
 	"github.com/Jersyfi/hubtask/core/port/queue"
 )
 
-// The privacy job's two answers beyond success: a case that waits ends the job refused with its
-// reason, never retried (UC-PRV-03 check 5); and the dead letter sets an erasure waiting with the
-// attempts made (UC-PRV-03 check 15).
+// The privacy job's two answers beyond success: a case this job sets waiting ends the job refused
+// with its reason, never retried (UC-PRV-03 check 5); and the dead letter sets the case waiting
+// with the attempts made (UC-PRV-03 check 15).
 
 var dsrID = shared.MustParseID("0192f000-0000-7000-8000-0000000000e1")
 
@@ -61,7 +61,9 @@ func privacyJob(attempts int) queue.Job {
 	}
 }
 
-func TestAWaitingCaseEndsTheJobRefusedWithItsReason(t *testing.T) {
+// A case another writer set waiting before the job ran is not this job's to answer: the job did
+// nothing and ends without the case's reason, which belongs to the job that met it.
+func TestACaseFoundWaitingEndsTheJobWithNothingDone(t *testing.T) {
 	refusal, err := domain.RefusalOf(domain.CodeErasureBlockedByRule, map[string]string{"rules": "2"}, now)
 	if err != nil {
 		t.Fatalf("refusal: %v", err)
@@ -77,6 +79,22 @@ func TestAWaitingCaseEndsTheJobRefusedWithItsReason(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a waiting case failed the job: %v", err)
 	}
+	if result.Refusal != nil {
+		t.Errorf("the job answered the case's own reason as its own: %+v", result.Refusal)
+	}
+}
+
+// A case this job set waiting ends the job refused with its reason, never retried
+// (UC-PRV-03 check 5).
+func TestTheJobsOwnWaitEndsItRefusedWithItsReason(t *testing.T) {
+	refusal, err := domain.RefusalOf(domain.CodeErasureBlockedByRule, map[string]string{"rules": "2"}, now)
+	if err != nil {
+		t.Fatalf("refusal: %v", err)
+	}
+	result := resultOf(context.Background(), service.Performed{
+		Request: domain.Request{ID: dsrID, Kind: domain.KindErasure, Status: domain.StatusBlocked, Refusal: refusal},
+		Acted:   true,
+	})
 	if result.Refusal == nil || result.Refusal.Code != domain.CodeErasureBlockedByRule ||
 		result.Refusal.Params["rules"] != "2" {
 		t.Errorf("the job ended with %+v", result.Refusal)
@@ -140,8 +158,9 @@ func TestAFailedReleaseLogsOnlyItsCode(t *testing.T) {
 	}
 }
 
-// A case that ends waiting is not logged as carried out.
-func TestAWaitingCaseIsNotLoggedAsCarriedOut(t *testing.T) {
+// A job that finds its case already moved on logs that it did nothing, with the case's state;
+// never "carried out", and never the case's reason as its own.
+func TestACaseFoundMovedOnIsLoggedAsLeftAlone(t *testing.T) {
 	lines := logged(t)
 	refusal, _ := domain.RefusalOf(domain.CodeErasureGaveUp, map[string]string{"attempts": "1"}, now)
 	cases := &casesDouble{request: domain.Request{
@@ -154,8 +173,9 @@ func TestAWaitingCaseIsNotLoggedAsCarriedOut(t *testing.T) {
 	if _, err := handler.Run(context.Background(), privacyJob(1)); err != nil {
 		t.Fatalf("running: %v", err)
 	}
-	if strings.Contains(lines.String(), "carried out") ||
-		!strings.Contains(lines.String(), "code="+domain.CodeErasureGaveUp) {
+	if strings.Contains(lines.String(), "carried out") || strings.Contains(lines.String(), "waits") ||
+		!strings.Contains(lines.String(), "had moved on") ||
+		!strings.Contains(lines.String(), "status="+string(domain.StatusBlocked)) {
 		t.Errorf("the log reads %s", lines.String())
 	}
 }
