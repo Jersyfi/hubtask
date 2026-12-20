@@ -174,8 +174,8 @@ func TestAFullErasureServesEveryStorageLocation(t *testing.T) {
 	ctx := context.Background()
 	subject := seedSubject(ctx, t, "anna-"+freshID(t).String()+"@example.org")
 
-	erased, err := eraserFor(t).Erase(ctx, subjectActor(subject),
-		erasureRequest(ctx, t, subject, domain.ModeFullDelete))
+	erased, err := eraserFor(t).EraseAndSettle(ctx, subjectActor(subject),
+		erasureRequest(ctx, t, subject, domain.ModeFullDelete), nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
@@ -243,8 +243,8 @@ func TestAnAnonymisationKeepsTheWorkspacesContent(t *testing.T) {
 	ctx := context.Background()
 	subject := seedSubject(ctx, t, "bea-"+freshID(t).String()+"@example.org")
 
-	if _, err := eraserFor(t).Erase(ctx, subjectActor(subject),
-		erasureRequest(ctx, t, subject, domain.ModeAnonymize)); err != nil {
+	if _, err := eraserFor(t).EraseAndSettle(ctx, subjectActor(subject),
+		erasureRequest(ctx, t, subject, domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 
@@ -307,8 +307,8 @@ func TestAnAnonymisationKeepsTheFilesAKeptEntryAndAColleaguesVersionHold(t *test
 		}
 	}
 
-	if _, err := eraserFor(t).Erase(ctx, subjectActor(subject),
-		erasureRequest(ctx, t, subject, domain.ModeAnonymize)); err != nil {
+	if _, err := eraserFor(t).EraseAndSettle(ctx, subjectActor(subject),
+		erasureRequest(ctx, t, subject, domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 
@@ -363,8 +363,8 @@ func TestAFilePlacedAfterTheErasureDecidedKeepsItsBytes(t *testing.T) {
 			t.Errorf("placing the file: %v", err)
 		}
 	}}
-	if _, err := eraser.Erase(ctx, subjectActor(subject),
-		erasureRequest(ctx, t, subject, domain.ModeAnonymize)); err != nil {
+	if _, err := eraser.EraseAndSettle(ctx, subjectActor(subject),
+		erasureRequest(ctx, t, subject, domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 
@@ -451,8 +451,8 @@ func TestAFileRevivedAfterTheErasureMarkedItKeepsItsBytes(t *testing.T) {
 			t.Errorf("reviving the file: %v", err)
 		}
 	}}
-	if _, err := eraser.Erase(ctx, subjectActor(subject),
-		erasureRequest(ctx, t, subject, domain.ModeAnonymize)); err != nil {
+	if _, err := eraser.EraseAndSettle(ctx, subjectActor(subject),
+		erasureRequest(ctx, t, subject, domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 
@@ -535,8 +535,8 @@ func TestAnErasureDoesNotReachAnotherWorkspace(t *testing.T) {
 	here := seedSubject(ctx, t, email)
 	elsewhere := seedSubject(ctx, t, email)
 
-	if _, err := eraserFor(t).Erase(ctx, subjectActor(here),
-		erasureRequest(ctx, t, here, domain.ModeFullDelete)); err != nil {
+	if _, err := eraserFor(t).EraseAndSettle(ctx, subjectActor(here),
+		erasureRequest(ctx, t, here, domain.ModeFullDelete), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 

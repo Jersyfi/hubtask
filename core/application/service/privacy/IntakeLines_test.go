@@ -145,7 +145,7 @@ func TestAnErasureByAddressRemovesTheIntakesFromLine(t *testing.T) {
 	eraser := h.eraser()
 	eraser.Addresses = &addressStore{held: 1}
 	eraser.IntakeLines = stripWith(lines, entries)
-	erased, err := eraser.Erase(context.Background(), actor(), addressCase(domain.ModeAnonymize))
+	erased, err := eraser.EraseAndSettle(context.Background(), actor(), addressCase(domain.ModeAnonymize), nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
@@ -181,7 +181,7 @@ func TestAnIntakeLineFallsBackToTheEraserAndAHoldKeepsIt(t *testing.T) {
 	eraser := h.eraser()
 	eraser.Addresses = &addressStore{held: 1}
 	eraser.IntakeLines = stripWith(intakeLines(), entries)
-	if _, err := eraser.Erase(context.Background(), actor(), addressCase(domain.ModeAnonymize)); err != nil {
+	if _, err := eraser.EraseAndSettle(context.Background(), actor(), addressCase(domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 	if len(entries.calls) != 6 || entries.calls[1].actor.Kind != appshared.ActorUser {
@@ -194,7 +194,7 @@ func TestAnIntakeLineFallsBackToTheEraserAndAHoldKeepsIt(t *testing.T) {
 	eraser = h.eraser()
 	eraser.Addresses = &addressStore{held: 1}
 	eraser.IntakeLines = stripWith(intakeLines(), entries)
-	if _, err := eraser.Erase(context.Background(), actor(), addressCase(domain.ModeAnonymize)); err != nil {
+	if _, err := eraser.EraseAndSettle(context.Background(), actor(), addressCase(domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 	if len(entries.calls) != 0 {
@@ -254,7 +254,7 @@ func TestAnErasureWithALineInAnArchivedCollectionStaysOpen(t *testing.T) {
 	eraser := h.eraser()
 	eraser.Addresses = &addressStore{held: 1}
 	eraser.IntakeLines = stripWith(intakeLines(), entries)
-	_, err := eraser.Erase(context.Background(), actor(), addressCase(domain.ModeAnonymize))
+	_, err := eraser.EraseAndSettle(context.Background(), actor(), addressCase(domain.ModeAnonymize), nil)
 	if shared.AsError(err).DetailCode != "items.collection_archived" {
 		t.Fatalf("erasing answered %v, want the archived collection's refusal", err)
 	}
@@ -298,7 +298,7 @@ func TestAnErasureRemovesMoreLinesThanOnePageHolds(t *testing.T) {
 	eraser := h.eraser()
 	eraser.Addresses = &addressStore{held: 1}
 	eraser.IntakeLines = stripWith(lines, entries)
-	erased, err := eraser.Erase(context.Background(), actor(), addressCase(domain.ModeAnonymize))
+	erased, err := eraser.EraseAndSettle(context.Background(), actor(), addressCase(domain.ModeAnonymize), nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
@@ -322,7 +322,7 @@ func TestAnErasureStaysOpenWhileALineStillNamesTheAddress(t *testing.T) {
 	eraser.Addresses = &addressStore{held: 1}
 	// The edits succeed but the store keeps the lines: what a line arriving during each pass looks like.
 	eraser.IntakeLines = StripIntakeLines{Lines: lines, Entries: &entryCatalogue{}}
-	_, err := eraser.Erase(context.Background(), actor(), addressCase(domain.ModeAnonymize))
+	_, err := eraser.EraseAndSettle(context.Background(), actor(), addressCase(domain.ModeAnonymize), nil)
 	if shared.AsError(err).DetailCode != domain.CodeIntakeLinesRemain {
 		t.Fatalf("erasing answered %v, want the case kept open", err)
 	}
@@ -384,7 +384,7 @@ func TestAnErasureRemovesTheIntakeLineFromAPage(t *testing.T) {
 	eraser := h.eraser()
 	eraser.Addresses = &addressStore{held: 1}
 	eraser.IntakeLines = StripIntakeLines{Lines: lines, Entries: &entryCatalogue{store: lines}, Pages: pages, Documents: pages}
-	if _, err := eraser.Erase(context.Background(), actor(), addressCase(domain.ModeAnonymize)); err != nil {
+	if _, err := eraser.EraseAndSettle(context.Background(), actor(), addressCase(domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 	got := pages.texts[pageID]
@@ -402,7 +402,7 @@ func TestAnErasureRemovesTheIntakeLineFromAPage(t *testing.T) {
 	eraser = h.eraser()
 	eraser.Addresses = &addressStore{held: 1}
 	eraser.IntakeLines = StripIntakeLines{Lines: lines, Entries: &entryCatalogue{store: lines}, Pages: pages, Documents: pages}
-	if _, err := eraser.Erase(context.Background(), actor(), addressCase(domain.ModeAnonymize)); err != nil {
+	if _, err := eraser.EraseAndSettle(context.Background(), actor(), addressCase(domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("erasing under a hold: %v", err)
 	}
 	if pages.written != 0 || len(pages.erased) != 0 {

@@ -39,8 +39,8 @@ func shownPicture(ctx context.Context, t *testing.T, subject person, usage strin
 func fullyErase(t *testing.T, subject person) {
 	t.Helper()
 	ctx := context.Background()
-	erased, err := eraserFor(t).Erase(ctx, subjectActor(subject),
-		erasureRequest(ctx, t, subject, domain.ModeFullDelete))
+	erased, err := eraserFor(t).EraseAndSettle(ctx, subjectActor(subject),
+		erasureRequest(ctx, t, subject, domain.ModeFullDelete), nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}

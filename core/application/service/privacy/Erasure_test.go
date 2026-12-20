@@ -131,7 +131,7 @@ func TestAFullDeletionMovesSwitchedOffIntegrationsToAnotherOwner(t *testing.T) {
 	harness.storage.switchedOff = repository.IntegrationsAs{Connectors: 1, Hooks: 1, Agents: 2}
 	eraser := harness.eraser()
 	eraser.Owners = &ownersOf{accounts: []shared.ID{subjectID, other}}
-	if _, err := eraser.Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete)); err != nil {
+	if _, err := eraser.EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeFullDelete), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 	if harness.storage.reownedTo != other || !harness.storage.deleted {
@@ -147,7 +147,7 @@ func TestAFullDeletionMovesSwitchedOffIntegrationsToAnotherOwner(t *testing.T) {
 
 	alone := newErasureHarness()
 	alone.storage.switchedOff = repository.IntegrationsAs{Hooks: 1}
-	_, err := alone.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete))
+	_, err := alone.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeFullDelete), nil)
 	if problem := shared.AsError(err); problem == nil || problem.DetailCode != domain.CodeErasureBlockedByIntegration ||
 		problem.Params["hooks"] != "1" {
 		t.Fatalf("with no other owner: %v", err)
@@ -163,7 +163,7 @@ func TestAFullDeletionIsRefusedWhileAnIntegrationActsAsThePerson(t *testing.T) {
 	harness := newErasureHarness()
 	harness.storage.integrations = repository.IntegrationsAs{Connectors: 1, Hooks: 2}
 
-	_, err := harness.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete))
+	_, err := harness.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeFullDelete), nil)
 	problem := shared.AsError(err)
 	if problem == nil || problem.DetailCode != domain.CodeErasureBlockedByIntegration ||
 		problem.Params["connectors"] != "1" || problem.Params["hooks"] != "2" || problem.Params["agents"] != "0" {
@@ -175,7 +175,7 @@ func TestAFullDeletionIsRefusedWhileAnIntegrationActsAsThePerson(t *testing.T) {
 
 	anonymise := newErasureHarness()
 	anonymise.storage.integrations = repository.IntegrationsAs{Agents: 1}
-	if _, err := anonymise.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeAnonymize)); err != nil {
+	if _, err := anonymise.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("anonymising: %v", err)
 	}
 }
@@ -547,7 +547,7 @@ func erasureCase(mode domain.ErasureMode) domain.Request {
 func TestAFullDeletionServesEveryStorageLocation(t *testing.T) {
 	h := newErasureHarness()
 
-	erased, err := h.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete))
+	erased, err := h.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeFullDelete), nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
@@ -598,7 +598,7 @@ func TestAFullDeletionServesEveryStorageLocation(t *testing.T) {
 func TestAnAnonymisationKeepsTheContributionsAndTheAccountRow(t *testing.T) {
 	h := newErasureHarness()
 
-	erased, err := h.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeAnonymize))
+	erased, err := h.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeAnonymize), nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
@@ -647,7 +647,7 @@ func TestAnErasureAsksAfterThePrivateHubsThePersonLeft(t *testing.T) {
 			eraser := h.eraser()
 			eraser.LastMember = last
 
-			if _, err := eraser.Erase(context.Background(), actor(), erasureCase(mode)); err != nil {
+			if _, err := eraser.EraseAndSettle(context.Background(), actor(), erasureCase(mode), nil); err != nil {
 				t.Fatalf("erasing: %v", err)
 			}
 			if len(last.named) != 1 || !slices.Equal(last.named[0], []shared.ID{hub}) {
@@ -671,7 +671,7 @@ func TestAnErasureAsksAfterThePrivateHubsThePersonLeft(t *testing.T) {
 func TestAnErasureLeavesAPseudonymForTheTrail(t *testing.T) {
 	h := newErasureHarness()
 
-	if _, err := h.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete)); err != nil {
+	if _, err := h.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeFullDelete), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 
@@ -694,7 +694,7 @@ func TestAnErasureLeavesAPseudonymForTheTrail(t *testing.T) {
 func TestTheErasureIsRecordedWithWhatItDid(t *testing.T) {
 	h := newErasureHarness()
 
-	if _, err := h.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete)); err != nil {
+	if _, err := h.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeFullDelete), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 	if len(h.audit.entries) != 1 {
@@ -727,7 +727,7 @@ func TestAMediumTheStoreWillNotReleaseKeepsItsRow(t *testing.T) {
 	h := newErasureHarness()
 	h.objects.refuse = true
 
-	erased, err := h.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete))
+	erased, err := h.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeFullDelete), nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
@@ -752,7 +752,7 @@ func TestACaseWithNoAccountHereErasesNothingAndSaysSo(t *testing.T) {
 	request := erasureCase(domain.ModeFullDelete)
 	request.SubjectAccountID = ""
 
-	erased, err := h.eraser().Erase(context.Background(), actor(), request)
+	erased, err := h.eraser().EraseAndSettle(context.Background(), actor(), request, nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
@@ -765,7 +765,7 @@ func TestAnErasureWithoutAModeIsRefused(t *testing.T) {
 	h := newErasureHarness()
 	request := erasureCase("")
 
-	if _, err := h.eraser().Erase(context.Background(), actor(), request); err == nil {
+	if _, err := h.eraser().EraseAndSettle(context.Background(), actor(), request, nil); err == nil {
 		t.Fatal("an erasure ran without a mode")
 	}
 	if len(h.storage.order) != 0 {
@@ -783,7 +783,7 @@ func TestAStorageLocationThatRefusesFailsTheErasure(t *testing.T) {
 		h := newErasureHarness()
 		h.storage.failOn = step
 
-		if _, err := h.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete)); err == nil {
+		if _, err := h.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeFullDelete), nil); err == nil {
 			t.Errorf("an erasure whose %s step refused reported success", step)
 		}
 		if len(h.audit.entries) != 0 {
@@ -800,7 +800,7 @@ func TestAFullDeletionIsRefusedWhileARuleActsAsThePerson(t *testing.T) {
 	harness := newErasureHarness()
 	harness.storage.runningRules = 3
 
-	_, err := harness.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete))
+	_, err := harness.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeFullDelete), nil)
 
 	problem := shared.AsError(err)
 	if problem == nil || problem.Code != shared.ErrConflict.Code {
@@ -823,7 +823,7 @@ func TestAPersonsOwnRulesGoWithThemAndBlockNoDeletion(t *testing.T) {
 	harness := newErasureHarness()
 	harness.storage.runningRules, harness.storage.personalRules = 2, 2
 
-	if _, err := harness.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete)); err != nil {
+	if _, err := harness.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeFullDelete), nil); err != nil {
 		t.Fatalf("the person's own rules blocked their deletion: %v", err)
 	}
 	if !harness.storage.deleted || harness.storage.runningRules != 0 {
@@ -837,8 +837,8 @@ func TestAnAnonymisationIsNotRefusedWhileARuleActsAsThePerson(t *testing.T) {
 	harness := newErasureHarness()
 	harness.storage.runningRules = 3
 
-	if _, err := harness.eraser().Erase(
-		context.Background(), actor(), erasureCase(domain.ModeAnonymize),
+	if _, err := harness.eraser().EraseAndSettle(
+		context.Background(), actor(), erasureCase(domain.ModeAnonymize), nil,
 	); err != nil {
 		t.Fatalf("anonymising: %v", err)
 	}
@@ -851,7 +851,7 @@ func TestAnAnonymisationIsNotRefusedWhileARuleActsAsThePerson(t *testing.T) {
 // two modes answer it differently: the message goes, or it stays and stops being anybody's.
 func TestTheIntakeIsServedInBothModes(t *testing.T) {
 	full := newErasureHarness()
-	erased, err := full.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete))
+	erased, err := full.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeFullDelete), nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
@@ -860,8 +860,8 @@ func TestTheIntakeIsServedInBothModes(t *testing.T) {
 	}
 
 	kept := newErasureHarness()
-	if _, err := kept.eraser().Erase(
-		context.Background(), actor(), erasureCase(domain.ModeAnonymize),
+	if _, err := kept.eraser().EraseAndSettle(
+		context.Background(), actor(), erasureCase(domain.ModeAnonymize), nil,
 	); err != nil {
 		t.Fatalf("anonymising: %v", err)
 	}
@@ -880,7 +880,7 @@ func TestAHoldOnAHubKeepsWhatIsInItAndTheAccountIsAnonymised(t *testing.T) {
 	h.holds.holds = lifecycle.Holds{{ID: erasureHoldID, Scope: lifecycle.HoldContainer, ScopeID: erasureHub}}
 	requests := newRequestStore()
 
-	erased, err := h.eraserFor(requests).Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete))
+	erased, err := h.eraserFor(requests).EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeFullDelete), nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
@@ -923,7 +923,7 @@ func TestAHoldOnThePersonKeepsTheAccountAndRestrictsIt(t *testing.T) {
 	h := newErasureHarness()
 	h.holds.holds = lifecycle.Holds{{ID: erasureHoldID, Scope: lifecycle.HoldAccount, ScopeID: subjectID}}
 
-	erased, err := h.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete))
+	erased, err := h.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeFullDelete), nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
@@ -958,7 +958,7 @@ func TestAHoldKeepsAnInvitedOrDisabledAccountInItsStatus(t *testing.T) {
 		h.holds.holds = lifecycle.Holds{{ID: erasureHoldID, Scope: lifecycle.HoldAccount, ScopeID: subjectID}}
 		h.subjects.statuses[subjectID] = string(from)
 
-		erased, err := h.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete))
+		erased, err := h.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeFullDelete), nil)
 		if err != nil {
 			t.Fatalf("%s: erasing: %v", from, err)
 		}
@@ -1016,7 +1016,7 @@ func TestAFullDeletionTakesWhatThePersonWroteOutsideEntries(t *testing.T) {
 	}
 	h.storage.blankedOf = map[repository.ContributionKind]int{repository.ContributedPageComment: 1}
 
-	erased, err := h.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete))
+	erased, err := h.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeFullDelete), nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
@@ -1049,7 +1049,7 @@ func TestAnAnonymisationLeavesWhatThePersonWroteOutsideEntries(t *testing.T) {
 	h.storage.contributions = append(h.storage.contributions, repository.Contribution{
 		Kind: repository.ContributedCheckIn, ID: shared.MustParseID("0192f000-0000-7000-8000-0000000007b1"),
 	})
-	erased, err := h.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeAnonymize))
+	erased, err := h.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeAnonymize), nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
@@ -1067,7 +1067,7 @@ func TestAnErasureEndsEverySignInAndCountsEachKind(t *testing.T) {
 		Passkeys: 1, Connections: 6,
 	}
 
-	erased, err := h.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeAnonymize))
+	erased, err := h.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeAnonymize), nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
@@ -1099,7 +1099,7 @@ func TestAKeptAccountEndsOnlyItsConnections(t *testing.T) {
 	h.holds.holds = lifecycle.Holds{{ID: erasureHoldID, Scope: lifecycle.HoldAccount, ScopeID: subjectID}}
 	h.storage.signIn = repository.SignInEnded{Passkeys: 1, Sessions: 2, Connections: 1}
 
-	erased, err := h.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete))
+	erased, err := h.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeFullDelete), nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
@@ -1115,7 +1115,7 @@ func TestAKeptAccountEndsOnlyItsConnections(t *testing.T) {
 func TestARefusedErasureEndsNoSignIn(t *testing.T) {
 	h := newErasureHarness()
 	h.storage.runningRules = 1
-	if _, err := h.eraser().Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete)); err == nil {
+	if _, err := h.eraser().EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeFullDelete), nil); err == nil {
 		t.Fatal("a full deletion of a rule runner went ahead")
 	}
 	if slices.Contains(h.storage.order, "sign-in") {

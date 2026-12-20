@@ -85,9 +85,9 @@ func TestPG2AnErasureLeavesNothingBehind(t *testing.T) {
 	objects := newBucket()
 	eraser := eraserFor(ctx, t, objects)
 
-	if _, err := eraser.Erase(ctx, appshared.ActorContext{
+	if _, err := eraser.EraseAndSettle(ctx, appshared.ActorContext{
 		Kind: appshared.ActorSystem, TenantID: tenant, AccountName: "the installation",
-	}, startedErasure(ctx, t, tenant, subject, domain.ModeFullDelete)); err != nil {
+	}, startedErasure(ctx, t, tenant, subject, domain.ModeFullDelete), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 
@@ -500,9 +500,9 @@ func TestPG2AnErasureIsRefusedWhileARuleActsAsThePerson(t *testing.T) {
 	ctx := context.Background()
 	subject, tenant, _ := seedErasableSubject(ctx, t, runsAsThePerson)
 
-	_, err := eraserFor(ctx, t, newBucket()).Erase(ctx, appshared.ActorContext{
+	_, err := eraserFor(ctx, t, newBucket()).EraseAndSettle(ctx, appshared.ActorContext{
 		Kind: appshared.ActorSystem, TenantID: tenant, AccountName: "the installation",
-	}, startedErasure(ctx, t, tenant, subject, domain.ModeFullDelete))
+	}, startedErasure(ctx, t, tenant, subject, domain.ModeFullDelete), nil)
 
 	problem := shared.AsError(err)
 	if problem == nil || problem.DetailCode != domain.CodeErasureBlockedByRule {
@@ -569,9 +569,9 @@ func TestPG2AnAnonymisationLeavesNoWayIn(t *testing.T) {
 	subject, tenant, email := seedErasableSubject(ctx, t, runsAsARobot)
 	seedWaysIn(ctx, t, tenant, subject)
 
-	if _, err := eraserFor(ctx, t, newBucket()).Erase(ctx, appshared.ActorContext{
+	if _, err := eraserFor(ctx, t, newBucket()).EraseAndSettle(ctx, appshared.ActorContext{
 		Kind: appshared.ActorSystem, TenantID: tenant, AccountName: "the installation",
-	}, startedErasure(ctx, t, tenant, subject, domain.ModeAnonymize)); err != nil {
+	}, startedErasure(ctx, t, tenant, subject, domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("anonymising: %v", err)
 	}
 

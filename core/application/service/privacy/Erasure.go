@@ -174,7 +174,7 @@ func integrationsBlock(acting repository.IntegrationsAs) error {
 // errCaseMovedOn is an erasure whose case was no longer in progress once its lock was granted.
 var errCaseMovedOn = errors.New("privacy: the case moved on before the erasure held it")
 
-// Erase carries out the case's erasure, as far as no legal hold keeps it.
+// EraseAndSettle carries out the case's erasure, as far as no legal hold keeps it.
 //
 // The order is the one the data catalogue's deletion paths imply, and it is deliberate: the case is
 // locked and the holds are read first, so that what is kept is decided once and under the lock a
@@ -183,15 +183,10 @@ var errCaseMovedOn = errors.New("privacy: the case moved on before the erasure h
 // entries and tombstones; the bytes outside the transaction, because a bucket is an external
 // dependency (observability-reliability.md §8); and the account row last, because everything above
 // names it. What each hold kept is recorded in the same transaction that decided it.
-func (e Eraser) Erase(
-	ctx context.Context, actor appshared.ActorContext, request domain.Request,
-) (Erased, error) {
-	return e.erase(ctx, actor, request, ErasedAction, nil)
-}
-
-// EraseAndSettle erases as Erase does and runs settle at the end of the erasure's own transaction,
-// still under the case's lock: the job completes the case there, so a second job that waited at
-// the lock finds it completed and erases nothing.
+//
+// settle, where given, runs at the end of the erasure's own transaction, still under the case's
+// lock: the job completes the case there, so a second job that waited at the lock finds it
+// completed and erases nothing.
 func (e Eraser) EraseAndSettle(
 	ctx context.Context, actor appshared.ActorContext, request domain.Request,
 	settle func(context.Context, Erased) error,
