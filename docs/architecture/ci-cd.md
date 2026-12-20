@@ -470,7 +470,10 @@ The `matrix-*` jobs in `nightly.yml` are the evidence behind [support-matrix.md]
 wait on.
 
 A failing nightly job files an issue labelled `finding`: one per job, reopened rather than
-duplicated, closed by the first run that passes. It starts no work by itself.
+duplicated, closed by the first run that passes. It starts no work by itself. A job that did not
+run to its end — GitHub refused its runner or it passed its time limit, and it ended `cancelled`
+inside a run that was not cancelled — is filed like a failure. Only a run on `main` files and
+closes; a dispatch on a branch reports in its own run.
 
 The image scan targets `ghcr.io/<repo>:latest`, which exists only after a `v*` release; before
 that the scan is skipped with a notice, and `govulncheck` scans the source every night regardless.

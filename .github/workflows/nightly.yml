@@ -218,8 +218,10 @@ jobs:
         include:
           - platform: Linux arm64
             runner: ubuntu-24.04-arm
+          # GitHub retires a pinned macOS image yearly, and a retired label cancels the job at
+          # its start; the floating label is arm64 too.
           - platform: macOS arm64
-            runner: macos-14
+            runner: macos-latest
           - platform: Windows amd64
             runner: windows-2022
     steps:
@@ -366,8 +368,9 @@ jobs:
       [deep, fuzz-targets, fuzz, matrix-arm64, matrix-postgres, matrix-podman, matrix-hubctl,
        matrix-kind, pitr, vulnerabilities, action-pins]
     # Not `always()`: a cancelled run says nothing about any job, and closing an issue on the
-    # strength of a job that never finished would be the pessimistic lie's mirror image.
-    if: ${{ !cancelled() }}
+    # strength of a job that never finished would be the pessimistic lie's mirror image. Only
+    # `main`'s runs file and close: a dispatch on a branch reports in its own run.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -419,9 +422,13 @@ jobs:
             for (const [job, result] of results) {
               const title = `Nightly: ${job} is failing`;
 
-              if (result === 'failure') {
+              // Inside a run that was not cancelled, a cancelled job is one GitHub stopped: a
+              // runner it refused, a time limit passed. It did not run to its end, so it is filed.
+              if (result === 'failure' || result === 'cancelled') {
                 const body = [
-                  `The nightly job \`${job}\` failed.`,
+                  result === 'failure'
+                    ? `The nightly job \`${job}\` failed.`
+                    : `The nightly job \`${job}\` did not run to its end (cancelled).`,
                   ``,
                   `* Run: ${run}`,
                   `* Commit: ${context.sha}`,
