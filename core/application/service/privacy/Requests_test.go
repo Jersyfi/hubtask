@@ -853,3 +853,23 @@ func TestAWaitingCaseAnswersItsReason(t *testing.T) {
 		t.Error("a case in progress answers a reason")
 	}
 }
+
+// The job that set a case waiting still runs under its key until the queue records its end. A
+// start again in that window must not be folded into that dying job, or the case would be in
+// progress with no job while its deadline runs: the new start's job names the wait it answers.
+func TestStartingAgainQueuesAJobOfItsOwn(t *testing.T) {
+	h := newHarness()
+	request := waitingErasure(h)
+
+	if _, err := (UpdateDataSubjectRequest{Cases: h.cases()}).
+		Execute(context.Background(), actor(), UpdateCommand{
+			RequestID: request.ID, Status: domain.StatusInProgress,
+		}); err != nil {
+		t.Fatalf("starting again: %v", err)
+	}
+	work := queuedOf(h, queue.KindPrivacyRequest)
+	if len(work) != 1 || work[0].DedupeKey == "dsr:"+request.ID.String() ||
+		!strings.HasPrefix(work[0].DedupeKey, "dsr:"+request.ID.String()+":") {
+		t.Errorf("the work was queued as %+v", work)
+	}
+}

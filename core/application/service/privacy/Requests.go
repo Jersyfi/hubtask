@@ -441,7 +441,7 @@ func (h UpdateDataSubjectRequest) execute(
 				Kind:      queue.KindPrivacyRequest,
 				TenantID:  actor.TenantID,
 				Payload:   map[string]any{"request_id": moved.ID.String()},
-				DedupeKey: "dsr:" + moved.ID.String(),
+				DedupeKey: jobKey(current),
 			}); err != nil {
 				return err
 			}
@@ -536,6 +536,18 @@ func (h UpdateDataSubjectRequest) apply(
 			WithParams(map[string]string{"from": string(current.Status), "to": string(cmd.Status)}).
 			WithFields(shared.FieldError{Path: "/status", Code: domain.CodeTransitionRefused})
 	}
+}
+
+// jobKey is the dedupe key of the job a start queues. A start again answers a wait, and the job
+// that set the case waiting may still be running under the case's key until the queue records its
+// end: a request with that key would be folded into the dying job and the case left with none
+// (job_dedupe_uq). The wait's moment makes the key the start's own, and two starts of one wait one.
+func jobKey(current domain.Request) string {
+	key := "dsr:" + current.ID.String()
+	if current.Status == domain.StatusBlocked && !current.Refusal.IsZero() {
+		key += ":" + current.Refusal.At.UTC().Format(time.RFC3339Nano)
+	}
+	return key
 }
 
 // needsWork reports whether starting the case sets a job going. Restriction, objection and
