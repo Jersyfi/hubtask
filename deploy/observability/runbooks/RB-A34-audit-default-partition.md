@@ -57,6 +57,8 @@ GROUP BY 1, 2 ORDER BY 2;
 ROLLBACK;
 ```
 
+Creating the policy takes an exclusive lock on the default partition until the rollback: reads of
+the trail and the leader's move wait meanwhile. Run it in a quiet moment and roll back at once.
 Run the policy only inside that transaction; afterwards
 `SELECT polname FROM pg_policy WHERE polname = 'rb_a34_read'` finds nothing.
 
