@@ -42,33 +42,67 @@ const bulkSize = 200
 //
 // Tighter than RT-6's, deliberately. RT-6 is about one tenant overloading the process it is on,
 // where the interactive path is expected to get slower; this is about a tenant that is doing
-// nothing unusual and must barely notice (multi-tenancy.md §4).
+// nothing unusual and must barely notice. The factor is this test's own: no document names it,
+// and observability-reliability.md §6 says what shedding keeps from the neighbour.
 const fairnessFactor = 2
 
 // StormFinding is what the run leaves behind.
 type StormFinding struct {
-	Test            string                     `json:"test"`
-	RanAt           time.Time                  `json:"ran_at"`
-	QuietLatency    map[string]harness.Latency `json:"quiet_tenant_interactive_latency_ms_by_window"`
-	BulkAccepted    int64                      `json:"bulk_requests_accepted"`
-	BulkShed        int64                      `json:"bulk_requests_shed"`
-	RuleRuns        int                        `json:"rule_runs_after_the_storm"`
-	WebhookAttempts int64                      `json:"webhook_deliveries_attempted"`
-	QuietRun        harness.Summary            `json:"quiet_tenant_run"`
+	Test                string                     `json:"test"`
+	RanAt               time.Time                  `json:"ran_at"`
+	Tokens              int                        `json:"storm_tokens"`
+	QuietLatency        map[string]harness.Latency `json:"quiet_tenant_interactive_latency_ms_by_window"`
+	BulkAccepted        int64                      `json:"bulk_requests_accepted"`
+	BulkAcceptedByThird [3]int64                   `json:"bulk_requests_accepted_by_third_of_the_storm"`
+	BulkShed            int64                      `json:"bulk_requests_shed"`
+	RuleRuns            int                        `json:"rule_runs_after_the_storm"`
+	WebhookAttempts     int64                      `json:"webhook_deliveries_attempted"`
+	QuietRun            harness.Summary            `json:"quiet_tenant_run"`
 }
 
-// The automation storm, and the fairness of multi-tenancy.md §4 asserted rather than eyeballed:
-// one tenant writes in bulk, its writes fan into a rule, a webhook subscription and the outbox at
-// once, and the tenant next door goes on working.
+// The automation storm, and the fairness asserted rather than eyeballed: one tenant writes in
+// bulk, its writes fan into a rule, a webhook subscription and the outbox at once, and the tenant
+// next door goes on working.
 //
 // The claim is about the neighbour, not about the storm. A storm that is refused, throttled or
 // slowed is a correct outcome; a neighbour whose reads got slower because of it is not.
+//
+// Here the storm drives one token: once refused, it is refused for its whole Retry-After, so few
+// bulks are written and the run proves above all that the refusals cost the neighbour nothing.
 func TestTheAutomationStormDoesNotStarveTheTenantNextDoor(t *testing.T) {
 	stack := runningStack(t)
 	defer scenario("storm")()
 	if len(stack.tenants) < 2 {
 		t.Skip("the storm needs a tenant to storm and a tenant to be quiet")
 	}
+	runStorm(t, stack, "automation storm", "storm-latest.json", []string{stack.tenants[0].token}, 0)
+}
+
+// The same storm from many tokens of one workspace, so that a refused token's wait does not
+// stop the flood: the workspace keeps its share of the threshold writing through the whole
+// storm, its writes fan out, and the neighbour still barely notices.
+func TestAStormFromManyTokensKeepsItsShareAndDoesNotStarveTheTenantNextDoor(t *testing.T) {
+	stack := runningStack(t)
+	defer scenario("storm")()
+	if len(stack.tenants) < 2 {
+		t.Skip("the storm needs a tenant to storm and a tenant to be quiet")
+	}
+	tokens := mintStreamTokens(t, stack.database, 0, stormTokens)
+	runStorm(t, stack, "automation storm, many tokens", "storm-tokens-latest.json", tokens, minAcceptedPerSecond)
+}
+
+// stormTokens is how many tokens the second storm spreads over: four per worker, so that a worker
+// whose token waits out a refusal always holds another.
+const stormTokens = 4 * stormWorkers
+
+// minAcceptedPerSecond is the second storm's floor: one accepted bulk a second on average across
+// the storm window, and some in each third of it. The workspace's share admits two bulks at
+// once (a quarter of the stack's threshold of eight), and a bulk of two hundred creates takes
+// well under a second on this stack, so a share that keeps writing passes it with room.
+const minAcceptedPerSecond = 1
+
+func runStorm(t *testing.T, stack *stack, name, evidence string, tokens []string, acceptedPerSecond int) {
+	t.Helper()
 	storming, quiet := stack.tenants[0], stack.tenants[1]
 
 	sink, delivered := webhookSink(t)
@@ -91,27 +125,38 @@ func TestTheAutomationStormDoesNotStarveTheTenantNextDoor(t *testing.T) {
 		quietTraffic(ctx, stack, quiet, recorder, pacer)
 	}()
 
-	accepted, shed := storm(ctx, stack, storming, started)
+	outcome := storm(ctx, stack, storming, tokens, started)
 	wg.Wait()
 	ended := time.Now()
 
 	finding := StormFinding{
-		Test: "automation storm", RanAt: started.UTC(),
+		Test: name, RanAt: started.UTC(), Tokens: len(tokens),
 		QuietLatency: map[string]harness.Latency{
 			"before": recorder.Window(harness.ClassInteractive, 0, stormBaseline),
 			"storm":  recorder.Window(harness.ClassInteractive, stormBaseline, stormBaseline+stormWindow),
 			"after":  recorder.Window(harness.ClassInteractive, stormBaseline+stormWindow, total),
 		},
-		BulkAccepted: accepted.Load(), BulkShed: shed.Load(),
+		BulkAccepted: outcome.accepted(), BulkAcceptedByThird: outcome.byThird(), BulkShed: outcome.shed.Load(),
 		RuleRuns: ruleRuns(t, stack, storming), WebhookAttempts: delivered.Load(),
 		QuietRun: recorder.Summarise(ended),
 	}
-	writeEvidence(t, "storm-latest.json", finding)
+	writeEvidence(t, evidence, finding)
 
 	// 1. There was a storm. A run in which the bulk was refused before it did anything would
-	//    prove the shedder and nothing about fairness.
+	//    prove the shedder and nothing about fairness; the many tokens' storm must keep writing
+	//    through the whole window.
 	if finding.BulkAccepted == 0 {
 		t.Fatalf("no bulk write was accepted, so nothing stormed (%d were shed)", finding.BulkShed)
+	}
+	if floor := int64(acceptedPerSecond) * int64(stormWindow/time.Second); finding.BulkAccepted < floor {
+		t.Errorf("%d bulk writes were accepted, fewer than the %d the share allows", finding.BulkAccepted, floor)
+	}
+	if acceptedPerSecond > 0 {
+		for third, accepted := range finding.BulkAcceptedByThird {
+			if accepted == 0 {
+				t.Errorf("no bulk write was accepted in third %d of the storm: %v", third+1, finding.BulkAcceptedByThird)
+			}
+		}
 	}
 	// 2. And it fanned out. The three destinations are the rule, the subscription and
 	//    the outbox behind both; a run where nothing was dispatched is a run against an idle
@@ -141,9 +186,9 @@ func TestTheAutomationStormDoesNotStarveTheTenantNextDoor(t *testing.T) {
 		t.Errorf("the quiet tenant saw %d server errors: %+v", errors, finding.QuietRun.ByStatus)
 	}
 
-	t.Logf("storm: %d bulk accepted, %d shed, %d rule runs, %d webhook deliveries; quiet P95 %d -> %d -> %d ms",
-		finding.BulkAccepted, finding.BulkShed, finding.RuleRuns, finding.WebhookAttempts,
-		before.P95, during.P95, finding.QuietLatency["after"].P95)
+	t.Logf("%s: %d tokens, %d bulk accepted %v, %d shed, %d rule runs, %d webhook deliveries; quiet P95 %d -> %d -> %d ms",
+		name, len(tokens), finding.BulkAccepted, finding.BulkAcceptedByThird, finding.BulkShed, finding.RuleRuns,
+		finding.WebhookAttempts, before.P95, during.P95, finding.QuietLatency["after"].P95)
 }
 
 // quietTraffic is the neighbour: ordinary reads and writes at a steady rate, through the whole
@@ -171,51 +216,70 @@ func quietTraffic(ctx context.Context, stack *stack, as tenant, recorder *harnes
 }
 
 // storm is the neighbour nobody wants: bulk writes as fast as they are answered, for the storm
-// window only.
+// window only, each from the next of its tokens.
 //
 // Unpaced, deliberately. The rest of the harness paces because it is measuring; this one is the
 // load being measured *against*, and a storm that waited politely between requests would not be
 // one. It counts its own refusals rather than recording them, because a shed bulk is the
 // shedder's correct answer and belongs in no latency sample.
-func storm(ctx context.Context, stack *stack, as tenant, started time.Time) (accepted, shed *atomic.Int64) {
-	accepted, shed = &atomic.Int64{}, &atomic.Int64{}
+func storm(ctx context.Context, stack *stack, as tenant, tokens []string, started time.Time) *stormOutcome {
+	outcome := &stormOutcome{}
 
 	select {
 	case <-ctx.Done():
-		return accepted, shed
+		return outcome
 	case <-time.After(time.Until(started.Add(stormBaseline))):
 	}
 
-	stormCtx, stop := context.WithDeadline(ctx, started.Add(stormBaseline+stormWindow))
+	stormStart := started.Add(stormBaseline)
+	stormCtx, stop := context.WithDeadline(ctx, stormStart.Add(stormWindow))
 	defer stop()
 
 	client := keptAlive(60*time.Second, stormWorkers)
+	var next atomic.Int64
 	var wg sync.WaitGroup
 	for worker := range stormWorkers {
 		wg.Add(1)
 		go func(worker int) {
 			defer wg.Done()
 			for n := 0; stormCtx.Err() == nil; n++ {
-				status := send(stormCtx, client, stack.baseURL, as,
+				from := as
+				from.token = tokens[int(next.Add(1))%len(tokens)]
+				status := send(stormCtx, client, stack.baseURL, from,
 					http.MethodPost, "/api/v1/items:bulk", bulkBody(as.collection, worker, n), nil)
 				switch {
 				case status == http.StatusServiceUnavailable:
-					shed.Add(1)
+					outcome.shed.Add(1)
 				case status >= 200 && status < 300:
-					accepted.Add(1)
+					third := min(int(time.Since(stormStart)*3/stormWindow), 2)
+					outcome.accepted3[third].Add(1)
 				}
 			}
 		}(worker)
 	}
 	wg.Wait()
-	return accepted, shed
+	return outcome
+}
+
+type stormOutcome struct {
+	accepted3 [3]atomic.Int64
+	shed      atomic.Int64
+}
+
+func (o *stormOutcome) byThird() [3]int64 {
+	return [3]int64{o.accepted3[0].Load(), o.accepted3[1].Load(), o.accepted3[2].Load()}
+}
+
+func (o *stormOutcome) accepted() int64 {
+	thirds := o.byThird()
+	return thirds[0] + thirds[1] + thirds[2]
 }
 
 // The storm's and the neighbour's clients each keep a connection per worker alive, as RT-6's and
-// the guard's do. The default transport keeps two per host: the storm's refusals, thousands a
-// second, then each opened a connection, the closed ones filled the machine's ephemeral ports,
-// and every client of the run - the neighbour's too - stalled for seconds on connecting. That
-// measured the test's own sockets rather than the server.
+// the guard's do. The default transport keeps two per host: a share of the storm's refusals,
+// thousands a second, then opened a connection each, the closed ones filled the machine's
+// ephemeral ports, and every client of the run - the neighbour's too - stalled for seconds on
+// connecting. That measured the test's own sockets rather than the server.
 const (
 	quietWorkers = 8
 	stormWorkers = 4
