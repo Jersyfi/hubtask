@@ -5637,6 +5637,7 @@ CREATE OR REPLACE FUNCTION drop_audit_partition(default_days integer) RETURNS TA
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
   caller    text := coalesce(current_setting('app.tenant_id', true), '');
+  across    boolean;
   horizon   integer;
   cutoff    timestamptz;
   everyone  uuid[];
@@ -5664,6 +5665,7 @@ BEGIN
 
   -- Read once, before any workspace setting changes: tenant and legal_hold are read through the
   -- owner's doors_read (0159) on a managed database.
+  SELECT r.rolsuper OR r.rolbypassrls INTO across FROM pg_roles r WHERE r.rolname = current_user;
   SELECT coalesce(array_agg(t.id ORDER BY t.id), '{}') INTO everyone FROM tenant t;
   SELECT coalesce(array_agg(DISTINCT h.tenant_id), '{}') INTO held
   FROM legal_hold h WHERE h.scope_kind = 'TENANT' AND h.released_at IS NULL;
@@ -5731,6 +5733,11 @@ BEGIN
       aged := aged + n;
     END LOOP;
     PERFORM set_config('app.tenant_id', caller, true);
+    IF across THEN
+      SELECT count(*) INTO n FROM audit_log_default d
+      WHERE NOT (d.tenant_id = ANY (everyone)) AND d.occurred_at < cutoff;
+      aged := aged + n;
+    END IF;
     part := 'audit_log_default'; part_month := NULL; workspace := NULL;
     entries := aged; outcome := 'default_aged';
     RETURN NEXT;
@@ -5751,6 +5758,7 @@ RETURNS TABLE (moved_month date, moved bigint, outcome text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp SET lock_timeout = '1s' AS $$
 DECLARE
   caller   text := coalesce(current_setting('app.tenant_id', true), '');
+  across   boolean;
   everyone uuid[];
   skipped  date[];
   one      uuid;
@@ -5764,6 +5772,7 @@ BEGIN
   IF to_regclass('public.audit_log_default') IS NULL THEN
     RETURN;
   END IF;
+  SELECT r.rolsuper OR r.rolbypassrls INTO across FROM pg_roles r WHERE r.rolname = current_user;
   SELECT coalesce(array_agg(t.id ORDER BY t.id), '{}') INTO everyone FROM tenant t;
 
   IF month IS NULL THEN
@@ -5787,6 +5796,14 @@ BEGIN
       END IF;
     END LOOP;
     PERFORM set_config('app.tenant_id', caller, true);
+    IF across THEN
+      SELECT min(d.occurred_at) INTO first FROM audit_log_default d
+      WHERE NOT (d.tenant_id = ANY (everyone))
+        AND NOT (date_trunc('month', d.occurred_at)::date = ANY (skipped));
+      IF first IS NOT NULL AND (oldest IS NULL OR first < oldest) THEN
+        oldest := first;
+      END IF;
+    END IF;
     IF oldest IS NULL THEN
       RETURN;
     END IF;

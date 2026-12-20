@@ -399,6 +399,39 @@ func TestAStrayMonthMovesIntoItsOwnPartition(t *testing.T) {
 		t.Errorf("the left-over month holds %d entries in the default after the next move, want 2", left)
 	}
 
+	// A month only a gone workspace's entry holds: counted among the aged, found, and left over.
+	lonely := next.AddDate(0, 1, 0)
+	if _, err := admin.Exec(ctx, `
+		INSERT INTO audit_log (id, tenant_id, seq, occurred_at, action, outcome, actor_type, hash)
+		VALUES (gen_random_uuid(), $1, 2, $2, 'container.created', 'SUCCESS', 'SYSTEM', '\x00')`,
+		gone.String(), lonely.AddDate(0, 0, 3)); err != nil {
+		t.Fatalf("writing the gone workspace's second row: %v", err)
+	}
+	if err := unitOfWork.Within(ctx, persistence.SystemScope(), func(ctx context.Context) error {
+		drops, err = partitions.DropAged(ctx, 400)
+		return err
+	}); err != nil {
+		t.Fatalf("dropping: %v", err)
+	}
+	var aged int64 = -1
+	for _, d := range drops {
+		if d.Outcome == repository.TrailDefaultAged {
+			aged = d.Entries
+		}
+	}
+	// The left-over month's two entries and the lonely month's one.
+	if aged != 3 {
+		t.Errorf("the default's aged entries were counted %d, want 3", aged)
+	}
+	if lone := move(); lone.Outcome != repository.TrailLeftOver || !lone.Month.Equal(lonely) {
+		t.Errorf("the move answered %+v, want %s left over", lone, lonely.Format("2006-01"))
+	}
+	if _, err := admin.Exec(ctx, `
+		INSERT INTO instance_event (id, occurred_at, action, details)
+		VALUES (gen_random_uuid(), now(), 'retention.default_month_left_over',
+		        jsonb_build_object('table', 'audit_log', 'month', $1::date))`, lonely); err != nil {
+		t.Fatalf("recording the lonely month as left over: %v", err)
+	}
 	if nothing := move(); nothing.Outcome != "" {
 		t.Errorf("with only a left-over month the move answered %+v, want nothing", nothing)
 	}

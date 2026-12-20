@@ -3,6 +3,8 @@
 -- FORCE, where the owner is neither superuser nor BYPASSRLS. No standing read across workspaces is
 -- added. The stream drop counts its evidence the same way. Every read also names the workspace in
 -- its predicate, which is what bounds it on a superuser database, where the setting binds nothing.
+-- Where the owner may read across workspaces (superuser or BYPASSRLS), the default's aged count
+-- also takes the rows of workspaces no longer in tenant; on a managed database it cannot see them.
 --
 -- These functions set app.tenant_id themselves, one workspace at a time, and restore the caller's
 -- value before they return: the exception to rule 3's wrapper that multi-tenancy.md §2.1 bounds.
@@ -18,6 +20,7 @@ CREATE OR REPLACE FUNCTION drop_audit_partition(default_days integer) RETURNS TA
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
   caller    text := coalesce(current_setting('app.tenant_id', true), '');
+  across    boolean;
   horizon   integer;
   cutoff    timestamptz;
   everyone  uuid[];
@@ -45,6 +48,7 @@ BEGIN
 
   -- Read once, before any workspace setting changes: tenant and legal_hold are read through the
   -- owner's doors_read (0159) on a managed database.
+  SELECT r.rolsuper OR r.rolbypassrls INTO across FROM pg_roles r WHERE r.rolname = current_user;
   SELECT coalesce(array_agg(t.id ORDER BY t.id), '{}') INTO everyone FROM tenant t;
   SELECT coalesce(array_agg(DISTINCT h.tenant_id), '{}') INTO held
   FROM legal_hold h WHERE h.scope_kind = 'TENANT' AND h.released_at IS NULL;
@@ -112,6 +116,11 @@ BEGIN
       aged := aged + n;
     END LOOP;
     PERFORM set_config('app.tenant_id', caller, true);
+    IF across THEN
+      SELECT count(*) INTO n FROM audit_log_default d
+      WHERE NOT (d.tenant_id = ANY (everyone)) AND d.occurred_at < cutoff;
+      aged := aged + n;
+    END IF;
     part := 'audit_log_default'; part_month := NULL; workspace := NULL;
     entries := aged; outcome := 'default_aged';
     RETURN NEXT;

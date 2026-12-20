@@ -5,8 +5,9 @@
 -- create a month's partition while the default holds rows of it; this is the only order that works.
 -- Each workspace is read as itself, as 0484's drop does, so it works under FORCE on a managed
 -- database. With no month given, it takes the oldest month the default holds that the instance
--- journal does not record as left over. Rows of a workspace that no longer exists make the attach
--- refuse; the move is then undone whole, nothing deleted, and the answer says left_over.
+-- journal does not record as left over; where the owner may read across workspaces, a month only
+-- rows of a workspace no longer in tenant hold is found too. Such rows make the attach refuse; the
+-- move is then undone whole, nothing deleted, and the answer says left_over.
 -- While the detach waits for its lock, every audit write queues behind it: it waits a second at
 -- most and the call fails with lock_not_available; the leader tries again the next hour.
 --
@@ -20,6 +21,7 @@ RETURNS TABLE (moved_month date, moved bigint, outcome text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp SET lock_timeout = '1s' AS $$
 DECLARE
   caller   text := coalesce(current_setting('app.tenant_id', true), '');
+  across   boolean;
   everyone uuid[];
   skipped  date[];
   one      uuid;
@@ -33,6 +35,7 @@ BEGIN
   IF to_regclass('public.audit_log_default') IS NULL THEN
     RETURN;
   END IF;
+  SELECT r.rolsuper OR r.rolbypassrls INTO across FROM pg_roles r WHERE r.rolname = current_user;
   SELECT coalesce(array_agg(t.id ORDER BY t.id), '{}') INTO everyone FROM tenant t;
 
   IF month IS NULL THEN
@@ -56,6 +59,14 @@ BEGIN
       END IF;
     END LOOP;
     PERFORM set_config('app.tenant_id', caller, true);
+    IF across THEN
+      SELECT min(d.occurred_at) INTO first FROM audit_log_default d
+      WHERE NOT (d.tenant_id = ANY (everyone))
+        AND NOT (date_trunc('month', d.occurred_at)::date = ANY (skipped));
+      IF first IS NOT NULL AND (oldest IS NULL OR first < oldest) THEN
+        oldest := first;
+      END IF;
+    END IF;
     IF oldest IS NULL THEN
       RETURN;
     END IF;
