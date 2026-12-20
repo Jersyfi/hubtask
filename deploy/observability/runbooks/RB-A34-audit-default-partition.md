@@ -24,9 +24,10 @@ PostgreSQL refuses to create a month's partition while the default partition hol
 month. The leader moves them itself, one month an hour (`move_audit_default_month`, the owner's
 function): it detaches the default partition, creates the month's partition, moves each
 workspace's rows of the month into it, as that workspace, and attaches the default again. While a
-month moves, every audit write waits; for 10,000 entries that is about 80 ms, with 1,000 workspaces
-about 100 ms. If an open transaction holds the trail, the move waits a second at most, fails with
-`lock_not_available`, and the leader tries again the next hour. The instance journal records each
+month moves, every audit write and every read of the trail waits; for 10,000 entries that is about
+80 ms, with 1,000 workspaces about 100 ms. If an open transaction holds the trail, the move waits
+a second at most, and the writes and reads queued behind it with it; it then fails with
+`lock_not_available`, they go on, and the leader tries again the next hour. The instance journal records each
 move (`retention.default_month_moved`, with the month and the count).
 
 An alert that stays up past a few hours means the move cannot take a month by itself: the

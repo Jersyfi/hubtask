@@ -226,8 +226,8 @@ func deleteWithoutMarker(ctx context.Context, t *testing.T, tx pgx.Tx) string {
 }
 
 // While the move waits for its exclusive lock, every audit write of every workspace queues behind
-// it. So it waits for a reader that holds the trail open for a second at most, then fails, and the
-// leader tries again the next hour.
+// it. So it waits for a reader that holds the trail open for a second at most, then fails, the
+// writes queued behind it go on, and the leader tries again the next hour.
 func TestTheMoveGivesWayToAnOpenReader(t *testing.T) {
 	ctx := context.Background()
 	admin, _ := databaseMigratedTo(ctx, t, "audit_move_wait", latestMigration(t))
@@ -256,7 +256,21 @@ func TestTheMoveGivesWayToAnOpenReader(t *testing.T) {
 	callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	start := time.Now()
-	_, err = app.Exec(callCtx, `SELECT * FROM move_audit_default_month(NULL)`)
+	moving := make(chan error, 1)
+	go func() {
+		_, err := app.Exec(callCtx, `SELECT * FROM move_audit_default_month(NULL)`)
+		moving <- err
+	}()
+	// A write queued behind the waiting move: the longest a write is held back by a move.
+	awaitLockWaiters(ctx, t, admin, 1)
+	writeStart := time.Now()
+	writing := make(chan error, 1)
+	go func() {
+		entry := auditEntry(tenant, "container.created", "wait")
+		writing <- postgres.NewUnitOfWork(app).Within(ctx, persistence.Scope{TenantID: tenant},
+			func(ctx context.Context) error { return postgres.NewAuditSink(generator{t}).Append(ctx, entry) })
+	}()
+	err = <-moving
 	took := time.Since(start)
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "55P03" {
@@ -264,6 +278,273 @@ func TestTheMoveGivesWayToAnOpenReader(t *testing.T) {
 	}
 	if took > 2*time.Second {
 		t.Errorf("the move waited %s for its lock, want about a second at most", took)
+	}
+	if err := <-writing; err != nil {
+		t.Errorf("the write queued behind the move failed: %v, want it to go on once the move gave way", err)
+	}
+	held := time.Since(writeStart)
+	t.Logf("the move gave way after %s; the write queued behind it took %s", took, held)
+	if held > 2*time.Second {
+		t.Errorf("the write was held back %s, want about the move's second at most", held)
+	}
+}
+
+// A person's trail write is never failed by the move: it waits for it, at most for the move's own
+// bound, and lands in the month's partition once the move made it. A write takes the trail's locks
+// parent first (the chain's tail is read, then the entry inserted), so a move that held the default
+// before it asked for the trail deadlocked with it, and the write was the one PostgreSQL ended. Two
+// moments are pinned: the move still searching, and the move waiting for its exclusive lock behind
+// an open reader, with a second reader queued behind it; and a write whose transaction read the
+// trail before the move asked for it. A workspace that writes into the month after the move's
+// search is moved too.
+func TestAWriteIntoTheDefaultWaitsForTheMove(t *testing.T) {
+	ctx := context.Background()
+	admin, _ := databaseMigratedTo(ctx, t, "audit_move_write", latestMigration(t))
+	app := appPoolOf(ctx, t, "audit_move_write")
+	unitOfWork := postgres.NewUnitOfWork(app)
+	sink := postgres.NewAuditSink(generator{t})
+	tenant := freshID(t)
+	if _, err := admin.Exec(ctx, `INSERT INTO tenant (id, slug, display_name) VALUES ($1, $2, 'Write')`,
+		tenant.String(), slugOf(tenant)); err != nil {
+		t.Fatalf("seeding the tenant: %v", err)
+	}
+	type answer struct {
+		err  error
+		took time.Duration
+	}
+	write := func(at time.Time) <-chan answer {
+		done := make(chan answer, 1)
+		go func() {
+			entry := auditEntry(tenant, "container.created", "write")
+			entry.OccurredAt = at
+			start := time.Now()
+			err := unitOfWork.Within(ctx, persistence.Scope{TenantID: tenant},
+				func(ctx context.Context) error { return sink.Append(ctx, entry) })
+			done <- answer{err, time.Since(start)}
+		}()
+		return done
+	}
+	type moved struct {
+		month   time.Time
+		entries int64
+		err     error
+	}
+	move := func() <-chan moved {
+		done := make(chan moved, 1)
+		go func() {
+			var m moved
+			m.err = app.QueryRow(ctx, `SELECT moved_month, moved FROM move_audit_default_month(NULL)`).
+				Scan(&m.month, &m.entries)
+			done <- m
+		}()
+		return done
+	}
+	read := func() <-chan answer {
+		done := make(chan answer, 1)
+		go func() {
+			start := time.Now()
+			err := unitOfWork.Within(ctx, persistence.Scope{TenantID: tenant}, func(ctx context.Context) error {
+				_, err := auditTrailRepo().ChainEnd(ctx)
+				return err
+			})
+			done <- answer{err, time.Since(start)}
+		}()
+		return done
+	}
+	waiting := func(n int) bool { return lockWaiters(ctx, t, admin) >= n }
+	awaitWaiting := func(n int) { awaitLockWaiters(ctx, t, admin, n) }
+	strayOf := func(of shared.ID, at time.Time) {
+		t.Helper()
+		if _, err := admin.Exec(ctx, `
+			INSERT INTO audit_log (id, tenant_id, seq, occurred_at, action, outcome, actor_type, hash)
+			VALUES (gen_random_uuid(), $1, 0, $2, 'container.created', 'SUCCESS', 'SYSTEM', '\x00')`,
+			of.String(), at); err != nil {
+			t.Fatalf("writing a stray entry: %v", err)
+		}
+	}
+	stray := func(at time.Time) { strayOf(tenant, at) }
+	// openWrite begins a write of the workspace as the application and reads its chain's tail, as
+	// the sink does before it inserts.
+	openWrite := func(of shared.ID) pgx.Tx {
+		t.Helper()
+		tx, err := app.Begin(ctx)
+		if err != nil {
+			t.Fatalf("begin: %v", err)
+		}
+		t.Cleanup(func() { _ = tx.Rollback(ctx) })
+		if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, of.String()); err != nil {
+			t.Fatalf("setting the workspace: %v", err)
+		}
+		if _, err := tx.Exec(ctx, `SELECT max(seq) FROM audit_log WHERE tenant_id = $1`, of.String()); err != nil {
+			t.Fatalf("reading the chain's tail: %v", err)
+		}
+		return tx
+	}
+	insert := func(tx pgx.Tx, of shared.ID, at time.Time) {
+		t.Helper()
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO audit_log (id, tenant_id, seq, occurred_at, action, outcome, actor_type, hash)
+			VALUES (gen_random_uuid(), $1, 0, $2, 'container.created', 'SUCCESS', 'SYSTEM', '\x00')`,
+			of.String(), at); err != nil {
+			t.Fatalf("writing as the workspace: %v", err)
+		}
+	}
+	inMonth := func(month time.Time) (own, left int) {
+		t.Helper()
+		if err := admin.QueryRow(ctx, `SELECT count(*) FROM `+"audit_log_"+month.Format("2006_01")).Scan(&own); err != nil {
+			t.Fatalf("counting the month's partition: %v", err)
+		}
+		if err := admin.QueryRow(ctx, `SELECT count(*) FROM audit_log_default
+			WHERE occurred_at >= $1 AND occurred_at < $1::timestamptz + interval '1 month'`, month).Scan(&left); err != nil {
+			t.Fatalf("counting the default: %v", err)
+		}
+		return own, left
+	}
+
+	t.Run("while the move searches", func(t *testing.T) {
+		stray(moveMonth)
+		// The journal held exclusively stalls the move at its search for the month.
+		blocker, err := admin.Begin(ctx)
+		if err != nil {
+			t.Fatalf("begin: %v", err)
+		}
+		defer func() { _ = blocker.Rollback(ctx) }()
+		if _, err := blocker.Exec(ctx, `LOCK instance_event IN ACCESS EXCLUSIVE MODE`); err != nil {
+			t.Fatalf("holding the journal: %v", err)
+		}
+		moving := move()
+		awaitWaiting(1)
+		writing := write(moveMonth.AddDate(0, 0, 10))
+		var wrote *answer
+		for deadline := time.Now().Add(400 * time.Millisecond); wrote == nil && !waiting(2) && time.Now().Before(deadline); {
+			select {
+			case a := <-writing:
+				wrote = &a
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
+		if err := blocker.Commit(ctx); err != nil {
+			t.Fatalf("releasing the journal: %v", err)
+		}
+		if wrote == nil {
+			a := <-writing
+			wrote = &a
+		}
+		if wrote.err != nil {
+			t.Fatalf("the write during the move's search failed: %v, want it to wait or go on", wrote.err)
+		}
+		m := <-moving
+		if m.err != nil || !m.month.Equal(moveMonth) {
+			t.Fatalf("the move answered %+v, want %s moved", m, moveMonth.Format("2006-01"))
+		}
+		t.Logf("while the move searches: the write took %s", wrote.took)
+		if own, left := inMonth(moveMonth); own != 2 || left != 0 {
+			t.Errorf("the month's partition holds %d entries and the default %d, want 2 and 0", own, left)
+		}
+	})
+
+	t.Run("while the move waits for its exclusive lock", func(t *testing.T) {
+		month := moveMonth.AddDate(0, 1, 0)
+		stray(month)
+		reader, err := admin.Begin(ctx)
+		if err != nil {
+			t.Fatalf("begin: %v", err)
+		}
+		defer func() { _ = reader.Rollback(ctx) }()
+		if _, err := reader.Exec(ctx, `LOCK audit_log IN ACCESS SHARE MODE`); err != nil {
+			t.Fatalf("holding the trail open: %v", err)
+		}
+		moving := move()
+		awaitWaiting(1)
+		writing := write(month.AddDate(0, 0, 10))
+		awaitWaiting(2)
+		reading := read()
+		awaitWaiting(3)
+		if err := reader.Commit(ctx); err != nil {
+			t.Fatalf("closing the reader: %v", err)
+		}
+		wrote, readBack, m := <-writing, <-reading, <-moving
+		if wrote.err != nil {
+			t.Errorf("the write behind the waiting move failed: %v, want it to wait", wrote.err)
+		}
+		if readBack.err != nil {
+			t.Errorf("the read behind the waiting move failed: %v, want it to wait", readBack.err)
+		}
+		if m.err != nil || !m.month.Equal(month) {
+			t.Fatalf("the move answered %+v, want %s moved", m, month.Format("2006-01"))
+		}
+		t.Logf("while the move waits for its lock: the write took %s, the read %s", wrote.took, readBack.took)
+		if own, left := inMonth(month); own != 2 || left != 0 {
+			t.Errorf("the month's partition holds %d entries and the default %d, want 2 and 0", own, left)
+		}
+	})
+
+	t.Run("a write that read the trail before the move asked for it", func(t *testing.T) {
+		month := moveMonth.AddDate(0, 2, 0)
+		stray(month)
+		writer := openWrite(tenant)
+		moving := move()
+		awaitWaiting(1)
+		start := time.Now()
+		insert(writer, tenant, month.AddDate(0, 0, 10))
+		if err := writer.Commit(ctx); err != nil {
+			t.Fatalf("the write that read the trail first failed: %v, want it to go on", err)
+		}
+		took := time.Since(start)
+		m := <-moving
+		if m.err != nil || !m.month.Equal(month) {
+			t.Fatalf("the move answered %+v, want %s moved after the write", m, month.Format("2006-01"))
+		}
+		t.Logf("a write that read the trail first: its insert and commit took %s", took)
+		if own, left := inMonth(month); own != 2 || left != 0 {
+			t.Errorf("the month's partition holds %d entries and the default %d, want 2 and 0", own, left)
+		}
+	})
+
+	t.Run("a workspace that writes into the month while the move searches", func(t *testing.T) {
+		month := moveMonth.AddDate(0, 3, 0)
+		other := freshID(t)
+		if _, err := admin.Exec(ctx, `INSERT INTO tenant (id, slug, display_name) VALUES ($1, $2, 'Other')`,
+			other.String(), slugOf(other)); err != nil {
+			t.Fatalf("seeding the other tenant: %v", err)
+		}
+		stray(month)
+		// Not yet committed when the move searches, so the search does not see it.
+		writer := openWrite(other)
+		insert(writer, other, month.AddDate(0, 0, 12))
+		moving := move()
+		awaitWaiting(1)
+		if err := writer.Commit(ctx); err != nil {
+			t.Fatalf("the other workspace's write failed: %v", err)
+		}
+		m := <-moving
+		if m.err != nil || !m.month.Equal(month) || m.entries != 2 {
+			t.Fatalf("the move answered %+v, want both workspaces' entries of %s moved", m, month.Format("2006-01"))
+		}
+		if own, left := inMonth(month); own != 2 || left != 0 {
+			t.Errorf("the month's partition holds %d entries and the default %d, want 2 and 0", own, left)
+		}
+	})
+}
+
+// lockWaiters counts the sessions of the test's database that wait for a lock.
+func lockWaiters(ctx context.Context, t *testing.T, admin *pgxpool.Pool) int {
+	t.Helper()
+	var have int
+	if err := admin.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
+		WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&have); err != nil {
+		t.Fatalf("reading who waits: %v", err)
+	}
+	return have
+}
+
+// awaitLockWaiters returns once n sessions wait for a lock.
+func awaitLockWaiters(ctx context.Context, t *testing.T, admin *pgxpool.Pool, n int) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); lockWaiters(ctx, t, admin) < n; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("fewer than %d sessions wait for a lock", n)
+		}
 	}
 }
 

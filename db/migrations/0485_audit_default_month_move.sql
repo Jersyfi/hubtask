@@ -8,11 +8,13 @@
 -- journal does not record as left over; where the owner may read across workspaces, a month only
 -- rows of a workspace no longer in tenant hold is found too. Such rows make the attach refuse; the
 -- move is then undone whole, nothing deleted, and the answer says left_over.
--- The default is held in SHARE mode first, which stops only writes into the default: the
--- workspaces with rows of the month are then found before the detach, and the exclusive lock's
--- length grows with them, not with every workspace. While a lock is awaited, every audit write
--- queues behind it: it waits a second at most and the call fails with lock_not_available; the
--- leader tries again the next hour.
+-- The month and the workspaces with entries of it are found first, without a lock on the trail.
+-- Then the trail is taken exclusively in one step: every audit write takes the trail before its
+-- partition, so a write waits for the move and never deadlocks with it, and a reader waits too.
+-- A workspace that wrote into the month between the search and the lock makes the attach refuse;
+-- the search then runs once more under the lock and the move once more. The lock is awaited a
+-- second at most; the call then fails with lock_not_available, the writes queued behind it go on,
+-- and the leader tries again the next hour.
 --
 -- Forward-only and safe for a rolling update: a new function, which a pod of the previous release
 -- never calls.
@@ -27,7 +29,9 @@ DECLARE
   across   boolean;
   everyone uuid[];
   present  uuid[] := '{}';
+  found    uuid[];
   has_rows boolean;
+  again    boolean := false;
   skipped  date[];
   one      uuid;
   oldest   timestamptz;
@@ -35,12 +39,11 @@ DECLARE
   starts   timestamptz;
   ends     timestamptz;
   n        bigint;
-  total    bigint := 0;
+  total    bigint;
 BEGIN
   IF to_regclass('public.audit_log_default') IS NULL THEN
     RETURN;
   END IF;
-  LOCK TABLE audit_log_default IN SHARE MODE;
   SELECT r.rolsuper OR r.rolbypassrls INTO across FROM pg_roles r WHERE r.rolname = current_user;
   SELECT coalesce(array_agg(t.id ORDER BY t.id), '{}') INTO everyone FROM tenant t;
 
@@ -87,47 +90,68 @@ BEGIN
     RETURN;
   END IF;
 
-  FOREACH one IN ARRAY everyone LOOP
-    PERFORM set_config('app.tenant_id', one::text, true);
-    SELECT EXISTS (SELECT 1 FROM audit_log_default d
-                   WHERE d.tenant_id = one AND d.occurred_at >= starts AND d.occurred_at < ends)
-      INTO has_rows;
-    IF has_rows THEN
-      present := present || one;
-    END IF;
-  END LOOP;
-  PERFORM set_config('app.tenant_id', caller, true);
-
-  BEGIN
-    ALTER TABLE audit_log DETACH PARTITION audit_log_default;
-    PERFORM ensure_audit_partition(starts::date);
-
-    FOREACH one IN ARRAY present LOOP
+  LOOP
+    found := '{}';
+    FOREACH one IN ARRAY everyone LOOP
       PERFORM set_config('app.tenant_id', one::text, true);
-      INSERT INTO audit_log
-      SELECT d.* FROM audit_log_default d
-      WHERE d.tenant_id = one AND d.occurred_at >= starts AND d.occurred_at < ends;
-      GET DIAGNOSTICS n = ROW_COUNT;
-      IF n > 0 THEN
-        PERFORM set_config('hubtask.trail_purge', one::text, true);
-        DELETE FROM audit_log_default d
-        WHERE d.tenant_id = one AND d.occurred_at >= starts AND d.occurred_at < ends;
-        PERFORM set_config('hubtask.trail_purge', '', true);
-        total := total + n;
+      SELECT EXISTS (SELECT 1 FROM audit_log_default d
+                     WHERE d.tenant_id = one AND d.occurred_at >= starts AND d.occurred_at < ends)
+        INTO has_rows;
+      IF has_rows THEN
+        found := found || one;
       END IF;
     END LOOP;
     PERFORM set_config('app.tenant_id', caller, true);
+    IF again AND found <@ present THEN
+      -- Under the lock nothing was written: the attach refused a gone workspace's row.
+      moved_month := starts::date; moved := 0; outcome := 'left_over';
+      RETURN NEXT;
+      RETURN;
+    END IF;
+    present := found;
 
-    ALTER TABLE audit_log ATTACH PARTITION audit_log_default DEFAULT;
-  EXCEPTION WHEN check_violation THEN
-    -- A row of the month the loop did not reach: a workspace no longer in tenant. Everything in
-    -- the block is undone, the default attached as it was; nothing is deleted.
-    PERFORM set_config('app.tenant_id', caller, true);
-    PERFORM set_config('hubtask.trail_purge', '', true);
-    moved_month := starts::date; moved := 0; outcome := 'left_over';
-    RETURN NEXT;
-    RETURN;
-  END;
+    -- Every audit write takes the trail first and its partition after it; the move takes the
+    -- trail exclusively in one step, the same order, so a write waits for it and never deadlocks.
+    -- Taken after the search: a workspace that writes into the month meanwhile is missed, the
+    -- attach then refuses, and the search runs once more under the lock, where nothing changes.
+    LOCK TABLE ONLY audit_log IN ACCESS EXCLUSIVE MODE;
+    BEGIN
+      ALTER TABLE audit_log DETACH PARTITION audit_log_default;
+      PERFORM ensure_audit_partition(starts::date);
+
+      total := 0;
+      FOREACH one IN ARRAY present LOOP
+        PERFORM set_config('app.tenant_id', one::text, true);
+        INSERT INTO audit_log
+        SELECT d.* FROM audit_log_default d
+        WHERE d.tenant_id = one AND d.occurred_at >= starts AND d.occurred_at < ends;
+        GET DIAGNOSTICS n = ROW_COUNT;
+        IF n > 0 THEN
+          PERFORM set_config('hubtask.trail_purge', one::text, true);
+          DELETE FROM audit_log_default d
+          WHERE d.tenant_id = one AND d.occurred_at >= starts AND d.occurred_at < ends;
+          PERFORM set_config('hubtask.trail_purge', '', true);
+          total := total + n;
+        END IF;
+      END LOOP;
+      PERFORM set_config('app.tenant_id', caller, true);
+
+      ALTER TABLE audit_log ATTACH PARTITION audit_log_default DEFAULT;
+      EXIT;
+    EXCEPTION WHEN check_violation THEN
+      -- A row of the month the copy did not reach. Everything in the block is undone, the default
+      -- attached as it was, nothing deleted; the lock on the trail stays.
+      PERFORM set_config('app.tenant_id', caller, true);
+      PERFORM set_config('hubtask.trail_purge', '', true);
+      IF again THEN
+        moved_month := starts::date; moved := 0; outcome := 'left_over';
+        RETURN NEXT;
+        RETURN;
+      END IF;
+      again := true;
+      SELECT coalesce(array_agg(t.id ORDER BY t.id), '{}') INTO everyone FROM tenant t;
+    END;
+  END LOOP;
   moved_month := starts::date; moved := total; outcome := 'moved';
   RETURN NEXT;
 END $$;
