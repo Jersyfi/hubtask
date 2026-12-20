@@ -46,7 +46,7 @@ func (c *placeCatalogue) Invoke(
 	}
 	if c.refuseRead != nil && (name == "ReadPage" || name == "ReadWhiteboard" || name == "GetContainer") {
 		if c.reads == 0 {
-			c.stubCatalogue.calls = append(c.stubCatalogue.calls, invocation{name: name, actor: actor, in: in})
+			c.calls = append(c.calls, invocation{name: name, actor: actor, in: in})
 			return nil, c.refuseRead
 		}
 		c.reads--
