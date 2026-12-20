@@ -105,8 +105,13 @@ catch-up after the last page held rather than begun again (SY-B).
 **Applying a record** transcribes a decision the server already took: a whole object replaces the
 stored document, a field updates that field, a set record adds or removes an element in the set
 held beside the document, a `DELETE` removes the entity and everything under a container, and
-`ACCESS_REVOKED` does what a subtree deletion does (§6). An unknown field or entity is stored as it
-came (§9.7). Every record is applied and then invalidates what the application's `pathsFor` names
+`ACCESS_REVOKED` does what a subtree deletion does (§6). Each record the server sends is filed
+under the container its envelope names (`containerId`, `null` for a record of the whole
+workspace), and a revocation takes every record filed under the lost containers, the conflicts of
+its entries with them; the device's own writes keep the filing they found. An answer to a push is
+transcribed only into a record the copy still holds. After a fresh snapshot asked for under
+`filing`, a record still held without a filing, that no queued change names, is swept: the
+snapshot no longer delivers it. An unknown field or entity is stored as it came (§9.7). Every record is applied and then invalidates what the application's `pathsFor` names
 — the engine does not learn what a hub is. `sync.cursor_too_old` empties the store, keeps the
 device and synchronises again (§9.4); `sync.cursor_invalid` forgets the cursor and keeps the copy;
 `reset()` deletes the store, which is what sign-out means (§9.6). `resynchronise(reason)` asks for a
@@ -182,7 +187,8 @@ with the next pull.
 step in order. The push uploads it first (`POST /media`, the bytes through `transfer`,
 `:confirm`, all under the operation as `Idempotency-Key`), turns the step into the `SET_ADD` that
 attaches the object, and only then pushes what was made after it; a refusal at upload is kept in
-`rejected` with its code, and the bytes leave the store either way. Without `holdsFiles` — the
+`rejected` with its code, and the bytes leave the store either way. Until then the bytes are the
+device's own: emptying the copy keeps them. Without `holdsFiles` — the
 browser, whose store is not encrypted — `capture` is refused with `sync.needs_connection`.
 
 ## The network primitives

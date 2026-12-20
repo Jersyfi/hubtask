@@ -1689,6 +1689,7 @@ export class SyncEngine {
       for await (const line of lines) {
         if (line.kind === 'cursor') {
           await replica.hold({ ...(await replica.position()), cursor: line.cursor });
+          await this.#sweep(replica);
           await this.#resynchronised(replica);
           this.#recover();
           return line.cursor;
@@ -1720,9 +1721,28 @@ export class SyncEngine {
       if (!page.has_more) break;
     }
     await replica.hold({ ...(await replica.position()), cursor });
+    await this.#sweep(replica);
     await this.#resynchronised(replica);
     this.#recover();
     return cursor;
+  }
+
+  /**
+   * The filing's sweep (`offline-sync.md` §6), where the copy just read whole was asked for under
+   * `filing`: before the request is marked taken, so a sweep a reload cut short runs again with
+   * the next snapshot. What the queue still names is spared.
+   */
+  async #sweep(replica: Replica): Promise<void> {
+    if ((await replica.resynchronisations()).filing !== 'pending') return;
+    const spared = new Set<string>();
+    for (const pending of (await this.#queue?.pending()) ?? []) {
+      const subject = subjectOf({
+        ...pending, entity: pending.mutation.entity, payload: pending.mutation.payload as Record<string, unknown> | undefined,
+      }, pending.id);
+      spared.add(`${collectionOf(subject.entity)}\u0000${subject.id}`);
+      if (pending.itemId) spared.add(`${collectionOf('item')}\u0000${pending.itemId}`);
+    }
+    await replica.sweepUnfiled(spared);
   }
 
   /** Every fresh snapshot asked for is now taken: a copy read whole answers each of them. */

@@ -15,6 +15,7 @@ import { TransportError } from '../src/errors.ts';
 import { MemoryStorage } from '../src/storage/MemoryStorage.ts';
 import { SqliteStorage, copyNameFor } from '../src/storage/SqliteStorage.ts';
 import { FILES, QUEUE } from '../src/queue.ts';
+import { Replica } from '../src/replica.ts';
 import type { ChangeRecord, QueuedWrite, StoredRecord, SyncMutation, SyncMutationResult } from '../src/schema.ts';
 import type { RequestOptions, Response, Storage } from '../src/ports.ts';
 import { FakeTransport, FixedClock } from './fakes.ts';
@@ -42,6 +43,10 @@ class Server extends FakeTransport {
   readonly sent: string[] = [];
   down = false;
   refuseMedia: TransportError | undefined;
+  /** The element a `SET_ADD` is answered as placed, where the server put another than was sent. */
+  placed: string | undefined;
+  /** What happens on the device while the push is on its way, before its answer arrives. */
+  beforeAnswer: (() => Promise<void>) | undefined;
 
   override async send<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body: unknown, options: RequestOptions): Promise<Response<T>> {
     if (this.down) throw new TransportError('offline');
@@ -54,11 +59,13 @@ class Server extends FakeTransport {
     if (path !== '/sync:push') return super.send<T>(method, path, body, options);
     const request = body as { mutations: SyncMutation[] };
     this.pushes.push(request);
+    await this.beforeAnswer?.();
     const results: SyncMutationResult[] = request.mutations.map((m) => {
       const id = (m.entity_id ?? m.item_id ?? undefined) as string | undefined;
       const deletion = String(m.kind).endsWith('_DELETE');
       return {
         op_id: m.op_id, result: 'APPLIED', entity_id: id ?? null,
+        ...(m.kind === 'SET_ADD' && this.placed ? { placed_element: this.placed } : {}),
         server_state: deletion || m.kind === 'TEMPLATE_APPLY' ? (m.kind === 'TEMPLATE_APPLY' ? { root_item_id: ITEM, created: 2 } : null)
           : { id, from: 'server', version: 2 },
       } as SyncMutationResult;
@@ -231,3 +238,23 @@ test('a copy that holds no files refuses a capture: sync.needs_connection', asyn
   assert.equal(engine.queueState.count, 0);
   assert.equal((await storage.all(FILES)).length, 0);
 });
+
+// UC-SYN-04 check 1: an answer that arrives after the hub's revocation does not bring the entry
+// back - not its state, and not the element the server placed (data.md §4.2).
+for (const [what, write, placed] of [
+  ['a change', { kind: 'ITEM_PATCH', itemId: ITEM, fields: { title: 'Paid' } }, undefined],
+  ['an attachment the server placed as a copy', { kind: 'SET_ADD', itemId: ITEM, set: 'attachments', element: MEDIA }, '0192f000-0000-7000-8000-0000000000d2'],
+] as const) {
+  test(`an answer to ${what} that arrives after the revocation leaves nothing of the entry`, async () => {
+    const { transport, engine, storage } = await synced();
+    await queue(engine, write as QueuedWrite);
+    transport.placed = placed;
+    transport.beforeAnswer = () => new Replica(storage, new FixedClock()).apply(
+      { op: 'ACCESS_REVOKED', entity: 'container', entity_id: COLLECTION, container_id: COLLECTION } as ChangeRecord);
+    transport.down = false;
+    await engine.push();
+    assert.equal(transport.pushes.length, 1);
+    assert.equal(await storage.get('items', ITEM), undefined, 'the answer did not write the entry back');
+    assert.equal(engine.queueState.count, 0);
+  });
+}

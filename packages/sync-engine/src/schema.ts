@@ -40,6 +40,12 @@ export interface StoredRecord<T> {
   /** The clock of the last record that touched this copy, for a device comparing its own. */
   readonly hlc?: string;
   /**
+   * Where the server filed the record: the container its envelope named, `null` for a record of
+   * the whole workspace (entry types, workflows, roles), and no key at all for a record held from
+   * before the filing. A revocation removes by it; the device's own writes keep it.
+   */
+  readonly containerId?: string | null;
+  /**
    * A copy the device wrote itself and the server has not yet confirmed: the prediction
    * a queued mutation made. A screen marks it; the server's answer clears it.
    */
