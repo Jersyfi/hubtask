@@ -63,7 +63,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | U.1 Import kinds (#1982), own pull request | closed (merged 2026-12-19) | its pull request |
 | U.2 Files claimed (#2030), own pull request | closed (merged 2026-12-20) | its pull request (#2035) |
 | 1 Supply chain and CI | done (worker): point 25 built as the owner decided (the storm paced, reporting only in the nightly); the review of this change and the CI run open | `stages/s1.md` |
-| 2 Files, erasure and privacy | done (worker): the fourth fix review and the leftovers answered, the final gates green on `fd6660d31`; the independent review of this round and the CI run open | `stages/s2.md` |
+| 2 Files, erasure and privacy | done (worker): the fourth to sixth fix reviews and the leftovers answered; the orchestrator's check and the CI run open | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | open | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | open | `stages/s4.md` |
 | 5 Live documents and the sync engine | open | `stages/s5.md` |
@@ -82,14 +82,15 @@ State on 2026-12-20:
   paced, `f957c6903` the nightly's storm reports and does not fail it; C-60, C-61), measured in
   `stages/s1.md`, *Point 25 built*. The paced storm does not go red reliably with the tenant share
   switched off: a question for the owner with §8's concept (*Not done*).
-- Next: the independent review of this change (`df798de1b..` the head); then one CI run for
-  stages 1 and 2 together; then stage 2's cut.
+- Next: the orchestrator's check; then one CI run for stages 1 and 2 together; then stage 2's
+  cut.
 - Alert 153 waits on the owner (`stages/s1.md`, *Not done*).
 - Stage 2 is done by the worker: the fourth fix review and the third's leftovers are answered in
   `stages/s2.md`, *Reviews* (`f7b82da29` to `fd6660d31`); the final gates ran green on
   `fd6660d31` (*Record*). The fifth fix review is answered (`42dbd79b0` to `fbfbd217f`, C-62,
-  P-S2-27); the final gates ran green on `fbfbd217f`. Next: the independent review of
-  `df798de1b..` the head, then the checkpoint's CI run.
+  P-S2-27); the final gates ran green on `fbfbd217f`. The sixth fix review is answered
+  (`524a2528b` to the record, `stages/s2.md`, *Reviews*). Next: the orchestrator's check, then
+  one CI run for stages 1 and 2.
 - For stage 6: the design system's `Banner` gives its warning tone `role="alert"`; the privacy
   case's waiting banner needs a status read in the page's order (`clients.md` §2). A `role` (or
   `live`) property on `Banner` that leaves today's users as they are, with its story and test, then
@@ -118,6 +119,7 @@ the release paragraph of §6 and reaches `main` with this pull request.
 | — | 2026-12-20: the third review of stage 1 found ten things; 4 to 10 are fixed (`b1a381014`, `c128a311b`, `500d6ff1d`, `7f2d25873`, `e742d84b8`, `f67a3ec97`, `98c094449`, the record); 1 to 3, the storm's bound near its limit and never run on CI and the second storm's floor never run, keep stage 1 in progress | stage 1 |
 | 6 | 2026-12-20: found while preparing v0.11.0 and handled as own pull requests against `main` before the tag, no issue opened: #2038 (the dompurify override, the same hunk as this branch's), #2039 (a client that reads a board through an older server neither seeds nor saves it); the notes of #2031 brought to `main` at `ed6f794e9`. The tag waits for these three | before the tag |
 | 6 | 2026-12-20, the owner: the step from v0.10.2 to v0.11.0 is stop-then-start, not a rolling update, and the notes say so (#2031). #2039 is closed unmerged. The rule that a release runs beside the one before does not change | before the tag |
+| C-62 | 2026-12-20, the orchestrator: an older installed app against a new server leaves the copy a person removed until they remove it again after the next pull; the app's update is the remedy. The server-side removal of a copy stays rejected for C-62's reason. The owner may overrule it | stage 2 (`stages/s2.md`, brief item 7) |
 | 25 | 2026-12-20, the owner: the proposal is accepted to get #1762 running — factor 2 stays and the storm's clients are paced. Load tests do not belong in CI: they run on the integration server, which stands and is not built up for every run. Until §8's concept moves them there, the nightly's storm reports its numbers and does not fail the nightly (the orchestrator's reading of the two sentences together; the owner may overrule it). Built in `98ff64699`, `f957c6903` (`stages/s1.md` C-60, C-61) | stage 1 |
 
 ## 7. Final runs
