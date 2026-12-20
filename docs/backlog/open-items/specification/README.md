@@ -53,54 +53,54 @@ number stays as below. The file fix (#2035) took 0478 to 0480 on `main`, so ever
   check admits ten kinds, `NOT VALID`.
 - 0477 — file: `0477_import_run_kinds_validate.sql`; stage: 7, first; item: #1982; what it does:
   `VALIDATE CONSTRAINT import_run_kind_check`.
-- 0481 — file: `0478_data_subject_request_blocked.sql`; stage: 2; item: #1615; what it does: the
+- 0481 — file: `0481_data_subject_request_blocked.sql`; stage: 2; item: #1615; what it does: the
   `BLOCKED` state in `data_subject_request_status_check`; the columns `refusal_code`,
   `refusal_params`, `refused_at`; the checks `dsr_refusal_whole_check` and
   `dsr_refusal_state_check`; the open index `dsr_open_v2_idx`.
-- 0482 — file: `0479_drop_provider_offer_count.sql`; stage: 3; item: #1134; what it does: the one
+- 0482 — file: `0482_drop_provider_offer_count.sql`; stage: 3; item: #1134; what it does: the one
   contract step of the concept: drops the column, its function `move_provider_offer` and its
   policy.
-- 0483 — file: `0480_stable_keys_backfill_managed.sql`; stage: 3; item: #1928; what it does: 0336's
+- 0483 — file: `0483_stable_keys_backfill_managed.sql`; stage: 3; item: #1928; what it does: 0336's
   walk again, with policies, batched.
-- 0484 — file: `0481_audit_trail_read_per_workspace.sql`; stage: 3; item: #1534; what it does:
+- 0484 — file: `0484_audit_trail_read_per_workspace.sql`; stage: 3; item: #1534; what it does:
   conditional on point 3: the two drop functions read per workspace.
-- 0485 — file: `0482_audit_default_month_move.sql`; stage: 3; item: #1513; what it does:
+- 0485 — file: `0485_audit_default_month_move.sql`; stage: 3; item: #1513; what it does:
   conditional on point 48: function `move_audit_default_month(date)`.
-- 0486 — file: `0483_work_item_retention_done_idx.sql`; stage: 3; item: #1584; what it does:
+- 0486 — file: `0486_work_item_retention_done_idx.sql`; stage: 3; item: #1584; what it does:
   conditional on the measurement: index `wi_retention_done_idx` on `completed_at`.
-- 0487 — file: `0484_work_item_retention_archived_idx.sql`; stage: 3; item: #1584; what it does:
+- 0487 — file: `0487_work_item_retention_archived_idx.sql`; stage: 3; item: #1584; what it does:
   conditional on the measurement: index `wi_retention_archived_idx` on `archived_at`.
-- 0488 — file: `0485_idempotency_key_account.sql`; stage: 5; item: #2011; what it does: nullable
+- 0488 — file: `0488_idempotency_key_account.sql`; stage: 5; item: #2011; what it does: nullable
   `account_id` on `idempotency_key`.
-- 0489 — file: `0486_realtime_document_generation.sql`; stage: 5, block 5p1; item: #1819; what it
+- 0489 — file: `0489_realtime_document_generation.sql`; stage: 5, block 5p1; item: #1819; what it
   does: the columns `generation`, `base_seq`, `seed_owed`, `based_at`, `generation_cause`; the
   check `realtime_document_generation_check` `NOT VALID`; the function
   `hubtask_realtime_generation()`; the triggers `realtime_document_notify_generation`,
   `realtime_document_notify_generation_insert` and `realtime_document_notify_seed`. Part 1's
   release gate migration. Conditional on point 73, Part 1.
-- 0490 — file: `0487_whiteboard_version_before_restore.sql`; stage: 5; item: #1965; what it does:
+- 0490 — file: `0490_whiteboard_version_before_restore.sql`; stage: 5; item: #1965; what it does:
   `before_restore_of` on `whiteboard_version`, the check `whiteboard_version_before_restore_check`.
-- 0491 — file: `0488_saved_view_position.sql`; stage: 6; item: #1811; what it does: nullable
+- 0491 — file: `0491_saved_view_position.sql`; stage: 6; item: #1811; what it does: nullable
   `position`, its check `NOT VALID`.
-- 0492 — file: `0489_saved_view_position_validate.sql`; stage: 6; item: #1811; what it does:
+- 0492 — file: `0492_saved_view_position_validate.sql`; stage: 6; item: #1811; what it does:
   `VALIDATE CONSTRAINT saved_view_position_check`.
-- 0493 — file: `0490_cmdb_hub_inputs.sql`; stage: 7; item: #1795; what it does: conditional on the
+- 0493 — file: `0493_cmdb_hub_inputs.sql`; stage: 7; item: #1795; what it does: conditional on the
   measurement: kept inputs per hub.
-- 0494 — file: `0491_media_first_holder.sql`; stage: 2, after 0481; item: #1963; what it does:
+- 0494 — file: `0494_media_first_holder.sql`; stage: 2, after 0481; item: #1963; what it does:
   the nullable column `media_object.first_holder` and its check, the place an object was first
   put; conditional on point 13's option (1).
-- 0495 — file: `0492_realtime_document_generation_valid.sql`; stage: 5, block 5p1, after 0489;
+- 0495 — file: `0495_realtime_document_generation_valid.sql`; stage: 5, block 5p1, after 0489;
   item: #1819; what it does: `-- +goose NO TRANSACTION`, `VALIDATE CONSTRAINT
   realtime_document_generation_check`. Conditional on point 73, Part 1.
-- 0496 — file: `0493_realtime_snapshot_state_wider.sql`; stage: 5, block 5p1; item: #1819; what it
+- 0496 — file: `0496_realtime_snapshot_state_wider.sql`; stage: 5, block 5p1; item: #1819; what it
   does: the snapshot's wider size check `NOT VALID`. Conditional on Part 1 and on trial T-2's third
   outcome (`page-restore.md` §10).
-- 0497 — file: `0494_realtime_snapshot_state_wider_validate.sql`; stage: 5, block 5p1; item:
+- 0497 — file: `0497_realtime_snapshot_state_wider_validate.sql`; stage: 5, block 5p1; item:
   #1819; what it does: `NO TRANSACTION`, validates 0496's check. Conditional as 0496.
-- 0498 — file: `0495_page_live_erasures.sql`; stage: 5, block 5p2; item: #1819 (R-3 on the
+- 0498 — file: `0498_page_live_erasures.sql`; stage: 5, block 5p2; item: #1819 (R-3 on the
   device); what it does: the column `page.live_erasures` and the check `page_live_erasures_check`
   `NOT VALID`. Part 2's gate migration (its C). Conditional on point 73, Part 2.
-- 0499 — file: `0496_page_live_erasures_valid.sql`; stage: 5, block 5p2, after 0498; item: #1819;
+- 0499 — file: `0499_page_live_erasures_valid.sql`; stage: 5, block 5p2, after 0498; item: #1819;
   what it does: `NO TRANSACTION`, validates the check (its D). Conditional as 0498.
 - Not numbered here, the release after this one: its first migration raises the compatibility
   floor to at least 0489 (a scheduled contract step, `versioning-release.md`), and with T-2's third

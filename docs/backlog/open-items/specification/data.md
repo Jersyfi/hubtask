@@ -165,7 +165,7 @@ open item on the name (ledger §8) by precedent; the test confirms it.
 refusal, and an open index that counts a waiting case as open.
 
 ```sql
--- 0478_data_subject_request_blocked.sql
+-- 0481_data_subject_request_blocked.sql
 -- A case the job cannot carry on waits with its reason (#1615, UC-PRV-03 check 5): the state
 -- BLOCKED, and the refusal as a code, its parameters (counts only) and its moment.
 --
@@ -383,7 +383,7 @@ it was first put (`application.md` §2.6). No column records that place today: t
 column:
 
 ```sql
--- 0491_media_first_holder.sql
+-- 0494_media_first_holder.sql
 -- The place an object was first put (#1963): an office file edited without a named holder is
 -- asked there only. Written once, by the first placement's claim; empty for an object placed before
 -- this migration. Additive and nullable: a pod of the previous release neither reads nor writes it.
@@ -438,7 +438,7 @@ from the computed alias and stays; the table model's field
 **Targeted.**
 
 ```sql
--- 0479_drop_provider_offer_count.sql
+-- 0482_drop_provider_offer_count.sql
 -- The stored count of an offered provider (ADR-0076 §1), unread since 0115 counts it where it is
 -- read (ADR-0077 §1): the column, the function that moved it and the owner's write policy that
 -- only the function needed (0159). No binary of v0.10.2 or later names any of them.
@@ -477,7 +477,7 @@ three tables (`analysis-s3.md` §1, #1928). Columns: `container.handle`, `saved_
 **Targeted.** The same walk again, with the policies of 0459 for its length.
 
 ```sql
--- 0480_stable_keys_backfill_managed.sql
+-- 0483_stable_keys_backfill_managed.sql
 -- 0336's walk again (#1928): on a managed database its owner is neither superuser nor BYPASSRLS,
 -- FORCE hid every row from it, and the walk found nothing. The owner gives itself a policy on the
 -- three tables for the walk's length, as 0459 does; a killed run's policies are dropped first.
@@ -515,18 +515,18 @@ BEGIN
   END IF;
   COMMIT;
 
-  FOREACH walk IN ARRAY ARRAY['0480_stable_keys_hubs', '0480_stable_keys_views',
-                              '0480_stable_keys_rules'] LOOP
+  FOREACH walk IN ARRAY ARRAY['0483_stable_keys_hubs', '0483_stable_keys_views',
+                              '0483_stable_keys_rules'] LOOP
     SELECT position INTO saved FROM migration_cursor WHERE name = walk;
     after_ts := coalesce(split_part(saved, '|', 1)::timestamptz, '-infinity');
     last_id := coalesce(split_part(saved, '|', 2)::uuid, '00000000-0000-0000-0000-000000000000');
     LOOP
-      IF walk = '0480_stable_keys_hubs' THEN
+      IF walk = '0483_stable_keys_hubs' THEN
         SELECT array_agg(id ORDER BY created_at, id), max(created_at) INTO batch, after_ts
           FROM (SELECT id, created_at FROM container
                 WHERE type = 'HUB' AND handle IS NULL AND (created_at, id) > (after_ts, last_id)
                 ORDER BY created_at, id LIMIT 500) AS page;
-      ELSIF walk = '0480_stable_keys_views' THEN
+      ELSIF walk = '0483_stable_keys_views' THEN
         SELECT array_agg(id ORDER BY created_at, id), max(created_at) INTO batch, after_ts
           FROM (SELECT id, created_at FROM saved_view
                 WHERE key IS NULL AND (created_at, id) > (after_ts, last_id)
@@ -541,11 +541,11 @@ BEGIN
       last_id := batch[array_upper(batch, 1)];
 
       FOREACH one IN ARRAY batch LOOP
-        IF walk = '0480_stable_keys_hubs' THEN
+        IF walk = '0483_stable_keys_hubs' THEN
           UPDATE container
              SET handle = container_free_handle(tenant_id, container_handle_base(name), id)
           WHERE id = one AND handle IS NULL;
-        ELSIF walk = '0480_stable_keys_views' THEN
+        ELSIF walk = '0483_stable_keys_views' THEN
           -- Setting the key to NULL draws it through 0293's trigger.
           UPDATE saved_view SET key = NULL WHERE id = one AND key IS NULL;
         ELSE
@@ -624,7 +624,7 @@ migrator role at 0292 with a seeded workspace.
 The DDL for option B:
 
 ```sql
--- 0481_audit_trail_read_per_workspace.sql
+-- 0484_audit_trail_read_per_workspace.sql
 -- The trail's period on every database (#1534, UC-AUD-07 checks 3 and 4): the drop asks each
 -- partition one workspace at a time, as that workspace, so the partition's own policy admits the
 -- rows under FORCE, where the owner is neither superuser nor BYPASSRLS. No standing read across
@@ -838,7 +838,7 @@ with the design for either outcome:
   the definer. Nothing is deleted.
 
 ```sql
--- 0482_audit_default_month_move.sql
+-- 0485_audit_default_month_move.sql
 -- Entries that landed in the catch-all partition move into their month (#1513, UC-AUD-07 check 3):
 -- the default is detached, the month's partition made, each workspace's rows of the month copied
 -- whole (seq and hash included, so the chain is untouched) and deleted from the detached default
@@ -999,7 +999,7 @@ numbers close the issue.
 index names are the analysis's, not the ledger's; see "For the ledger".
 
 ```sql
--- 0483_work_item_retention_done_idx.sql
+-- 0486_work_item_retention_done_idx.sql
 -- The retention sweep's read by completion (#1584), measured to sort over the workspace's entries
 -- (retention_plan_test). Built CONCURRENTLY without a transaction, so writes pass; a leftover
 -- invalid index of a killed run is dropped first.
@@ -1026,7 +1026,7 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS wi_retention_done_idx
 ```
 
 ```sql
--- 0484_work_item_retention_archived_idx.sql (same shape)
+-- 0487_work_item_retention_archived_idx.sql (same shape)
 CREATE INDEX CONCURRENTLY IF NOT EXISTS wi_retention_archived_idx
   ON work_item (tenant_id, archived_at, id)
   WHERE archived_at IS NOT NULL AND deleted_at IS NULL;
@@ -1248,7 +1248,7 @@ first account's stored answer (P-42).
 **Targeted.**
 
 ```sql
--- 0485_idempotency_key_account.sql
+-- 0488_idempotency_key_account.sql
 -- The account a key was reserved for (#2011): another account's record is refused, never replayed.
 -- Nullable and without a default: a pod of the previous release inserts NULL and never reads it.
 -- The primary key stays, so nothing is rewritten and nothing waits for a contract step.
@@ -1297,7 +1297,7 @@ in 0498 (its C) and 0499 (its D). A deferred part changes no table.
 **Targeted.**
 
 ```sql
--- 0487_whiteboard_version_before_restore.sql
+-- 0490_whiteboard_version_before_restore.sql
 -- The version kept before a restore carries the version brought back (#1965, D-08), so every
 -- reader's app words it in their own language, and neither the fold nor retention takes it. Zero
 -- for every other version.
@@ -1399,7 +1399,7 @@ row-level security from the tenant list (`:4235`). Lists order by `created_at, i
 **Targeted.** A nullable `position`, 1 to 1000, in 0391/0392's shape.
 
 ```sql
--- 0488_saved_view_position.sql
+-- 0491_saved_view_position.sql
 -- A view's place among the views of its place, for the view bar's order (#1811): lowest first,
 -- null for a view never moved, which stands after the placed ones by creation.
 --
@@ -1422,7 +1422,7 @@ $bound$;
 ```
 
 ```sql
--- 0489_saved_view_position_validate.sql
+-- 0492_saved_view_position_validate.sql
 -- Validates 0491's bound. Without a transaction, under a lock writes pass.
 
 -- +goose NO TRANSACTION

@@ -167,7 +167,7 @@ The erasure is undone. This is a privacy defect of its own, independent of #1819
 Two migrations, numbered by the ledger: **0489** and **0495**. 0489 is the gate's migration.
 
 ```sql
--- 0486_realtime_document_generation.sql
+-- 0489_realtime_document_generation.sql
 -- A restore reaches the live document (UC-DOC-06, UC-DOC-15, UC-PRV-01): every door that replaces
 -- a page's text starts a new generation of its live document. Rows at or below base_seq are
 -- earlier generations' history, never handed out again; a page's new generation owes its seed
@@ -221,7 +221,7 @@ CREATE TRIGGER realtime_document_notify_seed
 ```
 
 ```sql
--- 0492_realtime_document_generation_valid.sql
+-- 0495_realtime_document_generation_valid.sql
 -- +goose NO TRANSACTION
 -- +goose Up
 ALTER TABLE realtime_document VALIDATE CONSTRAINT realtime_document_generation_check;
@@ -1281,12 +1281,12 @@ nothing here is named D-.
 ### Part 1 — the server core
 
 **Migrations** (numbers as the ledger assigns them):
-- 0489 — `0486_realtime_document_generation.sql`: columns `generation`, `base_seq`, `seed_owed`,
+- 0489 — `0489_realtime_document_generation.sql`: columns `generation`, `base_seq`, `seed_owed`,
   `based_at`, `generation_cause`; check `realtime_document_generation_check` `NOT VALID`; function
   `hubtask_realtime_generation()`; triggers `realtime_document_notify_generation`,
   `realtime_document_notify_generation_insert`, `realtime_document_notify_seed`. The release gate's
   migration.
-- 0495 — `0492_realtime_document_generation_valid.sql`, `NO TRANSACTION`: validates the check.
+- 0495 — `0495_realtime_document_generation_valid.sql`, `NO TRANSACTION`: validates the check.
 - Only with T-2's third outcome: 0496 adds the wider snapshot check `NOT VALID`; 0497, `NO
   TRANSACTION`, validates it.
 - In the next release: the floor raised to at least 0489 (scheduled contract step), and, with T-2's
