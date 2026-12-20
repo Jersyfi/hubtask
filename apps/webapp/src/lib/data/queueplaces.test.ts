@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { ENTITY_PLACES, QUEUEABLE_ENTITIES, draftFields, fieldRefusals } from './queueplaces.ts';
+import { ENTITY_PLACES, PLACE_KINDS, QUEUEABLE_ENTITIES, draftFields, fieldRefusals } from './queueplaces.ts';
 
 const catalogue = (name: string): Record<string, string> =>
   JSON.parse(readFileSync(new URL(`../../../../../locales/${name}`, import.meta.url), 'utf8')) as Record<string, string>;
@@ -44,4 +44,21 @@ test('a refusal names the draft fields it is about, read from their JSON Pointer
     'a/b': { code: 'items.escaped', params: {} },
   });
   assert.deepEqual(fieldRefusals(undefined), {});
+});
+
+test('UC-WRK-38 check 8: a moved page, board or container says what changed in each catalogue, by its title, and where it opens', () => {
+  for (const name of ['en.json', 'de.json']) {
+    const messages = catalogue(name);
+    for (const kind of ['PAGE_MOVE', 'WHITEBOARD_MOVE', 'CONTAINER_REORDER'] as const) {
+      assert.ok(messages[`app.sync.what.${kind.toLowerCase()}`], `${name} has no app.sync.what.${kind.toLowerCase()}`);
+    }
+    assert.ok(messages['app.sync.where.unavailable'], `${name} has no app.sync.where.unavailable`);
+  }
+  assert.deepEqual(PLACE_KINDS.PAGE_MOVE.collection, 'pages');
+  assert.equal(PLACE_KINDS.PAGE_MOVE.nameOf({ title: 'Release notes' }), 'Release notes');
+  assert.equal(PLACE_KINDS.PAGE_MOVE.hrefOf('p-1', {}), '/pages/p-1');
+  assert.equal(PLACE_KINDS.WHITEBOARD_MOVE.hrefOf('w-1', {}), '/whiteboards/w-1');
+  assert.equal(PLACE_KINDS.CONTAINER_REORDER.nameOf({ name: 'Product Studio' }), 'Product Studio');
+  assert.equal(PLACE_KINDS.CONTAINER_REORDER.hrefOf('h-1', { type: 'HUB' }), '/hubs/h-1');
+  assert.equal(PLACE_KINDS.CONTAINER_REORDER.hrefOf('c-1', { type: 'COLLECTION' }), '/collections/c-1');
 });

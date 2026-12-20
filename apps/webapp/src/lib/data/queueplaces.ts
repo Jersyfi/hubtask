@@ -27,6 +27,26 @@ export const ENTITY_PLACES: Readonly<Record<VocabularyEntity, EntityPlace>> = {
   time_record: { href: '/time' },
 };
 
+/** Where a moved page, board or container is read from and opened (§4.2's hierarchy row). */
+export interface MovedPlace {
+  readonly collection: string;
+  readonly nameOf: (document: Readonly<Record<string, unknown>>) => string | undefined;
+  readonly hrefOf: (id: string, document: Readonly<Record<string, unknown>>) => string;
+}
+
+const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+
+/** The three place kinds; their words are `app.sync.what.<kind>`. */
+export const PLACE_KINDS: Readonly<Record<'PAGE_MOVE' | 'WHITEBOARD_MOVE' | 'CONTAINER_REORDER', MovedPlace>> = {
+  PAGE_MOVE: { collection: 'pages', nameOf: (row) => text(row.title), hrefOf: (id) => `/pages/${id}` },
+  WHITEBOARD_MOVE: { collection: 'whiteboards', nameOf: (row) => text(row.title), hrefOf: (id) => `/whiteboards/${id}` },
+  CONTAINER_REORDER: {
+    collection: 'containers',
+    nameOf: (row) => text(row.name),
+    hrefOf: (id, row) => `/${row.type === 'HUB' ? 'hubs' : 'collections'}/${id}`,
+  },
+};
+
 /** Every queueable entity, for the catalogue's test and nothing else. */
 export const QUEUEABLE_ENTITIES = Object.keys(ENTITY_PLACES) as VocabularyEntity[];
 

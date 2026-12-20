@@ -66,7 +66,8 @@
       where: change.where,
       reason: change.reason,
       href: change.href,
-      ...(change.record.mutation
+      // A change whose subject this device no longer holds opens nothing (`queue.svelte.ts`).
+      ...(change.record.mutation && change.href
         ? {
             resolveLabel: t('app.sync.open_as_draft'),
             onResolve: () => {
