@@ -79,8 +79,10 @@ if [ -n "$go_pkgs" ]; then
 		# Another worktree's run holds golangci-lint's lock; wait for it rather than fail.
 		# shellcheck disable=SC2086
 		"$lint" run --allow-serial-runners $plain_pkgs
+		# With the race detector, as gate-unit runs every Go test: a test green without it can be
+		# red there (known-traps.md). The detector needs cgo, which the Makefile turns off.
 		# shellcheck disable=SC2086
-		go test $plain_pkgs
+		CGO_ENABLED=1 go test -race $plain_pkgs
 	fi
 	if [ -n "$suite_pkgs" ]; then
 		# shellcheck disable=SC2086
