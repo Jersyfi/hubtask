@@ -299,13 +299,23 @@ type Erasure interface {
 	ReleaseIntake(ctx context.Context, accountID shared.ID) (int, error)
 
 	// OrphanedMedia answers the media the person uploaded that nothing points at any more, with
-	// the key their bytes live under. A file attached to an entry is the workspace's content and
-	// is not here.
+	// the key their bytes live under. A file anything kept names - an entry, a kept intake entry,
+	// a colleague's version, a board, a picture - is the workspace's content and is not here.
 	OrphanedMedia(ctx context.Context, accountID shared.ID) ([]Medium, error)
 
-	// DiscardMedium removes one medium's row. The bytes are removed by the caller, outside the
+	// MarkMedia asks again, once any placement holding one of the media has committed, and marks
+	// for deletion those nothing holds; it answers them. A marked file is claimed by no placement,
+	// so the decision stands while its bytes go. The others stay live, bytes and all.
+	MarkMedia(ctx context.Context, media []Medium, at time.Time) ([]Medium, error)
+
+	// Unnamed locks one medium and answers whether it is still marked and nothing names it: a
+	// pass may have revived it since MarkMedia. Asked before its bytes go.
+	Unnamed(ctx context.Context, mediaID shared.ID) (bool, error)
+
+	// DiscardMedium removes one medium's row if it is still marked and nothing names it, under its
+	// lock, and answers whether it went. The bytes are removed by the caller, outside the
 	// transaction, because a bucket is an external dependency (observability-reliability.md §8).
-	DiscardMedium(ctx context.Context, mediaID shared.ID) error
+	DiscardMedium(ctx context.Context, mediaID shared.ID) (bool, error)
 
 	// Contributions answers the person's rows that sit on an entry - their comments, the entries
 	// assigned to them, the entries they created - each with where its entry is, which is what a

@@ -83,15 +83,8 @@ func swapLogo(
 	if err := logos.Set(ctx, collectionID, after); err != nil {
 		return err
 	}
-	if !after.IsZero() {
-		if err := objects.AdjustRefCount(ctx, after, 1); err != nil {
-			return err
-		}
-	}
-	if !before.IsZero() {
-		if err := objects.AdjustRefCount(ctx, before, -1); err != nil {
-			return err
-		}
+	if err := mediarepo.Replace(ctx, objects, after, before); err != nil {
+		return err
 	}
 	return desk.record(ctx, actor, action, deskTarget, collectionID, desk.Clock.Now(),
 		audit.Change{Field: "logo_media_id", Classification: audit.Open, From: idText(before), To: idText(after)})

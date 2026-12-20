@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -81,6 +82,7 @@ func (s *entryStore) Settle(_ context.Context, entry domain.Entry) (bool, error)
 type mediaStore struct {
 	rows     map[shared.ID]media.Object
 	adjusted map[shared.ID]int
+	claimed  []shared.ID
 }
 
 func newMediaStore() *mediaStore {
@@ -98,6 +100,12 @@ func (m *mediaStore) Find(_ context.Context, id shared.ID) (media.Object, error)
 		return media.Object{}, shared.ErrNotFound.WithDetail("media.object_not_found")
 	}
 	return object, nil
+}
+
+// Claim counts as an added reference does.
+func (m *mediaStore) Claim(ctx context.Context, id shared.ID) error {
+	m.claimed = append(m.claimed, id)
+	return m.AdjustRefCount(ctx, id, 1)
 }
 
 func (m *mediaStore) AdjustRefCount(_ context.Context, id shared.ID, delta int) error {
@@ -273,6 +281,23 @@ func TestAnUnsealedAttachmentIsRefused(t *testing.T) {
 	}
 	if code := shared.AsError(err).DetailCode; code != "jumble.attachment_unknown" {
 		t.Errorf("detail code %s", code)
+	}
+}
+
+// A submission claims its files in one ascending order, whatever order it names them in, as every
+// transaction that claims several files does (mediarepo.ClaimInOrder): two in opposite orders
+// deadlock (UC-MED-03).
+func TestASubmissionClaimsItsFilesInAscendingOrder(t *testing.T) {
+	h := newHarness()
+	later := shared.ID("01936f2a-7c1e-7000-8000-00000000ffff")
+	h.media.rows[later] = media.Object{ID: later, TenantID: tenant, Status: media.StatusReady, Usage: media.UsageAttachment}
+
+	if _, err := (SubmitJumbleEntry{Writer: h.writer}).Execute(context.Background(), actor(),
+		SubmitCommand{RawBody: "two files", Attachments: []shared.ID{later, mediaID}}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []shared.ID{mediaID, later}; !slices.Equal(h.media.claimed, want) || mediaID > later {
+		t.Errorf("claimed %v, want ascending %v", h.media.claimed, want)
 	}
 }
 

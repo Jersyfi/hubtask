@@ -6,6 +6,7 @@ package work
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -821,5 +822,39 @@ func TestACopiedSubtreeStaysWithinTheDepth(t *testing.T) {
 				t.Error("a refused copy wrote something")
 			}
 		})
+	}
+}
+
+// A copy of an entry whose file is marked for deletion but still attached is refused as a single
+// placement is, naming the file by where the source holds it.
+func TestACopyOfAnEntryWithAMarkedFileNamesTheFile(t *testing.T) {
+	h := newDuplicateHarness(t)
+	original := h.withTask()
+	h.media.marked = map[shared.ID]bool{attachedFileID: true}
+
+	_, err := h.handler.Execute(t.Context(), actor(), DuplicateWorkItemCommand{ItemID: original.ID})
+	e := shared.AsError(err)
+	if e == nil || e.DetailCode != "media.not_found" || len(e.Fields) != 1 || e.Fields[0].Path != "/attachments/0" {
+		t.Fatalf("the copy answered %+v, want media.not_found naming /attachments/0", e)
+	}
+}
+
+// A copy with its subtree claims every file of every copied entry in one ascending order, in its
+// one transaction (mediarepo.ClaimInOrder): two transactions claiming in opposite orders deadlock,
+// and so does one that claims per entry beside the clean-up's batch (UC-MED-03).
+func TestACopyWithItsSubtreeClaimsEveryFileInOneAscendingOrder(t *testing.T) {
+	h := newDuplicateHarness(t)
+	task := h.withTask()
+	pack, _ := h.withSubtree(task)
+	lower := shared.MustParseID("0192f000-0000-7000-8000-000000000001")
+	h.attachments.carried[pack.ID] = []shared.ID{lower}
+
+	if _, err := h.handler.Execute(t.Context(), actor(), DuplicateWorkItemCommand{
+		ItemID: task.ID, IncludeSubtree: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []shared.ID{lower, attachedFileID}; !slices.Equal(h.media.order, want) {
+		t.Errorf("claimed %v, want every file of the copy in one ascending order %v", h.media.order, want)
 	}
 }

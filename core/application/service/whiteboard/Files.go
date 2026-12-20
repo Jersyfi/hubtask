@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 
+	mediarepo "github.com/Jersyfi/hubtask/core/application/repository/media"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/media"
@@ -35,6 +36,54 @@ type MediaObjects interface {
 	// HeldByWhiteboardTemplate answers whether a living template of the workspace holds an object,
 	// which any member may then place (UC-CNV-12 check 2).
 	HeldByWhiteboardTemplate(ctx context.Context, mediaID shared.ID) (bool, error)
+	// Claim counts a placement in its transaction and refuses an object marked for deletion
+	// (UC-MED-03).
+	Claim(ctx context.Context, id shared.ID) error
+}
+
+// placeFile puts a file on a board and claims it in the caller's transaction, so the board's
+// holding and its count commit together. Every caller places only what the board does not hold;
+// a placement two saves race on is counted twice until the next recount, the safe direction.
+func (s Studio) placeFile(ctx context.Context, boardID, mediaID shared.ID) error {
+	if err := s.Boards.AttachMedia(ctx, boardID, mediaID); err != nil {
+		return err
+	}
+	return s.claim(ctx, mediaID)
+}
+
+// placeFiles puts the files the scene names on a board and claims them in ascending id order
+// (mediarepo.ClaimInOrder), so two saves, or a save and the recount, never deadlock on them.
+func (s Studio) placeFiles(ctx context.Context, boardID shared.ID, scene domain.Scene, ids []shared.ID) error {
+	for _, id := range ids {
+		if err := s.Boards.AttachMedia(ctx, boardID, id); err != nil {
+			return err
+		}
+	}
+	return s.claimAll(ctx, scene, ids)
+}
+
+// claimAll counts several placements in ascending id order; a file marked for deletion is
+// refused, named by the first element of the scene that draws it.
+func (s Studio) claimAll(ctx context.Context, scene domain.Scene, ids []shared.ID) error {
+	if s.Media == nil {
+		return nil
+	}
+	return mediarepo.ClaimInOrder(ctx, s.Media, ids, func(id shared.ID) string {
+		for i, element := range scene.Elements {
+			if element.Media == id {
+				return "/elements/" + strconv.Itoa(i) + "/media_id"
+			}
+		}
+		return "/elements"
+	})
+}
+
+// claim counts a placement; a studio without media places none of its own.
+func (s Studio) claim(ctx context.Context, mediaID shared.ID) error {
+	if s.Media == nil {
+		return nil
+	}
+	return mediarepo.ClaimInOrder(ctx, s.Media, []shared.ID{mediaID}, nil)
 }
 
 // AttachWhiteboardMedia places a confirmed upload on a board, so that its pictures and files draw
@@ -122,7 +171,7 @@ func (h AttachWhiteboardMedia) Execute(ctx context.Context, actor appshared.Acto
 			return shared.ErrConflict.WithDetail("whiteboards.media_full").
 				WithParams(map[string]string{"maximum": strconv.Itoa(domain.MaxFiles)})
 		}
-		if err := h.Studio.Boards.AttachMedia(ctx, board.ID, placing); err != nil {
+		if err := h.Studio.placeFile(ctx, board.ID, placing); err != nil {
 			return err
 		}
 		return h.Studio.record(ctx, actor, BoardMediaPlacedAction, board, nil)
@@ -223,10 +272,8 @@ func (s Studio) placeNamed(ctx context.Context, actor appshared.ActorContext, bo
 		return nil, shared.ErrConflict.WithDetail("whiteboards.media_full").
 			WithParams(map[string]string{"maximum": strconv.Itoa(domain.MaxFiles)})
 	}
-	for _, id := range placing {
-		if err := s.Boards.AttachMedia(ctx, board.ID, id); err != nil {
-			return nil, err
-		}
+	if err := s.placeFiles(ctx, board.ID, scene, placing); err != nil {
+		return nil, err
 	}
 	return unplaced, s.Audit.Append(ctx, audit.Entry{
 		TenantID: actor.TenantID, OccurredAt: s.Clock.Now(), Action: BoardMediaPlacedAction,

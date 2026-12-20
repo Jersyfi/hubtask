@@ -88,7 +88,14 @@ func (u *UnitOfWork) WithinSavepoint(ctx context.Context, fn func(context.Contex
 		return shared.ErrUnavailable.WithDetail("postgres.query_failed").
 			WithCause(fmt.Errorf("setting a savepoint: %w", err))
 	}
-	if err := fn(withTx(ctx, point)); err != nil {
+	// A savepoint takes what its work owes before it is released (persistence.BeforeCommit), so a
+	// refusal there rolls back to the savepoint only.
+	inner, pending := persistence.HoldBeforeCommit(withTx(ctx, point))
+	err = fn(inner)
+	if err == nil {
+		err = pending.Run(inner)
+	}
+	if err != nil {
 		rollbackCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rollbackTimeout)
 		defer cancel()
 		if rollbackErr := point.Rollback(rollbackCtx); rollbackErr != nil {
@@ -229,7 +236,14 @@ func (u *UnitOfWork) run(
 		return err
 	}
 
-	if err := fn(withAccess(withScope(withTx(ctx, tx), scope), access)); err != nil {
+	// What the transaction's work owes together runs in it after the work, before the commit
+	// (persistence.BeforeCommit): the media claims of every use case it joined, in one order.
+	ctx, pending := persistence.HoldBeforeCommit(ctx)
+	inTx := withAccess(withScope(withTx(ctx, tx), scope), access)
+	if err := fn(inTx); err != nil {
+		return err
+	}
+	if err := pending.Run(inTx); err != nil {
 		return err
 	}
 

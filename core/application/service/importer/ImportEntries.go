@@ -57,6 +57,8 @@ type (
 	// ends.
 	ObjectFinder interface {
 		Find(ctx context.Context, id shared.ID) (media.Object, error)
+		Claim(ctx context.Context, id shared.ID) error
+		AdjustRefCount(ctx context.Context, id shared.ID, delta int) error
 		MarkDeleted(ctx context.Context, id shared.ID, at time.Time) (bool, error)
 	}
 	// ContainerFinder answers the hub, and the collection an import lands in.
@@ -208,6 +210,12 @@ func (h ImportEntries) Execute(
 		}); err != nil {
 			return err
 		}
+		// The run holds its file as a placement does: one marked since checkObject is refused
+		// media.not_found at the commit, so no run names a file a person's Delete or a pass marked
+		// (UC-MED-03).
+		if err := mediarepo.ClaimInOrder(ctx, h.Objects, []shared.ID{cmd.MediaID}, nil); err != nil {
+			return err
+		}
 		// Into a collection, a kind of its own: a process of the release before, which would land
 		// the file as new collections, does not claim it (rule 12).
 		kind := queue.KindImport
@@ -321,11 +329,7 @@ func (h ImportEntries) Descriptor() usecase.Descriptor {
 			{Name: "media_id", Kind: usecase.KindID, Required: true, Description: "The uploaded file, staged with usage IMPORT and confirmed."},
 			{
 				Name: "kind", Kind: usecase.KindString, Required: true,
-				Enum: []string{
-					string(domain.KindCSV), string(domain.KindTrello), string(domain.KindGoogleTasks), string(domain.KindMicrosoftTodo),
-					string(domain.KindIssueTracker), string(domain.KindWiki), string(domain.KindMarkdown), string(domain.KindHTML),
-					string(domain.KindDOCX), string(domain.KindXLSX),
-				},
+				Enum:        kindNames(),
 				Description: "The system the file came from.",
 			},
 			{Name: "hub_id", Kind: usecase.KindID, Required: true, Description: "The hub the imported collections land under."},
@@ -382,4 +386,14 @@ func (h ImportEntries) invoke(
 		"result_url": "/imports/" + accepted.ImportID.String(),
 		"request_id": correlation.RequestIDFrom(ctx),
 	}, nil
+}
+
+// kindNames is the operation's enum, read from the domain's one list of kinds.
+func kindNames() []string {
+	kinds := domain.Kinds()
+	names := make([]string, len(kinds))
+	for i, kind := range kinds {
+		names[i] = string(kind)
+	}
+	return names
 }

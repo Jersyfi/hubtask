@@ -88,6 +88,8 @@ func runImport(ctx context.Context, t *testing.T, store storage.LocalStorage, hu
 		Runs: importRunRepo(), Objects: mediaRepo(), Store: store,
 		Converters: map[domain.Kind]importrepo.Converter{
 			domain.KindIssueTracker: importadapter.IssueTracker{}, domain.KindWiki: importadapter.Wiki{},
+			domain.KindMarkdown: importadapter.Markdown{}, domain.KindHTML: importadapter.HTMLFiles{},
+			domain.KindDOCX: importadapter.DOCX{}, domain.KindXLSX: importadapter.XLSX{},
 		},
 		Applier: backupservice.Applier{
 			Restores: restoreRepo(), Import: postgres.NewBackupImportRepository(),

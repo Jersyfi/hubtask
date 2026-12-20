@@ -109,8 +109,22 @@ func (r *runs) Finish(_ context.Context, outcome domain.Outcome) error {
 }
 
 type objects struct {
-	rows    map[shared.ID]media.Object
-	deleted []shared.ID
+	rows     map[shared.ID]media.Object
+	deleted  []shared.ID
+	claimed  []shared.ID
+	released []shared.ID
+}
+
+func (o *objects) AdjustRefCount(_ context.Context, id shared.ID, delta int) error {
+	if delta == -1 {
+		o.released = append(o.released, id)
+	}
+	return nil
+}
+
+func (o *objects) Claim(_ context.Context, id shared.ID) error {
+	o.claimed = append(o.claimed, id)
+	return nil
 }
 
 func (o *objects) Find(_ context.Context, id shared.ID) (media.Object, error) {
@@ -644,6 +658,9 @@ func TestADryRunReportsWhatTheImportWouldDoAndChangesNothing(t *testing.T) {
 	if len(stored.deleted) != 0 {
 		t.Error("the file is kept, so that the same media_id can be imported afterwards")
 	}
+	if len(stored.released) != 1 {
+		t.Errorf("the dry run released its claim %d times, want once", len(stored.released))
+	}
 	if epoch.advanced != 0 {
 		t.Error("nothing was written, so no device has to resynchronise")
 	}
@@ -667,6 +684,9 @@ func TestAnImportWhoseJobWasGivenUpOnEndsFailed(t *testing.T) {
 	}
 	if len(stored.deleted) != 1 || epoch.advanced != 0 {
 		t.Errorf("deleted %v, epoch %d: the file goes and the epoch stands", stored.deleted, epoch.advanced)
+	}
+	if len(stored.released) != 1 {
+		t.Errorf("the abandoned run released its claim %d times, want once", len(stored.released))
 	}
 
 	done := pendingRun()

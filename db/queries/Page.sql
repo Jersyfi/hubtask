@@ -566,8 +566,14 @@ VALUES (current_tenant_id(), sqlc.arg('page_id'), sqlc.arg('media_id'))
 ON CONFLICT DO NOTHING;
 
 -- name: CountPageMedia :one
-SELECT count(*)::int FROM page_media
-WHERE tenant_id = current_tenant_id() AND page_id = sqlc.arg('page_id');
+-- The pictures and files a page holds for its body: the file its image cover names is held too,
+-- and never counts against the page's limit.
+SELECT count(*)::int FROM page_media pm
+WHERE pm.tenant_id = current_tenant_id() AND pm.page_id = sqlc.arg('page_id')
+  AND NOT EXISTS (
+    SELECT 1 FROM page p
+    WHERE p.tenant_id = current_tenant_id() AND p.id = pm.page_id
+      AND p.cover->>'source' = 'IMAGE' AND p.cover->>'key' = pm.media_id::text);
 
 -- name: FindPageDraft :one
 SELECT unpublished, title, body, updated_by, updated_at FROM page_draft

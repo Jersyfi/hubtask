@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
 	"github.com/Jersyfi/hubtask/core/domain/model/media"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
@@ -190,3 +191,59 @@ func TestAttachingWhatAPageHoldsAgainIsARetry(t *testing.T) {
 		t.Fatalf("a new file on a full page answered %v", err)
 	}
 }
+
+// imageCover is the change that sets an image cover naming the file.
+func imageCover(file shared.ID) domain.Change {
+	return domain.Change{Cover: &domain.CoverChange{Cover: &domain.Cover{Source: domain.CoverImage, Key: file.String()}}}
+}
+
+// UC-DOC-16 check 4: a file of the same workspace that the writer did not upload and reads through no
+// page is no cover, as it is no picture: refused as not found at /cover/key, and the page holds nothing.
+func TestAnImageCoverOfAFileTheWriterMayNotUseIsNotFound(t *testing.T) {
+	f := newFixture()
+	f.space.Media = uploads{store: f.store}
+	page := f.create(t, anna, hub, "", "Handbook", "")
+	_, err := (UpdatePage{Space: f.space}).Execute(context.Background(), as(bert), UpdatePageCommand{
+		PageID: page.ID, Change: imageCover(annasPicture),
+	})
+	if e := shared.AsError(err); e == nil || e.DetailCode != "media.not_found" || len(e.Fields) != 1 ||
+		e.Fields[0].Path != "/cover/key" {
+		t.Fatalf("a cover of a file Bert may not use answered %v", err)
+	}
+	if held := f.store.media[page.ID]; len(held) != 0 {
+		t.Fatalf("the page holds %v", held)
+	}
+}
+
+// The cover's own holding never counts against the page's pictures: a full page takes an image
+// cover, and beside a cover the page still takes as many pictures as before.
+func TestACoversFileNeverCountsAgainstThePagesPictures(t *testing.T) {
+	f := newFixture()
+	f.space.Media = uploads{store: f.store}
+	ctx := context.Background()
+	f.store.media = map[shared.ID][]shared.ID{}
+	full := f.create(t, anna, hub, "", "Full", "")
+	for range MaxMediaPerPage {
+		f.store.media[full.ID] = append(f.store.media[full.ID], f.space.IDs.NewID())
+	}
+	if _, err := (UpdatePage{Space: f.space}).Execute(ctx, as(anna), UpdatePageCommand{
+		PageID: full.ID, Change: imageCover(annasPicture),
+	}); err != nil {
+		t.Fatalf("a cover on a full page answered %v", err)
+	}
+
+	covered := f.create(t, anna, hub, "", "Covered", "")
+	if _, err := (UpdatePage{Space: f.space}).Execute(ctx, as(anna), UpdatePageCommand{
+		PageID: covered.ID, Change: imageCover(privatePic),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for range MaxMediaPerPage - 1 {
+		f.store.media[covered.ID] = append(f.store.media[covered.ID], f.space.IDs.NewID())
+	}
+	if err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(anna), covered.ID, annasFile); err != nil {
+		t.Fatalf("the last picture beside a cover answered %v", err)
+	}
+}
+
+func (uploads) Claim(context.Context, shared.ID) error { return nil }

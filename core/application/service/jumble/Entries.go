@@ -15,6 +15,7 @@ import (
 	"time"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/jumble"
+	mediarepo "github.com/Jersyfi/hubtask/core/application/repository/media"
 	outboxrepo "github.com/Jersyfi/hubtask/core/application/repository/outbox"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
@@ -61,6 +62,7 @@ type Authorizer interface {
 // actual references, jumble entries included, so the counter stays a cache.
 type Media interface {
 	Find(ctx context.Context, id shared.ID) (media.Object, error)
+	Claim(ctx context.Context, id shared.ID) error
 	AdjustRefCount(ctx context.Context, id shared.ID, delta int) error
 }
 
@@ -149,7 +151,8 @@ func (h SubmitJumbleEntry) Execute(
 	return entry, nil
 }
 
-// attach proves every named object exists and is sealed, and moves the fast half of its count.
+// attach proves every named object exists and is sealed, then claims them all in ascending id
+// order (mediarepo.ClaimInOrder), whatever order the submission names them in.
 //
 // The same judgement an item attachment makes (media.Object.Attachable): a PENDING staging and a
 // marked object are refused, so nothing can reference what the reconciliation is about to
@@ -173,11 +176,8 @@ func (w Writer) attach(ctx context.Context, attachments []shared.ID) error {
 			}
 			return err
 		}
-		if err := w.Media.AdjustRefCount(ctx, id, 1); err != nil {
-			return err
-		}
 	}
-	return nil
+	return mediarepo.ClaimInOrder(ctx, w.Media, attachments, nil)
 }
 
 func attachmentUnknown(id shared.ID) error {

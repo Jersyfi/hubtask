@@ -469,45 +469,140 @@ LIMIT sqlc.arg('batch')::int;
 DELETE FROM ai_request WHERE tenant_id = current_tenant_id() AND asked_by = sqlc.arg('account_id');
 
 -- name: MediaUploadedBy :many
--- The media the person uploaded that nothing points at any more.
---
--- Only the unattached ones. A file attached to an entry, shown as its cover, as a desk's logo, as
--- one of the workspace's own pictures, or placed on a whiteboard, a page or an inventory object, is
--- the workspace's content - somebody else's work refers to it - and removing it would erase a
--- third party's material along with the person's, which is exactly what the two erasure modes exist
--- to keep apart. A cover also holds its object by a restricting foreign
--- key: handed to the discard, its bytes went and its row could not.
+-- The files the person uploaded that nothing kept names: the recount's sources (Media.sql), the
+-- person's own picture excepted, which the erasure clears in the same
+-- transaction. A file attached to an entry, a kept intake entry's or a colleague's version, shown
+-- as a cover, a logo, a picture or placed on a board, a template, a page or an inventory object is
+-- the workspace's content - somebody else's work refers to it - and removing it would erase a third
+-- party's material along with the person's. It stays, under an uploader's identifier that names a
+-- former user or nobody.
+WITH covers AS MATERIALIZED (
+  -- A page's image cover, trashed pages included: read once through page_image_cover_idx,
+  -- because under row level security ->> is no index condition.
+  SELECT pc.cover->>'key' AS key FROM page pc
+  WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
+), intake AS MATERIALIZED (
+  -- An intake entry's attachments: read once through jumble_entry_attachments_idx, because
+  -- under row level security no array operator is an index condition.
+  SELECT unnest(j.attachments) AS id FROM jumble_entry j
+  WHERE j.tenant_id = current_tenant_id() AND j.attachments <> '{}'
+)
 SELECT m.id, m.storage_key
 FROM media_object m
 WHERE m.tenant_id = current_tenant_id()
   AND m.created_by = sqlc.arg('created_by')
-  AND NOT EXISTS (
-    SELECT 1 FROM item_attachment a WHERE a.tenant_id = m.tenant_id AND a.media_id = m.id
-  )
-  AND NOT EXISTS (
-    SELECT 1 FROM work_item w WHERE w.tenant_id = m.tenant_id AND w.cover_media_id = m.id
-  )
-  AND NOT EXISTS (
-    SELECT 1 FROM workspace_picture p WHERE p.tenant_id = m.tenant_id AND p.media_id = m.id
-  )
-  AND NOT EXISTS (
-    SELECT 1 FROM container c WHERE c.tenant_id = m.tenant_id AND c.logo_media_id = m.id
-  )
-  AND NOT EXISTS (
-    SELECT 1 FROM whiteboard_media b WHERE b.tenant_id = m.tenant_id AND b.media_id = m.id
-  )
-  AND NOT EXISTS (
-    SELECT 1 FROM page_media g WHERE g.tenant_id = m.tenant_id AND g.media_id = m.id
-  )
-  AND NOT EXISTS (
-    SELECT 1 FROM cmdb_ci_media i WHERE i.tenant_id = m.tenant_id AND i.media_id = m.id
-  )
-  AND NOT EXISTS (
-    SELECT 1 FROM whiteboard_template_media t WHERE t.tenant_id = m.tenant_id AND t.media_id = m.id
-  );
+  AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.tenant_id = m.tenant_id AND a.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM work_item w WHERE w.tenant_id = m.tenant_id AND w.cover_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM intake ji WHERE ji.id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM account p
+                  WHERE p.avatar_media_id = m.id AND p.id <> sqlc.arg('created_by'))
+  AND NOT EXISTS (SELECT 1 FROM container d WHERE d.tenant_id = m.tenant_id AND d.logo_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM workspace_picture w WHERE w.tenant_id = m.tenant_id AND w.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM whiteboard_media b WHERE b.tenant_id = m.tenant_id AND b.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM whiteboard_template_media t
+                  WHERE t.tenant_id = m.tenant_id AND t.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM page_media g WHERE g.tenant_id = m.tenant_id AND g.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM cmdb_ci_media c WHERE c.tenant_id = m.tenant_id AND c.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM media_version v
+                  WHERE v.tenant_id = m.tenant_id AND v.earlier_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM import_run r
+                  WHERE r.tenant_id = m.tenant_id AND r.media_id = m.id
+                    AND r.status IN ('PENDING', 'RUNNING'))
+  AND NOT EXISTS (SELECT 1 FROM covers ic WHERE ic.key = m.id::text);
+
+-- name: LockMediaForErasure :many
+-- The erasure's files, locked in id order before it decides again: a placement that claimed one
+-- commits first, and one that claims after it finds the row marked (ClaimMediaObject). The pass's
+-- strength and order (LockMediaBatch): a holding's foreign-key check (KEY SHARE) does not wait on
+-- it, and every claim takes its rows ascending, so no wait closes a circle.
+SELECT id FROM media_object
+WHERE tenant_id = current_tenant_id() AND id = ANY(sqlc.arg('ids')::uuid[])
+ORDER BY id
+FOR NO KEY UPDATE;
+
+-- name: MarkMediaForErasure :many
+-- The erasure's decision taken again, in a statement after the lock, so it sees every placement
+-- that committed since MediaUploadedBy: a file something now holds stays live and keeps its bytes;
+-- the rest is marked, so that no placement claims it while its bytes go (data-protection.md §5).
+-- The person's own picture is cleared by now, so every source is asked.
+WITH covers AS MATERIALIZED (
+  -- A page's image cover, trashed pages included: read once through page_image_cover_idx,
+  -- because under row level security ->> is no index condition.
+  SELECT pc.cover->>'key' AS key FROM page pc
+  WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
+    AND pc.cover->>'key' = ANY(sqlc.arg('ids')::uuid[]::text[])
+), intake AS MATERIALIZED (
+  -- An intake entry's attachments: read once through jumble_entry_attachments_idx, because
+  -- under row level security no array operator is an index condition.
+  SELECT e.id FROM (
+    SELECT unnest(j.attachments) AS id FROM jumble_entry j
+    WHERE j.tenant_id = current_tenant_id() AND j.attachments <> '{}'
+  ) e
+  WHERE e.id = ANY(sqlc.arg('ids')::uuid[])
+)
+UPDATE media_object m SET deleted_at = COALESCE(m.deleted_at, sqlc.arg('at'))
+WHERE m.tenant_id = current_tenant_id() AND m.id = ANY(sqlc.arg('ids')::uuid[])
+  AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.tenant_id = m.tenant_id AND a.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM work_item w WHERE w.tenant_id = m.tenant_id AND w.cover_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM intake ji WHERE ji.id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM account p WHERE p.avatar_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM container d WHERE d.tenant_id = m.tenant_id AND d.logo_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM workspace_picture w WHERE w.tenant_id = m.tenant_id AND w.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM whiteboard_media b WHERE b.tenant_id = m.tenant_id AND b.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM whiteboard_template_media t
+                  WHERE t.tenant_id = m.tenant_id AND t.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM page_media g WHERE g.tenant_id = m.tenant_id AND g.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM cmdb_ci_media c WHERE c.tenant_id = m.tenant_id AND c.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM media_version v
+                  WHERE v.tenant_id = m.tenant_id AND v.earlier_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM import_run r
+                  WHERE r.tenant_id = m.tenant_id AND r.media_id = m.id
+                    AND r.status IN ('PENDING', 'RUNNING'))
+  AND NOT EXISTS (SELECT 1 FROM covers ic WHERE ic.key = m.id::text)
+RETURNING m.id, m.storage_key;
+
+-- name: ErasedMediumUnnamed :many
+-- An erased file asked once more, after LockMediaForErasure, before its bytes and again before its
+-- row go: still marked, and nothing names it. A pass may have revived it since the mark.
+WITH covers AS MATERIALIZED (
+  -- A page's image cover, trashed pages included: read once through page_image_cover_idx,
+  -- because under row level security ->> is no index condition.
+  SELECT pc.cover->>'key' AS key FROM page pc
+  WHERE pc.tenant_id = current_tenant_id() AND pc.cover->>'source' = 'IMAGE'
+    AND pc.cover->>'key' = sqlc.arg('id')::uuid::text
+), intake AS MATERIALIZED (
+  -- An intake entry's attachments: read once through jumble_entry_attachments_idx, because
+  -- under row level security no array operator is an index condition.
+  SELECT e.id FROM (
+    SELECT unnest(j.attachments) AS id FROM jumble_entry j
+    WHERE j.tenant_id = current_tenant_id() AND j.attachments <> '{}'
+  ) e
+  WHERE e.id = sqlc.arg('id')::uuid
+)
+SELECT m.id FROM media_object m
+WHERE m.tenant_id = current_tenant_id() AND m.id = sqlc.arg('id') AND m.deleted_at IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.tenant_id = m.tenant_id AND a.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM work_item w WHERE w.tenant_id = m.tenant_id AND w.cover_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM intake ji WHERE ji.id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM account p WHERE p.avatar_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM container d WHERE d.tenant_id = m.tenant_id AND d.logo_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM workspace_picture w WHERE w.tenant_id = m.tenant_id AND w.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM whiteboard_media b WHERE b.tenant_id = m.tenant_id AND b.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM whiteboard_template_media t
+                  WHERE t.tenant_id = m.tenant_id AND t.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM page_media g WHERE g.tenant_id = m.tenant_id AND g.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM cmdb_ci_media c WHERE c.tenant_id = m.tenant_id AND c.media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM media_version v
+                  WHERE v.tenant_id = m.tenant_id AND v.earlier_media_id = m.id)
+  AND NOT EXISTS (SELECT 1 FROM import_run r
+                  WHERE r.tenant_id = m.tenant_id AND r.media_id = m.id
+                    AND r.status IN ('PENDING', 'RUNNING'))
+  AND NOT EXISTS (SELECT 1 FROM covers ic WHERE ic.key = m.id::text);
 
 -- name: DeleteMediaObject :execrows
-DELETE FROM media_object WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id');
+-- Only a row still marked, after ErasedMediumUnnamed in the same transaction.
+DELETE FROM media_object
+WHERE tenant_id = current_tenant_id() AND id = sqlc.arg('id') AND deleted_at IS NOT NULL;
 
 -- What an attached medium keeps is the file and the identifier of whoever uploaded it. After a
 -- full deletion that identifier points at nobody, which is the position `audit_log.actor_id` is in
