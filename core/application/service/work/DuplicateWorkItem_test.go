@@ -928,3 +928,34 @@ func TestARefusedFileIsNamedByItsPlaceInTheSource(t *testing.T) {
 		t.Fatalf("refused at %+v, %v; want /attachments/0/media_id", fields, err)
 	}
 }
+
+// placingThenAttaching answers the file itself, and attaches another to the source once asked: a
+// file attached between the plan and the write.
+type placingThenAttaching struct {
+	attachments *attachments
+	source      shared.ID
+	late        shared.ID
+}
+
+func (p *placingThenAttaching) Place(_ context.Context, _ appshared.ActorContext, id shared.ID) (shared.ID, error) {
+	p.attachments.carried[p.source] = append(p.attachments.carried[p.source], p.late)
+	return id, nil
+}
+
+// A file attached to the source after the placing was asked refuses the copy at its path: nothing
+// said the copy may hold it.
+func TestAFileAttachedAfterThePlanRefusesTheCopy(t *testing.T) {
+	h := newDuplicateHarness(t)
+	original := h.withTask()
+	late := shared.MustParseID("0192f000-0000-7000-8000-0000000000f9")
+	h.media.stored[late] = readyAttachment(late)
+	h.handler.Placing = &placingThenAttaching{attachments: h.attachments, source: original.ID, late: late}
+
+	_, err := h.handler.Execute(t.Context(), actor(), DuplicateWorkItemCommand{ItemID: original.ID})
+	problem := shared.AsError(err)
+	// Refused inside the write transaction, which the database rolls back; this double keeps rows.
+	if err == nil || problem.DetailCode != "media.not_found" || len(problem.Fields) != 1 ||
+		problem.Fields[0].Path != "/attachments/1/media_id" {
+		t.Fatalf("%v (%+v); want media.not_found at /attachments/1/media_id", err, problem.Fields)
+	}
+}
