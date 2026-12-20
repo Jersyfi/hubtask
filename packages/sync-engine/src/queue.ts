@@ -394,6 +394,15 @@ export class Queue {
 
   /** The server's state over the prediction, and the mark cleared. */
   async #adopt(entity: string, entityId: string, state: Record<string, unknown> | null, pending: PendingMutation): Promise<void> {
+    if (state && deletes(pending.kind)) {
+      // A deletion's prediction holds nothing to keep the filing, and its answer carries the
+      // object, words included: taken only under a container the copy still holds, and filed
+      // there, so a revocation before or after it leaves nothing (UC-SYN-04 check 1).
+      const place = await this.#placeOf(entity, entityId, state);
+      if (place === undefined) await this.#replica.transcribe(record('DELETE', entity, entityId));
+      else await this.#replica.apply({ ...record('UPSERT', entity, entityId, { ...state, id: entityId }), container_id: place });
+      return;
+    }
     if (state) {
       await this.#replica.transcribe(record('UPSERT', entity, entityId, { ...state, id: entityId }));
     } else if (deletes(pending.kind)) {
@@ -401,6 +410,23 @@ export class Queue {
       return;
     }
     await this.#unmark(entity, entityId);
+  }
+
+  /**
+   * The container a deleted object's state is filed under, as the snapshot files it: a container
+   * under itself, below a parent the copy holds or none; anything else under the collection, the
+   * container or the hub it names. Null for an object that names none, the workspace's own;
+   * undefined where the copy no longer holds the container named.
+   */
+  async #placeOf(entity: string, entityId: string, state: Record<string, unknown>): Promise<string | null | undefined> {
+    const held = async (id: unknown) => typeof id === 'string' && (await this.#storage.get('containers', id)) !== undefined;
+    if (collectionOf(entity) === 'containers') {
+      const parent = state.parent_id;
+      return parent === null || parent === undefined || (await held(parent)) ? entityId : undefined;
+    }
+    const named = [state.collection_id, state.container_id, state.hub_id].find((id) => typeof id === 'string');
+    if (named === undefined) return null;
+    return (await held(named)) ? (named as string) : undefined;
   }
 
   async #unmark(entity: string, entityId: string): Promise<void> {

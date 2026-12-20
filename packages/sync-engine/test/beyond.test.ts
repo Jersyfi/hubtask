@@ -47,6 +47,10 @@ class Server extends FakeTransport {
   placed: string | undefined;
   /** What happens on the device while the push is on its way, before its answer arrives. */
   beforeAnswer: (() => Promise<void>) | undefined;
+  /** A deletion answered as the server answers one: the trashed object as its state. */
+  deletionState: Record<string, unknown> | undefined;
+  /** Every mutation answered `REJECTED`, with the state the server holds. */
+  refuse = false;
 
   override async send<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body: unknown, options: RequestOptions): Promise<Response<T>> {
     if (this.down) throw new TransportError('offline');
@@ -63,6 +67,13 @@ class Server extends FakeTransport {
     const results: SyncMutationResult[] = request.mutations.map((m) => {
       const id = (m.entity_id ?? m.item_id ?? undefined) as string | undefined;
       const deletion = String(m.kind).endsWith('_DELETE');
+      if (deletion && this.deletionState) {
+        return {
+          op_id: m.op_id, result: this.refuse ? 'REJECTED' : 'APPLIED', entity_id: id ?? null,
+          server_state: { ...this.deletionState, id },
+          ...(this.refuse ? { error: { code: 'conflict', message_code: 'sync.refused' } } : {}),
+        } as SyncMutationResult;
+      }
       return {
         op_id: m.op_id, result: 'APPLIED', entity_id: id ?? null,
         ...(m.kind === 'SET_ADD' && this.placed ? { placed_element: this.placed } : {}),
@@ -241,14 +252,20 @@ test('a copy that holds no files refuses a capture: sync.needs_connection', asyn
 
 // UC-SYN-04 check 1: an answer that arrives after the hub's revocation does not bring the entry
 // back - not its state, and not the element the server placed (data.md §4.2).
-for (const [what, write, placed] of [
-  ['a change', { kind: 'ITEM_PATCH', itemId: ITEM, fields: { title: 'Paid' } }, undefined],
-  ['an attachment the server placed as a copy', { kind: 'SET_ADD', itemId: ITEM, set: 'attachments', element: MEDIA }, '0192f000-0000-7000-8000-0000000000d2'],
+// A deletion is answered with the trashed entry, its title included (`PushChanges.go`, `trash`).
+const TRASHED = { collection_id: COLLECTION, title: 'Buy milk', deleted_at: '2026-12-20T09:00:00Z', version: 4 };
+for (const [what, write, placed, deletion, refuse] of [
+  ['a change', { kind: 'ITEM_PATCH', itemId: ITEM, fields: { title: 'Paid' } }, undefined, undefined, false],
+  ['an attachment the server placed as a copy', { kind: 'SET_ADD', itemId: ITEM, set: 'attachments', element: MEDIA }, '0192f000-0000-7000-8000-0000000000d2', undefined, false],
+  ['a deletion applied', { kind: 'ITEM_DELETE', itemId: ITEM }, undefined, TRASHED, false],
+  ['a deletion refused', { kind: 'ITEM_DELETE', itemId: ITEM }, undefined, TRASHED, true],
 ] as const) {
   test(`an answer to ${what} that arrives after the revocation leaves nothing of the entry`, async () => {
     const { transport, engine, storage } = await synced();
     await queue(engine, write as QueuedWrite);
     transport.placed = placed;
+    transport.deletionState = deletion;
+    transport.refuse = refuse;
     transport.beforeAnswer = () => new Replica(storage, new FixedClock()).apply(
       { op: 'ACCESS_REVOKED', entity: 'container', entity_id: COLLECTION, container_id: COLLECTION } as ChangeRecord);
     transport.down = false;
@@ -256,5 +273,24 @@ for (const [what, write, placed] of [
     assert.equal(transport.pushes.length, 1);
     assert.equal(await storage.get('items', ITEM), undefined, 'the answer did not write the entry back');
     assert.equal(engine.queueState.count, 0);
+  });
+}
+
+// The same answer to a deletion while the copy still holds the collection: the trashed entry is
+// the server's word, and it is filed under its collection so a later revocation takes it.
+for (const refuse of [false, true]) {
+  test(`a deletion ${refuse ? 'refused' : 'applied'} with a state, its collection held, is filed under it`, async () => {
+    const { transport, engine, storage } = await synced();
+    await queue(engine, { kind: 'ITEM_DELETE', itemId: ITEM });
+    transport.deletionState = TRASHED;
+    transport.refuse = refuse;
+    transport.down = false;
+    await engine.push();
+    const held = await storage.get<StoredRecord<Record<string, unknown>>>('items', ITEM);
+    assert.equal(held?.document.deleted_at, TRASHED.deleted_at, 'the answer is the server\'s word');
+    assert.equal(held?.containerId, COLLECTION, 'filed under the collection the state names');
+    await new Replica(storage, new FixedClock()).apply(
+      { op: 'ACCESS_REVOKED', entity: 'container', entity_id: COLLECTION, container_id: COLLECTION } as ChangeRecord);
+    assert.equal(await storage.get('items', ITEM), undefined, 'a later revocation takes it');
   });
 }
