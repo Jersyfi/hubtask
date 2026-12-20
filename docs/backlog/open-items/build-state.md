@@ -62,7 +62,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | 0 Housekeeping on GitHub | closed (2026-12-19) | no stage file: nothing on the branch |
 | U.1 Import kinds (#1982), own pull request | in progress | its pull request |
 | U.2 Files claimed (#2030), own pull request | open | its pull request |
-| 1 Supply chain and CI | open | `stages/s1.md` |
+| 1 Supply chain and CI | built; the storm's pool wait and the checkpoint open | `stages/s1.md` |
 | 2 Files, erasure and privacy | open | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | open | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | open | `stages/s4.md` |
@@ -76,18 +76,17 @@ alone five times and its cause is found and recorded; it is never retried until 
 
 ## 5. Next step
 
-State on 2026-12-19, afternoon:
+State on 2026-12-20:
 
-- U.1 (#1982) is pull request #2034: reviewed twice, eleven findings fixed, ready. Its required
-  check waits because `main` is red.
-- `main` is red since 955d67218 in the job "Shell (Windows)": the runner image ships an Edge
-  WebDriver one major ahead of its WebView2 runtime. A builder fixes it on the branch
-  `fix/windows-walk-driver` in a pull request of its own. Once `main` is green, re-run #2034's
-  required check.
-- U.2 (#2030) is draft pull request #2035, built with the revival. Its independent review runs;
-  then its fixes, the walks `make e2e SUITES="fileviewer whiteboardmedia"`, and *Ready*.
-- Then the owner's word to merge #2034 and #2035, this branch takes `main` in, v0.11.0 is released
-  (point 6), and stage 1 starts with its cut (`stages/s1.md`).
+- `main` with #2034 and #2036 is taken in. Stage 1's steps are built and pushed
+  (`stages/s1.md`, *Record*); the end-of-stage checks are green on `d24e39ffd`.
+- The storm (#1762) is still over its bound after the fix: 22 -> 86 ms. Next: measure the
+  database pool's wait and processor time during the storm, then point 25 goes to the owner with
+  those numbers.
+- Alert 153 waits on the owner (`stages/s1.md`, *Not done*).
+- The Dependabot pull requests #1929, #1939, #1940 and #2037 (which replaced #1941) carry their
+  fixes; each merges on the owner's word. #1926 is closed.
+- Then the checkpoint: the independent review of the stage's diff and one CI run by hand.
 
 ## 6. Decisions
 
