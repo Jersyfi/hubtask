@@ -1473,8 +1473,11 @@ test('chromium: a version brought back over another closes the first one\'s mess
   await page.route(`**/api/v1/whiteboards/${BOARD_ID}`, (route) => (held.isOpen || route.request().method() !== 'PATCH' ? route.fallback() : held.routes.push(route)));
   await bringBack(0);
   await page.waitForFunction(() => document.querySelector('[role="application"] g.object[data-id="n2"]'), null, { timeout: 5_000 });
-  // Once the board shows the version, its message stands, and the first one's is gone.
+  // Once the board shows the version, its message stands, and the first one's is gone. The walk
+  // proves that only while a save is held: one answered already would let the message wait on it.
+  assert.ok(held.routes.length >= 1, 'no save was held, so the walk proved nothing about the version before its save');
   assert.equal(await said.count(), 1, 'the board shows the version with no message, or the first version\'s message still offers an *Undo* that changes nothing');
+  assert.match(await said.textContent(), /The version of .+ is back on the whiteboard/u, 'the message standing is not the brought-back version\'s');
   held.isOpen = true;
   await Promise.all(held.routes.map((route) => route.fallback()));
   await said.getByRole('button', { name: 'Undo' }).click();
