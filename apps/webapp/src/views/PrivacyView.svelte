@@ -234,7 +234,7 @@
           <span class="subject">
             <span class="name" data-case={request.id}>{subjectOf(request)}</span>
             <!-- Why it waits, under the person and read with the row. -->
-            {#if request.status === 'BLOCKED' && request.refusal}<span class="reason">{refusalWords(request.refusal)}</span>{/if}
+            {#if request.status === 'BLOCKED' && request.refusal}<span class="waits">{refusalWords(request.refusal)}</span>{/if}
           </span>
         {:else if column.id === 'kind'}
           <span class="quiet">{kindWord(request.kind)}</span>
@@ -271,7 +271,7 @@
   .quiet { margin: 0; color: var(--text-secondary); }
   .name { color: var(--text-primary); font-weight: var(--fw-medium); }
   .subject { display: inline-flex; flex-direction: column; }
-  .reason { color: var(--text-warning); font-size: var(--fs-075); }
+  .waits { color: var(--text-warning); font-size: var(--fs-075); }
   .state { white-space: nowrap; }
   .deadline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); }
 </style>

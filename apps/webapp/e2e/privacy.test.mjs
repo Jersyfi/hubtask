@@ -458,7 +458,7 @@ test('chromium: the State filter finds the waiting cases', async () => {
     assert.equal(rows.length, 2, rows.join('\n'));
     assert.ok(rows.every((row) => /Waiting for you/.test(row)), rows.join('\n'));
     // The reason is a sentence in the warning's text colour, as the scene privacy-list draws it.
-    const [reason, warning] = await page.locator('main tbody tr.row .reason').first().evaluate((node) => {
+    const [reason, warning] = await page.locator('main tbody tr.row .waits').first().evaluate((node) => {
       const probe = document.createElement('span');
       probe.style.color = 'var(--text-warning)';
       node.append(probe);
