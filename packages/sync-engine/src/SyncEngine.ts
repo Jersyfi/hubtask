@@ -2141,14 +2141,15 @@ function unaffectedBy(
 
 /** A failure that never reached the server: no answer at all, or none in time. */
 /**
- * How many of the waiting mutations the next push carries, at most `limit`: the batch ends after a
- * `SET_ADD` that a later mutation of the same entry, set and element follows, so that the answer's
- * placed element reaches that mutation before it is sent (`Queue.settle`).
+ * How many of the waiting mutations the next push carries, at most `limit`: the batch ends after an
+ * attachment's `SET_ADD` that a later mutation of the same entry, set and element follows, so that
+ * the answer's placed element reaches that mutation before it is sent (`Queue.settle`). Only an
+ * attachment can be placed differently; other sets stay one batch.
  */
 function settledBefore(waiting: readonly PendingMutation[], limit: number): number {
   for (let i = 0; i < Math.min(limit, waiting.length); i += 1) {
     const add = waiting[i];
-    if (add?.kind !== 'SET_ADD') continue;
+    if (add?.kind !== 'SET_ADD' || add.mutation.set !== 'attachments') continue;
     if (waiting.slice(i + 1).some((later) => namesElement(later, add.itemId, add.mutation.set, add.mutation.element))) return i + 1;
   }
   return limit;
