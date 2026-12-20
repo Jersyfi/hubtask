@@ -4295,7 +4295,8 @@ func run() error {
 			Notices: postgres.NewWorkspaceAddressRepository(), UnitOfWork: unitOfWork,
 		}.Descriptor(),
 		identity.AcknowledgeAddressNotices{
-			Notices: postgres.NewWorkspaceAddressRepository(), UnitOfWork: unitOfWork,
+			Notices: postgres.NewWorkspaceAddressRepository(), Audit: auditSink,
+			UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 		}.Descriptor(),
 		// The device's list of workspaces (ADR-0095 §7): the entry a sign-in hands over, signed by
 		// the installation, and the check its own address asks before keeping or showing one.
