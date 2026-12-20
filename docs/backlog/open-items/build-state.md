@@ -64,7 +64,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | U.2 Files claimed (#2030), own pull request | closed (merged 2026-12-20) | its pull request (#2035) |
 | 1 Supply chain and CI | done (worker): point 25 built as the owner decided (the storm paced, reporting only in the nightly); the review of this change and the CI run open | `stages/s1.md` |
 | 2 Files, erasure and privacy | done (worker): the fourth to sixth fix reviews and the leftovers answered; the orchestrator's check and the CI run open | `stages/s2.md` |
-| 3 Audit trail, managed database, restore, recovery doors | built: steps 1 to 13 (`32e5a8302` to the record), #1407's two `ask_yourself` keys waiting for the owner; the interim review answered; checkpoint 3's review and CI run open | `stages/s3.md` |
+| 3 Audit trail, managed database, restore, recovery doors | built: steps 1 to 13 (`32e5a8302` to the record), #1407's two `ask_yourself` keys waiting for the owner; the interim and checkpoint reviews answered; the re-review of findings 1, 3 and 4 and the CI run open | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | open | `stages/s4.md` |
 | 5 Live documents and the sync engine | open | `stages/s5.md` |
 | 5p1 Page restore, Part 1 | open | `stages/s5.md` |
@@ -81,9 +81,10 @@ State on 2026-12-20:
 - Stage 3 is built (`stages/s3.md`, *Record*). Steps 1 to 12 are built or measured; #1584
   builds no index and no rewrite in this run (C-76). Step 13 is built: #1407 in the web app
   without the two `ask_yourself` keys and the keys of P-S3-28, which wait for the owner (`s3.md`,
-  *For the owner*, C-80). The interim review of steps 1 to 10
-  is answered (*Reviews*). Next, exactly: checkpoint 3, the independent review of steps 11 to 13,
-  then one CI run by hand.
+  *For the owner*, C-80). The interim review of steps 1 to 10 and checkpoint 3's review are
+  answered (*Reviews*). Next, exactly: the re-review of the checkpoint review's findings 1, 3 and
+  4, then one CI run by hand. Two more questions wait on the owner there: the read across gone
+  workspaces where the owner bypasses row level security, and whom the machine may name owner.
 - The browser job's hang (the owner's finding from stages 1 and 2's CI run) is fixed in
   `2e8678b06`: each walk bound at ten minutes, the shard ends with its last test (`s1.md`,
   P-S1-10, C-77). The next CI run shows it on the runner.
