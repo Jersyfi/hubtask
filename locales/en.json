@@ -1918,6 +1918,7 @@
   "activity.item_recurrence_removed": "{actor} stopped this repeating",
   "activity.item_recurrence_skipped": "{actor} skipped the next occurrence",
   "activity.item_commented": "{actor} commented",
+  "sync.capture_lost": "The captured file is no longer on this device, so it cannot be uploaded. Capture it again.",
   "sync.needs_connection": "This needs a connection. It is not kept on this device, and the server cannot be reached right now.",
   "sync.payload_unserialisable": "This installation could not record that change for offline devices.",
   "sync.change_without_clock": "This installation could not record that change for offline devices.",

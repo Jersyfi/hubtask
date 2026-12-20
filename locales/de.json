@@ -2529,6 +2529,7 @@
   "activity.item_recurrence_removed": "{actor} hat die Wiederholung beendet",
   "activity.item_recurrence_skipped": "{actor} hat das nächste Vorkommen übersprungen",
   "activity.item_commented": "{actor} hat kommentiert",
+  "sync.capture_lost": "Die aufgenommene Datei ist nicht mehr auf diesem Gerät und kann nicht hochgeladen werden. Nimm sie noch einmal auf.",
   "sync.needs_connection": "Das braucht eine Verbindung. Es ist nicht auf diesem Gerät gespeichert, und der Server ist gerade nicht erreichbar.",
   "sync.payload_unserialisable": "Diese Installation konnte die Änderung für Offline-Geräte nicht festhalten.",
   "sync.change_without_clock": "Diese Installation konnte die Änderung für Offline-Geräte nicht festhalten.",
