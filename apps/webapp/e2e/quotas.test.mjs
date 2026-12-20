@@ -2,8 +2,9 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 // The workspace's *Limits* as an owner reads them (UC-INS-09 check 5): a ceiling the installation
-// locked says it is set by the installation, one it only suggested says it is the installation's
-// default, and one the workspace carries says so.
+// locked says so - applying to every workspace on a single installation, set by the installation on
+// one of many -, one it only suggested says it is the installation's default, and one the workspace
+// carries says so.
 //
 // Against a stubbed API. Chromium only.
 
@@ -22,7 +23,7 @@ const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
 test.after(() => served.close());
 
-test('chromium: a locked limit is set by the installation, an open one is its default', async (t) => {
+test('chromium: on a single installation a locked limit applies to every workspace, an open one is its default', async (t) => {
   const browser = await sharedChromium(t);
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   t.after(() => context.close());
@@ -46,8 +47,9 @@ test('chromium: a locked limit is set by the installation, an open one is its de
   const row = (name) => page.getByRole('row').filter({ hasText: name });
   await row('Entries').waitFor({ timeout: 15_000 });
 
-  assert.match(await row('Entries').textContent() ?? '', /Set by the installation/);
-  assert.doesNotMatch(await row('Entries').textContent() ?? '', /default/);
+  // The fixture's installation is a single one: its lock names no installation.
+  assert.match(await row('Entries').textContent() ?? '', /Applies to every workspace/);
+  assert.doesNotMatch(await row('Entries').textContent() ?? '', /default|installation/);
   assert.match(await row('Export jobs').textContent() ?? '', /The installation's default/);
   assert.match(await row('Webhook').textContent() ?? '', /This workspace/);
 
@@ -77,6 +79,15 @@ async function openLimits(browser, standings, { tenancy = 'single' } = {}) {
   await page.getByRole('row').nth(1).waitFor({ timeout: 15_000 });
   return { page, close: () => context.close() };
 }
+
+test('chromium: on an installation of many a locked limit is set by the installation', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, close } = await openLimits(browser, [
+    { quota: 'items', limit: 5000, used: 12, configured: false, locked: true },
+  ], { tenancy: 'multi' });
+  t.after(close);
+  assert.match(await page.getByRole('row').filter({ hasText: 'Entries' }).textContent() ?? '', /Set by the installation/);
+});
 
 // P-12: the attachment storage is a size, not a count of bytes; every other limit stays a count.
 test('chromium: attachment storage reads as a size', async (t) => {

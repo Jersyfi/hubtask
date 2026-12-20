@@ -134,7 +134,8 @@ test('Sign-in settings draws the switch, and says why it cannot be switched on u
     // (design-system.md §4) - so it is read where a person meets it.
     const described = await control.evaluate((node) =>
       (node.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' '));
-    assert.match(described, /Set by the installation/, 'the switch does not say who locked it');
+    // A single installation, as the fixture's: the lock applies to every workspace (UC-INS-09 check 5).
+    assert.match(described, /Applies to every workspace/, 'the switch does not say who locked it');
   } finally {
     await close();
     await browser.close();

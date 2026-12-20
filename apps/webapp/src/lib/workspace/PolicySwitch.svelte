@@ -19,6 +19,7 @@
 
   import { Stack, Switch } from '@hubtask/design-system/components';
 
+  import { manifest } from '../data/capabilities.svelte.ts';
   import { signInPolicy, type LockOrigin } from '../data/signinpolicy.svelte.ts';
   import { toast } from '../frame/toasts.svelte.ts';
   import { t } from '../i18n/i18n.svelte.ts';
@@ -44,7 +45,7 @@
   let isSaving = $state(false);
 
   function lockedBecause(lock: LockOrigin): string | undefined {
-    if (lock === 'INSTANCE') return t('app.signin_settings.locked_installation');
+    if (lock === 'INSTANCE') return t(manifest.isSingleTenant ? 'app.signin_settings.locked_single' : 'app.signin_settings.locked_installation');
     if (lock === 'PLAN') return t('app.signin_settings.locked_plan');
     return undefined;
   }
