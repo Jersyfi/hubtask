@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-19]
 state: verified
 tasks: []
-checked_by: [apps/webapp/e2e/fileviewer.test.mjs, packages/editor/test/markdown.test.ts, core/application/service/knowledge/Media_test.go, core/application/service/media/ReadMedia_test.go, test/integration/page_repository_test.go, infrastructure/importer/Wiki_test.go]
+checked_by: [apps/webapp/e2e/fileviewer.test.mjs, packages/editor/test/markdown.test.ts, core/application/service/knowledge/Media_test.go, core/application/service/media/ReadMedia_test.go, core/application/service/media/Wopi_test.go, test/integration/page_repository_test.go, infrastructure/importer/Wiki_test.go]
 ---
 
 # Put pictures and files on a page
@@ -38,11 +38,13 @@ arrives with its diagrams in place.
    with them -; somebody a restriction keeps from the page, or who may not read the hub, is told it
    does not exist.
 4. Another workspace neither puts a file on the page nor finds which pages hold one.
+5. An office file placed on a page by a person who may write none of the places that hold it
+   becomes the page's own copy; an edit of it reaches no other page or board.
 
 ## Where it ends
 
-* A page's office file is edited in the document server by whoever may write the page
-  (UC-MED-06); a share of the page only reads.
+* A page's office file is edited in the document server by whoever may write the page it was
+  opened from (UC-MED-06); a share of the page only reads.
 * At most 500 files per page; the bytes count towards the workspace's storage ceiling at the upload.
 * A file stays with the page as long as the page exists, even after the body drops it - a version
   brought back draws it again.

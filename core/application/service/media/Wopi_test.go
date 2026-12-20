@@ -75,7 +75,7 @@ func pageHeldDocument(writes bool) (WopiHost, *pageWriter, *plainTokens, shared.
 	records.pagesHolding = map[shared.ID][]shared.ID{mintedID: {page}}
 	tokens := &plainTokens{}
 	return WopiHost{
-		Read: read, Wopi: chosenServer{}, Tokens: tokens, Pages: pages, Server: &probe{},
+		Read: read, Wopi: chosenServer{}, Tokens: tokens, Pages: pages, Server: &probe{}, Placements: records,
 		UnitOfWork: read.UnitOfWork, Clock: read.Clock, Files: "https://hub.example/api/v1/wopi/files/",
 	}, pages, tokens, page
 }
@@ -86,7 +86,7 @@ func pageHeldDocument(writes bool) (WopiHost, *pageWriter, *plainTokens, shared.
 func TestAPagesFileIsEditedByWhoeverMayWriteThePage(t *testing.T) {
 	for _, writes := range []bool{true, false} {
 		host, pages, _, page := pageHeldDocument(writes)
-		session, err := host.StartEditing(t.Context(), actor(mediaRead, mediaWrite), mintedID)
+		session, err := host.StartEditing(t.Context(), actor(mediaRead, mediaWrite), mintedID, "")
 		if writes && (err != nil || session.Token == "") {
 			t.Fatalf("a writer of the page was refused: %v", err)
 		}
@@ -107,7 +107,7 @@ func TestAPagesFileIsEditedByWhoeverMayWriteThePage(t *testing.T) {
 // with their own question - their page rights, never more than the token's write flag.
 func TestTheDocumentServersCallsAskThePageAgain(t *testing.T) {
 	host, pages, tokens, _ := pageHeldDocument(true)
-	session, err := host.StartEditing(t.Context(), actor(mediaRead, mediaWrite), mintedID)
+	session, err := host.StartEditing(t.Context(), actor(mediaRead, mediaWrite), mintedID, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +297,7 @@ func newEditingHarness(t *testing.T) *editingHarness {
 	host.Guard = &guard{judged: object.ContentType}
 	host.IDs = &ids{next: shared.MustParseID("0192f000-0000-7000-8000-0000000000e1")}
 	h.host = host
-	session, err := host.StartEditing(t.Context(), actor(mediaRead, mediaWrite), mintedID)
+	session, err := host.StartEditing(t.Context(), actor(mediaRead, mediaWrite), mintedID, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -526,7 +526,7 @@ func TestAnOfficeFileIsShownAsTheServersPDF(t *testing.T) {
 	if _, err := h.host.ConvertToPDF(t.Context(), actor(mediaRead), mintedID); detail(err) != "media.not_an_office_file" {
 		t.Errorf("a picture: %v", err)
 	}
-	if _, err := h.host.StartEditing(t.Context(), actor(mediaRead, mediaWrite), mintedID); detail(err) != "media.not_an_office_file" {
+	if _, err := h.host.StartEditing(t.Context(), actor(mediaRead, mediaWrite), mintedID, ""); detail(err) != "media.not_an_office_file" {
 		t.Errorf("editing a picture: %v", err)
 	}
 }
@@ -559,10 +559,10 @@ func TestEditingIsOfferedOnlyWhereItCanHappen(t *testing.T) {
 
 	h := newEditingHarness(t)
 	h.files.choice = domain.DocumentServerChoice{}
-	if _, err := h.host.StartEditing(t.Context(), actor(mediaRead, mediaWrite), mintedID); detail(err) != "media.document_server_none" {
+	if _, err := h.host.StartEditing(t.Context(), actor(mediaRead, mediaWrite), mintedID, ""); detail(err) != "media.document_server_none" {
 		t.Errorf("editing without a server: %v", err)
 	}
-	if _, err := h.host.StartEditing(t.Context(), actor(mediaRead), mintedID); err == nil {
+	if _, err := h.host.StartEditing(t.Context(), actor(mediaRead), mintedID, ""); err == nil {
 		t.Error("editing without the write scope")
 	}
 }
@@ -595,7 +595,7 @@ func TestAFileATemplateKeepsIsNeverEdited(t *testing.T) {
 		if err != nil || editable == held {
 			t.Fatalf("held by a template %v: editable %v, %v", held, editable, err)
 		}
-		_, err = host.StartEditing(t.Context(), writer, mintedID)
+		_, err = host.StartEditing(t.Context(), writer, mintedID, "")
 		if held != (detail(err) == "media.edit_forbidden") {
 			t.Fatalf("held by a template %v: editing started with %v", held, err)
 		}
@@ -683,4 +683,55 @@ func detail(err error) string {
 		return coded.DetailCode
 	}
 	return ""
+}
+
+// UC-MED-06, UC-CNV-08 check 2 and UC-DOC-14 check 5: the right to change an office file is asked
+// at the place it was opened from alone, which must hold it; without a place named, only at the
+// place it was first put, or at its one holder where none is recorded - a file with several holders
+// and no first place opens read only. The token keeps the place, so a save asks there again.
+func TestTheEditRightIsAskedWhereTheFileWasOpened(t *testing.T) {
+	board := "whiteboard:" + hubID.String()
+	tests := []struct {
+		name, first, holder, want string
+		pageAsked                 bool
+	}{
+		{"several holders, no first place", "", "", "media.edit_forbidden", false},
+		{"first put on the page, which they only read", "page:", "", "media.edit_forbidden", true},
+		{"first put on the board, which they write", board, "", "", false},
+		{"opened from the board", "page:", board, "", false},
+		{"opened from the page", board, "page:", "media.edit_forbidden", true},
+		{"opened from a board that does not hold it", board, "whiteboard:" + accountID.String(), "media.edit_forbidden", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			host, pages, tokens, page := pageHeldDocument(false)
+			records := host.Read.Objects.(*objects)
+			records.boards = map[shared.ID][]shared.ID{mintedID: {hubID}}
+			host.Read.Reader = &reader{allow: true}
+			named := func(place string) string {
+				if place == "page:" {
+					return "page:" + page.String()
+				}
+				return place
+			}
+			records.first = map[shared.ID]string{mintedID: named(tt.first)}
+			session, err := host.StartEditing(t.Context(), actor(mediaRead, mediaWrite), mintedID, named(tt.holder))
+			if detail(err) != tt.want {
+				t.Fatalf("editing started with %v, want %q", err, tt.want)
+			}
+			if asked := len(pages.written) > 0; asked != tt.pageAsked {
+				t.Errorf("the page was asked %v, want %v", pages.written, tt.pageAsked)
+			}
+			if err != nil {
+				return
+			}
+			if grant := tokens.issued[session.Token]; grant.Holder != named(tt.holder) {
+				t.Errorf("the token keeps the place %q, want %q", grant.Holder, named(tt.holder))
+			}
+			host.Read.Reader = &reader{allow: false}
+			if info, err := host.CheckFileInfo(t.Context(), session.Token, mintedID); err != nil || info.Write {
+				t.Errorf("a save after the board's write right went: %+v, %v", info, err)
+			}
+		})
+	}
 }

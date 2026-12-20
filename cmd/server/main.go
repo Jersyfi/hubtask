@@ -2177,6 +2177,13 @@ func run() error {
 			},
 		},
 	}
+	// Office files of a board's or a page's own (specification §7.1, UC-CNV-08 check 2, UC-DOC-14
+	// check 5).
+	officeCopies := mediaservice.CopyFiles{
+		Objects: mediaObjects, Store: mediaStore, Quota: quotaGuard, Jobs: jobs,
+		UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids,
+	}
+	pageSpace.Copier = officeCopies
 	// The whiteboard module's boards (M4): a hub's boards, judged at the hub as its pages are.
 	boardStudio := whiteboardservice.Studio{
 		Boards: postgres.NewWhiteboardRepository(), Contents: postgres.NewWhiteboardRepository(),
@@ -2186,10 +2193,7 @@ func run() error {
 		Changes: changes, HLC: hybrid, Sizer: postgres.WhiteboardSceneSizer{},
 		Templates: postgres.NewWhiteboardTemplateRepository(cursors),
 		// A template, and a board made from one, keeps office files of its own (specification §7.1).
-		Copier: mediaservice.CopyFiles{
-			Objects: mediaObjects, Store: mediaStore, Quota: quotaGuard, Jobs: jobs,
-			UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids,
-		},
+		Copier: officeCopies,
 		// The people a comment names who read the board are told (UC-CNV-09).
 		People: authorizer,
 		// A copy's target hub, which the gate does not read from the input, is judged here.
@@ -2587,8 +2591,13 @@ func run() error {
 		Files:  strings.TrimSuffix(cfg.BaseURL, "/") + rest.APIBasePath + "/wopi/files/",
 		Server: officeServer,
 		Pages:  knowledgeservice.PageMediaReach{Space: pageSpace},
+		// The places that hold a file and the first of them (UC-MED-06).
+		Placements: mediaObjects,
 	}
 	mediaRead.Editing = wopiHost
+	// Placing an office file asks the one question editing asks: may the person change a place
+	// that holds it (UC-CNV-08 check 2, UC-DOC-14 check 5). Set before the descriptors copy them.
+	boardStudio.Writers, pageSpace.Writers = wopiHost, wopiHost
 	documentServers := mediaservice.DocumentServers{
 		Wopi: postgres.WopiRepository{}, Authorizer: authorizer, Audit: auditSink,
 		UnitOfWork: unitOfWork, Clock: clockadapter.System{},

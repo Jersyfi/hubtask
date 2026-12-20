@@ -77,6 +77,30 @@ type objects struct {
 	pages    map[shared.ID]repository.ObjectPage
 	asked    map[shared.ID]workrepo.Page
 	inserted int
+	// first is the place each object was first put; placed, where set, are its holders, else they
+	// are read from refs, boards and pagesHolding, a board named by its hub.
+	first  map[shared.ID]string
+	placed map[shared.ID][]repository.Holder
+}
+
+func (o *objects) Holders(_ context.Context, id shared.ID) (string, []repository.Holder, error) {
+	if _, ok := o.stored[id]; !ok {
+		return "", nil, shared.ErrNotFound
+	}
+	if held, ok := o.placed[id]; ok {
+		return o.first[id], held, nil
+	}
+	var held []repository.Holder
+	for _, ref := range o.refs[id] {
+		held = append(held, repository.Holder{Kind: "item", ID: ref.ItemID, ScopeID: ref.CollectionID})
+	}
+	for _, hub := range o.boards[id] {
+		held = append(held, repository.Holder{Kind: "whiteboard", ID: hub, ScopeID: hub})
+	}
+	for _, page := range o.pagesHolding[id] {
+		held = append(held, repository.Holder{Kind: "page", ID: page})
+	}
+	return o.first[id], held, nil
 }
 
 func newObjects() *objects {

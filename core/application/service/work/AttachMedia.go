@@ -258,7 +258,7 @@ func (w ItemAttachmentWriter) apply(
 	if err != nil || !added {
 		return false, err
 	}
-	return true, mediarepo.ClaimInOrder(ctx, w.Media, []shared.ID{cmd.MediaID}, nil)
+	return true, mediarepo.ClaimPlaced(ctx, w.Media, cmd.MediaID, "item:"+cmd.ItemID.String(), nil)
 }
 
 // ensureFileUsable refuses a media object the media context will not stand behind.

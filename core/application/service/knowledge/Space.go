@@ -129,6 +129,11 @@ type Space struct {
 	Options OptionsInUse
 	// Media reads the uploads a page holds as its pictures and files (UC-DOC-14); nil attaches none.
 	Media MediaObjects
+	// Writers answers whether a person may change a place that holds a file (UC-DOC-14 check 5);
+	// nil answers no, so an office file somebody else uploaded is attached as the page's own copy.
+	Writers HolderWriters
+	// Copier gives a page its own copy of an office file; nil copies none and attaches the file.
+	Copier FileCopier
 	// Drafting keeps a space's changes in drafts until they are published (UC-DOC-15); its zero
 	// value keeps every space a live document.
 	Drafting Drafting

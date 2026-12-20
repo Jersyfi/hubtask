@@ -128,17 +128,17 @@ func TestATemplatesOfficeFileIsItsOwnCopyThatNobodyEdits(t *testing.T) {
 			Objects: mediaRepo(), Containers: containerRepo(), Reader: writesOnly{writer: authorA},
 			UnitOfWork: uow, Clock: clock.Fixed(now),
 		},
-		Wopi: postgres.WopiRepository{}, Store: store, Guard: storage.NewUploadGuard(), UnitOfWork: uow,
+		Placements: mediaRepo(), Wopi: postgres.WopiRepository{}, Store: store, Guard: storage.NewUploadGuard(), UnitOfWork: uow,
 		Clock: clock.Fixed(now), IDs: generator{t}, SizeLimit: 1 << 20, Files: "https://hub.example/api/v1/wopi/files/",
 		Tokens: security.NewWopiTokenIssuer(secret.New("an installation secret of decent length")),
 		Server: documentserver.Server{Client: stubClient{office.Client()}},
 	}
-	if _, err := host.StartEditing(ctx, keeper, copyID); err == nil {
+	if _, err := host.StartEditing(ctx, keeper, copyID, ""); err == nil {
 		t.Fatal("the template's copy was opened for editing")
 	} else if e := shared.AsError(err); e == nil || e.DetailCode != "media.edit_forbidden" {
 		t.Fatalf("editing the template's copy: %v, want media.edit_forbidden", err)
 	}
-	if _, err := host.StartEditing(ctx, keeper, object.ID); err != nil {
+	if _, err := host.StartEditing(ctx, keeper, object.ID, ""); err != nil {
 		t.Fatalf("the writer of the entry's file was refused: %v", err)
 	}
 
@@ -167,10 +167,10 @@ func TestATemplatesOfficeFileIsItsOwnCopyThatNobodyEdits(t *testing.T) {
 		t.Fatal(err)
 	}
 	host.Read.Reader = writesAt{hub: hubOne, writer: authorA}
-	if _, err := host.StartEditing(ctx, keeper, one); err != nil {
+	if _, err := host.StartEditing(ctx, keeper, one, ""); err != nil {
 		t.Fatalf("the writer of the first hub was refused its board's file: %v", err)
 	}
-	if _, err := host.StartEditing(ctx, keeper, two); err == nil {
+	if _, err := host.StartEditing(ctx, keeper, two, ""); err == nil {
 		t.Fatal("the writer of the first hub opened the second board's file")
 	} else if e := shared.AsError(err); e == nil || e.DetailCode != "media.edit_forbidden" {
 		t.Fatalf("editing the second board's file: %v, want media.edit_forbidden", err)

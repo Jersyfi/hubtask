@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	repository "github.com/Jersyfi/hubtask/core/application/repository/media"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	"github.com/Jersyfi/hubtask/core/domain/model/media"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -39,8 +41,9 @@ const (
 // person, and answers a document server's CheckFileInfo, GetFile, PutFile and lock calls.
 //
 // Every call is the person's: the access token names them, and each call asks again whether they
-// may still read the file - and, to write, whether they may still change an entry, a board or a
-// page that holds it (rule 2). The token's write flag only narrows; it never stands in for that question.
+// may still read the file - and, to write, whether they may still change the place it was opened
+// from, or without one the place it was first put (rule 2). The token's write flag only narrows;
+// it never stands in for that question.
 type WopiHost struct {
 	Read       GetMedia
 	Wopi       repository.Wopi
@@ -61,6 +64,9 @@ type WopiHost struct {
 	// Pages answers whether a person may write one of the pages holding a file; nil edits no
 	// page's file.
 	Pages PageWriter
+	// Placements reads the places that hold a file and the place it was first put; nil knows no
+	// place, and every file opens read only.
+	Placements repository.Placements
 }
 
 // PageWriter is the Knowledge context's answer to whether a person may write one of some pages -
@@ -95,9 +101,10 @@ type FileInfo struct {
 	PersonID shared.ID
 }
 
-// StartEditing mints a write token for a person who may change the file.
+// StartEditing mints a write token for a person who may change the file where they opened it:
+// at holder, or without one at the place the file was first put.
 func (h WopiHost) StartEditing(
-	ctx context.Context, actor appshared.ActorContext, mediaID shared.ID,
+	ctx context.Context, actor appshared.ActorContext, mediaID shared.ID, holder string,
 ) (EditingSession, error) {
 	if err := actor.RequireScope(mediaWrite); err != nil {
 		return EditingSession{}, err
@@ -116,7 +123,7 @@ func (h WopiHost) StartEditing(
 	if !choice.IsOn() {
 		return EditingSession{}, shared.ErrConflict.WithDetail("media.document_server_none")
 	}
-	if may, err := h.mayWrite(ctx, actor, object, served); err != nil {
+	if may, err := h.mayWrite(ctx, actor, object, served, holder); err != nil {
 		return EditingSession{}, err
 	} else if !may {
 		return EditingSession{}, shared.ErrForbidden.WithDetail("media.edit_forbidden")
@@ -132,6 +139,7 @@ func (h WopiHost) StartEditing(
 	expires := h.Clock.Now().Add(WopiTokenWindow)
 	token := h.Tokens.Issue(wopi.Grant{
 		TenantID: actor.TenantID, AccountID: actor.AccountID, MediaID: object.ID, Write: true, ExpiresAt: expires,
+		Holder: holder,
 	})
 	return EditingSession{
 		Token: token, ExpiresAt: expires, Server: choice, WopiSrc: source,
@@ -182,7 +190,8 @@ func (h WopiHost) ConvertToPDF(
 const conversionWindow = 5 * time.Minute
 
 // Editable answers whether the person may open the file in the document server: an office file,
-// a server chosen, and a right to change what holds it. Asked for the viewer's *Bearbeiten*.
+// a server chosen, and a right to change a place that holds it. Asked for the viewer's *Edit*,
+// which names the place it was opened from when it starts the session.
 func (h WopiHost) Editable(
 	ctx context.Context, actor appshared.ActorContext, object media.Object, served reach,
 ) (bool, error) {
@@ -193,7 +202,27 @@ func (h WopiHost) Editable(
 	if err != nil || !choice.IsOn() {
 		return false, err
 	}
-	return h.mayWrite(ctx, actor, object, served)
+	if served.template {
+		return false, nil
+	}
+	return h.writesAHolder(ctx, actor, object.ID, mediaWrite)
+}
+
+// WritesAHolder answers whether the person may change a place that holds the file - an entry, a
+// board, a page or an inventory object. It is the one question placing asks before an office file
+// the placer did not upload is shared rather than copied (UC-CNV-08 check 2, UC-DOC-14 check 5),
+// and the editing door asks it of the one place it judges. A question of the person's rights, not
+// of the token's scopes: placing needs none of the media scopes.
+func (h WopiHost) WritesAHolder(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID) (bool, error) {
+	return h.writesAHolder(ctx, actor, mediaID, "")
+}
+
+func (h WopiHost) writesAHolder(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID, scope string) (bool, error) {
+	_, holders, err := h.placements(ctx, actor, mediaID)
+	if err != nil {
+		return false, err
+	}
+	return h.writes(ctx, actor, mediaID, holders, scope)
 }
 
 // CheckFileInfo answers what the document server shows of the file and whether it may save.
@@ -208,7 +237,7 @@ func (h WopiHost) CheckFileInfo(ctx context.Context, token string, mediaID share
 	}
 	write := false
 	if grant.Write {
-		if write, err = h.mayWrite(ctx, actor, object, served); err != nil {
+		if write, err = h.mayWrite(ctx, actor, object, served, grant.Holder); err != nil {
 			return FileInfo{}, err
 		}
 	}
@@ -401,7 +430,7 @@ func (h WopiHost) requireWrite(
 	if !grant.Write {
 		return shared.ErrForbidden.WithDetail("media.edit_forbidden")
 	}
-	may, err := h.mayWrite(ctx, actor, object, served)
+	may, err := h.mayWrite(ctx, actor, object, served, grant.Holder)
 	if err != nil {
 		return err
 	}
@@ -411,42 +440,120 @@ func (h WopiHost) requireWrite(
 	return nil
 }
 
-// mayWrite answers whether the person may change an entry, a board or a page that holds the
-// file, never one a template of the workspace keeps: every member reads a template, and its files
-// stay as they were kept (UC-MED-06 check 2, specification §7.1). The page's answer is the
-// Knowledge context's.
+// mayWrite answers whether the person may change the file where it is edited: at the holder named,
+// which must hold it; without one, at the place it was first put, or at its one holder where no
+// first place is recorded - a file with several holders and none recorded opens read only
+// (UC-MED-06). Never a file a template of the workspace keeps: every member reads a template, and
+// its files stay as they were kept (UC-MED-06 check 2, specification §7.1).
 func (h WopiHost) mayWrite(
-	ctx context.Context, actor appshared.ActorContext, object media.Object, served reach,
+	ctx context.Context, actor appshared.ActorContext, object media.Object, served reach, holder string,
 ) (bool, error) {
 	if served.template {
 		return false, nil
 	}
-	if len(served.paths) == 0 {
-		return h.writesPage(ctx, actor, served)
-	}
-	allowed, err := h.Read.Reader.Permitted(ctx, actor, access.Request{
-		Permission: service.PermissionWriteItems,
-		Action:     MediaEditAction,
-		TokenScope: mediaWrite,
-		TargetType: mediaTarget,
-		TargetID:   object.ID,
-	}, served.paths)
+	first, holders, err := h.placements(ctx, actor, object.ID)
 	if err != nil {
 		return false, err
 	}
-	for _, may := range allowed {
-		if may {
+	place, known := placeOf(holders, holder, first)
+	if !known {
+		return false, nil
+	}
+	return h.writes(ctx, actor, object.ID, []repository.Holder{place}, mediaWrite)
+}
+
+// placeOf picks the one place the right is asked at.
+func placeOf(holders []repository.Holder, named, first string) (repository.Holder, bool) {
+	want := named
+	if want == "" {
+		want = first
+	}
+	if want == "" {
+		if len(holders) == 1 {
+			return holders[0], true
+		}
+		return repository.Holder{}, false
+	}
+	for _, each := range holders {
+		if each.Name() == want {
+			return each, true
+		}
+	}
+	return repository.Holder{}, false
+}
+
+// placements reads the file's first place and the places that hold it.
+func (h WopiHost) placements(
+	ctx context.Context, actor appshared.ActorContext, mediaID shared.ID,
+) (string, []repository.Holder, error) {
+	if h.Placements == nil {
+		return "", nil, nil
+	}
+	var (
+		first   string
+		holders []repository.Holder
+	)
+	err := h.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		first, holders, err = h.Placements.Holders(ctx, mediaID)
+		return err
+	})
+	if errors.Is(err, shared.ErrNotFound) {
+		return "", nil, mediaNotFound(mediaID)
+	}
+	return first, holders, err
+}
+
+// writes answers whether the person may change one of the holders: WRITE_ITEMS at an entry's
+// collection or at the hub of a board or an inventory object, and the Knowledge context's answer
+// for a page. scope is the token's scope asked beside the role, none for placing.
+func (h WopiHost) writes(
+	ctx context.Context, actor appshared.ActorContext, mediaID shared.ID, holders []repository.Holder, scope string,
+) (bool, error) {
+	var (
+		items []repository.ItemRef
+		paths [][]identity.Scope
+		pages []shared.ID
+	)
+	for _, each := range holders {
+		switch each.Kind {
+		case "page":
+			pages = append(pages, each.ID)
+		case "item":
+			items = append(items, repository.ItemRef{ItemID: each.ID, CollectionID: each.ScopeID})
+		default:
+			paths = append(paths, []identity.Scope{identity.TenantScope(), identity.HubScope(each.ScopeID)})
+		}
+	}
+	if len(items) > 0 {
+		err := h.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+			entries, err := h.Read.pathsOf(ctx, items)
+			paths = append(paths, entries...)
+			return err
+		})
+		if err != nil {
+			return false, err
+		}
+	}
+	if len(paths) > 0 {
+		allowed, err := h.Read.Reader.Permitted(ctx, actor, access.Request{
+			Permission: service.PermissionWriteItems,
+			Action:     MediaEditAction,
+			TokenScope: scope,
+			TargetType: mediaTarget,
+			TargetID:   mediaID,
+		}, paths)
+		if err != nil {
+			return false, err
+		}
+		if slices.Contains(allowed, true) {
 			return true, nil
 		}
 	}
-	return h.writesPage(ctx, actor, served)
-}
-
-func (h WopiHost) writesPage(ctx context.Context, actor appshared.ActorContext, served reach) (bool, error) {
-	if h.Pages == nil || len(served.pages) == 0 {
+	if h.Pages == nil || len(pages) == 0 {
 		return false, nil
 	}
-	return h.Pages.WritesAny(ctx, actor, served.pages)
+	return h.Pages.WritesAny(ctx, actor, pages)
 }
 
 func (h WopiHost) underLock(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID, lock string, size int64) error {

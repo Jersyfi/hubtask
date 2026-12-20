@@ -143,7 +143,7 @@ func (s Inventory) linkFile(ctx context.Context, ciID, mediaID shared.ID, attach
 	if err != nil || !added {
 		return false, err
 	}
-	return true, mediarepo.ClaimInOrder(ctx, s.Files, []shared.ID{mediaID}, nil)
+	return true, mediarepo.ClaimPlaced(ctx, s.Files, mediaID, "ci:"+ciID.String(), nil)
 }
 
 // mayHold refuses an upload the media context does not stand behind, or one the writer neither

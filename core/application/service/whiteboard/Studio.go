@@ -99,6 +99,9 @@ type Studio struct {
 	// Copier gives a template, and a board made from one, office files of their own
 	// (specification §7.1); nil copies none and shares every file.
 	Copier FileCopier
+	// Writers answers whether a person may change a place that holds a file (UC-CNV-08 check 2);
+	// nil answers no, so an office file somebody else uploaded is placed as the board's own copy.
+	Writers HolderWriters
 	// Products answers whether Whiteboard is in use at a hub the input does not locate: a copy's
 	// target. Nil refuses every such hub.
 	Products ProductsInUse
@@ -111,6 +114,12 @@ type Studio struct {
 // copied file's copy; a picture or another file is not copied and not named.
 type FileCopier interface {
 	CopyOfficeFiles(ctx context.Context, actor appshared.ActorContext, ids []shared.ID) (map[shared.ID]shared.ID, error)
+}
+
+// HolderWriters is the media module's one answer to whether a person may change a place that holds
+// a file - an entry, a board, a page or an inventory object (media.WopiHost.WritesAHolder).
+type HolderWriters interface {
+	WritesAHolder(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID) (bool, error)
 }
 
 // copyOffice answers the scene and the files with each office file among files replaced by a copy

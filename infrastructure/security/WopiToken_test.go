@@ -4,7 +4,9 @@
 package security
 
 import (
+	"encoding/base64"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -61,5 +63,34 @@ func TestAWopiTokenOpensOneFileForOnePerson(t *testing.T) {
 		if err := try(); !errors.Is(err, shared.ErrUnauthenticated) || shared.AsError(err).DetailCode != "wopi.token_invalid" {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+// UC-MED-06: a token keeps the place the file was opened from under its tag, so a save asks there
+// again; a changed place is a forgery, and a token without one reads as before.
+func TestAWopiTokenKeepsThePlaceItWasOpenedFrom(t *testing.T) {
+	issuer := NewWopiTokenIssuer(secret.New("an installation secret of decent length"))
+	now := time.Date(2026, 11, 14, 10, 0, 0, 0, time.UTC)
+	file := shared.MustParseID("01900000-0000-7000-8000-00000000000f")
+	grant := wopi.Grant{
+		TenantID:  shared.MustParseID("01900000-0000-7000-8000-000000000001"),
+		AccountID: shared.MustParseID("01900000-0000-7000-8000-000000000002"),
+		MediaID:   file, Write: true, ExpiresAt: now.Add(2 * time.Hour),
+		Holder: "whiteboard:01900000-0000-7000-8000-0000000000b1",
+	}
+	token := issuer.Issue(grant)
+	if got, err := issuer.Read(token, file, now); err != nil || got != grant {
+		t.Fatalf("read %+v, %v", got, err)
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved := []byte(strings.Replace(string(raw), "whiteboard:", "page:", 1))
+	if _, err := issuer.Read(base64.RawURLEncoding.EncodeToString(moved), file, now); err == nil {
+		t.Error("a token whose place was changed was read")
+	}
+	if _, err := issuer.Read(base64.RawURLEncoding.EncodeToString(raw[:len(raw)-len(grant.Holder)]), file, now); err == nil {
+		t.Error("a token whose place was cut off was read")
 	}
 }
