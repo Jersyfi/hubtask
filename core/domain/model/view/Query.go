@@ -1192,12 +1192,14 @@ func spelled(words string) string {
 	return b.String()
 }
 
-// freeWord reports whether a MATCHES value reads back from a bare word or phrase unchanged.
+// freeWord reports whether a MATCHES value reads back from a bare word or phrase unchanged. A bare
+// `+` after a key's value joins that key's list instead.
 func freeWord(word string) bool {
 	if strings.HasPrefix(word, `"`) && strings.HasSuffix(word, `"`) && len(word) > 1 {
 		return !strings.Contains(word[1:len(word)-1], `"`)
 	}
-	return plainWord(word) && !strings.HasPrefix(word, "-") && !fieldMarker.MatchString(word) && word != "OR" && word != "AND" && word != "NOT"
+	return plainWord(word) && !strings.HasPrefix(word, "-") && !fieldMarker.MatchString(word) &&
+		!slices.Contains([]string{"OR", "AND", "NOT", "+"}, word)
 }
 
 func formatLeaf(node map[string]any, top, negated bool) (string, bool) {
