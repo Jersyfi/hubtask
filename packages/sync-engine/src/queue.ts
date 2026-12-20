@@ -39,11 +39,23 @@ export function familyOf(kind: QueuedKind): { entity: string; shape: 'CREATE' | 
   return entity ? { entity, shape: match[2] as 'CREATE' | 'PATCH' | 'DELETE' } : undefined;
 }
 
+/**
+ * The entity a place move moves (§4.2's hierarchy row): a page or a board under another page, a
+ * hub or a collection among its siblings. Undefined for every other kind.
+ */
+export function placeOf(kind: QueuedKind): string | undefined {
+  return PLACES[kind];
+}
+
+const PLACES: Readonly<Partial<Record<QueuedKind, string>>> = { PAGE_MOVE: 'page', WHITEBOARD_MOVE: 'whiteboard', CONTAINER_REORDER: 'container' };
+
 /** The entity and identifier a queued write's prediction and answer are filed under. */
 export function subjectOf(write: { kind: QueuedKind; itemId: string; entityId?: string; entity?: unknown; payload?: Readonly<Record<string, unknown>> }, opId: string): { entity: string; id: string } {
   if (onEntity(write.kind)) return { entity: String(write.entity ?? ''), id: write.itemId };
   const family = familyOf(write.kind);
   if (family) return { entity: family.entity, id: write.entityId ?? '' };
+  const place = placeOf(write.kind);
+  if (place) return { entity: place, id: write.entityId ?? '' };
   if (write.kind === 'COMMENT_ADD') return { entity: 'comment', id: String(write.payload?.id ?? opId) };
   return { entity: 'item', id: write.itemId };
 }
@@ -103,6 +115,9 @@ export function mutationOf(write: QueuedWrite, opId: string, stamp: () => string
     case 'MOVE':
     case 'ENTITY_UPSERT':
     case 'ENTITY_PATCH':
+    case 'PAGE_MOVE':
+    case 'WHITEBOARD_MOVE':
+    case 'CONTAINER_REORDER':
       mutation.payload = { ...(write.payload ?? {}) };
       mutation.hlc = stamp();
       break;
@@ -197,6 +212,13 @@ export class Queue {
         : { ...(write.fields ?? {}) };
       await this.#replica.transcribe(record('UPSERT', family.entity, id, document));
       return mark(collectionOf(family.entity), id);
+    }
+    const place = placeOf(write.kind);
+    if (place) {
+      // A refused move sent again carries no place of its own: the copy keeps the one it holds.
+      if (!write.entityId || !write.fields) return;
+      await this.#replica.transcribe(record('UPSERT', place, write.entityId, { ...write.fields }));
+      return mark(collectionOf(place), write.entityId);
     }
     switch (write.kind) {
       case 'ITEM_CREATE':

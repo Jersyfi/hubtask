@@ -71,7 +71,8 @@ export type MutationKind =
   | 'CONTAINER_CREATE' | 'CONTAINER_PATCH' | 'CONTAINER_DELETE'
   | 'LABEL_CREATE' | 'LABEL_PATCH' | 'LABEL_DELETE'
   | 'BUCKET_CREATE' | 'BUCKET_PATCH' | 'BUCKET_DELETE'
-  | 'ENTITY_UPSERT' | 'ENTITY_PATCH' | 'ENTITY_DELETE';
+  | 'ENTITY_UPSERT' | 'ENTITY_PATCH' | 'ENTITY_DELETE'
+  | 'PAGE_MOVE' | 'WHITEBOARD_MOVE' | 'CONTAINER_REORDER';
 
 /**
  * What an `ENTITY_*` mutation writes, named as the change log names it (§4.4): the vocabulary, and
@@ -104,7 +105,10 @@ export interface QueuedWrite {
    * predicts: the held one's, or one minted for a creation, which the server's answer replaces.
    */
   readonly itemId: string;
-  /** The reminder, series, container, label or bucket, minted here on its creation. */
+  /**
+   * The reminder, series, container, label or bucket, minted here on its creation; the page, board
+   * or container a place move moves.
+   */
   readonly entityId?: string;
   /** The collection a label or a bucket belongs to, on its patch and deletion. */
   readonly containerId?: string;
@@ -112,14 +116,18 @@ export interface QueuedWrite {
   readonly entity?: VocabularyEntity;
   readonly entityKey?: string;
   readonly baseVersion?: number | null;
-  /** ITEM_PATCH and every `*_PATCH`: the fields that moved, each stamped with its own clock. */
+  /**
+   * ITEM_PATCH and every `*_PATCH`: the fields that moved, each stamped with its own clock. A place
+   * move: the place the prediction writes - a parent and a key minted between the held neighbours -,
+   * which never travels: the server places by the payload.
+   */
   readonly fields?: Readonly<Record<string, unknown>>;
   /** SET_ADD and SET_REMOVE: which set, and which element. */
   readonly set?: SetName;
   readonly element?: string;
   /**
-   * ITEM_CREATE, MOVE, COMMENT_ADD, every `*_CREATE`, TEMPLATE_APPLY and `ENTITY_UPSERT` /
-   * `ENTITY_PATCH`: what the applier takes - for an entity, the use case's input; a comment's `id`
+   * ITEM_CREATE, MOVE, COMMENT_ADD, every `*_CREATE`, TEMPLATE_APPLY, `ENTITY_UPSERT` /
+   * `ENTITY_PATCH` and a place move (the online move's body): what the applier takes - for an entity, the use case's input; a comment's `id`
    * is minted here too.
    */
   readonly payload?: Readonly<Record<string, unknown>>;

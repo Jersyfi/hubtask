@@ -55,6 +55,13 @@ const mutationFor = async (method: string, path: string, body: unknown, helpers:
   let match = /^\/items\/([^/]+)$/.exec(path);
   if (match?.[1] && method === 'PATCH') return { kind: 'ITEM_PATCH', itemId: match[1], fields: body as Record<string, unknown> };
   if (match?.[1] && method === 'DELETE') return { kind: 'ITEM_DELETE', itemId: match[1] };
+  // A place moved (offline-sync.md §4.2): the online body as the payload, the place it takes as
+  // the prediction's fields.
+  const moved = /^\/pages\/([^/:]+):move$/.exec(path);
+  if (moved?.[1] && method === 'POST') {
+    const payload = body as Record<string, unknown>;
+    return { kind: 'PAGE_MOVE', itemId: '', entityId: moved[1], payload, fields: { parent_id: payload.parent_id ?? null, position: 'a5' } };
+  }
   match = /^\/items\/([^/]+)\/labels\/([^/]+)$/.exec(path);
   if (match?.[1] && match[2]) return { kind: method === 'PUT' ? 'SET_ADD' : 'SET_REMOVE', itemId: match[1], set: 'labels', element: match[2] };
   match = /^\/items\/([^/]+)\/attachments\/([^/]+)$/.exec(path);
@@ -949,4 +956,86 @@ test('an APPLIED SET_ADD without a placed element keeps the element pushed', asy
   await engine.push();
 
   assert.deepEqual((await item(storage))?.sets?.attachments, [FILE]);
+});
+
+const PAGE = '0192f000-0000-7000-8000-0000000000a1';
+const PARENT = '0192f000-0000-7000-8000-0000000000a2';
+
+/** A page the copy holds at the top of its hub, filed under the collection the workspace has. */
+async function withPage(storage: Storage): Promise<void> {
+  await storage.put('pages', PAGE, {
+    id: PAGE, document: { id: PAGE, title: 'Release notes', parent_id: null, position: 'a1', version: 2 }, version: 2, seenAt: 0, containerId: COLLECTION,
+  });
+}
+
+const page = (storage: Storage) => storage.get<StoredRecord<Record<string, unknown>>>('pages', PAGE);
+
+test('UC-WRK-38 check 8: a page moved offline is a PAGE_MOVE of its place, predicted pending and replaced by the answer', async () => {
+  const { transport, engine, storage } = await synced();
+  await withPage(storage);
+  transport.results = (mutation) => ({
+    op_id: mutation.op_id, result: 'APPLIED', entity_id: mutation.entity_id,
+    server_state: { id: PAGE, title: 'Release notes', parent_id: PARENT, position: 'a3', version: 3 },
+  });
+  transport.down = true;
+  const prediction = await engine.mutate<{ parent_id: string }>('POST', `/pages/${PAGE}:move`, { parent_id: PARENT }, { invalidates: ['/pages'] });
+
+  assert.equal(prediction.parent_id, PARENT, 'the write answers its prediction');
+  const held = await page(storage);
+  assert.equal(held?.document.parent_id, PARENT);
+  assert.equal(held?.document.position, 'a5');
+  assert.equal(held?.document.title, 'Release notes', 'the rest of the page stays');
+  assert.equal(held?.pending, true);
+  const [queued] = await storage.all<{ kind: string; entityId?: string; mutation: SyncMutation }>(QUEUE);
+  assert.equal(queued?.kind, 'PAGE_MOVE');
+  assert.equal(queued?.mutation.entity_id, PAGE);
+  assert.equal(queued?.mutation.item_id, undefined, 'a page is no entry');
+  assert.deepEqual(queued?.mutation.payload, { parent_id: PARENT }, 'the online body, not the prediction');
+  assert.match(String(queued?.mutation.hlc), /^\d{13}:\d{5}:/);
+
+  transport.down = false;
+  await engine.push();
+  const after = await page(storage);
+  assert.equal(after?.document.position, 'a3', 'the server\'s place over the prediction');
+  assert.equal(after?.pending, undefined);
+  assert.equal(engine.queueState.count, 0);
+});
+
+test('UC-WRK-38 check 8: a refused move takes the place the server answers back into the copy', async () => {
+  const { transport, engine, storage } = await synced();
+  await withPage(storage);
+  transport.results = (mutation) => ({
+    op_id: mutation.op_id, result: 'REJECTED', entity_id: mutation.entity_id,
+    error: { code: 'validation_failed', message_code: 'pages.parent_cycle' },
+    server_state: { id: PAGE, title: 'Release notes', parent_id: null, position: 'a1', version: 2 },
+  });
+  transport.down = true;
+  await engine.mutate('POST', `/pages/${PAGE}:move`, { parent_id: PARENT });
+  transport.down = false;
+  await engine.push();
+
+  const held = await page(storage);
+  assert.equal(held?.document.parent_id, null, 'the row is back where the server keeps it');
+  assert.equal(held?.pending, undefined);
+  assert.equal(engine.queueState.rejected[0]?.messageCode, 'pages.parent_cycle');
+  assert.equal(engine.queueState.rejected[0]?.kind, 'PAGE_MOVE');
+});
+
+test('brief item 7.5: an older server answers sync.kind_unknown without a state; the place stays predicted, unmarked and listed', async () => {
+  const { transport, engine, storage } = await synced();
+  await withPage(storage);
+  transport.results = (mutation) => ({
+    op_id: mutation.op_id, result: 'REJECTED', entity_id: mutation.entity_id,
+    error: { code: 'validation_failed', message_code: 'sync.kind_unknown' },
+  });
+  transport.down = true;
+  await engine.mutate('POST', `/pages/${PAGE}:move`, { parent_id: PARENT });
+  transport.down = false;
+  await engine.push();
+
+  const held = await page(storage);
+  assert.equal(held?.document.parent_id, PARENT, 'corrected by the next pull of the page, not guessed here');
+  assert.equal(held?.pending, undefined, 'no longer shown as waiting');
+  assert.equal(engine.queueState.count, 0);
+  assert.equal(engine.queueState.rejected[0]?.messageCode, 'sync.kind_unknown');
 });
