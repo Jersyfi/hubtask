@@ -592,12 +592,12 @@ test('a starred view opens where it lives: a queue on its hub\'s queue page, a c
   assert.equal(viewStarPath({ id: 'v', scope_type: 'TENANT', scope_id: null }), undefined);
 });
 
-test('the content tree: pages and boards by their shared key, keyless boards after A-Z, no templates, no child under a board', () => {
+test('the content tree: pages by their `position` and boards by their `order_key`, one key space, keyless boards after A-Z, no templates, no child under a board', () => {
   const pages = [
-    { id: 'p1', parent_id: null, title: 'Start', order_key: 'a1' },
-    { id: 'p2', parent_id: null, title: 'Team', order_key: 'a3' },
-    { id: 'p3', parent_id: 'p2', title: 'Onboarding', order_key: 'a1' },
-    { id: 't', parent_id: null, title: 'A template', order_key: 'a0', template: true },
+    { id: 'p1', parent_id: null, title: 'Start', position: 'a1' },
+    { id: 'p2', parent_id: null, title: 'Team', position: 'a3' },
+    { id: 'p3', parent_id: 'p2', title: 'Onboarding', position: 'a1' },
+    { id: 't', parent_id: null, title: 'A template', position: 'a0', template: true },
   ];
   const boards = [
     { id: 'b1', title: 'Retro', parent_page_id: 'p2', order_key: 'a2' },
@@ -618,10 +618,10 @@ test('the content tree: pages and boards by their shared key, keyless boards aft
 
 test('without the Wiki the tree sleeps: the pages read as a flat list of notes in reading order (#s12)', () => {
   const tree = contentsTree([
-    { id: 'p1', parent_id: null, title: 'Handbook', order_key: 'a0' },
-    { id: 'p2', parent_id: 'p1', title: 'Release', order_key: 'a0' },
-    { id: 'p3', parent_id: 'p2', title: 'Hotfix', order_key: 'a0' },
-    { id: 'p4', parent_id: null, title: 'Retro', order_key: 'a1' },
+    { id: 'p1', parent_id: null, title: 'Handbook', position: 'a0' },
+    { id: 'p2', parent_id: 'p1', title: 'Release', position: 'a0' },
+    { id: 'p3', parent_id: 'p2', title: 'Hotfix', position: 'a0' },
+    { id: 'p4', parent_id: null, title: 'Retro', position: 'a1' },
   ], []);
   const notes = asNotes(tree);
   assert.deepEqual(notes.map((node) => node.id), ['p1', 'p2', 'p3', 'p4']);

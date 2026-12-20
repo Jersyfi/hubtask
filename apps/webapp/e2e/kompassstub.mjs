@@ -39,7 +39,7 @@ export const day = (offset) => {
 export const sprint = (n, at, name, endIn) => ({ id: id(n), collection_id: at.id, name, goal: '', start_on: day(endIn - 13), end_on: day(endIn), state: 'ACTIVE', unit: 'POINTS', committed_value: 0, committed_count: 29, completed_value: 0, completed_count: 18, started_at: null, closed_at: null, version: 1 });
 export const SPRINTS = { [WEB.id]: [sprint(600, WEB, 'Sprint 42', 5)], [MOBILE.id]: [sprint(601, MOBILE, 'Sprint 9', 8)] };
 // Product development's handbook: pages nested two deep, boards among them and one not yet filed.
-export const pdPage = (n, title, parent = null) => ({ id: id(n), hub_id: PD.id, parent_id: parent, title, order_key: `a${n}`, template: false, version: 1 });
+export const pdPage = (n, title, parent = null) => ({ id: id(n), hub_id: PD.id, parent_id: parent, title, position: `a${n}`, template: false, version: 1 });
 export const PD_PAGES = [
   pdPage(310, 'Product handbook'), pdPage(311, 'Vision and principles', id(310)), pdPage(312, 'How we plan', id(310)),
   pdPage(313, 'Release notes'), pdPage(314, 'Release 3.1', id(313)), pdPage(315, 'Release 3.2', id(313)),
@@ -69,10 +69,10 @@ export const APPROVALS = ['Laptop for the new designer', 'Firewall rule for the 
   item_version: 1, state: 'PENDING', current_level: 1, levels: [{ rule: 'ANY', count: 1, approvers: [ACCOUNT.id], roles: [], needed: 1 }],
   decisions: [], requested_by: id(2), requested_at: '2026-11-06T09:00:00Z', decided_at: null, due_at: null, may_decide: true, version: 1,
 }));
-export const KB = { id: id(300), hub_id: IT.id, parent_id: null, title: 'Knowledge base', order_key: 'a1', template: false, version: 1 };
-export const VPN = { id: id(301), hub_id: IT.id, parent_id: KB.id, title: 'Set up the VPN', order_key: 'a1', template: false, version: 1 };
-export const RUNBOOKS = { id: id(302), hub_id: IT.id, parent_id: null, title: 'Runbooks', order_key: 'a2', template: false, version: 1 };
-export const TEMPLATE = { id: id(303), hub_id: IT.id, parent_id: null, title: 'Incident review template', order_key: 'a3', template: true, version: 1 };
+export const KB = { id: id(300), hub_id: IT.id, parent_id: null, title: 'Knowledge base', position: 'a1', template: false, version: 1 };
+export const VPN = { id: id(301), hub_id: IT.id, parent_id: KB.id, title: 'Set up the VPN', position: 'a1', template: false, version: 1 };
+export const RUNBOOKS = { id: id(302), hub_id: IT.id, parent_id: null, title: 'Runbooks', position: 'a2', template: false, version: 1 };
+export const TEMPLATE = { id: id(303), hub_id: IT.id, parent_id: null, title: 'Incident review template', position: 'a3', template: true, version: 1 };
 export const MAP = { id: id(400), hub_id: IT.id, title: 'Network map', parent_page_id: null, order_key: 'a5', version: 1 };
 export const QUEUES = [
   { view_id: id(500), key: 'about_to_breach', name: 'About to breach', count: 1, at_risk: 1 },
@@ -224,7 +224,7 @@ export function stubFor({ modulesOn, hubModules = {}, stars = [], prefs = {}, ad
     const making = /\/api\/v1\/hubs\/([^/]+)\/pages$/.exec(path);
     if (making && request.method() === 'POST') {
       const body = request.postDataJSON() ?? {};
-      const made = { id: id(5000 + written.pages.length), hub_id: making[1], parent_id: body.parent_id ?? null, title: body.title ?? '', order_key: 'z', template: false, version: 1 };
+      const made = { id: id(5000 + written.pages.length), hub_id: making[1], parent_id: body.parent_id ?? null, title: body.title ?? '', position: 'z', template: false, version: 1 };
       written.pages.push(made);
       return route.fulfill({ status: 201, json: pageRead(made) });
     }

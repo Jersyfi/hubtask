@@ -41,7 +41,7 @@ const SLA_GOAL = {
   armed_at: new Date(Date.now() - 6 * HOUR).toISOString(), due_at: new Date(Date.now() + 2 * HOUR).toISOString(), at_risk_at: null, met_at: null, breached_at: null,
 };
 const REVIEW = {
-  id: '01a0e2e0-0000-7000-8000-0000000000e3', hub_id: HUB.id, parent_id: null, title: 'On-call handbook', icon: '', order_key: 'a0', template: false,
+  id: '01a0e2e0-0000-7000-8000-0000000000e3', hub_id: HUB.id, parent_id: null, title: 'On-call handbook', icon: '', position: 'a0', template: false,
   owner_id: ACCOUNT.id, verified_until: '2026-10-01T00:00:00Z', verified_at: '2026-07-01T00:00:00Z', verified_by: ACCOUNT.id, due_for_review: true,
   archived: false, restricted: false, daily_for: null, trashed_at: null, updated_at: '2026-09-01T00:00:00Z', version: 1,
 };
