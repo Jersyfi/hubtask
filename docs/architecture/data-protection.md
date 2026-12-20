@@ -313,6 +313,7 @@ with its retention and deletion path, verified by PG-2 and PG-7 against overlook
 | `retention_rule` | Holds no content; not in a backup archive ([backup-restore.md](./backup-restore.md) §8.4). An entry's announcement (its `work_item_retention` row) goes with the entry |
 | `retention_cursor` | Where each read of the retention sweep stopped: a phase, a kind or a rule, a moment and an entry's identifier - no content. Goes with the tenant and with its rule; not in a backup archive |
 | `audit_log` | **Not** individually deletable, so it holds no content ([audit.md](./audit.md) §4); an erasure is answered by a pseudonym ([audit.md](./audit.md) §6) |
+| `change_log` | Each record mirrors its row as it then was. A deletion removes the entity's earlier records in the same transaction and writes a tombstone without content, so a device behind the cursor pulls only the deletion; a comment taken back does the same and keeps only the record without its words. An edit keeps the earlier records for the log's period ([offline-sync.md](./offline-sync.md) §7) |
 | Operational logs | Without content and without clear-text identifiers |
 | AI providers | A zero-retention agreement is a selection criterion; otherwise the provider is not approved ([ai-providers.md](../privacy/ai-providers.md)) |
 

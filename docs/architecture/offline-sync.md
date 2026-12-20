@@ -532,7 +532,7 @@ A device may hold data whose access was revoked long ago.
 
 The classic bug: a device offline for eight weeks recreates an item deleted meanwhile.
 
-* Every deletion produces a **tombstone** in the change log with a `seq`.
+* Every deletion produces a **tombstone** in the change log with a `seq`, and removes the entity's earlier records in the same transaction: a device behind the cursor pulls only the tombstone, never the text the entity once held ([data-protection.md](./data-protection.md) §5). The cursor does not notice: a gap in a workspace's sequence is already another workspace's row.
 * The **minimum tombstone period** equals the maximum offline window (90 days by default) and is the lower bound for the hard delete in [data-retention.md](./data-retention.md) §4.
 * A cursor older than that period is answered `sync.cursor_too_old`; the client performs a **full resynchronisation** — a delta across a gap would be silently wrong.
 * Mutations on a purged object are rejected with `sync.gone`; the client discards them and may offer the local state for safekeeping.
