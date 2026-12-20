@@ -63,7 +63,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | U.1 Import kinds (#1982), own pull request | closed (merged 2026-12-19) | its pull request |
 | U.2 Files claimed (#2030), own pull request | closed (merged 2026-12-20) | its pull request (#2035) |
 | 1 Supply chain and CI | in progress: the storm red on CI's runner (nightly 50577373233), measured; point 25's proposal waits on the owner | `stages/s1.md` |
-| 2 Files, erasure and privacy | in progress: steps 1 to 8 built, step 9's server built, step 5's scenes compared | `stages/s2.md` |
+| 2 Files, erasure and privacy | in progress: steps 1 to 9 built, step 10 begun, checkpoint gates green on `0e8066eb9` | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | open | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | open | `stages/s4.md` |
 | 5 Live documents and the sync engine | open | `stages/s5.md` |
@@ -86,15 +86,13 @@ State on 2026-12-20:
 - Next: the owner chooses among point 25's three options (the stage file's proposal); then the
   checkpoint's CI run; then stage 2's cut.
 - Alert 153 waits on the owner (`stages/s1.md`, *Not done*).
-- Stage 2: steps 1 to 8 and step 9's server are built (`stages/s2.md`, *Record*). Next: step 9's
-  web app, exactly as `s2.md` *Not done* lists it (`placeCarried` with `placed_media_id`, the
-  paste and the new board from an export, the page's attach, the viewer's `holder` on
-  `startEditing`), tests red first, then the walks `whiteboardmedia` and `fileviewer`; then step
-  10 (its documents include `data.md` §2.5's false sentence, P-S2-15); then the scene
-  `pictures-refused`, the trail's *About* and the MCP check of `replaceCases`; then the
-  checkpoint's gates, each on its own line, with `make e2e SUITES="privacy whiteboardmedia
-  fileviewer branding"`. `make check` compares its own `make generate`: run it on the committed
-  tree and read its exit code, not a pipe's.
+- Stage 2: steps 1 to 9 are built and the checkpoint's gates are green on `0e8066eb9`
+  (`stages/s2.md`, *Record*). Next, exactly as `s2.md` *Not done* names them: step 10's rest (the
+  use cases' words for UC-PRV-01 and UC-PRV-03, the catalogue rows, `data-protection.md` §4 and
+  §4.1, the sentence in `security.md` §9), then #1882's statement, measured first (C-19), with its
+  test; then the scene `pictures-refused` beside the screens; then `make check` and the
+  independent review of the stage, and the CI run by hand. `make check` compares its own
+  `make generate`: run it on the committed tree and read its exit code, not a pipe's.
 - For stage 6: the design system's `Banner` gives its warning tone `role="alert"`; the privacy
   case's waiting banner needs a status read in the page's order (`clients.md` §2). A `role` (or
   `live`) property on `Banner` that leaves today's users as they are, with its story and test, then
