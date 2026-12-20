@@ -63,7 +63,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | U.1 Import kinds (#1982), own pull request | closed (merged 2026-12-19) | its pull request |
 | U.2 Files claimed (#2030), own pull request | closed (merged 2026-12-20) | its pull request (#2035) |
 | 1 Supply chain and CI | in progress: the storm red on CI's runner (nightly 50577373233), measured; point 25's proposal waits on the owner | `stages/s1.md` |
-| 2 Files, erasure and privacy | in progress: steps 1 to 5 built, the interim review answered | `stages/s2.md` |
+| 2 Files, erasure and privacy | in progress: steps 1 to 7 built, step 5's scenes compared | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | open | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | open | `stages/s4.md` |
 | 5 Live documents and the sync engine | open | `stages/s5.md` |
@@ -86,10 +86,15 @@ State on 2026-12-20:
 - Next: the owner chooses among point 25's three options (the stage file's proposal); then the
   checkpoint's CI run; then stage 2's cut.
 - Alert 153 waits on the owner (`stages/s1.md`, *Not done*).
-- Stage 2: steps 1 to 5 are built and the interim review's eleven items answered
-  (`stages/s2.md`, *Record*, *Reviews*). Next: the side-by-side look at step 5's scenes (*Not
-  done*), then step 6, #1545's `EndSignIn`, with the changed confirmations (C-24); then steps 7
-  to 10.
+- Stage 2: steps 1 to 7 are built, step 5's scenes compared and fixed (`stages/s2.md`,
+  *Record*, *The scenes beside the screens*). Next: step 8, #1515's `replaceCases` (contract first,
+  `contract.md` §2.2, `application.md` §2.4, `data.md` §2.4); then steps 9 and 10; then the
+  checkpoint's gates, each on its own line, with `make e2e SUITES="privacy whiteboardmedia
+  fileviewer branding"`. Step 7's scene `pictures-refused` is still to be compared.
+- For stage 6: the design system's `Banner` gives its warning tone `role="alert"`; the privacy
+  case's waiting banner needs a status read in the page's order (`clients.md` §2). A `role` (or
+  `live`) property on `Banner` that leaves today's users as they are, with its story and test, then
+  `PrivacyCaseView.svelte`'s banner passes it.
 
 ## 6. Decisions
 
