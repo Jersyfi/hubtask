@@ -1221,7 +1221,9 @@ and kept records filed under the gone hub go too (`page-restore.md` §12.3).
 **An answer that arrives after a revocation.** A push's answer carries `server_state` on `APPLIED`
 and `MERGED`, and the engine adopts it into the copy (`packages/sync-engine/src/queue.ts:279-282`,
 `#adopt` `:324-332`). If a revocation removed the record while the push was on its way, adopting
-the answer would write it back, unfiled, where no later revocation finds it. Targeted: an answer is
+the answer would write it back, unfiled, where no later revocation finds it; stage 2's `#placed`
+(`queue.ts`) writes a placed element into the entry's set before `#adopt` runs and would leave a
+stub the same way. Targeted: an answer, its placed element included, is
 adopted only into a record the copy still holds, as a prediction or as the earlier state; a record
 the copy no longer holds is not brought back by an answer. The refused list keeps the mutation's
 outcome as today. Test (`packages/sync-engine/test/engine.test.ts`): a push of an entry's change is

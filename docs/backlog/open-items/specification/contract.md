@@ -590,11 +590,11 @@ version only rises (`db/queries/BackupImport.sql`, `data.md` §3.6).
 **Payloads**, as the online inputs name them (read in the descriptors):
 
 - `PAGE_MOVE`: `entity_id` the page; `payload` `{ parent_id?, after_id? }`; the online use case
-  `MovePage` (`core/application/service/knowledge/Pages.go:837-850`).
+  `MovePage` (`core/application/service/knowledge/Pages.go:737-850`).
 - `WHITEBOARD_MOVE`: `entity_id` the board; `payload` `{ parent_page_id?, after_id? }`;
-  `MoveWhiteboard` (`core/application/service/whiteboard/Place.go:151-163`).
+  `MoveWhiteboard` (`core/application/service/whiteboard/Place.go:105-`).
 - `CONTAINER_REORDER`: `entity_id` the hub or collection; `payload` `{ before_container_id? }`;
-  `ReorderContainer` (`core/application/service/work/ReorderContainer.go:219-238`).
+  `ReorderContainer` (`core/application/service/work/ReorderContainer.go:38-`).
 
 A payload field outside these is `sync.field_unknown`, as `Move.go:44-51` refuses one.
 
