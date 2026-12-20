@@ -963,3 +963,36 @@ func TestAFileAttachedAfterThePlanRefusesTheCopy(t *testing.T) {
 		t.Fatalf("%v (%+v); want media.not_found at /attachments/1/media_id", err, problem.Fields)
 	}
 }
+
+// A source cover that is no picture - an office file set before covers were refused (C-52) - is
+// not copied: the copy carries no cover and reports it dropped, and nothing claims the file.
+func TestACoverThatIsNoPictureIsDroppedFromTheCopy(t *testing.T) {
+	h := newDuplicateHarness(t)
+	original := h.withTask()
+	sheet := shared.MustParseID("0192f000-0000-7000-8000-0000000000d1")
+	stored := readyCover(sheet)
+	stored.FileName, stored.ContentType = "plan.xlsx",
+		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+	h.media.stored[sheet] = stored
+	h.media.stored[attachedFileID] = readyAttachment(attachedFileID)
+	original.Cover = &domain.Cover{Kind: domain.CoverImage, MediaID: sheet}
+	h.items.stored[original.ID] = original
+
+	result, err := h.handler.Execute(t.Context(), actor(), DuplicateWorkItemCommand{ItemID: original.ID})
+	if err != nil {
+		t.Fatalf("the copy was refused: %v", err)
+	}
+	if result.Item.Cover != nil || h.media.deltas[sheet] != 0 {
+		t.Errorf("the copy carries %+v and the counts moved %v", result.Item.Cover, h.media.deltas)
+	}
+	found := false
+	for _, reference := range result.DroppedReferences {
+		if reference.Kind == domain.ReferenceCover && reference.ID == sheet.String() &&
+			reference.Code == "media.cover_not_an_image" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("the losses are %+v, want the cover among them", result.DroppedReferences)
+	}
+}

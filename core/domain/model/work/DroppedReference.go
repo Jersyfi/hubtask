@@ -29,6 +29,9 @@ const (
 	// takes one away, since a media object belongs to the tenant rather than to a collection and
 	// therefore resolves wherever an entry lands.
 	ReferenceAttachment ReferenceKind = "ATTACHMENT"
+	// ReferenceCover is a cover a copy may not carry: a file that is no picture, set before such
+	// covers were refused.
+	ReferenceCover ReferenceKind = "COVER"
 	// ReferenceNotes and ReferenceDueDate are values a template's node carries rather than
 	// references: a stamp leaves them out where the collection does not offer them, and the
 	// identifier reported is the new entry's - never the value, which is the person's content.
@@ -103,4 +106,9 @@ func DroppedCapability(itemID shared.ID, kind ReferenceKind, id string) DroppedR
 	return DroppedReference{
 		ItemID: itemID, Kind: kind, ID: id, Code: "items.capability_not_supported",
 	}
+}
+
+// DroppedCover is a cover the copy may not carry, with the code the media module refused it with.
+func DroppedCover(itemID, mediaID shared.ID, code string) DroppedReference {
+	return DroppedReference{ItemID: itemID, Kind: ReferenceCover, ID: mediaID.String(), Code: code}
 }

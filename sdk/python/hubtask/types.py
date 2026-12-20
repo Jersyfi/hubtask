@@ -5234,7 +5234,7 @@ class MoveResult(TypedDict, total=False):
 
 class DroppedReference(TypedDict, total=False):
     item_id: str
-    kind: Required[Literal["LABEL", "BUCKET", "MEMBER", "ASSIGNEE", "ATTACHMENT", "CUSTOM_FIELD", "NOTES", "DUE_DATE"]]
+    kind: Required[Literal["LABEL", "BUCKET", "MEMBER", "ASSIGNEE", "ATTACHMENT", "COVER", "CUSTOM_FIELD", "NOTES", "DUE_DATE"]]
     id: Required[str]
     code: Required[str]
 

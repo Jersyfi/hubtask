@@ -69204,6 +69204,7 @@
               "MEMBER",
               "ASSIGNEE",
               "ATTACHMENT",
+              "COVER",
               "CUSTOM_FIELD",
               "NOTES",
               "DUE_DATE"
@@ -69211,7 +69212,7 @@
           },
           "id": {
             "type": "string",
-            "description": "The reference that could not be carried over: an identifier for a label, a column or an account, and the key itself for a custom field, which has no identifier in a collection that does not define it. For `NOTES` and `DUE_DATE`, which a template's node carries as values rather than references, the identifier of the entry created without them - never the value itself.\n"
+            "description": "The reference that could not be carried over: an identifier for a label, a column, an account or a file - a cover that is no picture is not copied - and the key itself for a custom field, which has no identifier in a collection that does not define it. For `NOTES` and `DUE_DATE`, which a template's node carries as values rather than references, the identifier of the entry created without them - never the value itself.\n"
           },
           "code": {
             "type": "string",

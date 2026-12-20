@@ -4794,6 +4794,7 @@ const (
 	DroppedReferenceKindASSIGNEE    DroppedReferenceKind = "ASSIGNEE"
 	DroppedReferenceKindATTACHMENT  DroppedReferenceKind = "ATTACHMENT"
 	DroppedReferenceKindBUCKET      DroppedReferenceKind = "BUCKET"
+	DroppedReferenceKindCOVER       DroppedReferenceKind = "COVER"
 	DroppedReferenceKindCUSTOMFIELD DroppedReferenceKind = "CUSTOM_FIELD"
 	DroppedReferenceKindDUEDATE     DroppedReferenceKind = "DUE_DATE"
 	DroppedReferenceKindLABEL       DroppedReferenceKind = "LABEL"
@@ -4809,6 +4810,8 @@ func (e DroppedReferenceKind) Valid() bool {
 	case DroppedReferenceKindATTACHMENT:
 		return true
 	case DroppedReferenceKindBUCKET:
+		return true
+	case DroppedReferenceKindCOVER:
 		return true
 	case DroppedReferenceKindCUSTOMFIELD:
 		return true
@@ -19504,7 +19507,7 @@ type DroppedReference struct {
 	// Code A stable message code saying why.
 	Code string `json:"code"`
 
-	// Id The reference that could not be carried over: an identifier for a label, a column or an account, and the key itself for a custom field, which has no identifier in a collection that does not define it. For `NOTES` and `DUE_DATE`, which a template's node carries as values rather than references, the identifier of the entry created without them - never the value itself.
+	// Id The reference that could not be carried over: an identifier for a label, a column, an account or a file - a cover that is no picture is not copied - and the key itself for a custom field, which has no identifier in a collection that does not define it. For `NOTES` and `DUE_DATE`, which a template's node carries as values rather than references, the identifier of the entry created without them - never the value itself.
 	Id string `json:"id"`
 
 	// ItemId The entry that lost it. A move carries a whole subtree, so one operation can drop references from several entries at once.

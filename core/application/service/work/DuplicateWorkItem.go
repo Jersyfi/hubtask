@@ -873,6 +873,18 @@ func (h DuplicateWorkItem) copyOf(
 	if !profile.Allows(domain.CapabilityCover) {
 		copied.Cover = nil
 	}
+	if copied.Cover != nil && !copied.Cover.MediaID.IsZero() {
+		// A cover set before such covers were refused (C-52) is not carried into a new entry.
+		object, err := h.Media.Find(ctx, copied.Cover.MediaID)
+		if err != nil {
+			return domain.WorkItem{}, mediaOrNotFound(err, copied.Cover.MediaID)
+		}
+		if err := object.Cover(); err != nil {
+			made.dropped = append(made.dropped, domain.DroppedCover(
+				copied.ID, copied.Cover.MediaID, shared.AsError(err).DetailCode))
+			copied.Cover = nil
+		}
+	}
 	if !profile.Allows(domain.CapabilityNotes) {
 		copied.Notes = ""
 	}
