@@ -370,6 +370,11 @@ read `restore_run` for the result instead.
   approval's level counts from when it began, and a page's review runs to its verification date.
   A reminder whose moment has passed - an approval's halfway or due notice, a review date - is not
   sent late. A goal whose policy, calendar or entry is gone stays as it stands.
+* **The workspace keeps its address and state** in a restore in place: its short name, its status
+  and its deletion marks stay the live ones, and its version rises above both the live and the
+  archived one. A restore in place starts only in an active workspace, because authentication
+  refuses a suspended one or one pending deletion before any use case runs; whoever wants to
+  restore such a workspace resumes it or cancels the deletion first.
 * **No webhooks are re-delivered**; the archive's outbox is not imported.
 * **No tokens, sessions or sign-in providers are restored** — `identity_provider`, `auth_pending`
   and the session and token tables are not in the archive. Users sign in again; PATs are recreated.

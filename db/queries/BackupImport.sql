@@ -54,19 +54,18 @@ FROM jsonb_populate_record(
   NULL::tenant,
   sqlc.arg('payload')::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
 ) r
+-- In place, the address, the state and the deletion marks stay the live workspace's - an archive
+-- taken before an address change or while suspended would otherwise undo either - and the version
+-- only rises, so whoever keeps the highest version keeps the restored state.
 ON CONFLICT (id) DO UPDATE SET
-  status_before_deletion = EXCLUDED.status_before_deletion,
   starter_answered_at = EXCLUDED.starter_answered_at,
-  slug = EXCLUDED.slug,
   display_name = EXCLUDED.display_name,
-  status = EXCLUDED.status,
   default_locale = EXCLUDED.default_locale,
   default_time_zone = EXCLUDED.default_time_zone,
   settings = EXCLUDED.settings,
   created_at = EXCLUDED.created_at,
   updated_at = EXCLUDED.updated_at,
-  deleted_at = EXCLUDED.deleted_at,
-  version = EXCLUDED.version
+  version = GREATEST(tenant.version, EXCLUDED.version) + 1
 WHERE sqlc.arg('overwrite')::boolean;
 
 -- name: HoldsTenant :one

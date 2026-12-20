@@ -8599,18 +8599,14 @@ FROM jsonb_populate_record(
   $1::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
 ) r
 ON CONFLICT (id) DO UPDATE SET
-  status_before_deletion = EXCLUDED.status_before_deletion,
   starter_answered_at = EXCLUDED.starter_answered_at,
-  slug = EXCLUDED.slug,
   display_name = EXCLUDED.display_name,
-  status = EXCLUDED.status,
   default_locale = EXCLUDED.default_locale,
   default_time_zone = EXCLUDED.default_time_zone,
   settings = EXCLUDED.settings,
   created_at = EXCLUDED.created_at,
   updated_at = EXCLUDED.updated_at,
-  deleted_at = EXCLUDED.deleted_at,
-  version = EXCLUDED.version
+  version = GREATEST(tenant.version, EXCLUDED.version) + 1
 WHERE $2::boolean
 `
 
@@ -8640,6 +8636,9 @@ type ImportTenantParams struct {
 // The upsert's `WHERE @overwrite` is the conflict rule, in the statement rather than in a branch
 // above it: SKIP is the same statement with the flag false, and a row that was neither inserted nor
 // updated returns nothing at all, which is how the caller tells the three outcomes apart.
+// In place, the address, the state and the deletion marks stay the live workspace's - an archive
+// taken before an address change or while suspended would otherwise undo either - and the version
+// only rises, so whoever keeps the highest version keeps the restored state.
 func (q *Queries) ImportTenant(ctx context.Context, arg ImportTenantParams) (int64, error) {
 	result, err := q.db.Exec(ctx, importTenant, arg.Payload, arg.Overwrite)
 	if err != nil {
