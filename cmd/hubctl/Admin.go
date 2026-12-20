@@ -72,6 +72,13 @@ func adminGroup() group {
 				waits:   true,
 			},
 			{
+				name:    "tenant replace-cases",
+				usage:   "<id> --recovery-point <time> --from-cluster <dsn>",
+				summary: "write again the privacy cases a recovery to an earlier point took or set back",
+				run:     adminTenantReplaceCases,
+				waits:   true,
+			},
+			{
 				name:    "tenant reapply-erasures",
 				usage:   "<id> --recovery-point <time> (--from-cluster <dsn> | --from <file>)",
 				summary: "apply again the erasures a recovery to an earlier point undid",
