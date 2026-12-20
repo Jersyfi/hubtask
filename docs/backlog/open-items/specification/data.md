@@ -249,7 +249,9 @@ and keeps both halves in one file, in 0343's shape. See "For the ledger".
   (`:61`) name `('RECEIVED','IN_PROGRESS','BLOCKED')`.
 - `CompleteReappliedErasure` (`:773`) names the same three states. Not in the analysis: a case
   blocked before the recovery point and completed after it must still be completable by
-  `reapplyErasures`. Named for the builder to confirm in the step's brief.
+  `reapplyErasures`. The statement clears the three refusal columns when it completes a case:
+  `dsr_refusal_state_check` refuses a refusal on `COMPLETED`, so a waiting case would otherwise
+  stay uncompletable.
 - `FindDataSubjectRequest` and `ListDataSubjectRequests` select the three refusal columns.
 - `UpdateDataSubjectRequest` (`:33-43`) clears the refusal on *Start again*
   (`BLOCKED → IN_PROGRESS`) and keeps it on a rejection from `BLOCKED`: `refusal_code`,
