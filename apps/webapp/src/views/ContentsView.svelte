@@ -25,7 +25,7 @@
   import { modulesHere } from '../lib/data/modules.ts';
   import { CHANGED_WITHIN, changedFrom, pages, pagesPath, spaceLabelsPath, type ChangedWithin } from '../lib/data/pages.svelte.ts';
   import { people } from '../lib/data/people.svelte.ts';
-  import { boardsPath, placeCarried, readNative, whiteboards } from '../lib/data/whiteboards.svelte.ts';
+  import { boardsPath, readNative, whiteboards } from '../lib/data/whiteboards.svelte.ts';
   import { whiteboardTemplates } from '../lib/data/whiteboardTemplates.svelte.ts';
   import { toast } from '../lib/frame/toasts.svelte.ts';
   import { page as frame } from '../lib/frame/page.svelte.ts';
@@ -302,7 +302,7 @@
         ...(elements && elements.length > 0 ? { elements: elements as never } : {}),
       });
       // An export's pictures and files are placed on the new board, or its readers read none.
-      const failed = imported ? await placeCarried(imported.elements, (id) => whiteboards.placeMedia(made.id, id)) : [];
+      const failed = imported ? await whiteboards.placeOnNew(made, imported.elements) : [];
       if (failed.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: String(failed.length) }), tone: 'warning' });
       imported = undefined;
       isMaking = false;

@@ -635,9 +635,13 @@
     void carry(next);
   }
 
-  /** Pictures and files pasted from another board are placed on this one, or its readers read none. */
+  /**
+   * Pictures and files pasted from another board are placed on this one, or its readers read none;
+   * an office file is placed as this board's own copy, which the pasted objects then draw.
+   */
   async function carry(next: readonly Element[]) {
-    const failed = await placeCarried(next, (id) => whiteboards.placeMedia(store.board.id, id));
+    const { elements, failed } = await placeCarried(next, (id) => whiteboards.placeMedia(store.board.id, id));
+    store.nameCopies(elements);
     if (failed.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: String(failed.length) }), tone: 'warning' });
   }
 

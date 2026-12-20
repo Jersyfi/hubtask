@@ -7,7 +7,7 @@
 
 import type { Element } from '@hubtask/whiteboard';
 
-import { placeTemplateFiles } from '../../data/whiteboards.ts';
+import { placeCarried } from '../../data/whiteboards.ts';
 import { whiteboards } from '../../data/whiteboards.svelte.ts';
 import { whiteboardTemplates } from '../../data/whiteboardTemplates.svelte.ts';
 import { toast } from '../../frame/toasts.svelte.ts';
@@ -26,7 +26,7 @@ export async function putStart(store: BoardStore, choice: Start, name: string): 
     const read = await whiteboardTemplates.read(id);
     // Its files are placed on this board first, or its readers read none; an office file is placed
     // as the board's own copy, which the objects put then name.
-    const { elements, failed } = await placeTemplateFiles(read.elements as Element[], (media) => whiteboards.placeMedia(store.board.id, media));
+    const { elements, failed } = await placeCarried(read.elements as Element[], (media) => whiteboards.placeMedia(store.board.id, media));
     store.putOwnTemplate(elements, name);
     if (failed.length > 0) toast.show({ text: t('app.whiteboards.carried_unplaced', { count: String(failed.length) }), tone: 'warning' });
     return true;

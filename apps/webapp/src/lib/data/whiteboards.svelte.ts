@@ -15,11 +15,11 @@ import type {
   Whiteboard, WhiteboardChange, WhiteboardConversion, WhiteboardConvertRequest, WhiteboardCreate, WhiteboardExport, WhiteboardRead, WhiteboardVersionList, WhiteboardVersionRead,
   WhiteboardBacklinkList, WhiteboardComment, WhiteboardCommentCreate, WhiteboardMediaPlacement, WhiteboardMove,
 } from '@hubtask/sync-engine';
-import { SCENE_VERSION } from '@hubtask/whiteboard';
+import { SCENE_VERSION, type Element } from '@hubtask/whiteboard';
 
 import { engine, INTENT } from './engine.ts';
 import { etagFor } from './etag.ts';
-import { BoardVersions, liveBoardPath, sceneChange } from './whiteboards.ts';
+import { BoardVersions, liveBoardPath, placeCarried, sceneChange } from './whiteboards.ts';
 
 export * from './whiteboards.ts';
 
@@ -136,6 +136,17 @@ class Whiteboards {
   /** An upload made one of the board's files, so its readers read it (UC-CNV-08). */
   placeMedia(boardId: string, mediaId: string): Promise<WhiteboardMediaPlacement> {
     return engine.mutate('POST', `${boardPath(boardId)}/media`, { media_id: mediaId }, { invalidates: [] });
+  }
+
+  /**
+   * The files of a board just made from an export placed on it, and its scene saved again where an
+   * office file became the board's own copy, so the board draws that copy (UC-CNV-08 check 2).
+   * Answers the uploads that could not be placed.
+   */
+  async placeOnNew(made: WhiteboardRead, elements: readonly Element[]): Promise<string[]> {
+    const placed = await placeCarried(elements, (id) => this.placeMedia(made.id, id));
+    if (placed.elements.some((e, i) => e !== elements[i])) await this.saveScene(made, placed.elements as never);
+    return placed.failed;
   }
 
   /** What points at the board: pages, entries' texts and other boards, each the reader may see (UC-CNV-07). */

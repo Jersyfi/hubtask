@@ -482,6 +482,20 @@ test('a put refused and tried again counts each picture placed once', async () =
   assert.deepEqual(said, ['counted', 'counted']);
 });
 
+test('an import puts its objects as the board holds them: an office file named by the board\'s own copy (UC-CNV-08 check 2)', async () => {
+  const elements = [
+    { id: 'i1', kind: 'IMAGE', x: 0, y: 0, width: 10, height: 10, media_id: 'm1' },
+    { id: 'f1', kind: 'FILE', x: 0, y: 0, width: 10, height: 10, media_id: 'plan' },
+  ] as Element[];
+  let put: readonly Element[] = [];
+  await bringIn(elements, new Set(), {
+    place: async (id) => ({ placed_media_id: id === 'plan' ? 'own-plan' : id }),
+    placed: () => {},
+    put: (placed) => { put = placed; return true; },
+  });
+  assert.deepEqual(put.map((e) => e.media_id), ['m1', 'own-plan']);
+});
+
 test('the flow hands the same placed pictures to every put of its preview', async () => {
   const sets: Set<string>[] = [];
   let isTaken = false;

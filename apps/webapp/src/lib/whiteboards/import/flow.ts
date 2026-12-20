@@ -130,18 +130,25 @@ export function placedAt(elements: readonly Element[], at: Point, newId: () => s
 
 /**
  * An import put on the open board: the pictures it carried placed first, each counted once placed,
- * as the server counts a board's files at placing; then the objects put. A put refused afterwards
- * leaves the placements counted, since they stand on the server; `counted` holds them, so a put
- * tried again counts none twice, as the server holds a file placed twice once.
+ * as the server counts a board's files at placing; then the objects put as the board holds them,
+ * an office file named by the board's own copy. A put refused afterwards leaves the placements
+ * counted, since they stand on the server; `counted` holds them, so a put tried again counts none
+ * twice, as the server holds a file placed twice once.
  */
-export async function bringIn(elements: readonly Element[], counted: Set<string>, steps: { place: (mediaId: string) => Promise<unknown>; placed: () => void; put: () => boolean }): Promise<{ isPut: boolean; unplaced: string[] }> {
-  const unplaced = await placeCarried(elements, async (id) => {
-    await steps.place(id);
-    if (counted.has(id)) return;
-    counted.add(id);
-    steps.placed();
+export async function bringIn(
+  elements: readonly Element[],
+  counted: Set<string>,
+  steps: { place: (mediaId: string) => Promise<{ placed_media_id?: string } | void>; placed: () => void; put: (elements: Element[]) => boolean },
+): Promise<{ isPut: boolean; unplaced: string[] }> {
+  const { elements: held, failed } = await placeCarried(elements, async (id) => {
+    const placement = await steps.place(id);
+    if (!counted.has(id)) {
+      counted.add(id);
+      steps.placed();
+    }
+    return placement ?? {};
   });
-  return { isPut: steps.put(), unplaced };
+  return { isPut: steps.put(held), unplaced: failed };
 }
 
 /** A new board's name: the file's own title, else the file's name without its extension (a package's two). */

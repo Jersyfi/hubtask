@@ -45,7 +45,7 @@ import { media } from '../../data/media.svelte.ts';
 import { unsentDocuments } from '../../data/unsentdocs.ts';
 import { liveKeeper } from '../../data/unsentkeeper.ts';
 import { manifest } from '../../data/capabilities.svelte.ts';
-import { BOARD_COLOURS, boardCommentsPath, chipEntries, chipLabel, entryOfNote, linkAddress, pinOf, placeCarried, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
+import { BOARD_COLOURS, boardCommentsPath, chipEntries, chipLabel, entryOfNote, linkAddress, pinOf, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
 import type { WhiteboardConversion } from '@hubtask/sync-engine';
 import { toast, type ToastHandle } from '../../frame/toasts.svelte.ts';
 import { hasMark, withMark } from './marks.ts';
@@ -2622,7 +2622,7 @@ export class BoardStore {
     const at = new Date().toISOString();
     if (target === 'new') {
       const made = await whiteboards.create(this.board.hub_id, { title: titleOf(conversion.title, fileName), elements: elements as never });
-      const unplaced = await placeCarried(elements, (id) => whiteboards.placeMedia(made.id, id));
+      const unplaced = await whiteboards.placeOnNew(made, elements);
       handTo(handing(), made.id, { name: fileName, at, target, report, ids: elements.map((e) => e.id), unplaced: unplaced.length, isUnsaid: true });
       this.#navigate(`/whiteboards/${made.id}`);
       return true;
@@ -2635,10 +2635,10 @@ export class BoardStore {
     const { isPut, unplaced } = await bringIn(next, placed, {
       place: (id) => whiteboards.placeMedia(this.board.id, id),
       placed: () => { this.fileCount += 1; },
-      put: () => {
+      put: (held) => {
         this.history.stopCapturing();
         const before = this.history.size;
-        const isTaken = this.putAll(next, said, true);
+        const isTaken = this.putAll(held, said, true);
         this.history.stopCapturing();
         step = this.history.mark(before);
         return isTaken;
@@ -2662,6 +2662,18 @@ export class BoardStore {
     const area = bounds(next.map((e) => this.byId.get(e.id) ?? e));
     if (area) this.view = fitShown(this.view, area, this.room(true));
     return true;
+  }
+
+  /**
+   * Names the board's own copy in pasted objects that drew the upload it was made of: an office
+   * file pasted from another board is placed as this board's copy (UC-CNV-08 check 2). An object
+   * taken off meanwhile is left.
+   */
+  nameCopies(placed: readonly Element[]): void {
+    for (const e of placed) {
+      const held = this.byId.get(e.id);
+      if (held && e.media_id && held.media_id !== e.media_id) this.model.update(e.id, { media_id: e.media_id });
+    }
   }
 
   /** The last import's objects that still stand on the board: what *Take back* would take off. */
