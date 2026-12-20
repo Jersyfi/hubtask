@@ -413,3 +413,19 @@ func TestACoverTheSetterMayNotReadIsNotFound(t *testing.T) {
 		})
 	}
 }
+
+// A cover is a picture: an office file staged as a cover is refused at the cover's writer, so no
+// entry, and no duplicate of one, carries a file an edit would rewrite.
+func TestAnOfficeFileIsNoCover(t *testing.T) {
+	h := newCoverHarness(t)
+	h.withItem(domain.ItemTask, nil)
+	object := readyCover(pictureID)
+	object.FileName = "plan.docx"
+	object.ContentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+	h.media.stored[pictureID] = object
+
+	_, err := h.set.Execute(t.Context(), actor(), imageCmd(pictureID))
+	if err == nil || shared.AsError(err).DetailCode != "media.cover_not_an_image" || len(h.items.covers) != 0 {
+		t.Fatalf("covered %v, %v; want media.cover_not_an_image", h.items.covers, err)
+	}
+}

@@ -412,3 +412,21 @@ func TestAPictureIsBoundedInPixels(t *testing.T) {
 		}
 	}
 }
+
+// A cover is drawn on the entry's card: one of the four picture types, never an office file or a
+// sound, which an edit would rewrite or nobody could draw.
+func TestACoverIsOneOfTheFourPictureTypes(t *testing.T) {
+	for contentType, want := range map[string]string{
+		"image/png": "", "image/webp": "", "audio/mpeg": "media.cover_not_an_image",
+		"application/vnd.openxmlformats-officedocument.wordprocessingml.document": "media.cover_not_an_image",
+	} {
+		object := media.Object{Usage: media.UsageCover, Status: media.StatusReady, ContentType: contentType}
+		if got := detailOf(object.Cover()); got != want {
+			t.Errorf("a cover of type %s answered %q, want %q", contentType, got, want)
+		}
+	}
+	staged := media.Object{Usage: media.UsageAttachment, Status: media.StatusReady, ContentType: "image/png"}
+	if got := detailOf(staged.Cover()); got != "media.usage_mismatch" {
+		t.Errorf("an attachment as a cover answered %q", got)
+	}
+}

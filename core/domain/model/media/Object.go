@@ -287,6 +287,19 @@ func (o Object) Emblem() error {
 	return o.drawablePicture(UsageDeskLogo)
 }
 
+// Cover answers whether the object may be an entry's cover: staged as one, by Attachable's rules,
+// and one of the four picture types by its judged type. An office file would be rewritten by an
+// edit, and anything else cannot be drawn on a card.
+func (o Object) Cover() error {
+	if err := o.Attachable(UsageCover); err != nil {
+		return err
+	}
+	if DeliveryFor(o.ContentType) != DispositionInline || !IsWorkspacePictureType(o.ContentType) {
+		return NotAPicture(UsageCover)
+	}
+	return nil
+}
+
 // workspacePictureTypes is what a workspace's picture is (ADR-0112, "Raster only"): a list of its
 // own, not the inline list, which also holds what a browser plays - a video or a sound is inert, but
 // no picture to put in a header or on a public card.
@@ -330,6 +343,7 @@ var notAPictureCodes = map[Usage]string{
 	UsageAvatar:        "media.avatar_not_an_image",
 	UsageDeskLogo:      "media.logo_not_an_image",
 	UsageWorkspaceLogo: "media.workspace_logo_not_an_image",
+	UsageCover:         "media.cover_not_an_image",
 }
 
 // NotAPicture is the refusal of a file staged as a picture that is none, or whose size cannot be

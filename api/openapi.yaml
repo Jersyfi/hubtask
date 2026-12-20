@@ -24015,7 +24015,8 @@ paths:
         Puts a cover on the entry: a colour token, or an image by its media identifier. Only a
         type whose profile carries the COVER capability has one - by default a task, and neither
         a work package nor an activity. An image has to be a READY media object of usage COVER in
-        this workspace. Replacing a cover is this call again; the displaced image loses a
+        this workspace and a PNG, JPEG, GIF or WebP picture (`media.cover_not_an_image` otherwise).
+        Replacing a cover is this call again; the displaced image loses a
         reference and is cleaned up by the reconciliation job once nothing points at it.
       parameters:
         - $ref: "#/components/parameters/IfMatch"

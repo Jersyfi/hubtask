@@ -43502,13 +43502,13 @@ type ClientInterface interface {
 	// SetCoverWithBody performs a PUT /items/{itemId}/cover (the `SetCover` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace. Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
+	// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace and a PNG, JPEG, GIF or WebP picture (`media.cover_not_an_image` otherwise). Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
 	SetCoverWithBody(ctx context.Context, itemId ItemId, params *SetCoverParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetCover performs a PUT /items/{itemId}/cover (the `SetCover` operationId) request.
 	// Takes a body of the `application/json` content type.
 	//
-	// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace. Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
+	// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace and a PNG, JPEG, GIF or WebP picture (`media.cover_not_an_image` otherwise). Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
 	SetCover(ctx context.Context, itemId ItemId, params *SetCoverParams, body SetCoverJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetCustomFieldWithBody performs a PUT /items/{itemId}/custom-fields/{key} (the `SetCustomField` operationId) request,
@@ -63547,7 +63547,7 @@ func (c *Client) ClearCover(ctx context.Context, itemId ItemId, params *ClearCov
 // SetCoverWithBody performs a PUT /items/{itemId}/cover (the `SetCover` operationId) request,
 // with any type of body and a specified content type.
 //
-// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace. Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
+// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace and a PNG, JPEG, GIF or WebP picture (`media.cover_not_an_image` otherwise). Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
 func (c *Client) SetCoverWithBody(ctx context.Context, itemId ItemId, params *SetCoverParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetCoverRequestWithBody(c.Server, itemId, params, contentType, body)
 	if err != nil {
@@ -63563,7 +63563,7 @@ func (c *Client) SetCoverWithBody(ctx context.Context, itemId ItemId, params *Se
 // SetCover performs a PUT /items/{itemId}/cover (the `SetCover` operationId) request.
 // Takes a body of the `application/json` content type.
 //
-// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace. Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
+// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace and a PNG, JPEG, GIF or WebP picture (`media.cover_not_an_image` otherwise). Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
 func (c *Client) SetCover(ctx context.Context, itemId ItemId, params *SetCoverParams, body SetCoverJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetCoverRequest(c.Server, itemId, params, body)
 	if err != nil {
@@ -128853,7 +128853,7 @@ type ClientWithResponsesInterface interface {
 	// SetCoverWithBodyWithResponse performs a PUT /items/{itemId}/cover (the `SetCover` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace. Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
+	// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace and a PNG, JPEG, GIF or WebP picture (`media.cover_not_an_image` otherwise). Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	SetCoverWithBodyWithResponse(ctx context.Context, itemId ItemId, params *SetCoverParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetCoverResult, error)
@@ -128861,7 +128861,7 @@ type ClientWithResponsesInterface interface {
 	// SetCoverWithResponse performs a PUT /items/{itemId}/cover (the `SetCover` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace. Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
+	// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace and a PNG, JPEG, GIF or WebP picture (`media.cover_not_an_image` otherwise). Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
 	SetCoverWithResponse(ctx context.Context, itemId ItemId, params *SetCoverParams, body SetCoverJSONRequestBody, reqEditors ...RequestEditorFn) (*SetCoverResult, error)
 
 	// SetCustomFieldWithBodyWithResponse performs a PUT /items/{itemId}/custom-fields/{key} (the `SetCustomField` operationId) request,
@@ -193634,7 +193634,7 @@ func (c *ClientWithResponses) ClearCoverWithResponse(ctx context.Context, itemId
 // SetCoverWithBodyWithResponse performs a PUT /items/{itemId}/cover (the `SetCover` operationId) request,
 // with any type of body and a specified content type.
 //
-// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace. Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
+// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace and a PNG, JPEG, GIF or WebP picture (`media.cover_not_an_image` otherwise). Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) SetCoverWithBodyWithResponse(ctx context.Context, itemId ItemId, params *SetCoverParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetCoverResult, error) {
@@ -193648,7 +193648,7 @@ func (c *ClientWithResponses) SetCoverWithBodyWithResponse(ctx context.Context, 
 // SetCoverWithResponse performs a PUT /items/{itemId}/cover (the `SetCover` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace. Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
+// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace and a PNG, JPEG, GIF or WebP picture (`media.cover_not_an_image` otherwise). Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
 func (c *ClientWithResponses) SetCoverWithResponse(ctx context.Context, itemId ItemId, params *SetCoverParams, body SetCoverJSONRequestBody, reqEditors ...RequestEditorFn) (*SetCoverResult, error) {
 	rsp, err := c.SetCover(ctx, itemId, params, body, reqEditors...)
 	if err != nil {

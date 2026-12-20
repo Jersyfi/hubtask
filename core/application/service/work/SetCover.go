@@ -295,15 +295,15 @@ func (w CoverWriter) wanted(
 
 // ensureImageUsable refuses a media object that may not stand behind a cover.
 //
-// The judgement is the media domain's rather than this one's: READY, staged as a cover, and not on
-// its way out (media.Object.Attachable). What this adds is the tenant, which is not a question at
+// The judgement is the media domain's rather than this one's: staged as a cover, not on its way
+// out, and a picture (media.Object.Cover). What this adds is the tenant, which is not a question at
 // all - row level security answers it by not returning another tenant's row (ADR-0010).
 func (w CoverWriter) ensureImageUsable(ctx context.Context, mediaID shared.ID) error {
 	object, err := w.Media.Find(ctx, mediaID)
 	if err != nil {
 		return mediaOrNotFound(err, mediaID)
 	}
-	return object.Attachable(media.UsageCover)
+	return object.Cover()
 }
 
 // mediaOrNotFound turns a missing media record into the words a client can act on. One spelling for

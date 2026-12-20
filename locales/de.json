@@ -1704,6 +1704,7 @@
   "media.not_ready": "Dieses Medienobjekt ist nicht bereit. Bestätige zuerst seinen Upload.",
   "media.avatar_not_an_image": "Ein Bild von dir muss ein PNG-, JPEG-, GIF- oder WebP-Bild sein.",
   "media.logo_not_an_image": "Das Logo eines Service Desks muss ein PNG-, JPEG-, GIF- oder WebP-Bild sein.",
+  "media.cover_not_an_image": "Ein Titelbild muss ein PNG-, JPEG-, GIF- oder WebP-Bild sein.",
   "media.workspace_logo_not_an_image": "Logo und Symbol eines Arbeitsbereichs müssen PNG-, JPEG-, GIF- oder WebP-Bilder sein.",
   "media.picture_too_large": "Ein Bild darf höchstens {max_side} Pixel breit und hoch sein und insgesamt höchstens {max_pixels} Pixel haben.",
   "servicedesk.logo_needs_a_collection": "Nur eine Sammlung, die als Service dient, zeigt ein Logo; ein Hub nicht.",
