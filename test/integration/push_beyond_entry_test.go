@@ -268,9 +268,11 @@ func TestEveryKindBeyondTheEntryLandsThroughThePushAndOnlyOnce(t *testing.T) {
 		collection.String()); rows != 1 {
 		t.Errorf("the template was applied %d times", rows)
 	}
-	if rows := countIn(ctx, t, `SELECT count(*) FROM change_log WHERE entity = 'label' AND entity_id = $1 AND op = 'UPSERT' AND payload ? 'collection_id'`,
+	// The deletion stands for the label's whole past, its creation included (offline-sync.md §7):
+	// one record, and a second push wrote none after it.
+	if rows := countIn(ctx, t, `SELECT count(*) FROM change_log WHERE entity = 'label' AND entity_id = $1`,
 		label.String()); rows != 1 {
-		t.Errorf("the label was created %d times", rows)
+		t.Errorf("the change log holds %d records of the label, want its deletion alone", rows)
 	}
 }
 
