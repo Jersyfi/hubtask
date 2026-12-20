@@ -63,7 +63,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | U.1 Import kinds (#1982), own pull request | closed (merged 2026-12-19) | its pull request |
 | U.2 Files claimed (#2030), own pull request | closed (merged 2026-12-20) | its pull request (#2035) |
 | 1 Supply chain and CI | in progress: the storm red on CI's runner (nightly 50577373233), measured; point 25's proposal waits on the owner | `stages/s1.md` |
-| 2 Files, erasure and privacy | in progress: the second fix review answered but findings 5, 6, 7, 9; the leftovers open | `stages/s2.md` |
+| 2 Files, erasure and privacy | in progress: the third fix review answered but the engine's part of 8, 10's page tests and 11 | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | open | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | open | `stages/s4.md` |
 | 5 Live documents and the sync engine | open | `stages/s5.md` |
@@ -86,15 +86,14 @@ State on 2026-12-20:
 - Next: the owner chooses among point 25's three options (the stage file's proposal); then the
   checkpoint's CI run; then stage 2's cut.
 - Alert 153 waits on the owner (`stages/s1.md`, *Not done*).
-- Stage 2: steps 1 to 10 are built; the second fix review is answered in `stages/s2.md`,
-  *Reviews*: findings 1 to 6, 8 to 12 and the checkpoint's finding 8 fixed (`09454e557` to
-  `9d9a51c0c`); the final gates ran on `807354d1a` (*Record*). Next, in order: (1) finding 7 of
-  the second fix review (`s2.md`, *Not done*; needs a migration for a copy's source) and the
-  cover that is an office file; (2) the tests for the page's attach and cover and
-  `BoardStore.nameCopies`; (3) the scene `pictures-refused` beside the screens and
-  `error={failure}` on `UploadField` in `PictureField.svelte` and `DeskLogoPanel.svelte`; (4) the
-  independent review of this round; (5) the final gates again on the last tree; then the row
-  above `done (worker)` and the checkpoint's CI run.
+- Stage 2: the third fix review is answered in `stages/s2.md`, *Reviews* (`1f97c3dc7` to
+  `11baed384`); the final gates ran on the last code tree (*Record*). Next, in order: (1) the
+  engine's dangling element, exactly as `s2.md` *Not done* lists it (contract field, push answer,
+  `queue.ts`); (2) a walk, red first, for the pictures' refusal linked to its field, then
+  `error={failure}` in `PictureField.svelte` and `DeskLogoPanel.svelte`, and the scene
+  `pictures-refused` beside the screens; (3) tests for `PageEditor.putFile` and
+  `PageCover.upload`; (4) the independent review of this round; (5) the final gates again; then
+  the row above `done (worker)` and the checkpoint's CI run.
 - For stage 6: the design system's `Banner` gives its warning tone `role="alert"`; the privacy
   case's waiting banner needs a status read in the page's order (`clients.md` §2). A `role` (or
   `live`) property on `Banner` that leaves today's users as they are, with its story and test, then
