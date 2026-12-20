@@ -336,6 +336,29 @@ func (q *Queries) ForgetDevice(ctx context.Context, arg ForgetDeviceParams) (For
 	return i, err
 }
 
+const forgetEarlierChanges = `-- name: ForgetEarlierChanges :execrows
+DELETE FROM change_log
+WHERE tenant_id = current_tenant_id() AND entity_id = $1
+  AND entity = $2 AND op = 'UPSERT'
+`
+
+type ForgetEarlierChangesParams struct {
+	EntityID pgtype.UUID
+	Entity   string
+}
+
+// An entity's earlier records, removed before its deletion is written: each mirrors the row as it
+// then was, its text included, and a device behind the cursor needs only the deletion
+// (data-protection.md §5). Only an upsert carries a payload. The cursor tolerates the gap: a gap in
+// a workspace's sequence is already another workspace's row.
+func (q *Queries) ForgetEarlierChanges(ctx context.Context, arg ForgetEarlierChangesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, forgetEarlierChanges, arg.EntityID, arg.Entity)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const holdsTombstone = `-- name: HoldsTombstone :one
 SELECT EXISTS (
   SELECT 1 FROM tombstone

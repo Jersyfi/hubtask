@@ -15,6 +15,15 @@ INSERT INTO change_log (
   sqlc.arg('hlc'), sqlc.arg('occurred_at'), sqlc.narg('payload')
 );
 
+-- name: ForgetEarlierChanges :execrows
+-- An entity's earlier records, removed before its deletion is written: each mirrors the row as it
+-- then was, its text included, and a device behind the cursor needs only the deletion
+-- (data-protection.md §5). Only an upsert carries a payload. The cursor tolerates the gap: a gap in
+-- a workspace's sequence is already another workspace's row.
+DELETE FROM change_log
+WHERE tenant_id = current_tenant_id() AND entity_id = sqlc.arg('entity_id')
+  AND entity = sqlc.arg('entity') AND op = 'UPSERT';
+
 -- name: ReadChangesAfter :many
 -- One batch of the change log, in cursor order. What the stream sends and what `:pull` will page.
 --

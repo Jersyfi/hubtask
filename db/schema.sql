@@ -3915,6 +3915,8 @@ CREATE TABLE change_log_2026_08 PARTITION OF change_log
   FOR VALUES FROM ('2026-08-01') TO ('2026-09-01');
 CREATE TABLE change_log_default PARTITION OF change_log DEFAULT;
 CREATE INDEX change_log_pull_idx ON change_log (tenant_id, seq) INCLUDE (entity, entity_id, op);
+-- One entity's records, which a deletion removes before it is written (migration 0500).
+CREATE INDEX change_log_entity_idx ON change_log (tenant_id, entity_id);
 
 -- The wake-up for the change stream (ADR-0007). A trigger rather than a NOTIFY in the
 -- application: every path that records a change would otherwise have to remember to announce it,

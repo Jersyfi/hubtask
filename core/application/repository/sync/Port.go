@@ -69,6 +69,10 @@ type Change struct {
 	// carried in the context (appshared.ContextWithReadings), the way the device is, so that
 	// fifty-five writers need not know a push exists.
 	Field string
+	// Replaces marks an entry that stands for its entity's whole past, as a deletion does: a
+	// comment taken back, whose words are gone. The entity's earlier entries are removed when it is
+	// written, so that none keeps the words (data-protection.md §5).
+	Replaces bool
 	// Payload is the changed fields. Nil on a deletion - there is nothing left to describe, and a
 	// tombstone carries no content by design.
 	Payload map[string]any
