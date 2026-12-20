@@ -5,6 +5,7 @@ package importer_test
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,10 +14,15 @@ import (
 )
 
 func TestParseKindReadsTheContractsEnumAndRefusesTheRest(t *testing.T) {
-	for _, value := range []string{"CSV", "TRELLO", "GOOGLE_TASKS", "MICROSOFT_TODO", "JIRA", "CONFLUENCE", "MARKDOWN", "HTML", "DOCX"} {
-		kind, err := importer.ParseKind(value)
-		if err != nil || string(kind) != value {
-			t.Errorf("%s: %v %v", value, kind, err)
+	contract := []importer.Kind{"CSV", "TRELLO", "GOOGLE_TASKS", "MICROSOFT_TODO", "JIRA", "CONFLUENCE",
+		"MARKDOWN", "HTML", "DOCX", "XLSX"}
+	if !slices.Equal(importer.Kinds(), contract) {
+		t.Errorf("Kinds() = %v, the contract's enum is %v", importer.Kinds(), contract)
+	}
+	for _, want := range contract {
+		kind, err := importer.ParseKind(string(want))
+		if err != nil || kind != want {
+			t.Errorf("%s: %v %v", want, kind, err)
 		}
 	}
 	for _, value := range []string{"", "csv", "jira", "SPREADSHEET"} {

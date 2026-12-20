@@ -1123,7 +1123,8 @@ jobs:
   #
   # Each leg then walks its app (UC-SYN-07 check 9): the debug build with the `walk` feature against
   # a real server on the runner's own PostgreSQL, driven by the engine's own WebDriver - WebKitGTK's
-  # WebKitWebDriver, the runner's msedgedriver for WebView2, its chromedriver for Android's system
+  # WebKitWebDriver, msedgedriver of the WebView2 runtime's major (`edgedriver.mjs`: the runner's,
+  # or the runtime's exact version from Microsoft), the runner's chromedriver for Android's system
   # WebView on an emulator (`apps/webapp/e2e/webview/smoke.mjs`). A failure in one engine fails
   # the lane; `fail-fast` stays off so the other two still say whether they pass.
   shell:
