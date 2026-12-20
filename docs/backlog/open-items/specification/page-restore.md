@@ -164,7 +164,7 @@ The erasure is undone. This is a privacy defect of its own, independent of #1819
 
 ### 3.1 Data
 
-Two migrations, numbered by the ledger: **0486** and **0492**. 0486 is the gate's migration.
+Two migrations, numbered by the ledger: **0489** and **0495**. 0489 is the gate's migration.
 
 ```sql
 -- 0486_realtime_document_generation.sql
@@ -173,7 +173,7 @@ Two migrations, numbered by the ledger: **0486** and **0492**. 0486 is the gate'
 -- earlier generations' history, never handed out again; a page's new generation owes its seed
 -- until a writer's seed is stored as its snapshot. Expand only: an older binary reads none of these
 -- columns, and nothing writes a generation other than 0 until the compatibility floor reaches this
--- migration. The check is validated by 0492.
+-- migration. The check is validated by 0495.
 -- +goose Up
 ALTER TABLE realtime_document
   ADD COLUMN IF NOT EXISTS generation       bigint      NOT NULL DEFAULT 0,
@@ -230,7 +230,7 @@ ALTER TABLE realtime_document VALIDATE CONSTRAINT realtime_document_generation_c
 
 No new column carries an inline check; every default is a constant, so no row is rewritten and the
 table's lock is held only for the catalogue change. Every existing row is generation 0, base 0,
-nothing owed, no cause, so 0492 finds nothing to refuse.
+nothing owed, no cause, so 0495 finds nothing to refuse.
 
 **What a generation is.** 0 is the generation of every row made before the gate opened. Once it is
 open, every row starts at a generation drawn at random between 1 and 2^53 − 1 (the `RandomSource`
@@ -373,7 +373,7 @@ or board removed. Every new method gets a Testcontainers test and a cross-tenant
 ### 3.4 Application
 
 **The realtime service** (`core/application/service/realtime/Documents.go`) gains `Random
-clock.RandomSource`, `Floor persistence.CompatibilityFloor` with `GateMigration` (0486, as
+clock.RandomSource`, `Floor persistence.CompatibilityFloor` with `GateMigration` (0489, as
 `LadderGate`), and an optional `Seeder` a kind's `Locator` implements: `SeedText(ctx, actor, id)
 (string, error)`. The page's locator (`core/application/service/knowledge/Locator.go:23-53`)
 answers the page's written text: the draft's body where a draft waits and `Pending()` holds
@@ -452,7 +452,7 @@ hand-out's end of #1950.
 
 **The announcement.** No feature key announces `live_generation`. A client sends it only with a
 generation it received in a `103`; a server sends `103` only once the gate is open; and the gate
-opens only when every server that can run is at or above 0486, so every server it can reach takes
+opens only when every server that can run is at or above 0489, so every server it can reach takes
 the member. `103` is the announcement the concept's rule asks for (README §1.2): a client never
 sends the member to a server that has not said it takes it.
 
@@ -567,14 +567,14 @@ comes back through the page's and the board's own rows (O-6).
 ### 3.7 Rolling update
 
 - **Gate closed** — from this release's rollout until the next release's first migration raises the
-  floor to 0486: no `103`, no reset, no generation drawn, `OpenRealtimeDocument` as today, `stated`
+  floor to 0489: no `103`, no reset, no generation drawn, `OpenRealtimeDocument` as today, `stated`
   unread, the older-client rules off, no whole state kept. Clients run today's path and never send
   `live_generation`. What changes already: a restore job this release's pods run writes no
   live-document rows under `MERGE` or `SELECTIVE`; the client's opening offers its subprotocol,
   which no server reads yet. R-3 stays until the gate opens.
 - **Gate open** — every pod runs this release or later, because the floor refuses an older binary,
   so every pod guards every write by generation and accepts `live_generation` (no `422
-  usecase.field_unknown`). A rollback can only go to a binary at or above 0486.
+  usecase.field_unknown`). A rollback can only go to a binary at or above 0489.
 - **An older client against a newer server** — a tab of an earlier release, open since before this
   release rolled out. It offers no generation, so it writes only documents of generation 0: pages
   and boards that had a live document before the gate opened and were never reset since. Every page
@@ -585,7 +585,7 @@ comes back through the page's and the board's own rows (O-6).
   working (README §1.2) does not hold; O-4 says what such a tab loses.
 - **A newer client against an older server** — no `103` arrives; today's path; no new member sent.
 - **The contract step** goes into `versioning-release.md`, "Scheduled contract steps": the next
-  release's first migration raises the floor to at least 0486, held by a test in the style of
+  release's first migration raises the floor to at least 0489, held by a test in the style of
   `TestTheSlimEntrysContractStepsAreDueOnTime`.
 
 ---
@@ -890,9 +890,9 @@ committed; the tests above prove the checks.
     margin.
   - *A shape above 16 MiB*: that page cannot be compacted today either. The snapshot bound rises to
     the measured largest state rounded up to the next power of two, in two migrations of this
-    release — 0493 adds the wider check `NOT VALID`, 0494 (`NO TRANSACTION`) validates it — and one
+    release — 0496 adds the wider check `NOT VALID`, 0497 (`NO TRANSACTION`) validates it — and one
     of the next release, which drops the narrower check once no binary that wrote against it runs
-    (with the floor raise to 0486). `MaxSnapshotBytes` and the read limit follow. No door refuses a
+    (with the floor raise to 0489). `MaxSnapshotBytes` and the read limit follow. No door refuses a
     restore for size.
   - At run time a state above the bound (a shape nobody measured) is never sent: the client sends
     `106` with its size and shows `app.pages.status_too_large`; the server counts it once per
@@ -1073,7 +1073,7 @@ ALTER TABLE page VALIDATE CONSTRAINT page_live_erasures_check;
 The page table is large; the column's default is a constant, so no row is rewritten, and the scan
 runs in D without the ADD's lock. `TestARestoreWritesBackEveryColumnTheSchemaHolds` sees the column
 named in `ImportPage`. Part 2's server pieces read the count only once the floor reaches C, as
-Part 1 waits for 0486.
+Part 1 waits for 0489.
 
 ## 13. Sequences (Part 2)
 
@@ -1281,15 +1281,15 @@ nothing here is named D-.
 ### Part 1 — the server core
 
 **Migrations** (numbers as the ledger assigns them):
-- 0486 — `0486_realtime_document_generation.sql`: columns `generation`, `base_seq`, `seed_owed`,
+- 0489 — `0486_realtime_document_generation.sql`: columns `generation`, `base_seq`, `seed_owed`,
   `based_at`, `generation_cause`; check `realtime_document_generation_check` `NOT VALID`; function
   `hubtask_realtime_generation()`; triggers `realtime_document_notify_generation`,
   `realtime_document_notify_generation_insert`, `realtime_document_notify_seed`. The release gate's
   migration.
-- 0492 — `0492_realtime_document_generation_valid.sql`, `NO TRANSACTION`: validates the check.
-- Only with T-2's third outcome: 0493 adds the wider snapshot check `NOT VALID`; 0494, `NO
+- 0495 — `0492_realtime_document_generation_valid.sql`, `NO TRANSACTION`: validates the check.
+- Only with T-2's third outcome: 0496 adds the wider snapshot check `NOT VALID`; 0497, `NO
   TRANSACTION`, validates it.
-- In the next release: the floor raised to at least 0486 (scheduled contract step), and, with T-2's
+- In the next release: the floor raised to at least 0489 (scheduled contract step), and, with T-2's
   third outcome, the narrower snapshot check dropped.
 
 **Queries:** new `MaterializeRealtimeDocument`, `AdvanceHeldRealtimeHead`, `SeedRealtimeDocument`,
@@ -1303,7 +1303,7 @@ nothing here is named D-.
 
 **Service:** `realtime.Documents` — `Open(…, stated)`, `Since` answering the head, `Append(…,
 held)`, `Seed`, `Compact(…, held)`, `Reset(ctx, ref, cause)`, `Generation`; interface `Seeder`;
-fields `Random`, `Floor`, `GateMigration` (0486). Knowledge port `LiveDocuments{Reset, Generation}`.
+fields `Random`, `Floor`, `GateMigration` (0489). Knowledge port `LiveDocuments{Reset, Generation}`.
 Whiteboard: `UpdateWhiteboard`'s rule. Privacy: `StripIntakeLines` takes the reset. Backup: entity
 flag `RestoredWhole`; the owner's reset in `state.write`.
 
@@ -1360,7 +1360,7 @@ with `app.pages.status_too_large` in its status line).
 1. Contract: `live_generation` on pages and boards, `client_build` in `x-hubtask-rest-request` and
    the door generator, `openRealtimeDocument`'s description, the problem code and its words;
    `make generate`.
-2. Migrations 0486 and 0492; the queries; `make generate`. Red: the repository tests and their
+2. Migrations 0489 and 0495; the queries; `make generate`. Red: the repository tests and their
    cross-tenant negatives.
 3. Domain: `Head`, `Stated`, `Admits`, `Cause`, `CheckSeed`, `IsEmptyUpdate`. Red: table tests.
 4. Service: `Open`, `Since`, `Append`, `Seed`, `Compact`, `Reset`, `Generation`, the gate, the
@@ -1380,7 +1380,7 @@ with `app.pages.status_too_large` in its status line).
 11. The page editor and the board: restart, `live_moved_lost`, the too-large state, saves naming
     the generation, the starts through the live editor, the board's teardown and its scene read
     again. Red: the app's unit tests. Before it: T-6.
-12. Measure T-2 and settle its outcome (0493 and 0494 only with its third outcome).
+12. Measure T-2 and settle its outcome (0496 and 0497 only with its third outcome).
 13. Documents: `offline-sync.md` §13, `privacy.md`, `backup-restore.md` §8, `versioning-release.md`
     (the scheduled step), the ADR; the use-case sentences of §7 as the owner decides them.
 14. Walk `pagehistory`; checkpoint.

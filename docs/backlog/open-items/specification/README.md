@@ -46,101 +46,102 @@ gaps in `db/migrations/` do (0123, 0125, 0126 and others). The builder confirms 
 number on `origin/main` before writing each file; if `main` has moved past one, every later number
 here shifts by the same amount in one commit of this file. If the owner ships #1982 as a task pull
 request of its own first (owner's point 72), 0476 and 0477 land on `main` with it and every later
-number stays as below.
+number stays as below. The file fix (#2035) took 0478 to 0480 on `main`, so every number from
+0481 on below is the plan's first number shifted by three (2026-12-20).
 
 - 0476 — file: `0476_import_run_kinds.sql`; stage: 7, first; item: #1982; what it does: the kind
   check admits ten kinds, `NOT VALID`.
 - 0477 — file: `0477_import_run_kinds_validate.sql`; stage: 7, first; item: #1982; what it does:
   `VALIDATE CONSTRAINT import_run_kind_check`.
-- 0478 — file: `0478_data_subject_request_blocked.sql`; stage: 2; item: #1615; what it does: the
+- 0481 — file: `0478_data_subject_request_blocked.sql`; stage: 2; item: #1615; what it does: the
   `BLOCKED` state in `data_subject_request_status_check`; the columns `refusal_code`,
   `refusal_params`, `refused_at`; the checks `dsr_refusal_whole_check` and
   `dsr_refusal_state_check`; the open index `dsr_open_v2_idx`.
-- 0479 — file: `0479_drop_provider_offer_count.sql`; stage: 3; item: #1134; what it does: the one
+- 0482 — file: `0479_drop_provider_offer_count.sql`; stage: 3; item: #1134; what it does: the one
   contract step of the concept: drops the column, its function `move_provider_offer` and its
   policy.
-- 0480 — file: `0480_stable_keys_backfill_managed.sql`; stage: 3; item: #1928; what it does: 0336's
+- 0483 — file: `0480_stable_keys_backfill_managed.sql`; stage: 3; item: #1928; what it does: 0336's
   walk again, with policies, batched.
-- 0481 — file: `0481_audit_trail_read_per_workspace.sql`; stage: 3; item: #1534; what it does:
+- 0484 — file: `0481_audit_trail_read_per_workspace.sql`; stage: 3; item: #1534; what it does:
   conditional on point 3: the two drop functions read per workspace.
-- 0482 — file: `0482_audit_default_month_move.sql`; stage: 3; item: #1513; what it does:
+- 0485 — file: `0482_audit_default_month_move.sql`; stage: 3; item: #1513; what it does:
   conditional on point 48: function `move_audit_default_month(date)`.
-- 0483 — file: `0483_work_item_retention_done_idx.sql`; stage: 3; item: #1584; what it does:
+- 0486 — file: `0483_work_item_retention_done_idx.sql`; stage: 3; item: #1584; what it does:
   conditional on the measurement: index `wi_retention_done_idx` on `completed_at`.
-- 0484 — file: `0484_work_item_retention_archived_idx.sql`; stage: 3; item: #1584; what it does:
+- 0487 — file: `0484_work_item_retention_archived_idx.sql`; stage: 3; item: #1584; what it does:
   conditional on the measurement: index `wi_retention_archived_idx` on `archived_at`.
-- 0485 — file: `0485_idempotency_key_account.sql`; stage: 5; item: #2011; what it does: nullable
+- 0488 — file: `0485_idempotency_key_account.sql`; stage: 5; item: #2011; what it does: nullable
   `account_id` on `idempotency_key`.
-- 0486 — file: `0486_realtime_document_generation.sql`; stage: 5, block 5p1; item: #1819; what it
+- 0489 — file: `0486_realtime_document_generation.sql`; stage: 5, block 5p1; item: #1819; what it
   does: the columns `generation`, `base_seq`, `seed_owed`, `based_at`, `generation_cause`; the
   check `realtime_document_generation_check` `NOT VALID`; the function
   `hubtask_realtime_generation()`; the triggers `realtime_document_notify_generation`,
   `realtime_document_notify_generation_insert` and `realtime_document_notify_seed`. Part 1's
   release gate migration. Conditional on point 73, Part 1.
-- 0487 — file: `0487_whiteboard_version_before_restore.sql`; stage: 5; item: #1965; what it does:
+- 0490 — file: `0487_whiteboard_version_before_restore.sql`; stage: 5; item: #1965; what it does:
   `before_restore_of` on `whiteboard_version`, the check `whiteboard_version_before_restore_check`.
-- 0488 — file: `0488_saved_view_position.sql`; stage: 6; item: #1811; what it does: nullable
+- 0491 — file: `0488_saved_view_position.sql`; stage: 6; item: #1811; what it does: nullable
   `position`, its check `NOT VALID`.
-- 0489 — file: `0489_saved_view_position_validate.sql`; stage: 6; item: #1811; what it does:
+- 0492 — file: `0489_saved_view_position_validate.sql`; stage: 6; item: #1811; what it does:
   `VALIDATE CONSTRAINT saved_view_position_check`.
-- 0490 — file: `0490_cmdb_hub_inputs.sql`; stage: 7; item: #1795; what it does: conditional on the
+- 0493 — file: `0490_cmdb_hub_inputs.sql`; stage: 7; item: #1795; what it does: conditional on the
   measurement: kept inputs per hub.
-- 0491 — file: `0491_media_first_holder.sql`; stage: 2, after 0478; item: #1963; what it does:
+- 0494 — file: `0491_media_first_holder.sql`; stage: 2, after 0481; item: #1963; what it does:
   the nullable column `media_object.first_holder` and its check, the place an object was first
   put; conditional on point 13's option (1).
-- 0492 — file: `0492_realtime_document_generation_valid.sql`; stage: 5, block 5p1, after 0486;
+- 0495 — file: `0492_realtime_document_generation_valid.sql`; stage: 5, block 5p1, after 0489;
   item: #1819; what it does: `-- +goose NO TRANSACTION`, `VALIDATE CONSTRAINT
   realtime_document_generation_check`. Conditional on point 73, Part 1.
-- 0493 — file: `0493_realtime_snapshot_state_wider.sql`; stage: 5, block 5p1; item: #1819; what it
+- 0496 — file: `0493_realtime_snapshot_state_wider.sql`; stage: 5, block 5p1; item: #1819; what it
   does: the snapshot's wider size check `NOT VALID`. Conditional on Part 1 and on trial T-2's third
   outcome (`page-restore.md` §10).
-- 0494 — file: `0494_realtime_snapshot_state_wider_validate.sql`; stage: 5, block 5p1; item:
-  #1819; what it does: `NO TRANSACTION`, validates 0493's check. Conditional as 0493.
-- 0495 — file: `0495_page_live_erasures.sql`; stage: 5, block 5p2; item: #1819 (R-3 on the
+- 0497 — file: `0494_realtime_snapshot_state_wider_validate.sql`; stage: 5, block 5p1; item:
+  #1819; what it does: `NO TRANSACTION`, validates 0496's check. Conditional as 0496.
+- 0498 — file: `0495_page_live_erasures.sql`; stage: 5, block 5p2; item: #1819 (R-3 on the
   device); what it does: the column `page.live_erasures` and the check `page_live_erasures_check`
   `NOT VALID`. Part 2's gate migration (its C). Conditional on point 73, Part 2.
-- 0496 — file: `0496_page_live_erasures_valid.sql`; stage: 5, block 5p2, after 0495; item: #1819;
-  what it does: `NO TRANSACTION`, validates the check (its D). Conditional as 0495.
+- 0499 — file: `0496_page_live_erasures_valid.sql`; stage: 5, block 5p2, after 0498; item: #1819;
+  what it does: `NO TRANSACTION`, validates the check (its D). Conditional as 0498.
 - Not numbered here, the release after this one: its first migration raises the compatibility
-  floor to at least 0486 (a scheduled contract step, `versioning-release.md`), and with T-2's third
+  floor to at least 0489 (a scheduled contract step, `versioning-release.md`), and with T-2's third
   outcome a migration drops the narrower snapshot check.
 
 Notes on each:
-- **0478** widens a check and adds two; it keeps `NOT VALID` and `VALIDATE` in one
+- **0481** widens a check and adds two; it keeps `NOT VALID` and `VALIDATE` in one
   `-- +goose NO TRANSACTION` file, in 0343's shape (C-5). The status check's name follows
   PostgreSQL's rule and the precedent `media_object_status_check` (0308, 0343); the migration's test
   confirms it.
-- **0479** is the only contract step. No release since v0.9.0 names the dropped objects; the only
+- **0482** is the only contract step. No release since v0.9.0 names the dropped objects; the only
   remaining use at `HEAD` is the computed alias
   (`db/queries/IdentityProvider.sql:20,33,75,113,131`).
-- **0481** takes its content from the owner's point 3. With option B it replaces
+- **0484** takes its content from the owner's point 3. With option B it replaces
   `drop_audit_partition` and `drop_stream_partition` and adds no policy; these functions are then
   the first to set `app.tenant_id` themselves, an exception to rule 3's wrapper with its bound
   (`data.md` §3.3). With option A it adds a read policy per month instead. With option C it is not
   written and the number stays unused.
-- **0482** is written only if point 48 chooses option (1) or (2); with (3) the number stays unused.
-  Its function sets `app.tenant_id` itself, one workspace at a time, as 0481's do with option B:
+- **0485** is written only if point 48 chooses option (1) or (2); with (3) the number stays unused.
+  Its function sets `app.tenant_id` itself, one workspace at a time, as 0484's do with option B:
   the same exception to rule 3's wrapper, whatever point 3 chooses (`data.md` §3.4).
   It returns `TABLE (moved_month date, moved bigint, outcome text)`, outcomes `moved` and
   `left_over`, no row when nothing is to move; a `NULL` month means the oldest month the default
-  holds. It may join 0481 when both are ready in one step; the number 0482 then stays unused.
-- **0483, 0484** are written only where the query plan of `test/integration/retention_plan_test.go`
+  holds. It may join 0484 when both are ready in one step; the number 0485 then stays unused.
+- **0486, 0487** are written only where the query plan of `test/integration/retention_plan_test.go`
   (new) shows a sort over the workspace's entries. Each is `-- +goose NO TRANSACTION` with `CREATE
   INDEX CONCURRENTLY IF NOT EXISTS`, and drops an invalid index of the same name first.
-- **0480** is `-- +goose NO TRANSACTION`, in the shape of 0459.
-- **0487** adds a column with a constant default and a check `NOT VALID`, validated in the same
+- **0483** is `-- +goose NO TRANSACTION`, in the shape of 0459.
+- **0490** adds a column with a constant default and a check `NOT VALID`, validated in the same
   `NO TRANSACTION` file; the check stands outside the column definition (`versioning-release.md`
   §4).
-- **0486, 0492 to 0496** are the page-restore proposal's (`page-restore.md` §3.1, §10, §12.4) and
-  are written only for the part the owner releases by point 73: 0486 and 0492 for Part 1, 0493 and
-  0494 for Part 1 only with T-2's third outcome, 0495 and 0496 for Part 2. A number whose part or
-  outcome does not come stays unused. 0486 and 0495 are gate migrations, so their checks are
-  validated by 0492 and 0496, `NO TRANSACTION` files of their own. 0492 to 0496 take the next free
-  numbers after 0491, so no number between moves.
-- **0490** is written only if the measurement of #1795 shows that the judgement dominates.
-- **0491** is built in stage 2, after 0478, and takes a number after the stage 7 ones so that no
+- **0489, 0495 to 0499** are the page-restore proposal's (`page-restore.md` §3.1, §10, §12.4) and
+  are written only for the part the owner releases by point 73: 0489 and 0495 for Part 1, 0496 and
+  0497 for Part 1 only with T-2's third outcome, 0498 and 0499 for Part 2. A number whose part or
+  outcome does not come stays unused. 0489 and 0498 are gate migrations, so their checks are
+  validated by 0495 and 0499, `NO TRANSACTION` files of their own. 0495 to 0499 take the next free
+  numbers after 0494, so no number between moves.
+- **0493** is written only if the measurement of #1795 shows that the judgement dominates.
+- **0494** is built in stage 2, after 0481, and takes a number after the stage 7 ones so that no
   number above moves; it is written only if point 13 chooses option (1).
-- **No migration** in stages 1 and 4, and none for #2030 (0491 is #1963's), #1545, #1515, #1583,
+- **No migration** in stages 1 and 4, and none for #2030 (0494 is #1963's), #1545, #1515, #1583,
   #1902, #1964, #1970, #1974, #2008, #2023.
 
 ## 3. The contract
@@ -268,11 +269,11 @@ a code for `position` on a view that is not shared, if #1811's brief refuses one
 - media repository `Claim(ctx, id)` — change: new, the one way a placement counts; a marked row
   answers `media.not_found`, otherwise the count rises and `unreferenced_since` is cleared.
   `AdjustRefCount` serves negative deltas only. With point 13's option (1) it takes an optional
-  holder that fills `first_holder` once (0491); stage: 2; item: #2030, #1963.
+  holder that fills `first_holder` once (0494); stage: 2; item: #2030, #1963.
 - whiteboard `Studio.Media` and the knowledge side's media port — change: gain the claim; stage: 2;
   item: #2030.
 - query `ClaimMediaObject :execrows` — change: new; with point 13's option (1) it also writes
-  `first_holder` once from an optional holder (0491); stage: 2; item: #2030, #1963.
+  `first_holder` once from an optional holder (0494); stage: 2; item: #2030, #1963.
 - query `TakeMediaOrphans` — change: leaves out every marked row one of the twelve reference
   sources names; stage: 2; item: #2030.
 - query `RecountMediaReferences` — change: gains the twelfth source, `import_run.media_id` while
@@ -313,7 +314,7 @@ a code for `position` on a view that is not shared, if #1811's brief refuses one
 - With Part 1, the service `core/application/service/realtime.Documents`: `Open(…, stated)`,
   `Since` answering the head, `Append(…, held)`, `Seed`, `Compact(…, held)`, `Reset(ctx, ref,
   cause)`, `Generation`; the interface `Seeder`; the fields `Random`, `Floor`, `GateMigration`
-  (0486). The knowledge port `LiveDocuments{Reset, Generation}`; `UpdateWhiteboard`'s rule;
+  (0489). The knowledge port `LiveDocuments{Reset, Generation}`; `UpdateWhiteboard`'s rule;
   privacy's `StripIntakeLines` takes the reset; backup's entity flag `RestoredWhole` and the
   owner's reset in `state.write`.
 - With Part 2 (block 5p2): query `ImportPage` changed (`live_erasures`: the archive's on insert,
@@ -338,8 +339,8 @@ a code for `position` on a view that is not shared, if #1811's brief refuses one
 - `GrantOwnerFromMachine` (stage 3, #1616), `--email` only.
 - With Part 1 of point 73, the page's and the board's update use cases take `live_generation` and
   the fact `first_party` (stage 5, block 5p1, #1819).
-- SQL functions: `move_audit_default_month(date)` (0482); `drop_audit_partition` and
-  `drop_stream_partition` replaced (0481); `move_provider_offer(uuid, integer)` dropped (0479).
+- SQL functions: `move_audit_default_month(date)` (0485); `drop_audit_partition` and
+  `drop_stream_partition` replaced (0484); `move_provider_offer(uuid, integer)` dropped (0482).
 - Domain: `drawablePicture` for the three picture usages (#1903, #1904); `storage.Dimensions`;
   `privacy.Refusal{Code, Params map[string]int, At}`, whose `Block` reads string counts back as
   integers and refuses anything else (#1615); a shared person-link parser in
@@ -784,8 +785,8 @@ choices below are the specification's own.
 - **C-4** Stage 4 builds the filing (#1897) before the moves, because it closes a privacy leak and
   needs no contract.
 - **C-5** A widened check is `NOT VALID` and then validated: in a separate migration for 0476 and
-  0477, 0488 and 0489; in one `NO TRANSACTION` file in 0343's shape for 0478; the new column's
-  check of 0487 likewise in its own file; 0486's check validated by 0492 and 0493's by 0494.
+  0477, 0491 and 0492; in one `NO TRANSACTION` file in 0343's shape for 0481; the new column's
+  check of 0490 likewise in its own file; 0489's check validated by 0495 and 0496's by 0497.
 - **C-6** The Dependabot pull requests are fixed on their own branches; nothing of them lands on the
   concept's branch.
 - **C-7** The owner's own drafts #2031 and #2032 are the owner's to finish; the concept only names

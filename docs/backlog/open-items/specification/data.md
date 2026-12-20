@@ -40,29 +40,29 @@ commit's. Nothing was run: no migration, no query plan, no test.
 |---|---|---|---|---|
 | 0476 | 7, built first | `import_run` | check widened, `NOT VALID` | §7.1 |
 | 0477 | 7, built first | `import_run` | `VALIDATE` | §7.1 |
-| 0478 | 2 | `data_subject_request` | columns, checks, open index | §2.2 |
-| 0479 | 3 | `identity_provider` | column, function and policy dropped | §3.1 |
-| 0480 | 3 | `container`, `saved_view`, `automation_rule` | backfill on a managed database | §3.2 |
-| 0481 | 3 | `audit_log`, the four streams | two functions replaced | §3.3 |
-| 0482 | 3 | `audit_log` | function added | §3.4 |
-| 0483 | 3, conditional | `work_item` | concurrent index | §3.5 |
-| 0484 | 3, conditional | `work_item` | concurrent index | §3.5 |
-| 0485 | 5 | `idempotency_key` | nullable column | §5.1 |
-| 0486 | 5, point 73 Part 1 | `realtime_document` | columns, check, function, triggers | §5.2 |
-| 0487 | 5 | `whiteboard_version` | column, check | §5.3 |
-| 0488 | 6 | `saved_view` | nullable column, check `NOT VALID` | §6.1 |
-| 0489 | 6 | `saved_view` | `VALIDATE` | §6.1 |
-| 0490 | 7, conditional | new tables for the inventory | decided by #1795's measurement | §7.4 |
-| 0491 | 2, after 0478 | `media_object` | nullable column, check | §2.5 |
-| 0492 | 5, point 73 Part 1 | `realtime_document` | `VALIDATE` | §5.2 |
-| 0493 | 5, Part 1, conditional | `realtime_snapshot` | wider size check `NOT VALID` | §5.2 |
-| 0494 | 5, Part 1, conditional | `realtime_snapshot` | `VALIDATE` | §5.2 |
-| 0495 | 5, point 73 Part 2 | `page` | column `live_erasures`, check `NOT VALID` | §5.2 |
-| 0496 | 5, point 73 Part 2 | `page` | `VALIDATE` | §5.2 |
+| 0481 | 2 | `data_subject_request` | columns, checks, open index | §2.2 |
+| 0482 | 3 | `identity_provider` | column, function and policy dropped | §3.1 |
+| 0483 | 3 | `container`, `saved_view`, `automation_rule` | backfill on a managed database | §3.2 |
+| 0484 | 3 | `audit_log`, the four streams | two functions replaced | §3.3 |
+| 0485 | 3 | `audit_log` | function added | §3.4 |
+| 0486 | 3, conditional | `work_item` | concurrent index | §3.5 |
+| 0487 | 3, conditional | `work_item` | concurrent index | §3.5 |
+| 0488 | 5 | `idempotency_key` | nullable column | §5.1 |
+| 0489 | 5, point 73 Part 1 | `realtime_document` | columns, check, function, triggers | §5.2 |
+| 0490 | 5 | `whiteboard_version` | column, check | §5.3 |
+| 0491 | 6 | `saved_view` | nullable column, check `NOT VALID` | §6.1 |
+| 0492 | 6 | `saved_view` | `VALIDATE` | §6.1 |
+| 0493 | 7, conditional | new tables for the inventory | decided by #1795's measurement | §7.4 |
+| 0494 | 2, after 0481 | `media_object` | nullable column, check | §2.5 |
+| 0495 | 5, point 73 Part 1 | `realtime_document` | `VALIDATE` | §5.2 |
+| 0496 | 5, Part 1, conditional | `realtime_snapshot` | wider size check `NOT VALID` | §5.2 |
+| 0497 | 5, Part 1, conditional | `realtime_snapshot` | `VALIDATE` | §5.2 |
+| 0498 | 5, point 73 Part 2 | `page` | column `live_erasures`, check `NOT VALID` | §5.2 |
+| 0499 | 5, point 73 Part 2 | `page` | `VALIDATE` | §5.2 |
 
-0486 and 0492 to 0496 belong to the page-restore proposal, which the owner releases or defers on
-its own (the concept's point 73): 0486 and 0492 to its Part 1, 0493 and 0494 to Part 1 only with
-trial T-2's third outcome, 0495 and 0496 to its Part 2. A number whose part is deferred stays
+0489 and 0495 to 0499 belong to the page-restore proposal, which the owner releases or defers on
+its own (the concept's point 73): 0489 and 0495 to its Part 1, 0496 and 0497 to Part 1 only with
+trial T-2's third outcome, 0498 and 0499 to its Part 2. A number whose part is deferred stays
 unused. Stages 1, 4 and 8 have no migration. Stage 2's #2030, #1545 and #1515, stage 3's #1583 and
 #1902, stage 5's #1964 and #1974, and stage 7's #2008 and #2023 change queries only.
 
@@ -312,7 +312,7 @@ again, which is what the workspace holds. The catalogue's row for `media_version
 (`data-catalog.md:198`) already says the earlier version is kept while the file lives; the erasure
 now keeps it too.
 
-### 2.2 `data_subject_request` — migration 0478 (#1615)
+### 2.2 `data_subject_request` — migration 0481 (#1615)
 
 **Today** (`db/schema.sql:3499-3529`):
 - columns `id`, `tenant_id`, `subject_account_id`, `subject_email`, `kind`, `status`,
@@ -398,7 +398,7 @@ constraints are `NOT VALID`.
 
 **Rolling update, step by step.**
 
-1. *0478 applied, every pod old.* The old binary never writes the new columns or `BLOCKED`
+1. *0481 applied, every pod old.* The old binary never writes the new columns or `BLOCKED`
    (`statusKnown`, `core/application/service/privacy/Requests.go:561-568`). Every row it writes
    passes the wider check. Its open-state queries name `('RECEIVED','IN_PROGRESS')`
    (`db/queries/Privacy.sql:61`, `:79`, `:102`); the planner proves that predicate implies the new
@@ -410,7 +410,7 @@ constraints are `NOT VALID`.
    `privacy.transition_refused`. Decided as acceptable: open point 43.
 3. *Every pod new.* Nothing further; no contract step follows.
 
-The ledger's choice C-5 lists only 0476/0477 and 0488/0489 as widened checks; 0478 widens one too
+The ledger's choice C-5 lists only 0476/0477 and 0491/0492 as widened checks; 0481 widens one too
 and keeps both halves in one file, in 0343's shape. See "For the ledger".
 
 **Queries** (`db/queries/Privacy.sql`):
@@ -519,7 +519,7 @@ the temporary cluster through `postgres.ReadRecoveredErasures`
 (`cmd/hubctl/ErasureReapply.go:28-32`).
 
 **Targeted** (after owner's point 12, option (1)). The insert names existing columns, the refusal
-columns of 0478 included, so 0478 is built first (`analysis-s2.md` §2.3). New statements, names not
+columns of 0481 included, so 0481 is built first (`analysis-s2.md` §2.3). New statements, names not
 in the ledger, proposed:
 - `RecoveredDataSubjectRequests :many` — on the temporary cluster, the workspace's cases received
   after the point, completed after it, or named by a `dsr.*` trail entry after it (`audit_log`
@@ -540,7 +540,7 @@ workspace's cases, a few rows.
 **Budget.** Batches of 1000, as `reapplyBatch` (`cmd/hubctl/ErasureReapply.go:24`). Nothing runs
 during a rolling update: the procedure runs with traffic closed (`backup-restore.md` §8.5).
 
-### 2.5 Pictures (#1903, #1904), the board's own copy and the first place (#1963) — migration 0491
+### 2.5 Pictures (#1903, #1904), the board's own copy and the first place (#1963) — migration 0494
 
 `storage.Inspection` gains `Width` and `Height` in memory (ledger §4.1); nothing is stored for
 pictures. Pictures already stored as video or audio are left as they are (`analysis-s2.md` §2.4).
@@ -571,7 +571,7 @@ placement: `first_holder = COALESCE(first_holder, sqlc.narg('holder'))`; the oth
 `NULL`. No backfill: for an object placed before the build the place is its one holder where it
 has one, and none where it has several (§2.1's sources, read at the edit). Nothing is copied or
 deleted. The check is new on a new column, so it holds from the start without `NOT VALID`.
-Number: 0491 is built in stage 2 and keeps the last number, so that no other number moves; the
+Number: 0494 is built in stage 2 and keeps the last number, so that no other number moves; the
 migrator applies files out of order (`cmd/migrate/main.go:231`).
 
 ### 2.6 #1882 and #1962
@@ -591,7 +591,7 @@ options (1) and (3) nothing changes here.
 
 ## 3. Stage 3 — The audit trail, the managed database, restore and the recovery doors
 
-### 3.1 `identity_provider` — migration 0479 (#1134)
+### 3.1 `identity_provider` — migration 0482 (#1134)
 
 **Today** (`db/schema.sql:805-853`): the column `offered_workspaces integer NOT NULL DEFAULT 0`
 with its comment (`:828-831`); the function `move_provider_offer(uuid, integer)` (`:5290-5300`); the
@@ -637,7 +637,7 @@ computed by `count_provider_offers`.
 loses that part on purpose (build.md §3 step 4). The data catalogue's row (`data-catalog.md:52`)
 does not name the count; nothing changes there.
 
-### 3.2 `container`, `saved_view`, `automation_rule` — migration 0480 (#1928)
+### 3.2 `container`, `saved_view`, `automation_rule` — migration 0483 (#1928)
 
 **Today.** `0336_stable_keys_backfill.sql:21-74` walks hubs without a handle and saved views and
 rules without a key, and lets the triggers of 0293 draw them. It created no policy, so on a
@@ -761,7 +761,7 @@ index is added for a one-time walk.
 **Budget.** One pass over three tables. Not measured; the test of build.md §3 step 5 runs it as the
 migrator role at 0292 with a seeded workspace.
 
-### 3.3 `audit_log` and the streams — migration 0481 (#1534)
+### 3.3 `audit_log` and the streams — migration 0484 (#1534)
 
 **Today.**
 - `audit_log` (`db/schema.sql:3403-3427`), partitioned by `occurred_at`, primary key
@@ -781,7 +781,7 @@ migrator role at 0292 with a seeded workspace.
 - The owner reads `tenant` and `legal_hold` across workspaces through `doors_read`
   (`0159_doors_read_across_tenants.sql:29-40`).
 
-**Targeted.** The content depends on owner's point 3 (ledger §2, note on 0481).
+**Targeted.** The content depends on owner's point 3 (ledger §2, note on 0484).
 
 - **Option B (recommended).** Both functions read one workspace at a time, as that workspace: inside
   the definer function, `set_config('app.tenant_id', <workspace>, true)` before each read of a
@@ -791,7 +791,7 @@ migrator role at 0292 with a seeded workspace.
 - **Option A.** No function change; a read policy per month instead: `doors_read ON <partition> FOR
   SELECT TO CURRENT_USER USING (true)` on every existing partition and the default, added by
   `ensure_audit_partition` for every new one. The DDL is written only if the owner chooses A.
-- **Option C.** 0481 is not written; the number stays unused.
+- **Option C.** 0484 is not written; the number stays unused.
 
 The DDL for option B:
 
@@ -943,17 +943,17 @@ understands it.
 managed database. `purge_tenant_trail` removes a purged workspace's trail (UC-AUD-07 check 6), so
 none should exist; build.md §3 step 6 checks it by a test, not by assumption.
 
-**An exception to rule 3's wrapper.** 0481 and 0482 are the first functions that set
+**An exception to rule 3's wrapper.** 0484 and 0485 are the first functions that set
 `app.tenant_id` themselves (searched `db/` for `set_config('app.tenant_id'`: no match). The rule-3
 gate's premise is that the wrapper "is the only place that sets `SET LOCAL app.tenant_id`
 (ADR-0010)" (`test/architecture/layers_test.go:159-161`). Option B of owner's point 3 is therefore
-an exception to a rule that does not bend, and so is 0482's `move_audit_default_month` (§3.4) with
+an exception to a rule that does not bend, and so is 0485's `move_audit_default_month` (§3.4) with
 point 48's option (1) or (2), whatever point 3 chooses; both points say so. Its bound: an owner's
 definer function, executed by the leader's system scope (or by an operator's command, point 48's
 option (2)); one workspace at a time; the caller's value restored before the function returns;
 every read also names the workspace in its predicate. When built, the exception is recorded in
 `multi-tenancy.md` beside rule 3's wrapper, and the gate's comment names each function that ships:
-the two drop functions, 0482's move, or all three.
+the two drop functions, 0485's move, or all three.
 
 **Indexes.** Each per-workspace count and existence test runs on `audit_time_idx (tenant_id,
 occurred_at DESC)`, present on every partition.
@@ -967,7 +967,7 @@ open.
 the period now holds on every database. `support-matrix.md:49` becomes true as it stands. Each
 workspace that lost a month still gets `audit.trail_removed` (ledger §4.3).
 
-### 3.4 `audit_log` — migration 0482 (#1513)
+### 3.4 `audit_log` — migration 0485 (#1513)
 
 **Today.** `ensure_audit_partition(date)` (`db/schema.sql:4434-4485`) gives up and returns `NULL`
 when the default holds rows of the month (`:4443-4451`), so the month's rows stay in the default.
@@ -978,7 +978,7 @@ immutability safeguard: an application-role function deletes audit rows and beco
 writer of the purge marker, and its detach holds the lock every audit write waits on. The options:
 (1) the leader calls it, one month per pass; (2) an operator's command calls it, RB-A34's procedure
 on every database; (3) RB-A34's manual procedure stays and only its managed-database half is fixed.
-The body below serves (1) and (2) alike; with (3) 0482 is not written and the number stays unused.
+The body below serves (1) and (2) alike; with (3) 0485 is not written and the number stays unused.
 
 **Targeted.** A definer function that moves one month out of the default, in the caller's one
 transaction. Two unknowns are tried by build.md §3 step 6 before the function is written, each
@@ -1016,7 +1016,7 @@ with the design for either outcome:
 -- whole (seq and hash included, so the chain is untouched) and deleted from the detached default
 -- under the purge marker naming that workspace, and the default attached again. PostgreSQL will not
 -- create a month's partition while the default holds rows of it; this is the only order that works.
--- Each workspace is read as itself, as 0481's drop does, so it works under FORCE on a managed
+-- Each workspace is read as itself, as 0484's drop does, so it works under FORCE on a managed
 -- database. With no month given, it takes the oldest month the default holds that the instance
 -- journal does not record as left over. Rows of a workspace that no longer exists make the attach
 -- refuse; the move is then undone whole, nothing deleted, and the answer says left_over.
@@ -1128,7 +1128,7 @@ instance journal (ledger §4.3: "month and count"): `moved` with the count, `lef
 row means nothing to move. The caller writes the journal record of either outcome; the function
 only reads the journal. The ledger names only the signature `move_audit_default_month(date)`;
 the result columns, the outcomes and the meaning of a `NULL` month are this file's and are listed
-under "For the ledger". Ledger §2 allows 0482 to join 0481 when both are ready in one step.
+under "For the ledger". Ledger §2 allows 0485 to join 0484 when both are ready in one step.
 
 **Locks.** `DETACH PARTITION` without `CONCURRENTLY` takes `ACCESS EXCLUSIVE` on `audit_log`, so
 every audit write of every workspace waits until the caller's transaction commits (U2).
@@ -1152,7 +1152,7 @@ leader moves a month, an old pod's audit writes wait for the lock like the new p
 **Data catalogue.** `data-catalog.md:213` gains: entries a missing month put into the default
 partition are moved into their month by the leader. RB-A34 is rewritten.
 
-### 3.5 `work_item` — migrations 0483 and 0484, conditional (#1584)
+### 3.5 `work_item` — migrations 0486 and 0487, conditional (#1584)
 
 **Today.** The retention sweep's candidate reads (`db/queries/Retention.sql:78-125`) each order by
 `(anchor, id)` with a keyset continuation. Indexes that could serve them: `wi_trash_idx (tenant_id,
@@ -1409,7 +1409,7 @@ a revocation or a deletion the device pulls, and `sync.gone`. Unchanged by this 
 
 ## 5. Stage 5 — Live documents and the sync engine
 
-### 5.1 `idempotency_key` — migration 0485 (#2011)
+### 5.1 `idempotency_key` — migration 0488 (#2011)
 
 **Today** (`db/schema.sql:3374-3384`): `tenant_id`, `key`, `endpoint`, `request_hash`,
 `response_code`, `response_body`, `created_at`; primary key `(tenant_id, key, endpoint)`; index
@@ -1450,16 +1450,16 @@ identifier.
 Retention stays 24 hours (`IDEMPOTENCY_KEY`). No foreign key, so an erased account's identifier
 stays on its keys until the next sweep, at most a day; it names nobody once the account is erased.
 
-### 5.2 `realtime_document` and `page` — migrations 0486, 0492 to 0496, point 73 (#1819)
+### 5.2 `realtime_document` and `page` — migrations 0489, 0495 to 0499, point 73 (#1819)
 
 The live document's generation (Part 1) and the page's erasure count (Part 2) are the page-restore
 proposal's, which the owner releases or defers on its own (the concept's point 73). Part 1's
 columns, check, function, triggers, queries, retention, archive import and rolling-update argument
-stand in `page-restore.md` §3.1 and §3.7, in 0486 and 0492; the wider snapshot check of trial T-2's
-third outcome takes 0493 and 0494 (§10). Part 2's `page.live_erasures` and its check stand in §12.4,
-in 0495 (its C) and 0496 (its D). A deferred part changes no table.
+stand in `page-restore.md` §3.1 and §3.7, in 0489 and 0495; the wider snapshot check of trial T-2's
+third outcome takes 0496 and 0497 (§10). Part 2's `page.live_erasures` and its check stand in §12.4,
+in 0498 (its C) and 0499 (its D). A deferred part changes no table.
 
-### 5.3 `whiteboard_version` — migration 0487 (#1965)
+### 5.3 `whiteboard_version` — migration 0490 (#1965)
 
 **Today** (`db/schema.sql:2041-2060`): `tenant_id`, `whiteboard_id`, `seq`, `title`, `scene`,
 `author_id`, `name`, `created_at`; primary key `(tenant_id, whiteboard_id, seq)`; own
@@ -1523,7 +1523,7 @@ the restore" version on a board restored during the update window; named, not pr
 - `db/queries/DocumentRetention.sql`: `DeleteAgedWhiteboardVersions` and
   `CountAgedWhiteboardVersions` gain `AND d.before_restore_of = 0`.
 - `db/queries/BackupImport.sql`: `ImportWhiteboardVersion` (`:2741-2752`) inserts
-  `coalesce(r.before_restore_of, 0)`, because an archive written before 0487 carries no key and
+  `coalesce(r.before_restore_of, 0)`, because an archive written before 0490 carries no key and
   `jsonb_populate_record` gives `NULL`; its update half sets it too. `ExportWhiteboardVersions`
   writes `to_jsonb(v)` and carries the column without a change.
 
@@ -1558,7 +1558,7 @@ by primary key within the tenant.
 
 ## 6. Stage 6 — The design system, accessibility, the phone, messages and the tour
 
-### 6.1 `saved_view` — migrations 0488 and 0489 (#1811)
+### 6.1 `saved_view` — migrations 0491 and 0492 (#1811)
 
 **Today** (`db/schema.sql:2612-2632`, `:8391-8395`): `id`, `tenant_id`, `scope_type`, `scope_id`,
 `owner_id`, `name`, `layout`, `query`, `grouping`, `visible_fields`, `sharing`, `created_at`,
@@ -1576,7 +1576,7 @@ row-level security from the tenant list (`:4235`). Lists order by `created_at, i
 -- null for a view never moved, which stands after the placed ones by creation.
 --
 -- Expand only (rule 12): a nullable column the previous release neither reads nor writes, and its
--- bound added NOT VALID, so it takes no scan under the lock; 0489 validates it.
+-- bound added NOT VALID, so it takes no scan under the lock; 0492 validates it.
 
 -- +goose Up
 ALTER TABLE saved_view ADD COLUMN IF NOT EXISTS position integer;
@@ -1595,7 +1595,7 @@ $bound$;
 
 ```sql
 -- 0489_saved_view_position_validate.sql
--- Validates 0488's bound. Without a transaction, under a lock writes pass.
+-- Validates 0491's bound. Without a transaction, under a lock writes pass.
 
 -- +goose NO TRANSACTION
 
@@ -1640,7 +1640,7 @@ view change; no sync kind is added.
   brief's (build.md §6 step 31). Personal views are left out until the brief confirms the rule
   (`analysis-s6.md` D10).
 - `db/queries/BackupImport.sql`: `ImportSavedView` (`:1141-1196`) names its columns, so `position`
-  is added to the insert and the update. An archive written before 0488 gives `NULL`, a view never
+  is added to the insert and the update. An archive written before 0491 gives `NULL`, a view never
   moved. `ExportSavedViews` writes `to_jsonb(v)` and carries it without a change.
 
 **Indexes.** None added. The place's views are read today by the tenant's rows and a filter
@@ -1729,11 +1729,11 @@ characters is not measured.
 written only if the measurement of build.md §7 step 7 asks; its name then enters the ledger. The
 cross-tenant negative test is the loop's (AGENTS.md, step 5).
 
-### 7.4 The inventory's inputs — migration 0490, conditional (#1795)
+### 7.4 The inventory's inputs — migration 0493, conditional (#1795)
 
 **What decides.** The measurement of build.md §7 step 1: the C1 load run extended to record each
 phase's time, the answer's size, allocations and the live heap, at eight callers and at one; the
-report in `docs/evidence/`. 0490 is written only if the judgement dominates (ledger §2).
+report in `docs/evidence/`. 0493 is written only if the judgement dominates (ledger §2).
 
 **Targeted, if written** (`analysis-s178.md` D-7.7): each hub's inputs (objects, relations,
 duplicates, runs) kept between requests, keyed by a per-hub change number that a trigger writes in
@@ -1759,21 +1759,21 @@ The complete list of what the ledger (`README.md`, `specification/README.md`, `b
 `clients.md`) must say or change because of this file.
 
 **Migrations (ledger §2).**
-1. 0478: index `dsr_open_v2_idx`, checks `dsr_refusal_whole_check` and `dsr_refusal_state_check`
-   (the analysis's names, `analysis-s2.md` §2.2). C-5 gains 0478: it widens a check and keeps
+1. 0481: index `dsr_open_v2_idx`, checks `dsr_refusal_whole_check` and `dsr_refusal_state_check`
+   (the analysis's names, `analysis-s2.md` §2.2). C-5 gains 0481: it widens a check and keeps
    `NOT VALID` and `VALIDATE` in one `NO TRANSACTION` file, in 0343's shape. The status check's
    name (ledger §8) is `data_subject_request_status_check`, by PostgreSQL's rule and the precedent
    `media_object_status_check` (0308, 0343); the migration's test confirms it, and the open item
    of ledger §8 closes.
-2. 0482: `RETURNS TABLE (moved_month date, moved bigint, outcome text)`, outcomes `moved` and
+2. 0485: `RETURNS TABLE (moved_month date, moved bigint, outcome text)`, outcomes `moved` and
    `left_over`, no row for nothing to move; a `NULL` month means the oldest month the default
    holds. Its note in ledger §2 gains: written only if owner's point 48 chooses option (1) or (2);
    with (3) the number stays unused.
-3. 0483 and 0484: index names `wi_retention_done_idx` and `wi_retention_archived_idx` (the
+3. 0486 and 0487: index names `wi_retention_done_idx` and `wi_retention_archived_idx` (the
    analysis's, `analysis-s3.md` §2.5).
-4. 0486 and 0492, the conditional 0493 and 0494, and 0495 and 0496: the page-restore proposal's,
+4. 0489 and 0495, the conditional 0496 and 0497, and 0498 and 0499: the page-restore proposal's,
    named in `page-restore.md`, "For the ledger", Part 1 and Part 2.
-5. 0487: check `whiteboard_version_before_restore_check`. The 0487 check moves out of the column
+5. 0490: check `whiteboard_version_before_restore_check`. The 0490 check moves out of the column
    definition (`versioning-release.md` §4).
 
 **Queries and port methods (ledger §4.1).**
@@ -1811,7 +1811,7 @@ stamp is older than the grace, (g), a person's *Delete* of a file only a board s
 marked before the journal's moment stays marked, one marked after it comes back. 17. An erasure test
 (`Erasure_test.go` or the integration test of the anonymising mode): a file the person attached to a
 kept intake entry, and a version the person saved of a colleague's file, both stay. 18. The filing
-test and the adopted-answer test of §4.2 (`replica.test.ts`, `engine.test.ts`). 19. The 0482 test
+test and the adopted-answer test of §4.2 (`replica.test.ts`, `engine.test.ts`). 19. The 0485 test
 seeds a row of a gone workspace and expects `left_over` with nothing deleted; after the left-over
 record, a pass with no month skips that month and moves the next one. 20. The restore
 integration test pins that a restore in place cannot start in a workspace pending deletion.
@@ -1837,9 +1837,9 @@ are not in the archive (no statement of `BackupExport.sql` reads either).
     safety net for a path nobody knows. Option (2) needs the claim to clear the stamp, which it
     does. What a person notices with either: a file shown on a board can no longer be deleted by
     hand while the board exists.
-30. *Point 3.* Option B makes 0481's two functions the first to set `app.tenant_id` themselves,
+30. *Point 3.* Option B makes 0484's two functions the first to set `app.tenant_id` themselves,
     against ADR-0010 as `test/architecture/layers_test.go:159-161` quotes it: an exception to rule
-    3's wrapper, with the bound named in §3.3. 0482's function carries the same exception with
+    3's wrapper, with the bound named in §3.3. 0485's function carries the same exception with
     point 48's option (1) or (2), whatever point 3 chooses. Both points say so plainly.
 31. *Point 48, moved to the owner's list.* The function deletes audit rows from the application
     role, becomes the purge marker's second writer, and its detach holds the lock every audit write

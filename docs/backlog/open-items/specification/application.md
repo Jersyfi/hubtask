@@ -238,7 +238,7 @@ start and takes the start's branch. An auditor holds neither and reads `dsr.bloc
   and the two descriptors' enums (`Requests.go:561-568`, `:741-745`, `:816-819`).
 
 **Port.** The privacy cases repository gains `Block`, backed by the query
-`BlockDataSubjectRequest` (it sets the state and the three refusal columns of migration 0478 in one
+`BlockDataSubjectRequest` (it sets the state and the three refusal columns of migration 0481 in one
 statement, only from `IN_PROGRESS`).
 
 **Transactions.** The block is its own unit of work, so the erasure's rolled-back transaction does
@@ -373,7 +373,7 @@ person opened the file from (`contract.md` §2.6). Named, `mayWrite` asks the wr
 holder alone, refuses `media.edit_forbidden` when it does not hold the file, and the grant records
 the holder, so `requireWrite` asks there again on every save. Not named (an older client,
 `hubctl`), it no longer asks at any holder: it asks only at the place the file was first put,
-`media_object.first_holder` (migration 0491, `data.md` §2.5). For a file placed before the build
+`media_object.first_holder` (migration 0494, `data.md` §2.5). For a file placed before the build
 that column is empty; then the place is the file's one holder of an entry, a board, a page or an
 inventory object, and where there are several, no place is known and the file opens read only.
 Elsewhere an older client opens the file read only, until it is updated and names the holder;
@@ -430,7 +430,7 @@ is superuser or `BYPASSRLS` (`db/schema.sql:5621-5628`); `drop_stream_partition`
 **Port.** `TrailRetention` (`core/application/repository/audit/Port.go:208-210`) gains
 `MoveDefaultMonth(ctx) (TrailMove, error)`: the oldest month the catch-all partition holds whose
 partition is missing and which the instance journal does not record as left over, moved by
-`move_audit_default_month(date)` (0482), answering the month, the count and the outcome (`moved`, or
+`move_audit_default_month(date)` (0485), answering the month, the count and the outcome (`moved`, or
 `left_over` when rows of a workspace that no longer exists made the move undo itself), or nothing to
 do. `TrailUnreadable` stays one release (C-10, point 45).
 
@@ -528,8 +528,8 @@ The decision is in the application layer (rule 2). The grant's identifier comes 
 
 ### 3.5 Nothing in the application
 
-#1134 (a dropped column and function, migration 0479), #1928 (a data migration, 0480), #1584 (a
-measurement, then 0483 or 0484 only if the plan asks), #1505 and #1577 (tests), #1396, #1507 and
+#1134 (a dropped column and function, migration 0482), #1928 (a data migration, 0483), #1584 (a
+measurement, then 0486 or 0487 only if the plan asks), #1505 and #1577 (tests), #1396, #1507 and
 #1407 (words).
 
 ### Findings the stage corrects
@@ -813,7 +813,7 @@ relations and the runs, read under the workspace's scope. Each reader then judge
 because the judgement reads `Clock.Now().In(zoneOf(actor))` (`Views.go:134`): a judged answer
 shared across readers would hand one reader's time zone to another. For the same reason no judged
 result is kept. A reader's own authorisation is asked before it joins a flight, as before it reads
-alone. The rest follows the measurement; 0490 only if the judgement dominates.
+alone. The rest follows the measurement; 0493 only if the judgement dominates.
 
 ### Findings the stage corrects
 
@@ -883,7 +883,7 @@ a judged answer; and it waits for #1795's measurement like the rest of point 70.
 21. *Point 13 (#1963), widened.* Pages have the board's gap. Options: (1) the board's or the
     page's own copy when the placer may write no holder of an office file, and the edit right asked
     at the holder the person opened the file from, or, where none is named, only at the place the
-    file was first put (0491); (2) keep; (3) refuse placing. Recommendation
+    file was first put (0494); (2) keep; (3) refuse placing. Recommendation
     (1): the copy path exists for both, and the question "may write a holder" becomes one function
     for placing and editing. Urgency: before stage 2 is built.
 22. *Point 37 (#1957), moved to the owner's list.* The planned defence is withdrawn: before

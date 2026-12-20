@@ -50,9 +50,9 @@ does not exist there is marked **(new)** with its directory. A walk is a suite
 - Stage 4 — own design brief: yes: three sync kinds, two merge rules, the device's filing; server
   change, `gate-upgrade`: yes; measured first: the removal on a 60 MB copy.
 - Stage 5 — own design brief: yes: one protocol brief (`102`, the relay, parts, the feature key
-  `whiteboard_restore_marker`), migrations 0485 and 0487, `expand=viewer`; the page-restore
+  `whiteboard_restore_marker`), migrations 0488 and 0490, `expand=viewer`; the page-restore
   proposal (5p1 and 5p2, point 73) has briefs of its own, `page-restore.md` Part 1 with migrations
-  0486 and 0492 and Part 2 with 0495 and 0496; server change, `gate-upgrade`: yes; tried first: the
+  0489 and 0495 and Part 2 with 0498 and 0499; server change, `gate-upgrade`: yes; tried first: the
   merge library's split of an update, in 5p1 the trials T-1 to T-7, in 5p2 T-6b, T-9 and T-10;
   measured after #1974: #2015 and #2021; measured first in 5e: the kept-document budget.
 - Stage 6 — own design brief: yes for #1970's entry part and #1811; server change, `gate-upgrade`:
@@ -101,7 +101,7 @@ the merge on the owner's word. #1982 takes migrations 0476 and 0477 on `main`; #
 Point 2's answer goes into #2030's pull request; if it has not come, the revival (step U.2.5) is
 left out of that pull request and becomes the first step of the concept's stage 2. The concept's
 branch then starts from `main` with both merged: §U is not built on it, its migrations start at
-0478, and v0.11.0 or a patch release carries the two fixes (point 6).
+0481, and v0.11.0 or a patch release carries the two fixes (point 6).
 
 **Route B: the first steps of the concept's branch.** The same steps, on the branch, before stage
 1. Then the two fixes reach `main` only with the whole concept.
@@ -202,7 +202,7 @@ paths; `make gate-upgrade`; the independent review; one CI run; one nightly by d
 
 #2030 is built in §U. The rest:
 
-1. **Migration and queries** (#1615): 0478; `BlockDataSubjectRequest`; `UpdateDataSubjectRequest`
+1. **Migration and queries** (#1615): 0481; `BlockDataSubjectRequest`; `UpdateDataSubjectRequest`
    writes the refusal columns; `CompleteReappliedErasure` and the open-state queries admit
    `BLOCKED`; the two descriptors admit it; `make generate`. Red:
    `test/integration/data_subject_request_blocked_migration_test.go` (new) — `BLOCKED` admitted, a
@@ -253,7 +253,7 @@ paths; `make gate-upgrade`; the independent review; one CI run; one nightly by d
    alone, a holder that does not hold the file is refused `media.edit_forbidden`, and a save asks
    there again; without `holder`, the right is asked only at `first_holder`, or at the one holder of
    a file placed before the build, and a file with several holders and no first place opens read
-   only (red: today any holder is asked); migration 0491 and the claim's holder first, with
+   only (red: today any holder is asked); migration 0494 and the claim's holder first, with
    `test/integration/media_test.go` — the first placement writes `first_holder`, a later one does
    not change it, across workspaces refused; `apps/webapp/src/lib/data/whiteboards.test.ts`:
    `placeCarried` rewrites to `placed_media_id`.
@@ -270,17 +270,17 @@ gate-upgrade`; the independent review; one CI run.
 
 ## §3 Stage 3 — The audit trail, the managed database, restore and the recovery doors
 
-1. **Tried first: U1 and U2** (before point 48's step and before 0481). A test (new, in
+1. **Tried first: U1 and U2** (before point 48's step and before 0484). A test (new, in
    `test/integration/`, on the self-hosted and the managed database) puts 10,000 rows into the
    catch-all partition as the application role, a row of a workspace whose `tenant` row is gone
    among them on the self-hosted database, detaches the partition, tries the delete, and measures
    how long the detach and the attach hold their lock. The design for each outcome:
    - U1, the immutability trigger fires on the detached partition: the delete passes under the
-     purge marker. It does not fire: the delete passes anyway. 0482's body is the same in both.
+     purge marker. It does not fire: the delete passes anyway. 0485's body is the same in both.
    - U2, the lock is held up to about a second: point 48's option (1) stays the recommendation.
      Longer: option (2) becomes the recommendation, run by an operator in a quiet hour; the
      description says so to the owner before step 9.
-   - The refused attach's error code is read; `check_violation` is assumed in 0482.
+   - The refused attach's error code is read; `check_violation` is assumed in 0485.
 2. **#1505:** remove the test workaround and its false comment. No red is possible: the step removes
    what the fix made unused. Proof: the two restore tests pass in one run.
 3. **#1577:** both tests (`test/integration/sync_fanout_test.go`, `test/integration/queue_test.go`)
@@ -289,18 +289,18 @@ gate-upgrade`; the independent review; one CI run.
 4. **#1902:** red — `core/application/service/identity/AddressNotices_test.go` (new) with a fake
    sink expects one entry, target the account, no host in it. Then the sink, the clock and the
    wiring.
-5. **#1134:** migration 0479 and `db/schema.sql` in one commit; `make generate` (the model loses its
+5. **#1134:** migration 0482 and `db/schema.sql` in one commit; `make generate` (the model loses its
    field); the managed-doors subtest narrowed on purpose; `identity.md` I-8 removed. Red:
    `test/integration/schema_reference_test.go` while `schema.sql` lags;
    `test/integration/managed_doors_test.go` while it calls the dropped function.
 6. **#1928:** red — `test/integration/managed_postgres_test.go` migrates to 0292, seeds a
-   workspace, a hub, a saved view and a rule, migrates on and finds the keys empty. Then 0480; the
+   workspace, a hub, a saved view and a rule, migrates on and finds the keys empty. Then 0483; the
    known-traps rows.
 7. **#1534**, after point 3. Red: the managed test's "drops nothing it cannot read" becomes "drops
    an aged month and counts each workspace" (two workspaces, one under a hold); the same on the
-   self-hosted database (`test/integration/audit_period_test.go`). Then 0481. The test is rewritten
+   self-hosted database (`test/integration/audit_period_test.go`). Then 0484. The test is rewritten
    because the behaviour changes on purpose. With option B, `multi-tenancy.md` §4.3 names the
-   exception to rule 3's wrapper and its bound; with point 48's option (1) or (2) it names 0482's
+   exception to rule 3's wrapper and its bound; with point 48's option (1) or (2) it names 0485's
    function as well, whatever point 3 chose.
 8. **#1583, the version.** Red: a workspace at version N, an archive at M below N, a restore in
    place gives a version above N with address and state unchanged. Then the query. Red as well:
@@ -310,10 +310,10 @@ gate-upgrade`; the independent review; one CI run.
 9. **#1513**, after point 48 and step 1. With option (1) or (2): red — rows in the catch-all
    partition for an aged month; one call moves them; the next drop removes the month and writes
    `audit.trail_removed` per workspace; the chain verifies; a row of a gone workspace makes the
-   move answer `left_over` with nothing deleted. Then 0482, the port method, the leader's call
+   move answer `left_over` with nothing deleted. Then 0485, the port method, the leader's call
    (option 1) or the operator's command (option 2), the journal record (named in the ledger at
    this step); the purge marker's comment in `db/schema.sql:3448-3452`, `audit.md` §3, RB-A34 and
-   the known-traps row. With option (3): RB-A34's managed-database half only; 0482 is not written.
+   the known-traps row. With option (3): RB-A34's managed-database half only; 0485 is not written.
 10. **#1583, the event.** The schema file, the type, the contract test
     (`test/contract/installation_events_test.go`); the recorder in the applier. Red
     (`core/application/service/backup/Apply_test.go`): in multi mode one `restored` per restore in
@@ -325,8 +325,8 @@ gate-upgrade`; the independent review; one CI run.
     `cmd/server/Workspace_test.go`.
 12. **#1584, measured first** (before any index). `test/integration/retention_plan_test.go` (new)
     reads each candidate query's plan as the app role at 100,000 entries and times it per 1,000 at
-    100,000 and 1,000,000. The outcomes: a plan that sorts over the workspace's entries gets 0483 or
-    0484, and the same test asserts the index; a time far under the pass's 60 seconds
+    100,000 and 1,000,000. The outcomes: a plan that sorts over the workspace's entries gets 0486 or
+    0487, and the same test asserts the index; a time far under the pass's 60 seconds
     (`data-retention.md:195`) builds no index, and the issue closes with the numbers.
 13. **Wording:** UC-ID-04 (`decision #1396`); UC-ID-10, UC-INS-12, UC-INS-09 after points 18 and
     17; for #1407 the single-mode words, red first in `apps/webapp/src/lib/data/source.test.ts` and
@@ -402,7 +402,7 @@ left out whole, as the owner decides point 73; 5e waits for 5p1.
 **5a. Accounts and requests**
 1. #2009 and #2010. Red (`packages/sync-engine/test/engine.test.ts`): an upload after the session
    ended sends nothing under the next bearer; a push of a new session does not join the old one.
-2. #2011. Migration 0485; the port's `Account`; the guard refuses another account's record. Red:
+2. #2011. Migration 0488; the port's `Account`; the guard refuses another account's record. Red:
    `core/application/service/idempotency/Guard_test.go`; `test/integration/idempotency_test.go`,
    another account's key is not replayed, across workspaces too. The description names both halves
    of the update window (point 41).
@@ -430,7 +430,7 @@ left out whole, as the owner decides point 73; 5e waits for 5p1.
    status tests.
 
 **5c. Sessions and versions**
-9. #1965: migration 0487, its retention and backup queries; the contract's field, body and
+9. #1965: migration 0490, its retention and backup queries; the contract's field, body and
    `features.whiteboard_restore_marker`; the fold rule. Red:
    `core/domain/model/whiteboard/Version_test.go`, a marked unnamed version folded today; a marked
    version survives thinning; the history pane sends the marker only with the key.
@@ -467,7 +467,7 @@ left out whole, as the owner decides point 73; 5e waits for 5p1.
 **5p1. The page-restore proposal, Part 1: the server core** (#1819, and the defects R-1 to R-3 of
 `page-restore.md` §1.3), only if the owner releases Part 1 by point 73: built whole after 5d, or
 left out whole. Its design brief is `page-restore.md` Part 1, which stands in the draft pull
-request before p1. Left out, nothing of 5p1 and 5p2 is built, 0486 and 0492 to 0496 stay unused,
+request before p1. Left out, nothing of 5p1 and 5p2 is built, 0489 and 0495 to 0499 stay unused,
 and 5e waits with it.
 
 *Tried first* (`page-restore.md` §10), each in a test or a trial of its own, its numbers in the
@@ -503,7 +503,7 @@ description (C-8), the design for each outcome written here:
 - **p8. Contract:** `live_generation` on `PageChange` and `WhiteboardChange`, `client_build` in
   `x-hubtask-rest-request` and the door generator, `openRealtimeDocument`'s description,
   `realtime.generation_moved` and its words; `make generate`.
-- **p9. Migrations 0486 and 0492 and the queries;** `make generate`. Red:
+- **p9. Migrations 0489 and 0495 and the queries;** `make generate`. Red:
   `test/integration/live_restore_test.go` (new), the repository tests and their cross-tenant
   negatives.
 - **p10. Domain:** `Head`, `Stated`, `Admits` (`Known` only with no seed owed), `Cause`,
@@ -534,13 +534,13 @@ description (C-8), the design for each outcome written here:
   state, saves naming the generation, the starts through the live editor only, the board's teardown
   and its scene read again. Red: `apps/webapp/src/lib/pages/PageEditor.test.ts`,
   `apps/webapp/src/lib/whiteboards/store/BoardStore.test.ts`.
-- **p19. Only after p2's third outcome:** 0493 adds the wider snapshot check `NOT VALID`, 0494
+- **p19. Only after p2's third outcome:** 0496 adds the wider snapshot check `NOT VALID`, 0497
   validates it; `MaxSnapshotBytes` and the read limit follow; the narrower check is dropped in the
   release after, as a scheduled contract step. Red: a seed of the measured largest state is stored.
-  Without that outcome, 0493 and 0494 stay unused.
+  Without that outcome, 0496 and 0497 stay unused.
 - **p20. Documents:** `offline-sync.md` §13, `privacy.md`, `backup-restore.md` §8,
   `versioning-release.md` ("Scheduled contract steps": the next release's first migration raises
-  the floor to at least 0486, held by a test in the style of
+  the floor to at least 0489, held by a test in the style of
   `TestTheSlimEntrysContractStepsAreDueOnTime`), the ADR; the use-case sentences of
   `page-restore.md` §7 as the owner decides them, `checked_by`, *Today*, `state`.
 - **p21. The walk** `pagehistory`: two writers type, a restore through `hubctl`, both end on the
@@ -550,7 +550,7 @@ description (C-8), the design for each outcome written here:
 **5p2. The page-restore proposal, Part 2: drafts and kept words on the device, and the erasure
 count** (R-4), only if the owner releases Part 2 by point 73: after 5p1, in the same branch when the
 owner releases both together, else as a step of its own with its own independent review. Its brief
-is `page-restore.md` Part 2. Left out, 0495 and 0496 stay unused.
+is `page-restore.md` Part 2. Left out, 0498 and 0499 stay unused.
 
 *Tried first* (`page-restore.md` §18):
 - **q1. T-6b, the board's mirror.** A 4 MiB scene written into the store every 10 s for ten
@@ -564,10 +564,10 @@ is `page-restore.md` Part 2. Left out, 0495 and 0496 stay unused.
   load counter kept in session storage and the local store together.
 
 *Built* ("For the ledger", Part 2, steps for `build.md`):
-- **q4. The erasure count:** migrations 0495 and 0496; `ImportPage`; the strip raising the count;
+- **q4. The erasure count:** migrations 0498 and 0499; `ImportPage`; the strip raising the count;
   the locator's `Erasures`; `103`, the close reason and the `409` carrying it. Red: the count's
   tests and the overwrite test. Part 2's server pieces read the count only once the floor reaches
-  0495.
+  0498.
 - **q5. Per-tab kept records** (R-4), the tab key and its lock. Red: the two-tab and
   duplicated-tab tests. Before it: q3.
 - **q6. `live_draft`:** the mirror, the banner, its acts, *Kept texts*, leftovers dropped at the
@@ -689,7 +689,7 @@ before anything changes.
 
 **6f. The view order** (#1811)
 31. Contract `position` on `SavedViewUpdate`, `features.saved_view_order`; `make generate`;
-    migrations 0488 and 0489; `PlaceSavedViews`; the application; `onreorder` wired; a move offline
+    migrations 0491 and 0492; `PlaceSavedViews`; the application; `onreorder` wired; a move offline
     refused with `sync.needs_connection` (saved views do not go through the offline queue). Red:
     `test/integration/saved_view_test.go` (the order; a cross-tenant negative for the update path);
     walk `views` (a drag and the tab's menu; without the key, the local order kept).
@@ -708,7 +708,7 @@ run. A coherence pass over the inventory closes the stage.
 1. **Measured first** (#1795): the C1 run extended to record each phase's time, the answer's size,
    allocations and the live heap at eight callers and at one; the report in `docs/evidence/`. The
    outcomes: the reads dominate — one read of the inputs in flight per hub (point 70), sharing the
-   inputs only, each reader judged in its own time zone; the judgement dominates — 0490's kept
+   inputs only, each reader judged in its own time zone; the judgement dominates — 0493's kept
    inputs; neither — nothing is built, and the numbers and the cause go into a `finding` issue.
 2. #1983. Red: `infrastructure/boardfile/Memory_test.go` past the doubling for the two shapes.
 3. #2013. Red: an imported board file's text whose list mark is split over two runs reads back as a

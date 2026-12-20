@@ -628,7 +628,7 @@ referenced rows; a case state `BLOCKED` with a refusal reason; the erasure's sig
 file stores; `replaceCases` and its `hubctl` command; `drawablePicture` and the upload guard's
 `Measure` at confirmation; one "may write a holder" rule for `AttachWhiteboardMedia`,
 `AttachPageMedia` and the office editor; `placed_media_id` on a page, `holder` on the editing door;
-`media_object.first_holder`, the place a file was first put. Migrations 0478 and 0491.
+`media_object.first_holder`, the place a file was first put. Migrations 0481 and 0494.
 
 ### 4.3 Stage 3 — The audit trail, the managed database, restore and the recovery doors
 
@@ -669,7 +669,7 @@ index the measurement does not ask for, a gate on declared audit entries, and Ge
 server's command line where it has none today. An archive restored with *merge* can lock a page's
 live document (R-1, R-2); that is closed only by Part 1 of point 73.
 
-*Technical:* migrations 0479 to 0484 (0481 by point 3, 0482 by point 48, 0483 and 0484 by the
+*Technical:* migrations 0482 to 0487 (0484 by point 3, 0485 by point 48, 0486 and 0487 by the
 measurement); the function `move_audit_default_month`; the port method
 `TrailRetention.MoveDefaultMonth`; the event `workspace.restored.v1`; the use case
 `GrantOwnerFromMachine`.
@@ -763,14 +763,14 @@ Without Part 1 of point 73: #1819, R-1 to R-4, and the kept live documents; with
 and the drafts.
 
 *Technical:* realtime message `102`, the hand-out's end, inside `hubtask.v1`; the relay's stamp of
-`writes` and `account`; step 2 in parts, its cut tried first; migrations 0485 and 0487;
+`writes` and `account`; step 2 in parts, its cut tried first; migrations 0488 and 0490;
 `expand=viewer` on `GET /containers`; `ReferenceTarget.unavailable_reason`;
 `WhiteboardVersion.before_restore_of`; the feature key `whiteboard_restore_marker`; the device's
 collection `live_state` with each document's generation, the bound's numbers measured first in the
 kept documents' step. With point 73, everything `specification/page-restore.md` lists "For the
-ledger": for Part 1 migrations 0486 and 0492 (0493 and 0494 only with T-2's third outcome),
+ledger": for Part 1 migrations 0489 and 0495 (0496 and 0497 only with T-2's third outcome),
 messages `103` to `106`, the closes `4409` and `4403`, `live_generation` on page and board saves;
-for Part 2 migrations 0495 and 0496, the erasure count, the device's drafts.
+for Part 2 migrations 0498 and 0499, the erasure count, the device's drafts.
 
 ### 4.6 Stage 6 — The design system, accessibility, the phone, messages and the tour
 
@@ -828,7 +828,7 @@ by the specification), the undo gap nobody met (#2014), anything for #2018, #199
 *Technical:* tokens `primitive.breakpoint.low` and `text.disabled`; label hue starts; the
 components `Toast`, `Dialog`, `Sheet`, `Drawer`, `Menu`, `ContextMenu`, `ProgressBar`, `Button`,
 `IconButton`, `NavLevel`, `Avatar`, `CanvasPane`, `ViewBar`; the frame's announcer and message
-stack; `SavedView.position`, the feature key `saved_view_order` and migrations 0488 and 0489;
+stack; `SavedView.position`, the feature key `saved_view_order` and migrations 0491 and 0492;
 mentions in `CommentCreated`, each checked against the entry's read right.
 
 ### 4.7 Stage 7 — Search, import and the inventory's speed
@@ -856,7 +856,7 @@ measured, then made to meet their budget.
 reader's view of a board's place offline.
 
 *Technical:* migrations 0476 and 0477; `Whiteboard.shown_under_page_id`; a port method
-`ReadableAncestors`; the passage window in `WhiteboardWordPassages`; migration 0490 reserved for
+`ReadableAncestors`; the passage window in `WhiteboardWordPassages`; migration 0493 reserved for
 #1795.
 
 ### 4.8 Stage 8 — Convergence
@@ -1502,11 +1502,11 @@ parts the owner releases apart from the rest of stage 5.
   on the new text; the web app's own restore does the same instead of merging into the open
   editors. A board's writers start again the same way after an archive restore. An archive restored
   with *merge* or *selective* brings back a page's and a board's text but not their live documents'
-  history (O-6). Two migrations, 0486 and 0492. **Part 2, drafts and kept words on the device, and
+  history (O-6). Two migrations, 0489 and 0495. **Part 2, drafts and kept words on the device, and
   the erasure count:** what a writer had on screen and not yet saved is kept on that device as a
   draft, with *Show*, *Copy text*, *Keep as a new page* and *Discard*, listed under *Kept texts* in
   the account menu; each tab keeps its own words (R-4); a page counts its erasures, so that no
-  device ever shows text of a page from before an erasure. Two more migrations, 0495 and 0496.
+  device ever shows text of a page from before an erasure. Two more migrations, 0498 and 0499.
 - *Option (1), Part 1 now, Part 2 as its own step with its own review.* A restore always reaches
   every open editor and every later opener. A writer whose page is restored loses, until Part 2:
   what it typed after its last save went out — up to the last 1.5 seconds before the restore, and
@@ -1528,8 +1528,8 @@ parts the owner releases apart from the rest of stage 5.
   document, so the erasure is undone, against UC-PRV-01 check 13; R-4 keeps dropping one tab's
   words. Each is written as a `finding` issue so that none stays without a record. Everything that
   depends on the proposal waits too: the kept live documents (#1796, #1973; points 8 and 9), the
-  use-case sentences of §5.2, the scenes of §7 marked "point 73", and the migration numbers 0486 and
-  0492 to 0496, which stay unused. #1958 and #1961 do not wait: #1958 is built on today's protocol,
+  use-case sentences of §5.2, the scenes of §7 marked "point 73", and the migration numbers 0489 and
+  0495 to 0499, which stay unused. #1958 and #1961 do not wait: #1958 is built on today's protocol,
   and #1961 stays decided as kept (point 31).
 - *When each defect closes.* R-1 and R-2: with Part 1, at the release that ships it, for every
   archive restore its servers run, the gate closed too; a restore job a server of the release
@@ -1910,9 +1910,9 @@ The checks of §5.1, and the word changes of §5.2.
    3's wrapper bounded to them and written into `multi-tenancy.md` §4.3. A cross-workspace
    negative test per new repository method.
 8. *Automation:* not touched — no new action or trigger; `replaceCases` is an operator's door.
-9. *Migrations:* touched — 0476 to 0491, and with point 73 0492 to 0496, each additive or a
-   function, except 0479, the one contract step, which drops a column, a function and a policy that
-   no released version since v0.9.0 uses. With point 73, 0486 (Part 1) and 0495 (Part 2) are
+9. *Migrations:* touched — 0476 to 0494, and with point 73 0495 to 0499, each additive or a
+   function, except 0482, the one contract step, which drops a column, a function and a policy that
+   no released version since v0.9.0 uses. With point 73, 0489 (Part 1) and 0498 (Part 2) are
    release gates' migrations: the first migration of the release after each raises the floor to
    it. Each is safe beside the previous release (rule 12); `NOT VALID` then `VALIDATE` for widened
    checks.

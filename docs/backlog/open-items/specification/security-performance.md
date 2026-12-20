@@ -218,7 +218,7 @@ holding breaks P-03.
 - Defence (point 13): the board's or the page's own copy when the placer may write no holder of
   the office file, asked by the same function the editing door asks; and the editing door asks the
   write right at the holder the person opened the file from. Without a named holder it asks only at
-  the place the file was first put (`media_object.first_holder`, 0491), and where that place is not
+  the place the file was first put (`media_object.first_holder`, 0494), and where that place is not
   known the file opens read only; leaving `holder` out never means "any holder". The original
   keeps refusing.
 - What stays: `holder` narrows an honest client; it does not stop a writer of a place that holds
@@ -292,8 +292,8 @@ safeguards.
   function deletes audit rows, the purge marker gets a second writer beside `purge_tenant_trail`
   (`db/schema.sql:3448-3452`), and `DETACH` holds `ACCESS EXCLUSIVE` on `audit_log`, so every
   audit write of every workspace waits until the move commits.
-- Option B of point 3 is an exception to rule 3's wrapper: 0481's two functions set
-  `app.tenant_id` themselves. Point 48's option (1) or (2) is the same exception for 0482's
+- Option B of point 3 is an exception to rule 3's wrapper: 0484's two functions set
+  `app.tenant_id` themselves. Point 48's option (1) or (2) is the same exception for 0485's
   function, whatever point 3 chooses (`data.md` §3.3).
 
 **A data migration's walk reads every workspace (#1928).** The backfill policies are `TO
@@ -318,7 +318,7 @@ Restore.go:390-395`; `core/application/service/identity/AuthenticateToken.go:136
 restore in place keeps address and state and raises the version; a restore in place cannot start
 in a workspace pending deletion.
 
-**A cross-workspace write path that nobody uses (#1134).** Migration 0479 drops the function
+**A cross-workspace write path that nobody uses (#1134).** Migration 0482 drops the function
 `move_provider_offer` with its `doors_write` policy, a standing write across workspaces on
 `identity_provider`. Test: `managed_doors_test` narrowed on purpose; `schema_reference_test.go`.
 
@@ -342,7 +342,7 @@ actor `SYSTEM`, `account.address_notices_acknowledged`.
 
 - **The retention sweep (#1584).** Measured before anything is built:
   `test/integration/retention_plan_test.go` reads each candidate query's plan as the app role at
-  100,000 entries and times it per 1,000 at 100,000 and 1,000,000. An index (0483, 0484) only where
+  100,000 entries and times it per 1,000 at 100,000 and 1,000,000. An index (0486, 0487) only where
   the plan shows a sort over the workspace's entries; none if the time stays far under the pass's
   60 seconds.
 - **The move's lock (U2).** `DETACH` and `ATTACH` hold an exclusive lock on the trail, so every
