@@ -240,6 +240,10 @@ func TestEveryWriteOfACommentReachesTheChangeLog(t *testing.T) {
 	if resolved.Payload["resolved"] != true || resolved.Payload["resolved_by"] != bert.String() || resolved.ActorID != bert {
 		t.Errorf("the resolving was recorded as %+v", resolved)
 	}
+	if written.Replaces || resolved.Replaces || !taken.Replaces {
+		t.Errorf("only the take-back replaces the records before it: %v, %v, %v",
+			written.Replaces, resolved.Replaces, taken.Replaces)
+	}
 	if taken.Payload["deleted"] != true || taken.Payload["body"] != "" {
 		t.Errorf("the take-back was recorded as %+v", taken)
 	}
