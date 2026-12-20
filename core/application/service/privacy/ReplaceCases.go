@@ -316,8 +316,8 @@ func (h ReplaceCases) recordReplaced(
 	})
 }
 
-// sameCase reports whether a held case and the one sent are the same request: kind, scope and
-// subject. A completed full deletion no longer names its account, and is compared by kind alone.
+// sameCase reports whether a held case and the one sent are the same request: kind, scope, e-mail
+// and account.
 func sameCase(held, record domain.Request) bool {
 	if held.Kind != record.Kind || held.Scope != record.Scope || held.SubjectEmail != record.SubjectEmail {
 		return false
