@@ -1145,8 +1145,10 @@ A credential that once answered with UV and later without is held to the ceremon
 * A data backup keeps the credentials, so a restore leaves people their way in; a tenant export and
   a person's export strip them as they strip every credential
   ([tenant-export.md](./tenant-export.md) §9) — a passkey leaves by its name and dates, without
-  identifier, key or handle, and an import skips it; an erased account loses them in every mode —
-  with the account (`CASCADE`) where it is deleted, with its tokens where it is anonymised.
+  identifier, key or handle, and an import skips it; an erased account loses them — with the account
+  (`CASCADE`) where it is deleted, with its tokens where it is anonymised —, while an account a
+  legal hold keeps keeps its passkeys and its password, so the person still signs in (UC-PRV-03
+  check 13).
 * The data catalogue names the table, its personal data (the name, the last use) and its legal basis
   in the task that creates it.
 
