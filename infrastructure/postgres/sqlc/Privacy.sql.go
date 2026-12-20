@@ -11,6 +11,68 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const advanceRecoveredCase = `-- name: AdvanceRecoveredCase :execrows
+UPDATE data_subject_request SET
+  status             = $1,
+  erasure_mode       = $2,
+  due_at             = $3,
+  completed_at       = $4,
+  handled_by         = $5,
+  rejection_reason   = $6,
+  notes              = $7,
+  original_due_at    = $8,
+  extension_reason   = $9,
+  informed_on        = $10,
+  refusal_code       = $11,
+  refusal_params     = $12,
+  refused_at         = $13
+WHERE id = $14 AND tenant_id = current_tenant_id() AND status = $15
+`
+
+type AdvanceRecoveredCaseParams struct {
+	Status          string
+	ErasureMode     *string
+	DueAt           pgtype.Timestamptz
+	CompletedAt     pgtype.Timestamptz
+	HandledBy       pgtype.UUID
+	RejectionReason *string
+	Notes           *string
+	OriginalDueAt   pgtype.Timestamptz
+	ExtensionReason *string
+	InformedOn      pgtype.Date
+	RefusalCode     *string
+	RefusalParams   []byte
+	RefusedAt       pgtype.Timestamptz
+	ID              pgtype.UUID
+	HeldStatus      string
+}
+
+// Moves a case the recovered workspace holds to the later state it had at the end of the archive,
+// only while it still stands in the state the caller compared: a writer in between wins.
+func (q *Queries) AdvanceRecoveredCase(ctx context.Context, arg AdvanceRecoveredCaseParams) (int64, error) {
+	result, err := q.db.Exec(ctx, advanceRecoveredCase,
+		arg.Status,
+		arg.ErasureMode,
+		arg.DueAt,
+		arg.CompletedAt,
+		arg.HandledBy,
+		arg.RejectionReason,
+		arg.Notes,
+		arg.OriginalDueAt,
+		arg.ExtensionReason,
+		arg.InformedOn,
+		arg.RefusalCode,
+		arg.RefusalParams,
+		arg.RefusedAt,
+		arg.ID,
+		arg.HeldStatus,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const aiNoticedAt = `-- name: AiNoticedAt :one
 SELECT noticed_at FROM ai_objection_notice
 WHERE tenant_id = current_tenant_id() AND account_id = $1
@@ -1462,6 +1524,75 @@ func (q *Queries) InsertDataSubjectRequest(ctx context.Context, arg InsertDataSu
 	return err
 }
 
+const insertRecoveredCase = `-- name: InsertRecoveredCase :execrows
+INSERT INTO data_subject_request (
+  id, tenant_id, subject_account_id, subject_email, kind, status, scope, erasure_mode,
+  received_at, due_at, completed_at, handled_by, rejection_reason, notes, original_due_at,
+  extension_reason, informed_on, refusal_code, refusal_params, refused_at
+) VALUES (
+  $1, current_tenant_id(), $2, $3,
+  $4, $5, $6, $7,
+  $8, $9, $10, $11,
+  $12, $13, $14,
+  $15, $16, $17,
+  $18, $19
+)
+ON CONFLICT (id) DO NOTHING
+`
+
+type InsertRecoveredCaseParams struct {
+	ID               pgtype.UUID
+	SubjectAccountID pgtype.UUID
+	SubjectEmail     *string
+	Kind             string
+	Status           string
+	Scope            string
+	ErasureMode      *string
+	ReceivedAt       pgtype.Timestamptz
+	DueAt            pgtype.Timestamptz
+	CompletedAt      pgtype.Timestamptz
+	HandledBy        pgtype.UUID
+	RejectionReason  *string
+	Notes            *string
+	OriginalDueAt    pgtype.Timestamptz
+	ExtensionReason  *string
+	InformedOn       pgtype.Date
+	RefusalCode      *string
+	RefusalParams    []byte
+	RefusedAt        pgtype.Timestamptz
+}
+
+// A data subject case of any kind a point-in-time recovery rewound away, written again as it stood
+// at the end of the archive (backup-restore.md §8.5): its own identifier, state, moments, deadline,
+// extension and refusal. Nothing when the identifier is taken - the caller then compares.
+func (q *Queries) InsertRecoveredCase(ctx context.Context, arg InsertRecoveredCaseParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertRecoveredCase,
+		arg.ID,
+		arg.SubjectAccountID,
+		arg.SubjectEmail,
+		arg.Kind,
+		arg.Status,
+		arg.Scope,
+		arg.ErasureMode,
+		arg.ReceivedAt,
+		arg.DueAt,
+		arg.CompletedAt,
+		arg.HandledBy,
+		arg.RejectionReason,
+		arg.Notes,
+		arg.OriginalDueAt,
+		arg.ExtensionReason,
+		arg.InformedOn,
+		arg.RefusalCode,
+		arg.RefusalParams,
+		arg.RefusedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const insertRecoveredErasureCase = `-- name: InsertRecoveredErasureCase :execrows
 INSERT INTO data_subject_request (
   id, tenant_id, subject_account_id, subject_email, kind, status, scope, erasure_mode,
@@ -2072,6 +2203,97 @@ func (q *Queries) RecordAiNotice(ctx context.Context, arg RecordAiNoticeParams) 
 	return err
 }
 
+const recoveredDataSubjectRequests = `-- name: RecoveredDataSubjectRequests :many
+SELECT r.id, r.subject_account_id, r.subject_email, r.kind, r.status, r.scope, r.erasure_mode,
+       r.received_at, r.due_at, r.completed_at, r.handled_by, r.rejection_reason, r.target_id,
+       r.result_archive, r.notes, r.original_due_at, r.extension_reason, r.informed_on,
+       r.refusal_code, r.refusal_params, r.refused_at
+FROM data_subject_request r
+WHERE r.tenant_id = current_tenant_id()
+  AND NOT (r.kind = 'ERASURE' AND r.status = 'COMPLETED' AND r.completed_at > $1)
+  AND (r.received_at > $1
+    OR r.completed_at > $1
+    OR r.refused_at > $1
+    OR EXISTS (
+      SELECT 1 FROM audit_log a
+      WHERE a.tenant_id = r.tenant_id AND a.action LIKE 'dsr.%'
+        AND a.target_type = 'data_subject_request' AND a.target_id = r.id
+        AND a.occurred_at > $1))
+ORDER BY r.received_at, r.id
+`
+
+type RecoveredDataSubjectRequestsRow struct {
+	ID               pgtype.UUID
+	SubjectAccountID pgtype.UUID
+	SubjectEmail     *string
+	Kind             string
+	Status           string
+	Scope            string
+	ErasureMode      *string
+	ReceivedAt       pgtype.Timestamptz
+	DueAt            pgtype.Timestamptz
+	CompletedAt      pgtype.Timestamptz
+	HandledBy        pgtype.UUID
+	RejectionReason  *string
+	TargetID         pgtype.UUID
+	ResultArchive    *string
+	Notes            *string
+	OriginalDueAt    pgtype.Timestamptz
+	ExtensionReason  *string
+	InformedOn       pgtype.Date
+	RefusalCode      *string
+	RefusalParams    []byte
+	RefusedAt        pgtype.Timestamptz
+}
+
+// The cases of the transaction's workspace that a rewind to the recovery point took or set back, as
+// the temporary cluster recovered to the end of the WAL archive holds them (backup-restore.md
+// §8.5): received, completed or set waiting after the point, or named by a case's trail entry after
+// it. An erasure completed after the point is left out: carrying out the erasures again writes and
+// completes it (RecoveredErasureCases). The workspace is named in the statement as well as by row
+// level security (RecoveredLegalHolds' reason).
+func (q *Queries) RecoveredDataSubjectRequests(ctx context.Context, recoveryPoint pgtype.Timestamptz) ([]RecoveredDataSubjectRequestsRow, error) {
+	rows, err := q.db.Query(ctx, recoveredDataSubjectRequests, recoveryPoint)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RecoveredDataSubjectRequestsRow{}
+	for rows.Next() {
+		var i RecoveredDataSubjectRequestsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SubjectAccountID,
+			&i.SubjectEmail,
+			&i.Kind,
+			&i.Status,
+			&i.Scope,
+			&i.ErasureMode,
+			&i.ReceivedAt,
+			&i.DueAt,
+			&i.CompletedAt,
+			&i.HandledBy,
+			&i.RejectionReason,
+			&i.TargetID,
+			&i.ResultArchive,
+			&i.Notes,
+			&i.OriginalDueAt,
+			&i.ExtensionReason,
+			&i.InformedOn,
+			&i.RefusalCode,
+			&i.RefusalParams,
+			&i.RefusedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const recoveredErasureCases = `-- name: RecoveredErasureCases :many
 SELECT r.id, r.subject_account_id, r.subject_email, r.erasure_mode, r.received_at, r.due_at,
        r.completed_at, r.handled_by, r.notes, r.original_due_at, r.extension_reason, r.informed_on,
@@ -2147,6 +2369,27 @@ func (q *Queries) RecoveredErasureCases(ctx context.Context, recoveryPoint pgtyp
 		return nil, err
 	}
 	return items, nil
+}
+
+const recoveredWorkspaceDeletion = `-- name: RecoveredWorkspaceDeletion :one
+SELECT status::text AS status, purge_after, deleted_at
+FROM tenant WHERE id = current_tenant_id()
+`
+
+type RecoveredWorkspaceDeletionRow struct {
+	Status     string
+	PurgeAfter pgtype.Timestamptz
+	DeletedAt  pgtype.Timestamptz
+}
+
+// Where the workspace's deletion stood at the end of the archive, read from the temporary cluster:
+// a rewind brings back a workspace whose deletion was requested or carried out after the point,
+// and the operator decides about it (backup-restore.md §8.5).
+func (q *Queries) RecoveredWorkspaceDeletion(ctx context.Context) (RecoveredWorkspaceDeletionRow, error) {
+	row := q.db.QueryRow(ctx, recoveredWorkspaceDeletion)
+	var i RecoveredWorkspaceDeletionRow
+	err := row.Scan(&i.Status, &i.PurgeAfter, &i.DeletedAt)
+	return i, err
 }
 
 const releaseIntakeOf = `-- name: ReleaseIntakeOf :execrows

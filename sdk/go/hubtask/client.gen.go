@@ -2389,6 +2389,36 @@ func (e CapabilitiesWorkspacePermissions) Valid() bool {
 	}
 }
 
+// Defines values for CaseReplaceResultCasesOutcome.
+const (
+	CaseReplaceResultCasesOutcomeADVANCED             CaseReplaceResultCasesOutcome = "ADVANCED"
+	CaseReplaceResultCasesOutcomeALREADYPRESENT       CaseReplaceResultCasesOutcome = "ALREADY_PRESENT"
+	CaseReplaceResultCasesOutcomeCASEMISMATCH         CaseReplaceResultCasesOutcome = "CASE_MISMATCH"
+	CaseReplaceResultCasesOutcomeREPLACED             CaseReplaceResultCasesOutcome = "REPLACED"
+	CaseReplaceResultCasesOutcomeRESTRICTIONREAPPLIED CaseReplaceResultCasesOutcome = "RESTRICTION_REAPPLIED"
+	CaseReplaceResultCasesOutcomeSUBJECTABSENT        CaseReplaceResultCasesOutcome = "SUBJECT_ABSENT"
+)
+
+// Valid indicates whether the value is a known member of the CaseReplaceResultCasesOutcome enum.
+func (e CaseReplaceResultCasesOutcome) Valid() bool {
+	switch e {
+	case CaseReplaceResultCasesOutcomeADVANCED:
+		return true
+	case CaseReplaceResultCasesOutcomeALREADYPRESENT:
+		return true
+	case CaseReplaceResultCasesOutcomeCASEMISMATCH:
+		return true
+	case CaseReplaceResultCasesOutcomeREPLACED:
+		return true
+	case CaseReplaceResultCasesOutcomeRESTRICTIONREAPPLIED:
+		return true
+	case CaseReplaceResultCasesOutcomeSUBJECTABSENT:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChatBotPlatform.
 const (
 	ChatBotPlatformMATRIX     ChatBotPlatform = "MATRIX"
@@ -5307,28 +5337,28 @@ func (e ErasureMode) Valid() bool {
 
 // Defines values for ErasureReapplyResultErasuresOutcome.
 const (
-	ALREADYCOMPLETED ErasureReapplyResultErasuresOutcome = "ALREADY_COMPLETED"
-	CASEMISMATCH     ErasureReapplyResultErasuresOutcome = "CASE_MISMATCH"
-	CASEREJECTED     ErasureReapplyResultErasuresOutcome = "CASE_REJECTED"
-	ERASUREBLOCKED   ErasureReapplyResultErasuresOutcome = "ERASURE_BLOCKED"
-	REAPPLIED        ErasureReapplyResultErasuresOutcome = "REAPPLIED"
-	SUBJECTABSENT    ErasureReapplyResultErasuresOutcome = "SUBJECT_ABSENT"
+	ErasureReapplyResultErasuresOutcomeALREADYCOMPLETED ErasureReapplyResultErasuresOutcome = "ALREADY_COMPLETED"
+	ErasureReapplyResultErasuresOutcomeCASEMISMATCH     ErasureReapplyResultErasuresOutcome = "CASE_MISMATCH"
+	ErasureReapplyResultErasuresOutcomeCASEREJECTED     ErasureReapplyResultErasuresOutcome = "CASE_REJECTED"
+	ErasureReapplyResultErasuresOutcomeERASUREBLOCKED   ErasureReapplyResultErasuresOutcome = "ERASURE_BLOCKED"
+	ErasureReapplyResultErasuresOutcomeREAPPLIED        ErasureReapplyResultErasuresOutcome = "REAPPLIED"
+	ErasureReapplyResultErasuresOutcomeSUBJECTABSENT    ErasureReapplyResultErasuresOutcome = "SUBJECT_ABSENT"
 )
 
 // Valid indicates whether the value is a known member of the ErasureReapplyResultErasuresOutcome enum.
 func (e ErasureReapplyResultErasuresOutcome) Valid() bool {
 	switch e {
-	case ALREADYCOMPLETED:
+	case ErasureReapplyResultErasuresOutcomeALREADYCOMPLETED:
 		return true
-	case CASEMISMATCH:
+	case ErasureReapplyResultErasuresOutcomeCASEMISMATCH:
 		return true
-	case CASEREJECTED:
+	case ErasureReapplyResultErasuresOutcomeCASEREJECTED:
 		return true
-	case ERASUREBLOCKED:
+	case ErasureReapplyResultErasuresOutcomeERASUREBLOCKED:
 		return true
-	case REAPPLIED:
+	case ErasureReapplyResultErasuresOutcomeREAPPLIED:
 		return true
-	case SUBJECTABSENT:
+	case ErasureReapplyResultErasuresOutcomeSUBJECTABSENT:
 		return true
 	default:
 		return false
@@ -16383,6 +16413,79 @@ type Capacity struct {
 type CapacityList struct {
 	Data []Capacity `json:"data"`
 }
+
+// CaseReplaceRequest The data subject cases of this workspace that the rewind took or set back, as the cluster recovered to the end of the WAL archive holds them.
+type CaseReplaceRequest struct {
+	Cases []struct {
+		CompletedAt *time.Time `json:"completed_at,omitempty"`
+		DueAt       time.Time  `json:"due_at"`
+
+		// ErasureMode `ANONYMIZE` keeps the authorship as a former user and the workspace's content with it;
+		// `FULL_DELETE` takes the person's own contributions too. The choice rests with the
+		// controller, because tenant data touches third parties' rights.
+		//
+		// A case that names neither is started as `ANONYMIZE` — the workspace default. It is the
+		// answer that preserves the rights of
+		// the people who are not asking: a task somebody else depends on, a comment in a thread that
+		// stops making sense without it. A controller who owes maximal erasure names `FULL_DELETE`
+		// on the case, and does so knowingly.
+		ErasureMode *ErasureMode `json:"erasure_mode,omitempty"`
+
+		// ExtensionReason Why the deadline is extended: the request's complexity, or the number of requests the controller is handling.
+		ExtensionReason *DataSubjectRequestExtensionReason `json:"extension_reason,omitempty"`
+		HandledBy       *openapi_types.UUID                `json:"handled_by,omitempty"`
+		Id              openapi_types.UUID                 `json:"id"`
+		InformedOn      *openapi_types.Date                `json:"informed_on,omitempty"`
+
+		// Kind The right that was exercised. `RECTIFICATION` needs no special path - a correction is an
+		// ordinary write - and is a tracked case all the same, because the deadline is somebody's
+		// responsibility either way.
+		Kind          DataSubjectRequestKind `json:"kind"`
+		Notes         *string                `json:"notes,omitempty"`
+		OriginalDueAt *time.Time             `json:"original_due_at,omitempty"`
+		ReceivedAt    time.Time              `json:"received_at"`
+
+		// Refusal As `DataSubjectRequest.refusal`, for a case that waited.
+		Refusal *struct {
+			At     time.Time         `json:"at"`
+			Code   string            `json:"code"`
+			Params map[string]string `json:"params"`
+		} `json:"refusal,omitempty"`
+		RejectionReason *string `json:"rejection_reason,omitempty"`
+
+		// Scope How far the case reaches. `TENANT` is this workspace, which is what a controller answering
+		// for their own workspace means. `INSTALLATION` is every workspace of this installation in
+		// which the person is a member - the one operation in this system that legitimately crosses
+		// the tenant boundary, and it needs the `admin:tenants` scope, is audited in every workspace
+		// it touches, and is the provider's path rather than a tenant's. An `ERASURE` is never
+		// installation-wide: each workspace's owner carries it out, and the case is refused with
+		// `privacy.installation_erasure_refused`.
+		Scope DataSubjectRequestScope `json:"scope"`
+
+		// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it.
+		Status           DataSubjectRequestStatus `json:"status"`
+		SubjectAccountId *openapi_types.UUID      `json:"subject_account_id,omitempty"`
+		SubjectEmail     *string                  `json:"subject_email,omitempty"`
+	} `json:"cases"`
+
+	// RecoveryPoint The moment the installation was recovered to.
+	RecoveryPoint time.Time `json:"recovery_point"`
+}
+
+// CaseReplaceResult defines model for CaseReplaceResult.
+type CaseReplaceResult struct {
+	Cases []struct {
+		// Code The message code behind CASE_MISMATCH.
+		Code *string            `json:"code,omitempty"`
+		Id   openapi_types.UUID `json:"id"`
+
+		// Outcome REPLACED when the recovered workspace lacked the case and it was written; ALREADY_PRESENT when it holds the case in the same state; ADVANCED when it held it in an earlier state and it was moved on; RESTRICTION_REAPPLIED when a completed restriction restricted its account again; SUBJECT_ABSENT when the case names an account the recovered workspace does not have - the case is written, nothing is restricted or queued; CASE_MISMATCH when the case contradicts what the workspace holds or could not have been lost, `code` saying why.
+		Outcome CaseReplaceResultCasesOutcome `json:"outcome"`
+	} `json:"cases"`
+}
+
+// CaseReplaceResultCasesOutcome REPLACED when the recovered workspace lacked the case and it was written; ALREADY_PRESENT when it holds the case in the same state; ADVANCED when it held it in an earlier state and it was moved on; RESTRICTION_REAPPLIED when a completed restriction restricted its account again; SUBJECT_ABSENT when the case names an account the recovered workspace does not have - the case is written, nothing is restricted or queued; CASE_MISMATCH when the case contradicts what the workspace holds or could not have been lost, `code` saying why.
+type CaseReplaceResultCasesOutcome string
 
 // ChatBot defines model for ChatBot.
 type ChatBot struct {
@@ -34844,6 +34947,9 @@ type OpenTenantPasswordJSONRequestBody = PasswordOpeningRequest
 // ReapplyErasuresJSONRequestBody defines body for ReapplyErasures for application/json ContentType.
 type ReapplyErasuresJSONRequestBody = ErasureReapplyRequest
 
+// ReplaceCasesJSONRequestBody defines body for ReplaceCases for application/json ContentType.
+type ReplaceCasesJSONRequestBody = CaseReplaceRequest
+
 // ReplaceLegalHoldsJSONRequestBody defines body for ReplaceLegalHolds for application/json ContentType.
 type ReplaceLegalHoldsJSONRequestBody = LegalHoldReplaceRequest
 
@@ -38168,6 +38274,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /admin/tenants/{tenantId}:reapply-erasures (the `ReapplyErasures` operationId).
 	ReapplyErasures(ctx context.Context, tenantId AdminTenantId, params *ReapplyErasuresParams, body ReapplyErasuresJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceCasesWithBody Write again the data subject cases of a rewound period
+	//
+	// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
+	ReplaceCasesWithBody(ctx context.Context, tenantId AdminTenantId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceCases Write again the data subject cases of a rewound period
+	//
+	// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
+	ReplaceCases(ctx context.Context, tenantId AdminTenantId, body ReplaceCasesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReplaceLegalHoldsWithBody Place the legal holds of a rewound period again
 	//
@@ -52207,6 +52331,44 @@ func (c *Client) ReapplyErasuresWithBody(ctx context.Context, tenantId AdminTena
 // Corresponds with POST /admin/tenants/{tenantId}:reapply-erasures (the `ReapplyErasures` operationId).
 func (c *Client) ReapplyErasures(ctx context.Context, tenantId AdminTenantId, params *ReapplyErasuresParams, body ReapplyErasuresJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReapplyErasuresRequest(c.Server, tenantId, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplaceCasesWithBody Write again the data subject cases of a rewound period
+//
+// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
+func (c *Client) ReplaceCasesWithBody(ctx context.Context, tenantId AdminTenantId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceCasesRequestWithBody(c.Server, tenantId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplaceCases Write again the data subject cases of a rewound period
+//
+// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
+func (c *Client) ReplaceCases(ctx context.Context, tenantId AdminTenantId, body ReplaceCasesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceCasesRequest(c.Server, tenantId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -80157,6 +80319,53 @@ func NewReapplyErasuresRequestWithBody(server string, tenantId AdminTenantId, pa
 		}
 
 	}
+
+	return req, nil
+}
+
+// NewReplaceCasesRequest calls the generic ReplaceCases builder with application/json body
+func NewReplaceCasesRequest(server string, tenantId AdminTenantId, body ReplaceCasesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplaceCasesRequestWithBody(server, tenantId, "application/json", bodyReader)
+}
+
+// NewReplaceCasesRequestWithBody constructs an http.Request for the ReplaceCases method, with any body, and a specified content type
+func NewReplaceCasesRequestWithBody(server string, tenantId AdminTenantId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "tenantId", tenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/tenants/%s:replace-cases", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -122897,6 +123106,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /admin/tenants/{tenantId}:reapply-erasures (the `ReapplyErasures` operationId).
 	ReapplyErasuresWithResponse(ctx context.Context, tenantId AdminTenantId, params *ReapplyErasuresParams, body ReapplyErasuresJSONRequestBody, reqEditors ...RequestEditorFn) (*ReapplyErasuresResult, error)
 
+	// ReplaceCasesWithBodyWithResponse Write again the data subject cases of a rewound period
+	//
+	// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
+	ReplaceCasesWithBodyWithResponse(ctx context.Context, tenantId AdminTenantId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceCasesResult, error)
+
+	// ReplaceCasesWithResponse Write again the data subject cases of a rewound period
+	//
+	// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
+	ReplaceCasesWithResponse(ctx context.Context, tenantId AdminTenantId, body ReplaceCasesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceCasesResult, error)
+
 	// ReplaceLegalHoldsWithBodyWithResponse Place the legal holds of a rewound period again
 	//
 	// After a point-in-time recovery of the installation, before traffic is admitted, the operator places again the legal holds the rewind removed from this workspace. Each hold keeps its identifier, scope, reason, placer and moment; one released in the rewound period is placed in force all the same, and its owner releases it again. A hold the workspace already has is left as it is, so a second run changes nothing. A hold whose target the recovery removed is placed and reported. Demands `admin:tenants`. Each hold placed writes `lifecycle.hold_replaced` into the workspace's trail.
@@ -139572,6 +139799,54 @@ func (r ReapplyErasuresResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReapplyErasuresResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReplaceCasesResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CaseReplaceResult
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReplaceCasesResult) GetJSON200() *CaseReplaceResult {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ReplaceCasesResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ReplaceCasesResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplaceCasesResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplaceCasesResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplaceCasesResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -184024,6 +184299,36 @@ func (c *ClientWithResponses) ReapplyErasuresWithResponse(ctx context.Context, t
 	return ParseReapplyErasuresResult(rsp)
 }
 
+// ReplaceCasesWithBodyWithResponse Write again the data subject cases of a rewound period
+//
+// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
+func (c *ClientWithResponses) ReplaceCasesWithBodyWithResponse(ctx context.Context, tenantId AdminTenantId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceCasesResult, error) {
+	rsp, err := c.ReplaceCasesWithBody(ctx, tenantId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceCasesResult(rsp)
+}
+
+// ReplaceCasesWithResponse Write again the data subject cases of a rewound period
+//
+// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
+func (c *ClientWithResponses) ReplaceCasesWithResponse(ctx context.Context, tenantId AdminTenantId, body ReplaceCasesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceCasesResult, error) {
+	rsp, err := c.ReplaceCases(ctx, tenantId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceCasesResult(rsp)
+}
+
 // ReplaceLegalHoldsWithBodyWithResponse Place the legal holds of a rewound period again
 //
 // After a point-in-time recovery of the installation, before traffic is admitted, the operator places again the legal holds the rewind removed from this workspace. Each hold keeps its identifier, scope, reason, placer and moment; one released in the rewound period is placed in force all the same, and its owner releases it again. A hold the workspace already has is left as it is, so a second run changes nothing. A hold whose target the recovery removed is placed and reported. Demands `admin:tenants`. Each hold placed writes `lifecycle.hold_replaced` into the workspace's trail.
@@ -206927,6 +207232,39 @@ func ParseReapplyErasuresResult(rsp *http.Response) (*ReapplyErasuresResult, err
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ErasureReapplyResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReplaceCasesResult parses an HTTP response from a ReplaceCasesWithResponse call
+func ParseReplaceCasesResult(rsp *http.Response) (*ReplaceCasesResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplaceCasesResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CaseReplaceResult
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

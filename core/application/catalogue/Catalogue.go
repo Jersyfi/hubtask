@@ -683,6 +683,7 @@ func Descriptors() []usecase.Descriptor {
 		lifecycle.ReleaseLegalHold{}.Descriptor(),
 		lifecycle.ListLegalHolds{}.Descriptor(),
 		lifecycle.ReplaceLegalHolds{}.Descriptor(),
+		privacyservice.ReplaceCases{}.Descriptor(),
 		privacyservice.ReapplyErasures{}.Descriptor(),
 		auditservice.ListAuditEntries{}.Descriptor(),
 		auditservice.VerifyAuditChain{}.Descriptor(),

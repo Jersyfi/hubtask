@@ -529,6 +529,7 @@ prompts and responses. The `changes` of an entry are masked per field classifica
 
 | Action | Use case | Target | Severity | Recorded |
 |---|---|---|---|---|
+| `dsr.case_replaced` | ReplaceCases | `data_subject_request` | WARNING | Every time |
 | `dsr.consent_given` | GiveConsent | `consent_record` | NOTICE | Every time |
 | `dsr.consent_withdrawn` | WithdrawConsent | `consent_record` | NOTICE | Every time |
 | `dsr.consents_listed` | ListConsents | `consent_record` | INFO | When refused |

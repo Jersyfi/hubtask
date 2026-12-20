@@ -20788,6 +20788,47 @@
         }
       }
     },
+    "/admin/tenants/{tenantId}:replace-cases": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/AdminTenantId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "replaceCases",
+        "x-hubtask-rest": "generated",
+        "summary": "Write again the data subject cases of a rewound period",
+        "description": "After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseReplaceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What happened to each case",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseReplaceResult"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/admin/tenants/{tenantId}:export": {
       "parameters": [
         {
@@ -47386,6 +47427,191 @@
                 "kept": {
                   "type": "boolean",
                   "description": "Whether a legal hold kept part of what the erasure would have removed."
+                }
+              }
+            }
+          }
+        }
+      },
+      "CaseReplaceRequest": {
+        "type": "object",
+        "description": "The data subject cases of this workspace that the rewind took or set back, as the cluster recovered to the end of the WAL archive holds them.\n",
+        "required": [
+          "recovery_point",
+          "cases"
+        ],
+        "properties": {
+          "recovery_point": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The moment the installation was recovered to."
+          },
+          "cases": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1000,
+            "items": {
+              "type": "object",
+              "description": "One case as it stood at the end of the archive.",
+              "required": [
+                "id",
+                "kind",
+                "status",
+                "scope",
+                "received_at",
+                "due_at"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "$ref": "#/components/schemas/DataSubjectRequestKind"
+                },
+                "status": {
+                  "$ref": "#/components/schemas/DataSubjectRequestStatus"
+                },
+                "scope": {
+                  "$ref": "#/components/schemas/DataSubjectRequestScope"
+                },
+                "erasure_mode": {
+                  "$ref": "#/components/schemas/ErasureMode"
+                },
+                "subject_account_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "subject_email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "received_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "due_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "completed_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "handled_by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "rejection_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "original_due_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "extension_reason": {
+                  "$ref": "#/components/schemas/DataSubjectRequestExtensionReason"
+                },
+                "informed_on": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date"
+                },
+                "refusal": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "As `DataSubjectRequest.refusal`, for a case that waited.",
+                  "required": [
+                    "code",
+                    "params",
+                    "at"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "pattern": "^[0-9]+$"
+                      }
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "CaseReplaceResult": {
+        "type": "object",
+        "required": [
+          "cases"
+        ],
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "outcome"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "REPLACED",
+                    "ALREADY_PRESENT",
+                    "ADVANCED",
+                    "RESTRICTION_REAPPLIED",
+                    "SUBJECT_ABSENT",
+                    "CASE_MISMATCH"
+                  ],
+                  "description": "REPLACED when the recovered workspace lacked the case and it was written; ALREADY_PRESENT when it holds the case in the same state; ADVANCED when it held it in an earlier state and it was moved on; RESTRICTION_REAPPLIED when a completed restriction restricted its account again; SUBJECT_ABSENT when the case names an account the recovered workspace does not have - the case is written, nothing is restricted or queued; CASE_MISMATCH when the case contradicts what the workspace holds or could not have been lost, `code` saying why.\n"
+                },
+                "code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The message code behind CASE_MISMATCH."
                 }
               }
             }

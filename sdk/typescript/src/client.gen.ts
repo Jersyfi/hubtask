@@ -2561,6 +2561,11 @@ export class HubtaskClient {
     return this.call("POST", "/admin/tenants/{tenantId}:reapply-erasures", { "tenantId": tenantId }, undefined, { "X-Hubtask-Step-Up": options.stepUp }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** Write again the data subject cases of a rewound period */
+  replaceCases(tenantId: string, body: NonNullable<operations["replaceCases"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["replaceCases"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/admin/tenants/{tenantId}:replace-cases", { "tenantId": tenantId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** Export a workspace whole */
   exportTenant(tenantId: string, body: NonNullable<operations["exportTenant"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["exportTenant"]['responses'][202]['content']["application/json"]> {
     return this.call("POST", "/admin/tenants/{tenantId}:export", { "tenantId": tenantId }, undefined, {  }, body, "json", "application/json", "json", options.signal);

@@ -689,6 +689,7 @@ var restDoors = map[string]restDoor{
 	"reorderBucket":                     {UseCase: "ReorderBucket", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"reorderContainer":                  {UseCase: "ReorderContainer", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"reorderWorkItem":                   {UseCase: "ReorderWorkItem", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"replaceCases":                      {UseCase: "ReplaceCases", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"replaceLegalHolds":                 {UseCase: "ReplaceLegalHolds", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"replaceStars":                      {UseCase: "ReplaceStars", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string{"version"}, ReadOnly: []string{"version"}},
 	"replayRuleRun":                     {UseCase: "ReplayRuleRun", Status: 202, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -5314,6 +5315,13 @@ func (c *RestController) ReorderContainer(w http.ResponseWriter, r *http.Request
 func (c *RestController) ReorderWorkItem(w http.ResponseWriter, r *http.Request, itemId openapi.ItemId, params openapi.ReorderWorkItemParams) {
 	var body openapi.ReorderWorkItemJSONRequestBody
 	c.door(w, r, restDoors["reorderWorkItem"], usecase.Input{"item_id": itemId.String()}, params, &body, answerBy(workItemResponse))
+}
+
+// ReplaceCases answers POST /admin/tenants/{tenantId}:replace-cases by the generated mapping.
+func (c *RestController) ReplaceCases(w http.ResponseWriter, r *http.Request, tenantId openapi.AdminTenantId) {
+	var body openapi.ReplaceCasesJSONRequestBody
+	var answer openapi.CaseReplaceResult
+	c.door(w, r, restDoors["replaceCases"], usecase.Input{"tenant_id": tenantId.String()}, nil, &body, &answer)
 }
 
 // ReplaceLegalHolds answers POST /admin/tenants/{tenantId}:replace-legal-holds by the generated mapping.

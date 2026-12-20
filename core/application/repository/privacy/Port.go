@@ -170,6 +170,22 @@ type RecoveredCases interface {
 	SubjectExists(ctx context.Context, accountID shared.ID) (bool, error)
 }
 
+// ReplacedCases is what writing again the cases of a rewound period needs beyond the ordinary case
+// store (backup-restore.md §8.5).
+type ReplacedCases interface {
+	// InsertCase writes a case of any kind as it stood at the end of the archive, with its own
+	// identifier, state, moments, deadline, extension and refusal; false when the identifier is
+	// taken.
+	InsertCase(ctx context.Context, request domain.Request) (bool, error)
+
+	// AdvanceCase moves a held case to the state and fields given, while it still stands in the
+	// state held; false when it no longer does.
+	AdvanceCase(ctx context.Context, request domain.Request, held domain.Status) (bool, error)
+
+	// SubjectExists answers whether the workspace has the account.
+	SubjectExists(ctx context.Context, accountID shared.ID) (bool, error)
+}
+
 // Subjects is what an erasure and a restriction reach for: the account behind the case.
 //
 // Its own port rather than a method on the identity repository, because these two writes are not

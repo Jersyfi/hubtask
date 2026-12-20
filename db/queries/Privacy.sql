@@ -915,6 +915,74 @@ UPDATE data_subject_request SET
 WHERE id = sqlc.arg('id') AND tenant_id = current_tenant_id()
   AND status IN ('RECEIVED', 'IN_PROGRESS', 'BLOCKED');
 
+-- name: InsertRecoveredCase :execrows
+-- A data subject case of any kind a point-in-time recovery rewound away, written again as it stood
+-- at the end of the archive (backup-restore.md §8.5): its own identifier, state, moments, deadline,
+-- extension and refusal. Nothing when the identifier is taken - the caller then compares.
+INSERT INTO data_subject_request (
+  id, tenant_id, subject_account_id, subject_email, kind, status, scope, erasure_mode,
+  received_at, due_at, completed_at, handled_by, rejection_reason, notes, original_due_at,
+  extension_reason, informed_on, refusal_code, refusal_params, refused_at
+) VALUES (
+  sqlc.arg('id'), current_tenant_id(), sqlc.narg('subject_account_id'), sqlc.narg('subject_email'),
+  sqlc.arg('kind'), sqlc.arg('status'), sqlc.arg('scope'), sqlc.narg('erasure_mode'),
+  sqlc.arg('received_at'), sqlc.arg('due_at'), sqlc.narg('completed_at'), sqlc.narg('handled_by'),
+  sqlc.narg('rejection_reason'), sqlc.narg('notes'), sqlc.narg('original_due_at'),
+  sqlc.narg('extension_reason'), sqlc.narg('informed_on'), sqlc.narg('refusal_code'),
+  sqlc.narg('refusal_params'), sqlc.narg('refused_at')
+)
+ON CONFLICT (id) DO NOTHING;
+
+-- name: AdvanceRecoveredCase :execrows
+-- Moves a case the recovered workspace holds to the later state it had at the end of the archive,
+-- only while it still stands in the state the caller compared: a writer in between wins.
+UPDATE data_subject_request SET
+  status             = sqlc.arg('status'),
+  erasure_mode       = sqlc.narg('erasure_mode'),
+  due_at             = sqlc.arg('due_at'),
+  completed_at       = sqlc.narg('completed_at'),
+  handled_by         = sqlc.narg('handled_by'),
+  rejection_reason   = sqlc.narg('rejection_reason'),
+  notes              = sqlc.narg('notes'),
+  original_due_at    = sqlc.narg('original_due_at'),
+  extension_reason   = sqlc.narg('extension_reason'),
+  informed_on        = sqlc.narg('informed_on'),
+  refusal_code       = sqlc.narg('refusal_code'),
+  refusal_params     = sqlc.narg('refusal_params'),
+  refused_at         = sqlc.narg('refused_at')
+WHERE id = sqlc.arg('id') AND tenant_id = current_tenant_id() AND status = sqlc.arg('held_status');
+
+-- name: RecoveredDataSubjectRequests :many
+-- The cases of the transaction's workspace that a rewind to the recovery point took or set back, as
+-- the temporary cluster recovered to the end of the WAL archive holds them (backup-restore.md
+-- §8.5): received, completed or set waiting after the point, or named by a case's trail entry after
+-- it. An erasure completed after the point is left out: carrying out the erasures again writes and
+-- completes it (RecoveredErasureCases). The workspace is named in the statement as well as by row
+-- level security (RecoveredLegalHolds' reason).
+SELECT r.id, r.subject_account_id, r.subject_email, r.kind, r.status, r.scope, r.erasure_mode,
+       r.received_at, r.due_at, r.completed_at, r.handled_by, r.rejection_reason, r.target_id,
+       r.result_archive, r.notes, r.original_due_at, r.extension_reason, r.informed_on,
+       r.refusal_code, r.refusal_params, r.refused_at
+FROM data_subject_request r
+WHERE r.tenant_id = current_tenant_id()
+  AND NOT (r.kind = 'ERASURE' AND r.status = 'COMPLETED' AND r.completed_at > sqlc.arg('recovery_point'))
+  AND (r.received_at > sqlc.arg('recovery_point')
+    OR r.completed_at > sqlc.arg('recovery_point')
+    OR r.refused_at > sqlc.arg('recovery_point')
+    OR EXISTS (
+      SELECT 1 FROM audit_log a
+      WHERE a.tenant_id = r.tenant_id AND a.action LIKE 'dsr.%'
+        AND a.target_type = 'data_subject_request' AND a.target_id = r.id
+        AND a.occurred_at > sqlc.arg('recovery_point')))
+ORDER BY r.received_at, r.id;
+
+-- name: RecoveredWorkspaceDeletion :one
+-- Where the workspace's deletion stood at the end of the archive, read from the temporary cluster:
+-- a rewind brings back a workspace whose deletion was requested or carried out after the point,
+-- and the operator decides about it (backup-restore.md §8.5).
+SELECT status::text AS status, purge_after, deleted_at
+FROM tenant WHERE id = current_tenant_id();
+
 -- name: SubjectAccountExists :one
 -- Whether the recovered workspace has the account an erasure is about. One created after the
 -- recovery point went with the rewind, and there is nothing of it to erase.

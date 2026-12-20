@@ -2383,6 +2383,36 @@ func (e CapabilitiesWorkspacePermissions) Valid() bool {
 	}
 }
 
+// Defines values for CaseReplaceResultCasesOutcome.
+const (
+	CaseReplaceResultCasesOutcomeADVANCED             CaseReplaceResultCasesOutcome = "ADVANCED"
+	CaseReplaceResultCasesOutcomeALREADYPRESENT       CaseReplaceResultCasesOutcome = "ALREADY_PRESENT"
+	CaseReplaceResultCasesOutcomeCASEMISMATCH         CaseReplaceResultCasesOutcome = "CASE_MISMATCH"
+	CaseReplaceResultCasesOutcomeREPLACED             CaseReplaceResultCasesOutcome = "REPLACED"
+	CaseReplaceResultCasesOutcomeRESTRICTIONREAPPLIED CaseReplaceResultCasesOutcome = "RESTRICTION_REAPPLIED"
+	CaseReplaceResultCasesOutcomeSUBJECTABSENT        CaseReplaceResultCasesOutcome = "SUBJECT_ABSENT"
+)
+
+// Valid indicates whether the value is a known member of the CaseReplaceResultCasesOutcome enum.
+func (e CaseReplaceResultCasesOutcome) Valid() bool {
+	switch e {
+	case CaseReplaceResultCasesOutcomeADVANCED:
+		return true
+	case CaseReplaceResultCasesOutcomeALREADYPRESENT:
+		return true
+	case CaseReplaceResultCasesOutcomeCASEMISMATCH:
+		return true
+	case CaseReplaceResultCasesOutcomeREPLACED:
+		return true
+	case CaseReplaceResultCasesOutcomeRESTRICTIONREAPPLIED:
+		return true
+	case CaseReplaceResultCasesOutcomeSUBJECTABSENT:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChatBotPlatform.
 const (
 	ChatBotPlatformMATRIX     ChatBotPlatform = "MATRIX"
@@ -5301,28 +5331,28 @@ func (e ErasureMode) Valid() bool {
 
 // Defines values for ErasureReapplyResultErasuresOutcome.
 const (
-	ALREADYCOMPLETED ErasureReapplyResultErasuresOutcome = "ALREADY_COMPLETED"
-	CASEMISMATCH     ErasureReapplyResultErasuresOutcome = "CASE_MISMATCH"
-	CASEREJECTED     ErasureReapplyResultErasuresOutcome = "CASE_REJECTED"
-	ERASUREBLOCKED   ErasureReapplyResultErasuresOutcome = "ERASURE_BLOCKED"
-	REAPPLIED        ErasureReapplyResultErasuresOutcome = "REAPPLIED"
-	SUBJECTABSENT    ErasureReapplyResultErasuresOutcome = "SUBJECT_ABSENT"
+	ErasureReapplyResultErasuresOutcomeALREADYCOMPLETED ErasureReapplyResultErasuresOutcome = "ALREADY_COMPLETED"
+	ErasureReapplyResultErasuresOutcomeCASEMISMATCH     ErasureReapplyResultErasuresOutcome = "CASE_MISMATCH"
+	ErasureReapplyResultErasuresOutcomeCASEREJECTED     ErasureReapplyResultErasuresOutcome = "CASE_REJECTED"
+	ErasureReapplyResultErasuresOutcomeERASUREBLOCKED   ErasureReapplyResultErasuresOutcome = "ERASURE_BLOCKED"
+	ErasureReapplyResultErasuresOutcomeREAPPLIED        ErasureReapplyResultErasuresOutcome = "REAPPLIED"
+	ErasureReapplyResultErasuresOutcomeSUBJECTABSENT    ErasureReapplyResultErasuresOutcome = "SUBJECT_ABSENT"
 )
 
 // Valid indicates whether the value is a known member of the ErasureReapplyResultErasuresOutcome enum.
 func (e ErasureReapplyResultErasuresOutcome) Valid() bool {
 	switch e {
-	case ALREADYCOMPLETED:
+	case ErasureReapplyResultErasuresOutcomeALREADYCOMPLETED:
 		return true
-	case CASEMISMATCH:
+	case ErasureReapplyResultErasuresOutcomeCASEMISMATCH:
 		return true
-	case CASEREJECTED:
+	case ErasureReapplyResultErasuresOutcomeCASEREJECTED:
 		return true
-	case ERASUREBLOCKED:
+	case ErasureReapplyResultErasuresOutcomeERASUREBLOCKED:
 		return true
-	case REAPPLIED:
+	case ErasureReapplyResultErasuresOutcomeREAPPLIED:
 		return true
-	case SUBJECTABSENT:
+	case ErasureReapplyResultErasuresOutcomeSUBJECTABSENT:
 		return true
 	default:
 		return false
@@ -16377,6 +16407,79 @@ type Capacity struct {
 type CapacityList struct {
 	Data []Capacity `json:"data"`
 }
+
+// CaseReplaceRequest The data subject cases of this workspace that the rewind took or set back, as the cluster recovered to the end of the WAL archive holds them.
+type CaseReplaceRequest struct {
+	Cases []struct {
+		CompletedAt *time.Time `json:"completed_at,omitempty"`
+		DueAt       time.Time  `json:"due_at"`
+
+		// ErasureMode `ANONYMIZE` keeps the authorship as a former user and the workspace's content with it;
+		// `FULL_DELETE` takes the person's own contributions too. The choice rests with the
+		// controller, because tenant data touches third parties' rights.
+		//
+		// A case that names neither is started as `ANONYMIZE` — the workspace default. It is the
+		// answer that preserves the rights of
+		// the people who are not asking: a task somebody else depends on, a comment in a thread that
+		// stops making sense without it. A controller who owes maximal erasure names `FULL_DELETE`
+		// on the case, and does so knowingly.
+		ErasureMode *ErasureMode `json:"erasure_mode,omitempty"`
+
+		// ExtensionReason Why the deadline is extended: the request's complexity, or the number of requests the controller is handling.
+		ExtensionReason *DataSubjectRequestExtensionReason `json:"extension_reason,omitempty"`
+		HandledBy       *openapi_types.UUID                `json:"handled_by,omitempty"`
+		Id              openapi_types.UUID                 `json:"id"`
+		InformedOn      *openapi_types.Date                `json:"informed_on,omitempty"`
+
+		// Kind The right that was exercised. `RECTIFICATION` needs no special path - a correction is an
+		// ordinary write - and is a tracked case all the same, because the deadline is somebody's
+		// responsibility either way.
+		Kind          DataSubjectRequestKind `json:"kind"`
+		Notes         *string                `json:"notes,omitempty"`
+		OriginalDueAt *time.Time             `json:"original_due_at,omitempty"`
+		ReceivedAt    time.Time              `json:"received_at"`
+
+		// Refusal As `DataSubjectRequest.refusal`, for a case that waited.
+		Refusal *struct {
+			At     time.Time         `json:"at"`
+			Code   string            `json:"code"`
+			Params map[string]string `json:"params"`
+		} `json:"refusal,omitempty"`
+		RejectionReason *string `json:"rejection_reason,omitempty"`
+
+		// Scope How far the case reaches. `TENANT` is this workspace, which is what a controller answering
+		// for their own workspace means. `INSTALLATION` is every workspace of this installation in
+		// which the person is a member - the one operation in this system that legitimately crosses
+		// the tenant boundary, and it needs the `admin:tenants` scope, is audited in every workspace
+		// it touches, and is the provider's path rather than a tenant's. An `ERASURE` is never
+		// installation-wide: each workspace's owner carries it out, and the case is refused with
+		// `privacy.installation_erasure_refused`.
+		Scope DataSubjectRequestScope `json:"scope"`
+
+		// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it.
+		Status           DataSubjectRequestStatus `json:"status"`
+		SubjectAccountId *openapi_types.UUID      `json:"subject_account_id,omitempty"`
+		SubjectEmail     *string                  `json:"subject_email,omitempty"`
+	} `json:"cases"`
+
+	// RecoveryPoint The moment the installation was recovered to.
+	RecoveryPoint time.Time `json:"recovery_point"`
+}
+
+// CaseReplaceResult defines model for CaseReplaceResult.
+type CaseReplaceResult struct {
+	Cases []struct {
+		// Code The message code behind CASE_MISMATCH.
+		Code *string            `json:"code,omitempty"`
+		Id   openapi_types.UUID `json:"id"`
+
+		// Outcome REPLACED when the recovered workspace lacked the case and it was written; ALREADY_PRESENT when it holds the case in the same state; ADVANCED when it held it in an earlier state and it was moved on; RESTRICTION_REAPPLIED when a completed restriction restricted its account again; SUBJECT_ABSENT when the case names an account the recovered workspace does not have - the case is written, nothing is restricted or queued; CASE_MISMATCH when the case contradicts what the workspace holds or could not have been lost, `code` saying why.
+		Outcome CaseReplaceResultCasesOutcome `json:"outcome"`
+	} `json:"cases"`
+}
+
+// CaseReplaceResultCasesOutcome REPLACED when the recovered workspace lacked the case and it was written; ALREADY_PRESENT when it holds the case in the same state; ADVANCED when it held it in an earlier state and it was moved on; RESTRICTION_REAPPLIED when a completed restriction restricted its account again; SUBJECT_ABSENT when the case names an account the recovered workspace does not have - the case is written, nothing is restricted or queued; CASE_MISMATCH when the case contradicts what the workspace holds or could not have been lost, `code` saying why.
+type CaseReplaceResultCasesOutcome string
 
 // ChatBot defines model for ChatBot.
 type ChatBot struct {
@@ -34838,6 +34941,9 @@ type OpenTenantPasswordJSONRequestBody = PasswordOpeningRequest
 // ReapplyErasuresJSONRequestBody defines body for ReapplyErasures for application/json ContentType.
 type ReapplyErasuresJSONRequestBody = ErasureReapplyRequest
 
+// ReplaceCasesJSONRequestBody defines body for ReplaceCases for application/json ContentType.
+type ReplaceCasesJSONRequestBody = CaseReplaceRequest
+
 // ReplaceLegalHoldsJSONRequestBody defines body for ReplaceLegalHolds for application/json ContentType.
 type ReplaceLegalHoldsJSONRequestBody = LegalHoldReplaceRequest
 
@@ -36786,6 +36892,9 @@ type ServerInterface interface {
 	// ReapplyErasures Carry out again the erasures of a rewound period
 	// (POST /admin/tenants/{tenantId}:reapply-erasures)
 	ReapplyErasures(w http.ResponseWriter, r *http.Request, tenantId AdminTenantId, params ReapplyErasuresParams)
+	// ReplaceCases Write again the data subject cases of a rewound period
+	// (POST /admin/tenants/{tenantId}:replace-cases)
+	ReplaceCases(w http.ResponseWriter, r *http.Request, tenantId AdminTenantId)
 	// ReplaceLegalHolds Place the legal holds of a rewound period again
 	// (POST /admin/tenants/{tenantId}:replace-legal-holds)
 	ReplaceLegalHolds(w http.ResponseWriter, r *http.Request, tenantId AdminTenantId)
@@ -42389,6 +42498,32 @@ func (siw *ServerInterfaceWrapper) ReapplyErasures(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReapplyErasures(w, r, tenantId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceCases operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceCases(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId AdminTenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", r.PathValue("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tenantId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceCases(w, r, tenantId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -72146,6 +72281,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/tenants/{tenantId}:close-password", wrapper.CloseTenantPassword)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/tenants/{tenantId}:replace-legal-holds", wrapper.ReplaceLegalHolds)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/tenants/{tenantId}:reapply-erasures", wrapper.ReapplyErasures)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/tenants/{tenantId}:replace-cases", wrapper.ReplaceCases)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/tenants/{tenantId}:export", wrapper.ExportTenant)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/backup-targets", wrapper.ListInstanceBackupTargets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/backup-targets", wrapper.CreateInstanceBackupTarget)

@@ -3957,6 +3957,13 @@ func run() error {
 			Holds: legalHolds, Workspaces: postgres.NewAdminTenantRepository(),
 			Archive: backupservice.ArchivedHolds{Restorer: backupRestorer, Keys: encryptor},
 		}.Descriptor(),
+		// The cases of the same step, after the holds and before the erasures.
+		privacyservice.ReplaceCases{
+			Requests: privacyStore, Replaced: privacyStore, Statuses: privacyStore, Subjects: privacyStore,
+			Jobs: jobs, Workspaces: postgres.NewAdminTenantRepository(), Audit: auditSink,
+			UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+			Embeddings: postgres.NewEmbeddingRepository(),
+		}.Descriptor(),
 		// The erasure half of the same step, after the holds and before traffic is admitted.
 		privacyservice.ReapplyErasures{
 			Requests: privacyStore, Recovered: privacyStore, Eraser: privacyEraser,

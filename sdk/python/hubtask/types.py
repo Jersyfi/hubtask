@@ -1385,6 +1385,14 @@ class ErasureCaseRecord(TypedDict, total=False):
 class ErasureReapplyResult(TypedDict, total=False):
     erasures: Required[list[dict[str, Any]]]
 
+class CaseReplaceRequest(TypedDict, total=False):
+    """The data subject cases of this workspace that the rewind took or set back, as the cluster recovered to the end of the WAL archive holds them."""
+    recovery_point: Required[str]
+    cases: Required[list[dict[str, Any]]]
+
+class CaseReplaceResult(TypedDict, total=False):
+    cases: Required[list[dict[str, Any]]]
+
 class PasswordOpeningRequest(TypedDict, total=False):
     hours: int
     requester: Required[str]
