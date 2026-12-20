@@ -6,9 +6,9 @@ package work
 import (
 	"context"
 	"errors"
-	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"testing"
 
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/event"
 	"github.com/Jersyfi/hubtask/core/domain/model/activity"
 	media "github.com/Jersyfi/hubtask/core/domain/model/media"
