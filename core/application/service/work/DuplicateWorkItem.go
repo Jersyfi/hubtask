@@ -192,7 +192,7 @@ type duplication struct {
 	// the part split off is described by what the person wrote for it.
 	notes *string
 	// placed is the file each copied entry holds for each file of its source (placeFiles); nil
-	// where no placing is wired, as for a series, whose copies sit in their template's collection.
+	// where the copy is not planned by plan, as for a series, or no placing is wired.
 	placed map[shared.ID]shared.ID
 }
 
