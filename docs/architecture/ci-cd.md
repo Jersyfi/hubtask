@@ -477,7 +477,8 @@ A failing nightly job files an issue labelled `finding`: one per job, reopened r
 duplicated, closed by the first run that passes. It starts no work by itself. A job that did not
 run to its end — GitHub refused its runner or it passed its time limit, and it ended `cancelled`
 inside a run that was not cancelled — is filed like a failure. Only a run on `main` files and
-closes; a dispatch on a branch reports in its own run.
+closes; a dispatch on a branch shows its jobs' results in its own run and files nothing. The
+decision is `scripts/ci/nightly-report.mjs`, held by its test in CI.
 
 The image scan targets `ghcr.io/<repo>:latest`, which exists only after a `v*` release; before
 that the scan is skipped with a notice, and `govulncheck` scans the source every night regardless.
@@ -542,7 +543,9 @@ measure, and the weeks after go like this:
 
 A "does not rise" measure is within its threshold in the week after it rose, at the higher
 value: the rule is about the rise. A percent "from 10 runs" is reported over fewer runs and holds
-nothing there: one re-run in four runs is 25 percent (the owner's decision of 2026-12-19).
+nothing there: one re-run in four runs is 25 percent (the owner's decision of 2026-12-19). Such a
+week counts as not measured, so an open finding of that measure stays open through it and closes
+in the first week of ten runs or more within the threshold; no number of weeks closes it alone.
 
 The badge's row breaches when its level is below the one asked for, and its finding is titled
 "Flow report: OpenSSF Best Practices badge is below its threshold". The badge's project on the
