@@ -605,6 +605,9 @@ func resultOutput(result Result) map[string]any {
 		"conflict":     nil,
 		"error":        nil,
 	}
+	if !result.PlacedElement.IsZero() {
+		out["placed_element"] = result.PlacedElement.String()
+	}
 	if !result.EntityID.IsZero() {
 		out["entity_id"] = result.EntityID.String()
 	}
@@ -672,6 +675,9 @@ func resultFromRecord(record repository.OpRecord) Result {
 	result := Result{OpID: record.OpID, Result: record.Result, EntityID: record.EntityID}
 	if state, ok := record.Response["server_state"].(map[string]any); ok {
 		result.ServerState = state
+	}
+	if placed, ok := record.Response["placed_element"].(string); ok {
+		result.PlacedElement = shared.ID(placed)
 	}
 	if conflict, ok := record.Response["conflict"].(map[string]any); ok {
 		detail := &ConflictDetail{Mine: conflict["mine"], Theirs: conflict["theirs"]}

@@ -200,6 +200,27 @@ func TestASetChangeNeedsItsElement(t *testing.T) {
 	}
 }
 
+// A push whose answer was lost is pushed again under the same op_id: the operation log's answer
+// names the copy too, or the device would keep the file it sent (SY-7).
+func TestARepeatedAdditionAnswersTheSamePlacedElement(t *testing.T) {
+	placed := shared.ID("01936f2a-7c1e-7000-8000-00000000ab09")
+	f := setting(t)
+	f.catalogue.outputs["AttachMedia"] = usecase.Output{"item_id": itemX.String(), "placed_media_id": placed.String()}
+	request := setOf(domain.SetAdd, "attachments", labelX, reading(0, "dev-a"))
+	for _, round := range []string{"the first push", "the repeat"} {
+		response, err := f.push.Push(t.Context(), pusher(), request)
+		if err != nil {
+			t.Fatalf("%s: %v", round, err)
+		}
+		if result := response.Results[0]; result.Result != domain.Applied || result.PlacedElement != placed {
+			t.Errorf("%s answered %s placing %q, want %q", round, result.Result, result.PlacedElement, placed)
+		}
+	}
+	if n := f.calls("AttachMedia"); n != 1 {
+		t.Errorf("AttachMedia performed %d times", n)
+	}
+}
+
 // A file the server attaches as the person's own copy answers the copy's id, so that the device
 // holds the element the server put; an element put as sent answers none.
 func TestAnAppliedAdditionAnswersTheElementThePushPut(t *testing.T) {
