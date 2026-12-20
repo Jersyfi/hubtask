@@ -5,6 +5,7 @@ package privacy
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -336,5 +337,36 @@ func TestAnErasureTheQueueGaveUpOnWaits(t *testing.T) {
 	}
 	if requests.stored[copied.ID].Status != domain.StatusInProgress {
 		t.Errorf("a copy the queue gave up on is %s", requests.stored[copied.ID].Status)
+	}
+}
+
+// Any failure but the three refusals is handed back to be tried again: the case stays in
+// progress and nothing says it waits.
+func TestAFailureThatIsNoRefusalIsTriedAgain(t *testing.T) {
+	for name, failure := range map[string]error{
+		"an unavailable store": shared.ErrUnavailable,
+		"another conflict":     shared.ErrConflict.WithDetail("media.still_referenced"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			requests, h := newRequestStore(), newErasureHarness()
+			h.storage.failOn, h.storage.failWith = "credentials", failure
+			request := startedCase(domain.KindErasure, domain.ModeFullDelete)
+			requests.stored[request.ID] = request
+
+			_, err := performerFor(requests, h).Perform(context.Background(), PerformInput{
+				RequestID: request.ID, TenantID: tenantID,
+			})
+			if !errors.Is(err, failure) {
+				t.Fatalf("the failure came back as %v", err)
+			}
+			if requests.stored[request.ID].Status != domain.StatusInProgress {
+				t.Errorf("the case is %s", requests.stored[request.ID].Status)
+			}
+			for _, entry := range h.audit.entries {
+				if entry.Action == BlockedAction {
+					t.Errorf("a failure set the case waiting: %+v", entry)
+				}
+			}
+		})
 	}
 }

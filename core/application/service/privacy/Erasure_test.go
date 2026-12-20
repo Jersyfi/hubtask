@@ -35,7 +35,9 @@ type erasureStore struct {
 	media        []repository.Medium
 	discarded    []shared.ID
 	failOn       string
-	order        []string
+	// failWith is what the failing step answers; a plain error where it is nil.
+	failWith error
+	order    []string
 	// runningRules is what the workspace would be left with: rules that act as the person.
 	runningRules int
 	// personalRules are the person's own rules, which go with them before the count above.
@@ -183,6 +185,9 @@ func (e *erasureStore) DiscardPersonalRules(context.Context, shared.ID) (int, er
 func (e *erasureStore) step(name string) error {
 	e.order = append(e.order, name)
 	if e.failOn == name {
+		if e.failWith != nil {
+			return e.failWith
+		}
 		return errors.New("the storage location refused")
 	}
 	return nil
