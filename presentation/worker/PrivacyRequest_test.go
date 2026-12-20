@@ -16,7 +16,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/port/queue"
 )
 
-// The privacy job's two answers beyond success (UC-PRV-03 checks 5 and 15): a case that waits ends
+// The privacy job's two answers beyond success (UC-PRV-03 check 5): a case that waits ends
 // the job refused with its reason, never retried; and the dead letter sets an erasure waiting with
 // the attempts made.
 

@@ -71,7 +71,7 @@ func (h PrivacyRequest) Run(ctx context.Context, job queue.Job) (queue.Result, e
 }
 
 // Release sets an erasure the queue gave up on waiting with the attempts made, so the case says
-// why it stopped instead of reading as being answered (UC-PRV-03 check 15). A failure is logged;
+// why it stopped instead of reading as being answered (data-protection.md §4). A failure is logged;
 // the case then stays in progress, as it did before.
 func (h PrivacyRequest) Release(ctx context.Context, job queue.Job) {
 	in, err := service.RequestOf(job.Payload, job.TenantID)

@@ -305,7 +305,7 @@ func TestACaseRejectedMeanwhileIsNotSetWaiting(t *testing.T) {
 	}
 }
 
-// The queue gave up on the erasure (UC-PRV-03 new check 15): the case waits with the attempts made,
+// The queue gave up on the erasure (data-protection.md §4): the case waits with the attempts made,
 // and the trail says so. A case no longer in progress, or not an erasure, is left alone.
 func TestAnErasureTheQueueGaveUpOnWaits(t *testing.T) {
 	requests, h := newRequestStore(), newErasureHarness()

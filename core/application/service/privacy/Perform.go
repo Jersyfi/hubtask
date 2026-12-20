@@ -127,8 +127,8 @@ func (p Performer) Perform(ctx context.Context, in PerformInput) (domain.Request
 	return done, nil
 }
 
-// GiveUp sets an erasure the queue gave up on waiting with the attempts it made (UC-PRV-03 check
-// 15). Only an erasure waits; a case no longer in progress is left as it is.
+// GiveUp sets an erasure the queue gave up on waiting with the attempts it made
+// (data-protection.md §4). Only an erasure waits; a case no longer in progress is left as it is.
 func (p Performer) GiveUp(ctx context.Context, in PerformInput, attempts int) error {
 	actor := systemActor(in.TenantID)
 	var request domain.Request
