@@ -290,6 +290,27 @@ func TestACaseIsExtendableOnlyWhereAnExtensionCouldSucceed(t *testing.T) {
 	}
 }
 
+// A waiting case counts as open: its deadline still runs, so it is extended as any open case is
+// (UC-PRV-01 check 9).
+func TestAWaitingCaseIsExtendedAsAnOpenOne(t *testing.T) {
+	zone := berlin(t)
+	received := time.Date(2026, 11, 2, 9, 0, 0, 0, zone)
+	now := received.Add(48 * time.Hour)
+	waiting := openCase(received)
+	waiting.Status = privacy.StatusBlocked
+
+	if until, ok := waiting.ExtendableUntil(now, zone); !ok || until.String() != "2027-02-02" {
+		t.Errorf("a waiting case is extendable until %s (%v), want 2027-02-02", until, ok)
+	}
+	extended, err := waiting.Extend(extension(t, zone, now, "2027-01-15"))
+	if err != nil {
+		t.Fatalf("extending a waiting case: %v", err)
+	}
+	if extended.Status != privacy.StatusBlocked || !extended.Extended() {
+		t.Errorf("the extended case is %s, extended %v", extended.Status, extended.Extended())
+	}
+}
+
 func TestADayIsReadOnlyInItsOneSpelling(t *testing.T) {
 	for _, raw := range []string{"2027-02-29", "2027-2-1", "01.02.2027", "2027-02-01T00:00:00Z", ""} {
 		if _, err := privacy.ParseDay(raw); err == nil {
