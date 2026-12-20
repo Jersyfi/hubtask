@@ -63,7 +63,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | U.1 Import kinds (#1982), own pull request | closed (merged 2026-12-19) | its pull request |
 | U.2 Files claimed (#2030), own pull request | closed (merged 2026-12-20) | its pull request (#2035) |
 | 1 Supply chain and CI | in progress: the storm red on CI's runner (nightly 50577373233), measured; point 25's proposal waits on the owner | `stages/s1.md` |
-| 2 Files, erasure and privacy | in progress: cut | `stages/s2.md` |
+| 2 Files, erasure and privacy | in progress: steps 1 to 3 built | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | open | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | open | `stages/s4.md` |
 | 5 Live documents and the sync engine | open | `stages/s5.md` |
@@ -86,7 +86,9 @@ State on 2026-12-20:
 - Next: the owner chooses among point 25's three options (the stage file's proposal); then the
   checkpoint's CI run; then stage 2's cut.
 - Alert 153 waits on the owner (`stages/s1.md`, *Not done*).
-- Stage 2 is cut (`stages/s2.md`); next: its step 1, #1615's specification and migration 0481.
+- Stage 2 is cut and its steps 1 to 3 (#1615's specification, domain and job) are built
+  (`stages/s2.md`, *Record*). Next: the finding under its *Not done* (`dsr.blocked`'s occasion),
+  then step 4, #1615's doors, as the *Record*'s last item says; then steps 5 to 10.
 
 ## 6. Decisions
 
