@@ -80,6 +80,6 @@ func (h PrivacyRequest) Release(ctx context.Context, job queue.Job) {
 	}
 	if err != nil {
 		slog.WarnContext(ctx, "a data subject request the queue gave up on could not be set waiting",
-			slog.String("job_id", job.ID.String()), slog.String("error", err.Error()))
+			slog.String("job_id", job.ID.String()), slog.String("error", shared.AsError(err).Code))
 	}
 }

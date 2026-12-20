@@ -4,7 +4,11 @@
 package worker
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"log/slog"
+	"strings"
 	"testing"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/privacy"
@@ -100,5 +104,38 @@ func TestTheDeadLetterSetsTheErasureWaiting(t *testing.T) {
 	}
 	if len(trail.entries) != 1 || trail.entries[0].Action != service.BlockedAction {
 		t.Errorf("the trail holds %+v", trail.entries)
+	}
+}
+
+// logged captures what the handler writes to the log while the test runs.
+func logged(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var lines bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&lines, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	return &lines
+}
+
+// failingCases refuses every read, with a message that must not reach the log (rule 10).
+type failingCases struct{ repository.Requests }
+
+func (failingCases) Find(context.Context, shared.ID) (domain.Request, error) {
+	return domain.Request{}, shared.ErrUnavailable.WithCause(errors.New("anna@example.org"))
+}
+
+// A release that fails logs the problem's code, never the error's text.
+func TestAFailedReleaseLogsOnlyItsCode(t *testing.T) {
+	lines := logged(t)
+	handler := PrivacyRequest{Performer: service.Performer{
+		Requests: failingCases{}, Audit: &trailDouble{}, UnitOfWork: passthroughWork{},
+		Clock: clock.Fixed(now),
+	}}
+
+	handler.Release(context.Background(), privacyJob(5))
+
+	if strings.Contains(lines.String(), "anna@example.org") ||
+		!strings.Contains(lines.String(), "error=dependency_unavailable") {
+		t.Errorf("the log reads %s", lines.String())
 	}
 }
