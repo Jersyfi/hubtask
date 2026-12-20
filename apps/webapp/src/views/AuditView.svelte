@@ -23,7 +23,7 @@
   import ChainDialog from '../lib/audit/ChainDialog.svelte';
   import ExportDialog from '../lib/audit/ExportDialog.svelte';
   import RecordDialog from '../lib/audit/RecordDialog.svelte';
-  import { TARGET_TYPES, actionWords, thingWord } from '../lib/audit/words.ts';
+  import { TARGET_TYPES, aboutWords, actionWords, thingWord } from '../lib/audit/words.ts';
   import { accounts } from '../lib/data/accounts.svelte.ts';
   import { audit, type Entry, type Query } from '../lib/data/audit.svelte.ts';
   import { backup } from '../lib/data/backup.svelte.ts';
@@ -145,7 +145,7 @@
   }
 
   const whatOf = (entry: Entry) => actionWords(entry.action, entry.target?.type, words);
-  const aboutOf = (entry: Entry) => entry.target?.label ?? '';
+  const aboutOf = (entry: Entry) => aboutWords(entry.target, words);
 
   // The search narrows the entries loaded by their words, who and what about.
   let search = $state('');

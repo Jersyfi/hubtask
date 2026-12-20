@@ -62,3 +62,12 @@ export const TARGET_TYPES: readonly string[] = [
   'trash', 'trigger', 'voice_settings', 'webhook_delivery', 'webhook_subscription', 'whiteboard',
   'whiteboard_comment', 'work_item', 'workflow', 'workspace'
 ];
+
+/**
+ * What an entry is about: its target's label. A privacy case carries none - the person is not
+ * written into the trail (rule 10) - and is about the privacy request.
+ */
+export function aboutWords(target: { type?: string | null; label?: string | null } | undefined, words: Catalogue): string {
+  if (target?.label) return target.label;
+  return target?.type === 'data_subject_request' ? thingWord(target.type, '', words) : '';
+}
