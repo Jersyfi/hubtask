@@ -156,6 +156,8 @@ type call struct {
 	name  string
 	actor appshared.ActorContext
 	in    usecase.Input
+	// delivered: the call carries the intake's own delivery of the file it names.
+	delivered bool
 }
 
 // catalogue records calls, and refuses where told to.
@@ -167,9 +169,11 @@ type catalogue struct {
 }
 
 func (c *catalogue) Invoke(
-	_ context.Context, name string, actor appshared.ActorContext, in usecase.Input,
+	ctx context.Context, name string, actor appshared.ActorContext, in usecase.Input,
 ) (usecase.Output, error) {
-	c.calls = append(c.calls, call{name: name, actor: actor, in: in})
+	file, _ := shared.ParseID(in.String("media_id"))
+	c.calls = append(c.calls, call{name: name, actor: actor, in: in,
+		delivered: !file.IsZero() && mediaservice.Delivered(ctx, file)})
 	if c.refuse != nil && name != attachMediaName {
 		return nil, c.refuse
 	}
@@ -240,8 +244,12 @@ func TestAHandleInTheSubjectMakesAnEntryInItsCollection(t *testing.T) {
 		create.in["collection_id"] != mailCollection.String() {
 		t.Errorf("created %+v as %+v", create.in, create.actor)
 	}
-	if attach.name != attachMediaName || attach.in["media_id"] != attachmentID.String() {
+	// The placing puts the delivery's own file without the read question, and no other (C-47).
+	if attach.name != attachMediaName || attach.in["media_id"] != attachmentID.String() || !attach.delivered {
 		t.Errorf("attached %+v", attach)
+	}
+	if create.delivered {
+		t.Error("the entry's create carried the delivery")
 	}
 	if len(rig.store.receipts) != 1 || rig.store.receipts[0].Outcome != mail.OutcomeEntry ||
 		rig.store.receipts[0].Door != InboundDoor {

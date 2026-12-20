@@ -5,6 +5,7 @@ package media
 
 import (
 	"context"
+	"slices"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/media"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
@@ -33,6 +34,21 @@ type Placing struct {
 	// Jumble answers whether a jumble entry lists a file: a holder read at the workspace, as the
 	// jumble is (C-47). Nil lists none.
 	Jumble JumbleHolding
+}
+
+// deliveryKey marks a context as the intake's own delivery of the files it names.
+type deliveryKey struct{}
+
+// Delivering marks ctx as the delivery of files the intake stored in this request: Place puts them
+// without the read question. Only the intake calls it; no request from outside carries the mark.
+func Delivering(ctx context.Context, files []shared.ID) context.Context {
+	return context.WithValue(ctx, deliveryKey{}, slices.Clone(files))
+}
+
+// Delivered answers whether ctx is the intake's own delivery of the file.
+func Delivered(ctx context.Context, id shared.ID) bool {
+	files, _ := ctx.Value(deliveryKey{}).([]shared.ID)
+	return slices.Contains(files, id)
 }
 
 // JumbleHolding answers whether a jumble entry of the workspace lists a file.
@@ -109,11 +125,9 @@ func (p Placing) readable(
 	if listed {
 		served.paths = append(served.paths, []identity.Scope{identity.TenantScope()})
 	}
-	// The delivery's own fresh upload: no uploader, and no place or jumble entry holds it yet. The
-	// intake puts it, as the person it acts for, in the request that stored it.
-	fresh := object.CreatedBy.IsZero() && len(holders) == 0 && !served.template &&
-		len(served.pages) == 0 && !listed
-	if !fresh {
+	// The delivery's own upload, named by the intake that stored it in this request (Delivering):
+	// a positive fact, since a file whose last holder dropped it looks as unheld as a fresh one.
+	if !object.CreatedBy.IsZero() || !Delivered(ctx, mediaID) {
 		if err := p.Host.Read.ensureReadableWith(ctx, actor, object, served, ""); err != nil {
 			return media.Object{}, reach{}, nil, err
 		}

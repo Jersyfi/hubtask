@@ -412,8 +412,9 @@ func (h ReceiveMail) write(
 			commentID, _ := shared.ParseID(out.String("id"))
 			result = MailDeliveryResult{Outcome: mail.OutcomeComment, ItemID: target.ID, CommentID: commentID}
 		}
+		delivering := mediaservice.Delivering(ctx, files)
 		for _, file := range files {
-			if _, err := h.Catalogue.Invoke(ctx, attachMediaName, actor, usecase.Input{
+			if _, err := h.Catalogue.Invoke(delivering, attachMediaName, actor, usecase.Input{
 				"item_id": result.ItemID.String(), "media_id": file.String(),
 			}); err != nil {
 				if errors.Is(err, shared.ErrCapabilityNotSupported) {

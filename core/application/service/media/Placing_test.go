@@ -84,6 +84,8 @@ func TestAFileIsPlacedAsItselfOrAsTheOwnCopy(t *testing.T) {
 		prepare  func(*objects)
 		want     shared.ID
 		notFound bool
+		// delivered places the file as the intake's own delivery of it.
+		delivered bool
 	}{
 		{name: "read at no place that holds it", may: rights{}, notFound: true},
 		{name: "read, changed at no place that holds it", may: rights{reads: true}, want: copiedID},
@@ -97,7 +99,13 @@ func TestAFileIsPlacedAsItselfOrAsTheOwnCopy(t *testing.T) {
 			o.stored[mintedID] = ownOffice(o.stored[mintedID], accountID)
 			o.boards = map[shared.ID][]shared.ID{}
 		}},
-		{name: "a mail's file no place holds yet", may: rights{}, want: mintedID, prepare: func(o *objects) {
+		{name: "a mail's file the intake delivers", may: rights{}, want: mintedID, delivered: true, prepare: func(o *objects) {
+			o.stored[mintedID] = ownOffice(o.stored[mintedID], "")
+			o.boards = map[shared.ID][]shared.ID{}
+		}},
+		// A mail's file whose last holder dropped it, or whose jumble entry went: nothing says it
+		// is fresh, so it is placed only by a reader of a place that holds it.
+		{name: "a mail's file whose holder was dropped", may: rights{}, notFound: true, prepare: func(o *objects) {
 			o.stored[mintedID] = ownOffice(o.stored[mintedID], "")
 			o.boards = map[shared.ID][]shared.ID{}
 		}},
@@ -110,7 +118,11 @@ func TestAFileIsPlacedAsItselfOrAsTheOwnCopy(t *testing.T) {
 			if tt.prepare != nil {
 				tt.prepare(records)
 			}
-			got, err := placing.Place(t.Context(), actor(), mintedID)
+			ctx := t.Context()
+			if tt.delivered {
+				ctx = Delivering(ctx, []shared.ID{mintedID})
+			}
+			got, err := placing.Place(ctx, actor(), mintedID)
 			if tt.notFound {
 				if !errors.Is(err, shared.ErrNotFound) || len(copies.asked) != 0 {
 					t.Fatalf("placed %q, %v, copied %v; want not found", got, err, copies.asked)
@@ -156,24 +168,30 @@ type jumble bool
 func (j jumble) HeldByJumble(context.Context, shared.ID) (bool, error) { return bool(j), nil }
 
 // C-47: a mail's file a jumble entry lists is read at the workspace, as the jumble is; only the
-// delivery's own fresh upload, held by no place and no jumble entry, is placed without the question.
+// intake's own delivery of it is placed without the question, not a file whose entry went.
 func TestAJumbleEntrysFileIsPlacedByItsReaders(t *testing.T) {
 	for name, tc := range map[string]struct {
-		may      rights
-		listed   bool
-		notFound bool
+		may       rights
+		listed    bool
+		delivered bool
+		notFound  bool
 	}{
 		"listed, no read at the workspace": {listed: true, notFound: true},
 		"listed, read at the workspace":    {may: rights{reads: true}, listed: true},
-		"the delivery's fresh upload":      {},
+		"the intake's own delivery":        {delivered: true},
+		"its jumble entry gone":            {notFound: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			placing, records, _, _ := placingOn(tc.may)
 			records.stored[mintedID] = ownOffice(records.stored[mintedID], "")
 			records.boards = map[shared.ID][]shared.ID{}
 			placing.Jumble = jumble(tc.listed)
+			ctx := t.Context()
+			if tc.delivered {
+				ctx = Delivering(ctx, []shared.ID{mintedID})
+			}
 
-			got, err := placing.Place(t.Context(), actor(), mintedID)
+			got, err := placing.Place(ctx, actor(), mintedID)
 			if tc.notFound {
 				if !errors.Is(err, shared.ErrNotFound) {
 					t.Fatalf("placed %q, %v; want not found", got, err)
