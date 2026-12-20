@@ -63,7 +63,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | U.1 Import kinds (#1982), own pull request | closed (merged 2026-12-19) | its pull request |
 | U.2 Files claimed (#2030), own pull request | closed (merged 2026-12-20) | its pull request (#2035) |
 | 1 Supply chain and CI | in progress: the storm red on CI's runner (nightly 50577373233), measured; point 25's proposal waits on the owner | `stages/s1.md` |
-| 2 Files, erasure and privacy | in progress: steps 1 to 10 built; three tests, the scene and the final gates open | `stages/s2.md` |
+| 2 Files, erasure and privacy | in progress: steps 1 to 10 built, the checkpoint review answered; its review, three tests, the scene and the final gates open | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | open | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | open | `stages/s4.md` |
 | 5 Live documents and the sync engine | open | `stages/s5.md` |
@@ -86,16 +86,19 @@ State on 2026-12-20:
 - Next: the owner chooses among point 25's three options (the stage file's proposal); then the
   checkpoint's CI run; then stage 2's cut.
 - Alert 153 waits on the owner (`stages/s1.md`, *Not done*).
-- Stage 2: steps 1 to 10 are built (`stages/s2.md`, *Record*). Next, in order: (1) tests that can
-  fail for the page's attach and cover writing the page's copy and for `BoardStore.nameCopies`
-  (`s2.md`, *Not done*; drafts at the place of the decision: a function `attachedFile` in
-  `apps/webapp/src/lib/pages/` both components call, and `copiesToName` in
-  `lib/whiteboards/store/placing.ts`), each seen red; (2) the scene `pictures-refused` beside the
-  avatar, the desk logo and Branding, 1440 and 390, light and dark (`s2.md`, *Not done*); (3) the
-  final gates on a committed tree, each exit code into `s2.md`: `make generate`, `make check`,
-  `make verify`, `make gate-integration`, `make gate-data`, `make gate-upgrade`, `make e2e
-  SUITES="privacy whiteboardmedia fileviewer whiteboardimport branding"`, the pnpm chain; then the
-  row above `done (worker)`, and the independent review of stage 2, then the checkpoint's CI run.
+- Stage 2: steps 1 to 10 are built; the checkpoint review of steps 4 to 9 is answered in
+  `stages/s2.md`, *Reviews*: findings 1 to 7 and 9 to 12 fixed (`46106ec79` to `43812dc34`), 8
+  and an entry's cover left under *Not done*. Next, in order: (1) the independent review of these
+  fixes; (2) tests that can fail for the page's attach and cover writing the page's copy and for
+  `BoardStore.nameCopies` (`s2.md`, *Not done*; drafts in the previous worker's scratch directory,
+  to be judged, not taken unread); (3) the scene `pictures-refused` beside the avatar, the desk logo
+  and Branding, 1440 and 390, light and dark, and `error={failure}` on `UploadField` in
+  `PictureField.svelte` and `DeskLogoPanel.svelte`; (4) the final gates on a committed tree, each
+  on its own line, each exit code into `s2.md`: `make generate`, `make check`, `make verify`,
+  `make gate-integration`, `make gate-data`, `make gate-upgrade`, `make e2e SUITES="privacy
+  whiteboardmedia fileviewer whiteboardimport branding"`, `pnpm -r build`, `lint`, `typecheck`,
+  `test`; `make capacity` only if it runs without the integration server. Then the row above
+  `done (worker)`, then the checkpoint's CI run.
 - For stage 6: the design system's `Banner` gives its warning tone `role="alert"`; the privacy
   case's waiting banner needs a status read in the page's order (`clients.md` §2). A `role` (or
   `live`) property on `Banner` that leaves today's users as they are, with its story and test, then
