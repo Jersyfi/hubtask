@@ -44,15 +44,14 @@ Numbers are assigned in the order of the build, not of the stages. A migration m
 *conditional* keeps its number; when the condition says no, the number stays unused, as earlier
 gaps in `db/migrations/` do (0123, 0125, 0126 and others). The builder confirms the next free
 number on `origin/main` before writing each file; if `main` has moved past one, every later number
-here shifts by the same amount in one commit of this file. If the owner ships #1982 as a task pull
-request of its own first (owner's point 72), 0476 and 0477 land on `main` with it and every later
-number stays as below. The file fix (#2035) took 0478 to 0480 on `main`, so every number from
-0481 on below is the plan's first number shifted by three (2026-12-20).
+here shifts by the same amount in one commit of this file. #1982 was shipped as a task pull
+request of its own (owner's point 72): 0476 and 0477 are on `main` with #2034, and the file fix
+took 0478 to 0480 with #2035. This branch's own migrations start at 0481; every number from 0481
+on below is the plan's first number shifted by three (2026-12-20).
 
-- 0476 — file: `0476_import_run_kinds.sql`; stage: 7, first; item: #1982; what it does: the kind
-  check admits ten kinds, `NOT VALID`.
-- 0477 — file: `0477_import_run_kinds_validate.sql`; stage: 7, first; item: #1982; what it does:
-  `VALIDATE CONSTRAINT import_run_kind_check`.
+- 0476 and 0477 — on `main` with #2034, not built here: `0476_import_run_kinds.sql` admits ten
+  kinds `NOT VALID`, `0477_import_run_kinds_validate.sql` validates `import_run_kind_check`.
+- 0478 to 0480 — on `main` with #2035, not built here: the indexes of the file fix.
 - 0481 — file: `0481_data_subject_request_blocked.sql`; stage: 2; item: #1615; what it does: the
   `BLOCKED` state in `data_subject_request_status_check`; the columns `refusal_code`,
   `refusal_params`, `refused_at`; the checks `dsr_refusal_whole_check` and

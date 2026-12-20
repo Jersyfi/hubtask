@@ -855,9 +855,9 @@ measured, then made to meet their budget.
 **Leaves out.** A cache before the measurement, accent folding for the board search, and the
 reader's view of a board's place offline.
 
-*Technical:* migrations 0476 and 0477; `Whiteboard.shown_under_page_id`; a port method
-`ReadableAncestors`; the passage window in `WhiteboardWordPassages`; migration 0493 reserved for
-#1795.
+*Technical:* migrations 0476 and 0477 are on `main` with #2034, not built here;
+`Whiteboard.shown_under_page_id`; a port method `ReadableAncestors`; the passage window in
+`WhiteboardWordPassages`; migration 0493 reserved for #1795.
 
 ### 4.8 Stage 8 — Convergence
 
@@ -1912,12 +1912,12 @@ The checks of §5.1, and the word changes of §5.2.
    3's wrapper bounded to them and written into `multi-tenancy.md` §4.3. A cross-workspace
    negative test per new repository method.
 8. *Automation:* not touched — no new action or trigger; `replaceCases` is an operator's door.
-9. *Migrations:* touched — 0476 to 0494, and with point 73 0495 to 0499, each additive or a
-   function, except 0482, the one contract step, which drops a column, a function and a policy that
-   no released version since v0.9.0 uses. With point 73, 0489 (Part 1) and 0498 (Part 2) are
-   release gates' migrations: the first migration of the release after each raises the floor to
-   it. Each is safe beside the previous release (rule 12); `NOT VALID` then `VALIDATE` for widened
-   checks.
+9. *Migrations:* touched — 0481 to 0494 (0476 to 0480 are on `main` with #2034 and #2035), and
+   with point 73 0495 to 0499, each additive or a function, except 0482, the one contract step,
+   which drops a column, a function and a policy that no released version since v0.9.0 uses.
+   With point 73, 0489 (Part 1) and 0498 (Part 2) are release gates' migrations: the first
+   migration of the release after each raises the floor to it. Each is safe beside the previous
+   release (rule 12); `NOT VALID` then `VALIDATE` for widened checks.
 10. *Acceptance:* touched — every step's test is seen red first (`build.md`).
 11. *Security:* touched — refused bearers, the relay's stamp, the idempotency leak; with point 73
     the erased line a connected writer writes back (R-3), and with Part 2 no device showing text of
