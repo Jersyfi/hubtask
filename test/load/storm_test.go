@@ -214,9 +214,9 @@ func quietTraffic(ctx context.Context, stack *stack, as tenant, recorder *harnes
 	wg.Wait()
 }
 
-// stormPace is the gap each storm worker keeps between its sends: 80 a second from four workers,
-// far above the share's bulk every few seconds, so the share stays full. Unpaced, the test's own
-// client would build a body for each of hundreds of thousands of sends and take the CPU it measures.
+// stormPace is the least gap between one storm worker's sends: each worker sends at most once per
+// 50 ms, far more than the share admits, so the share stays full, and the test's own client does
+// not take the CPU it measures.
 const stormPace = 50 * time.Millisecond
 
 // storm is the neighbour nobody wants: bulk writes at stormPace per worker, for the storm window
@@ -285,9 +285,8 @@ func (o *stormOutcome) accepted() int64 {
 }
 
 // The storm's and the neighbour's clients each keep a connection per worker alive, as RT-6's and
-// the guard's do. The default transport keeps two per host, so a share of the refusals opened a
-// connection each; unpaced, the closed ones filled the machine's ephemeral ports and every client
-// stalled on connecting, which measured the test's own sockets rather than the server.
+// the guard's do: the default transport keeps two per host, and a refusal on a connection it does
+// not keep opens a new one, which would measure the test's own sockets rather than the server.
 const (
 	quietWorkers = 8
 	stormWorkers = 4
