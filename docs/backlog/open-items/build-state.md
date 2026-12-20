@@ -84,8 +84,9 @@ State on 2026-12-20:
   database pool's wait and processor time during the storm, then point 25 goes to the owner with
   those numbers.
 - Alert 153 waits on the owner (`stages/s1.md`, *Not done*).
-- The Dependabot pull requests #1929, #1939, #1940 and #2037 (which replaced #1941) carry their
-  fixes; each merges on the owner's word. #1926 is closed.
+- The Dependabot pull requests carry their fixes: #1929 and #1939 green; #1940's rule fix and
+  #2037's re-run not ended, and #2037's walk `whiteboardcards` red once, its cause not yet found
+  (`stages/s1.md`, *Dependabot*). Each merges on the owner's word. #1926 is closed.
 - Then the checkpoint: the independent review of the stage's diff and one CI run by hand.
 
 ## 6. Decisions
