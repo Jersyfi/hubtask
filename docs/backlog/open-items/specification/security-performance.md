@@ -53,11 +53,15 @@ Other bounds the concept is held to, each from its own place:
   the same 503 with the remaining `Retry-After`. The fingerprint is the one the credential bucket
   keys a bearer by (`presentation/rest/RateLimit.go:225-228`).
 - What it could open, and why it does not:
-  - *Refusing somebody else.* Only the holder of a token can make its fingerprint refused.
+  - *Refusing somebody else.* The key is the token's own fingerprint, so only requests bearing
+    that token are refused. The cause can be another member's flood: the workspace's share of the
+    threshold is shared, so a token refused while a colleague floods waits out its `Retry-After`
+    on every deferrable route, also when the share frees sooner (choice C-7 of `stages/s1.md`).
   - *An interactive call refused.* The memory is consulted for deferrable routes only;
     interactive work is never shed (`LoadShed.go:20-25`).
-  - *Memory growth.* Entries expire with their refusal, seconds; the map holds at most the
-    distinct bearers refused in that time. Expired entries are swept lazily under the map's lock,
+  - *Memory growth.* Entries expire with their refusal, seconds, but are dropped only by a
+    sweep, at most once a minute: the map holds at most the distinct bearers refused in the last
+    minute and their refusals' seconds. Expired entries are swept lazily under the map's lock,
     at most once per interval, as `RateLimiter.sweep` does (`presentation/rest/RateLimit.go:
     120-131`); no goroutine of its own is started (rule 5).
   - *A revoked token outliving its revocation.* Nothing is cached about a token's validity: the

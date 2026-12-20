@@ -19,8 +19,8 @@ import (
 // behind the sign-in check costs a database transaction, and a refusal must cost nothing
 // (Shedding). It only ever refuses earlier, never admits, so a revoked token gains nothing.
 //
-// Keyed by the credential bucket's fingerprint, never the token (rule 10); only the token's
-// holder can get it refused. Entries live seconds and are swept under the lock, at most once per
+// Keyed by the credential bucket's fingerprint, never the token (rule 10): only requests bearing
+// the token are refused, though another member's flood can be the cause. Entries live seconds and are swept under the lock, at most once per
 // interval, as RateLimiter.sweep does: no goroutine of its own (rule 5).
 type RefusedBearers struct {
 	now       func() time.Time

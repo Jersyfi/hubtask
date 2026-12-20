@@ -269,7 +269,7 @@ func TestAWorkspaceOverItsShareIsShedAlone(t *testing.T) {
 
 // A bearer TenantShedding refused is refused again in front of authentication until its
 // Retry-After has passed, with the time that remains; its interactive calls pass, and a refusal
-// costs no second sign-in check (#1762's storm: one per refused request).
+// costs no second sign-in check (multi-tenancy.md §4; test/load/storm_test.go).
 func TestARefusedBearerIsRefusedAgainBeforeAuthentication(t *testing.T) {
 	const noisy = "0192f000-0000-7000-8000-00000000000a"
 	now := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
