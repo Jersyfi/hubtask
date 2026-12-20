@@ -3510,7 +3510,7 @@ CREATE TABLE data_subject_request (
   kind           text NOT NULL
                    CHECK (kind IN ('ACCESS','ERASURE','PORTABILITY','RESTRICTION','OBJECTION','RECTIFICATION')),
   status         text NOT NULL DEFAULT 'RECEIVED'
-                   CHECK (status IN ('RECEIVED','IN_PROGRESS','COMPLETED','REJECTED')),
+                   CHECK (status IN ('RECEIVED','IN_PROGRESS','BLOCKED','COMPLETED','REJECTED')),
   erasure_mode   text CHECK (erasure_mode IN ('ANONYMIZE','FULL_DELETE')),
   received_at    timestamptz NOT NULL DEFAULT now(),
   due_at         timestamptz NOT NULL,              -- the statutory deadline, +30 days by default
@@ -3529,10 +3529,19 @@ CREATE TABLE data_subject_request (
   extension_reason text CHECK (extension_reason IN ('COMPLEXITY','NUMBER_OF_REQUESTS')),
   informed_on      date,
   CONSTRAINT dsr_extension_whole_check
-    CHECK (num_nulls(original_due_at, extension_reason, informed_on) IN (0, 3))
+    CHECK (num_nulls(original_due_at, extension_reason, informed_on) IN (0, 3)),
+  -- Why a BLOCKED case waits (migration 0481): a message code, its counts and the moment - all
+  -- three or none, and only on a waiting case or one rejected while it waited.
+  refusal_code     text,
+  refusal_params   jsonb,
+  refused_at       timestamptz,
+  CONSTRAINT dsr_refusal_whole_check
+    CHECK (num_nulls(refusal_code, refusal_params, refused_at) IN (0, 3)),
+  CONSTRAINT dsr_refusal_state_check
+    CHECK (refusal_code IS NULL OR status IN ('BLOCKED','REJECTED'))
 );
-CREATE INDEX dsr_open_idx ON data_subject_request (tenant_id, status, due_at)
-  WHERE status IN ('RECEIVED','IN_PROGRESS');
+CREATE INDEX dsr_open_v2_idx ON data_subject_request (tenant_id, status, due_at)
+  WHERE status IN ('RECEIVED','IN_PROGRESS','BLOCKED');
 
 -- What an erasure kept, per legal hold (migration 0120, data-protection.md §4.1): counts, never a
 -- name or content. `hold_id` references no row, so a restore that rewrites `legal_hold` leaves the

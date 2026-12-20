@@ -4584,6 +4584,7 @@ func (e DataSubjectRequestScope) Valid() bool {
 
 // Defines values for DataSubjectRequestStatus.
 const (
+	DataSubjectRequestStatusBLOCKED    DataSubjectRequestStatus = "BLOCKED"
 	DataSubjectRequestStatusCOMPLETED  DataSubjectRequestStatus = "COMPLETED"
 	DataSubjectRequestStatusINPROGRESS DataSubjectRequestStatus = "IN_PROGRESS"
 	DataSubjectRequestStatusRECEIVED   DataSubjectRequestStatus = "RECEIVED"
@@ -4593,6 +4594,8 @@ const (
 // Valid indicates whether the value is a known member of the DataSubjectRequestStatus enum.
 func (e DataSubjectRequestStatus) Valid() bool {
 	switch e {
+	case DataSubjectRequestStatusBLOCKED:
+		return true
 	case DataSubjectRequestStatusCOMPLETED:
 		return true
 	case DataSubjectRequestStatusINPROGRESS:
@@ -19074,8 +19077,20 @@ type DataSubjectRequest struct {
 	ReceivedAt time.Time `json:"received_at"`
 
 	// ReceivedOn The day the request was received, in the workspace's time zone.
-	ReceivedOn      *openapi_types.Date `json:"received_on,omitempty"`
-	RejectionReason *string             `json:"rejection_reason,omitempty"`
+	ReceivedOn *openapi_types.Date `json:"received_on,omitempty"`
+
+	// Refusal Why the case waits: present while the case is BLOCKED, and kept on a case rejected while it waited; absent otherwise. Starting the case again clears it. A message code and its parameters, which a client words; never a name or content.
+	Refusal *struct {
+		// At When the case began to wait.
+		At time.Time `json:"at"`
+
+		// Code `privacy.erasure_blocked_by_rule`, `privacy.erasure_blocked_by_integration`, `memberships.last_owner` or `privacy.erasure_gave_up`. A client words a code it does not know by the generic problem wording.
+		Code string `json:"code"`
+
+		// Params The code's parameters, as a problem carries them: each a count written as a string.
+		Params map[string]string `json:"params"`
+	} `json:"refusal,omitempty"`
+	RejectionReason *string `json:"rejection_reason,omitempty"`
 
 	// ResultArchive Where the export was written at the backup target, once an access or portability case has produced one.
 	ResultArchive  *string             `json:"result_archive,omitempty"`
@@ -19088,7 +19103,9 @@ type DataSubjectRequest struct {
 	// it touches, and is the provider's path rather than a tenant's. An `ERASURE` is never
 	// installation-wide: each workspace's owner carries it out, and the case is refused with
 	// `privacy.installation_erasure_refused`.
-	Scope  *DataSubjectRequestScope `json:"scope,omitempty"`
+	Scope *DataSubjectRequestScope `json:"scope,omitempty"`
+
+	// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it; a client that names it is refused with `privacy.transition_refused`.
 	Status DataSubjectRequestStatus `json:"status"`
 
 	// SubjectAccountId The account the case is about, and null once a full deletion has taken it.
@@ -19159,7 +19176,7 @@ type DataSubjectRequestKind string
 // `privacy.installation_erasure_refused`.
 type DataSubjectRequestScope string
 
-// DataSubjectRequestStatus defines model for DataSubjectRequestStatus.
+// DataSubjectRequestStatus `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it; a client that names it is refused with `privacy.transition_refused`.
 type DataSubjectRequestStatus string
 
 // DataSubjectRequestUpdate defines model for DataSubjectRequestUpdate.
@@ -19178,9 +19195,11 @@ type DataSubjectRequestUpdate struct {
 	Notes       *string             `json:"notes,omitempty"`
 
 	// RejectionReason Required when the case is rejected. A refusal without a reason is not an answer.
-	RejectionReason *string                   `json:"rejection_reason,omitempty"`
-	Status          *DataSubjectRequestStatus `json:"status,omitempty"`
-	TargetId        *openapi_types.UUID       `json:"target_id,omitempty"`
+	RejectionReason *string `json:"rejection_reason,omitempty"`
+
+	// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it; a client that names it is refused with `privacy.transition_refused`.
+	Status   *DataSubjectRequestStatus `json:"status,omitempty"`
+	TargetId *openapi_types.UUID       `json:"target_id,omitempty"`
 }
 
 // DeadLetter A job that ran out of attempts, as an operator acts on it. Codes and moments only.

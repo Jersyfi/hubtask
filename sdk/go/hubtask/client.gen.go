@@ -4590,6 +4590,7 @@ func (e DataSubjectRequestScope) Valid() bool {
 
 // Defines values for DataSubjectRequestStatus.
 const (
+	DataSubjectRequestStatusBLOCKED    DataSubjectRequestStatus = "BLOCKED"
 	DataSubjectRequestStatusCOMPLETED  DataSubjectRequestStatus = "COMPLETED"
 	DataSubjectRequestStatusINPROGRESS DataSubjectRequestStatus = "IN_PROGRESS"
 	DataSubjectRequestStatusRECEIVED   DataSubjectRequestStatus = "RECEIVED"
@@ -4599,6 +4600,8 @@ const (
 // Valid indicates whether the value is a known member of the DataSubjectRequestStatus enum.
 func (e DataSubjectRequestStatus) Valid() bool {
 	switch e {
+	case DataSubjectRequestStatusBLOCKED:
+		return true
 	case DataSubjectRequestStatusCOMPLETED:
 		return true
 	case DataSubjectRequestStatusINPROGRESS:
@@ -19080,8 +19083,20 @@ type DataSubjectRequest struct {
 	ReceivedAt time.Time `json:"received_at"`
 
 	// ReceivedOn The day the request was received, in the workspace's time zone.
-	ReceivedOn      *openapi_types.Date `json:"received_on,omitempty"`
-	RejectionReason *string             `json:"rejection_reason,omitempty"`
+	ReceivedOn *openapi_types.Date `json:"received_on,omitempty"`
+
+	// Refusal Why the case waits: present while the case is BLOCKED, and kept on a case rejected while it waited; absent otherwise. Starting the case again clears it. A message code and its parameters, which a client words; never a name or content.
+	Refusal *struct {
+		// At When the case began to wait.
+		At time.Time `json:"at"`
+
+		// Code `privacy.erasure_blocked_by_rule`, `privacy.erasure_blocked_by_integration`, `memberships.last_owner` or `privacy.erasure_gave_up`. A client words a code it does not know by the generic problem wording.
+		Code string `json:"code"`
+
+		// Params The code's parameters, as a problem carries them: each a count written as a string.
+		Params map[string]string `json:"params"`
+	} `json:"refusal,omitempty"`
+	RejectionReason *string `json:"rejection_reason,omitempty"`
 
 	// ResultArchive Where the export was written at the backup target, once an access or portability case has produced one.
 	ResultArchive  *string             `json:"result_archive,omitempty"`
@@ -19094,7 +19109,9 @@ type DataSubjectRequest struct {
 	// it touches, and is the provider's path rather than a tenant's. An `ERASURE` is never
 	// installation-wide: each workspace's owner carries it out, and the case is refused with
 	// `privacy.installation_erasure_refused`.
-	Scope  *DataSubjectRequestScope `json:"scope,omitempty"`
+	Scope *DataSubjectRequestScope `json:"scope,omitempty"`
+
+	// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it; a client that names it is refused with `privacy.transition_refused`.
 	Status DataSubjectRequestStatus `json:"status"`
 
 	// SubjectAccountId The account the case is about, and null once a full deletion has taken it.
@@ -19165,7 +19182,7 @@ type DataSubjectRequestKind string
 // `privacy.installation_erasure_refused`.
 type DataSubjectRequestScope string
 
-// DataSubjectRequestStatus defines model for DataSubjectRequestStatus.
+// DataSubjectRequestStatus `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it; a client that names it is refused with `privacy.transition_refused`.
 type DataSubjectRequestStatus string
 
 // DataSubjectRequestUpdate defines model for DataSubjectRequestUpdate.
@@ -19184,9 +19201,11 @@ type DataSubjectRequestUpdate struct {
 	Notes       *string             `json:"notes,omitempty"`
 
 	// RejectionReason Required when the case is rejected. A refusal without a reason is not an answer.
-	RejectionReason *string                   `json:"rejection_reason,omitempty"`
-	Status          *DataSubjectRequestStatus `json:"status,omitempty"`
-	TargetId        *openapi_types.UUID       `json:"target_id,omitempty"`
+	RejectionReason *string `json:"rejection_reason,omitempty"`
+
+	// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it; a client that names it is refused with `privacy.transition_refused`.
+	Status   *DataSubjectRequestStatus `json:"status,omitempty"`
+	TargetId *openapi_types.UUID       `json:"target_id,omitempty"`
 }
 
 // DeadLetter A job that ran out of attempts, as an operator acts on it. Codes and moments only.
@@ -46213,9 +46232,10 @@ type ClientInterface interface {
 
 	// ListDataSubjectRequests The data subject requests this workspace is handling
 	//
-	// Soonest deadline first, the open ones by default. A right somebody exercised is a case
-	// with a statutory deadline, and this is the list whoever answers for it reads - which is why
-	// the overdue ones can be asked for on their own.
+	// Soonest deadline first, the open ones by default; a case that waits (`BLOCKED`) is open
+	// and listed. A right somebody exercised is a case with a statutory deadline, and this is the
+	// list whoever answers for it reads - which is why the overdue ones can be asked for on their
+	// own.
 	//
 	// Corresponds with GET /privacy/requests (the `ListDataSubjectRequests` operationId).
 	ListDataSubjectRequests(ctx context.Context, params *ListDataSubjectRequestsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -46256,8 +46276,10 @@ type ClientInterface interface {
 
 	// UpdateDataSubjectRequestWithBody Move a case along
 	//
-	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and an illegitimate
-	// transition is refused by name rather than ignored. Moving an `ACCESS`, `PORTABILITY` or
+	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
+	// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
+	// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
+	// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or
 	// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
 	// a job, and the case is completed by that job rather than by a second call.
 	//
@@ -46273,8 +46295,10 @@ type ClientInterface interface {
 
 	// UpdateDataSubjectRequestWithApplicationMergePatchPlusJSONBody Move a case along
 	//
-	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and an illegitimate
-	// transition is refused by name rather than ignored. Moving an `ACCESS`, `PORTABILITY` or
+	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
+	// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
+	// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
+	// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or
 	// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
 	// a job, and the case is completed by that job rather than by a second call.
 	//
@@ -69613,9 +69637,10 @@ func (c *Client) WithdrawConsent(ctx context.Context, body WithdrawConsentJSONRe
 
 // ListDataSubjectRequests The data subject requests this workspace is handling
 //
-// Soonest deadline first, the open ones by default. A right somebody exercised is a case
-// with a statutory deadline, and this is the list whoever answers for it reads - which is why
-// the overdue ones can be asked for on their own.
+// Soonest deadline first, the open ones by default; a case that waits (`BLOCKED`) is open
+// and listed. A right somebody exercised is a case with a statutory deadline, and this is the
+// list whoever answers for it reads - which is why the overdue ones can be asked for on their
+// own.
 //
 // Corresponds with GET /privacy/requests (the `ListDataSubjectRequests` operationId).
 func (c *Client) ListDataSubjectRequests(ctx context.Context, params *ListDataSubjectRequestsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -69686,8 +69711,10 @@ func (c *Client) CreateDataSubjectRequest(ctx context.Context, params *CreateDat
 
 // UpdateDataSubjectRequestWithBody Move a case along
 //
-// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and an illegitimate
-// transition is refused by name rather than ignored. Moving an `ACCESS`, `PORTABILITY` or
+// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
+// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
+// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
+// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or
 // `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
 // a job, and the case is completed by that job rather than by a second call.
 //
@@ -69713,8 +69740,10 @@ func (c *Client) UpdateDataSubjectRequestWithBody(ctx context.Context, requestId
 
 // UpdateDataSubjectRequestWithApplicationMergePatchPlusJSONBody Move a case along
 //
-// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and an illegitimate
-// transition is refused by name rather than ignored. Moving an `ACCESS`, `PORTABILITY` or
+// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
+// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
+// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
+// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or
 // `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
 // a job, and the case is completed by that job rather than by a second call.
 //
@@ -131703,9 +131732,10 @@ type ClientWithResponsesInterface interface {
 
 	// ListDataSubjectRequestsWithResponse The data subject requests this workspace is handling
 	//
-	// Soonest deadline first, the open ones by default. A right somebody exercised is a case
-	// with a statutory deadline, and this is the list whoever answers for it reads - which is why
-	// the overdue ones can be asked for on their own.
+	// Soonest deadline first, the open ones by default; a case that waits (`BLOCKED`) is open
+	// and listed. A right somebody exercised is a case with a statutory deadline, and this is the
+	// list whoever answers for it reads - which is why the overdue ones can be asked for on their
+	// own.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -131748,8 +131778,10 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateDataSubjectRequestWithBodyWithResponse Move a case along
 	//
-	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and an illegitimate
-	// transition is refused by name rather than ignored. Moving an `ACCESS`, `PORTABILITY` or
+	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
+	// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
+	// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
+	// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or
 	// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
 	// a job, and the case is completed by that job rather than by a second call.
 	//
@@ -131765,8 +131797,10 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateDataSubjectRequestWithApplicationMergePatchPlusJSONBodyWithResponse Move a case along
 	//
-	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and an illegitimate
-	// transition is refused by name rather than ignored. Moving an `ACCESS`, `PORTABILITY` or
+	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
+	// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
+	// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
+	// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or
 	// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
 	// a job, and the case is completed by that job rather than by a second call.
 	//
@@ -198439,9 +198473,10 @@ func (c *ClientWithResponses) WithdrawConsentWithResponse(ctx context.Context, b
 
 // ListDataSubjectRequestsWithResponse The data subject requests this workspace is handling
 //
-// Soonest deadline first, the open ones by default. A right somebody exercised is a case
-// with a statutory deadline, and this is the list whoever answers for it reads - which is why
-// the overdue ones can be asked for on their own.
+// Soonest deadline first, the open ones by default; a case that waits (`BLOCKED`) is open
+// and listed. A right somebody exercised is a case with a statutory deadline, and this is the
+// list whoever answers for it reads - which is why the overdue ones can be asked for on their
+// own.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -198502,8 +198537,10 @@ func (c *ClientWithResponses) CreateDataSubjectRequestWithResponse(ctx context.C
 
 // UpdateDataSubjectRequestWithBodyWithResponse Move a case along
 //
-// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and an illegitimate
-// transition is refused by name rather than ignored. Moving an `ACCESS`, `PORTABILITY` or
+// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
+// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
+// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
+// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or
 // `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
 // a job, and the case is completed by that job rather than by a second call.
 //
@@ -198525,8 +198562,10 @@ func (c *ClientWithResponses) UpdateDataSubjectRequestWithBodyWithResponse(ctx c
 
 // UpdateDataSubjectRequestWithApplicationMergePatchPlusJSONBodyWithResponse Move a case along
 //
-// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and an illegitimate
-// transition is refused by name rather than ignored. Moving an `ACCESS`, `PORTABILITY` or
+// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
+// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
+// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
+// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or
 // `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
 // a job, and the case is completed by that job rather than by a second call.
 //

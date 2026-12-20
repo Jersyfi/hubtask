@@ -20,7 +20,8 @@ INSERT INTO data_subject_request (
 -- name: FindDataSubjectRequest :one
 SELECT id, subject_account_id, subject_email, kind, status, scope, erasure_mode,
        received_at, due_at, completed_at, handled_by, rejection_reason,
-       target_id, result_archive, notes, original_due_at, extension_reason, informed_on
+       target_id, result_archive, notes, original_due_at, extension_reason, informed_on,
+       refusal_code, refusal_params, refused_at
 FROM data_subject_request
 WHERE id = sqlc.arg('id') AND tenant_id = current_tenant_id();
 
@@ -39,8 +40,23 @@ UPDATE data_subject_request SET
   target_id        = sqlc.narg('target_id'),
   result_archive   = sqlc.narg('result_archive'),
   subject_account_id = sqlc.narg('subject_account_id'),
-  notes            = sqlc.narg('notes')
+  notes            = sqlc.narg('notes'),
+  refusal_code     = sqlc.narg('refusal_code'),
+  refusal_params   = sqlc.narg('refusal_params'),
+  refused_at       = sqlc.narg('refused_at')
 WHERE id = sqlc.arg('id') AND tenant_id = current_tenant_id();
+
+-- name: BlockDataSubjectRequest :execrows
+-- The job could not carry the case on: it waits with the refusal's code, counts and moment.
+--
+-- Only from IN_PROGRESS, checked where the write happens: a case an owner rejected or the job
+-- completed meanwhile is not set waiting again, and its zero rows say that another writer moved it.
+UPDATE data_subject_request SET
+  status         = 'BLOCKED',
+  refusal_code   = sqlc.arg('refusal_code'),
+  refusal_params = sqlc.arg('refusal_params'),
+  refused_at     = sqlc.arg('refused_at')
+WHERE id = sqlc.arg('id') AND tenant_id = current_tenant_id() AND status = 'IN_PROGRESS';
 
 -- name: ExtendDataSubjectRequest :execrows
 -- Extends the deadline once (Art. 12(3), data-protection.md §4.1).
@@ -58,7 +74,7 @@ UPDATE data_subject_request SET
   informed_on      = sqlc.arg('informed_on')
 WHERE id = sqlc.arg('id') AND tenant_id = current_tenant_id()
   AND original_due_at IS NULL
-  AND status IN ('RECEIVED','IN_PROGRESS')
+  AND status IN ('RECEIVED','IN_PROGRESS','BLOCKED')
   AND due_at > sqlc.arg('now')::timestamptz;
 
 -- name: ListDataSubjectRequests :many
@@ -69,14 +85,15 @@ WHERE id = sqlc.arg('id') AND tenant_id = current_tenant_id()
 -- The open ones alone unless the caller asks for the closed ones too - "what do we owe" is what
 -- this list answers.
 --
--- Served by dsr_open_idx (tenant_id, status, due_at) for the open half, which is the half that is
+-- Served by dsr_open_v2_idx (tenant_id, status, due_at) for the open half, which is the half that is
 -- read.
 SELECT id, subject_account_id, subject_email, kind, status, scope, erasure_mode,
        received_at, due_at, completed_at, handled_by, rejection_reason,
-       target_id, result_archive, notes, original_due_at, extension_reason, informed_on
+       target_id, result_archive, notes, original_due_at, extension_reason, informed_on,
+       refusal_code, refusal_params, refused_at
 FROM data_subject_request
 WHERE tenant_id = current_tenant_id()
-  AND (sqlc.arg('include_closed')::boolean OR status IN ('RECEIVED','IN_PROGRESS'))
+  AND (sqlc.arg('include_closed')::boolean OR status IN ('RECEIVED','IN_PROGRESS','BLOCKED'))
   AND (sqlc.narg('status')::text IS NULL OR status = sqlc.narg('status')::text)
   AND (sqlc.narg('kind')::text IS NULL OR kind = sqlc.narg('kind')::text)
   AND (sqlc.narg('due_before')::timestamptz IS NULL OR due_at < sqlc.narg('due_before')::timestamptz)
@@ -99,7 +116,7 @@ SELECT
   min(due_at) AS next_due_at
 FROM data_subject_request
 WHERE tenant_id = current_tenant_id()
-  AND status IN ('RECEIVED','IN_PROGRESS');
+  AND status IN ('RECEIVED','IN_PROGRESS','BLOCKED');
 
 -- name: InsertConsentRecord :exec
 -- A consent record is never updated in place: what an operator has to be able to show is not "is
@@ -858,14 +875,18 @@ ON CONFLICT (id) DO NOTHING;
 -- name: CompleteReappliedErasure :execrows
 -- Completes a case whose erasure ran again, at the moment it was first completed - but only while it
 -- is open: the rewound job of the same case may run beside the operator's re-run, and the one that
--- completes second must find it completed rather than complete it twice.
+-- completes second must find it completed rather than complete it twice. A case that waited is open
+-- too: its erasure ran before the rewind, and the completion clears why it waited.
 UPDATE data_subject_request SET
   status             = 'COMPLETED',
   erasure_mode       = sqlc.arg('erasure_mode'),
   completed_at       = sqlc.arg('completed_at'),
-  subject_account_id = sqlc.narg('subject_account_id')
+  subject_account_id = sqlc.narg('subject_account_id'),
+  refusal_code       = NULL,
+  refusal_params     = NULL,
+  refused_at         = NULL
 WHERE id = sqlc.arg('id') AND tenant_id = current_tenant_id()
-  AND status IN ('RECEIVED', 'IN_PROGRESS');
+  AND status IN ('RECEIVED', 'IN_PROGRESS', 'BLOCKED');
 
 -- name: SubjectAccountExists :one
 -- Whether the recovered workspace has the account an erasure is about. One created after the

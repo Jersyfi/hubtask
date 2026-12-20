@@ -5542,7 +5542,7 @@ class ReminderUpdate(TypedDict, total=False):
 
 DataSubjectRequestKind = Literal["ACCESS", "ERASURE", "PORTABILITY", "RESTRICTION", "OBJECTION", "RECTIFICATION"]
 
-DataSubjectRequestStatus = Literal["RECEIVED", "IN_PROGRESS", "COMPLETED", "REJECTED"]
+DataSubjectRequestStatus = Literal["RECEIVED", "IN_PROGRESS", "BLOCKED", "COMPLETED", "REJECTED"]
 
 DataSubjectRequestScope = Literal["TENANT", "INSTALLATION"]
 
@@ -5566,6 +5566,7 @@ class DataSubjectRequest(TypedDict, total=False):
     completed_at: str | None
     handled_by: str | None
     rejection_reason: str | None
+    refusal: dict[str, Any] | None
     result_archive: str | None
     result_target_id: str | None
     notes: str | None

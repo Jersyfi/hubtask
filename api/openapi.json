@@ -25319,7 +25319,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-rest-answer": "dataSubjectRequestResponse",
         "summary": "The data subject requests this workspace is handling",
-        "description": "Soonest deadline first, the open ones by default. A right somebody exercised is a case\nwith a statutory deadline, and this is the list whoever answers for it reads - which is why\nthe overdue ones can be asked for on their own.\n",
+        "description": "Soonest deadline first, the open ones by default; a case that waits (`BLOCKED`) is open\nand listed. A right somebody exercised is a case with a statutory deadline, and this is the\nlist whoever answers for it reads - which is why the overdue ones can be asked for on their\nown.\n",
         "parameters": [
           {
             "name": "status",
@@ -25463,7 +25463,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-rest-answer": "dataSubjectRequestResponse",
         "summary": "Move a case along",
-        "description": "The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and an illegitimate\ntransition is refused by name rather than ignored. Moving an `ACCESS`, `PORTABILITY` or\n`ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as\na job, and the case is completed by that job rather than by a second call.\n\nAn erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a\nformer user and the workspace's content with it, `FULL_DELETE` takes the person's own\ncontributions too. The choice rests with the controller, because tenant data touches third\nparties' rights.\n",
+        "description": "The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an\nerasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and\nfrom there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate\ntransition is refused by name rather than ignored, and so is a client naming `BLOCKED`. Moving an `ACCESS`, `PORTABILITY` or\n`ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as\na job, and the case is completed by that job rather than by a second call.\n\nAn erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a\nformer user and the workspace's content with it, `FULL_DELETE` takes the person's own\ncontributions too. The choice rests with the controller, because tenant data touches third\nparties' rights.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -70742,9 +70742,11 @@
       },
       "DataSubjectRequestStatus": {
         "type": "string",
+        "description": "`BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it; a client that names it is refused with `privacy.transition_refused`.\n",
         "enum": [
           "RECEIVED",
           "IN_PROGRESS",
+          "BLOCKED",
           "COMPLETED",
           "REJECTED"
         ]
@@ -70864,6 +70866,37 @@
               "string",
               "null"
             ]
+          },
+          "refusal": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Why the case waits: present while the case is BLOCKED, and kept on a case rejected while it waited; absent otherwise. Starting the case again clears it. A message code and its parameters, which a client words; never a name or content.\n",
+            "required": [
+              "code",
+              "params",
+              "at"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "`privacy.erasure_blocked_by_rule`, `privacy.erasure_blocked_by_integration`, `memberships.last_owner` or `privacy.erasure_gave_up`. A client words a code it does not know by the generic problem wording.\n"
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                "description": "The code's parameters, as a problem carries them: each a count written as a string.\n"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When the case began to wait."
+              }
+            }
           },
           "result_archive": {
             "type": [

@@ -197,6 +197,39 @@ func (q *Queries) BlankWhiteboardCommentsOf(ctx context.Context, arg BlankWhiteb
 	return result.RowsAffected(), nil
 }
 
+const blockDataSubjectRequest = `-- name: BlockDataSubjectRequest :execrows
+UPDATE data_subject_request SET
+  status         = 'BLOCKED',
+  refusal_code   = $1,
+  refusal_params = $2,
+  refused_at     = $3
+WHERE id = $4 AND tenant_id = current_tenant_id() AND status = 'IN_PROGRESS'
+`
+
+type BlockDataSubjectRequestParams struct {
+	RefusalCode   *string
+	RefusalParams []byte
+	RefusedAt     pgtype.Timestamptz
+	ID            pgtype.UUID
+}
+
+// The job could not carry the case on: it waits with the refusal's code, counts and moment.
+//
+// Only from IN_PROGRESS, checked where the write happens: a case an owner rejected or the job
+// completed meanwhile is not set waiting again, and its zero rows say that another writer moved it.
+func (q *Queries) BlockDataSubjectRequest(ctx context.Context, arg BlockDataSubjectRequestParams) (int64, error) {
+	result, err := q.db.Exec(ctx, blockDataSubjectRequest,
+		arg.RefusalCode,
+		arg.RefusalParams,
+		arg.RefusedAt,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const blockErasureKept = `-- name: BlockErasureKept :execrows
 UPDATE erasure_kept SET blocked_code = $1, blocked_params = $2
 WHERE tenant_id = current_tenant_id() AND request_id = $3 AND erased_at IS NULL
@@ -269,9 +302,12 @@ UPDATE data_subject_request SET
   status             = 'COMPLETED',
   erasure_mode       = $1,
   completed_at       = $2,
-  subject_account_id = $3
+  subject_account_id = $3,
+  refusal_code       = NULL,
+  refusal_params     = NULL,
+  refused_at         = NULL
 WHERE id = $4 AND tenant_id = current_tenant_id()
-  AND status IN ('RECEIVED', 'IN_PROGRESS')
+  AND status IN ('RECEIVED', 'IN_PROGRESS', 'BLOCKED')
 `
 
 type CompleteReappliedErasureParams struct {
@@ -283,7 +319,8 @@ type CompleteReappliedErasureParams struct {
 
 // Completes a case whose erasure ran again, at the moment it was first completed - but only while it
 // is open: the rewound job of the same case may run beside the operator's re-run, and the one that
-// completes second must find it completed rather than complete it twice.
+// completes second must find it completed rather than complete it twice. A case that waited is open
+// too: its erasure ran before the rewind, and the completion clears why it waited.
 func (q *Queries) CompleteReappliedErasure(ctx context.Context, arg CompleteReappliedErasureParams) (int64, error) {
 	result, err := q.db.Exec(ctx, completeReappliedErasure,
 		arg.ErasureMode,
@@ -1159,7 +1196,7 @@ UPDATE data_subject_request SET
   informed_on      = $3
 WHERE id = $4 AND tenant_id = current_tenant_id()
   AND original_due_at IS NULL
-  AND status IN ('RECEIVED','IN_PROGRESS')
+  AND status IN ('RECEIVED','IN_PROGRESS','BLOCKED')
   AND due_at > $5::timestamptz
 `
 
@@ -1196,7 +1233,8 @@ func (q *Queries) ExtendDataSubjectRequest(ctx context.Context, arg ExtendDataSu
 const findDataSubjectRequest = `-- name: FindDataSubjectRequest :one
 SELECT id, subject_account_id, subject_email, kind, status, scope, erasure_mode,
        received_at, due_at, completed_at, handled_by, rejection_reason,
-       target_id, result_archive, notes, original_due_at, extension_reason, informed_on
+       target_id, result_archive, notes, original_due_at, extension_reason, informed_on,
+       refusal_code, refusal_params, refused_at
 FROM data_subject_request
 WHERE id = $1 AND tenant_id = current_tenant_id()
 `
@@ -1220,6 +1258,9 @@ type FindDataSubjectRequestRow struct {
 	OriginalDueAt    pgtype.Timestamptz
 	ExtensionReason  *string
 	InformedOn       pgtype.Date
+	RefusalCode      *string
+	RefusalParams    []byte
+	RefusedAt        pgtype.Timestamptz
 }
 
 func (q *Queries) FindDataSubjectRequest(ctx context.Context, id pgtype.UUID) (FindDataSubjectRequestRow, error) {
@@ -1244,6 +1285,9 @@ func (q *Queries) FindDataSubjectRequest(ctx context.Context, id pgtype.UUID) (F
 		&i.OriginalDueAt,
 		&i.ExtensionReason,
 		&i.InformedOn,
+		&i.RefusalCode,
+		&i.RefusalParams,
+		&i.RefusedAt,
 	)
 	return i, err
 }
@@ -1565,10 +1609,11 @@ func (q *Queries) LatestConsent(ctx context.Context, arg LatestConsentParams) (L
 const listDataSubjectRequests = `-- name: ListDataSubjectRequests :many
 SELECT id, subject_account_id, subject_email, kind, status, scope, erasure_mode,
        received_at, due_at, completed_at, handled_by, rejection_reason,
-       target_id, result_archive, notes, original_due_at, extension_reason, informed_on
+       target_id, result_archive, notes, original_due_at, extension_reason, informed_on,
+       refusal_code, refusal_params, refused_at
 FROM data_subject_request
 WHERE tenant_id = current_tenant_id()
-  AND ($1::boolean OR status IN ('RECEIVED','IN_PROGRESS'))
+  AND ($1::boolean OR status IN ('RECEIVED','IN_PROGRESS','BLOCKED'))
   AND ($2::text IS NULL OR status = $2::text)
   AND ($3::text IS NULL OR kind = $3::text)
   AND ($4::timestamptz IS NULL OR due_at < $4::timestamptz)
@@ -1609,6 +1654,9 @@ type ListDataSubjectRequestsRow struct {
 	OriginalDueAt    pgtype.Timestamptz
 	ExtensionReason  *string
 	InformedOn       pgtype.Date
+	RefusalCode      *string
+	RefusalParams    []byte
+	RefusedAt        pgtype.Timestamptz
 }
 
 // One page of the cases, the soonest deadline first.
@@ -1618,7 +1666,7 @@ type ListDataSubjectRequestsRow struct {
 // The open ones alone unless the caller asks for the closed ones too - "what do we owe" is what
 // this list answers.
 //
-// Served by dsr_open_idx (tenant_id, status, due_at) for the open half, which is the half that is
+// Served by dsr_open_v2_idx (tenant_id, status, due_at) for the open half, which is the half that is
 // read.
 func (q *Queries) ListDataSubjectRequests(ctx context.Context, arg ListDataSubjectRequestsParams) ([]ListDataSubjectRequestsRow, error) {
 	rows, err := q.db.Query(ctx, listDataSubjectRequests,
@@ -1656,6 +1704,9 @@ func (q *Queries) ListDataSubjectRequests(ctx context.Context, arg ListDataSubje
 			&i.OriginalDueAt,
 			&i.ExtensionReason,
 			&i.InformedOn,
+			&i.RefusalCode,
+			&i.RefusalParams,
+			&i.RefusedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1889,7 +1940,7 @@ SELECT
   min(due_at) AS next_due_at
 FROM data_subject_request
 WHERE tenant_id = current_tenant_id()
-  AND status IN ('RECEIVED','IN_PROGRESS')
+  AND status IN ('RECEIVED','IN_PROGRESS','BLOCKED')
 `
 
 type OverdueRequestCountRow struct {
@@ -2317,8 +2368,11 @@ UPDATE data_subject_request SET
   target_id        = $6,
   result_archive   = $7,
   subject_account_id = $8,
-  notes            = $9
-WHERE id = $10 AND tenant_id = current_tenant_id()
+  notes            = $9,
+  refusal_code     = $10,
+  refusal_params   = $11,
+  refused_at       = $12
+WHERE id = $13 AND tenant_id = current_tenant_id()
 `
 
 type UpdateDataSubjectRequestParams struct {
@@ -2331,6 +2385,9 @@ type UpdateDataSubjectRequestParams struct {
 	ResultArchive    *string
 	SubjectAccountID pgtype.UUID
 	Notes            *string
+	RefusalCode      *string
+	RefusalParams    []byte
+	RefusedAt        pgtype.Timestamptz
 	ID               pgtype.UUID
 }
 
@@ -2350,6 +2407,9 @@ func (q *Queries) UpdateDataSubjectRequest(ctx context.Context, arg UpdateDataSu
 		arg.ResultArchive,
 		arg.SubjectAccountID,
 		arg.Notes,
+		arg.RefusalCode,
+		arg.RefusalParams,
+		arg.RefusedAt,
 		arg.ID,
 	)
 	if err != nil {

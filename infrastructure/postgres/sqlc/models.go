@@ -1703,6 +1703,9 @@ type DataSubjectRequest struct {
 	OriginalDueAt    pgtype.Timestamptz
 	ExtensionReason  *string
 	InformedOn       pgtype.Date
+	RefusalCode      *string
+	RefusalParams    []byte
+	RefusedAt        pgtype.Timestamptz
 }
 
 type DeletionJournal struct {
