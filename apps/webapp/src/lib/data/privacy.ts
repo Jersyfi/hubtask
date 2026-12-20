@@ -46,7 +46,7 @@ export const KINDS: readonly Kind[] = [
 ];
 
 /**
- * The state machine: `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and `BLOCKED` while an erasure
+ * The state machine: `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and `BLOCKED` while a case
  * waits for somebody to act on its reason.
  */
 export type Status = DataSubjectRequestStatus;
@@ -359,6 +359,8 @@ export function refusalPhrase(refusal: Refusal, words: Wording): KeptPhrase | un
       return { code: 'app.privacy.blocked_owner', params: {} };
     case 'privacy.erasure_gave_up':
       return { code: 'app.privacy.blocked_gave_up', params: { attempts: countOf(refusal.params, 'attempts') } };
+    case 'privacy.export_gave_up':
+      return { code: 'app.privacy.blocked_export_gave_up', params: { attempts: countOf(refusal.params, 'attempts') } };
     default:
       return undefined;
   }

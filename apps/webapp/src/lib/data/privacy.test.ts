@@ -326,6 +326,9 @@ test('a waiting case says why, and the integration list leaves out a count of ze
     assert.doesNotMatch(integration, /hook/i);
     assert.match(say('privacy.erasure_blocked_by_rule', { rules: '3' }), /\(3\)/);
     assert.match(say('privacy.erasure_gave_up', { attempts: '1' }), language === 'en' ? /after 1 attempt,/ : /nach 1 Versuch /);
+    const export_ = say('privacy.export_gave_up', { attempts: '5' });
+    assert.match(export_, language === 'en' ? /after 5 attempts,/ : /nach 5 Versuchen /);
+    assert.doesNotMatch(export_, language === 'en' ? /erasure/i : /Löschung/);
     assert.doesNotMatch(say('memberships.last_owner', {}), /\{/);
     // A reason this build has no sentence for is worded as any refusal, by the caller.
     assert.equal(refusalPhrase({ code: 'privacy.something_new', params: {}, at }, words), undefined);
@@ -341,6 +344,9 @@ test('a waiting case is open, and only the owner may start a waiting erasure aga
   assert.equal(canRestart(waiting, { mayManage: true, mayDestroy: false }), false);
   assert.equal(canRestart(aCase({ kind: 'ERASURE', status: 'IN_PROGRESS' }), { mayManage: true, mayDestroy: true }), false);
   assert.equal(canRestart({ ...waiting, scope: 'INSTALLATION' }, { mayManage: true, mayDestroy: true }), false);
+  // A copy the queue gave up on waits too, and whoever manages the cases starts it again.
+  assert.equal(canRestart(aCase({ kind: 'ACCESS', status: 'BLOCKED' }), { mayManage: true, mayDestroy: false }), true);
+  assert.equal(canRestart(aCase({ kind: 'PORTABILITY', status: 'BLOCKED' }), { mayManage: true, mayDestroy: false }), true);
 });
 
 test('a rest that waits for integrations says which', () => {

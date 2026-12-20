@@ -9522,6 +9522,7 @@
   "app.privacy.integration_agents": "{count, plural, one {# Agent} other {# Agenten}}",
   "app.privacy.blocked_owner": "Wartet: Die Person ist der einzige Eigentümer dieses Workspace. Gib jemand anderem die Eigentümer-Rolle, dann starte neu.",
   "app.privacy.blocked_gave_up": "Wartet: Die Löschung ist nach {attempts, plural, one {# Versuch} other {# Versuchen}} nicht fertig geworden und wurde angehalten. Starte sie neu.",
+  "app.privacy.blocked_export_gave_up": "Wartet: Der Export ist nach {attempts, plural, one {# Versuch} other {# Versuchen}} nicht fertig geworden und wurde angehalten. Starte ihn neu.",
   "app.privacy.blocked_since": "Wartet seit {at}",
   "app.privacy.restart": "Neu starten",
   "app.privacy.restart_owner_only": "Nur ein Eigentümer kann sie neu starten.",

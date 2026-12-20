@@ -9522,6 +9522,7 @@
   "app.privacy.integration_agents": "{count, plural, one {# agent} other {# agents}}",
   "app.privacy.blocked_owner": "Waiting: the person is this workspace's only owner. Give somebody else Owner, then start again.",
   "app.privacy.blocked_gave_up": "Waiting: the erasure did not finish after {attempts, plural, one {# attempt} other {# attempts}}, so it stopped. Start it again.",
+  "app.privacy.blocked_export_gave_up": "Waiting: the export did not finish after {attempts, plural, one {# attempt} other {# attempts}}, so it stopped. Start it again.",
   "app.privacy.blocked_since": "Waiting since {at}",
   "app.privacy.restart": "Start again",
   "app.privacy.restart_owner_only": "Only an owner can start it again.",
