@@ -716,8 +716,10 @@ test('a fresh snapshot asked for is taken once, after the delta, and the copy ho
   const storage = await heldFromBefore();
   const transport = today();
   const { engine } = await attached(transport, storage);
+  assert.deepEqual(await engine.resynchronisations(), {});
   assert.equal(await engine.resynchronise('structure'), true);
   assert.equal(await engine.resynchronise('structure'), false, 'asked once');
+  assert.deepEqual(await engine.resynchronisations(), { structure: 'pending' });
   const stop = engine.listen({ pathsFor });
   await settle(30);
   stop();
@@ -728,6 +730,7 @@ test('a fresh snapshot asked for is taken once, after the delta, and the copy ho
   assert.deepEqual((await held(storage, 'container', COLLECTION))?.document.structure, STRUCTURE);
   assert.equal(await held(storage, 'item', OTHER_ITEM), undefined, 'a deletion since the held cursor is not written back');
   assert.deepEqual(await storage.get(META, 'resynchronisations'), { structure: 'done' });
+  assert.deepEqual(await engine.resynchronisations(), { structure: 'done' });
   assert.equal(transport.streams[0]?.lastEventId, 'c-300');
 });
 

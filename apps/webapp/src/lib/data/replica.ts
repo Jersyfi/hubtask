@@ -194,16 +194,21 @@ export async function fetchStructureAfresh(
 
 /**
  * Asks for the fresh snapshot that files a copy taken before the engine filed each record by the
- * container the server named (UC-SYN-04 check 1, point 54): where any record of the server's is
+ * container the server named (UC-SYN-04 check 1): where any record of the server's is
  * held without `containerId`. Until it completes, a revocation judges such a record by its
  * document; once it has, the engine sweeps what the snapshot no longer delivered. Once per device,
  * waiting offline, as `fetchStructureAfresh`.
  */
 export async function fileAfresh(
-  sync: { readonly storage: Storage | undefined; resynchronise(reason: string): Promise<boolean> },
+  sync: {
+    readonly storage: Storage | undefined;
+    resynchronisations(): Promise<Readonly<Record<string, string>>>;
+    resynchronise(reason: string): Promise<boolean>;
+  },
 ): Promise<boolean> {
   const storage = sync.storage;
-  if (!storage) return false;
+  // Asked once: every later start would read the whole copy for nothing.
+  if (!storage || (await sync.resynchronisations()).filing !== undefined) return false;
   for (const name of await storage.collections()) {
     if (OWN_COLLECTIONS.has(name)) continue;
     const held = await storage.all<StoredRecord<Document>>(name);

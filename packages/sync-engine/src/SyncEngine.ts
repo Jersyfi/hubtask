@@ -1622,6 +1622,11 @@ export class SyncEngine {
     return this.#delta(cursor, options);
   }
 
+  /** The fresh snapshots asked for, by reason: `pending` until one is read whole, then `done`. */
+  async resynchronisations(): Promise<Readonly<Record<string, 'pending' | 'done'>>> {
+    return (await this.#replica?.resynchronisations()) ?? {};
+  }
+
   /**
    * Takes a fresh snapshot over the copy, once per device for each `reason`: the next catch-up
    * walks the delta from the held cursor and then reads the snapshot whole, and a running listen

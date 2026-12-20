@@ -466,7 +466,7 @@ test('a copy held without a container\'s structure is fetched afresh where the m
 test('a copy holding a record without its filing is taken afresh under \'filing\'', async () => {
   const asked = async (storage: MemoryStorage | undefined) => {
     const reasons: string[] = [];
-    await fileAfresh({ storage, resynchronise: async (reason: string) => (reasons.push(reason), true) });
+    await fileAfresh({ storage, resynchronisations: async () => ({}), resynchronise: async (reason: string) => (reasons.push(reason), true) });
     return reasons;
   };
   const before = new MemoryStorage();
@@ -480,6 +480,23 @@ test('a copy holding a record without its filing is taken afresh under \'filing\
   assert.deepEqual(await asked(filed), [], 'every record filed; the device\'s own collections are not the server\'s');
   assert.deepEqual(await asked(new MemoryStorage()), [], 'an empty copy waits for its first snapshot');
   assert.deepEqual(await asked(undefined), [], 'no store, online-only');
+
+  // Asked once: every later start reads nothing of the copy.
+  for (const held of ['pending', 'done'] as const) {
+    let reads = 0;
+    const counted = new MemoryStorage();
+    await counted.put('pages', 'p1', record({ id: 'p1', hub_id: HUB }));
+    const all = counted.all.bind(counted);
+    counted.all = (async (name: string) => (reads += 1, all(name))) as typeof counted.all;
+    const reasons: string[] = [];
+    await fileAfresh({
+      storage: counted,
+      resynchronisations: async () => ({ filing: held }),
+      resynchronise: async (reason: string) => (reasons.push(reason), true),
+    });
+    assert.equal(reads, 0, `a filing already ${held} reads no record`);
+    assert.deepEqual(reasons, []);
+  }
 });
 
 // A page read while the server is away (M3): a hub's tree without the bodies, in the server's
