@@ -17,8 +17,8 @@ import (
 )
 
 // The cases read from the temporary cluster go to the workspace's operation with the recovery
-// point, a waiting case with its reason; a workspace whose deletion stood in the cluster is named
-// to the operator, who decides about it.
+// point and the step-up proof, a waiting case with its reason; a workspace whose deletion stood in
+// the cluster is named to the operator, who decides about it.
 func TestReplacingCasesSendsTheClustersCases(t *testing.T) {
 	received := time.Date(2026, 8, 17, 9, 0, 0, 0, time.UTC)
 	var askedDSN string
@@ -42,7 +42,7 @@ func TestReplacingCasesSendsTheClustersCases(t *testing.T) {
 	stub := serveJSON(t, http.StatusOK, `{"cases":[{"id":"`+erasureCaseID+`","outcome":"REPLACED"}]}`)
 
 	const dsn = "postgres://hubtask_app@recovered.hubtask.svc:5432/hubtask"
-	code, out, errOut := invokeAgainst(t, stub, signedIn(stub), "",
+	code, out, errOut := invokeAgainst(t, stub, withProof(stub), "",
 		"admin", "tenant", "replace-cases", replaceTenantID,
 		"--recovery-point", "2026-08-16T00:00:00Z", "--from-cluster", dsn)
 	if code != exitOK {
@@ -53,6 +53,9 @@ func TestReplacingCasesSendsTheClustersCases(t *testing.T) {
 	}
 	if want := "/admin/tenants/" + replaceTenantID + ":replace-cases"; !strings.HasSuffix(stub.request.URL.Path, want) {
 		t.Errorf("posted to %s", stub.request.URL.Path)
+	}
+	if proof := stub.request.Header.Get(stepUpHeader); proof != stepUpToken {
+		t.Errorf("the proof did not travel: %q", proof)
 	}
 	var sent struct {
 		RecoveryPoint string           `json:"recovery_point"`

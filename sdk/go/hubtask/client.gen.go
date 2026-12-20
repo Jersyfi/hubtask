@@ -31723,6 +31723,12 @@ type ReapplyErasuresParams struct {
 	XHubtaskStepUp *StepUpToken `json:"X-Hubtask-Step-Up,omitempty"`
 }
 
+// ReplaceCasesParams defines parameters for ReplaceCases.
+type ReplaceCasesParams struct {
+	// XHubtaskStepUp The proof a privileged operation demanded: the token `POST /auth/step-up` answered, consumed by this one call. Without it, an operation that needs one refuses with `auth.step_up_required`, naming in `params.methods` what this account can prove itself with (space-separated, from `PASSWORD`, `TOTP`, `RECOVERY` and `PROVIDER`; empty for an account with none), and in `params.provider` the name of the provider a `PROVIDER` proof goes to.
+	XHubtaskStepUp *StepUpToken `json:"X-Hubtask-Step-Up,omitempty"`
+}
+
 // ReadUsageParams defines parameters for ReadUsage.
 type ReadUsageParams struct {
 	From      openapi_types.Date  `form:"from" json:"from"`
@@ -38286,21 +38292,21 @@ type ClientInterface interface {
 
 	// ReplaceCasesWithBody Write again the data subject cases of a rewound period
 	//
-	// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.
+	// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants` and a fresh step-up in the `X-Hubtask-Step-Up` header: an erasure in progress, queued again, deletes data for good.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
-	ReplaceCasesWithBody(ctx context.Context, tenantId AdminTenantId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ReplaceCasesWithBody(ctx context.Context, tenantId AdminTenantId, params *ReplaceCasesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReplaceCases Write again the data subject cases of a rewound period
 	//
-	// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.
+	// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants` and a fresh step-up in the `X-Hubtask-Step-Up` header: an erasure in progress, queued again, deletes data for good.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
-	ReplaceCases(ctx context.Context, tenantId AdminTenantId, body ReplaceCasesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ReplaceCases(ctx context.Context, tenantId AdminTenantId, params *ReplaceCasesParams, body ReplaceCasesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReplaceLegalHoldsWithBody Place the legal holds of a rewound period again
 	//
@@ -52352,13 +52358,13 @@ func (c *Client) ReapplyErasures(ctx context.Context, tenantId AdminTenantId, pa
 
 // ReplaceCasesWithBody Write again the data subject cases of a rewound period
 //
-// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.
+// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants` and a fresh step-up in the `X-Hubtask-Step-Up` header: an erasure in progress, queued again, deletes data for good.
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
-func (c *Client) ReplaceCasesWithBody(ctx context.Context, tenantId AdminTenantId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewReplaceCasesRequestWithBody(c.Server, tenantId, contentType, body)
+func (c *Client) ReplaceCasesWithBody(ctx context.Context, tenantId AdminTenantId, params *ReplaceCasesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceCasesRequestWithBody(c.Server, tenantId, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -52371,13 +52377,13 @@ func (c *Client) ReplaceCasesWithBody(ctx context.Context, tenantId AdminTenantI
 
 // ReplaceCases Write again the data subject cases of a rewound period
 //
-// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.
+// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants` and a fresh step-up in the `X-Hubtask-Step-Up` header: an erasure in progress, queued again, deletes data for good.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
-func (c *Client) ReplaceCases(ctx context.Context, tenantId AdminTenantId, body ReplaceCasesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewReplaceCasesRequest(c.Server, tenantId, body)
+func (c *Client) ReplaceCases(ctx context.Context, tenantId AdminTenantId, params *ReplaceCasesParams, body ReplaceCasesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceCasesRequest(c.Server, tenantId, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -80333,18 +80339,18 @@ func NewReapplyErasuresRequestWithBody(server string, tenantId AdminTenantId, pa
 }
 
 // NewReplaceCasesRequest calls the generic ReplaceCases builder with application/json body
-func NewReplaceCasesRequest(server string, tenantId AdminTenantId, body ReplaceCasesJSONRequestBody) (*http.Request, error) {
+func NewReplaceCasesRequest(server string, tenantId AdminTenantId, params *ReplaceCasesParams, body ReplaceCasesJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewReplaceCasesRequestWithBody(server, tenantId, "application/json", bodyReader)
+	return NewReplaceCasesRequestWithBody(server, tenantId, params, "application/json", bodyReader)
 }
 
 // NewReplaceCasesRequestWithBody constructs an http.Request for the ReplaceCases method, with any body, and a specified content type
-func NewReplaceCasesRequestWithBody(server string, tenantId AdminTenantId, contentType string, body io.Reader) (*http.Request, error) {
+func NewReplaceCasesRequestWithBody(server string, tenantId AdminTenantId, params *ReplaceCasesParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -80375,6 +80381,21 @@ func NewReplaceCasesRequestWithBody(server string, tenantId AdminTenantId, conte
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.XHubtaskStepUp != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Hubtask-Step-Up", *params.XHubtaskStepUp, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Hubtask-Step-Up", headerParam0)
+		}
+
+	}
 
 	return req, nil
 }
@@ -123144,21 +123165,21 @@ type ClientWithResponsesInterface interface {
 
 	// ReplaceCasesWithBodyWithResponse Write again the data subject cases of a rewound period
 	//
-	// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.
+	// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants` and a fresh step-up in the `X-Hubtask-Step-Up` header: an erasure in progress, queued again, deletes data for good.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
-	ReplaceCasesWithBodyWithResponse(ctx context.Context, tenantId AdminTenantId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceCasesResult, error)
+	ReplaceCasesWithBodyWithResponse(ctx context.Context, tenantId AdminTenantId, params *ReplaceCasesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceCasesResult, error)
 
 	// ReplaceCasesWithResponse Write again the data subject cases of a rewound period
 	//
-	// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.
+	// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants` and a fresh step-up in the `X-Hubtask-Step-Up` header: an erasure in progress, queued again, deletes data for good.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
-	ReplaceCasesWithResponse(ctx context.Context, tenantId AdminTenantId, body ReplaceCasesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceCasesResult, error)
+	ReplaceCasesWithResponse(ctx context.Context, tenantId AdminTenantId, params *ReplaceCasesParams, body ReplaceCasesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceCasesResult, error)
 
 	// ReplaceLegalHoldsWithBodyWithResponse Place the legal holds of a rewound period again
 	//
@@ -184337,13 +184358,13 @@ func (c *ClientWithResponses) ReapplyErasuresWithResponse(ctx context.Context, t
 
 // ReplaceCasesWithBodyWithResponse Write again the data subject cases of a rewound period
 //
-// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.
+// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants` and a fresh step-up in the `X-Hubtask-Step-Up` header: an erasure in progress, queued again, deletes data for good.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
-func (c *ClientWithResponses) ReplaceCasesWithBodyWithResponse(ctx context.Context, tenantId AdminTenantId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceCasesResult, error) {
-	rsp, err := c.ReplaceCasesWithBody(ctx, tenantId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) ReplaceCasesWithBodyWithResponse(ctx context.Context, tenantId AdminTenantId, params *ReplaceCasesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceCasesResult, error) {
+	rsp, err := c.ReplaceCasesWithBody(ctx, tenantId, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -184352,13 +184373,13 @@ func (c *ClientWithResponses) ReplaceCasesWithBodyWithResponse(ctx context.Conte
 
 // ReplaceCasesWithResponse Write again the data subject cases of a rewound period
 //
-// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.
+// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants` and a fresh step-up in the `X-Hubtask-Step-Up` header: an erasure in progress, queued again, deletes data for good.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
-func (c *ClientWithResponses) ReplaceCasesWithResponse(ctx context.Context, tenantId AdminTenantId, body ReplaceCasesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceCasesResult, error) {
-	rsp, err := c.ReplaceCases(ctx, tenantId, body, reqEditors...)
+func (c *ClientWithResponses) ReplaceCasesWithResponse(ctx context.Context, tenantId AdminTenantId, params *ReplaceCasesParams, body ReplaceCasesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceCasesResult, error) {
+	rsp, err := c.ReplaceCases(ctx, tenantId, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}

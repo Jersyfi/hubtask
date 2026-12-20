@@ -20792,6 +20792,9 @@
       "parameters": [
         {
           "$ref": "#/components/parameters/AdminTenantId"
+        },
+        {
+          "$ref": "#/components/parameters/StepUpToken"
         }
       ],
       "post": {
@@ -20801,7 +20804,7 @@
         "operationId": "replaceCases",
         "x-hubtask-rest": "generated",
         "summary": "Write again the data subject cases of a rewound period",
-        "description": "After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants`; it erases nothing, so no step-up.\n",
+        "description": "After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants` and a fresh step-up in the `X-Hubtask-Step-Up` header: an erasure in progress, queued again, deletes data for good.\n",
         "requestBody": {
           "required": true,
           "content": {

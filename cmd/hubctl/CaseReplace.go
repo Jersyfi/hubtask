@@ -55,8 +55,9 @@ type caseReplaceRequest struct {
 // adminTenantReplaceCases writes again the data subject cases of a rewound period
 // (backup-restore.md §8.5), after the holds are placed again and before the erasures are carried
 // out again. The cases are read from the temporary cluster recovered to the end of the WAL archive
-// and sent in batches the operation accepts, each idempotent. Where the workspace's own deletion
-// was requested or carried out after the point, the command says so: the operator decides.
+// and sent in batches the operation accepts, each idempotent, each behind its own step-up: an
+// erasure in progress is queued again and erases. Where the workspace's own deletion was requested
+// or carried out after the point, the command says so: the operator decides.
 func adminTenantReplaceCases(ctx context.Context, cli *CLI, args []string) error {
 	const usage = "admin tenant replace-cases <id> --recovery-point <time> --from-cluster <dsn>"
 	tenantID, rest, err := cli.takeID(args, usage)
@@ -105,8 +106,11 @@ func adminTenantReplaceCases(ctx context.Context, cli *CLI, args []string) error
 	for start := 0; start < len(records); start += reapplyBatch {
 		batch := records[start:min(start+reapplyBatch, len(records))]
 		var answered openapi.CaseReplaceResult
-		if err := client.Post(ctx, adminTenantsPath+"/"+tenantID.String()+":replace-cases",
-			caseReplaceRequest{RecoveryPoint: point, Cases: batch}, &answered); err != nil {
+		err := cli.proveAgain(ctx, client, func(stepUp string) error {
+			return client.PostWithHeader(ctx, adminTenantsPath+"/"+tenantID.String()+":replace-cases",
+				caseReplaceRequest{RecoveryPoint: point, Cases: batch}, stepUpProof(stepUp), &answered)
+		})
+		if err != nil {
 			return err
 		}
 		all.Cases = append(all.Cases, answered.Cases...)

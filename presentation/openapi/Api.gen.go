@@ -31717,6 +31717,12 @@ type ReapplyErasuresParams struct {
 	XHubtaskStepUp *StepUpToken `json:"X-Hubtask-Step-Up,omitempty"`
 }
 
+// ReplaceCasesParams defines parameters for ReplaceCases.
+type ReplaceCasesParams struct {
+	// XHubtaskStepUp The proof a privileged operation demanded: the token `POST /auth/step-up` answered, consumed by this one call. Without it, an operation that needs one refuses with `auth.step_up_required`, naming in `params.methods` what this account can prove itself with (space-separated, from `PASSWORD`, `TOTP`, `RECOVERY` and `PROVIDER`; empty for an account with none), and in `params.provider` the name of the provider a `PROVIDER` proof goes to.
+	XHubtaskStepUp *StepUpToken `json:"X-Hubtask-Step-Up,omitempty"`
+}
+
 // ReadUsageParams defines parameters for ReadUsage.
 type ReadUsageParams struct {
 	From      openapi_types.Date  `form:"from" json:"from"`
@@ -36903,7 +36909,7 @@ type ServerInterface interface {
 	ReapplyErasures(w http.ResponseWriter, r *http.Request, tenantId AdminTenantId, params ReapplyErasuresParams)
 	// ReplaceCases Write again the data subject cases of a rewound period
 	// (POST /admin/tenants/{tenantId}:replace-cases)
-	ReplaceCases(w http.ResponseWriter, r *http.Request, tenantId AdminTenantId)
+	ReplaceCases(w http.ResponseWriter, r *http.Request, tenantId AdminTenantId, params ReplaceCasesParams)
 	// ReplaceLegalHolds Place the legal holds of a rewound period again
 	// (POST /admin/tenants/{tenantId}:replace-legal-holds)
 	ReplaceLegalHolds(w http.ResponseWriter, r *http.Request, tenantId AdminTenantId)
@@ -42531,8 +42537,32 @@ func (siw *ServerInterfaceWrapper) ReplaceCases(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReplaceCasesParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Hubtask-Step-Up" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Hubtask-Step-Up")]; found {
+		var XHubtaskStepUp StepUpToken
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Hubtask-Step-Up", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Hubtask-Step-Up", valueList[0], &XHubtaskStepUp, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Hubtask-Step-Up", Err: err})
+			return
+		}
+
+		params.XHubtaskStepUp = &XHubtaskStepUp
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ReplaceCases(w, r, tenantId)
+		siw.Handler.ReplaceCases(w, r, tenantId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

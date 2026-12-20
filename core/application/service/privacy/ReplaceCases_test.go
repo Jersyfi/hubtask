@@ -15,6 +15,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/port/clock"
 	"github.com/Jersyfi/hubtask/core/port/queue"
+	"github.com/Jersyfi/hubtask/core/port/stepup"
 )
 
 // The cases of a rewound period, written again (backup-restore.md §8.5, UC-BAK-08 check 3). What is
@@ -56,20 +57,22 @@ type replaceFixture struct {
 	subjects *subjectStore
 	jobs     *queueDouble
 	sink     *auditSink
+	proof    *proof
 	handler  ReplaceCases
 }
 
 func newReplaceFixture() *replaceFixture {
 	f := &replaceFixture{
 		cases: newRequestStore(), subjects: newSubjectStore(), jobs: &queueDouble{}, sink: &auditSink{},
+		proof: &proof{},
 	}
 	f.replaced = &replacedStore{
 		cases: f.cases, accounts: map[shared.ID]bool{subjectID: true}, foreign: map[shared.ID]bool{},
 	}
 	f.handler = ReplaceCases{
 		Requests: f.cases, Replaced: f.replaced, Statuses: f.subjects, Subjects: f.subjects,
-		Jobs: f.jobs, Workspaces: workspaceThere{}, Audit: f.sink, UnitOfWork: &unitOfWork{},
-		Clock: clock.Fixed(now),
+		Jobs: f.jobs, Workspaces: workspaceThere{}, StepUp: f.proof, Audit: f.sink,
+		UnitOfWork: &unitOfWork{}, Clock: clock.Fixed(now),
 	}
 	return f
 }
@@ -95,7 +98,7 @@ func rewoundCase(kind domain.Kind, status domain.Status) domain.Request {
 func (f *replaceFixture) run(t *testing.T, records ...domain.Request) []Replaced {
 	t.Helper()
 	results, err := f.handler.Execute(context.Background(), operatorOf(), ReplaceCasesCommand{
-		TenantID: tenantID, RecoveryPoint: recoveredTo, Cases: records,
+		TenantID: tenantID, RecoveryPoint: recoveredTo, Cases: records, StepUpToken: "fresh",
 	})
 	if err != nil {
 		t.Fatalf("replacing: %v", err)
@@ -296,7 +299,7 @@ func TestReplacingCasesRefusesWhatItCannotBelieve(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := newReplaceFixture()
 			cmd := ReplaceCasesCommand{
-				TenantID: tenantID, RecoveryPoint: recoveredTo,
+				TenantID: tenantID, RecoveryPoint: recoveredTo, StepUpToken: "fresh",
 				Cases: []domain.Request{rewoundCase(domain.KindAccess, domain.StatusInProgress)},
 			}
 			if tc.mutate != nil {
@@ -323,6 +326,7 @@ func TestACaseRecordIsReadAsTheChannelsDeliverIt(t *testing.T) {
 	f := newReplaceFixture()
 	out, err := f.handler.Descriptor().Handler.Invoke(context.Background(), operatorOf(), usecase.Input{
 		"tenant_id": tenantID.String(), "recovery_point": recoveredTo.Format(time.RFC3339Nano),
+		"step_up_token": "fresh",
 		"cases": []any{map[string]any{
 			"id": reappliedID.String(), "kind": "ERASURE", "status": "BLOCKED", "scope": "TENANT",
 			"subject_account_id": subjectID.String(), "erasure_mode": "ANONYMIZE",
@@ -347,3 +351,58 @@ func TestACaseRecordIsReadAsTheChannelsDeliverIt(t *testing.T) {
 }
 
 func ptr(r domain.Request) *domain.Request { return &r }
+
+// Writing a case in progress queues the job that erases, so the call demands a fresh step-up as
+// carrying out the erasures again does; without one nothing is written and nothing is queued.
+func TestReplacingCasesDemandsAFreshStepUp(t *testing.T) {
+	record := map[string]any{
+		"id": reappliedID.String(), "kind": "ERASURE", "status": "IN_PROGRESS", "scope": "TENANT",
+		"subject_account_id": subjectID.String(), "erasure_mode": "FULL_DELETE",
+		"received_at": recoveredTo.Add(time.Hour).Format(time.RFC3339Nano),
+		"due_at":      recoveredTo.Add(720 * time.Hour).Format(time.RFC3339Nano),
+	}
+	input := func(token string) usecase.Input {
+		in := usecase.Input{
+			"tenant_id": tenantID.String(), "recovery_point": recoveredTo.Format(time.RFC3339Nano),
+			"cases": []any{record},
+		}
+		if token != "" {
+			in["step_up_token"] = token
+		}
+		return in
+	}
+	for name, token := range map[string]string{"no step-up": "", "a stale step-up": "stale"} {
+		t.Run(name, func(t *testing.T) {
+			f := newReplaceFixture()
+			registry, err := usecase.NewRegistry(nil, f.handler.Descriptor())
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = registry.Invoke(context.Background(), ReplaceCasesName, operatorOf(), input(token))
+			if err == nil || shared.AsError(err).DetailCode != stepup.CodeRequired {
+				t.Fatalf("got %v, want %s", err, stepup.CodeRequired)
+			}
+			if len(f.cases.stored) != 0 || len(f.jobs.requests) != 0 || len(f.sink.entries) != 0 {
+				t.Errorf("a refused call wrote %d cases, queued %d jobs, %v",
+					len(f.cases.stored), len(f.jobs.requests), f.actions())
+			}
+		})
+	}
+
+	f := newReplaceFixture()
+	registry, err := usecase.NewRegistry(nil, f.handler.Descriptor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := registry.Invoke(context.Background(), ReplaceCasesName, operatorOf(), input("fresh"))
+	if err != nil {
+		t.Fatalf("replacing: %v", err)
+	}
+	rows, _ := out["cases"].([]any)
+	if len(rows) != 1 || rows[0].(usecase.Output)["outcome"] != string(CaseReplaced) {
+		t.Errorf("answered %v", out)
+	}
+	if f.proof.consumed != 1 {
+		t.Errorf("%d proofs consumed", f.proof.consumed)
+	}
+}

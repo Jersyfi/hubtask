@@ -334,7 +334,7 @@ func (pending) ReapplyErasures(w http.ResponseWriter, r *http.Request, _ openapi
 }
 
 // ReplaceCases is overridden by RestController, for the reason given at CreateContainer.
-func (pending) ReplaceCases(w http.ResponseWriter, r *http.Request, _ openapi.AdminTenantId) {
+func (pending) ReplaceCases(w http.ResponseWriter, r *http.Request, _ openapi.AdminTenantId, _ openapi.ReplaceCasesParams) {
 	notAvailable(w, r)
 }
 

@@ -2562,8 +2562,8 @@ export class HubtaskClient {
   }
 
   /** Write again the data subject cases of a rewound period */
-  replaceCases(tenantId: string, body: NonNullable<operations["replaceCases"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["replaceCases"]['responses'][200]['content']["application/json"]> {
-    return this.call("POST", "/admin/tenants/{tenantId}:replace-cases", { "tenantId": tenantId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
+  replaceCases(tenantId: string, body: NonNullable<operations["replaceCases"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly stepUp?: string } = {}): Promise<operations["replaceCases"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/admin/tenants/{tenantId}:replace-cases", { "tenantId": tenantId }, undefined, { "X-Hubtask-Step-Up": options.stepUp }, body, "json", "application/json", "json", options.signal);
   }
 
   /** Export a workspace whole */

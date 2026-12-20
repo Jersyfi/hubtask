@@ -2029,9 +2029,9 @@ class Client:
         """Carry out again the erasures of a rewound period"""
         return self._call("POST", "/admin/tenants/{tenantId}:reapply-erasures", {"tenantId": tenant_id}, None, {"X-Hubtask-Step-Up": step_up}, body, "json", "application/json", "json")
 
-    def replace_cases(self, tenant_id: str, body: "CaseReplaceRequest") -> "CaseReplaceResult":
+    def replace_cases(self, tenant_id: str, body: "CaseReplaceRequest", *, step_up: str | None = None) -> "CaseReplaceResult":
         """Write again the data subject cases of a rewound period"""
-        return self._call("POST", "/admin/tenants/{tenantId}:replace-cases", {"tenantId": tenant_id}, None, {}, body, "json", "application/json", "json")
+        return self._call("POST", "/admin/tenants/{tenantId}:replace-cases", {"tenantId": tenant_id}, None, {"X-Hubtask-Step-Up": step_up}, body, "json", "application/json", "json")
 
     def export_tenant(self, tenant_id: str, body: "TenantExportRequest") -> "JobRef":
         """Export a workspace whole"""

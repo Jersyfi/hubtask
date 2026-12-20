@@ -473,7 +473,9 @@ created after the recovery point is not among them, and its holds went with it.
 #### Step 5's cases, by hand
 
 After the holds and before the erasures, per workspace, from the same temporary cluster and with a
-credential that holds `admin:tenants` (the operation erases nothing, so it takes no step-up):
+credential that holds `admin:tenants` and can prove itself afresh (an erasure case in progress is
+queued again and deletes for good, so the operation takes a step-up, [identity.md](./identity.md)
+§16.3):
 
 ```bash
 export PGPASSWORD=…    # the temporary cluster's app role
@@ -501,7 +503,8 @@ case (kind, scope, subject) and moves only forwards. The answer lists each case:
 | `SUBJECT_ABSENT` | The case names an account the recovered workspace does not have. It is written; nothing is restricted or queued. |
 | `CASE_MISMATCH` | The case contradicts what the workspace holds or could not have been lost (`privacy.erasure_record_mismatch`), or it is an erasure completed after the point (`privacy.erasure_left_to_reapply`). It was left alone. |
 
-An access, portability or erasure case in progress is queued again under the case's own key.
+An access, portability or erasure case in progress is queued again under the case's own key; an
+erasure queued so runs as an erasure does, under the holds in force.
 
 #### Step 5's erasures, by hand
 

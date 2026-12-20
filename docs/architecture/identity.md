@@ -737,7 +737,8 @@ a group, included —, an `admin:*` token, the workspace's `sign_in_policy` (the
 /tenant` that asks), §13's new start password, §9's reset of somebody's second factor, connecting a provider from a session (§11), adding or
 removing a passkey or a security key (§23.2), a private hub's emergency access (§22), and every write of §6
 (bearer door), §8–§9, §10.5, §17.2, §19 and [backup-restore.md](./backup-restore.md) §8's
-destructive modes and §8.5's erasures carried out again after a point-in-time recovery,
+destructive modes and §8.5's erasures carried out again and cases written again after a
+point-in-time recovery,
 configuring or removing one of the installation's own backup targets (backup-restore.md §2), an
 invitation renewed as a link where mail is sent (§12), and an operator's change of a workspace's
 address ([multi-tenancy.md](./multi-tenancy.md) §3.1).

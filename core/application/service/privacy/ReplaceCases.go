@@ -20,6 +20,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/port/clock"
 	"github.com/Jersyfi/hubtask/core/port/persistence"
 	"github.com/Jersyfi/hubtask/core/port/queue"
+	"github.com/Jersyfi/hubtask/core/port/stepup"
 	"github.com/Jersyfi/hubtask/core/shared/correlation"
 )
 
@@ -64,9 +65,10 @@ const (
 // out again (backup-restore.md §8.5).
 //
 // The cases arrive as the operator read them from the cluster recovered to the end of the WAL
-// archive. They erase nothing, and they are believed only as far as the recovered workspace cannot
-// contradict them: a held case must be the same case, one it lacks must have been received after
-// the recovery point, and a case only moves forwards.
+// archive. They are believed only as far as the recovered workspace cannot contradict them: a held
+// case must be the same case, one it lacks must have been received after the recovery point, and a
+// case only moves forwards. An erasure in progress is queued again and erases, so the call demands
+// a fresh step-up as ReapplyErasures does.
 type ReplaceCases struct {
 	Requests   repository.Requests
 	Replaced   repository.ReplacedCases
@@ -74,6 +76,7 @@ type ReplaceCases struct {
 	Subjects   repository.Subjects
 	Jobs       Enqueuer
 	Workspaces WorkspaceProbe
+	StepUp     stepup.Verifier
 	Audit      audit.Sink
 	UnitOfWork persistence.UnitOfWork
 	Clock      clock.Clock
@@ -86,6 +89,8 @@ type ReplaceCasesCommand struct {
 	TenantID      shared.ID
 	RecoveryPoint time.Time
 	Cases         []domain.Request
+	// StepUpToken is the step-up proof (identity.md §16), consumed by this one request.
+	StepUpToken string
 }
 
 // Replaced is what happened to one case.
@@ -115,6 +120,24 @@ func (h ReplaceCases) Execute(
 	}
 
 	scope := persistence.Scope{TenantID: cmd.TenantID, ActorID: actor.AccountID}
+	err := h.UnitOfWork.WithinReadOnly(ctx, scope, func(ctx context.Context) error {
+		if _, err := h.Workspaces.Find(ctx); err != nil {
+			if errors.Is(err, shared.ErrNotFound) {
+				return shared.ErrNotFound.WithDetail("admin.tenant_not_found")
+			}
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	// Outside the workspace's transaction: the proof lives in the operator's own workspace, and a
+	// nested scope may not switch tenant.
+	if err := stepup.Demand(ctx, h.StepUp, actor.TenantID, actor.AccountID, cmd.StepUpToken); err != nil {
+		return nil, err
+	}
+
 	// The operator acts in the target workspace: its transaction and its trail are the workspace's,
 	// the actor named in the entry is the operator.
 	operator := appshared.ActorContext{
@@ -122,7 +145,7 @@ func (h ReplaceCases) Execute(
 		AccountName: actor.AccountName,
 	}
 	results := make([]Replaced, 0, len(cmd.Cases))
-	err := h.UnitOfWork.Within(ctx, scope, func(ctx context.Context) error {
+	err = h.UnitOfWork.Within(ctx, scope, func(ctx context.Context) error {
 		if _, err := h.Workspaces.Find(ctx); err != nil {
 			if errors.Is(err, shared.ErrNotFound) {
 				return shared.ErrNotFound.WithDetail("admin.tenant_not_found")
@@ -380,8 +403,11 @@ func (h ReplaceCases) Descriptor() usecase.Descriptor {
 			"again and before the erasures are carried out again.",
 		SideEffects: "Writes the cases it lacks and moves on those it holds; restricts an account " +
 			"again for a completed restriction; queues the work of a case in progress; writes a " +
-			"dsr.case_replaced entry per case written into the workspace's trail. Erases nothing.",
-		TokenScope: reapplyScope,
+			"dsr.case_replaced entry per case written into the workspace's trail. An erasure in " +
+			"progress, queued again, deletes or anonymises what it reaches, for good.",
+		Destructive: true,
+		StepUp:      "always - a case in progress it writes is queued, and an erasure erases",
+		TokenScope:  reapplyScope,
 		Input: []usecase.Field{
 			{Name: "tenant_id", Kind: usecase.KindID, Required: true},
 			{
@@ -396,6 +422,10 @@ func (h ReplaceCases) Descriptor() usecase.Descriptor {
 					"status, scope, received_at, due_at and, where set, erasure_mode, " +
 					"subject_account_id, subject_email, completed_at, handled_by, rejection_reason, " +
 					"notes, original_due_at, extension_reason, informed_on and refusal (code, params, at).",
+			},
+			{
+				Name: "step_up_token", Kind: usecase.KindString,
+				Description: "The proof POST /auth/step-up answered, consumed by this one request.",
 			},
 		},
 		Audit: usecase.AuditDeclaration{
@@ -416,7 +446,7 @@ func (h ReplaceCases) invoke(
 	if err != nil {
 		return nil, err
 	}
-	cmd := ReplaceCasesCommand{TenantID: tenantID}
+	cmd := ReplaceCasesCommand{TenantID: tenantID, StepUpToken: in.String("step_up_token")}
 	if raw := in.String("recovery_point"); raw != "" {
 		if cmd.RecoveryPoint, err = time.Parse(time.RFC3339Nano, raw); err != nil {
 			return nil, shared.ErrValidation.WithDetail(codeRecoveryPointRequired).
