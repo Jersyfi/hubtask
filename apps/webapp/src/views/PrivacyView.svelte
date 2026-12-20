@@ -23,7 +23,7 @@
   import { backup } from '../lib/data/backup.svelte.ts';
   import { holdsHere } from '../lib/data/capability.svelte.ts';
   import { consentRegister } from '../lib/data/consentregister.svelte.ts';
-  import { KINDS, byDeadline, deadlinePhrase, privacy, standingOf, type Request, type Status } from '../lib/data/privacy.svelte.ts';
+  import { KINDS, byDeadline, deadlinePhrase, privacy, standingOf, stateFilterFor, type Request, type Status } from '../lib/data/privacy.svelte.ts';
   import { workspace } from '../lib/data/workspace.svelte.ts';
   import FailureNote from '../lib/frame/FailureNote.svelte';
   import { page } from '../lib/frame/page.svelte.ts';
@@ -187,7 +187,7 @@
       >
         {#snippet picker(chip: Filter)}
           {#if chip.id === 'closed'}
-            <Radio label={t('app.privacy.cases_title')} bind:value={() => (includeClosed ? 'all' : 'open'), (next) => (includeClosed = next === 'all')}
+            <Radio label={t('app.privacy.cases_title')} bind:value={() => (includeClosed ? 'all' : 'open'), (next) => { includeClosed = next === 'all'; stateFilter = stateFilterFor(stateFilter, includeClosed); }}
               options={[{ value: 'open', label: t('app.privacy.chip_open') }, { value: 'all', label: t('app.privacy.chip_with_closed') }]} />
           {:else if chip.id === 'state'}
             <Radio label={t('app.privacy.status_column')} bind:value={stateFilter}

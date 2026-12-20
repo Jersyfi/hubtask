@@ -309,6 +309,11 @@ export type Refusal = NonNullable<Request['refusal']>;
  * Whether a case is still owed: recorded, being answered, or waiting for somebody to act on its
  * reason. A waiting case is open: its deadline still runs (UC-PRV-01 check 4).
  */
+/** The state filter once the list's scope changes: a closed state is cleared with the closed cases. */
+export function stateFilterFor(state: string, includeClosed: boolean): string {
+  return includeClosed || (state !== 'COMPLETED' && state !== 'REJECTED') ? state : '';
+}
+
 export function isOpen(request: Request): boolean {
   return request.status === 'RECEIVED' || request.status === 'IN_PROGRESS' || request.status === 'BLOCKED';
 }

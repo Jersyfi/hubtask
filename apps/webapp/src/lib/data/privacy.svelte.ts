@@ -38,6 +38,7 @@ export {
   confirmsStart,
   integrationList,
   isOpen,
+  stateFilterFor,
   refusalPhrase,
   erasureLinePhrase,
   keptPartPhrase,

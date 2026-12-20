@@ -30,6 +30,7 @@ import {
   producesArchive,
   refusalPhrase,
   standingOf,
+  stateFilterFor,
   KINDS,
   SOON_MS,
   type Request,
@@ -351,4 +352,12 @@ test('a rest that waits for integrations says which', () => {
   const phrase = keptPhrase(request, words);
   assert.equal(phrase?.code, 'app.privacy.kept_waits_integration');
   assert.equal(phrase?.params.list, 'app.privacy.integration_hooks:{"count":2}');
+});
+
+test('back to open cases only, a closed state filter is cleared and an open one kept', () => {
+  assert.equal(stateFilterFor('COMPLETED', false), '');
+  assert.equal(stateFilterFor('REJECTED', false), '');
+  assert.equal(stateFilterFor('BLOCKED', false), 'BLOCKED');
+  assert.equal(stateFilterFor('COMPLETED', true), 'COMPLETED');
+  assert.equal(stateFilterFor('', false), '');
 });
