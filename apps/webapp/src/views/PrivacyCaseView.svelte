@@ -14,7 +14,7 @@
 
   import { untrack } from 'svelte';
 
-  import { Banner, Button, EmptyState, RecordPage, Select, Stack, type RecordList } from '@hubtask/design-system/components';
+  import { Banner, Button, EmptyState, Icon, RecordPage, Select, Stack, type RecordList } from '@hubtask/design-system/components';
   import type { ErasureKept } from '@hubtask/sync-engine';
   import type { MenuItem } from '@hubtask/design-system/components';
 
@@ -193,7 +193,8 @@
         {#if keptPhrase(request, wording)}
           {@const kept = keptPhrase(request, wording)}
           <!-- Partly completed: what a hold kept, and why it may (UC-PRV-03 check 11). -->
-          <p class="quiet">{kept ? t(kept.code, { ...kept.params, at: kept.params.at ? (when(String(kept.params.at)) ?? '') : '' }) : ''}</p>
+          <!-- The rest waiting is a sentence in the warning's text colour, as the scene draws it. -->
+          <p class={kept?.code.startsWith('app.privacy.kept_waits') ? 'waits' : 'quiet'}>{kept ? t(kept.code, { ...kept.params, at: kept.params.at ? (when(String(kept.params.at)) ?? '') : '' }) : ''}</p>
           {#each (request.kept ?? []).filter((part) => !part.erased_at) as part (part.hold_id)}
             {@const line = keptPartPhrase(part, scopeWord(part))}
             <p class="quiet">{t(line.code, line.params)}</p>
@@ -242,13 +243,14 @@
         {#if canRestart(current, reader)}
           <span class="restart">
             <Button tone="primary" icon="rotate-ccw" isBusy={isWorking} busyLabel={t('app.privacy.starting')} disabledReason={offline} onclick={() => restart(current)}>{t('app.privacy.restart')}</Button>
-            {#if offline}<span class="quiet">{offline}</span>{/if}
           </span>
         {:else if canAct(current, reader)}
           <span class="owner-only">{t('app.privacy.restart_owner_only')}</span>
         {/if}
       {/snippet}
     </Banner>
+    <!-- Why the button is unavailable, written under the banner rather than in a tooltip. -->
+    {#if offline && canRestart(current, reader)}<p class="offline"><Icon name="cloud-off" size="sm" />{offline}</p>{/if}
   {/if}
 {/snippet}
 
@@ -263,8 +265,10 @@
 <style>
   p { margin: 0; }
   .quiet { color: var(--text-secondary); }
+  .waits { color: var(--text-warning); }
   .label { color: var(--text-secondary); margin-inline-end: var(--sp-100); }
   .narrow { max-inline-size: var(--layout-field-md); }
   .restart { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); }
   .owner-only { font-weight: var(--fw-semibold); }
+  .offline { display: inline-flex; align-items: center; gap: var(--sp-050); color: var(--text-danger); font-size: var(--fs-075); }
 </style>

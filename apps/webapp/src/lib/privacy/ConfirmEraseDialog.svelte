@@ -4,10 +4,11 @@
   // Starting an erasure is the one start that cannot be undone, so it is confirmed first as a
   // Dialog M, naming the person, what the chosen mode removes and what a legal hold will keep (P-04,
   // UC-PRV-03 checks 8 and 11). Nothing is sent before the confirmation.
-  import { Button, Dialog, Stack } from '@hubtask/design-system/components';
+  import { Button, Dialog, Icon, Stack } from '@hubtask/design-system/components';
   import type { ErasureKept, ErasureLine } from '@hubtask/sync-engine';
 
   import { announcer } from '../announce.svelte.ts';
+  import { live } from '../data/live.svelte.ts';
   import { keptPartPhrase, privacy, type Request } from '../data/privacy.svelte.ts';
   import FailureNote from '../frame/FailureNote.svelte';
   import { messages, t } from '../i18n/i18n.svelte.ts';
@@ -26,12 +27,16 @@
   let lines = $state<readonly ErasureLine[]>([]);
   let failure = $state<ReturnType<typeof renderProblem> | undefined>(undefined);
   let isWorking = $state(false);
+  /** A refusal that asking again cannot change: the case stays waiting until somebody acts. */
+  let isRefused = $state(false);
+  const offline = $derived(live.state === 'offline' ? t('app.offline') : undefined);
 
   $effect(() => {
     const asked = request;
     previewed = 'checking';
     lines = [];
     failure = undefined;
+    isRefused = false;
     if (!asked) return;
     void privacy.preview(asked.id, asked.erasure_mode ?? 'ANONYMIZE').then((answer) => {
       if (request?.id !== asked.id) return;
@@ -52,6 +57,7 @@
       onClose();
     } catch (cause) {
       failure = renderProblem(cause as never, messages);
+      isRefused = (cause as { detailCode?: string }).detailCode === 'memberships.last_owner';
     } finally {
       isWorking = false;
     }
@@ -64,11 +70,12 @@
   isOpen={request !== undefined}
   dismissLabel={t('app.privacy.confirm_erase_cancel')}
   {onClose}
-  primary={{ label: t('app.privacy.confirm_erase'), tone: 'danger', isBusy: isWorking, busyLabel: t('app.privacy.starting'), onclick: () => void start() }}
+  primary={{ label: t('app.privacy.confirm_erase'), tone: 'danger', isBusy: isWorking, busyLabel: t('app.privacy.starting'), disabledReason: offline ?? (isRefused ? t('app.privacy.blocked_owner') : undefined), onclick: () => void start() }}
 >
   <Stack gap="100">
     <!-- A refused start is said here: the page's own banner sits behind the dialog. -->
     {#if failure}<FailureNote problem={failure} />{/if}
+    {#if offline && request}<p class="offline"><Icon name="cloud-off" size="sm" />{offline}</p>{/if}
     <p>{t(`app.privacy.confirm_erase_${(request?.erasure_mode ?? 'ANONYMIZE').toLowerCase()}`, { name: request ? subjectOf(request) : '' })}</p>
     {#if previewed === 'checking'}
       <p class="quiet small">{t('app.privacy.preview_checking')}</p>
@@ -94,4 +101,5 @@
   p { margin: 0; }
   .quiet { color: var(--text-secondary); }
   .small { font-size: var(--fs-075); }
+  .offline { display: inline-flex; align-items: center; gap: var(--sp-050); color: var(--text-danger); font-size: var(--fs-075); }
 </style>

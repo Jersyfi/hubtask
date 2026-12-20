@@ -251,7 +251,7 @@
             <span class="quiet">{t(deadline.code, deadline.params)}</span>
           </span>
         {:else}
-          <Badge tone={statusTone(request.status)}>{statusWord(request.status)}</Badge>
+          <span class="state"><Badge tone={statusTone(request.status)}>{statusWord(request.status)}</Badge></span>
         {/if}
       {/snippet}
       {#snippet empty()}
@@ -271,6 +271,7 @@
   .quiet { margin: 0; color: var(--text-secondary); }
   .name { color: var(--text-primary); font-weight: var(--fw-medium); }
   .subject { display: inline-flex; flex-direction: column; }
-  .reason { color: var(--text-subtle); font-size: var(--fs-075); }
+  .reason { color: var(--text-warning); font-size: var(--fs-075); }
+  .state { white-space: nowrap; }
   .deadline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); }
 </style>

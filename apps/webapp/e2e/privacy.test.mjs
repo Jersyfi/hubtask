@@ -366,6 +366,9 @@ test('chromium: the erasure of the only owner is refused at the start, saying wh
     await page.locator('dialog[open]').getByRole('button', { name: 'Erase' }).last().click();
     // Said in the dialog, which stays open over the page.
     await page.locator('dialog[open]').getByText('The workspace needs at least one owner. Give somebody else Owner first.').waitFor();
+    // Asking again cannot change the answer, so Erase is unavailable (scene privacy-restart).
+    const erase = page.locator('dialog[open]').getByRole('button', { name: 'Erase' }).last();
+    assert.equal(await erase.getAttribute('aria-disabled'), 'true');
     await page.keyboard.press('Escape');
     // A rest that waits for another owner says so, not a count of rules.
     assert.match(await (await caseOf(page, WAITS_FOR_OWNER)).innerText(), /The rest waits: the person is this workspace's only owner\. Give somebody else Owner first\./);
@@ -454,6 +457,16 @@ test('chromium: the State filter finds the waiting cases', async () => {
     const rows = await page.locator('main tbody tr.row').allInnerTexts();
     assert.equal(rows.length, 2, rows.join('\n'));
     assert.ok(rows.every((row) => /Waiting for you/.test(row)), rows.join('\n'));
+    // The reason is a sentence in the warning's text colour, as the scene privacy-list draws it.
+    const [reason, warning] = await page.locator('main tbody tr.row .reason').first().evaluate((node) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--text-warning)';
+      node.append(probe);
+      const colours = [getComputedStyle(node).color, getComputedStyle(probe).color];
+      probe.remove();
+      return colours;
+    });
+    assert.equal(reason, warning);
     assert.deepEqual(failures, []);
     await close();
   } finally {
@@ -483,6 +496,11 @@ test('chromium: an erasure that gave up after one attempt waits and cannot be ma
     assert.match(text, /Waiting: the erasure did not finish after 1 attempt, so it stopped\. Start it again\./);
     assert.equal(await page.getByRole('button', { name: 'Mark it answered' }).count(), 0);
     assert.equal(await page.getByRole('button', { name: 'Start again' }).count(), 1);
+    // Offline the button is unavailable and why stands under the banner (scene privacy-case-owner).
+    await page.context().setOffline(true);
+    await page.locator('main p.offline', { hasText: 'Hubtask cannot reach the server.' }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Start again' }).getAttribute('aria-disabled'), 'true');
+    await page.context().setOffline(false);
     assert.deepEqual(failures, []);
     await close();
   } finally {
