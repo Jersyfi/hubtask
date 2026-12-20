@@ -78,7 +78,18 @@ func TestABoardsMoveStampsItsPlaceAndADrawingDoesNot(t *testing.T) {
 		moved.Payload["parent_page_id"] != team.String() || moved.Payload["title"] != "Retro" {
 		t.Errorf("the move was recorded as %+v", moved)
 	}
-	if log.changes[0].Field != "" {
-		t.Errorf("a creation names the field %q", log.changes[0].Field)
+	before := len(log.changes)
+	if _, err := (UpdateWhiteboard{Studio: s}).Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{
+		"whiteboard_id": board.ID.String(), "elements": sent(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(log.changes) == before {
+		t.Fatal("the drawing recorded no change")
+	}
+	for i, change := range log.changes {
+		if i != before-1 && change.Field != "" {
+			t.Errorf("a creation or a drawing names the field %q", change.Field)
+		}
 	}
 }

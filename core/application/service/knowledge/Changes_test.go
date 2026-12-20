@@ -83,9 +83,19 @@ func TestAPagesMoveStampsItsPlaceAndAnEditDoesNot(t *testing.T) {
 		moved.Payload["parent_id"] != parent.ID.String() || moved.Payload["title"] != "Trains" {
 		t.Errorf("the move was recorded as %+v", moved)
 	}
-	for _, change := range log.changes[:len(log.changes)-1] {
-		if change.Field != "" {
-			t.Errorf("a creation names the field %q", change.Field)
+	before := len(log.changes)
+	title := "Trains and buses"
+	if _, err := (UpdatePage{Space: f.space}).Execute(context.Background(), as(anna), UpdatePageCommand{
+		PageID: child.ID, Change: domain.Change{Title: &title},
+	}); err != nil {
+		t.Fatalf("UpdatePage: %v", err)
+	}
+	if len(log.changes) == before {
+		t.Fatal("the edit recorded no change")
+	}
+	for i, change := range log.changes {
+		if i != before-1 && change.Field != "" {
+			t.Errorf("a creation or an edit names the field %q", change.Field)
 		}
 	}
 }
