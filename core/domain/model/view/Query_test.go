@@ -22,6 +22,25 @@ func TestATreeWithoutATextSpellingIsNotWritten(t *testing.T) {
 	}
 }
 
+// A backslash in a phrase escapes the next byte when read, so a phrase that holds one is written
+// with it doubled and reads back as the same query, free words and grouped words alike.
+func TestAPhraseWithABackslashReadsBack(t *testing.T) {
+	for _, text := range []string{`"\\"`, `"a\\b" c`, `-"\\"`, `x (y OR "\\")`, `"\\\\" who: me`} {
+		q, err := ParseQuery(text, "/q")
+		if err != nil {
+			t.Fatalf("%q refused: %v", text, err)
+		}
+		formatted, ok := FormatQuery(q)
+		if !ok {
+			t.Fatalf("%q not written", text)
+		}
+		again, err := ParseQuery(formatted, "/q")
+		if err != nil || !reflect.DeepEqual(again, q) {
+			t.Fatalf("%q written as %q reads otherwise: %#v (%v)", text, formatted, again, err)
+		}
+	}
+}
+
 // A line longer than the bound or not UTF-8 is refused before it is read.
 func TestAQueryOutsideItsBoundsIsRefused(t *testing.T) {
 	if _, err := ParseQuery(strings.Repeat("a ", MaxLineLength), "/q"); err == nil {

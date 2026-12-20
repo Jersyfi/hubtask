@@ -979,7 +979,7 @@ func editDistance(a, b string) int {
 func FormatQuery(q Query) (string, bool) {
 	var parts []string
 	if q.Words != "" {
-		parts = append(parts, q.Words)
+		parts = append(parts, spelled(q.Words))
 	}
 	if len(q.Kinds) > 0 {
 		parts = append(parts, "type: "+strings.Join(q.Kinds, ", "))
@@ -1151,7 +1151,7 @@ func formatNegated(rawNode any, top bool) (string, bool) {
 	name, _ := node["field"].(string)
 	if name == FieldText && op == "MATCHES" && !top {
 		if word, plain := node["value"].(string); plain && freeWord(word) {
-			return "-" + word, true
+			return "-" + spelled(word), true
 		}
 	}
 	text, ok := formatLeaf(node, top, true)
@@ -1159,6 +1159,27 @@ func formatNegated(rawNode any, top bool) (string, bool) {
 		return "", false
 	}
 	return "-" + text, true
+}
+
+// spelled writes free words as lexQuery reads them back: inside a phrase a backslash escapes the
+// byte after it, so each one a phrase holds is doubled. A bare word never holds a quote, so the
+// quotes are exactly the phrases' bounds.
+func spelled(words string) string {
+	if !strings.Contains(words, `\`) {
+		return words
+	}
+	var b strings.Builder
+	inside := false
+	for i := 0; i < len(words); i++ {
+		if words[i] == '"' {
+			inside = !inside
+		}
+		if words[i] == '\\' && inside {
+			b.WriteByte('\\')
+		}
+		b.WriteByte(words[i])
+	}
+	return b.String()
 }
 
 // freeWord reports whether a MATCHES value reads back from a bare word or phrase unchanged.
@@ -1223,7 +1244,7 @@ func formatLeaf(node map[string]any, top, negated bool) (string, bool) {
 	key := keyOf(name)
 	if name == FieldText && op == "MATCHES" && !top && !negated {
 		if word, plain := value.(string); plain && freeWord(word) {
-			return word, true
+			return spelled(word), true
 		}
 	}
 	prefix := key + ": "

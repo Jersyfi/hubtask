@@ -132,11 +132,28 @@ func assertRoundTrip(t *testing.T, line string) {
 	}
 	written, ok := FormatLine(filter, sort)
 	if !ok {
+		// A line within the bound can be written longer than it, and is then not written.
+		if spelled, _ := formatLine(filter, sort); len(spelled) > MaxLineLength {
+			return
+		}
 		t.Fatalf("%q: read but not written back", line)
 	}
 	again, sortAgain, err := ParseLine(written, "/q")
 	if err != nil || !reflect.DeepEqual(again, filter) || !reflect.DeepEqual(sortAgain, sort) {
 		t.Fatalf("%q written as %q read back as %#v %#v (%v)", line, written, again, sortAgain, err)
+	}
+}
+
+// A line within the bound whose canonical spelling is longer is not written: the reader would
+// refuse what the writer wrote (FormatLine's contract).
+func TestALineWrittenLongerThanItsBoundIsNotWritten(t *testing.T) {
+	line := `title = "` + strings.Repeat("'", MaxLineLength-20) + `"`
+	filter, sort, err := ParseLine(line, "/q")
+	if err != nil {
+		t.Fatalf("refused: %v", err)
+	}
+	if written, ok := FormatLine(filter, sort); ok {
+		t.Fatalf("written as %d bytes, over the bound of %d", len(written), MaxLineLength)
 	}
 }
 
