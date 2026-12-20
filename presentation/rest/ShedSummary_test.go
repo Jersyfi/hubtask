@@ -100,3 +100,36 @@ func TestBothStagesSummariseTheWorkspaceTheyRefused(t *testing.T) {
 		t.Fatalf("lines %+v, want one line of 2 refusals for %s", got, noisy)
 	}
 }
+
+// At shutdown the open minute is written too: the refusals counted while the server drained would
+// otherwise leave no line. Nothing is written twice.
+func TestTheOpenMinuteIsWrittenAtShutdown(t *testing.T) {
+	const noisy = "0192f000-0000-7000-8000-00000000000a"
+	lines := captureLogs(t)
+	now := time.Date(2026, 12, 20, 10, 0, 5, 0, time.UTC)
+	summary := NewShedSummary(func() time.Time { return now })
+	summary.refused("load_shed_tenant", noisy)
+	now = time.Date(2026, 12, 20, 10, 1, 10, 0, time.UTC)
+	summary.refused("load_shed_tenant", noisy)
+	summary.refused("load_shed_tenant", noisy)
+
+	summary.Close(t.Context())
+	got := lines()
+	if len(got) != 2 {
+		t.Fatalf("lines %+v, want the ended minute and the open one", got)
+	}
+	refused := map[string]string{}
+	for _, line := range got {
+		refused[line.attrs["minute"]] = line.attrs["refused"]
+	}
+	if refused["2026-12-20T10:00:00Z"] != "1" || refused["2026-12-20T10:01:00Z"] != "2" {
+		t.Errorf("refused per minute %v, want 1 at 10:00 and 2 at 10:01", refused)
+	}
+
+	now = now.Add(time.Minute)
+	summary.Flush(t.Context())
+	summary.Close(t.Context())
+	if again := lines(); len(again) != 2 {
+		t.Errorf("written again after Close: %+v", again[2:])
+	}
+}

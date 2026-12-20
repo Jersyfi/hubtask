@@ -4351,10 +4351,12 @@ func run() error {
 	suggestionCatalogue.catalogue = useCases
 
 	var api *http.Server
+	// Load shedding's refusals, written as a line per scope, workspace and minute
+	// (rest.ShedSummary); the timer writes a minute that no refusal follows, the shutdown the
+	// minute that is open once the API has drained.
+	var shedSummary *rest.ShedSummary
 	if cfg.HasRole(envport.RoleAPI) {
-		// Load shedding's refusals, written as a line per scope, workspace and minute
-		// (rest.ShedSummary); the timer writes a minute that no refusal follows.
-		shedSummary := rest.NewShedSummary(clockadapter.System{}.Now)
+		shedSummary = rest.NewShedSummary(clockadapter.System{}.Now)
 		concurrency.Go(correlation.ContextWithComponent(ctx, "shed.summary"), "shed.summary", func(ctx context.Context) {
 			ticker := time.NewTicker(10 * time.Second)
 			defer ticker.Stop()
@@ -6251,6 +6253,7 @@ func run() error {
 		if err := api.Shutdown(shutdownCtx); err != nil {
 			shutdownErr = errors.Join(shutdownErr, err)
 		}
+		shedSummary.Close(correlation.ContextWithComponent(shutdownCtx, "shed.summary"))
 	}
 	if err := ops.Shutdown(shutdownCtx); err != nil {
 		shutdownErr = errors.Join(shutdownErr, err)

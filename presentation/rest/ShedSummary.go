@@ -56,6 +56,23 @@ func (s *ShedSummary) Flush(ctx context.Context) {
 	writeShedLines(ctx, ended)
 }
 
+// Close writes the ended minutes and the open one. The server calls it once its API has drained,
+// so the refusals of the last minute leave a line too.
+func (s *ShedSummary) Close(ctx context.Context) {
+	if s == nil {
+		return
+	}
+	s.mutex.Lock()
+	lines := append(s.ended, s.turn(s.now())...)
+	for key, count := range s.counts {
+		lines = append(lines, shedLine{minute: s.minute, key: key, count: count})
+	}
+	s.ended = nil
+	clear(s.counts)
+	s.mutex.Unlock()
+	writeShedLines(ctx, lines)
+}
+
 type shedLine struct {
 	minute time.Time
 	key    shedKey
