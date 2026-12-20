@@ -7026,8 +7026,6 @@ func schemaVersion() string {
 	return latest
 }
 
-// backupRunsInBackground reads the backup freshness on the background pool, which is where every
-// leader duty runs: the API's pool is for requests.
 // streamEvidenceInBackground writes the drop's evidence into the instance journal - the record
 // a partition spanning every tenant can have, where no per-tenant trail could hold it
 // (audit.md §6).
@@ -7126,6 +7124,8 @@ func (a auditPartitionsInBackground) Ensure(ctx context.Context, month time.Time
 	return name, err
 }
 
+// backupRunsInBackground reads the backup freshness on the background pool, which is where every
+// leader duty runs: the API's pool is for requests.
 type backupRunsInBackground struct {
 	Runs    backuprepo.Runs
 	Cadence interface {
