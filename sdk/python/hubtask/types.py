@@ -5090,6 +5090,7 @@ class ItemAttachments(TypedDict, total=False):
     """The attachments one entry carries. Returned by attaching and detaching rather than the entry itself, for the reason ItemMembers is: neither touches the entry's own row."""
     item_id: Required[str]
     media_ids: Required[list[str]]
+    placed_media_id: str | None
 
 class WorkItem(TypedDict, total=False):
     id: Required[str]

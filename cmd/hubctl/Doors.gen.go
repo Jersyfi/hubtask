@@ -2059,7 +2059,7 @@ var generatedCommands = []door{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
 			{Name: "mediaId", Kind: "uuid", Help: "", Required: true},
 		},
-		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"item_id"}},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"item_id", "placed_media_id"}},
 	{Group: "media", Verb: "document-server", OperationID: "readDocumentServer", Method: "GET", Path: "/media:document-server", Summary: "The workspace's document server",
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"kind"}},
 	{Group: "media", Verb: "document-server check", OperationID: "checkDocumentServer", Method: "POST", Path: "/media:document-server-check", Summary: "Test a document server before choosing it",

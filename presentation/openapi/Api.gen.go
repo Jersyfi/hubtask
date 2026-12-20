@@ -21670,6 +21670,9 @@ type ItemAggregateResult struct {
 type ItemAttachments struct {
 	ItemId   openapi_types.UUID   `json:"item_id"`
 	MediaIds []openapi_types.UUID `json:"media_ids"`
+
+	// PlacedMediaId On an attach, the file the entry now holds where it differs from the one named: the caller's own copy of an office file they may only read. Null otherwise.
+	PlacedMediaId *openapi_types.UUID `json:"placed_media_id,omitempty"`
 }
 
 // ItemExport What to render and how. The query decides which rows; the format decides what they become.

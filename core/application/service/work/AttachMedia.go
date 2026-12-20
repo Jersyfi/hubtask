@@ -505,9 +505,9 @@ func (h AttachMedia) Descriptor() usecase.Descriptor {
 			"attachment and of this workspace, and the entry's type has to carry attachments at " +
 			"all: an activity does not. It is one the caller uploaded or one a place they read " +
 			"holds; any other is not found. An office file the caller may change at no place that " +
-			"holds it is attached as the caller's own copy; every other file is shared - attaching " +
-			"raises the object's reference count. Idempotent: an entry that already carries it " +
-			"succeeds and announces nothing.",
+			"holds it is attached as the caller's own copy, which placed_media_id names; every " +
+			"other file is shared - attaching raises the object's reference count. Idempotent: an " +
+			"entry that already carries it succeeds and announces nothing.",
 		SideEffects: "Writes the link and its merge tag, raises the media reference count; for an " +
 			"office file it attaches as a copy, stores the copy, which counts against the " +
 			"workspace's storage; announces " + string(event.AttachmentAdded) + ", records the " +

@@ -35170,7 +35170,7 @@
         "x-hubtask-cli": "media attach",
         "x-hubtask-rest": "generated",
         "x-hubtask-rest-answer": "attachmentsResponse",
-        "description": "Attaches a media object to the entry. Idempotent: an entry that already carries it succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the entry's type has to carry the ATTACHMENTS capability - an activity does not. It is one the caller uploaded or one a place they read already holds; any other is not found. An office file the caller may change at no place that holds it is attached as the caller's own copy, which `media_ids` names; every other file is shared, and attaching raises its reference count.\n",
+        "description": "Attaches a media object to the entry. Idempotent: an entry that already carries it succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the entry's type has to carry the ATTACHMENTS capability - an activity does not. It is one the caller uploaded or one a place they read already holds; any other is not found. An office file the caller may change at no place that holds it is attached as the caller's own copy, which `media_ids` and `placed_media_id` name; every other file is shared, and attaching raises its reference count.\n",
         "responses": {
           "200": {
             "description": "The attachments the entry now carries",
@@ -68395,6 +68395,15 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "placed_media_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "readOnly": true,
+            "description": "On an attach, the file the entry now holds where it differs from the one named: the caller's own copy of an office file they may only read. Null otherwise.\n"
           }
         }
       },

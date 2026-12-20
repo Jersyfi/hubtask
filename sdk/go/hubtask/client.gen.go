@@ -21676,6 +21676,9 @@ type ItemAggregateResult struct {
 type ItemAttachments struct {
 	ItemId   openapi_types.UUID   `json:"item_id"`
 	MediaIds []openapi_types.UUID `json:"media_ids"`
+
+	// PlacedMediaId On an attach, the file the entry now holds where it differs from the one named: the caller's own copy of an office file they may only read. Null otherwise.
+	PlacedMediaId *openapi_types.UUID `json:"placed_media_id,omitempty"`
 }
 
 // ItemExport What to render and how. The query decides which rows; the format decides what they become.
@@ -43441,7 +43444,7 @@ type ClientInterface interface {
 
 	// AttachMedia performs a PUT /items/{itemId}/attachments/{mediaId} (the `AttachMedia` operationId) request.
 	//
-	// Attaches a media object to the entry. Idempotent: an entry that already carries it succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the entry's type has to carry the ATTACHMENTS capability - an activity does not. It is one the caller uploaded or one a place they read already holds; any other is not found. An office file the caller may change at no place that holds it is attached as the caller's own copy, which `media_ids` names; every other file is shared, and attaching raises its reference count.
+	// Attaches a media object to the entry. Idempotent: an entry that already carries it succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the entry's type has to carry the ATTACHMENTS capability - an activity does not. It is one the caller uploaded or one a place they read already holds; any other is not found. An office file the caller may change at no place that holds it is attached as the caller's own copy, which `media_ids` and `placed_media_id` name; every other file is shared, and attaching raises its reference count.
 	AttachMedia(ctx context.Context, itemId ItemId, mediaId MediaId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListEntryCis The objects an entry names as affected
@@ -63366,7 +63369,7 @@ func (c *Client) DetachMedia(ctx context.Context, itemId ItemId, mediaId MediaId
 
 // AttachMedia performs a PUT /items/{itemId}/attachments/{mediaId} (the `AttachMedia` operationId) request.
 //
-// Attaches a media object to the entry. Idempotent: an entry that already carries it succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the entry's type has to carry the ATTACHMENTS capability - an activity does not. It is one the caller uploaded or one a place they read already holds; any other is not found. An office file the caller may change at no place that holds it is attached as the caller's own copy, which `media_ids` names; every other file is shared, and attaching raises its reference count.
+// Attaches a media object to the entry. Idempotent: an entry that already carries it succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the entry's type has to carry the ATTACHMENTS capability - an activity does not. It is one the caller uploaded or one a place they read already holds; any other is not found. An office file the caller may change at no place that holds it is attached as the caller's own copy, which `media_ids` and `placed_media_id` name; every other file is shared, and attaching raises its reference count.
 func (c *Client) AttachMedia(ctx context.Context, itemId ItemId, mediaId MediaId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAttachMediaRequest(c.Server, itemId, mediaId)
 	if err != nil {
@@ -128772,7 +128775,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttachMediaWithResponse performs a PUT /items/{itemId}/attachments/{mediaId} (the `AttachMedia` operationId) request.
 	//
-	// Attaches a media object to the entry. Idempotent: an entry that already carries it succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the entry's type has to carry the ATTACHMENTS capability - an activity does not. It is one the caller uploaded or one a place they read already holds; any other is not found. An office file the caller may change at no place that holds it is attached as the caller's own copy, which `media_ids` names; every other file is shared, and attaching raises its reference count.
+	// Attaches a media object to the entry. Idempotent: an entry that already carries it succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the entry's type has to carry the ATTACHMENTS capability - an activity does not. It is one the caller uploaded or one a place they read already holds; any other is not found. An office file the caller may change at no place that holds it is attached as the caller's own copy, which `media_ids` and `placed_media_id` name; every other file is shared, and attaching raises its reference count.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	AttachMediaWithResponse(ctx context.Context, itemId ItemId, mediaId MediaId, reqEditors ...RequestEditorFn) (*AttachMediaResult, error)
@@ -193481,7 +193484,7 @@ func (c *ClientWithResponses) DetachMediaWithResponse(ctx context.Context, itemI
 
 // AttachMediaWithResponse performs a PUT /items/{itemId}/attachments/{mediaId} (the `AttachMedia` operationId) request.
 //
-// Attaches a media object to the entry. Idempotent: an entry that already carries it succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the entry's type has to carry the ATTACHMENTS capability - an activity does not. It is one the caller uploaded or one a place they read already holds; any other is not found. An office file the caller may change at no place that holds it is attached as the caller's own copy, which `media_ids` names; every other file is shared, and attaching raises its reference count.
+// Attaches a media object to the entry. Idempotent: an entry that already carries it succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the entry's type has to carry the ATTACHMENTS capability - an activity does not. It is one the caller uploaded or one a place they read already holds; any other is not found. An office file the caller may change at no place that holds it is attached as the caller's own copy, which `media_ids` and `placed_media_id` name; every other file is shared, and attaching raises its reference count.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) AttachMediaWithResponse(ctx context.Context, itemId ItemId, mediaId MediaId, reqEditors ...RequestEditorFn) (*AttachMediaResult, error) {
