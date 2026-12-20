@@ -837,6 +837,55 @@ for (const [name, open] of STORES) {
     assert.deepEqual([...server], []);
     assert.deepEqual((await item(storage))?.sets?.attachments ?? [], []);
   });
+
+  test(`over ${name}, a crash between the rewrite and the answered addition's removal leaves no copy`, async () => {
+    const PLACED = '0192f000-0000-7000-8000-0000000000e9';
+    const storage = new CrashingStorage(open());
+    const { transport, engine } = await synced(storage);
+    const server = placingServer(transport, PLACED);
+    transport.down = true;
+    await engine.mutate('PUT', `/items/${ITEM}/attachments/${FILE}`, undefined);
+    await engine.mutate('DELETE', `/items/${ITEM}/attachments/${FILE}`, undefined);
+
+    // The store has no transaction: the second write to the queue while the answer is settled fails.
+    transport.down = false;
+    storage.crashAtQueueWrite = 2;
+    await assert.rejects(engine.push());
+    await engine.push();
+
+    assert.deepEqual([...server], [], 'the server still holds the element it put');
+    assert.deepEqual((await item(storage))?.sets?.attachments ?? [], []);
+    assert.equal((await storage.all(QUEUE)).length, 0);
+  });
+}
+
+/** A store that fails the n-th write to the queue once it is armed, as a crash would end it. */
+class CrashingStorage implements Storage {
+  crashAtQueueWrite = 0;
+  readonly #inner: Storage;
+
+  constructor(inner: Storage) {
+    this.#inner = inner;
+  }
+
+  #write(collection: string): void {
+    if (collection !== QUEUE || this.crashAtQueueWrite === 0) return;
+    this.crashAtQueueWrite -= 1;
+    if (this.crashAtQueueWrite === 0) throw new Error('the store went away');
+  }
+
+  get<T>(collection: string, id: string) { return this.#inner.get<T>(collection, id); }
+  all<T>(collection: string) { return this.#inner.all<T>(collection); }
+  collections() { return this.#inner.collections(); }
+  clear() { return this.#inner.clear(); }
+  async put<T>(collection: string, id: string, value: T) {
+    this.#write(collection);
+    await this.#inner.put(collection, id, value);
+  }
+  async delete(collection: string, id: string) {
+    this.#write(collection);
+    await this.#inner.delete(collection, id);
+  }
 }
 
 test('an addition whose answer was lost is answered again with its placed element, and the removal after it follows', async () => {

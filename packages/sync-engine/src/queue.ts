@@ -262,6 +262,9 @@ export class Queue {
    * the caller can invalidate what shows it.
    */
   async settle(pending: PendingMutation, result: SyncMutationResult, at: number): Promise<void> {
+    // Before the answered mutation leaves the queue: the store has no transaction, and a crash
+    // between the two pushes the addition again under its op_id, answered with the same element.
+    if (result.result === 'APPLIED' || result.result === 'MERGED') await this.#placed(pending, result, at);
     await this.#storage.delete(QUEUE, pending.id);
     await this.#storage.delete(FILES, pending.id);
     const subject = subjectOf({
@@ -283,7 +286,6 @@ export class Queue {
     switch (result.result) {
       case 'APPLIED':
       case 'MERGED':
-        await this.#placed(pending, result, at);
         await this.#adopt(entity, entityId, result.server_state ?? null, pending);
         return;
       case 'CONFLICT':
@@ -335,8 +337,9 @@ export class Queue {
    * The element the server put where it differs from the one pushed - an office file attached as
    * the person's own copy - takes the pushed one's place in the set, and in every mutation still
    * queued for the same entry and set that names the pushed one: a removal of the pushed element
-   * would otherwise find it absent and leave the copy. Transcription of the answer, kept in the
-   * store with the queue.
+   * would otherwise find it absent and leave the copy. A queued mutation that already names the
+   * placed element, rewritten before a crash, is predicted again over the set. Transcription of the
+   * answer, kept in the store with the queue.
    */
   async #placed(pending: PendingMutation, result: SyncMutationResult, at: number): Promise<void> {
     const { set, element } = pending.mutation;
@@ -345,9 +348,14 @@ export class Queue {
     await this.#replica.apply(record('UPSERT', 'item', pending.itemId, { set, element_id: element, op: 'remove' }));
     await this.#replica.apply(record('UPSERT', 'item', pending.itemId, { set, element_id: placed, op: 'add' }));
     for (const later of await this.pending()) {
-      if (!namesElement(later, pending.itemId, set, element)) continue;
-      const mutation = { ...later.mutation, element: placed } as SyncMutation;
-      await this.#storage.put(QUEUE, later.id, { ...later, mutation });
+      if (later.id === pending.id) continue;
+      let mutation = later.mutation;
+      if (namesElement(later, pending.itemId, set, element)) {
+        mutation = { ...later.mutation, element: placed } as SyncMutation;
+        await this.#storage.put(QUEUE, later.id, { ...later, mutation });
+      } else if (!namesElement(later, pending.itemId, set, placed)) {
+        continue;
+      }
       await this.predict({ kind: later.kind, itemId: later.itemId, set, element: placed } as QueuedWrite, mutation, at);
     }
   }
