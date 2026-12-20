@@ -386,10 +386,12 @@ read `restore_run` for the result instead.
   comes back live), a jumble entry's `target_page_id`, the workspace's pictures
   (`workspace_picture`, 0449) and the acknowledged emergency-access notices
   (`private_hub_access_acknowledgement`, 0448), so members are asked again; an entry's `level` and
-  `part_of_id` and the `level` rows only once the gate has opened. In the rollout that brings the
-  whiteboard's templates, it is the workspace's templates and their files
-  (`whiteboard_template`, `whiteboard_template_media`, 0468) and a board's `background` and
-  `background_color` (0474, 0475). Nothing refuses such a
+  `part_of_id` and the `level` rows only once the gate has opened, and a board's `background` and
+  `background_color` (0474, 0475). Such a pod does not touch the workspace's whiteboard templates
+  (`whiteboard_template`, 0468): they keep their state from before the restore, and the archive's
+  are not brought in. A replace's `DELETE FROM media_object` cascades into
+  `whiteboard_template_media` and empties the templates' file links, so nothing holds those files
+  and the media reconciliation later removes them. Nothing refuses such a
   restore, and the operator has no switch to hold one: the release notes ask administrators not
   to restore until every pod runs the new release.
 
