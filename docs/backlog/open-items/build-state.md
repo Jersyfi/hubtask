@@ -135,9 +135,12 @@ The topic, in the owner's sense:
 - A complete study of the storm test behind #1762: the test, the changes made to it and around
   it, what went wrong since, and what is learned from it. Measured on 2026-12-20
   (`stages/s1.md`, *Point 25 built*): the paced storm holds the neighbour within factor 2, and it
-  does not go red reliably with the tenant share switched off, because four workers hold at most
-  four bulks in flight against a share of two. Whether the storm gets more paced workers than
-  the share admits, so that a missing share turns it red, is this concept's question.
+  does not go red reliably with the tenant share switched off. The one quiet native run with the
+  share off went 24 -> 50 ms, over factor 2, and stayed green only by the 50 ms floor; it is one
+  run. That four workers hold at most four bulks in flight against a share of two is the
+  hypothesis for why, not measured: a storm with more workers was not built. Whether the storm
+  gets more paced workers than the share admits, so that a missing share turns it red, is this
+  concept's question.
 - Which tests run where. Load tests, and every other kind of test for which it makes sense, run
   on the integration server: a real environment that stands, is checked constantly and is learned
   from, instead of one built up anew for each run. How it is configured today is to be read, not
