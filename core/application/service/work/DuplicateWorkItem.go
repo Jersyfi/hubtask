@@ -277,7 +277,10 @@ func (h DuplicateWorkItem) placeFiles(
 	if h.Placing == nil {
 		return nil, nil
 	}
-	var files []shared.ID
+	var (
+		files []shared.ID
+		paths = map[shared.ID]string{}
+	)
 	err := h.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		entries, err := h.entriesToCopy(ctx, plan)
 		if err != nil {
@@ -299,7 +302,12 @@ func (h DuplicateWorkItem) placeFiles(
 			if err != nil {
 				return err
 			}
-			files = append(files, ids...)
+			for index, id := range ids {
+				if _, named := paths[id]; !named {
+					paths[id] = "/attachments/" + strconv.Itoa(index)
+					files = append(files, id)
+				}
+			}
 		}
 		return nil
 	})
@@ -308,12 +316,9 @@ func (h DuplicateWorkItem) placeFiles(
 	}
 	placed := make(map[shared.ID]shared.ID, len(files))
 	for _, id := range files {
-		if _, asked := placed[id]; asked {
-			continue
-		}
 		to, err := h.Placing.Place(ctx, actor, id)
 		if err != nil {
-			return nil, mediaOrNotFound(err, id)
+			return nil, atField(mediaOrNotFound(err, id), paths[id])
 		}
 		placed[id] = to
 	}

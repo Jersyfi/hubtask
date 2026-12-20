@@ -915,3 +915,16 @@ func TestAFileTheProfileDropsIsNotPlaced(t *testing.T) {
 		t.Errorf("the placing was asked about %v", places.asked)
 	}
 }
+
+// A refusal names the file where the source holds it, as the write does.
+func TestARefusedFileIsNamedByItsPlaceInTheSource(t *testing.T) {
+	h := newDuplicateHarness(t)
+	original := h.withTask()
+	h.handler.Placing = &placer{err: shared.ErrNotFound}
+
+	_, err := h.handler.Execute(t.Context(), actor(), DuplicateWorkItemCommand{ItemID: original.ID})
+	fields := shared.AsError(err).Fields
+	if len(fields) != 1 || fields[0].Path != "/attachments/0/media_id" {
+		t.Fatalf("refused at %+v, %v; want /attachments/0/media_id", fields, err)
+	}
+}
