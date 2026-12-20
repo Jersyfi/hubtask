@@ -58,3 +58,27 @@ func TestEveryWriteOfABoardReachesTheChangeLog(t *testing.T) {
 		t.Errorf("the trash was recorded as %+v", log.changes[2])
 	}
 }
+
+// A board's move names its place's field, so that the change log stamps the clock an offline move
+// is merged against (offline-sync.md §4.2); a drawing names none.
+func TestABoardsMoveStampsItsPlaceAndADrawingDoesNot(t *testing.T) {
+	s, _ := placed(t)
+	log := &changeLog{}
+	s.Changes, s.HLC = log, &hlcs{}
+	ctx := context.Background()
+	board, _, err := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Retro"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (MoveWhiteboard{Studio: s}).Execute(ctx, actor(anna), MoveWhiteboardCommand{WhiteboardID: board.ID, ParentPageID: team}); err != nil {
+		t.Fatal(err)
+	}
+	moved := log.changes[len(log.changes)-1]
+	if moved.EntityID != board.ID || moved.Field != "parent_page_id" || moved.Op != changelog.Upsert ||
+		moved.Payload["parent_page_id"] != team.String() || moved.Payload["title"] != "Retro" {
+		t.Errorf("the move was recorded as %+v", moved)
+	}
+	if log.changes[0].Field != "" {
+		t.Errorf("a creation names the field %q", log.changes[0].Field)
+	}
+}

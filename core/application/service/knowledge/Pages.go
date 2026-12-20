@@ -800,7 +800,7 @@ func (h MovePage) Execute(ctx context.Context, actor appshared.ActorContext, cmd
 		}
 		next.Version = current.Version + 1
 		page = next
-		if err := h.Space.announce(ctx, actor, next); err != nil {
+		if err := h.Space.announceField(ctx, actor, domain.FieldParentID, next); err != nil {
 			return err
 		}
 		return h.Space.record(ctx, actor, PageMovedAction, pageTarget, next.ID, []audit.Change{

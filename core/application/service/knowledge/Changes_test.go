@@ -63,3 +63,29 @@ func TestEveryWriteOfAPageReachesTheChangeLog(t *testing.T) {
 		t.Errorf("the trash told the log of %v, want both pages", trashed)
 	}
 }
+
+// A page's move names its place's field, so that the change log stamps the clock an offline move
+// is merged against (offline-sync.md §4.2); an edit names none, and the record stays the whole page
+// an older client applies.
+func TestAPagesMoveStampsItsPlaceAndAnEditDoesNot(t *testing.T) {
+	f := newFixture()
+	log := &changeLog{}
+	f.space.Changes, f.space.HLC = log, &hlcs{}
+	parent := f.create(t, anna, hub, "", "Handbook", "Travel")
+	child := f.create(t, anna, hub, "", "Trains", "Book early")
+	if _, err := (MovePage{Space: f.space}).Execute(context.Background(), as(anna), MovePageCommand{
+		PageID: child.ID, ParentID: parent.ID,
+	}); err != nil {
+		t.Fatalf("MovePage: %v", err)
+	}
+	moved := log.changes[len(log.changes)-1]
+	if moved.EntityID != child.ID || moved.Field != "parent_id" || moved.Op != changelog.Upsert ||
+		moved.Payload["parent_id"] != parent.ID.String() || moved.Payload["title"] != "Trains" {
+		t.Errorf("the move was recorded as %+v", moved)
+	}
+	for _, change := range log.changes[:len(log.changes)-1] {
+		if change.Field != "" {
+			t.Errorf("a creation names the field %q", change.Field)
+		}
+	}
+}

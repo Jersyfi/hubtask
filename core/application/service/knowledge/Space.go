@@ -153,6 +153,13 @@ type Drafting struct {
 
 // announce records each page as it now stands, body included, filed under its hub.
 func (s Space) announce(ctx context.Context, actor appshared.ActorContext, pages ...domain.Page) error {
+	return s.announceField(ctx, actor, "", pages...)
+}
+
+// announceField is announce naming the one field the write is about, so that the change log
+// stamps its clock (offline-sync.md §4.2). Only a move names one, never this shared path's other
+// writers: a field's clock is what an offline write of that field is merged against.
+func (s Space) announceField(ctx context.Context, actor appshared.ActorContext, field string, pages ...domain.Page) error {
 	if s.Changes == nil {
 		return nil
 	}
@@ -174,7 +181,7 @@ func (s Space) announce(ctx context.Context, actor appshared.ActorContext, pages
 	for _, page := range pages {
 		change := changelog.Change{
 			TenantID: actor.TenantID, Entity: domain.DocumentKind, EntityID: page.ID, Op: changelog.Upsert,
-			ContainerID: page.HubID, ActorID: actor.AccountID, HLC: s.HLC.Next(),
+			ContainerID: page.HubID, ActorID: actor.AccountID, HLC: s.HLC.Next(), Field: field,
 			Payload: PageOutput(page, true, now),
 		}
 		// A change is told to every reader of the hub; a page behind a restriction is not theirs

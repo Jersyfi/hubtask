@@ -205,12 +205,19 @@ type ProductsInUse interface {
 // announce records the board as it now stands, its scene included, filed under its hub; a trashed
 // board's record says so, as a page's does.
 func (s Studio) announce(ctx context.Context, actor appshared.ActorContext, board domain.Board) error {
+	return s.announceField(ctx, actor, "", board)
+}
+
+// announceField is announce naming the one field the write is about, so that the change log
+// stamps its clock (offline-sync.md §4.2). Only a move names one: a field's clock is what an
+// offline write of that field is merged against.
+func (s Studio) announceField(ctx context.Context, actor appshared.ActorContext, field string, board domain.Board) error {
 	if s.Changes == nil {
 		return nil
 	}
 	return s.Changes.Record(ctx, changelog.Change{
 		TenantID: actor.TenantID, Entity: domain.DocumentKind, EntityID: board.ID, Op: changelog.Upsert,
-		ContainerID: board.HubID, ActorID: actor.AccountID, HLC: s.HLC.Next(),
+		ContainerID: board.HubID, ActorID: actor.AccountID, HLC: s.HLC.Next(), Field: field,
 		Payload: BoardOutput(board, len(board.Scene.Elements), true),
 	})
 }
