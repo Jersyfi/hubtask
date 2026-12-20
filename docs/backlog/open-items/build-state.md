@@ -63,7 +63,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | U.1 Import kinds (#1982), own pull request | closed (merged 2026-12-19) | its pull request |
 | U.2 Files claimed (#2030), own pull request | closed (merged 2026-12-20) | its pull request (#2035) |
 | 1 Supply chain and CI | in progress: the storm red on CI's runner (nightly 50577373233), measured; point 25's proposal waits on the owner | `stages/s1.md` |
-| 2 Files, erasure and privacy | in progress: steps 1 to 8 built, step 5's scenes compared | `stages/s2.md` |
+| 2 Files, erasure and privacy | in progress: steps 1 to 8 built, step 9's server built, step 5's scenes compared | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | open | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | open | `stages/s4.md` |
 | 5 Live documents and the sync engine | open | `stages/s5.md` |
@@ -86,15 +86,15 @@ State on 2026-12-20:
 - Next: the owner chooses among point 25's three options (the stage file's proposal); then the
   checkpoint's CI run; then stage 2's cut.
 - Alert 153 waits on the owner (`stages/s1.md`, *Not done*).
-- Stage 2: steps 1 to 8 are built (`stages/s2.md`, *Record*). Next: step 9, #1963 (contract
-  `placed_media_id` on `PageMediaAttachment` and `holder` on `startMediaEditing`, `contract.md`
-  §2.6; migration 0494, `data.md` §2.5 - `db/migrations` ends at 0481, 0494 is free; the one "may
-  write a holder" function, `application.md` §2.6; check the brief in `s2.md` against
-  `Wopi.go:418`, `whiteboard/Files.go`, `knowledge/Media.go` first); then step 10; then the scene
-  `pictures-refused` and the trail's *About* (`s2.md`, *Not done*); then the checkpoint's gates,
-  each on its own line, with `make e2e SUITES="privacy whiteboardmedia fileviewer branding"`.
-  `make check` compares its own `make generate` before and after: run it on the committed tree
-  and read its exit code, not a pipe's.
+- Stage 2: steps 1 to 8 and step 9's server are built (`stages/s2.md`, *Record*). Next: step 9's
+  web app, exactly as `s2.md` *Not done* lists it (`placeCarried` with `placed_media_id`, the
+  paste and the new board from an export, the page's attach, the viewer's `holder` on
+  `startEditing`), tests red first, then the walks `whiteboardmedia` and `fileviewer`; then step
+  10 (its documents include `data.md` §2.5's false sentence, P-S2-9); then the scene
+  `pictures-refused`, the trail's *About* and the MCP check of `replaceCases`; then the
+  checkpoint's gates, each on its own line, with `make e2e SUITES="privacy whiteboardmedia
+  fileviewer branding"`. `make check` compares its own `make generate`: run it on the committed
+  tree and read its exit code, not a pipe's.
 - For stage 6: the design system's `Banner` gives its warning tone `role="alert"`; the privacy
   case's waiting banner needs a status read in the page's order (`clients.md` §2). A `role` (or
   `live`) property on `Banner` that leaves today's users as they are, with its story and test, then
