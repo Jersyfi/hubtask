@@ -2139,7 +2139,6 @@ function unaffectedBy(
   return unaffected !== undefined && entry.state.status === 'ready' && unaffected(record, entry.request, entry.state.data);
 }
 
-/** A failure that never reached the server: no answer at all, or none in time. */
 /**
  * How many of the waiting mutations the next push carries, at most `limit`: the batch ends after an
  * attachment's `SET_ADD` that a later mutation of the same entry, set and element follows, so that
@@ -2155,6 +2154,7 @@ function settledBefore(waiting: readonly PendingMutation[], limit: number): numb
   return limit;
 }
 
+/** A failure that never reached the server: no answer at all, or none in time. */
 function unreachable(error: TransportError): boolean {
   return error.kind === 'offline' || error.kind === 'timeout';
 }
