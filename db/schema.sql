@@ -825,10 +825,8 @@ CREATE TABLE identity_provider (
   created_at            timestamptz NOT NULL,
   updated_at            timestamptz,
   version               integer NOT NULL DEFAULT 1,
-  -- An installation row's count of workspaces that switched it on, moved only through
-  -- move_provider_offer, and when its offer ends (ADR-0076, migration 0114). A workspace's own row
-  -- keeps zero and NULL.
-  offered_workspaces    integer NOT NULL DEFAULT 0,
+  -- When an installation row's offer ends (ADR-0076, migration 0114); a workspace's own row keeps
+  -- NULL. How many workspaces switched it on is counted where it is read (count_provider_offers).
   withdraw_at           timestamptz,
   -- What somebody the provider brings in new gets (migration 0132): one role on the workspace, or
   -- one group of it, or nothing (both NULL). Never on the installation's rows, never OWNER.
@@ -5316,21 +5314,9 @@ $$;
 REVOKE ALL ON FUNCTION resolve_single_operator_account(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION resolve_single_operator_account(text) TO hubtask_app;
 
--- ============ An offered provider's count (ADR-0076 §1) ====================
--- A workspace's switch moves the installation row's count by one step, and nothing else.
-CREATE OR REPLACE FUNCTION move_provider_offer(provider uuid, step integer) RETURNS void
-LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  UPDATE identity_provider
-  SET offered_workspaces = greatest(0, offered_workspaces + step)
-  WHERE id = provider AND tenant_id IS NULL AND step IN (-1, 1)
-$$;
-
-REVOKE ALL ON FUNCTION move_provider_offer(uuid, integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION move_provider_offer(uuid, integer) TO hubtask_app;
-
 -- Counted where it is read, since 0115 (ADR-0077 §1): how many live workspaces name the provider among
--- their own switches - a number, never which, and only outside a workspace. The column and the
--- function above stay for one release. Since 0133 an invite-only offer the installation's lock on the
+-- their own switches - a number, never which, and only outside a workspace. The stored count it
+-- replaced went with 0482. Since 0133 an invite-only offer the installation's lock on the
 -- ways in turns on (identity.md §18) counts every live workspace, whatever their own switches say.
 -- Since 0167 a plan's lock does the same for every live workspace on that plan, where the
 -- installation does not lock the ways in itself (multi-tenancy.md §4.2).
