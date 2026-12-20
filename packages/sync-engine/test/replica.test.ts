@@ -452,6 +452,30 @@ test('UC-SYN-04 check 1, offline-sync.md §6: the filing snapshot files what it 
   assert.deepEqual(await storage.get(META, 'resynchronisations'), { filing: 'done' });
 });
 
+// C-91: a reload between the filing snapshot's cursor and its sweep leaves the request pending,
+// so the next start reads the copy whole again and sweeps then.
+test('UC-SYN-04 check 1, offline-sync.md §6: a sweep a reload cut short runs with the next start', async () => {
+  const storage = new MemoryStorage();
+  const LOST_PAGE = '0192f000-0000-7000-8000-0000000000b8';
+  await storage.put('pages', PAGE, { id: PAGE, document: { id: PAGE, hub_id: HUB, title: 'Notes' }, version: 1, seenAt: 0, containerId: HUB });
+  await unfiled(storage, 'pages', LOST_PAGE, { hub_id: 'a-hub-no-longer-read', title: 'Theirs' });
+  await storage.put(META, 'position', { cursor: 'c-300', at: 0 });
+  await storage.put(META, 'resynchronisations', { filing: 'pending' });
+  const transport = new FakeTransport()
+    .snapshotSessions({ records: [whole('page', PAGE, { hub_id: HUB, title: 'Notes' }, HUB)], cursor: 'c-400' })
+    .streamSessions({ open: true })
+    .answer('/sync:pull', { changes: [], cursor: 'c-300', has_more: false });
+  const { engine } = await attached(transport, storage);
+  const stop = engine.listen({ pathsFor });
+  await settle(30);
+  stop();
+
+  assert.equal(transport.snapshots.length, 1, 'the copy is read whole again');
+  assert.equal(await held(storage, 'page', LOST_PAGE), undefined, 'the sweep ran with it');
+  assert.equal((await held(storage, 'page', PAGE))?.containerId, HUB);
+  assert.deepEqual(await storage.get(META, 'resynchronisations'), { filing: 'done' });
+});
+
 test('§9.4: sync.cursor_too_old empties the store and resynchronises; the device stays', async () => {
   const transport = new FakeTransport()
     .snapshotSessions({ records: WORKSPACE.slice(0, 5), cursor: 'c-old' }, { records: WORKSPACE, cursor: 'c-new' })
