@@ -62,9 +62,9 @@ alone five times and its cause is found and recorded; it is never retried until 
 | 0 Housekeeping on GitHub | closed (2026-12-19) | no stage file: nothing on the branch |
 | U.1 Import kinds (#1982), own pull request | closed (merged 2026-12-19) | its pull request |
 | U.2 Files claimed (#2030), own pull request | closed (merged 2026-12-20) | its pull request (#2035) |
-| 1 Supply chain and CI | done (worker): point 25 built as the owner decided (the storm paced, reporting only in the nightly); the review of this change and the CI run open | `stages/s1.md` |
-| 2 Files, erasure and privacy | done (worker): the fourth to sixth fix reviews and the leftovers answered; the orchestrator's check and the CI run open | `stages/s2.md` |
-| 3 Audit trail, managed database, restore, recovery doors | built: steps 1 to 13 (`32e5a8302` to the record), #1407's two `ask_yourself` keys waiting for the owner; the interim and checkpoint reviews and the re-review answered; closing waits only for a green CI run | `stages/s3.md` |
+| 1 Supply chain and CI | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: alert 153 | `stages/s1.md` |
+| 2 Files, erasure and privacy | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959) | `stages/s2.md` |
+| 3 Audit trail, managed database, restore, recovery doors | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: the single mode's words, the read across gone workspaces, a guest as owner | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | in progress: the cut, steps 1 to 7 built (`3404692fa` to the record); step 8 next | `stages/s4.md` |
 | 5 Live documents and the sync engine | open | `stages/s5.md` |
 | 5p1 Page restore, Part 1 | open | `stages/s5.md` |
