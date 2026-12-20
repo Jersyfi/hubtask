@@ -65,7 +65,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | 1 Supply chain and CI | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: alert 153 | `stages/s1.md` |
 | 2 Files, erasure and privacy | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959) | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: the single mode's words, the read across gone workspaces, a guest as owner | `stages/s3.md` |
-| 4 The copy on the device and the offline queue | in progress: the cut, steps 1 to 7 built (`3404692fa` to the record); step 8 next | `stages/s4.md` |
+| 4 The copy on the device and the offline queue | built (2026-12-21): steps 1 to 9 and P-S4-21; waiting for checkpoint 4's review and one CI run | `stages/s4.md` |
 | 5 Live documents and the sync engine | open | `stages/s5.md` |
 | 5p1 Page restore, Part 1 | open | `stages/s5.md` |
 | 5p2 Page restore, Part 2, after its own review | open | `stages/s5.md` |
@@ -78,11 +78,10 @@ alone five times and its cause is found and recorded; it is never retried until 
 
 State on 2026-12-20:
 
-- Stage 4 (`stages/s4.md`): the cut and its brief stand, the brief's question answered (item 7);
-  step 1 measured (the removal stays one walk), step 2 (the captured bytes) and step 3 (the
-  filing, the answer after a revocation, the web app's `filing` request) built; step 4 (#1894),
-  step 5 (the contract), step 6 (the server's moves, `offline_moves`) and step 7 (the stale timer
-  stop) built. Next, exactly: step 8 (#1810, the client's moves), then step 9, then checkpoint 4.
+- Stage 4 (`stages/s4.md`): steps 1 to 9 built, P-S4-21 fixed (the purge takes a page's and a
+  board's field clocks). Next, exactly: checkpoint 4's independent review, then one CI run by
+  hand. What stays open is under *Not done* there: the waiting mark against the scene (a
+  design-system change, for stage 6), C-91's own test, a board's move in the integration test.
   Nothing for the owner.
 
 - Stage 3 is built (`stages/s3.md`, *Record*). Steps 1 to 12 are built or measured; #1584
