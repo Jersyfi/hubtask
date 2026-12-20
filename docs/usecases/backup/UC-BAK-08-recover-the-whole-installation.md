@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-09, P-10, P-11]
 state: partial
 tasks: [H-10, H-13, CP-06]
-checked_by: [core/application/service/backup/Apply_test.go, test/integration/legal_hold_replace_test.go, core/application/service/backup/ArchivedHolds_test.go, test/integration/erasure_reapply_test.go, test/integration/recovered_erasures_test.go, core/application/service/privacy/ReapplyErasures_test.go]
+checked_by: [core/application/service/backup/Apply_test.go, test/integration/legal_hold_replace_test.go, core/application/service/backup/ArchivedHolds_test.go, test/integration/erasure_reapply_test.go, test/integration/recovered_erasures_test.go, core/application/service/privacy/ReapplyErasures_test.go, core/application/service/privacy/ReplaceCases_test.go, test/integration/replaced_cases_test.go]
 ---
 
 # Recover the whole installation after losing the server
@@ -35,8 +35,11 @@ with a sentence that names this procedure and who runs it.
 2. The operator's point-in-time recovery is a documented runbook one person can follow without the
    project's automation.
 3. Before traffic is admitted after a point-in-time recovery, the legal holds placed after the
-   restore point are placed again, and then the erasures completed after it are re-applied; a hold
-   released after the restore point stays in force until its owner releases it again.
+   restore point are placed again, then the data subject cases of the rewound period are written
+   again in their latest state — a completed restriction restricts the account again —, and then
+   the erasures completed after it are re-applied; a workspace whose deletion was requested in the
+   rewound period is named to the operator; a hold released after the restore point stays in force
+   until its owner releases it again.
 4. A self-hoster on Compose has a documented dump-and-restore procedure for the database and the
    media together.
 5. The system backups are kept 35 days and no longer.
