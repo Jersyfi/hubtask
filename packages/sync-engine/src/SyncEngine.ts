@@ -20,7 +20,7 @@ import type { ChangeRecord } from './schema.ts';
 import { META, Replica, collectionOf } from './replica.ts';
 import { boundedIdentity, mintUuidV7, type DeviceIdentity } from './device.ts';
 import { HybridClock, formatHlc } from './hlc.ts';
-import { Queue, mutationOf, rewriteOf, subjectOf } from './queue.ts';
+import { Queue, mutationOf, namesElement, rewriteOf, subjectOf } from './queue.ts';
 import type { PendingMutation, QueueState, QueuedWrite, SyncMutationResult } from './schema.ts';
 
 /** How long a read may take before it is abandoned. A number, because "no deadline" is not one. */
@@ -1040,7 +1040,7 @@ export class SyncEngine {
         continue;
       }
       const capture = waiting.findIndex((each) => each.kind === 'ATTACHMENT_CAPTURE');
-      const pending = waiting.slice(0, capture < 0 ? PUSH_BATCH : Math.min(capture, PUSH_BATCH));
+      const pending = waiting.slice(0, settledBefore(waiting, capture < 0 ? PUSH_BATCH : Math.min(capture, PUSH_BATCH)));
       let answer: { results?: readonly SyncMutationResult[]; cursor?: string | null };
       try {
         answer = (await this.#attempt(() => {
@@ -2140,6 +2140,20 @@ function unaffectedBy(
 }
 
 /** A failure that never reached the server: no answer at all, or none in time. */
+/**
+ * How many of the waiting mutations the next push carries, at most `limit`: the batch ends after a
+ * `SET_ADD` that a later mutation of the same entry, set and element follows, so that the answer's
+ * placed element reaches that mutation before it is sent (`Queue.settle`).
+ */
+function settledBefore(waiting: readonly PendingMutation[], limit: number): number {
+  for (let i = 0; i < Math.min(limit, waiting.length); i += 1) {
+    const add = waiting[i];
+    if (add?.kind !== 'SET_ADD') continue;
+    if (waiting.slice(i + 1).some((later) => namesElement(later, add.itemId, add.mutation.set, add.mutation.element))) return i + 1;
+  }
+  return limit;
+}
+
 function unreachable(error: TransportError): boolean {
   return error.kind === 'offline' || error.kind === 'timeout';
 }

@@ -299,6 +299,9 @@ resulting object), `rejected` (with a stable code, its `params` and the `field_e
 document would carry) or `conflict` (with both values, §5). An `applied` `SET_ADD` whose element
 the server put differently names it in `placed_element`: an office file the person may only read
 is attached as their own copy, and the device's set holds the copy in place of the file it sent.
+A repeated push answers the same `placed_element` from the operation log. A mutation still queued
+for the same entry and set that names the sent element is rewritten to the placed one when the
+answer arrives; so that it is, a push ends after a `SET_ADD` that such a mutation follows.
 
 * **The client assigns IDs** (UUIDv7): a repeated push is idempotent, and an item created offline has its final identity at once. An identifier already held — in this workspace or another, since every primary key is global — refuses the creation as `<area>.id_taken` (a `REJECTED` result, not a failure pushed again); it never reaches the row that holds it.
 * **An `op_id` per mutation** is kept server-side for the offline window (`HUBTASK_TOMBSTONE_WINDOW`, 90 days by default — the one period the change log, the operation log and the tombstones share, retention kind `SYNC_LOG`); a duplicate push takes effect exactly once.

@@ -115,6 +115,12 @@ export function mutationOf(write: QueuedWrite, opId: string, stamp: () => string
   return mutation as SyncMutation;
 }
 
+/** Whether a queued mutation adds the element to or removes it from the entry's set. */
+export function namesElement(pending: PendingMutation, itemId: string, set: unknown, element: unknown): boolean {
+  return (pending.kind === 'SET_ADD' || pending.kind === 'SET_REMOVE') && pending.itemId === itemId
+    && pending.mutation.set === set && pending.mutation.element === element;
+}
+
 /** Whether a kind writes the workspace's vocabulary rather than an entry (§4.4). */
 export function onEntity(kind: QueuedKind): boolean {
   return kind === 'ENTITY_UPSERT' || kind === 'ENTITY_PATCH' || kind === 'ENTITY_DELETE';
@@ -277,7 +283,7 @@ export class Queue {
     switch (result.result) {
       case 'APPLIED':
       case 'MERGED':
-        await this.#placed(pending, result);
+        await this.#placed(pending, result, at);
         await this.#adopt(entity, entityId, result.server_state ?? null, pending);
         return;
       case 'CONFLICT':
@@ -327,14 +333,23 @@ export class Queue {
 
   /**
    * The element the server put where it differs from the one pushed - an office file attached as
-   * the person's own copy - takes the pushed one's place in the set. Transcription of the answer.
+   * the person's own copy - takes the pushed one's place in the set, and in every mutation still
+   * queued for the same entry and set that names the pushed one: a removal of the pushed element
+   * would otherwise find it absent and leave the copy. Transcription of the answer, kept in the
+   * store with the queue.
    */
-  async #placed(pending: PendingMutation, result: SyncMutationResult): Promise<void> {
+  async #placed(pending: PendingMutation, result: SyncMutationResult, at: number): Promise<void> {
     const { set, element } = pending.mutation;
     const placed = result.placed_element;
     if (pending.kind !== 'SET_ADD' || !set || !element || !placed || placed === element) return;
     await this.#replica.apply(record('UPSERT', 'item', pending.itemId, { set, element_id: element, op: 'remove' }));
     await this.#replica.apply(record('UPSERT', 'item', pending.itemId, { set, element_id: placed, op: 'add' }));
+    for (const later of await this.pending()) {
+      if (!namesElement(later, pending.itemId, set, element)) continue;
+      const mutation = { ...later.mutation, element: placed } as SyncMutation;
+      await this.#storage.put(QUEUE, later.id, { ...later, mutation });
+      await this.predict({ kind: later.kind, itemId: later.itemId, set, element: placed } as QueuedWrite, mutation, at);
+    }
   }
 
   /** The server's state over the prediction, and the mark cleared. */

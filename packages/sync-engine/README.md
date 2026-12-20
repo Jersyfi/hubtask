@@ -133,7 +133,8 @@ order, and its **prediction** is applied to the replica marked `pending`. `push(
 at most 500 in order, on every reconnect, at `reconnect()` and at once when something is queued
 while the server answers, and applies each result as the server's word: `APPLIED` and `MERGED`
 write `server_state` over the prediction (a `SET_ADD`'s `placed_element` takes the pushed
-element's place in the set), `CONFLICT` writes the server's state and keeps both values in `conflicts`,
+element's place in the set and in the queued mutations of that entry and set that name it; a batch
+ends after a `SET_ADD` such a mutation follows), `CONFLICT` writes the server's state and keeps both values in `conflicts`,
 `REJECTED` keeps the mutation with its code in `rejected` until dismissed. A push that does not
 reach the server leaves the queue as it was; `sync.device_revoked` empties the copy, forgets the
 device and keeps what the queue held as refused. `queue()` publishes the count, the oldest moment,

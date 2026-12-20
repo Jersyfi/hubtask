@@ -760,6 +760,100 @@ test('an APPLIED SET_ADD that names a placed element holds it in place of the on
   assert.deepEqual((await item(storage))?.sets?.labels, [PLACED], 'the set holds the element the server put');
 });
 
+/**
+ * The server's set for the placed-element tests: an addition of `LABEL` puts `PLACED` (the
+ * person's own copy), a removal of an element the set does not hold changes nothing and answers
+ * `MERGED`, as `sync/Set.go` does. One answer per op_id, as the operation log keeps it.
+ */
+function placingServer(transport: PushingTransport, placed: string): Set<string> {
+  const held = new Set<string>();
+  const answers = new Map<string, SyncMutationResult>();
+  transport.results = (mutation) => {
+    const known = answers.get(String(mutation.op_id));
+    if (known) return known;
+    const element = String(mutation.element);
+    const state = { id: mutation.item_id, title: 'Buy milk', version: 4 };
+    let answer: SyncMutationResult;
+    if (mutation.kind === 'SET_ADD') {
+      const put = element === LABEL ? placed : element;
+      held.add(put);
+      answer = { op_id: mutation.op_id, result: 'APPLIED', entity_id: mutation.item_id, server_state: state, ...(put !== element ? { placed_element: put } : {}) };
+    } else if (held.delete(element)) {
+      answer = { op_id: mutation.op_id, result: 'APPLIED', entity_id: mutation.item_id, server_state: state };
+    } else {
+      answer = { op_id: mutation.op_id, result: 'MERGED', entity_id: mutation.item_id, server_state: state };
+    }
+    answers.set(String(mutation.op_id), answer);
+    return answer;
+  };
+  return held;
+}
+
+test('a removal queued after an addition the server placed differently removes what the server put', async () => {
+  const PLACED = '0192f000-0000-7000-8000-0000000000e9';
+  const { transport, engine, storage } = await synced();
+  const server = placingServer(transport, PLACED);
+  transport.down = true;
+  await engine.mutate('PUT', `/items/${ITEM}/labels/${LABEL}`, undefined);
+  await engine.mutate('DELETE', `/items/${ITEM}/labels/${LABEL}`, undefined);
+
+  transport.down = false;
+  await engine.push();
+
+  assert.deepEqual([...server], [], 'the server still holds the element it put');
+  assert.deepEqual((await item(storage))?.sets?.labels ?? [], [], 'the device still holds an element');
+  assert.equal((await storage.all(QUEUE)).length, 0);
+});
+
+for (const [name, open] of STORES) {
+  test(`over ${name}, the rewritten removal is kept in the queue across a stop and pushed after it`, async () => {
+    const PLACED = '0192f000-0000-7000-8000-0000000000e9';
+    const storage = open();
+    const { transport, engine } = await synced(storage);
+    const server = placingServer(transport, PLACED);
+    const answer = transport.results;
+    transport.down = true;
+    await engine.mutate('PUT', `/items/${ITEM}/labels/${LABEL}`, undefined);
+    await engine.mutate('DELETE', `/items/${ITEM}/labels/${LABEL}`, undefined);
+
+    // The connection goes once the addition is answered: the removal waits in the store.
+    transport.down = false;
+    transport.results = (mutation) => {
+      const result = answer(mutation);
+      if (mutation.kind === 'SET_ADD') transport.down = true;
+      return result;
+    };
+    await engine.push();
+    const waiting = await storage.all<{ mutation: SyncMutation }>(QUEUE);
+    assert.deepEqual(waiting.map((each) => [each.mutation.kind, each.mutation.element]), [['SET_REMOVE', PLACED]]);
+    assert.deepEqual((await item(storage))?.sets?.labels ?? [], [], 'the prediction holds the element the server put');
+
+    transport.results = answer;
+    transport.down = false;
+    await engine.push();
+    assert.deepEqual([...server], []);
+    assert.deepEqual((await item(storage))?.sets?.labels ?? [], []);
+  });
+}
+
+test('an addition whose answer was lost is answered again with its placed element, and the removal after it follows', async () => {
+  const PLACED = '0192f000-0000-7000-8000-0000000000e9';
+  const { transport, engine, storage } = await synced();
+  const server = placingServer(transport, PLACED);
+  transport.down = true;
+  await engine.mutate('PUT', `/items/${ITEM}/labels/${LABEL}`, undefined);
+  await engine.mutate('DELETE', `/items/${ITEM}/labels/${LABEL}`, undefined);
+
+  transport.down = false;
+  transport.dropNextAnswer = true;
+  await engine.push();
+  await engine.push();
+
+  assert.deepEqual([...server], []);
+  assert.deepEqual((await item(storage))?.sets?.labels ?? [], []);
+  assert.equal((await storage.all(QUEUE)).length, 0);
+});
+
 test('an APPLIED SET_ADD without a placed element keeps the element pushed', async () => {
   const { transport, engine, storage } = await synced();
   transport.down = true;
