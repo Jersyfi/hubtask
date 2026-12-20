@@ -795,7 +795,11 @@ an exception to a rule that does not bend, and so is 0485's `move_audit_default_
 point 48's option (1) or (2), whatever point 3 chooses; both points say so. Its bound: an owner's
 definer function, executed by the leader's system scope (or by an operator's command, point 48's
 option (2)); one workspace at a time; the caller's value restored before the function returns;
-every read also names the workspace in its predicate. When built, the exception is recorded in
+every read also names the workspace in its predicate. One part of it, as built, reads across
+workspaces, and only where the owner bypasses row level security (superuser or `BYPASSRLS`): the
+default's aged count (0484) and the move's month search (0485) read the rows of the workspaces no
+longer in `tenant` together, as a count and an earliest moment, returning no row. It widens the
+bound the owner released and waits for the owner's word (`stages/s3.md`, *For the owner*). When built, the exception is recorded in
 `multi-tenancy.md` beside rule 3's wrapper, and the gate's comment names each function that ships:
 the two drop functions, 0485's move, or all three.
 

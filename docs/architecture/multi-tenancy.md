@@ -59,6 +59,12 @@ CREATE POLICY tenant_isolation ON work_item
   system scope; one workspace at a time; every read also names the workspace in its predicate, which
   is what bounds it where the owner is a superuser; the caller's value restored before the function
   returns. No standing read across workspaces is added.
+  One part of it reads across workspaces, and only where the owner bypasses row level security
+  (superuser or `BYPASSRLS`): 0484's count of the default partition's aged entries and 0485's
+  search for the oldest month each read the rows of the workspaces no longer in `tenant` together,
+  as an aggregate only - a count and an earliest moment; no row is returned and no other workspace
+  is read. On a database whose owner is bound by `FORCE` these reads see nothing, and such rows
+  raise no alert there (RB-A34).
 * A nested unit of work may not switch tenant (`postgres.tenant_switch_in_transaction`); a helper
   that may run inside somebody else's transaction reads in the ambient scope.
 * Without a context, every query returns zero rows — "nothing found", never another tenant's data.
