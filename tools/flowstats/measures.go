@@ -18,6 +18,7 @@ import (
 type value struct {
 	n       float64
 	numeric bool
+	of      int // the runs a percent is taken over; 0 where the value counts no runs
 	text    string
 	why     string // not measured, and why
 }
@@ -107,10 +108,12 @@ func inOrder(found map[string]measure, github bool) []measure {
 var thresholdsFile []byte
 
 // threshold is what the owner set for one measure: a ceiling, a rule against rising, or the
-// level the badge holds at least. Project is the badge's project on the badge site, 0 until the
+// level the badge holds at least. MinRuns is the fewest runs a ceiling is held over; below it the
+// measure is reported and holds nothing (ci-cd.md §11). Project is the badge's project on the badge site, 0 until the
 // project is registered there.
 type threshold struct {
 	Max     *float64 `json:"max,omitempty"`
+	MinRuns int      `json:"min_runs,omitempty"`
 	Rule    string   `json:"rule,omitempty"`
 	Level   string   `json:"level,omitempty"`
 	Project int      `json:"project,omitempty"`
@@ -123,6 +126,8 @@ const (
 
 func (t threshold) String() string {
 	switch {
+	case t.Max != nil && t.MinRuns > 0:
+		return "≤ " + strconv.FormatFloat(*t.Max, 'f', -1, 64) + ", from " + strconv.Itoa(t.MinRuns) + " runs"
 	case t.Max != nil:
 		return "≤ " + strconv.FormatFloat(*t.Max, 'f', -1, 64)
 	case t.Rule == noRise:
@@ -165,6 +170,8 @@ func parseThresholds(data []byte) (map[string]threshold, error) {
 			return nil, fmt.Errorf("%q has the unknown rule %q", id, t.Rule)
 		case (t.Level != "" || t.Project != 0) && id != badgeMeasure:
 			return nil, fmt.Errorf("%q is not the badge: it takes no level and no project", id)
+		case t.MinRuns < 0 || (t.MinRuns > 0 && t.Max == nil):
+			return nil, fmt.Errorf("%q takes a minimum of runs only beside a max, and none below zero", id)
 		case t.Project < 0:
 			return nil, fmt.Errorf("%q has a project below zero", id)
 		}
@@ -202,6 +209,8 @@ func held(m measure, limits map[string]threshold) (t threshold, over, known bool
 		return t, false, false
 	}
 	switch {
+	case t.Max != nil && m.now.of < t.MinRuns:
+		return t, false, false
 	case t.Max != nil:
 		return t, m.now.n > *t.Max, true
 	case t.Rule == noRise:

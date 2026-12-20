@@ -132,6 +132,34 @@ func TestAMeasureWithoutASourceSaysSo(t *testing.T) {
 
 var sectionRow = regexp.MustCompile("(?m)^\\| [^|]+ \\| `([a-z_]+)` \\| ([^|]+) \\|$")
 
+// A percent over a sample below the threshold's minimum breaches nothing and comes back within
+// nothing: one re-run in four runs is 25 percent (ci-cd.md §11). From the minimum on it
+// breaches as before.
+func TestAPercentOverTooFewRunsHoldsNoThreshold(t *testing.T) {
+	limits, err := parseThresholds([]byte(`{"main_second_attempt_percent": {"max": 10, "min_runs": 10}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	few := inOrder(map[string]measure{
+		"main_second_attempt_percent": {now: counted(25, "%.0f", 4, "runs"), before: counted(0, "%.0f", 5, "runs")},
+	}, true)
+	if found := breaches(few, limits, week); len(found) != 0 {
+		t.Errorf("4 runs breached: %+v", found)
+	}
+	if standing := within(few, limits); len(standing) != 0 {
+		t.Errorf("4 runs came back within: %+v", standing)
+	}
+	enough := inOrder(map[string]measure{
+		"main_second_attempt_percent": {now: counted(20, "%.0f", 10, "runs"), before: counted(0, "%.0f", 5, "runs")},
+	}, true)
+	if found := breaches(enough, limits, week); len(found) != 1 {
+		t.Errorf("10 runs at 20 percent breached %d times, want once", len(found))
+	}
+	if got := limits["main_second_attempt_percent"].String(); got != "≤ 10, from 10 runs" {
+		t.Errorf("the threshold reads %q", got)
+	}
+}
+
 // ci-cd.md §11 is where the owner reads the thresholds, thresholds.json where the tool does: the
 // two say the same.
 func TestTheDocumentAndTheFileHoldTheSameThresholds(t *testing.T) {

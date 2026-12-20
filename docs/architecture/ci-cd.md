@@ -537,7 +537,8 @@ measure, and the weeks after go like this:
 | not measured, or a rule without the earlier value it compares with | any | nothing |
 
 A "does not rise" measure is within its threshold in the week after it rose, at the higher
-value: the rule is about the rise.
+value: the rule is about the rise. A percent "from 10 runs" is reported over fewer runs and holds
+nothing there: one re-run in four runs is 25 percent (the owner's decision of 2026-12-19).
 
 The badge's row breaches when its level is below the one asked for, and its finding is titled
 "Flow report: OpenSSF Best Practices badge is below its threshold". The badge's project on the
@@ -547,8 +548,8 @@ changes no threshold.
 | Measure | Id | Threshold |
 |---|---|---|
 | Pull request run, last attempt, median wall minutes | `pr_run_median_minutes` | ≤ 20 |
-| Pull request runs failed, percent | `pr_runs_failed_percent` | ≤ 15 |
-| `main` runs needing a second attempt, percent | `main_second_attempt_percent` | ≤ 10 |
+| Pull request runs failed, percent | `pr_runs_failed_percent` | ≤ 15, from 10 runs |
+| `main` runs needing a second attempt, percent | `main_second_attempt_percent` | ≤ 10, from 10 runs |
 | Hours `main` was red | `main_red_hours` | ≤ 2 |
 | `fix` pull requests merged within seven days of a `feat` touching the same package | `fix_after_feat` | does not rise two windows running |
 | Open `finding` issues, and the oldest | `open_findings` | reported |
