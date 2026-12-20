@@ -111,16 +111,17 @@ func adminTenantReapplyErasures(ctx context.Context, cli *CLI, args []string) er
 		all.Erasures = append(all.Erasures, answered.Erasures...)
 		return nil
 	})
-	if err != nil {
-		// What the batches before the failed one wrote, so the operator sees it.
-		if len(all.Erasures) > 0 {
-			_ = cli.Emit(all, reappliedTable(all, nil))
-		}
-		return err
-	}
 	for _, item := range skipped {
 		printf(cli.Err, "case %s: %s - not sent; name its subject from the incident record and send it with --from\n",
 			item.id, item.outcome)
+	}
+	if err != nil {
+		// What the batches before the failed one wrote, and the cases set aside, so the operator
+		// sees both.
+		if len(all.Erasures) > 0 || len(skipped) > 0 {
+			_ = cli.Emit(all, reappliedTable(all, skipped))
+		}
+		return err
 	}
 	return cli.Emit(all, reappliedTable(all, skipped))
 }

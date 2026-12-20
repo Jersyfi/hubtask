@@ -219,3 +219,38 @@ func TestReapplyingErasuresNamesTheBatchThatFailed(t *testing.T) {
 		t.Errorf("the first batch's answers were not printed: %q", out)
 	}
 }
+
+// A batch that fails still names the cases set aside: the operator learns of them now, not only
+// after a second run (backup-restore.md §8.5).
+func TestReapplyingErasuresNamesTheCasesSetAsideWhenABatchFails(t *testing.T) {
+	completed := time.Date(2026, 8, 18, 9, 0, 0, 0, time.UTC)
+	recoveredErasures = func(context.Context, string, shared.ID, time.Time, time.Duration) ([]postgres.RecoveredErasure, error) {
+		return []postgres.RecoveredErasure{
+			{Case: domain.Request{
+				ID: erasureCaseID, ErasureMode: domain.ModeFullDelete, SubjectAccountID: itemID,
+				ReceivedAt: completed.Add(-time.Hour), DueAt: completed.Add(720 * time.Hour), CompletedAt: completed,
+			}},
+			{Case: domain.Request{ID: unnamedCaseID, ErasureMode: domain.ModeFullDelete, CompletedAt: completed},
+				Unresolved: postgres.SubjectAmbiguous},
+		}, nil
+	}
+	t.Cleanup(func() { recoveredErasures = postgres.ReadRecoveredErasures })
+	stub := serve(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"code":"unavailable","status":503}`))
+	})
+
+	code, out, errOut := invokeAgainst(t, stub, withProof(stub), "",
+		"admin", "tenant", "reapply-erasures", replaceTenantID,
+		"--recovery-point", "2026-08-16T00:00:00Z", "--from-cluster", "postgres://recovered/hubtask")
+	if code == exitOK {
+		t.Fatalf("exit %d after a refused batch", code)
+	}
+	if !strings.Contains(out, unnamedCaseID) || !strings.Contains(out, postgres.SubjectAmbiguous) {
+		t.Errorf("the case set aside was not printed: %q", out)
+	}
+	if !strings.Contains(errOut, unnamedCaseID) {
+		t.Errorf("the case set aside was not named: %q", errOut)
+	}
+}
