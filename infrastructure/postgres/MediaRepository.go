@@ -52,6 +52,10 @@ func (r MediaRepository) Insert(ctx context.Context, object media.Object) error 
 	if err != nil {
 		return err
 	}
+	copiedFrom, err := optionalUUID(object.CopiedFrom)
+	if err != nil {
+		return err
+	}
 
 	err = queries.InsertMediaObject(ctx, sqlc.InsertMediaObjectParams{
 		ID:         id,
@@ -63,6 +67,7 @@ func (r MediaRepository) Insert(ctx context.Context, object media.Object) error 
 		Status:     string(object.Status),
 		CreatedBy:  createdBy,
 		CreatedAt:  timestampOf(object.CreatedAt),
+		CopiedFrom: copiedFrom,
 	})
 	if err != nil {
 		return shared.ErrUnavailable.
@@ -606,6 +611,33 @@ func (r MediaRepository) Holders(ctx context.Context, mediaID shared.ID) (string
 		holders = append(holders, mediarepo.Holder{Kind: row.Kind, ID: holder, ScopeID: scope})
 	}
 	return textOf(first), holders, nil
+}
+
+// CopyHeld answers the copy of a file an entry already holds, if it holds one.
+func (r MediaRepository) CopyHeld(ctx context.Context, itemID, sourceID shared.ID) (shared.ID, bool, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	item, err := uuidOf(itemID)
+	if err != nil {
+		return "", false, err
+	}
+	source, err := uuidOf(sourceID)
+	if err != nil {
+		return "", false, err
+	}
+	copied, err := queries.ItemCopyOf(ctx, sqlc.ItemCopyOfParams{ItemID: item, SourceID: source})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("reading the copy of %s on %s: %w", sourceID, itemID, err))
+	}
+	id, err := idFrom(copied)
+	return id, err == nil, err
 }
 
 // HeldByJumble answers whether a jumble entry of the workspace lists a media object.

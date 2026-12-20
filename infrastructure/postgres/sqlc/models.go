@@ -2392,6 +2392,7 @@ type MediaObject struct {
 	FileName          *string
 	UnreferencedSince pgtype.Timestamptz
 	FirstHolder       *string
+	CopiedFrom        pgtype.UUID
 }
 
 type MediaVersion struct {

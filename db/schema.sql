@@ -2316,7 +2316,10 @@ CREATE TABLE media_object (
   -- The place the object was first put (migration 0494): an office file edited without a named
   -- holder is asked there only. Written once by the first placement's claim.
   first_holder text CONSTRAINT media_object_first_holder_check
-              CHECK (first_holder ~ '^(item|whiteboard|page|ci):[0-9a-f-]{36}$')
+              CHECK (first_holder ~ '^(item|whiteboard|page|ci):[0-9a-f-]{36}$'),
+  -- The file an office file was copied from for a place (migration 0501): an entry that holds a
+  -- copy of a file is answered that copy again. Written once, by the copy; no foreign key.
+  copied_from uuid
 );
 
 CREATE UNIQUE INDEX media_object_tenant_id_uq ON media_object (tenant_id, id);

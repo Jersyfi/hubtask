@@ -364,11 +364,11 @@ const insertMediaObject = `-- name: InsertMediaObject :exec
 
 INSERT INTO media_object (
   id, tenant_id, storage_key, file_name, mime_type, byte_size, usage, status,
-  ref_count, created_by, created_at
+  ref_count, created_by, created_at, copied_from
 ) VALUES (
   $1, current_tenant_id(), $2, $3,
   $4, $5, $6, $7,
-  0, $8, $9
+  0, $8, $9, $10
 )
 `
 
@@ -382,12 +382,14 @@ type InsertMediaObjectParams struct {
 	Status     string
 	CreatedBy  pgtype.UUID
 	CreatedAt  pgtype.Timestamptz
+	CopiedFrom pgtype.UUID
 }
 
 // The media objects and what references them (domain-model.md §3.5).
 //
 // The tenant is never a parameter: it comes from the transaction's own context through
 // current_tenant_id(), the same value row level security compares against (ADR-0010).
+// copied_from names the file a copy was made of, and is NULL for every other object (0501).
 func (q *Queries) InsertMediaObject(ctx context.Context, arg InsertMediaObjectParams) error {
 	_, err := q.db.Exec(ctx, insertMediaObject,
 		arg.ID,
@@ -399,6 +401,7 @@ func (q *Queries) InsertMediaObject(ctx context.Context, arg InsertMediaObjectPa
 		arg.Status,
 		arg.CreatedBy,
 		arg.CreatedAt,
+		arg.CopiedFrom,
 	)
 	return err
 }
@@ -464,6 +467,30 @@ func (q *Queries) InsertReadyMediaObject(ctx context.Context, arg InsertReadyMed
 		arg.CreatedAt,
 	)
 	return err
+}
+
+const itemCopyOf = `-- name: ItemCopyOf :one
+SELECT m.id FROM item_attachment a
+JOIN media_object m ON m.id = a.media_id
+WHERE a.item_id = $1::uuid
+  AND m.copied_from = $2::uuid
+  AND m.deleted_at IS NULL
+ORDER BY m.id
+LIMIT 1
+`
+
+type ItemCopyOfParams struct {
+	ItemID   pgtype.UUID
+	SourceID pgtype.UUID
+}
+
+// The copy of a file an entry already holds, so that an attach of the file again copies nothing
+// (migration 0501). Read through the entry's own attachments; a marked copy is none.
+func (q *Queries) ItemCopyOf(ctx context.Context, arg ItemCopyOfParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, itemCopyOf, arg.ItemID, arg.SourceID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const listCiMedia = `-- name: ListCiMedia :many

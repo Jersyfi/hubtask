@@ -44,6 +44,9 @@ type Object struct {
 	// DeletedAt is the reconciliation job's mark: an orphan waiting out its grace period. A
 	// marked object serves nothing and joins nothing.
 	DeletedAt *time.Time
+	// CopiedFrom is the file this one is a copy of, made for a place; empty for any other file.
+	// Written when the copy is stored and not read back with the object.
+	CopiedFrom shared.ID
 }
 
 // Usage is what the object was staged for. The schema also reserves EXPORT, which nothing stages.

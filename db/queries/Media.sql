@@ -4,13 +4,14 @@
 -- current_tenant_id(), the same value row level security compares against (ADR-0010).
 
 -- name: InsertMediaObject :exec
+-- copied_from names the file a copy was made of, and is NULL for every other object (0501).
 INSERT INTO media_object (
   id, tenant_id, storage_key, file_name, mime_type, byte_size, usage, status,
-  ref_count, created_by, created_at
+  ref_count, created_by, created_at, copied_from
 ) VALUES (
   sqlc.arg('id'), current_tenant_id(), sqlc.arg('storage_key'), sqlc.narg('file_name'),
   sqlc.arg('mime_type'), sqlc.arg('byte_size'), sqlc.arg('usage'), sqlc.arg('status'),
-  0, sqlc.arg('created_by'), sqlc.arg('created_at')
+  0, sqlc.arg('created_by'), sqlc.arg('created_at'), sqlc.narg('copied_from')
 );
 
 -- name: FindMediaObject :one
@@ -443,6 +444,17 @@ ON CONFLICT DO NOTHING;
 -- name: DeleteItemAttachment :execrows
 DELETE FROM item_attachment
 WHERE item_id = sqlc.arg('item_id')::uuid AND media_id = sqlc.arg('media_id')::uuid;
+
+-- name: ItemCopyOf :one
+-- The copy of a file an entry already holds, so that an attach of the file again copies nothing
+-- (migration 0501). Read through the entry's own attachments; a marked copy is none.
+SELECT m.id FROM item_attachment a
+JOIN media_object m ON m.id = a.media_id
+WHERE a.item_id = sqlc.arg('item_id')::uuid
+  AND m.copied_from = sqlc.arg('source_id')::uuid
+  AND m.deleted_at IS NULL
+ORDER BY m.id
+LIMIT 1;
 
 -- name: ListItemAttachmentIDs :many
 -- The identifiers alone, ordered stably: what the attach and detach answers carry.
