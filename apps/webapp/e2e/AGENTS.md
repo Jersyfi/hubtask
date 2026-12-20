@@ -93,4 +93,5 @@ no suite met. It refuses where a suite has no record in that run.
 
 `test:engines` bounds each test at ten minutes and ends a shard with its last test
 (`docs/architecture/ci-cd.md`, the `engines` job). A walk that needs longer says so in its own
-`{ timeout }`; a `describe` is not bound, its tests are.
+`{ timeout }`. Each test and each hook is bound; a `describe`'s own body and the file's top
+level are not.
