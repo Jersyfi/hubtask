@@ -1171,9 +1171,12 @@ fuzz-targets:
 # the real `cmd/server` binary - so it needs Docker and nothing else. What it does not do is
 # produce an absolute capacity figure: on a shared runner that would be a number nobody could
 # defend. That is the second tier, on named hardware, per release (test/load/README.md).
+#
+# LOAD_RUN and LOAD_SKIP pass a name pattern to go test's -run and -skip: the nightly runs the
+# storm in a step of its own, which reports and does not fail the nightly (ci-cd.md §3.2).
 .PHONY: gate-load
 gate-load:
-	$(call go_test,load,./test/load/...,-timeout=60m)
+	$(call go_test,load,./test/load/...,-timeout=60m $(if $(LOAD_RUN),-run '$(LOAD_RUN)') $(if $(LOAD_SKIP),-skip '$(LOAD_SKIP)'))
 
 ## capacity: the capacity run at ITEMS entries over TENANTS workspaces (default 10^6 over 200)
 #

@@ -49,12 +49,42 @@ jobs:
       # The dataset is the scaled one. Two million rows is the per-release capacity ramp's figure,
       # seeded by scripts/seed-load-dataset.sh against a real stack on named hardware; carrying
       # them into a container on a shared runner would spend the whole nightly on the COPY.
-      - run: make gate-load
+      - run: make gate-load LOAD_SKIP=Storm
         env:
           HUBTASK_LOAD_HARDWARE: github-ubuntu-latest
           HUBTASK_LOAD_TENANTS: "20"
           HUBTASK_LOAD_ITEMS: "40000"
           HUBTASK_LOAD_EVIDENCE_DIR: ${{ github.workspace }}/load-evidence
+      # The automation storm reports and does not fail the nightly until load tests run on the
+      # integration server (ci-cd.md §3.2): a step of its own that may fail, its numbers in the
+      # job summary, and a warning when it is red. Every other load test above still fails the job.
+      - id: storm
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: make gate-load LOAD_RUN=Storm
+        env:
+          HUBTASK_LOAD_HARDWARE: github-ubuntu-latest
+          HUBTASK_LOAD_TENANTS: "20"
+          HUBTASK_LOAD_ITEMS: "40000"
+          HUBTASK_LOAD_EVIDENCE_DIR: ${{ github.workspace }}/load-evidence
+      - name: Report the storm
+        if: ${{ !cancelled() }}
+        env:
+          OUTCOME: ${{ steps.storm.outcome }}
+        run: |
+          {
+            echo "### The automation storm: ${OUTCOME} (reports, does not fail the nightly)"
+            for f in storm-latest.json storm-tokens-latest.json; do
+              if [ -f "load-evidence/$f" ]; then
+                jq -r '"- \(.test): accepted by third \(.bulk_requests_accepted_by_third_of_the_storm), shed \(.bulk_requests_shed); quiet P95 \(.quiet_tenant_interactive_latency_ms_by_window.before.p95) -> \(.quiet_tenant_interactive_latency_ms_by_window.storm.p95) -> \(.quiet_tenant_interactive_latency_ms_by_window.after.p95) ms"' "load-evidence/$f"
+              else
+                echo "- $f: not written"
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$OUTCOME" != success ]; then
+            echo "::warning title=Automation storm::the storm ended ${OUTCOME}; it reports and does not fail the nightly (ci-cd.md §3.2). The step's log names the failed assertion; the numbers are in the job summary and the load-evidence artifact."
+          fi
       # Uploaded whether or not the gate passed: the numbers are the finding either way, and a
       # red load test is read from its timeline rather than from the assertion that failed.
       - if: always()

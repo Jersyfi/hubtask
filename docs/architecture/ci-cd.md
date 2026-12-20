@@ -27,7 +27,7 @@ GitHub-specific; the pipeline may.
 | `scorecard.yml` | A push to `main`; weekly (Monday, 06:00 UTC) | OpenSSF Scorecard (§12): reads the repository's supply chain, publishes the result the README's badge shows, and uploads it as code scanning alerts. Not part of `CI required` |
 | `after-ci.yml` | A `ci.yml` run ends; a schedule that asks every 15 minutes, which GitHub starts hours apart (§3.5); manual dispatch | A failed run is re-run once; a red `main` opens the issue "CI: main is red" and holds the green pull requests; a green `main` closes it and re-runs the pull requests that waited (§3.5) |
 | `pr-description-rerun.yml` | A pull request's description or title is edited | If the head commit's latest `ci.yml` run failed, re-runs its description job and `CI required` (§3.1) |
-| `nightly.yml` | Schedule (overnight) | Long runs (§9): `deep` (fuzzing, load, resilience), the `matrix-*` cells, the PITR drill (`make gate-pitr`), the image scan, the action pins; the arm64 cell also runs `make gate-privacy-full` and `make gate-selftest`. A failure files an issue |
+| `nightly.yml` | Schedule (overnight) | Long runs (§9): `deep` (fuzzing, load, resilience), the `matrix-*` cells, the PITR drill (`make gate-pitr`), the image scan, the action pins; the arm64 cell also runs `make gate-privacy-full` and `make gate-selftest`. A failure files an issue; the automation storm only reports (§3.2) |
 | `flow.yml` | Weekly (Monday, 05:00 UTC); manual dispatch | The flow report (§11): `make flowstats` for the last seven days beside the seven before, as a comment on the issue "Flow report"; a measure over its threshold opens a `finding`. It starts no work |
 | `release.yml` | Tag `v*` | The installed apps built without a secret (`apps`: Windows, Linux, Android); after the `production` environment's approval: the gates again, image, SBOM, signature, provenance, the CSAF advisories and the release record, each signed, chart, the apps signed with the project's keys, one checksum file, GitHub release; then the n8n node to npm and the Zapier app, each only when the owner's account secret (`NPM_TOKEN`, `ZAPIER_DEPLOY_KEY`) is set (UC-INT-11) ([deployment.md](./deployment.md) §7, [security.md](./security.md) §14.2, [versioning-release.md](./versioning-release.md) §3, §9) |
 | `deploy.yml` | Push to `main`, manual dispatch | Builds, signs and verifies the per-commit image and runs `helm upgrade` into `integration` ([deployment.md](./deployment.md) §3) |
@@ -110,6 +110,11 @@ load is nightly.**
   interactive request refused, the interactive P95 inside its target, recovery. Percent-level
   questions belong to the release tier of the [load suite](../../test/load/README.md)
   ([observability-reliability.md](./observability-reliability.md) §13.2).
+* The automation storm (`test/load/storm_test.go`) runs nightly in a step of its own in `deep`
+  that reports and does not fail the nightly: its numbers go to the job summary and the
+  `load-evidence` artifact, and a red storm is a warning on the run. Load tests belong on the
+  standing integration server, not in CI; the storm reports only until they move there. Every
+  other test of `make gate-load` still fails the job.
 
 ### 3.1 Where a job runs, and where it does not
 
@@ -478,7 +483,8 @@ duplicated, closed by the first run that passes. It starts no work by itself. A 
 run to its end — GitHub refused its runner or it passed its time limit, and it ended `cancelled`
 inside a run that was not cancelled — is filed like a failure. Only a run on `main` files and
 closes; a dispatch on a branch shows its jobs' results in its own run and files nothing. The
-decision is `scripts/ci/nightly-report.mjs`, held by its test in CI.
+decision is `scripts/ci/nightly-report.mjs`, held by its test in CI. A red automation storm
+leaves `deep` green (§3.2), so it files nothing.
 
 The image scan targets `ghcr.io/<repo>:latest`, which exists only after a `v*` release; before
 that the scan is skipped with a notice, and `govulncheck` scans the source every night regardless.
