@@ -4330,8 +4330,8 @@ export class HubtaskClient {
   }
 
   /** POST /media/{mediaId}:edit */
-  startMediaEditing(mediaId: string, options: CallOptions = {}): Promise<operations["startMediaEditing"]['responses'][200]['content']["application/json"]> {
-    return this.call("POST", "/media/{mediaId}:edit", { "mediaId": mediaId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
+  startMediaEditing(mediaId: string, options: CallOptions & { readonly query?: NonNullable<operations["startMediaEditing"]['parameters']['query']> } = {}): Promise<operations["startMediaEditing"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/media/{mediaId}:edit", { "mediaId": mediaId }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
   /** The workspace's document server */

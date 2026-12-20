@@ -54,7 +54,7 @@ var restDoors = map[string]restDoor{
 	"assignWorkItem":             {UseCase: "AssignWorkItem", Status: 200, Query: []string(nil), IfMatch: true, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "version", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"attachCiMedia":              {UseCase: "AttachCiMedia", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"attachMedia":                {UseCase: "AttachMedia", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: false, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
-	"attachPageMedia":            {UseCase: "AttachPageMedia", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
+	"attachPageMedia":            {UseCase: "AttachPageMedia", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), ReadOnly: []string{"placed_media_id"}},
 	"attachWhiteboardMedia":      {UseCase: "AttachWhiteboardMedia", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil), ReadOnly: []string{"placed_media_id"}},
 	"attestCi":                   {UseCase: "AttestCi", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
 	"authorizeCalendarPush":      {UseCase: "AuthorizeCalendarPush", Status: 200, Query: []string(nil), IfMatch: false, IfMatchAs: "", StepUp: false, BodyRequired: true, ETag: "", BodyAs: "", Location: "", NullClears: false, Integers: []string(nil)},
@@ -6126,12 +6126,12 @@ func (c *RestController) StartJumbleIntake(w http.ResponseWriter, r *http.Reques
 }
 
 // StartMediaEditing answers POST /media/{mediaId}:edit by the adapter in Wopi, which holds the connection.
-func (c *RestController) StartMediaEditing(w http.ResponseWriter, r *http.Request, mediaId openapi.MediaId) {
+func (c *RestController) StartMediaEditing(w http.ResponseWriter, r *http.Request, mediaId openapi.MediaId, params openapi.StartMediaEditingParams) {
 	if c.Wopi == nil {
-		c.pending.StartMediaEditing(w, r, mediaId)
+		c.pending.StartMediaEditing(w, r, mediaId, params)
 		return
 	}
-	c.Wopi.StartMediaEditing(w, r, mediaId)
+	c.Wopi.StartMediaEditing(w, r, mediaId, params)
 }
 
 // StartOidcSignIn answers POST /auth/oidc:start by the generated mapping.

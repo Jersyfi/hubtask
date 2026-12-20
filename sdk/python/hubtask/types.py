@@ -6729,6 +6729,7 @@ class PageBacklinkList(TypedDict, total=False):
 
 class PageMediaAttachment(TypedDict, total=False):
     media_id: Required[str]
+    placed_media_id: str
 
 class WhiteboardComment(TypedDict, total=False):
     id: Required[str]

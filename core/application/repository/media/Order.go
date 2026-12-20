@@ -24,6 +24,12 @@ type Claimer interface {
 	Claim(ctx context.Context, id shared.ID) error
 }
 
+// HolderClaimer counts a placement that names its holder, which becomes the object's first place
+// where it has none (UC-MED-06): `item:<id>`, `whiteboard:<id>`, `page:<id>` or `ci:<id>`.
+type HolderClaimer interface {
+	ClaimFor(ctx context.Context, id shared.ID, holder string) error
+}
+
 // Releaser gives back a count (Objects.AdjustRefCount).
 type Releaser interface {
 	AdjustRefCount(ctx context.Context, id shared.ID, delta int) error
@@ -46,6 +52,25 @@ func ClaimInOrder(ctx context.Context, claimer Claimer, ids []shared.ID, path fu
 			named = path(id)
 		}
 		moves = append(moves, move{id: id, claimer: claimer, path: named})
+	}
+	return apply(ctx, moves)
+}
+
+// ClaimPlaced claims one file a placement put at holder, as ClaimInOrder does; a claimer that
+// cannot record a holder claims it plainly.
+func ClaimPlaced(ctx context.Context, claimer Claimer, id shared.ID, holder string, path func(shared.ID) string) error {
+	return ClaimAllPlaced(ctx, claimer, []shared.ID{id}, holder, path)
+}
+
+// ClaimAllPlaced claims the files one placement put at holder, in ascending id order.
+func ClaimAllPlaced(ctx context.Context, claimer Claimer, ids []shared.ID, holder string, path func(shared.ID) string) error {
+	var moves []move
+	for _, id := range ids {
+		named := ""
+		if path != nil {
+			named = path(id)
+		}
+		moves = append(moves, move{id: id, claimer: claimer, path: named, holder: holder})
 	}
 	return apply(ctx, moves)
 }
@@ -77,6 +102,7 @@ type move struct {
 	claimer  Claimer
 	releaser Releaser
 	path     string
+	holder   string
 }
 
 // pendingKey is the key the moves of one transaction are held under.
@@ -115,7 +141,7 @@ func run(ctx context.Context, moves []move) error {
 			}
 			continue
 		}
-		err := each.claimer.Claim(ctx, each.id)
+		err := claimOne(ctx, each)
 		if err == nil {
 			continue
 		}
@@ -130,4 +156,12 @@ func run(ctx context.Context, moves []move) error {
 		return err
 	}
 	return nil
+}
+
+// claimOne claims a move's file, naming its holder where the move and the claimer carry one.
+func claimOne(ctx context.Context, each move) error {
+	if placed, ok := each.claimer.(HolderClaimer); ok && each.holder != "" {
+		return placed.ClaimFor(ctx, each.id, each.holder)
+	}
+	return each.claimer.Claim(ctx, each.id)
 }

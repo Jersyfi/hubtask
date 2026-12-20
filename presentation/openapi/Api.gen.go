@@ -24234,6 +24234,9 @@ type PageList struct {
 type PageMediaAttachment struct {
 	// MediaId A confirmed upload.
 	MediaId openapi_types.UUID `json:"media_id"`
+
+	// PlacedMediaId The file the page now holds: the upload named, or the page's own copy of an office file the caller may only read. The page's body names this one.
+	PlacedMediaId *openapi_types.UUID `json:"placed_media_id,omitempty"`
 }
 
 // PageMove defines model for PageMove.
@@ -30195,7 +30198,7 @@ type WhiteboardMediaPlacement struct {
 	// MediaId A confirmed upload.
 	MediaId openapi_types.UUID `json:"media_id"`
 
-	// PlacedMediaId The file the board now holds: the upload named, or for an office file a template of the workspace keeps, the board's own copy of it. Objects put on the board name this one.
+	// PlacedMediaId The file the board now holds: the upload named, or the board's own copy of an office file that a template of the workspace keeps or that the caller may only read. Objects put on the board name this one.
 	PlacedMediaId *openapi_types.UUID `json:"placed_media_id,omitempty"`
 }
 
@@ -33671,6 +33674,12 @@ type DownloadMediaContentParams struct {
 type UploadMediaContentParams struct {
 	// Token The capability: a signed, expiring token minted by requestMediaUpload or getMedia. The URL is the credential, exactly as a presigned object-storage URL is - which is why these two operations carry no bearer requirement.
 	Token string `form:"token" json:"token"`
+}
+
+// StartMediaEditingParams defines parameters for StartMediaEditing.
+type StartMediaEditingParams struct {
+	// Holder Where the person opened the file: `item:<id>`, `whiteboard:<id>` or `page:<id>`. Given, the right to change the file is asked at that holder alone, which must hold the file; absent, only at the place the file was first put, and the file opens read only where that place is not known.
+	Holder *string `form:"holder,omitempty" json:"holder,omitempty"`
 }
 
 // ConvertMediaToPdfJSONBody defines parameters for ConvertMediaToPdf.
@@ -38468,7 +38477,7 @@ type ServerInterface interface {
 	UploadMediaContent(w http.ResponseWriter, r *http.Request, mediaId MediaId, params UploadMediaContentParams)
 
 	// (POST /media/{mediaId}:edit)
-	StartMediaEditing(w http.ResponseWriter, r *http.Request, mediaId MediaId)
+	StartMediaEditing(w http.ResponseWriter, r *http.Request, mediaId MediaId, params StartMediaEditingParams)
 
 	// (POST /media/{mediaId}:pdf)
 	ConvertMediaToPdf(w http.ResponseWriter, r *http.Request, mediaId MediaId)
@@ -60874,8 +60883,24 @@ func (siw *ServerInterfaceWrapper) StartMediaEditing(w http.ResponseWriter, r *h
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params StartMediaEditingParams
+
+	// ------------- Optional query parameter "holder" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "holder", r.URL.Query(), &params.Holder, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "holder"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "holder", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.StartMediaEditing(w, r, mediaId)
+		siw.Handler.StartMediaEditing(w, r, mediaId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

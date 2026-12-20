@@ -24240,6 +24240,9 @@ type PageList struct {
 type PageMediaAttachment struct {
 	// MediaId A confirmed upload.
 	MediaId openapi_types.UUID `json:"media_id"`
+
+	// PlacedMediaId The file the page now holds: the upload named, or the page's own copy of an office file the caller may only read. The page's body names this one.
+	PlacedMediaId *openapi_types.UUID `json:"placed_media_id,omitempty"`
 }
 
 // PageMove defines model for PageMove.
@@ -30201,7 +30204,7 @@ type WhiteboardMediaPlacement struct {
 	// MediaId A confirmed upload.
 	MediaId openapi_types.UUID `json:"media_id"`
 
-	// PlacedMediaId The file the board now holds: the upload named, or for an office file a template of the workspace keeps, the board's own copy of it. Objects put on the board name this one.
+	// PlacedMediaId The file the board now holds: the upload named, or the board's own copy of an office file that a template of the workspace keeps or that the caller may only read. Objects put on the board name this one.
 	PlacedMediaId *openapi_types.UUID `json:"placed_media_id,omitempty"`
 }
 
@@ -33677,6 +33680,12 @@ type DownloadMediaContentParams struct {
 type UploadMediaContentParams struct {
 	// Token The capability: a signed, expiring token minted by requestMediaUpload or getMedia. The URL is the credential, exactly as a presigned object-storage URL is - which is why these two operations carry no bearer requirement.
 	Token string `form:"token" json:"token"`
+}
+
+// StartMediaEditingParams defines parameters for StartMediaEditing.
+type StartMediaEditingParams struct {
+	// Holder Where the person opened the file: `item:<id>`, `whiteboard:<id>` or `page:<id>`. Given, the right to change the file is asked at that holder alone, which must hold the file; absent, only at the place the file was first put, and the file opens read only where that place is not known.
+	Holder *string `form:"holder,omitempty" json:"holder,omitempty"`
 }
 
 // ConvertMediaToPdfJSONBody defines parameters for ConvertMediaToPdf.
@@ -44905,8 +44914,8 @@ type ClientInterface interface {
 
 	// StartMediaEditing performs a POST /media/{mediaId}:edit (the `StartMediaEditing` operationId) request.
 	//
-	// Opens an office file for editing in the workspace's document server: a short-lived access token for this person and this file, and the WOPI source the server reads and saves it through. Needs a right to change an entry, a board or a page holding the file; refused with `media.document_server_none` where the workspace has chosen none. Saving in the server makes a new version of the file.
-	StartMediaEditing(ctx context.Context, mediaId MediaId, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Opens an office file for editing in the workspace's document server: a short-lived access token for this person and this file, and the WOPI source the server reads and saves it through. Needs a right to change the place the file was opened from, `holder`, or without it the place the file was first put; refused with `media.edit_forbidden` otherwise, and with `media.document_server_none` where the workspace has chosen none. Saving in the server makes a new version of the file and asks the right at the same place again.
+	StartMediaEditing(ctx context.Context, mediaId MediaId, params *StartMediaEditingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ConvertMediaToPdfWithBody performs a POST /media/{mediaId}:pdf (the `ConvertMediaToPdf` operationId) request,
 	// with any type of body and a specified content type.
@@ -45394,7 +45403,7 @@ type ClientInterface interface {
 
 	// AttachPageMediaWithBody Attach an uploaded picture or file to a page
 	//
-	// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. An office file the caller may only read, because they may change none of the places that hold it, is not attached itself: the page gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -45403,7 +45412,7 @@ type ClientInterface interface {
 
 	// AttachPageMedia Attach an uploaded picture or file to a page
 	//
-	// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. An office file the caller may only read, because they may change none of the places that hold it, is not attached itself: the page gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -49056,7 +49065,7 @@ type ClientInterface interface {
 
 	// AttachWhiteboardMediaWithBody Place an uploaded file on a whiteboard
 	//
-	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps, or one the caller may only read because they may change none of the places that hold it, is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -49065,7 +49074,7 @@ type ClientInterface interface {
 
 	// AttachWhiteboardMedia Place an uploaded file on a whiteboard
 	//
-	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps, or one the caller may only read because they may change none of the places that hold it, is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -66670,9 +66679,9 @@ func (c *Client) UploadMediaContentWithBody(ctx context.Context, mediaId MediaId
 
 // StartMediaEditing performs a POST /media/{mediaId}:edit (the `StartMediaEditing` operationId) request.
 //
-// Opens an office file for editing in the workspace's document server: a short-lived access token for this person and this file, and the WOPI source the server reads and saves it through. Needs a right to change an entry, a board or a page holding the file; refused with `media.document_server_none` where the workspace has chosen none. Saving in the server makes a new version of the file.
-func (c *Client) StartMediaEditing(ctx context.Context, mediaId MediaId, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewStartMediaEditingRequest(c.Server, mediaId)
+// Opens an office file for editing in the workspace's document server: a short-lived access token for this person and this file, and the WOPI source the server reads and saves it through. Needs a right to change the place the file was opened from, `holder`, or without it the place the file was first put; refused with `media.edit_forbidden` otherwise, and with `media.document_server_none` where the workspace has chosen none. Saving in the server makes a new version of the file and asks the right at the same place again.
+func (c *Client) StartMediaEditing(ctx context.Context, mediaId MediaId, params *StartMediaEditingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartMediaEditingRequest(c.Server, mediaId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -67689,7 +67698,7 @@ func (c *Client) ListPageLanguageVariants(ctx context.Context, pageId PageId, re
 
 // AttachPageMediaWithBody Attach an uploaded picture or file to a page
 //
-// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. An office file the caller may only read, because they may change none of the places that hold it, is not attached itself: the page gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -67708,7 +67717,7 @@ func (c *Client) AttachPageMediaWithBody(ctx context.Context, pageId PageId, con
 
 // AttachPageMedia Attach an uploaded picture or file to a page
 //
-// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. An office file the caller may only read, because they may change none of the places that hold it, is not attached itself: the page gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -75371,7 +75380,7 @@ func (c *Client) ListWhiteboardMedia(ctx context.Context, whiteboardId Whiteboar
 
 // AttachWhiteboardMediaWithBody Place an uploaded file on a whiteboard
 //
-// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps, or one the caller may only read because they may change none of the places that hold it, is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -75390,7 +75399,7 @@ func (c *Client) AttachWhiteboardMediaWithBody(ctx context.Context, whiteboardId
 
 // AttachWhiteboardMedia Place an uploaded file on a whiteboard
 //
-// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps, or one the caller may only read because they may change none of the places that hold it, is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -105618,7 +105627,7 @@ func NewUploadMediaContentRequestWithBody(server string, mediaId MediaId, params
 }
 
 // NewStartMediaEditingRequest constructs an http.Request for the StartMediaEditing method
-func NewStartMediaEditingRequest(server string, mediaId MediaId) (*http.Request, error) {
+func NewStartMediaEditingRequest(server string, mediaId MediaId, params *StartMediaEditingParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -105641,6 +105650,33 @@ func NewStartMediaEditingRequest(server string, mediaId MediaId) (*http.Request,
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Holder != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "holder", *params.Holder, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
@@ -130356,10 +130392,10 @@ type ClientWithResponsesInterface interface {
 
 	// StartMediaEditingWithResponse performs a POST /media/{mediaId}:edit (the `StartMediaEditing` operationId) request.
 	//
-	// Opens an office file for editing in the workspace's document server: a short-lived access token for this person and this file, and the WOPI source the server reads and saves it through. Needs a right to change an entry, a board or a page holding the file; refused with `media.document_server_none` where the workspace has chosen none. Saving in the server makes a new version of the file.
+	// Opens an office file for editing in the workspace's document server: a short-lived access token for this person and this file, and the WOPI source the server reads and saves it through. Needs a right to change the place the file was opened from, `holder`, or without it the place the file was first put; refused with `media.edit_forbidden` otherwise, and with `media.document_server_none` where the workspace has chosen none. Saving in the server makes a new version of the file and asks the right at the same place again.
 	//
 	// Returns a wrapper object for the known response body format(s).
-	StartMediaEditingWithResponse(ctx context.Context, mediaId MediaId, reqEditors ...RequestEditorFn) (*StartMediaEditingResult, error)
+	StartMediaEditingWithResponse(ctx context.Context, mediaId MediaId, params *StartMediaEditingParams, reqEditors ...RequestEditorFn) (*StartMediaEditingResult, error)
 
 	// ConvertMediaToPdfWithBodyWithResponse performs a POST /media/{mediaId}:pdf (the `ConvertMediaToPdf` operationId) request,
 	// with any type of body and a specified content type.
@@ -130903,7 +130939,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttachPageMediaWithBodyWithResponse Attach an uploaded picture or file to a page
 	//
-	// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. An office file the caller may only read, because they may change none of the places that hold it, is not attached itself: the page gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -130912,7 +130948,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttachPageMediaWithResponse Attach an uploaded picture or file to a page
 	//
-	// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. An office file the caller may only read, because they may change none of the places that hold it, is not attached itself: the page gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -134893,7 +134929,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttachWhiteboardMediaWithBodyWithResponse Place an uploaded file on a whiteboard
 	//
-	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps, or one the caller may only read because they may change none of the places that hold it, is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -134902,7 +134938,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttachWhiteboardMediaWithResponse Place an uploaded file on a whiteboard
 	//
-	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps, or one the caller may only read because they may change none of the places that hold it, is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -196169,11 +196205,11 @@ func (c *ClientWithResponses) UploadMediaContentWithBodyWithResponse(ctx context
 
 // StartMediaEditingWithResponse performs a POST /media/{mediaId}:edit (the `StartMediaEditing` operationId) request.
 //
-// Opens an office file for editing in the workspace's document server: a short-lived access token for this person and this file, and the WOPI source the server reads and saves it through. Needs a right to change an entry, a board or a page holding the file; refused with `media.document_server_none` where the workspace has chosen none. Saving in the server makes a new version of the file.
+// Opens an office file for editing in the workspace's document server: a short-lived access token for this person and this file, and the WOPI source the server reads and saves it through. Needs a right to change the place the file was opened from, `holder`, or without it the place the file was first put; refused with `media.edit_forbidden` otherwise, and with `media.document_server_none` where the workspace has chosen none. Saving in the server makes a new version of the file and asks the right at the same place again.
 //
 // Returns a wrapper object for the known response body format(s).
-func (c *ClientWithResponses) StartMediaEditingWithResponse(ctx context.Context, mediaId MediaId, reqEditors ...RequestEditorFn) (*StartMediaEditingResult, error) {
-	rsp, err := c.StartMediaEditing(ctx, mediaId, reqEditors...)
+func (c *ClientWithResponses) StartMediaEditingWithResponse(ctx context.Context, mediaId MediaId, params *StartMediaEditingParams, reqEditors ...RequestEditorFn) (*StartMediaEditingResult, error) {
+	rsp, err := c.StartMediaEditing(ctx, mediaId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -197034,7 +197070,7 @@ func (c *ClientWithResponses) ListPageLanguageVariantsWithResponse(ctx context.C
 
 // AttachPageMediaWithBodyWithResponse Attach an uploaded picture or file to a page
 //
-// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. An office file the caller may only read, because they may change none of the places that hold it, is not attached itself: the page gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -197049,7 +197085,7 @@ func (c *ClientWithResponses) AttachPageMediaWithBodyWithResponse(ctx context.Co
 
 // AttachPageMediaWithResponse Attach an uploaded picture or file to a page
 //
-// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. An office file the caller may only read, because they may change none of the places that hold it, is not attached itself: the page gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -203436,7 +203472,7 @@ func (c *ClientWithResponses) ListWhiteboardMediaWithResponse(ctx context.Contex
 
 // AttachWhiteboardMediaWithBodyWithResponse Place an uploaded file on a whiteboard
 //
-// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps, or one the caller may only read because they may change none of the places that hold it, is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -203451,7 +203487,7 @@ func (c *ClientWithResponses) AttachWhiteboardMediaWithBodyWithResponse(ctx cont
 
 // AttachWhiteboardMediaWithResponse Place an uploaded file on a whiteboard
 //
-// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps, or one the caller may only read because they may change none of the places that hold it, is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

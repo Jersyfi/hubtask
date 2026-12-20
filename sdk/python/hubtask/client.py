@@ -3441,9 +3441,9 @@ class Client:
         """POST /media/{mediaId}:pdf"""
         return self._call("POST", "/media/{mediaId}:pdf", {"mediaId": media_id}, None, {}, body, "json", "application/json", "raw")
 
-    def start_media_editing(self, media_id: str) -> "MediaEditingSession":
+    def start_media_editing(self, media_id: str, *, query: dict[str, Any] | None = None) -> "MediaEditingSession":
         """POST /media/{mediaId}:edit"""
-        return self._call("POST", "/media/{mediaId}:edit", {"mediaId": media_id}, None, {}, None, "none", None, "json")
+        return self._call("POST", "/media/{mediaId}:edit", {"mediaId": media_id}, query, {}, None, "none", None, "json")
 
     def read_document_server(self) -> "DocumentServer":
         """The workspace's document server"""

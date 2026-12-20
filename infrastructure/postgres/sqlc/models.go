@@ -2391,6 +2391,7 @@ type MediaObject struct {
 	Status            string
 	FileName          *string
 	UnreferencedSince pgtype.Timestamptz
+	FirstHolder       *string
 }
 
 type MediaVersion struct {

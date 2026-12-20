@@ -35461,7 +35461,19 @@
         "operationId": "startMediaEditing",
         "x-hubtask-rest": "delegated",
         "x-hubtask-rest-to": "Wopi",
-        "description": "Opens an office file for editing in the workspace's document server: a short-lived access token for this person and this file, and the WOPI source the server reads and saves it through. Needs a right to change an entry, a board or a page holding the file; refused with `media.document_server_none` where the workspace has chosen none. Saving in the server makes a new version of the file.\n",
+        "description": "Opens an office file for editing in the workspace's document server: a short-lived access token for this person and this file, and the WOPI source the server reads and saves it through. Needs a right to change the place the file was opened from, `holder`, or without it the place the file was first put; refused with `media.edit_forbidden` otherwise, and with `media.document_server_none` where the workspace has chosen none. Saving in the server makes a new version of the file and asks the right at the same place again.\n",
+        "parameters": [
+          {
+            "name": "holder",
+            "in": "query",
+            "required": false,
+            "description": "Where the person opened the file: `item:<id>`, `whiteboard:<id>` or `page:<id>`. Given, the right to change the file is asked at that holder alone, which must hold the file; absent, only at the place the file was first put, and the file opens read only where that place is not known.\n",
+            "schema": {
+              "type": "string",
+              "pattern": "^(item|whiteboard|page):[0-9a-f-]{36}$"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The editing session",
@@ -38263,7 +38275,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "page attach",
         "summary": "Attach an uploaded picture or file to a page",
-        "description": "Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. An office file the caller may only read, because they may change none of the places that hold it, is not attached itself: the page gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -39935,7 +39947,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "whiteboard place-file",
         "summary": "Place an uploaded file on a whiteboard",
-        "description": "Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps, or one the caller may only read because they may change none of the places that hold it, is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -77592,6 +77604,12 @@
             "type": "string",
             "format": "uuid",
             "description": "A confirmed upload."
+          },
+          "placed_media_id": {
+            "type": "string",
+            "format": "uuid",
+            "readOnly": true,
+            "description": "The file the page now holds: the upload named, or the page's own copy of an office file the caller may only read. The page's body names this one.\n"
           }
         }
       },
@@ -77765,7 +77783,7 @@
             "type": "string",
             "format": "uuid",
             "readOnly": true,
-            "description": "The file the board now holds: the upload named, or for an office file a template of the workspace keeps, the board's own copy of it. Objects put on the board name this one.\n"
+            "description": "The file the board now holds: the upload named, or the board's own copy of an office file that a template of the workspace keeps or that the caller may only read. Objects put on the board name this one.\n"
           }
         }
       },

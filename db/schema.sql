@@ -2312,7 +2312,11 @@ CREATE TABLE media_object (
   -- The recount maintains it, and the sweep waits it out before marking: an object is at
   -- ref_count = 0 between its confirmation and the first thing that uses it, and that window is
   -- not evidence of anything.
-  unreferenced_since timestamptz
+  unreferenced_since timestamptz,
+  -- The place the object was first put (migration 0494): an office file edited without a named
+  -- holder is asked there only. Written once by the first placement's claim.
+  first_holder text CONSTRAINT media_object_first_holder_check
+              CHECK (first_holder ~ '^(item|whiteboard|page|ci):[0-9a-f-]{36}$')
 );
 
 CREATE UNIQUE INDEX media_object_tenant_id_uq ON media_object (tenant_id, id);

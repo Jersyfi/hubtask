@@ -1052,7 +1052,7 @@ func (pending) DownloadMediaContent(w http.ResponseWriter, r *http.Request, _ op
 	notAvailable(w, r)
 }
 
-func (pending) StartMediaEditing(w http.ResponseWriter, r *http.Request, _ openapi.MediaId) {
+func (pending) StartMediaEditing(w http.ResponseWriter, r *http.Request, _ openapi.MediaId, _ openapi.StartMediaEditingParams) {
 	notAvailable(w, r)
 }
 

@@ -52,7 +52,7 @@ const (
 )
 
 // StartMediaEditing answers POST /media/{mediaId}:edit.
-func (c *WopiDoor) StartMediaEditing(w http.ResponseWriter, r *http.Request, mediaID openapi.MediaId) {
+func (c *WopiDoor) StartMediaEditing(w http.ResponseWriter, r *http.Request, mediaID openapi.MediaId, _ openapi.StartMediaEditingParams) {
 	requestID := correlation.RequestIDFrom(r.Context())
 	actor, _ := appshared.ActorFrom(r.Context())
 	session, err := c.Host.StartEditing(r.Context(), actor, shared.ID(mediaID.String()))

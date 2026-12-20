@@ -6744,7 +6744,8 @@ INSERT INTO media_object (
   created_at,
   deleted_at,
   status,
-  file_name
+  file_name,
+  first_holder
 )
 SELECT
   r.id,
@@ -6759,7 +6760,8 @@ SELECT
   r.created_at,
   r.deleted_at,
   r.status,
-  r.file_name
+  r.file_name,
+  r.first_holder
 FROM jsonb_populate_record(
   NULL::media_object,
   $1::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
@@ -6776,7 +6778,8 @@ ON CONFLICT (id) DO UPDATE SET
   created_at = EXCLUDED.created_at,
   deleted_at = EXCLUDED.deleted_at,
   status = EXCLUDED.status,
-  file_name = EXCLUDED.file_name
+  file_name = EXCLUDED.file_name,
+  first_holder = EXCLUDED.first_holder
 WHERE $2::boolean
 `
 

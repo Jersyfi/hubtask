@@ -5,9 +5,11 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	mediarepo "github.com/Jersyfi/hubtask/core/application/repository/media"
@@ -178,6 +180,16 @@ func (r MediaRepository) Settle(ctx context.Context, object media.Object) error 
 
 // Claim counts one more reference to a live object and clears its stamp; a marked one is refused.
 func (r MediaRepository) Claim(ctx context.Context, id shared.ID) error {
+	return r.claim(ctx, id, nil)
+}
+
+// ClaimFor claims as Claim does for a placement at holder, which becomes the object's first place
+// where it has none (migration 0494).
+func (r MediaRepository) ClaimFor(ctx context.Context, id shared.ID, holder string) error {
+	return r.claim(ctx, id, &holder)
+}
+
+func (r MediaRepository) claim(ctx context.Context, id shared.ID, holder *string) error {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
 		return err
@@ -186,7 +198,7 @@ func (r MediaRepository) Claim(ctx context.Context, id shared.ID) error {
 	if err != nil {
 		return err
 	}
-	claimed, err := queries.ClaimMediaObject(ctx, mediaID)
+	claimed, err := queries.ClaimMediaObject(ctx, sqlc.ClaimMediaObjectParams{ID: mediaID, Holder: holder})
 	if err != nil {
 		return shared.ErrUnavailable.
 			WithDetail("postgres.query_failed").
@@ -554,6 +566,46 @@ func (r MediaRepository) ReferencingBoards(ctx context.Context, mediaID shared.I
 		hubs = append(hubs, hub)
 	}
 	return hubs, nil
+}
+
+// Holders returns the place the object was first put and every place that holds it now.
+func (r MediaRepository) Holders(ctx context.Context, mediaID shared.ID) (string, []mediarepo.Holder, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	id, err := uuidOf(mediaID)
+	if err != nil {
+		return "", nil, err
+	}
+	first, err := queries.MediaFirstHolder(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil, shared.ErrNotFound.WithDetail("media.not_found")
+	}
+	if err != nil {
+		return "", nil, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("reading the first place of %s: %w", mediaID, err))
+	}
+	rows, err := queries.ListMediaHolders(ctx, id)
+	if err != nil {
+		return "", nil, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("reading the places of %s: %w", mediaID, err))
+	}
+	holders := make([]mediarepo.Holder, 0, len(rows))
+	for _, row := range rows {
+		holder, err := idFrom(row.ID)
+		if err != nil {
+			return "", nil, err
+		}
+		scope, err := idFrom(row.ScopeID)
+		if err != nil {
+			return "", nil, err
+		}
+		holders = append(holders, mediarepo.Holder{Kind: row.Kind, ID: holder, ScopeID: scope})
+	}
+	return textOf(first), holders, nil
 }
 
 // ReferencingPages returns the pages that hold the object.
