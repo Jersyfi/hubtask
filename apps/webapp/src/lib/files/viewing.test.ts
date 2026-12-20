@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { DRAWN_LIMIT, markOf, neighbour, officeShownAs, parseCsv, viewOf, zipListing } from './viewing.ts';
+import { DRAWN_LIMIT, editingPath, markOf, neighbour, officeShownAs, parseCsv, viewOf, zipListing } from './viewing.ts';
 
 const ready = (content_type: string, file_name: string, extra: { inline?: boolean; size?: number; status?: 'READY' | 'PENDING_SCAN' } = {}) => ({
   content_type, file_name, size: extra.size ?? 1000, status: extra.status ?? 'READY' as const, inline: extra.inline,
@@ -86,4 +86,10 @@ test('an office file is the server’s PDF where the workspace has a server, els
   assert.equal(officeShownAs({ kind: 'NONE' }), 'card');
   assert.equal(officeShownAs({ kind: 'COLLABORA_ONLINE', url: 'https://office.example' }), 'pdf');
   assert.equal(officeShownAs({ kind: 'EURO_OFFICE', url: 'https://office.example' }), 'pdf');
+});
+
+test('an editing session names the place the file was opened at, and none where the viewer knows none (UC-CNV-08 check 2, UC-DOC-14 check 5)', () => {
+  assert.equal(editingPath('m-1', 'whiteboard:0b1c2d3e-0000-4000-8000-000000000001'), '/media/m-1:edit?holder=whiteboard%3A0b1c2d3e-0000-4000-8000-000000000001');
+  assert.equal(editingPath('m-1', 'page:0b1c2d3e-0000-4000-8000-000000000002'), '/media/m-1:edit?holder=page%3A0b1c2d3e-0000-4000-8000-000000000002');
+  assert.equal(editingPath('m-1'), '/media/m-1:edit');
 });

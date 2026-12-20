@@ -226,7 +226,7 @@
     const mediaId = file.id;
     failure = undefined;
     try {
-      editing = { mediaId, session: await startEditing(mediaId) };
+      editing = { mediaId, session: await startEditing(mediaId, viewer.opened?.owner?.holder) };
     } catch (error) {
       failure = renderProblem(error as never, messages).message;
     }

@@ -144,7 +144,7 @@
       const kind = ref.kind.toUpperCase();
       if (kind === 'MEDIA') {
         held.push(ref.id);
-        const view = mount(PagePicture, { target: into, props: { mediaId: ref.id, siblings: () => [...new Set(held)], owner: () => ({ title: page.title }) } });
+        const view = mount(PagePicture, { target: into, props: { mediaId: ref.id, siblings: () => [...new Set(held)], owner: () => ({ title: page.title, holder: `page:${page.id}` }) } });
         return () => {
           held.splice(held.indexOf(ref.id), 1);
           void unmount(view);

@@ -113,6 +113,7 @@ async function openEntry(browser, options) {
     }
     if (path.endsWith(`/media/${DOCX_ID}:edit`) && request.method() === 'POST') {
       edge.asked.edit = [...(edge.asked.edit ?? []), DOCX_ID];
+      edge.asked.holder = [...(edge.asked.holder ?? []), new URL(request.url()).searchParams.get('holder')];
       return route.fulfill({ json: {
         access_token: 'e2e-wopi-token', access_token_ttl: 1_794_650_000_000, wopi_src: `https://hub.example/api/v1/wopi/files/${DOCX_ID}`,
         action_url: `https://office.example/browser/e2e/cool.html?WOPISrc=https%3A%2F%2Fhub.example%2Fapi%2Fv1%2Fwopi%2Ffiles%2F${DOCX_ID}`,
@@ -179,7 +180,7 @@ test('chromium: with a document server the office file is asked for as a PDF and
   assert.deepEqual(failures, []);
 });
 
-test('chromium: Edit posts the token into a frame at the document server\'s editor, never in a URL (UC-MED-06 checks 2, 3)', async (t) => {
+test('chromium: Edit asks for a session at the entry the file was opened on and posts the token into a frame at the document server\'s editor, never in a URL (UC-MED-06 checks 2, 3)', async (t) => {
   const browser = await sharedChromium(t);
   const { page, failures, context, files, asked } = await openEntry(browser, { server: { kind: 'COLLABORA_ONLINE', url: 'https://office.example' }, pdf: 'pdf', editable: true });
   t.after(() => context.close());
@@ -198,6 +199,8 @@ test('chromium: Edit posts the token into a frame at the document server\'s edit
   await frame.waitFor({ timeout: 5_000 });
   await page.frameLocator('iframe[data-viewer-editor]').getByText('The document server\'s editor').waitFor({ timeout: 10_000 });
   assert.deepEqual(asked.edit, [DOCX_ID]);
+  // The session names the entry the file was opened on, whose write right decides.
+  assert.deepEqual(asked.holder, [`item:${ENTRY.id}`]);
   assert.equal(posted.length, 1, `posted ${JSON.stringify(posted)}`);
   assert.equal(posted[0].method, 'POST');
   assert.ok(posted[0].url.startsWith('https://office.example/browser/e2e/cool.html?WOPISrc='), posted[0].url);

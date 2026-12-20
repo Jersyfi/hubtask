@@ -2770,7 +2770,7 @@ export class BoardStore {
       toast.show({ text: t('app.whiteboards.file_unavailable'), tone: 'danger' });
       return;
     }
-    viewer.open({ files, index, owner: { title: this.title } });
+    viewer.open({ files, index, owner: { title: this.title, holder: `whiteboard:${this.board.id}` } });
   }
 
   /** Draws the first page of every PDF card not drawn yet. */

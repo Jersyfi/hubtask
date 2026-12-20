@@ -106,7 +106,7 @@
     viewer.open({
       files: rows,
       index: rows.findIndex((each) => each.id === object.id),
-      owner: { key: ownerKey, title: holder.title },
+      owner: { key: ownerKey, title: holder.title, ...(item ? { holder: `item:${item.id}` } : {}) },
     });
   }
 
