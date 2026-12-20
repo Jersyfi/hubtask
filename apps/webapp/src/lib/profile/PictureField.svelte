@@ -12,6 +12,8 @@
   // **Refused before a byte leaves** where the file is past the picture's own bound or the
   // installation's lower one; the server refuses the same and says why.
 
+  import { tick } from 'svelte';
+
   import { Button, Stack, UploadField } from '@hubtask/design-system/components';
 
   import { actor } from '../data/account.svelte.ts';
@@ -30,6 +32,14 @@
   let sent = $state(0);
   let controller = $state<AbortController | undefined>(undefined);
   let failure = $state<string | undefined>(undefined);
+  let field = $state<HTMLElement | undefined>(undefined);
+
+  /** The reason is the upload's description (UploadField's error): said once, on the focus. */
+  async function refused(reason: string): Promise<void> {
+    failure = reason;
+    await tick();
+    field?.querySelector<HTMLButtonElement>('button')?.focus();
+  }
 
   const isUploading = $derived(controller !== undefined);
   const overLimit = $derived(chosen !== undefined && !isWithinUploadLimit(chosen.size, limit));
@@ -61,7 +71,7 @@
       toast.show({ text: t('app.profile.picture_set'), tone: 'success' });
       chosen = undefined;
     } catch (error) {
-      failure = abort.signal.aborted ? t('app.media.cancelled') : renderProblem(error as never, messages).message;
+      void refused(abort.signal.aborted ? t('app.media.cancelled') : renderProblem(error as never, messages).message);
     } finally {
       controller = undefined;
     }
@@ -73,29 +83,30 @@
       await actor.removePicture();
       toast.show({ text: t('app.profile.picture_removed'), tone: 'success' });
     } catch (error) {
-      failure = renderProblem(error as never, messages).message;
+      await refused(renderProblem(error as never, messages).message);
     }
   }
 </script>
 
 <Stack gap="100">
-  <UploadField
-    label={t('app.profile.picture')}
-    hint={t('app.profile.picture_hint', { limit: formatBytes(AVATAR_LIMIT, messages.locale) })}
-    chooseLabel={hasPicture ? t('app.profile.picture_replace') : t('app.profile.picture_choose')}
-    dropLabel={t('app.media.drop')}
-    cancelLabel={t('app.media.cancel')}
-    accept="image/png,image/jpeg,image/gif,image/webp"
-    file={chosen ?? null}
-    {sizeLabel}
-    overLimitLabel={overLimit ? t('app.media.over_limit') : undefined}
-    progress={isUploading ? percent : undefined}
-    progressLabel={isUploading ? t('app.media.uploading', { percent: String(percent) }) : undefined}
-    onChoose={(file) => void choose(file)}
-    onCancel={() => controller?.abort()}
-  />
-
-  {#if failure}<p class="failure" role="alert">{failure}</p>{/if}
+  <div bind:this={field}>
+    <UploadField
+      label={t('app.profile.picture')}
+      hint={t('app.profile.picture_hint', { limit: formatBytes(AVATAR_LIMIT, messages.locale) })}
+      chooseLabel={hasPicture ? t('app.profile.picture_replace') : t('app.profile.picture_choose')}
+      dropLabel={t('app.media.drop')}
+      cancelLabel={t('app.media.cancel')}
+      accept="image/png,image/jpeg,image/gif,image/webp"
+      file={chosen ?? null}
+      {sizeLabel}
+      overLimitLabel={overLimit ? t('app.media.over_limit') : undefined}
+      progress={isUploading ? percent : undefined}
+      progressLabel={isUploading ? t('app.media.uploading', { percent: String(percent) }) : undefined}
+      onChoose={(file) => void choose(file)}
+      error={failure}
+      onCancel={() => controller?.abort()}
+    />
+  </div>
 
   {#if hasPicture}
     <div>
@@ -105,7 +116,3 @@
     </div>
   {/if}
 </Stack>
-
-<style>
-  .failure { margin: 0; color: var(--text-danger); }
-</style>
