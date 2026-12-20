@@ -942,6 +942,10 @@ func (p *placingThenAttaching) Place(_ context.Context, _ appshared.ActorContext
 	return id, nil
 }
 
+func (p *placingThenAttaching) Reads(context.Context, appshared.ActorContext, shared.ID) error {
+	return nil
+}
+
 // A file attached to the source after the placing was asked refuses the copy at its path: nothing
 // said the copy may hold it.
 func TestAFileAttachedAfterThePlanRefusesTheCopy(t *testing.T) {

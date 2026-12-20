@@ -54,7 +54,10 @@ type ItemAttachmentWriter struct {
 	Media       MediaReferences
 	// Placing answers the file an attach puts on the entry: the one named, or the placer's own
 	// copy; nil puts the one named (media.Placing).
-	Placing    FilePlacing
+	Placing FilePlacing
+	// Copies answers the copy of a file the entry already holds, which a repeated attach is
+	// answered instead of a new copy; nil reads none.
+	Copies     HeldCopies
 	Authorizer Authorizer
 	Events     outbox.Events
 	Changes    changelog.ChangeLog
@@ -71,6 +74,13 @@ type ItemAttachmentWriter struct {
 // their own copy of an office file they may change at no place that holds it (UC-MED-06).
 type FilePlacing interface {
 	Place(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID) (shared.ID, error)
+	// Reads asks Place's read question alone.
+	Reads(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID) error
+}
+
+// HeldCopies answers the copy of a file an entry already holds (media_object.copied_from).
+type HeldCopies interface {
+	CopyHeld(ctx context.Context, itemID, sourceID shared.ID) (shared.ID, bool, error)
 }
 
 // AttachMedia puts a file on an entry.
@@ -255,12 +265,17 @@ func (w ItemAttachmentWriter) change(
 	return carried, nil
 }
 
-// place answers the file the entry is to hold: the capability first, so that nothing is copied for
-// an entry that takes no files, then the placing's answer. The write transaction asks the
-// capability again.
+// place answers the file the entry is to hold. The capability first, so that nothing is copied for
+// an entry that takes no files; then the copy of the file the entry already holds, so that a
+// retried attach or a replayed push copies nothing again (UC-MED-06); else the placing's answer.
+// The write transaction asks the capability again.
 func (w ItemAttachmentWriter) place(
 	ctx context.Context, actor appshared.ActorContext, cmd AttachmentCommand,
 ) (shared.ID, error) {
+	var (
+		held  shared.ID
+		found bool
+	)
 	err := w.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		item, err := findItem(ctx, w.Items, cmd.ItemID)
 		if err != nil {
@@ -274,10 +289,24 @@ func (w ItemAttachmentWriter) place(
 		if err != nil {
 			return err
 		}
-		return item.EnsureAttachable(profile)
+		if err := item.EnsureAttachable(profile); err != nil {
+			return err
+		}
+		if w.Copies == nil {
+			return nil
+		}
+		held, found, err = w.Copies.CopyHeld(ctx, cmd.ItemID, cmd.MediaID)
+		return err
 	})
 	if err != nil {
 		return "", err
+	}
+	if found {
+		// The read question all the same: a file the person may not read is not found (T-04).
+		if err := w.Placing.Reads(ctx, actor, cmd.MediaID); err != nil {
+			return "", mediaOrNotFound(err, cmd.MediaID)
+		}
+		return held, nil
 	}
 	placed, err := w.Placing.Place(ctx, actor, cmd.MediaID)
 	if err != nil {

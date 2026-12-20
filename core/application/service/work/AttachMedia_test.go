@@ -368,6 +368,12 @@ type placer struct {
 	answer shared.ID
 	err    error
 	asked  []shared.ID
+	read   []shared.ID
+}
+
+func (p *placer) Reads(_ context.Context, _ appshared.ActorContext, mediaID shared.ID) error {
+	p.read = append(p.read, mediaID)
+	return p.err
 }
 
 func (p *placer) Place(_ context.Context, _ appshared.ActorContext, mediaID shared.ID) (shared.ID, error) {
@@ -437,5 +443,51 @@ func TestAnAttachAsksTheCapabilityBeforeItCopies(t *testing.T) {
 	}
 	if len(places.asked) != 0 {
 		t.Errorf("the placing was asked about %v", places.asked)
+	}
+}
+
+// heldCopies answers the copy an entry holds of each source.
+type heldCopies map[shared.ID]shared.ID
+
+func (c heldCopies) CopyHeld(_ context.Context, _ shared.ID, source shared.ID) (shared.ID, bool, error) {
+	copied, found := c[source]
+	return copied, found, nil
+}
+
+// A retried attach or a replayed push of somebody else's office file finds the entry holding its
+// copy already: it is answered that copy and copies nothing again (UC-MED-06). The read question
+// is asked all the same.
+func TestAnAttachOfAFileTheEntryHoldsACopyOfCopiesNothing(t *testing.T) {
+	h := newAttachmentHarness(t)
+	h.withItem(domain.ItemTask)
+	copied := shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")
+	h.media.stored[copied] = readyAttachment(copied)
+	h.attachments.carried[attachedItem] = []shared.ID{copied}
+	places := &placer{answer: shared.MustParseID("0192f000-0000-7000-8000-0000000000c2")}
+	h.attach.Writer.Placing = places
+	h.attach.Writer.Copies = heldCopies{receiptID: copied}
+
+	set, err := h.attach.Execute(t.Context(), actor(), attachCmd())
+	if err != nil || !slices.Equal(set.MediaIDs, []shared.ID{copied}) {
+		t.Fatalf("the entry carries %v, %v; want its copy alone", set.MediaIDs, err)
+	}
+	if len(places.asked) != 0 || !slices.Equal(places.read, []shared.ID{receiptID}) {
+		t.Errorf("placed %v, read %v; want the read question alone", places.asked, places.read)
+	}
+	if len(h.audit.entries) != 0 || len(h.events.appended) != 0 {
+		t.Errorf("a repeated attach wrote %v", h.audit.entries)
+	}
+}
+
+// A file the person may not read is not found, though the entry holds a copy of it (T-04).
+func TestAnAttachOfAFileTheEntryHoldsACopyOfAsksTheRead(t *testing.T) {
+	h := newAttachmentHarness(t)
+	h.withItem(domain.ItemTask)
+	copied := shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")
+	h.attach.Writer.Placing = &placer{err: shared.ErrNotFound}
+	h.attach.Writer.Copies = heldCopies{receiptID: copied}
+
+	if _, err := h.attach.Execute(t.Context(), actor(), attachCmd()); shared.AsError(err).DetailCode != "media.not_found" {
+		t.Fatalf("answered %v; want media.not_found", err)
 	}
 }
