@@ -162,8 +162,8 @@ func (p Performer) reread(ctx context.Context, actor appshared.ActorContext, id 
 	return request, err
 }
 
-// GiveUp sets an erasure the queue gave up on waiting with the attempts it made
-// (data-protection.md §4). Only an erasure waits; a case no longer in progress is left as it is.
+// GiveUp sets a case the queue gave up on waiting with the attempts it made, so an owner can
+// start it again (data-protection.md §4). A case no longer in progress is left as it is.
 func (p Performer) GiveUp(ctx context.Context, in PerformInput, attempts int) error {
 	actor := systemActor(in.TenantID)
 	var request domain.Request
@@ -174,10 +174,16 @@ func (p Performer) GiveUp(ctx context.Context, in PerformInput, attempts int) er
 	}); err != nil {
 		return err
 	}
-	if request.Kind != domain.KindErasure || request.Status != domain.StatusInProgress {
+	code := domain.CodeErasureGaveUp
+	if request.Kind.ProducesArchive() {
+		code = domain.CodeExportGaveUp
+	} else if request.Kind != domain.KindErasure {
 		return nil
 	}
-	_, err := p.block(ctx, actor, request, domain.CodeErasureGaveUp,
+	if request.Status != domain.StatusInProgress {
+		return nil
+	}
+	_, err := p.block(ctx, actor, request, code,
 		map[string]string{"attempts": strconv.Itoa(attempts)})
 	return err
 }

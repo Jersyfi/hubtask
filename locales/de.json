@@ -2596,6 +2596,7 @@
   "privacy.erasure_blocked_by_rule": "In ihrem Namen laufen noch Automatisierungsregeln. Lass sie im Namen eines anderen Kontos laufen oder entferne sie, dann führe die Löschung aus. Betroffene Regeln: {rules}.",
   "privacy.erasure_blocked_by_integration": "In ihrem Namen arbeiten noch Integrationen: {connectors} Inventar-Connectoren, {hooks} Forge-Hooks, {agents} Agenten. Übergib sie einem anderen Konto oder schalte sie ab, dann führe die Löschung aus.",
   "privacy.erasure_gave_up": "Die Löschung ist {attempts}-mal fehlgeschlagen und wurde angehalten. Ein Eigentümer kann sie erneut starten.",
+  "privacy.export_gave_up": "Der Export ist {attempts}-mal fehlgeschlagen und wurde angehalten. Er kann erneut gestartet werden.",
   "privacy.erasures_required": "Nenne mindestens einen Löschfall, der erneut ausgeführt werden soll.",
   "privacy.too_many_erasures": "Höchstens {maximum} Löschfälle passen in einen Aufruf; sende den Rest in einem weiteren.",
   "privacy.erasure_record_invalid": "Ein Löschfall braucht seinen Bezeichner, seine Art und die Zeitpunkte, zu denen er eingegangen, fällig und erledigt war.",

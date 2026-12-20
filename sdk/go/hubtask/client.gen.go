@@ -19193,7 +19193,7 @@ type DataSubjectRequest struct {
 		// At When the case began to wait.
 		At time.Time `json:"at"`
 
-		// Code `privacy.erasure_blocked_by_rule`, `privacy.erasure_blocked_by_integration`, `memberships.last_owner` or `privacy.erasure_gave_up`. A client words a code it does not know by the generic problem wording.
+		// Code `privacy.erasure_blocked_by_rule`, `privacy.erasure_blocked_by_integration`, `memberships.last_owner`, `privacy.erasure_gave_up` or `privacy.export_gave_up`. A client words a code it does not know by the generic problem wording.
 		Code string `json:"code"`
 
 		// Params The code's parameters, as a problem carries them: each a count written as a string.

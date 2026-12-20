@@ -74,8 +74,8 @@ func (h PrivacyRequest) Run(ctx context.Context, job queue.Job) (queue.Result, e
 	return queue.Result{}, nil
 }
 
-// Release sets an erasure the queue gave up on waiting with the attempts made, so the case says
-// why it stopped instead of reading as being answered (data-protection.md §4). A failure is logged;
+// Release sets a case the queue gave up on waiting with the attempts made, so the case says why
+// it stopped instead of reading as being answered (data-protection.md §4). A failure is logged;
 // the case then stays in progress, as it did before.
 func (h PrivacyRequest) Release(ctx context.Context, job queue.Job) {
 	// A job reclaimed after its worker died is dead-lettered one attempt past its budget, an

@@ -309,36 +309,51 @@ func TestACaseRejectedMeanwhileIsNotSetWaiting(t *testing.T) {
 }
 
 // The queue gave up on the erasure (UC-PRV-03 check 15): the case waits with the attempts made,
-// and the trail says so. A case no longer in progress, or not an erasure, is left alone.
-func TestAnErasureTheQueueGaveUpOnWaits(t *testing.T) {
+// and the trail says so. An access or portability case waits with a reason of its own, so an
+// owner can start it again; a case no longer in progress is left alone.
+func TestACaseTheQueueGaveUpOnWaits(t *testing.T) {
+	for kind, code := range map[domain.Kind]string{
+		domain.KindErasure:     domain.CodeErasureGaveUp,
+		domain.KindAccess:      domain.CodeExportGaveUp,
+		domain.KindPortability: domain.CodeExportGaveUp,
+	} {
+		t.Run(string(kind), func(t *testing.T) {
+			requests, h := newRequestStore(), newErasureHarness()
+			mode := domain.ErasureMode("")
+			if kind == domain.KindErasure {
+				mode = domain.ModeAnonymize
+			}
+			request := startedCase(kind, mode)
+			requests.stored[request.ID] = request
+
+			if err := performerFor(requests, h).GiveUp(context.Background(), PerformInput{
+				RequestID: request.ID, TenantID: tenantID,
+			}, 5); err != nil {
+				t.Fatalf("giving up: %v", err)
+			}
+			stored := requests.stored[request.ID]
+			if stored.Status != domain.StatusBlocked || stored.Refusal.Code != code ||
+				stored.Refusal.Params["attempts"] != 5 {
+				t.Errorf("the case is %s with %+v", stored.Status, stored.Refusal)
+			}
+			if len(h.audit.entries) != 1 || h.audit.entries[0].Action != BlockedAction ||
+				h.audit.entries[0].LegalBasis != LegalBasisOf(kind) {
+				t.Errorf("the trail holds %+v", h.audit.entries)
+			}
+		})
+	}
+
 	requests, h := newRequestStore(), newErasureHarness()
-	request := startedCase(domain.KindErasure, domain.ModeAnonymize)
-	requests.stored[request.ID] = request
-
+	answered := startedCase(domain.KindAccess, "")
+	answered.Status = domain.StatusCompleted
+	requests.stored[answered.ID] = answered
 	if err := performerFor(requests, h).GiveUp(context.Background(), PerformInput{
-		RequestID: request.ID, TenantID: tenantID,
+		RequestID: answered.ID, TenantID: tenantID,
 	}, 5); err != nil {
-		t.Fatalf("giving up: %v", err)
+		t.Fatalf("giving up on an answered case: %v", err)
 	}
-	stored := requests.stored[request.ID]
-	if stored.Status != domain.StatusBlocked || stored.Refusal.Code != domain.CodeErasureGaveUp ||
-		stored.Refusal.Params["attempts"] != 5 {
-		t.Errorf("the case is %s with %+v", stored.Status, stored.Refusal)
-	}
-	if len(h.audit.entries) != 1 || h.audit.entries[0].Action != BlockedAction ||
-		h.audit.entries[0].LegalBasis != "dsr.erasure" {
-		t.Errorf("the trail holds %+v", h.audit.entries)
-	}
-
-	copied := startedCase(domain.KindAccess, "")
-	requests.stored[copied.ID] = copied
-	if err := performerFor(requests, h).GiveUp(context.Background(), PerformInput{
-		RequestID: copied.ID, TenantID: tenantID,
-	}, 5); err != nil {
-		t.Fatalf("giving up on a copy: %v", err)
-	}
-	if requests.stored[copied.ID].Status != domain.StatusInProgress {
-		t.Errorf("a copy the queue gave up on is %s", requests.stored[copied.ID].Status)
+	if requests.stored[answered.ID].Status != domain.StatusCompleted || len(h.audit.entries) != 0 {
+		t.Errorf("an answered case the queue gave up on is %s", requests.stored[answered.ID].Status)
 	}
 }
 
