@@ -422,3 +422,20 @@ func TestAnEntryHoldsTheFileThePlacingAnswers(t *testing.T) {
 		})
 	}
 }
+
+// The capability before the placing: an entry that takes no files copies nothing for the attach
+// it refuses.
+func TestAnAttachAsksTheCapabilityBeforeItCopies(t *testing.T) {
+	h := newAttachmentHarness(t)
+	h.withItem(domain.ItemActivity)
+	places := &placer{answer: shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")}
+	h.attach.Writer.Placing = places
+
+	_, err := h.attach.Execute(t.Context(), actor(), attachCmd())
+	if detail := shared.AsError(err).DetailCode; detail != "items.capability_not_supported" {
+		t.Fatalf("detail %q, want items.capability_not_supported", detail)
+	}
+	if len(places.asked) != 0 {
+		t.Errorf("the placing was asked about %v", places.asked)
+	}
+}

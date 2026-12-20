@@ -184,9 +184,9 @@ func (w ItemAttachmentWriter) change(
 	}
 	// Outside the transaction, as storage is: a copy is written before the entry holds it.
 	if want == attaching && w.Placing != nil {
-		placed, err := w.Placing.Place(ctx, actor, cmd.MediaID)
+		placed, err := w.place(ctx, actor, cmd)
 		if err != nil {
-			return ItemAttachmentSet{}, mediaOrNotFound(err, cmd.MediaID)
+			return ItemAttachmentSet{}, err
 		}
 		cmd.MediaID = placed
 	}
@@ -253,6 +253,37 @@ func (w ItemAttachmentWriter) change(
 		return ItemAttachmentSet{}, err
 	}
 	return carried, nil
+}
+
+// place answers the file the entry is to hold: the capability first, so that nothing is copied for
+// an entry that takes no files, then the placing's answer. The write transaction asks the
+// capability again.
+func (w ItemAttachmentWriter) place(
+	ctx context.Context, actor appshared.ActorContext, cmd AttachmentCommand,
+) (shared.ID, error) {
+	err := w.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		item, err := findItem(ctx, w.Items, cmd.ItemID)
+		if err != nil {
+			return err
+		}
+		collection, err := findCollection(ctx, w.Containers, item.CollectionID)
+		if err != nil {
+			return err
+		}
+		profile, err := w.Gate.gatedProfile(ctx, w.Profiles, collection, item)
+		if err != nil {
+			return err
+		}
+		return item.EnsureAttachable(profile)
+	})
+	if err != nil {
+		return "", err
+	}
+	placed, err := w.Placing.Place(ctx, actor, cmd.MediaID)
+	if err != nil {
+		return "", mediaOrNotFound(err, cmd.MediaID)
+	}
+	return placed, nil
 }
 
 // apply writes the link and its tag, moves the reference counter, and reports whether the set
