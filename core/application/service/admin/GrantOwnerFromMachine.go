@@ -27,6 +27,12 @@ type AccountByAddress interface {
 	FindByEmail(ctx context.Context, email string) (domain.Account, error)
 }
 
+// MemberRoles answers whether an account holds a role in the transaction's workspace, directly or
+// through a group; a requester's role alone is none.
+type MemberRoles interface {
+	HoldsAny(ctx context.Context, accountID shared.ID) (bool, error)
+}
+
 // GrantOwnerFromMachine is `hubtask workspace grant-owner --workspace <short name> --email
 // <address>` (UC-INS-03 check 6): the way back for a workspace that has no owner who counts, such
 // as one whose only owner's erasure was applied again. It makes one of the workspace's own active
@@ -38,6 +44,7 @@ type AccountByAddress interface {
 type GrantOwnerFromMachine struct {
 	Workspaces RecoverWorkspace
 	Accounts   AccountByAddress
+	Members    MemberRoles
 	Owners     identityrepo.Owners
 	Grants     MembershipSeeder
 	Audit      audit.Sink
@@ -81,6 +88,14 @@ func (h GrantOwnerFromMachine) Execute(ctx context.Context, slug, email string) 
 		}
 		// Only an active person (UC-INS-03 check 6); a restricted owner still counts above.
 		if account.Kind != domain.AccountUser || account.Status != domain.AccountActive {
+			return shared.ErrValidation.WithDetail("admin.owner_cannot_act")
+		}
+		// A member holds a role in the workspace; an account alone is not one.
+		member, err := h.Members.HoldsAny(ctx, account.ID)
+		if err != nil {
+			return err
+		}
+		if !member {
 			return shared.ErrValidation.WithDetail("admin.owner_cannot_act")
 		}
 

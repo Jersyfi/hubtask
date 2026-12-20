@@ -19,18 +19,20 @@ import (
 // UC-INS-03 check 6 against PostgreSQL and as the app role: a workspace whose only owner was
 // erased - the account an applied erasure leaves, ANONYMIZED and still holding OWNER - gets an
 // active member as its owner from the machine, in its trail, the journal and the platform's feed
-// as the machine's; another workspace's account is not found, and a second grant is refused
-// because an owner who counts now exists.
+// as the machine's; another workspace's account is not found, an account of the workspace that
+// holds no role in it is refused, and a second grant is refused because an owner who counts now
+// exists.
 func TestTheMachineGivesAnOwnerlessWorkspaceAnOwner(t *testing.T) {
 	ctx := context.Background()
 	admin := adminPool(ctx, t)
 	uow := postgres.NewUnitOfWork(appPool(ctx, t))
 
 	tenant, neighbour := seedWorkspace(ctx, t, "ownerless"), seedWorkspace(ctx, t, "neighbour")
-	erased, member, stranger := freshID(t), freshID(t), freshID(t)
+	erased, member, stranger, outsider := freshID(t), freshID(t), freshID(t), freshID(t)
 	digits := strings.ReplaceAll(member.String(), "-", "")
 	memberAddress := "mia-" + digits + "@example.org"
 	strangerAddress := "sam-" + digits + "@example.org"
+	outsiderAddress := "noa-" + digits + "@example.org"
 	for _, statement := range []struct {
 		sql  string
 		args []any
@@ -41,6 +43,8 @@ func TestTheMachineGivesAnOwnerlessWorkspaceAnOwner(t *testing.T) {
 			[]any{member.String(), tenant.String(), memberAddress}},
 		{`INSERT INTO account (id, tenant_id, email, display_name, status) VALUES ($1, $2, $3, 'Sam', 'ACTIVE')`,
 			[]any{stranger.String(), neighbour.String(), strangerAddress}},
+		{`INSERT INTO account (id, tenant_id, email, display_name, status) VALUES ($1, $2, $3, 'Noa', 'ACTIVE')`,
+			[]any{outsider.String(), tenant.String(), outsiderAddress}},
 		{`INSERT INTO membership (id, tenant_id, account_id, scope_type, role) VALUES ($1, $2, $3, 'TENANT', 'OWNER')`,
 			[]any{freshID(t).String(), tenant.String(), erased.String()}},
 		{`INSERT INTO membership (id, tenant_id, account_id, scope_type, role) VALUES ($1, $2, $3, 'TENANT', 'MEMBER')`,
@@ -59,7 +63,8 @@ func TestTheMachineGivesAnOwnerlessWorkspaceAnOwner(t *testing.T) {
 	grants := postgres.NewMembershipGrantRepository(pageCursors())
 	machine := adminservice.GrantOwnerFromMachine{
 		Workspaces: adminservice.RecoverWorkspace{Tenants: tenants, UnitOfWork: uow},
-		Accounts:   postgres.NewAccountRepository(), Owners: grants, Grants: grants,
+		Accounts:   postgres.NewAccountRepository(), Members: postgres.NewMembershipRepository(),
+		Owners: grants, Grants: grants,
 		Audit: postgres.NewAuditSink(generator{t}), Journal: postgres.NewInstanceJournal(pageCursors()),
 		Platform: platformRecorder(generator{t}), UnitOfWork: uow, Clock: systemClock{}, IDs: generator{t},
 	}
@@ -67,6 +72,9 @@ func TestTheMachineGivesAnOwnerlessWorkspaceAnOwner(t *testing.T) {
 
 	if err := machine.Execute(ctx, slug, strangerAddress); shared.AsError(err).DetailCode != "admin.operator_unknown_account" {
 		t.Errorf("another workspace's account answered %v, want admin.operator_unknown_account", err)
+	}
+	if err := machine.Execute(ctx, slug, outsiderAddress); err == nil || shared.AsError(err).DetailCode != "admin.owner_cannot_act" {
+		t.Errorf("an account without a role in the workspace answered %v, want admin.owner_cannot_act", err)
 	}
 	if err := machine.Execute(ctx, slug, strings.ToUpper(memberAddress)); err != nil {
 		t.Fatalf("granting: %v", err)

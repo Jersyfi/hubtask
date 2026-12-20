@@ -120,7 +120,7 @@ func machineWorkspaceDoors(
 		RecoverWorkspace: recoverer,
 		Owner: adminservice.GrantOwnerFromMachine{
 			Workspaces: recoverer, Accounts: postgres.NewAccountRepository(),
-			Owners: grants, Grants: grants,
+			Members: postgres.NewMembershipRepository(), Owners: grants, Grants: grants,
 			Audit: shift.Audit, Journal: shift.Journal, Platform: shift.Platform, UnitOfWork: uow,
 			Clock: shift.Clock, IDs: shift.IDs,
 		},

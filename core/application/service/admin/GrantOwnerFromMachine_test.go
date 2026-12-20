@@ -42,6 +42,13 @@ func (b addressBook) FindByEmail(_ context.Context, email string) (domain.Accoun
 	return domain.Account{}, shared.ErrNotFound.WithDetail("accounts.not_found")
 }
 
+// memberRoles answers that the listed accounts hold a role in the workspace.
+type memberRoles struct{ holding map[shared.ID]bool }
+
+func (m memberRoles) HoldsAny(_ context.Context, accountID shared.ID) (bool, error) {
+	return m.holding[accountID], nil
+}
+
 // lockedOwners answers the paths of owners who count, and records that the lock came first.
 type lockedOwners struct {
 	paths []identityrepo.OwnerPath
@@ -95,7 +102,8 @@ func newGrantOwnerFixture(status domain.AccountStatus, paths ...identityrepo.Own
 			{ID: shared.ID("018f2a1b-0000-7000-8000-0000000000c4"), TenantID: neighbourTenant,
 				Kind: domain.AccountUser, Status: domain.AccountActive, Email: "else@example.com"},
 		}},
-		Owners: f.owners, Grants: f.grants, Audit: f.audit, Journal: f.journal, Platform: f.told,
+		Members: memberRoles{holding: map[shared.ID]bool{memberAccount: true}},
+		Owners:  f.owners, Grants: f.grants, Audit: f.audit, Journal: f.journal, Platform: f.told,
 		UnitOfWork: work, Clock: clock.Fixed(now), IDs: &sequentialIDs{},
 	}
 	return f
@@ -156,8 +164,8 @@ func TestTheMachineGrantsAnOwnerlessWorkspaceAnOwner(t *testing.T) {
 	}
 }
 
-// The machine names an owner only among the workspace's own people who can act, and never while
-// an owner who counts remains: each refusal changes nothing.
+// The machine names an owner only among the workspace's own active members, and never while an
+// owner who counts remains: each refusal changes nothing.
 func TestTheMachineGrantsNoOwnerItMayNot(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -167,6 +175,8 @@ func TestTheMachineGrantsNoOwnerItMayNot(t *testing.T) {
 		email  string
 		code   string
 		kind   error
+		// outside: the account holds no role in the workspace.
+		outside bool
 	}{
 		{
 			name: "an owner who counts", status: domain.AccountActive,
@@ -183,6 +193,10 @@ func TestTheMachineGrantsNoOwnerItMayNot(t *testing.T) {
 		},
 		{
 			name: "a disabled account", status: domain.AccountDisabled,
+			slug: "acme", email: "member@example.com", code: "admin.owner_cannot_act", kind: shared.ErrValidation,
+		},
+		{
+			name: "an account without a membership", status: domain.AccountActive, outside: true,
 			slug: "acme", email: "member@example.com", code: "admin.owner_cannot_act", kind: shared.ErrValidation,
 		},
 		{
@@ -205,6 +219,9 @@ func TestTheMachineGrantsNoOwnerItMayNot(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGrantOwnerFixture(tc.status, tc.paths...)
+			if tc.outside {
+				f.handler.Members = memberRoles{}
+			}
 
 			err := f.handler.Execute(t.Context(), tc.slug, tc.email)
 			if !errors.Is(err, tc.kind) || shared.AsError(err).DetailCode != tc.code {
