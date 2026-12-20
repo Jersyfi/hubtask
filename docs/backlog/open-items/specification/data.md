@@ -404,6 +404,20 @@ gate refuses. The restore of a backup writes the column back (`ImportMediaObject
 Number: 0494 is built in stage 2 and keeps the last number, so that no other number moves; the
 migrator applies files out of order (`cmd/migrate/main.go:231`).
 
+**A copy's source (the second fix review's finding 7) — migration 0501.** An attach of somebody
+else's office file copied again on every retry and replayed push. A copy now names its source:
+
+```sql
+-- 0501_media_copied_from.sql
+ALTER TABLE media_object ADD COLUMN IF NOT EXISTS copied_from uuid;
+```
+
+Nullable, no default, no key (the source may go before its copy) and no index: `ItemCopyOf`
+(`db/queries/Media.sql`) reads it through the entry's own attachments. `CopyFiles` writes it; an
+entry's attach that finds a copy of the named file on the entry answers that copy after the read
+question and copies nothing. The restore writes it back (`ImportMediaObject`). A copy made before
+0501 names no source. Number: 0501, the first after the ledger's last (0500).
+
 ### 2.6 #1882 and #1962
 
 #1962: nothing, unless owner's point 15 chooses to clear `covered_by`.
