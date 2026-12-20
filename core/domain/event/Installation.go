@@ -25,12 +25,14 @@ const (
 	WorkspaceLimitReached      Type = "de.hubtask.installation.workspace.limit_reached.v1"
 	WorkspaceAiBudgetSpent     Type = "de.hubtask.installation.workspace.ai_budget_spent.v1"
 	WorkspaceExportFinished    Type = "de.hubtask.installation.workspace.export_finished.v1"
+	WorkspaceRestored          Type = "de.hubtask.installation.workspace.restored.v1"
 )
 
 var installationTypes = [...]Type{
 	WorkspaceCreated, WorkspacePlanChanged, WorkspaceSuspended, WorkspaceResumed,
 	WorkspaceDeletionRequested, WorkspaceDeletionCancelled, WorkspaceDeleted,
 	WorkspaceOwnerChanged, WorkspaceLimitReached, WorkspaceAiBudgetSpent, WorkspaceExportFinished,
+	WorkspaceRestored,
 }
 
 // InstallationTypes returns every installation event type.
