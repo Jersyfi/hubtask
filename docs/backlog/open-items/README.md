@@ -409,8 +409,10 @@ correction is written on its issue in stage 0. The code behind each is in
 - **P-35 #1794.** The stop is listed as refused, not stuck. The same happens when no timer runs.
 - **P-36 #1796, #1973.** One mechanism serves both. The device storage it may take is decided
   nowhere.
-- **P-37 (no issue).** Emptying the device's copy deletes a captured file's bytes in three cases,
-  and the resulting refusal has no words.
+- **P-37 (no issue).** Emptying the device's copy reaches a captured file's bytes in three cases,
+  and the resulting refusal has no words. Read again in stage 4 (`stages/s4.md`, P-S4-18): the
+  bytes' records carry no identifier, so in memory they stayed by accident, and in the installed
+  apps the shell refuses the deletion and emptying the copy fails.
 - **P-38 #1819.** Wider: the restore is also undone by the next writer who opens the page later,
   by a restore of a draft, and by any open editor that saves its older text after the restore.
   Boards have no server restore, so they have no such gap.

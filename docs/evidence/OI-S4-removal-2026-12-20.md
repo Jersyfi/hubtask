@@ -3,7 +3,8 @@
 **When:** 2026-12-20 · **Branch:** `concept/open-items`, stage 4, step 1
 (`docs/backlog/open-items/stages/s4.md`).
 **Kind:** a measurement. The probe is
-[`OI-S4-removal-2026-12-20/probe.mjs`](./OI-S4-removal-2026-12-20/probe.mjs), run from the repository root with the lost hub's share of the entries as its argument.
+[`OI-S4-removal-2026-12-20/probe.mjs`](./OI-S4-removal-2026-12-20/probe.mjs), run from the
+repository root with the lost hub's share of the entries as its argument.
 
 **What it does.** It fills the engine's browser store (`IndexedDbStorage`, the layout the engine
 writes) with 66,867 entries of about 900 bytes each (`offline-sync.md` SY-B: 60 MB) under ten hubs,
