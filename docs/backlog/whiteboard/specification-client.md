@@ -741,6 +741,13 @@ member ship in stage F2 (`build-plan.md` §4), before any stage writes a version
   over a board of version 1 they store what it knows, which is all the board holds. A writer of
   this release meets the same on a board that holds an object of a newer kind: its save is refused
   for that kind, or `whiteboards.scene_version_old` where a newer release refuses version 2.
+* **An older server** answers a board while a rollout is half done. It leaves out what it does
+  not store - rotations, lines and fills, a table's cells, a connector's sides - and names no
+  `scene_version`; this release's server always names one, 1 for a board that holds nothing
+  newer. A writer's board answered without one is neither connected, seeded nor saved: it waits
+  as for its live document (§3.3, *Connecting…*), and the screen reads it again every 5 seconds
+  until a newer server answers, then draws the board anew from that answer (`readbyolder.ts`,
+  `BoardStore.isReadByOlder`).
 * **A saver whose saves fail** (a session that ran out while the socket stayed up, a server
   error) announces `saves: false` after its second failure in a row - at once where the save was
   refused for an object of a newer kind or for `whiteboards.scene_version_old` -, so the next
