@@ -87,8 +87,9 @@ State on 2026-12-20:
 - Alert 153 waits on the owner (`stages/s1.md`, *Not done*).
 - Stage 2 is done by the worker: the fourth fix review and the third's leftovers are answered in
   `stages/s2.md`, *Reviews* (`f7b82da29` to `fd6660d31`); the final gates ran green on
-  `fd6660d31` (*Record*). Next: the independent review of this round (`53e42e292..` the head),
-  then the checkpoint's CI run.
+  `fd6660d31` (*Record*). The fifth fix review is answered (`42dbd79b0` to `fbfbd217f`, C-62,
+  P-S2-27); the final gates ran green on `fbfbd217f`. Next: the independent review of
+  `df798de1b..` the head, then the checkpoint's CI run.
 - For stage 6: the design system's `Banner` gives its warning tone `role="alert"`; the privacy
   case's waiting banner needs a status read in the page's order (`clients.md` §2). A `role` (or
   `live`) property on `Banner` that leaves today's users as they are, with its story and test, then
