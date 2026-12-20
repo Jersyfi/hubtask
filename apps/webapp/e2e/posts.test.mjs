@@ -765,7 +765,7 @@ for (const [width, isPhone] of [[1280, false], [390, true]]) {
       const part = postsPart(page.locator('aside.sidenav'));
       if (!isPhone) await part.getByRole('treeitem', { name: new RegExp(`^${GONE}\\b`, 'u') }).waitFor({ timeout: 10_000 });
       await page.locator('[data-page-head]').getByRole('button', { name: 'More for this page' }).click({ timeout: 15_000 });
-      await page.getByRole('menuitem', { name: 'Put in the trash' }).click();
+      await page.getByRole('menuitem', { name: 'Move to the trash' }).click();
       await page.getByText('1 page went into the trash.').first().waitFor({ timeout: 10_000 });
       assert.equal(sentTo(written, 'DELETE', `/pages/${id(3)}`).length, 1, 'the delete left the browser');
       await page.waitForURL(`**/hubs/${HUB.id}/contents`, { timeout: 10_000 });

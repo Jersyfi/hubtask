@@ -9,7 +9,7 @@
 
 import { bounds, box, type Box, type Point, type Viewport } from './geometry.ts';
 import type { Element } from './scene.ts';
-import { outlinePath } from './svg.ts';
+import { outlinePath } from './shapes.ts';
 
 /** A guide drawn while moving: a vertical line at `x` or a horizontal line at `y`, between two ends. */
 export type Guide = { axis: 'x'; at: number; from: number; to: number } | { axis: 'y'; at: number; from: number; to: number };

@@ -53,7 +53,7 @@ func TestCheckSceneJudgesEveryObject(t *testing.T) {
 		{"an identifier not shaped as an anchor", []whiteboard.Element{sticky("a b")}, "whiteboards.element_id_malformed"},
 		{"two objects of one identifier", []whiteboard.Element{sticky("a"), sticky("a")}, "whiteboards.element_id_duplicate"},
 		{"an unknown kind", []whiteboard.Element{{ID: "a", Kind: "PEN"}}, "whiteboards.element_kind_unknown"},
-		{"an unknown outline", []whiteboard.Element{{ID: "a", Kind: whiteboard.KindShape, Shape: "STAR"}}, "whiteboards.element_shape_unknown"},
+		{"an unknown outline", []whiteboard.Element{{ID: "a", Kind: whiteboard.KindShape, Shape: "BLOB"}}, "whiteboards.element_shape_unknown"},
 		{"a position beyond the board", []whiteboard.Element{{ID: "a", Kind: whiteboard.KindText, X: 2e6}}, "whiteboards.element_out_of_bounds"},
 		{"not a number", []whiteboard.Element{{ID: "a", Kind: whiteboard.KindText, Y: math.NaN()}}, "whiteboards.element_out_of_bounds"},
 		{"a sticky note of negative width", []whiteboard.Element{{ID: "a", Kind: whiteboard.KindSticky, Width: -1}}, "whiteboards.element_size_invalid"},
@@ -64,7 +64,7 @@ func TestCheckSceneJudgesEveryObject(t *testing.T) {
 			sticky("a"), {ID: "l", Kind: whiteboard.KindConnector, From: "a"}, {ID: "m", Kind: whiteboard.KindConnector, From: "l"},
 		}, "whiteboards.connector_end_unknown"},
 		{"an unknown route", []whiteboard.Element{{ID: "l", Kind: whiteboard.KindConnector, Route: "ZIGZAG"}}, "whiteboards.connector_route_unknown"},
-		{"a card of a page", []whiteboard.Element{{ID: "c", Kind: whiteboard.KindCard, Target: reference.Reference{Kind: reference.KindPage, ID: entryID}}}, "whiteboards.card_target_unsupported"},
+		{"a card of a hub", []whiteboard.Element{{ID: "c", Kind: whiteboard.KindCard, Target: reference.Reference{Kind: reference.KindHub, ID: entryID}}}, "whiteboards.card_target_unsupported"},
 		{"a card of no entry", []whiteboard.Element{{ID: "c", Kind: whiteboard.KindCard, Target: reference.Reference{Kind: reference.KindEntry}}}, "whiteboards.card_target_malformed"},
 		{"a stroke with the highlighter", []whiteboard.Element{stroke("s", whiteboard.Point{X: 0, Y: 0}, whiteboard.Point{X: 40, Y: 20})}, ""},
 		{"a stroke of no point", []whiteboard.Element{{ID: "s", Kind: whiteboard.KindStroke, Width: 10, Height: 10}}, "whiteboards.stroke_points_invalid"},
@@ -221,6 +221,51 @@ func TestAFreeArrowInsideAFrameIsWithinIt(t *testing.T) {
 	}
 }
 
+// UC-CNV-12 check 1: objects leaving the board for a template leave out what private mode covers
+// for the person who saves, with the connectors tied to it; their own covered objects go along
+// with their words; no cover is kept; the board's own scene is not changed.
+func TestUncoveredLeavesOutWhatIsCoveredForTheViewer(t *testing.T) {
+	const anna, bert, carl = shared.ID("0190a000-0000-7000-8000-0000000000a1"), shared.ID("0190a000-0000-7000-8000-0000000000b1"), shared.ID("0190a000-0000-7000-8000-0000000000c1")
+	covered := whiteboard.Scene{Elements: []whiteboard.Element{
+		{ID: "open", Kind: whiteboard.KindSticky, Text: "Open"},
+		{ID: "mine", Kind: whiteboard.KindSticky, Text: "Anna's", CoveredBy: anna},
+		{ID: "his", Kind: whiteboard.KindSticky, Text: "Bert's", CoveredBy: bert},
+		{ID: "tie", Kind: whiteboard.KindConnector, From: "open", To: "his"},
+		{ID: "keep", Kind: whiteboard.KindConnector, From: "open", To: "mine"},
+	}}
+	plain := whiteboard.Scene{Elements: []whiteboard.Element{sticky("a"), sticky("b")}}
+	cases := []struct {
+		name   string
+		scene  whiteboard.Scene
+		viewer shared.ID
+		want   string
+		away   int
+	}{
+		{"the saver keeps their own and drops another's with its connector", covered, anna, "open,mine,keep", 1},
+		{"the other maker keeps theirs", covered, bert, "open,his,tie", 1},
+		{"a third person keeps no covered object", covered, carl, "open", 2},
+		{"a scene without covers is kept whole", plain, anna, "a,b", 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, away := tc.scene.Uncovered(tc.viewer)
+			var ids []string
+			for _, element := range got.Elements {
+				ids = append(ids, element.ID)
+				if !element.CoveredBy.IsZero() {
+					t.Errorf("%s kept its cover", element.ID)
+				}
+			}
+			if strings.Join(ids, ",") != tc.want || away != tc.away {
+				t.Fatalf("kept %v, %d left out; want %s, %d", ids, away, tc.want, tc.away)
+			}
+		})
+	}
+	if covered.Elements[1].CoveredBy != anna || covered.Elements[2].CoveredBy != bert {
+		t.Fatalf("the board's own scene lost a cover: %+v", covered.Elements)
+	}
+}
+
 func TestBoardChanged(t *testing.T) {
 	now := time.Date(2026, 10, 29, 9, 0, 0, 0, time.UTC)
 	board, err := whiteboard.NewBoard(whiteboard.NewBoardInput{
@@ -265,5 +310,134 @@ func TestImagesAndFilesNameTheirMedia(t *testing.T) {
 	_, err = whiteboard.CheckScene(whiteboard.Scene{Elements: []whiteboard.Element{{ID: "i", Kind: whiteboard.KindImage}}}, nil)
 	if detail(err) != "whiteboards.media_missing" {
 		t.Fatalf("an image without its object: %v", err)
+	}
+}
+
+// specification §7.1: a template's office files are copies; the objects that draw one name the copy,
+// every other object and the scene they came from stay as they were.
+func TestWithMediaNamesTheCopies(t *testing.T) {
+	const offer, copied, picture = shared.ID("0190a000-0000-7000-8000-000000000011"), shared.ID("0190a000-0000-7000-8000-000000000012"), shared.ID("0190a000-0000-7000-8000-000000000013")
+	scene := whiteboard.Scene{Elements: []whiteboard.Element{
+		{ID: "f", Kind: whiteboard.KindFile, Media: offer, Text: "Offer"},
+		{ID: "again", Kind: whiteboard.KindFile, Media: offer, Text: "Offer"},
+		{ID: "i", Kind: whiteboard.KindImage, Media: picture},
+		sticky("n"),
+	}}
+	cases := []struct {
+		name string
+		to   map[shared.ID]shared.ID
+		want []shared.ID
+	}{
+		{"an office file copied", map[shared.ID]shared.ID{offer: copied}, []shared.ID{copied, copied, picture, ""}},
+		{"nothing copied", nil, []shared.ID{offer, offer, picture, ""}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := scene.WithMedia(tc.to)
+			for i, element := range got.Elements {
+				if element.Media != tc.want[i] {
+					t.Errorf("%s names %q, want %q", element.ID, element.Media, tc.want[i])
+				}
+			}
+		})
+	}
+	if scene.Elements[0].Media != offer {
+		t.Fatal("the scene it came from changed")
+	}
+}
+
+// UC-CNV-01 check 24: a scene up to 4 MiB as stored is accepted; one byte more is refused with
+// both sizes.
+func TestCheckSceneSizeHoldsTheLimit(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		size int
+		want string
+	}{
+		{"empty", 2, ""},
+		{"at the limit", whiteboard.MaxSceneBytes, ""},
+		{"one byte over", whiteboard.MaxSceneBytes + 1, "whiteboards.scene_too_large"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := whiteboard.CheckSceneSize(tc.size)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("refused %d bytes: %v", tc.size, err)
+				}
+				return
+			}
+			coded := shared.AsError(err)
+			if !errors.Is(err, shared.ErrValidation) || coded.DetailCode != tc.want ||
+				coded.Params["maximum"] != "4194304" || coded.Params["size"] != "4194305" {
+				t.Errorf("answered %v, want %s with maximum and size", err, tc.want)
+			}
+		})
+	}
+}
+
+// TestAFullTableIsJudgedWithoutAnAllocationPerCell: judging a table of 100 rows of 20 cells
+// allocates its rows and words once, never a refusal's parameters for a cell that is valid - a
+// board of hundreds of full tables, read from a file or saved, stays within its memory.
+func TestAFullTableIsJudgedWithoutAnAllocationPerCell(t *testing.T) {
+	cells := make([][]string, whiteboard.MaxTableRows)
+	for r := range cells {
+		cells[r] = make([]string, whiteboard.MaxTableCols)
+		for c := range cells[r] {
+			cells[r][c] = "cell"
+		}
+	}
+	scene := whiteboard.Scene{Elements: []whiteboard.Element{{
+		ID: "t", Kind: whiteboard.KindTable, Width: 3200, Height: 4000,
+		Rows: whiteboard.MaxTableRows, Cols: whiteboard.MaxTableCols, Cells: cells,
+	}}}
+	if _, err := whiteboard.CheckScene(scene, asWritten{}); err != nil {
+		t.Fatal(err)
+	}
+	allocations := testing.AllocsPerRun(10, func() { _, _ = whiteboard.CheckScene(scene, asWritten{}) })
+	if most := float64(2 * whiteboard.MaxTableRows); allocations > most {
+		t.Fatalf("judging a full table allocated %.0f times; the bound is %.0f", allocations, most)
+	}
+}
+
+// D-06: a link's address writes the characters it would hide as a browser writes them, so U+202E
+// cannot turn the address around and a line break cannot split it.
+func TestALinkShowsTheCharactersItHides(t *testing.T) {
+	for _, tc := range []struct{ address, want string }{
+		{"https://example.org/\u202efdp.exe", "https://example.org/%E2%80%AEfdp.exe"},
+		{"https://example.org/a\u2028b", "https://example.org/a%E2%80%A8b"},
+		{"https://example.org/a\u0085b", "https://example.org/a%C2%85b"},
+		{"https://example.org/a\u00a0b", "https://example.org/a%C2%A0b"},
+		{"https://example.org/a b?c=\u200b#d\te", "https://example.org/a%20b?c=%E2%80%8B#d%09e"},
+		{"https://bücher.example/straße", "https://bücher.example/straße"},
+		{"https://example.org/report.pdf", "https://example.org/report.pdf"},
+	} {
+		got, ok := whiteboard.NormalWebAddress(tc.address)
+		if !ok || got != tc.want {
+			t.Errorf("%q: %q %v, want %q", tc.address, got, ok, tc.want)
+		}
+	}
+}
+
+// A browser refuses some of these in a host and silently drops others (`exa\u200bmple.org` opens
+// example.org), so a host holding one is refused, not encoded.
+func TestALinksHostHoldsNoInvisibleCharacter(t *testing.T) {
+	for _, address := range []string{"https://exa\u200bmple.org/", "https://example.org\u202e/x", "https://exa\u00a0mple.org", "https://exa mple.org/"} {
+		link := whiteboard.Element{ID: "w", Kind: whiteboard.KindLink, Width: 240, Height: 80, URL: address}
+		if _, err := whiteboard.CheckScene(whiteboard.Scene{Elements: []whiteboard.Element{link}}, nil); detail(err) != "whiteboards.link_url_invalid" {
+			t.Errorf("%q: %v, want link_url_invalid", address, err)
+		}
+	}
+}
+
+// A board that already holds such an address saves again: it is stored encoded, not refused.
+func TestASavedBoardWithSuchALinkStillSaves(t *testing.T) {
+	link := whiteboard.Element{ID: "w", Kind: whiteboard.KindLink, Width: 240, Height: 80, URL: "https://example.org/\u202efdp.exe"}
+	checked, err := whiteboard.CheckScene(whiteboard.Scene{Elements: []whiteboard.Element{link}}, nil)
+	if err != nil || checked.Elements[0].URL != "https://example.org/%E2%80%AEfdp.exe" {
+		t.Fatalf("%v %+v", err, checked.Elements)
+	}
+	again, err := whiteboard.CheckScene(checked, nil)
+	if err != nil || again.Elements[0].URL != checked.Elements[0].URL {
+		t.Fatalf("saving it again: %v %+v", err, again.Elements)
 	}
 }

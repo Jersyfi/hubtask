@@ -106,7 +106,7 @@ test('chromium: withdrawing a retention rule asks first, and cancelling sends no
   };
   await press();
   const dialog = page.getByRole('dialog', { name: 'Withdraw this rule?' });
-  await dialog.getByText('What it already removed stays removed', { exact: false }).waitFor();
+  await dialog.getByText('What it already did stays done', { exact: false }).waitFor();
   await dialog.getByRole('button', { name: 'Cancel' }).first().click();
   await dialog.waitFor({ state: 'detached' });
   assert.deepEqual(removed, [], 'cancelling withdrew the rule');

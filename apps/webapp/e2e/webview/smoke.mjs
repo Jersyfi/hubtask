@@ -26,6 +26,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { randomBytes } from 'node:crypto';
 
+import { driverFor } from './edgedriver.mjs';
 import { ENTER, startSession, until } from './webdriver.mjs';
 
 const { values: options } = parseArgs({
@@ -135,8 +136,6 @@ async function serverUp() {
     HUBTASK_SECRET_KEY: randomBytes(32).toString('base64'),
     HUBTASK_STORAGE_LOCAL_PATH: join(data, 'media'),
     HUBTASK_BACKUP_LOCAL_PATH: join(data, 'backups'),
-    // docs/evidence/README.md, "How to walk": a cold page is a burst of requests.
-    HUBTASK_RATE_LIMIT_BURST: '600',
   };
   // A server that cannot reach its database ends at once (ADR-0015) and its supervisor starts it
   // again; the walk is that supervisor, three times at most.
@@ -210,12 +209,12 @@ async function consent(address) {
 async function driverUp() {
   step('the driver');
   const env = { TAURI_WEBVIEW_AUTOMATION: 'true' };
-  if (engine === 'windows') await windowsAppUp();
+  const driver = engine === 'windows' ? await windowsAppUp() : options.driver;
   if (engine === 'android') await androidAppUp();
   // The emulator's system WebView is older than the runner's chromedriver, which otherwise refuses
   // it; the walk's commands are in both.
   const flags = engine === 'android' ? ['--disable-build-check'] : [];
-  start('driver', options.driver, [`--port=${DRIVER}`, ...flags], env);
+  start('driver', driver, [`--port=${DRIVER}`, ...flags], env);
   await until('the driver', async () => (await fetch(`http://127.0.0.1:${DRIVER}/status`)).ok, 60_000);
   // WebKitWebDriver starts the app itself; on the other two the walk started it and the driver
   // attaches to its webview.
@@ -232,7 +231,10 @@ async function driverUp() {
   return started;
 }
 
-/** The walk build opens WebView2's debugging port itself (`walk.rs`), so the app runs first. */
+/**
+ * The walk build opens WebView2's debugging port itself (`walk.rs`), so the app runs first; the
+ * driver is the one for the webview's version (`edgedriver.mjs`).
+ */
 async function windowsAppUp() {
   const app = start('app', options.app, []);
   const ended = () => app.child.exitCode ?? app.child.signalCode;
@@ -242,9 +244,9 @@ async function windowsAppUp() {
     return answer.ok && answer.json();
   }, 90_000).catch((error) => { throw new Error(`${error.message}\nthe app said:\n${app.log().slice(-3000)}`); });
   if (version === 'ended') throw new Error(`the app ended with ${ended()}:\n${app.log().slice(-3000)}`);
-  // msedgedriver serves one major version of the engine; both named, should they part.
-  const driver = execFileSync(options.driver, ['--version'], { encoding: 'utf8', timeout: 30_000 }).trim();
-  console.log(`webview ${version.Browser}, ${driver}`);
+  const driver = await driverFor(version.Browser, options.driver, join(out, 'edgedriver'));
+  console.log(`webview ${version.Browser}, ${driver.version}`);
+  return driver.path;
 }
 
 /**

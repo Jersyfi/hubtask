@@ -147,24 +147,26 @@ func (q *Queries) CountWhiteboardMedia(ctx context.Context, whiteboardID pgtype.
 
 const findWhiteboard = `-- name: FindWhiteboard :one
 SELECT id, hub_id, title, scene, deleted_at, created_by, created_at, updated_by, updated_at, version,
-       parent_page_id, order_key
+       parent_page_id, order_key, background, background_color
 FROM whiteboard
 WHERE tenant_id = current_tenant_id() AND id = $1
 `
 
 type FindWhiteboardRow struct {
-	ID           pgtype.UUID
-	HubID        pgtype.UUID
-	Title        string
-	Scene        []byte
-	DeletedAt    pgtype.Timestamptz
-	CreatedBy    pgtype.UUID
-	CreatedAt    pgtype.Timestamptz
-	UpdatedBy    pgtype.UUID
-	UpdatedAt    pgtype.Timestamptz
-	Version      int32
-	ParentPageID pgtype.UUID
-	OrderKey     *string
+	ID              pgtype.UUID
+	HubID           pgtype.UUID
+	Title           string
+	Scene           []byte
+	DeletedAt       pgtype.Timestamptz
+	CreatedBy       pgtype.UUID
+	CreatedAt       pgtype.Timestamptz
+	UpdatedBy       pgtype.UUID
+	UpdatedAt       pgtype.Timestamptz
+	Version         int32
+	ParentPageID    pgtype.UUID
+	OrderKey        *string
+	Background      string
+	BackgroundColor string
 }
 
 func (q *Queries) FindWhiteboard(ctx context.Context, id pgtype.UUID) (FindWhiteboardRow, error) {
@@ -183,6 +185,8 @@ func (q *Queries) FindWhiteboard(ctx context.Context, id pgtype.UUID) (FindWhite
 		&i.Version,
 		&i.ParentPageID,
 		&i.OrderKey,
+		&i.Background,
+		&i.BackgroundColor,
 	)
 	return i, err
 }
@@ -235,25 +239,27 @@ func (q *Queries) FindWhiteboardComment(ctx context.Context, id pgtype.UUID) (Fi
 
 const findWhiteboardForUpdate = `-- name: FindWhiteboardForUpdate :one
 SELECT id, hub_id, title, scene, deleted_at, created_by, created_at, updated_by, updated_at, version,
-       parent_page_id, order_key
+       parent_page_id, order_key, background, background_color
 FROM whiteboard
 WHERE tenant_id = current_tenant_id() AND id = $1
 FOR UPDATE
 `
 
 type FindWhiteboardForUpdateRow struct {
-	ID           pgtype.UUID
-	HubID        pgtype.UUID
-	Title        string
-	Scene        []byte
-	DeletedAt    pgtype.Timestamptz
-	CreatedBy    pgtype.UUID
-	CreatedAt    pgtype.Timestamptz
-	UpdatedBy    pgtype.UUID
-	UpdatedAt    pgtype.Timestamptz
-	Version      int32
-	ParentPageID pgtype.UUID
-	OrderKey     *string
+	ID              pgtype.UUID
+	HubID           pgtype.UUID
+	Title           string
+	Scene           []byte
+	DeletedAt       pgtype.Timestamptz
+	CreatedBy       pgtype.UUID
+	CreatedAt       pgtype.Timestamptz
+	UpdatedBy       pgtype.UUID
+	UpdatedAt       pgtype.Timestamptz
+	Version         int32
+	ParentPageID    pgtype.UUID
+	OrderKey        *string
+	Background      string
+	BackgroundColor string
 }
 
 func (q *Queries) FindWhiteboardForUpdate(ctx context.Context, id pgtype.UUID) (FindWhiteboardForUpdateRow, error) {
@@ -272,6 +278,8 @@ func (q *Queries) FindWhiteboardForUpdate(ctx context.Context, id pgtype.UUID) (
 		&i.Version,
 		&i.ParentPageID,
 		&i.OrderKey,
+		&i.Background,
+		&i.BackgroundColor,
 	)
 	return i, err
 }
@@ -339,21 +347,23 @@ func (q *Queries) FoldWhiteboardVersion(ctx context.Context, arg FoldWhiteboardV
 const insertWhiteboard = `-- name: InsertWhiteboard :exec
 
 INSERT INTO whiteboard (id, tenant_id, hub_id, title, scene, created_by, created_at, updated_by, updated_at, version,
-  parent_page_id, order_key)
+  parent_page_id, order_key, background, background_color)
 VALUES ($1, current_tenant_id(), $2, $3, $4,
   $5, $6, $5, $6, 1,
-  $7, $8)
+  $7, $8, $9, $10)
 `
 
 type InsertWhiteboardParams struct {
-	ID           pgtype.UUID
-	HubID        pgtype.UUID
-	Title        string
-	Scene        []byte
-	CreatedBy    pgtype.UUID
-	At           pgtype.Timestamptz
-	ParentPageID pgtype.UUID
-	OrderKey     *string
+	ID              pgtype.UUID
+	HubID           pgtype.UUID
+	Title           string
+	Scene           []byte
+	CreatedBy       pgtype.UUID
+	At              pgtype.Timestamptz
+	ParentPageID    pgtype.UUID
+	OrderKey        *string
+	Background      string
+	BackgroundColor string
 }
 
 // The whiteboard module's boards (migration 0240, M4). The tenant is the transaction's in every
@@ -368,6 +378,8 @@ func (q *Queries) InsertWhiteboard(ctx context.Context, arg InsertWhiteboardPara
 		arg.At,
 		arg.ParentPageID,
 		arg.OrderKey,
+		arg.Background,
+		arg.BackgroundColor,
 	)
 	return err
 }
@@ -461,9 +473,50 @@ func (q *Queries) LastWhiteboardVersion(ctx context.Context, whiteboardID pgtype
 	return i, err
 }
 
+const listBoardFiles = `-- name: ListBoardFiles :many
+SELECT m.id, m.file_name, m.mime_type, m.byte_size
+FROM whiteboard_media b JOIN media_object m ON m.tenant_id = b.tenant_id AND m.id = b.media_id
+WHERE b.tenant_id = current_tenant_id() AND b.whiteboard_id = $1::uuid
+  AND m.deleted_at IS NULL
+ORDER BY m.id
+`
+
+type ListBoardFilesRow struct {
+	ID       pgtype.UUID
+	FileName *string
+	MimeType string
+	ByteSize int64
+}
+
+// The files placed on a board with what the native file names of each.
+func (q *Queries) ListBoardFiles(ctx context.Context, whiteboardID pgtype.UUID) ([]ListBoardFilesRow, error) {
+	rows, err := q.db.Query(ctx, listBoardFiles, whiteboardID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListBoardFilesRow{}
+	for rows.Next() {
+		var i ListBoardFilesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FileName,
+			&i.MimeType,
+			&i.ByteSize,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listHubWhiteboards = `-- name: ListHubWhiteboards :many
 SELECT w.id, w.hub_id, w.title, jsonb_array_length(w.scene)::int AS elements, w.deleted_at,
-       w.created_by, w.created_at, w.updated_by, w.updated_at, w.version, w.parent_page_id, w.order_key
+       w.created_by, w.created_at, w.updated_by, w.updated_at, w.version, w.parent_page_id, w.order_key, w.background, w.background_color
 FROM whiteboard w
 WHERE w.tenant_id = current_tenant_id() AND w.hub_id = $1
   AND (w.deleted_at IS NOT NULL) = $2::boolean
@@ -482,18 +535,20 @@ type ListHubWhiteboardsParams struct {
 }
 
 type ListHubWhiteboardsRow struct {
-	ID           pgtype.UUID
-	HubID        pgtype.UUID
-	Title        string
-	Elements     int32
-	DeletedAt    pgtype.Timestamptz
-	CreatedBy    pgtype.UUID
-	CreatedAt    pgtype.Timestamptz
-	UpdatedBy    pgtype.UUID
-	UpdatedAt    pgtype.Timestamptz
-	Version      int32
-	ParentPageID pgtype.UUID
-	OrderKey     *string
+	ID              pgtype.UUID
+	HubID           pgtype.UUID
+	Title           string
+	Elements        int32
+	DeletedAt       pgtype.Timestamptz
+	CreatedBy       pgtype.UUID
+	CreatedAt       pgtype.Timestamptz
+	UpdatedBy       pgtype.UUID
+	UpdatedAt       pgtype.Timestamptz
+	Version         int32
+	ParentPageID    pgtype.UUID
+	OrderKey        *string
+	Background      string
+	BackgroundColor string
 }
 
 // A hub's boards, the last changed first, without their scenes; the trash or the rest; after the
@@ -525,6 +580,8 @@ func (q *Queries) ListHubWhiteboards(ctx context.Context, arg ListHubWhiteboards
 			&i.Version,
 			&i.ParentPageID,
 			&i.OrderKey,
+			&i.Background,
+			&i.BackgroundColor,
 		); err != nil {
 			return nil, err
 		}
@@ -538,7 +595,7 @@ func (q *Queries) ListHubWhiteboards(ctx context.Context, arg ListHubWhiteboards
 
 const listHubWhiteboardsTree = `-- name: ListHubWhiteboardsTree :many
 SELECT w.id, w.hub_id, w.title, jsonb_array_length(w.scene)::int AS elements, w.deleted_at,
-       w.created_by, w.created_at, w.updated_by, w.updated_at, w.version, w.parent_page_id, w.order_key
+       w.created_by, w.created_at, w.updated_by, w.updated_at, w.version, w.parent_page_id, w.order_key, w.background, w.background_color
 FROM whiteboard w
 WHERE w.tenant_id = current_tenant_id() AND w.hub_id = $1 AND w.deleted_at IS NULL
 ORDER BY w.parent_page_id NULLS FIRST, w.order_key NULLS LAST, w.title COLLATE hubtask_name, w.id
@@ -551,18 +608,20 @@ type ListHubWhiteboardsTreeParams struct {
 }
 
 type ListHubWhiteboardsTreeRow struct {
-	ID           pgtype.UUID
-	HubID        pgtype.UUID
-	Title        string
-	Elements     int32
-	DeletedAt    pgtype.Timestamptz
-	CreatedBy    pgtype.UUID
-	CreatedAt    pgtype.Timestamptz
-	UpdatedBy    pgtype.UUID
-	UpdatedAt    pgtype.Timestamptz
-	Version      int32
-	ParentPageID pgtype.UUID
-	OrderKey     *string
+	ID              pgtype.UUID
+	HubID           pgtype.UUID
+	Title           string
+	Elements        int32
+	DeletedAt       pgtype.Timestamptz
+	CreatedBy       pgtype.UUID
+	CreatedAt       pgtype.Timestamptz
+	UpdatedBy       pgtype.UUID
+	UpdatedAt       pgtype.Timestamptz
+	Version         int32
+	ParentPageID    pgtype.UUID
+	OrderKey        *string
+	Background      string
+	BackgroundColor string
 }
 
 // A hub's boards outside the trash in the content tree's order (UC-CNV-10 check 1): by parent, the
@@ -590,6 +649,8 @@ func (q *Queries) ListHubWhiteboardsTree(ctx context.Context, arg ListHubWhitebo
 			&i.Version,
 			&i.ParentPageID,
 			&i.OrderKey,
+			&i.Background,
+			&i.BackgroundColor,
 		); err != nil {
 			return nil, err
 		}
@@ -783,27 +844,125 @@ func (q *Queries) NameWhiteboardVersion(ctx context.Context, arg NameWhiteboardV
 	return result.RowsAffected(), nil
 }
 
+const pageBoardMedia = `-- name: PageBoardMedia :many
+SELECT m.id, m.tenant_id, m.storage_key, m.file_name, m.mime_type, m.byte_size, m.checksum,
+       m.usage, m.status, m.ref_count, m.created_by, m.created_at, m.deleted_at
+FROM whiteboard_media b JOIN media_object m ON m.tenant_id = b.tenant_id AND m.id = b.media_id
+WHERE b.tenant_id = current_tenant_id() AND b.whiteboard_id = $1::uuid
+  AND m.deleted_at IS NULL
+  AND ($2::uuid IS NULL OR b.media_id > $2::uuid)
+ORDER BY b.media_id
+LIMIT $3
+`
+
+type PageBoardMediaParams struct {
+	WhiteboardID pgtype.UUID
+	After        pgtype.UUID
+	PageSize     int32
+}
+
+type PageBoardMediaRow struct {
+	ID         pgtype.UUID
+	TenantID   pgtype.UUID
+	StorageKey string
+	FileName   *string
+	MimeType   string
+	ByteSize   int64
+	Checksum   *string
+	Usage      string
+	Status     string
+	RefCount   int32
+	CreatedBy  pgtype.UUID
+	CreatedAt  pgtype.Timestamptz
+	DeletedAt  pgtype.Timestamptz
+}
+
+// One page of the files placed on a board as media objects, by the file's id: the keyset is
+// whiteboard_media's primary key (api-guidelines.md §4).
+func (q *Queries) PageBoardMedia(ctx context.Context, arg PageBoardMediaParams) ([]PageBoardMediaRow, error) {
+	rows, err := q.db.Query(ctx, pageBoardMedia, arg.WhiteboardID, arg.After, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PageBoardMediaRow{}
+	for rows.Next() {
+		var i PageBoardMediaRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.StorageKey,
+			&i.FileName,
+			&i.MimeType,
+			&i.ByteSize,
+			&i.Checksum,
+			&i.Usage,
+			&i.Status,
+			&i.RefCount,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const placedBoardMedia = `-- name: PlacedBoardMedia :many
+SELECT media_id FROM whiteboard_media
+WHERE tenant_id = current_tenant_id() AND whiteboard_id = $1::uuid
+`
+
+// The media a board holds, for a save that places the files its objects name.
+func (q *Queries) PlacedBoardMedia(ctx context.Context, whiteboardID pgtype.UUID) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, placedBoardMedia, whiteboardID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var media_id pgtype.UUID
+		if err := rows.Scan(&media_id); err != nil {
+			return nil, err
+		}
+		items = append(items, media_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateWhiteboard = `-- name: UpdateWhiteboard :execrows
 UPDATE whiteboard SET
-  title = $1, scene = $2, deleted_at = $3,
-  updated_by = $4, updated_at = $5, version = version + 1,
-  parent_page_id = $6, order_key = $7,
+  title = $1, scene = $2, background = $3,
+  background_color = $4, deleted_at = $5,
+  updated_by = $6, updated_at = $7, version = version + 1,
+  parent_page_id = $8, order_key = $9,
   -- Who trashed it is written by the write that trashes it - its writer - and kept while it stays
   -- in the trash; a board no longer trashed names nobody.
   deleted_by_type = CASE
-    WHEN $3::timestamptz IS NULL THEN NULL
-    WHEN deleted_at IS NULL THEN NULLIF($8::text, '')
+    WHEN $5::timestamptz IS NULL THEN NULL
+    WHEN deleted_at IS NULL THEN NULLIF($10::text, '')
     ELSE deleted_by_type END,
   deleted_by_id = CASE
-    WHEN $3::timestamptz IS NULL THEN NULL
-    WHEN deleted_at IS NULL THEN $4
+    WHEN $5::timestamptz IS NULL THEN NULL
+    WHEN deleted_at IS NULL THEN $6
     ELSE deleted_by_id END
-WHERE tenant_id = current_tenant_id() AND id = $9 AND version = $10
+WHERE tenant_id = current_tenant_id() AND id = $11 AND version = $12
 `
 
 type UpdateWhiteboardParams struct {
 	Title           string
 	Scene           []byte
+	Background      string
+	BackgroundColor string
 	DeletedAt       pgtype.Timestamptz
 	UpdatedBy       pgtype.UUID
 	UpdatedAt       pgtype.Timestamptz
@@ -819,6 +978,8 @@ func (q *Queries) UpdateWhiteboard(ctx context.Context, arg UpdateWhiteboardPara
 	result, err := q.db.Exec(ctx, updateWhiteboard,
 		arg.Title,
 		arg.Scene,
+		arg.Background,
+		arg.BackgroundColor,
 		arg.DeletedAt,
 		arg.UpdatedBy,
 		arg.UpdatedAt,

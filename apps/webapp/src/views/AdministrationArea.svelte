@@ -38,6 +38,7 @@
   import VoiceView from './VoiceView.svelte';
   import WebhookView from './WebhookView.svelte';
   import WebhooksView from './WebhooksView.svelte';
+  import WhiteboardSettingsView from './WhiteboardSettingsView.svelte';
   import WorkflowsView from './WorkflowsView.svelte';
   import WorkspaceAddressView from './WorkspaceAddressView.svelte';
   import WorkspaceSettingsView from './WorkspaceSettingsView.svelte';
@@ -113,6 +114,8 @@
   <QuotasView />
 {:else if route.name === 'modules'}
   <ModulesView onnavigate={(path) => onnavigate(path)} />
+{:else if route.name === 'whiteboard-settings'}
+  <WhiteboardSettingsView onnavigate={(path) => onnavigate(path)} />
 {:else if route.name === 'entry-types'}
   <EntryTypesView onopen={(path) => onnavigate(path)} />
 {:else if route.name === 'entry-type'}

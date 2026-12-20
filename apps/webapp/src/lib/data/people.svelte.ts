@@ -129,6 +129,13 @@ class People {
     return scopesInForce(path, isPrivate).some((scope) => this.#unanswered[membershipsPath(scope)] === true);
   }
 
+  /** Reads again each scope along a path that gave no whole answer (`hasUnansweredAlong`). */
+  async askAgain(path: Path): Promise<void> {
+    const isPrivate = path.hubId ? containers.find(path.hubId)?.private === true : false;
+    const keys = scopesInForce(path, isPrivate).map(membershipsPath).filter((key) => this.#unanswered[key] === true);
+    await Promise.allSettled(keys.map((key) => engine.refresh<MembershipPage>({ path: key })));
+  }
+
   /** Who may be named on an entry at this path: the accounts, with the groups expanded. */
   candidates(path: Path): readonly string[] {
     const memberships = this.along(path);

@@ -26,7 +26,7 @@ export const TILES: Readonly<Record<CreateKind, { readonly icon: string; readonl
   entry: { icon: 'square-check' },
   // A note is no product's: the base draws it in the brand's tile, as an entry.
   note: { icon: 'file-text' },
-  whiteboard: { icon: 'layout-template', product: 'whiteboards' },
+  whiteboard: { icon: 'frame', product: 'whiteboards' },
   goal: { icon: 'flag', product: 'goals' },
   // Insight has no product colour of its own; its label colour, as its card draws it.
   dashboard: { icon: 'gauge', color: markOf('INSIGHT').colorToken },
@@ -40,6 +40,8 @@ export interface Here {
   readonly mayCapture: boolean;
   /** The hub one stands in; without one, only what needs no hub is offered. */
   readonly hubId?: string;
+  /** A hub or a collection is named as the place, whether or not it was read yet. */
+  readonly isPlaced?: boolean;
   /** The modules on at that hub (or in the workspace without one). */
   readonly modulesOn: readonly string[];
   /** The role there writes entries, pages and boards. */
@@ -55,7 +57,8 @@ export function kindsHere(here: Here): CreateKind[] {
   return [
     ...(here.mayCapture ? ['entry' as const] : []),
     ...(inHub ? ['note' as const] : []),
-    ...(inHub && on('WHITEBOARD') ? ['whiteboard' as const] : []),
+    // Outside a hub - none named, not one still being read - the new board's sheet asks for one (`specification-client.md` §12.1).
+    ...((inHub || (here.hubId === undefined && !here.isPlaced)) && on('WHITEBOARD') ? ['whiteboard' as const] : []),
     ...(inHub && on('GOALS') ? ['goal' as const] : []),
     ...(inHub && on('INSIGHT') ? ['dashboard' as const] : []),
     ...(inHub && on('ASSETS') ? ['asset' as const] : []),

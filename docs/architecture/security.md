@@ -184,6 +184,18 @@ Details in [multi-tenancy.md](./multi-tenancy.md). The security core:
   pass goes on to the next. A daemon that answers an error for one file holds that file and the
   pass goes on too; only a daemon that cannot be reached ends the pass. With a daemon, uploads are capped to `HUBTASK_CLAMD_STREAM_MAX_BYTES`
   (default 25 MiB, clamd's `StreamMaxLength`).
+* **A file brought onto a board is hostile input** (UC-CNV-11). The server converts it within
+  bounds checked before allocation (`whiteboard` `Conversion.go`: 512 KiB of inline text, 1,000
+  entries and 128 MiB yielded by an archive, 16 MiB by one document in it, nesting 64, 200,000 XML
+  elements) and within 25 seconds of its own. An XML document that declares a document type or an
+  entity is refused before it is parsed, so nothing is expanded and nothing is fetched
+  (`infrastructure/boardfile` `Bounded.go`); no reader follows an address. A file is bounded by
+  what it yields, never by what it declares. Its plain words are escaped as Markdown, and a link's
+  invisible characters are written out, so a link cannot hide where it leads.
+* **Private mode on a board is a courtesy of the screen, not a secret.** A covered note's words are
+  in the live document every participant's device holds; only the screens cover them. The server
+  leaves every covered object's words out of the words search reads, and leaves out of a template
+  the objects another person covers; the person who keeps the template keeps their own.
 * **CEL expressions** run under a time, depth and cost limit (`cel-go` cost budget), with no network
   or time functions beyond the ones provided.
 
@@ -258,7 +270,7 @@ the person, the file, a write flag and an expiry two hours out; never stored, ne
 query string is not a log field), refused alike when forged, expired or presented for another
 file. The document server presents it on every call; each call is asked again in the application
 layer whether its person reads the file, and to write, whether they may change an entry, a board or a
-page holding it - a page's writers answered by the Knowledge context through a port, never read
+page holding it, never a file a template of the workspace keeps - a page's writers answered by the Knowledge context through a port, never read
 from its tables. The token's write flag only narrows.
 
 ---
@@ -269,9 +281,9 @@ from its tables. The token's write flag only narrows.
 |---|---|
 | Security headers | `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-site`, a minimal `Permissions-Policy`; a `Content-Security-Policy` per origin (below) |
 | CORS | Empty by default; an explicit allowlist; never `*` with credentials. The installed apps' two webview origins, `tauri://localhost` and `http://tauri.localhost`, pass always, whatever `HUBTASK_CORS_ALLOWED_ORIGINS` says - a person installs the app without an operator - for bearer requests only: no answer carries `Access-Control-Allow-Credentials`, and there is no cookie to send ([ADR-0096](../adr/ADR-0096-the-installed-apps-sign-in-through-the-system-browser.md)). A live document's WebSocket handshake admits the same origins, and its bearer travels as the subprotocol, never as a cookie |
-| Rate limits | Per IP (unauthenticated), per token, per tenant; stricter for login, password reset, invitation, search and bulk; `429` with `Retry-After` and `RateLimit-*` |
+| Rate limits | Per IP (unauthenticated), per token, per tenant; stricter for login, password reset, invitation, search and bulk; `429` with `Retry-After` and `RateLimit-*`; a signed-in token's depth is a third of its minute; a media download with a valid capability counts per capability and per workspace, not per address (levels `capability` and `media`) |
 | Client address | The peer of the connection; `X-Forwarded-For` (or `Forwarded`) only from a peer inside `HUBTASK_TRUSTED_PROXIES`, and then the right-most hop outside them. Resolved once at the edge, so every per-IP bucket, the sign-in ledger and a session's recorded network count the same address; a forwarded header with no proxy trusted warns in `/meta/health` |
-| Request sizes | A global body limit (1 MiB by default), a separate upload limit, a header limit |
+| Request sizes | A global body limit (1 MiB by default), a separate upload limit, a header limit; a request that saves a whiteboard whole may carry 8 MiB, twice its saved scene's limit |
 | Deadlines | A server-side request timeout; every handler receives a `context` with a deadline |
 | Methods | State changes never over `GET`; `OPTIONS` only for CORS |
 | Error responses | RFC 9457 with a stable `code` and a `request_id`; **no** stack traces, query fragments, versions or paths |

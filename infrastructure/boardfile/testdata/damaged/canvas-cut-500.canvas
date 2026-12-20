@@ -1,0 +1,6 @@
+{
+  "nodes": [
+    {"id": "g1", "type": "group", "label": "Ideas", "x": -50, "y": -50, "width": 800, "height": 300, "background": "pics/bg.png", "backgroundStyle": "cover", "color": "5"},
+    {"id": "n1", "type": "text", "text": "# Plan\n**Bold** words", "x": 0, "y": 0, "width": 250, "height": 120, "color": "1"},
+    {"id": "n2", "type": "text", "text": "Next", "x": 400, "y": 0, "width": 250, "height": 60, "color": "#8a2be2"},
+    {"id": "l1", "type": "link", "url": "https://example.invalid/page

@@ -20,8 +20,16 @@ test('a dashboard is Insight\'s, a goal Goals\' (UC-WRK-50 check 15)', () => {
 
 test('a kind one may not create here is absent, not grey (C-2, P-05)', () => {
   assert.deepEqual(kindsHere({ mayCapture: true, hubId: 'h', modulesOn: ['WHITEBOARD'], mayWrite: false, mayShape: false }), ['entry']);
-  assert.deepEqual(kindsHere({ mayCapture: false, modulesOn: all, mayWrite: true, mayShape: true }), []);
-  assert.deepEqual(kindsHere({ mayCapture: true, modulesOn: ['WHITEBOARD'], mayWrite: true, mayShape: true }), ['entry']);
+  assert.deepEqual(kindsHere({ mayCapture: false, modulesOn: ['KNOWLEDGE', 'GOALS', 'INSIGHT', 'ASSETS', 'TIME'], mayWrite: true, mayShape: true }), []);
+});
+
+test('outside a hub a whiteboard is offered wherever the module is on; its sheet asks for the hub', () => {
+  assert.deepEqual(kindsHere({ mayCapture: true, modulesOn: ['WHITEBOARD'], mayWrite: true, mayShape: true }), ['entry', 'whiteboard']);
+  assert.deepEqual(kindsHere({ mayCapture: true, modulesOn: ['KNOWLEDGE'], mayWrite: true, mayShape: true }), ['entry']);
+});
+
+test('a hub named but not read yet is no place outside a hub: no whiteboard until its role is known', () => {
+  assert.deepEqual(kindsHere({ mayCapture: true, isPlaced: true, modulesOn: ['WHITEBOARD'], mayWrite: false, mayShape: false }), ['entry']);
 });
 
 test('a note is offered in every hub one writes in, with nothing switched on (UC-DOC-19 check 1)', () => {

@@ -3,7 +3,7 @@
 
 /**
  * What the current page tells the frame about itself: its title and its menu, for the bar on a
- * phone, and whether it draws its own edges.
+ * phone, whether it draws its own edges, and whether the frame stands aside for it.
  *
  * Below `medium` the app bar carries the page's title in place of the wordmark, and the page head
  * asks for its `h1` to be read rather than drawn (`PageHeader`'s `isTitleInBar`), so a screen
@@ -14,6 +14,13 @@
  */
 
 import type { MenuItem } from '@hubtask/design-system/components';
+import type { IconName } from '@hubtask/design-system/icons';
+
+/** A short state under the phone bar's title, a glyph and a word: a board's saving state. */
+export interface PageNote {
+  readonly text: string;
+  readonly icon?: IconName;
+}
 
 /** A page's own menu, in the shape `PageHeader` folds it into and `Menu` draws it from. */
 export interface PageMenu {
@@ -71,6 +78,22 @@ class Page {
     this.#ascent = ascent;
     return () => {
       if (this.#ascent === ascent) this.#ascent = undefined;
+    };
+  }
+
+  // Raw: the cleanup compares the note it set, which a deep proxy would never equal.
+  #note = $state.raw<PageNote | undefined>(undefined);
+
+  /** What the phone bar says under the title, where the page has a state worth seeing there. */
+  get note(): PageNote | undefined {
+    return this.#note;
+  }
+
+  /** Sets the note for as long as the caller's effect lives; the cleanup clears it. */
+  annotate(note: PageNote | undefined): () => void {
+    this.#note = note;
+    return () => {
+      if (this.#note === note) this.#note = undefined;
     };
   }
 
@@ -154,6 +177,25 @@ class Page {
     this.#takesScreen = true;
     return () => {
       this.#takesScreen = false;
+    };
+  }
+
+  #hidesFrame = $state(false);
+
+  /**
+   * Whether the frame is drawn without its bars and its sidebar: a board in Focus
+   * (`specification-client.md` §17.3). The toasts and the live region stay. Nothing animates:
+   * layout is never animated (`design-system.md`, motion).
+   */
+  get isFrameHidden(): boolean {
+    return this.#hidesFrame;
+  }
+
+  /** Hides the frame's bars and sidebar until the returned release runs. */
+  hideFrame(): () => void {
+    this.#hidesFrame = true;
+    return () => {
+      this.#hidesFrame = false;
     };
   }
 

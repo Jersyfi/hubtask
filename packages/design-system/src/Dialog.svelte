@@ -170,6 +170,18 @@
     isOpen = false;
   }
 
+  /**
+   * Set when this instance closes the element itself: the close event that follows is that
+   * close's echo, queued as a task. It may arrive after this instance is gone and the bound state
+   * opened another dialog, which it must not close.
+   */
+  let isClosedHere = false;
+  function shut(element: HTMLDialogElement) {
+    if (!element.open) return;
+    isClosedHere = true;
+    element.close();
+  }
+
   /** A close the person asked for without answering: the caller may want to confirm it first. */
   function dismiss(): boolean {
     if (!isOpen) return false;
@@ -183,7 +195,7 @@
     if (!dialog) return;
 
     if (!isOpen) {
-      if (dialog.open) dialog.close();
+      shut(dialog);
       return;
     }
 
@@ -253,7 +265,7 @@
       untie?.();
       document.removeEventListener('keydown', onKeydown);
       handle.release();
-      if (dialog.open) dialog.close();
+      shut(dialog);
       // The browser restores focus on close as well, and does it correctly. This asks anyway,
       // because the one case it cannot answer is the ordinary one here: the trigger removed by the
       // very action the dialog confirmed. `false` means focus is on the body, which is where the
@@ -274,8 +286,9 @@
 <!-- `oncancel` is refused rather than allowed: the platform would close this dialog, and the rule
      is that `Escape` closes the topmost layer, which may be a popover opened from inside it. The
      keydown handler above has already asked the register by the time this fires.
-     `close` is queued as a task after the element closes, so it can arrive after the dialog was
-     opened again within that task; only an element still closed means it was closed. -->
+     `close` comes a task after the element closed. The one after this dialog's own close is its
+     echo and is ignored; any other counts only while the element is still closed, since the
+     dialog may have been opened again in between. -->
 <dialog
   class="dialog"
   data-wide={isWide && !size ? '' : undefined}
@@ -287,7 +300,8 @@
   aria-describedby={isAlert ? bodyId : undefined}
   oncancel={(event) => event.preventDefault()}
   onclose={(event) => {
-    if (!event.currentTarget.open) close();
+    if (isClosedHere) isClosedHere = false;
+    else if (!event.currentTarget.open) close();
   }}
   onclick={(event) => {
     if (dismissLabel !== undefined && !isAlert && event.target === node) dismiss();

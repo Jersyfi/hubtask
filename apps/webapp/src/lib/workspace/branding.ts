@@ -168,9 +168,10 @@ export type Verdict = 'reads' | 'hard';
 
 /**
  * Below this ratio between a picture's average and the surface, the picture is called hard to read:
- * WCAG 1.4.11's 3:1 for a graphic. A warning only - nothing reads the verdict to refuse a save.
+ * WCAG 1.4.11's 3:1 for a graphic. The one floor for a graphic in the app; here a warning only -
+ * nothing reads the verdict to refuse a save.
  */
-const HARD_BELOW = 3;
+export const HARD_BELOW = 3;
 const CHANNEL = 255;
 
 function linear(channel: number): number {
@@ -191,13 +192,10 @@ export function luminanceOfHex(hex: string): number | undefined {
 }
 
 /**
- * Whether a picture reads on a surface, from its RGBA pixels. A heuristic: the average luminance of
- * what it paints (each pixel weighted by its opacity) against the surface's, as WCAG's ratio. It
- * warns and never blocks; a picture that paints nothing gets no verdict.
+ * The average luminance of what a picture paints, from its RGBA pixels, each pixel weighted by its
+ * opacity; undefined for a picture that paints nothing.
  */
-export function contrastOf(pixels: ArrayLike<number>, surfaceHex: string): Verdict | undefined {
-  const surface = luminanceOfHex(surfaceHex);
-  if (surface === undefined) return undefined;
+export function paintedLuminance(pixels: ArrayLike<number>): number | undefined {
   let painted = 0;
   let sum = 0;
   for (let at = 0; at + 3 < pixels.length; at += 4) {
@@ -206,10 +204,25 @@ export function contrastOf(pixels: ArrayLike<number>, surfaceHex: string): Verdi
     painted += alpha;
     sum += alpha * luminance(pixels[at] ?? 0, pixels[at + 1] ?? 0, pixels[at + 2] ?? 0);
   }
-  if (painted === 0) return undefined;
-  const average = sum / painted;
-  const ratio = (Math.max(average, surface) + 0.05) / (Math.min(average, surface) + 0.05);
-  return ratio < HARD_BELOW ? 'hard' : 'reads';
+  return painted === 0 ? undefined : sum / painted;
+}
+
+/** WCAG's contrast ratio between two luminances. */
+export function ratioOf(one: number, other: number): number {
+  return (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05);
+}
+
+/**
+ * Whether a picture reads on a surface, from its RGBA pixels. A heuristic: the average luminance of
+ * what it paints against the surface's, as WCAG's ratio. It warns and never blocks; a picture that
+ * paints nothing gets no verdict.
+ */
+export function contrastOf(pixels: ArrayLike<number>, surfaceHex: string): Verdict | undefined {
+  const surface = luminanceOfHex(surfaceHex);
+  if (surface === undefined) return undefined;
+  const average = paintedLuminance(pixels);
+  if (average === undefined) return undefined;
+  return ratioOf(average, surface) < HARD_BELOW ? 'hard' : 'reads';
 }
 
 /**

@@ -204,6 +204,64 @@ func (q *Queries) FindMediaObject(ctx context.Context, id pgtype.UUID) (FindMedi
 	return i, err
 }
 
+const findMediaObjects = `-- name: FindMediaObjects :many
+SELECT id, tenant_id, storage_key, file_name, mime_type, byte_size, checksum, usage, status,
+       ref_count, created_by, created_at, deleted_at
+FROM media_object
+WHERE tenant_id = current_tenant_id() AND id = ANY($1::uuid[])
+`
+
+type FindMediaObjectsRow struct {
+	ID         pgtype.UUID
+	TenantID   pgtype.UUID
+	StorageKey string
+	FileName   *string
+	MimeType   string
+	ByteSize   int64
+	Checksum   *string
+	Usage      string
+	Status     string
+	RefCount   int32
+	CreatedBy  pgtype.UUID
+	CreatedAt  pgtype.Timestamptz
+	DeletedAt  pgtype.Timestamptz
+}
+
+// Several objects at once, for a board's save that places the saver's own; at most a board's 500.
+func (q *Queries) FindMediaObjects(ctx context.Context, ids []pgtype.UUID) ([]FindMediaObjectsRow, error) {
+	rows, err := q.db.Query(ctx, findMediaObjects, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FindMediaObjectsRow{}
+	for rows.Next() {
+		var i FindMediaObjectsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.StorageKey,
+			&i.FileName,
+			&i.MimeType,
+			&i.ByteSize,
+			&i.Checksum,
+			&i.Usage,
+			&i.Status,
+			&i.RefCount,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertCiMedia = `-- name: InsertCiMedia :execrows
 INSERT INTO cmdb_ci_media (tenant_id, ci_id, media_id)
 VALUES (current_tenant_id(), $1, $2)
@@ -863,6 +921,21 @@ func (q *Queries) MarkMediaOrphans(ctx context.Context, arg MarkMediaOrphansPara
 	return result.RowsAffected(), nil
 }
 
+const mediaHeldByWhiteboardTemplate = `-- name: MediaHeldByWhiteboardTemplate :one
+SELECT EXISTS (SELECT 1 FROM whiteboard_template_media t
+                JOIN whiteboard_template w ON w.tenant_id = t.tenant_id AND w.id = t.template_id
+               WHERE t.tenant_id = current_tenant_id() AND t.media_id = $1::uuid
+                 AND w.deleted_at IS NULL)
+`
+
+// Whether a living template of the workspace holds an object: any member may then read and place it.
+func (q *Queries) MediaHeldByWhiteboardTemplate(ctx context.Context, mediaID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, mediaHeldByWhiteboardTemplate, mediaID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const mediaServesAvatar = `-- name: MediaServesAvatar :one
 SELECT EXISTS (
   SELECT 1 FROM account WHERE avatar_media_id = $1::uuid AND deleted_at IS NULL
@@ -926,6 +999,8 @@ FROM (
     + (SELECT count(*) FROM workspace_picture w WHERE w.media_id = o.id)
     -- A board's pictures and files, trashed boards included: they may come back.
     + (SELECT count(*) FROM whiteboard_media b WHERE b.media_id = o.id)
+    -- A workspace template's pictures and files, deleted templates under a hold included.
+    + (SELECT count(*) FROM whiteboard_template_media t WHERE t.media_id = o.id)
     -- A page's pictures and files, trashed pages included, for the same reason.
     + (SELECT count(*) FROM page_media g WHERE g.media_id = o.id)
     -- An inventory object's files, until the object goes.

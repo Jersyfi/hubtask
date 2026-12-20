@@ -42,6 +42,9 @@ core/domain/model/shared/LabelTokens.go
                             the ten label token NAMES only, for backend validation —
                             generated into the core and committed; dist/ stays
                             wholly generated and ignored
+infrastructure/boardfile/LabelHues.gen.go
+                            each label token's hue in OKLCH degrees, for reading
+                            a foreign file's colours; committed as the names are
         │
         ▼
 src/                        Svelte components, wave by wave (§4)
@@ -368,8 +371,11 @@ under the pointer, and a tile measures by its border. Where a heading above a se
 already asks the question, `isLabelHidden` keeps the legend as the group's name and draws it
 nowhere. **A gallery that is a choice is
 `ChoiceCards`; a gallery whose card carries its own act** (*Take*, *Import*) **is `TemplateCard`.**
-One choice stays `TemplateCard`: a board's templates in a dialog, told apart by their drawings, for
-which a `ChoiceCards` tile has no place (the `TemplateCard` row says how it is drawn).
+Where the choices are told apart by drawings - a board's templates - a tile of the grid draws its
+`picture` at its top, as decoration beside its name and summary. `size="sm"` draws a stack as rows for
+a pane beside a canvas, where the whole question stands at once: close together, no edge until a
+row is chosen or pointed at, a small dot, the title in the body's small size and the line in the
+caption's; chosen, a row is tinted with its edge and its dot filled.
 
 `CodeField` is **one** native input drawn as its places — never one box per digit, which breaks
 pasting and `Backspace` and makes a screen reader announce six fields. Six places or eight, the group
@@ -480,11 +486,14 @@ rather than standing at the edge pointing at nothing. `apps/webapp/e2e/bubblepla
 | B Hint | what is needed **now** to fill it in or decide: a format, a unit, a limit, a consequence; a field's or a setting's description | visible, one line where it can be, two at most | the same | `aria-describedby` |
 | C More about | the why, the background, an example; three sentences at most | `HelpTip`: an ⓘ beside the label or the heading, a popover on a click | the same popover on a tap | a button named *More about ‹label›*, `aria-expanded`, `Escape` closes it and focus goes back |
 | D Reason | why it cannot be done now, whom to ask | the `_Reason` bubble (case 2 above) | the bubble on a tap | focusable, `aria-disabled`, the reason its `aria-describedby`, read without the bubble |
-| E Tooltip | an icon button's name, a shortcut, a cut title — never help, never the only place of anything | on hover and focus | on a tap | a description |
+| E Tooltip | an icon button's name, a shortcut, a cut title — never help, never the only place of anything | on hover and focus; a mouse's press of its control closes it | on a tap | a description |
 
 **Which tier, in one sentence:** what is needed to do it right *now* is B; what explains *why* is
 C; what says why it *cannot* be done now is D; and where the name already says it all, there is no
-help text. The owner's three conditions (2026-11-24) hold for every tier:
+help text. A tooltip on a mark drawn in an SVG — a board's lock mark, a quick handle — shows under
+the pointer, never on focus: such a mark is a pointer mark, no tab stop, and a press leaves the focus
+where it was (the keyboard reaches what it stands for by a bar or a menu). Only a mark with a
+`tabindex` is listened to for focus. The owner's three conditions (2026-11-24) hold for every tier:
 
 1. **A description stays visible.** A field's or a setting's description — what it is, what it does
    — is never moved behind the ⓘ; only a hint's why, background and examples are.
@@ -606,7 +615,7 @@ the rows and fields under it say nothing about it.
 | `SyncStatus` + `ConflictResolver` | `SyncStatus` is the connection mark (§11.6), fed by `engine.queue()` and the stream's state, with **no sentence of its own**. Pressed, it lists every waiting change as *what* and *where* and every refused one with its reason and a dismiss — never swallowed ([`offline-sync.md`](../architecture/offline-sync.md) §9). Losing the server is announced once through a `status` region; a moving count is not. `ConflictResolver` handles a `CONFLICT` on the notes: both versions as text — theirs in place, mine already a system comment it links to — and two ways out: keep theirs, or write mine again as an ordinary `PATCH`. **Never a merge, never an automatic retry** ([ADR-0021](../adr/ADR-0021-offline-sync.md)). It opens from the mark's list and from the entry's strip. A title or description somebody else changed while the reader was editing it online is no conflict record: the entry asks before it overwrites, with a `Dialog` in its alert mode (§11, the entry screen) |
 | `Celebration` | §7's slot: `tier` 1–3, one asset per tier, no taller than `--motion-celebration-area`, moving no further than `--motion-celebration-travel`. **Never blocking**: `inert`, off the tree, unmounted by the caller on `onDone`, its one sentence a `status` region. Under reduced motion every tier is rule 6's colour change. Assets may change; tiers, tokens and triggers may not |
 | `Tour` + `CoachMark` | §8's pattern: a spotlight on one element of the real interface, positioned by CSS (`spotlightTo` in `anchor.ts`), the overlay of rule 2 being the cut-out's shadow; the element stays interactive. `CoachMark` is a caption, one body line, the count, and *next*, *back*, *skip*; a non-modal `dialog` — focus moves to it, `Escape` skips, the tab order is its controls and the element. The steps are the client's (`apps/webapp/src/lib/tour.ts`) |
-| `TemplateCard` + `TemplateGallery` | A template as a person chooses it ([`user-experience.md`](../architecture/user-experience.md) §5.2): mark, name, one sentence, the products it switches on as chips, a quiet note of where it stands (*In use*, *Update available*), *Preview* folded (`details`, what taking it creates, in words), the caller's act — never its key or version as the subtitle. Where the template draws something (a board), a small drawing of it stands in place of the mark; `isCompact` tightens it inside a dialog. The gallery is one family as a named list of cards that wraps to the width; the catalogue, the starter and a product's templates draw it. A gallery that is a choice - the starts on *Create hub* - is `ChoiceCards` instead, except a board's templates in a dialog, whose drawings a tile cannot hold: there the chosen card (`isChosen`) has a thicker brand edge and its *Choose* is pressed, and nothing lands until the dialog's own act |
+| `TemplateCard` + `TemplateGallery` | A template as a person chooses it ([`user-experience.md`](../architecture/user-experience.md) §5.2): mark, name, one sentence, the products it switches on as chips, a quiet note of where it stands (*In use*, *Update available*), *Preview* folded (`details`, what taking it creates, in words), the caller's act — never its key or version as the subtitle. Where the template draws something (a board), a small drawing of it stands in place of the mark; `isCompact` tightens it inside a dialog. The gallery is one family as a named list of cards that wraps to the width; the catalogue, the starter and a product's templates draw it. A gallery that is a choice - the starts on *Create hub*, a board's templates in a dialog - is `ChoiceCards` instead, a board's with its drawings as the tiles' `picture`, and nothing lands until the dialog's own act |
 | `AISuggestion` | Separable through `ai.*` (§1), gone without residue when AI is off. One component for every kind: the heading names the kind as a proposal, the payload is the caller's slot in the product's editor for its shape, accept and dismiss are the caller's buttons, the provenance one collapsed line ([`voice-and-tone.md`](./voice-and-tone.md) §7). `pending` is the job running, `stale` the target moved. It arrives in the `attach` role, in opacity alone |
 
 **The automation rule editor is the web client's own**, in `apps/webapp/src/lib/automation/`
@@ -757,7 +766,8 @@ otherwise.
 `StateLozenge` · `StatusButton` · `StateMark` · `ObjectHead` · `Property` · `PropertyRail` · `JumpMarks` ·
 `StepBar` · `FoldingSection` · `ProductBand` · `Card` · `Widget` · `WidgetStrip` · `SummaryStrip` · `Composer` · `QueryLine` · `PriorityMark` ·
 `DeadlineBar` · `DeadlineList` · `DensitySwitch` · `TrustLine` · `PageOutline` · `FloatingBar` · `FloatingToolbar` ·
-`BlockHandle` · `BoxPopover` · `InsertList` · `LiveBlock`
+`BlockHandle` · `BoxPopover` · `InsertList` · `LiveBlock` · `Dock` · `CanvasIsland` · `CanvasPane` · `SessionBar` · `BarSeam` · `ContextMenu` ·
+`SwatchGroup` · `HandleSet` · `DrawnIcon`
 
 The shared blocks of the work-surface concept ([`docs/backlog/work-surface/`](../backlog/work-surface/README.md)
 §5; its mockups are the look), built before any screen uses them so that one pattern looks the same
@@ -919,6 +929,48 @@ is one type size; its deadline chip shows a clock until breached. `FoldingSectio
 lines. The `Composer` takes `format`, a formatting bar inside its frame, and grows with its text.
 `FloatingBar` is the one floating surface - `FloatingToolbar`, a board's islands and its selection
 bar - at `r-lg` on `bg-raised`.
+
+* **`Dock`**, **`CanvasIsland`**, **`CanvasPane`** — a canvas's chrome, built from the design
+  system's components, so the board styles only what it draws. `Dock` is the tools at the foot on
+  `FloatingBar` and `Toolbar`: groups split by seams, one tab stop with the arrows inside, each
+  tool its glyph over its key in mono, the pressed look `IconButton`'s tint and edge, a dot for a
+  held tool, a corner mark for a fan or a tool's options, the tooltip giving way only while that
+  fan is drawn (`isFanOpen`), a `tone` for the colour a pen draws in (a
+  dot of `sp-100` at the top inline-end corner, ringed in `border.default`, at `opacity.marker`
+  when see-through, its colour kept under forced colours); the key is never in the name but in `aria-keyshortcuts` and the tooltip, which names the
+  tool, says in a few words what it does and shows the key (`Tooltip`'s `keys` and `detail`). Below
+  `medium` the tools grow to `layout.target` and lose their keys. `CanvasIsland` is a group of
+  controls in a corner of the canvas or at its top centre, named, placed by its corner and raised
+  by the `raised` layer, never by a `z-index` at the call site. `CanvasPane` is the one pane beside
+  the canvas: a complementary region named by its heading, the opening control's glyph before it,
+  under the top islands, focus on the heading when it opens, `Escape` inside it closing it; not modal, because the canvas beside it
+  stays live; below `medium` a sheet from the foot with its grabber. `SessionBar` is what runs in
+  a canvas's session, a `CanvasIsland` at the top centre: its timer, vote and mode, each the caller's
+  part with a seam between, level with the top islands or below them, on a phone across the width
+  under them; where one row is wider than the `room` it is given, the parts stand one under another
+  and a part wider still wraps its words. A `MenuItem` with a
+  `shortcut` draws its keys at its end and names them in `aria-keyshortcuts`. `BarSeam` is the
+  hairline between the groups of a raised strip; `FloatingBar`'s thumb target leaves it a hairline
+  on a coarse pointer and below `medium`. A `Dock` narrower than its tools scrolls inside its bar,
+  so the bar's shadow is never cut. `SwatchGroup` is a choice of one colour: a radio group of round
+  swatches, each a 24 px target (`layout.target` on a coarse pointer) with its colour inside as
+  `data-token`, its word under it, the chosen one ringed and ticked; its `look` is a fill's pale
+  tone, a line's deep tone (`line`), that tone at `opacity.marker` (`marker`) or a board's paper of
+  the colour (`board`, its *Default* the colour `canvas`, with air between the columns for the
+  words), the tick readable on each. `HandleSet` is the box round
+  what a canvas has chosen, drawn in its SVG at the screen's size: the outline, eight resize
+  handles (`layout.handle`), the turn and the quick handles; handles are pointer marks, their
+  keyboard way the caller's, and a locked choice draws the box dashed without them. `DrawnIcon` is
+  an icon of the set inside such an SVG, centred on its group's origin, its side a length token
+  written as the nested drawing's attributes, which take no size from a stylesheet.
+  `FloatingToolbar` takes a `room`: the bar and its anchor lie in that element, are not raised to the
+  top layer, and flip and shift inside it, so a canvas's bar never covers its islands or its dock;
+  what does not fit the room's width folds, in order, under the `overflow` snippet's ⋯.
+  `ContextMenu` is a menu opened at a point, not at a trigger - a right click, a long press or
+  Shift+F10 on what has no element of its own, an object on a canvas: `Menu`'s keys and layers, a
+  sheet from the foot on a phone, and, given a `room`, kept inside it, moved up and back and
+  scrolled inside where it is taller. `IconButton`'s `count` is a mark at the glyph's end corner,
+  not read out, since the button's name says it.
 The status sheet's rows are 64 px with hairlines.
 
 **The work surface's tokens.** `product.<id>.surface` and `.ink` for the eight products alias the
@@ -1020,6 +1072,9 @@ takes the field's size (`apps/webapp/src/lib/coherence.test.ts` fails a row that
    first eight of one arrival a `--dur-stagger` apart), a keyed card travels to its new place
    (`animate:flip`), an opened section's content is revealed; each reads its role's custom
    properties at run time and does nothing under reduced motion.
+   A sound's lengths are `sound.*` tokens beside the motion roles (`--sound-tone-duration`,
+   `--sound-tone-gap`), read at run time by the one caller that makes a sound, the whiteboard's
+   timer; a sound is made in the browser, never loaded from a file.
 
 **The surfaces and levels** (page-system §4.2, PS-16). Two levels of containment at most in the
 content: the canvas and one region.
@@ -1046,6 +1101,23 @@ rows on every routed view and dialog.
 **The layering scale.** `primitive.layer` is the only source of a `z-index`: `base` · `raised` ·
 `sticky` · `overlay` · `dialog` · `popover` · `tooltip` · `toast`, ten apart so a component may sit
 one above its own layer. A number at a call site is the failure this prevents.
+
+**The see-throughs.** `primitive.opacity` holds the see-throughs of the board's pen marks and
+background: `marker` (a marker's line), `pattern` (a board's background) and `erasing` (a stroke
+the eraser holds), `--opacity-*` in CSS. A picture drawn outside the page, an exported board, reads them resolved
+from `opacityValues` in `tokens.ts`.
+
+**The board's tokens.** The semantic group `board` holds what a whiteboard draws besides its
+objects' own colours. `board.picture-plate` (`--board-picture-plate`) is the plate behind a
+see-through picture that would vanish on the board a person sees: `neutral.875` in light,
+`neutral.100` in dark, the other light's tone. The contrast test gives it the role
+`picture-plate`: no text stands on it, and it holds 3:1 against the board's bases.
+`board.paper.amber`, `.blue`, `.green` and `.violet` (`--board-paper-*`) are a board's colours: the
+100 step of `amber`, `sky`, `mint` and `violet` in light, their 1000 step in dark; a board's
+*Default* is `bg.canvas` and has no token. Each paper has the role `surface`, and the board's bases
+are `bg.canvas` and the four papers. Ink (`text.primary`) and the ten pens (the labels' `fg`) hold
+4.5:1 on every base in both modes, and the words on a note (`text.primary`) 4.5:1 on each label's
+`bg`. An export reads the plate and the papers resolved from `values` in `tokens.ts`.
 
 **Overlays are positioned by CSS** ([ADR-0039](../adr/ADR-0039-overlay-positioning.md)): anchor
 positioning (`anchor-name`, `position-area`, `position-try-fallbacks`) through `src/anchor.ts`
@@ -1097,7 +1169,9 @@ client's entry asks a box that always scrolls whether its bar takes room, and se
 `data-scrollbars="overlay"` on the root where it does not; then none of this applies. It asks
 again when the window is resized, shown or focused, so switching the system between overlay and
 classic bars applies without a reload. Forced colours
-keep the system's bar too. `apps/webapp/e2e/scrollbar.test.mjs` walks it with classic scrollbars
+keep the system's bar too. Each theme block of the tokens sets `color-scheme` to its mode, so what
+the browser draws itself — an overlay bar, a native control's parts — is drawn for a dark page in
+the dark theme. `apps/webapp/e2e/scrollbar.test.mjs` walks it with classic scrollbars
 shown.
 
 What paints over what and what `Escape` reaches are **different lists**. A tooltip paints above a

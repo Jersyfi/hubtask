@@ -18,8 +18,8 @@
     product?: ProductId;
     /** Where no product applies: one of the label tokens or `brand`. */
     color?: string;
-    /** "Live", in the reader's words. */
-    liveLabel: string;
+    /** "Live", in the reader's words; absent where nothing live is shown (the original is gone or not the reader's). */
+    liveLabel?: string;
     /** The way to the original, in words ("Open in tasks"); absent where the reader may not open it. */
     openLabel?: string;
     onopen?: () => void;
@@ -33,7 +33,7 @@
   <div class="head">
     <ProductTile {icon} {product} {color} size="sm" />
     <span class="title">{title}</span>
-    <span class="state"><span class="dot" aria-hidden="true"></span>{liveLabel}</span>
+    {#if liveLabel}<span class="state"><span class="dot" aria-hidden="true"></span>{liveLabel}</span>{/if}
     {#if openLabel && onopen}
       <button type="button" class="open" onclick={onopen} data-live-open>{openLabel}<Icon name="chevron-right" size="sm" /></button>
     {/if}

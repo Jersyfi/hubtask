@@ -164,3 +164,4 @@ Status: `proposed` · `accepted` · `rejected` · `deprecated` · `superseded`
 | [0115](./ADR-0115-help-text-in-five-tiers.md) | Help text in five tiers, the why on demand | accepted | Design system, clients |
 | [0116](./ADR-0116-a-surface-with-a-tip-is-placed-by-measurement.md) | A surface with a tip is placed by measurement | accepted | Design system, clients |
 | [0117](./ADR-0117-levels-over-three-shapes-and-products-with-options.md) | Levels over three shapes, and products with options | accepted | Domain model, API, products |
+| [0118](./ADR-0118-a-whiteboard-is-saved-whole-within-limits-by-one-client.md) | A whiteboard is saved whole, within limits, by one client, and names its version | accepted | Whiteboard, API, synchronisation |

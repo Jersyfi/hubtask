@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { compareBlocks, compareBodies } from '../src/compare.ts';
-import { fromMarkdown, parseAddress, toMarkdown } from '../src/markdown.ts';
+import { fromMarkdown, parseAddress, parseInline, toMarkdown } from '../src/markdown.ts';
 
 const ENTRY = '00000000-0000-0000-0000-0000000000e1';
 const VIEW = '00000000-0000-0000-0000-0000000000e2';
@@ -168,4 +168,17 @@ test('a table as a seed writes it - without spaces, alignment marks or a ragged 
   assert.equal(table?.type, 'table');
   assert.equal(table?.content?.[1]?.content?.length, 2, 'a short row is filled to the width');
   assert.equal(toMarkdown(doc), '| a | b |\n| --- | --- |\n| 1 |  |\n');
+});
+
+test('bold and italic closing at the same place read back as both, whichever is outer', () => {
+  const marks = (text: string) => parseInline(text).map((node) => [node.text, (node.marks ?? []).map((mark) => mark.type).sort().join('+')]);
+  assert.deepEqual(marks('***x***'), [['x', 'bold+italic']]);
+  assert.deepEqual(marks('*a **b***'), [['a ', 'italic'], ['b', 'bold+italic']]);
+  assert.deepEqual(marks('**a *b***'), [['a ', 'bold'], ['b', 'bold+italic']]);
+  assert.deepEqual(marks('*a***b**'), [['a', 'italic'], ['b', 'bold']]);
+  assert.deepEqual(marks('**a***b*'), [['a', 'bold'], ['b', 'italic']]);
+  // A page writes bold over italic so too, and reads it back.
+  const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x', marks: [{ type: 'bold' }, { type: 'italic' }] }] }] };
+  assert.equal(toMarkdown(doc).trim(), '***x***');
+  assert.deepEqual(fromMarkdown(toMarkdown(doc)).content?.[0]?.content?.[0]?.marks?.map((mark) => mark.type).sort(), ['bold', 'italic']);
 });

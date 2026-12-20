@@ -9,18 +9,18 @@
 
 export { CALLOUT_TONES, STATUS_TONES, addressOf, embeddable, fromMarkdown, parseAddress, parseInline, texOf, textOf, toMarkdown } from './markdown.ts';
 export type { DocNode, ReferenceAttrs } from './markdown.ts';
-export { CLOSE_ACCESS_ENDED, LiveDocument } from './live.ts';
+export { AWARENESS_TIMEOUT_MS, CLOSE_ACCESS_ENDED, LiveDocument } from './live.ts';
 export type { LiveDocumentOptions, LiveSocket, LiveStatus, UpdateKeeper } from './live.ts';
 export { compareBlocks, compareBodies, MAX_COMPARED_LINES } from './compare.ts';
 export type { BlockMarks, CompareLine } from './compare.ts';
 export {
-  actOnLine, lineAt, createPageEditor, embedFrame, insertReference, insertWikiBlock, linkLineToEntry, markdownOf, mirrorCompletion, passageTops, replaceFromMarkdown, revealBlock, seedFromMarkdown,
+  actOnLine, blockInEmptyLine, lineAt, createPageEditor, createTextEditor, embedFrame, focusAtEnd, insertReference, insertWikiBlock, linkLineToEntry, markdownOf, mirrorCompletion, passageTops, replaceFromMarkdown, revealBlock, seedFromMarkdown,
   setPassages, taskLineOf,
 } from './editor.ts';
 export { lineBelow, lineStart, moveLine, removeLine } from './lines.ts';
 export { linkLine, mirrorTicks, taskLineAt, taskLines, tickedEntries } from './tasks.ts';
 export type { TaskLine } from './tasks.ts';
-export type { Editor, PageEditorOptions, ReferenceDrawing, SelectedBlock, WikiBlock } from './editor.ts';
+export type { Editor, PageEditorOptions, ReferenceDrawing, SelectedBlock, TextEditorOptions, WikiBlock } from './editor.ts';
 export { EMOJI_SHORTCODES, EmojiShortcodes, emojiOf, shortcodeAt } from './emoji.ts';
 export { CodeBlocks, diagramSource, highlight, runsOf } from './code.ts';
 export type { CodeDrawing, CodeRun, DiagramColours } from './code.ts';

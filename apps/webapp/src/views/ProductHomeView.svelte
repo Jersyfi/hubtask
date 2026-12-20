@@ -39,7 +39,9 @@
   import type { CiClassList, CmdbHealth, ConfigTemplate, ConfigurationItem, ConfigTemplateList, ItemAggregateResult, MySprintList, PageList, PlanSchedule, PortfolioList, PostList, ReleaseDetail, SprintDetail, ReleaseList, SprintList, UnreadPostList, WhiteboardList } from '@hubtask/sync-engine';
   import { distinctNames } from '../lib/assets/inventoryscenes.ts';
   import { PORTFOLIOS } from '../lib/data/goals.svelte.ts';
-  import BoardTemplates, { type BoardStart } from '../lib/whiteboards/BoardTemplates.svelte';
+  import BoardTemplates from '../lib/whiteboards/BoardTemplates.svelte';
+  import MakeBoard from '../lib/whiteboards/MakeBoard.svelte';
+  import { startAsked, type Start } from '../lib/whiteboards/starts.ts';
   import BoardsForYou from '../lib/whiteboards/BoardsForYou.svelte';
   import { makeBoard } from '../lib/whiteboards/make.ts';
   import { boardsOpened, boardsToContinue } from '../lib/whiteboards/opened.ts';
@@ -59,9 +61,14 @@
     module: string;
     /** The view of the home, where it has several: the pages' *My notes*. */
     tab?: string;
+    /** The whiteboards' home asked to make a board (`?new=1`, *Create* outside a hub), a card chosen (`?start=`). */
+    isMakeAsked?: boolean;
+    startAsked?: string;
     onnavigate: (path: string) => void;
+    /** Replaces the address without a step back. */
+    onreplace?: (path: string) => void;
   }
-  const { module, tab, onnavigate }: Props = $props();
+  const { module, tab, isMakeAsked = false, startAsked: asked, onnavigate, onreplace }: Props = $props();
 
   const row = $derived(productOf(module));
   const name = $derived(row ? t(row.code) : '');
@@ -383,18 +390,47 @@
     }));
   });
 
-  /** A board is made at once in the hub holding most of them (scene wnew): blank with its templates as a sheet, or from a card. */
-  async function makeBoardIn(hubId: string, choice: BoardStart = 'BLANK'): Promise<void> {
+  /** A blank board is made at once in the hub holding most of them, and opens with its sheet (`specification-client.md` §12.1). */
+  async function makeBoardIn(hubId: string): Promise<void> {
     try {
-      onnavigate(await makeBoard(hubId, choice));
+      onnavigate(await makeBoard(hubId));
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
     }
   }
-  function startBoard(choice: BoardStart): void {
-    const hub = createPlaces[0];
-    if (hub) void makeBoardIn(hub.id, choice);
+  /**
+   * The head's *Import…* (scene home 1): an empty board made where *New whiteboard* makes one, its
+   * import asked at once, as the sheet's *Import…* does; where several hubs take it the sheet asks which.
+   */
+  async function importBoardIn(hubId: string): Promise<void> {
+    try {
+      onnavigate(await makeBoard(hubId, 'BLANK', { then: 'import' }));
+    } catch (error) {
+      toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
+    }
   }
+  /** A template card opens the new board's sheet with it chosen; the sheet asks the hub where there are several. */
+  let isMaking = $state(false);
+  let making = $state<Start>('BLANK');
+  function startBoard(choice: Start): void {
+    making = choice;
+    isMaking = true;
+  }
+  // The ask is taken once and the address lets go of it, so that the next *Create* asks again and
+  // Back does not reopen the sheet.
+  let wasAsked = false;
+  $effect(() => {
+    if (!isMakeAsked) {
+      wasAsked = false;
+      return;
+    }
+    if (module !== 'WHITEBOARD' || wasAsked || isReading) return;
+    wasAsked = true;
+    untrack(() => {
+      startBoard(startAsked(asked, undefined) ?? 'BLANK');
+      onreplace?.(`/whiteboards${tab ? `?tab=${encodeURIComponent(tab)}` : ''}`);
+    });
+  });
   /** The open comments naming the reader on the boards listed, for the band (scene whome 1). */
   let boardComments = $state(0);
   const hubName = (id: string) => containers.find(id)?.name ?? '';
@@ -491,7 +527,10 @@
       label: t(createAct.code),
       icon: 'plus' as const,
       onclick: () => go(first.id),
-      menu: createPlaces.length > 1 ? { label: t('app.split_more', { action: t(createAct.code) }), items: createPlaces, onselect: go } : undefined,
+      // The places are named as a group: a list of bare names would not say what choosing one does.
+      menu: createPlaces.length > 1
+        ? { label: t('app.split_more', { action: t(createAct.code) }), items: createPlaces.map((place, i) => (i === 0 ? { ...place, groupHeading: t(createAct.level === 'COLLECTION' ? 'app.nav.collections' : 'app.nav.hubs') } : place)), onselect: go }
+        : undefined,
     };
   });
   /** The pages' home's *start with a template* (scene phome): a new page from it opens at once where the act leads. */
@@ -507,14 +546,19 @@
       ? { label: t('app.product_home.import_plan'), onclick: () => { importInto = createPlaces[0]?.id; isImportingPlan = true; } }
       : undefined,
   );
+  const boardImport = $derived(
+    module === 'WHITEBOARD' && primary && !isUnusedHere
+      ? [{ label: t('app.whiteboards.put_import'), icon: 'cloud-upload' as const, onclick: () => (createPlaces.length === 1 && createPlaces[0] ? void importBoardIn(createPlaces[0].id) : startBoard('BLANK')) }] as const
+      : undefined,
+  );
   const startEmpty = $derived(firstCreate && starts.length > 0 ? { label: t('app.product_empty.start_empty'), onclick: () => createHubFrom() } : undefined);
   // The band of a product with its own colour (work-surface E-1): its tile and two or three figures,
   // each a word with its number, and none while the reads are out (P-11).
-  const BANDS: Partial<Record<string, { product: 'plans' | 'assets' | 'pages' | 'whiteboards'; icon: 'calendar' | 'shield' | 'book' | 'layout-template' }>> = {
+  const BANDS: Partial<Record<string, { product: 'plans' | 'assets' | 'pages' | 'whiteboards'; icon: 'calendar' | 'shield' | 'book' | 'frame' }>> = {
     PLANNING: { product: 'plans', icon: 'calendar' },
     KNOWLEDGE: { product: 'pages', icon: 'book' },
     ASSETS: { product: 'assets', icon: 'shield' },
-    WHITEBOARD: { product: 'whiteboards', icon: 'layout-template' },
+    WHITEBOARD: { product: 'whiteboards', icon: 'frame' },
   };
   const band = $derived(BANDS[module]);
   const bandFigures = $derived.by((): string[] => {
@@ -590,6 +634,7 @@
     {name}
     figures={bandFigures}
     primary={isUnusedHere ? undefined : primary}
+    secondary={boardImport}
     aside={module === 'KNOWLEDGE' ? todayNote : undefined}
     breadcrumb={{
       trail: [
@@ -651,7 +696,7 @@
     </section>
   {:else if currentTab === 'templates'}
     {#if createPlaces.length > 0}
-      <BoardTemplates look="tiles" onpick={startBoard} />
+      <BoardTemplates look="tiles" withBlank={false} onpick={startBoard} manage={holdsHere('STRUCTURE') === true ? { label: t('app.whiteboards.templates_in_administration'), href: '/administration/whiteboards' } : undefined} />
     {:else if !isReading}
       <EmptyState kind="unused" icon="layout-template" title={t('app.product_home.templates_none_title')} description={t('app.product_home.templates_none')} />
     {/if}
@@ -1018,6 +1063,10 @@
     {/if}
   {/if}
 </WorkPage>
+
+{#if isMaking}
+  <MakeBoard bind:isOpen={isMaking} bind:chosen={making} hubs={createPlaces} {onnavigate} />
+{/if}
 {/if}
 
 {#if isImportingPlan && importInto}

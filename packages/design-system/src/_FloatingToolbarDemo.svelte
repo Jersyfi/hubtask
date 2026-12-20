@@ -8,8 +8,10 @@
   import InsertList from './InsertList.svelte';
   import type { Box } from './anchor.ts';
 
+  import Menu from './Menu.svelte';
+
   interface Props {
-    mode?: 'selection' | 'line' | 'panel';
+    mode?: 'selection' | 'line' | 'panel' | 'room';
     /** The words typed after "/" in the panel. */
     query?: string;
   }
@@ -22,10 +24,13 @@
   let box = $state<Box | undefined>(undefined);
   let said = $state('');
 
+  let room = $state<HTMLElement | null>(null);
+  let chosen = $state<HTMLElement | null>(null);
   $effect(() => {
-    const element = mode === 'selection' ? marked : line;
+    const element = mode === 'selection' ? marked : mode === 'room' ? chosen : line;
     if (element) box = element.getBoundingClientRect();
   });
+  const ITEMS = ['Colour', 'Size', 'Bold', 'Italic', 'Comment', 'Lock'];
 </script>
 
 <div class="page" bind:this={page}>
@@ -33,7 +38,24 @@
   <p bind:this={line}>Requests made offline are kept with a key that makes a second send harmless.</p>
   <p class="said" aria-live="polite">{said}</p>
 </div>
-{#if mode === 'selection'}
+{#if mode === 'room'}
+  <!-- A canvas: islands at the top and a dock at the foot stand outside the room between them; the bar lies in the room. -->
+  <div class="canvas">
+    <div class="band">Islands</div>
+    <div class="room" bind:this={room}>
+      <span class="chosen" bind:this={chosen}>Chosen</span>
+      <FloatingToolbar label="Sticky note" {room} {box}>
+        {#each ITEMS as each (each)}<span data-toolbar-item={each}><IconButton icon="square" size="sm" tone="subtle" label={each} onclick={() => (said = each)} /></span>{/each}
+        {#snippet overflow(folded)}
+          <Menu label="More" items={[...folded.map((id) => ({ id, label: id })), { id: 'remove', label: 'Remove', hasSeparatorBefore: folded.length > 0 }]} onselect={(id) => (said = id)}>
+            {#snippet trigger(props)}<IconButton icon="ellipsis" size="sm" label="More" {...props} />{/snippet}
+          </Menu>
+        {/snippet}
+      </FloatingToolbar>
+    </div>
+    <div class="band">Dock</div>
+  </div>
+{:else if mode === 'selection'}
   <FloatingToolbar label="Format" container={page} {box}>
     <IconButton icon="bold" size="sm" tone="subtle" label="Bold" onclick={() => (said = 'Bold')} />
     <IconButton icon="italic" size="sm" tone="subtle" label="Italic" onclick={() => (said = 'Italic')} />
@@ -63,6 +85,10 @@
 {/if}
 
 <style>
+  .canvas { display: grid; grid-template-rows: auto calc(var(--sp-1600) * 2) auto; max-inline-size: calc(var(--sp-1600) * 2); margin-block-start: var(--sp-200); background: var(--bg-canvas); }
+  .band { padding: var(--sp-100); color: var(--text-secondary); font-size: var(--fs-075); background: var(--bg-surface-sunken); }
+  .room { position: relative; }
+  .chosen { position: absolute; inset-block-start: var(--sp-100); inset-inline-start: var(--sp-300); padding: var(--sp-200); background: var(--label-amber-bg); }
   .page { max-inline-size: var(--layout-reading); padding-block: var(--sp-600); padding-inline: var(--sp-600); }
   .selected { background: var(--accent-primary-subtle); }
   .said { color: var(--text-subtle); }

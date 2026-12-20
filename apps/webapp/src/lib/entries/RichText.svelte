@@ -16,8 +16,7 @@
 
   import { Skeleton } from '@hubtask/design-system/components';
 
-  import { engine } from '../data/engine.ts';
-  import { referencesIn, resolveRequest, targetLabel } from '../data/links.svelte.ts';
+  import { referencesIn, resolveAll, targetLabel } from '../data/links.svelte.ts';
   import { t } from '../i18n/i18n.svelte.ts';
   import { catchUpOnBlur } from './richtext.ts';
   import '../pages/task-list.css';
@@ -76,10 +75,10 @@
   async function resolve(markdown: string) {
     const found = referencesIn(markdown).map((each) => each.reference);
     if (found.length === 0) return;
-    const state = await engine.refresh<{ data: ReferenceTarget[] }>(resolveRequest(found));
-    if (state.status !== 'ready') return;
-    for (const target of state.data.data) targets.set(keyOf(target), target);
-    for (const listener of listeners) listener();
+    await resolveAll(found, (answered) => {
+      for (const target of answered) targets.set(keyOf(target), target);
+      for (const listener of listeners) listener();
+    });
   }
 
   onMount(() => {

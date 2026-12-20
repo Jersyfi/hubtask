@@ -15,6 +15,7 @@
  */
 
 import { untrack } from 'svelte';
+import type { IconName } from '@hubtask/design-system/icons';
 
 /** One row a feature adds for the words typed - *Ask*, once it exists (UC-AI-08). */
 export interface SourcedRow {
@@ -22,6 +23,12 @@ export interface SourcedRow {
   readonly id: string;
   readonly label: string;
   readonly run: (words: string) => void;
+  /** Its keys: the first way drawn, every way as `aria-keyshortcuts` writes them (a board's acts, §11.4). */
+  readonly keys?: readonly string[];
+  readonly aria?: string;
+  readonly icon?: IconName;
+  /** The heading its rows stand under, where it is not *Suggestions*: its id and its resolved words. */
+  readonly group?: { readonly id: string; readonly heading: string };
 }
 
 /**
@@ -34,7 +41,7 @@ export interface PaletteSource {
 
 class Palette {
   #isOpen = $state(false);
-  #opener: HTMLElement | null = null;
+  #opener: HTMLElement | SVGElement | null = null;
   #summons = $state(0);
   #sources = $state<Record<string, PaletteSource>>({});
 
@@ -53,7 +60,8 @@ class Palette {
       return;
     }
     const active = document.activeElement;
-    this.#opener = active instanceof HTMLElement && active !== document.body ? active : null;
+    // A board's canvas is an SVG element, and Escape returns to it too.
+    this.#opener = (active instanceof HTMLElement || active instanceof SVGElement) && active !== document.body ? active : null;
     this.#isOpen = true;
     this.#summons += 1;
   }
@@ -98,6 +106,24 @@ class Palette {
   perform(run: () => void): void {
     this.close();
     queueMicrotask(run);
+  }
+
+  #field: Element | null = null;
+
+  /** The bar's field, while it is drawn, until the returned cleanup runs. */
+  hold(field: Element): () => void {
+    this.#field = field;
+    return () => {
+      if (this.#field === field) this.#field = null;
+    };
+  }
+
+  /**
+   * Whether this is the bar's field while the palette is closed. A row chosen without an opener,
+   * or Escape, leaves the focus there; nobody is typing, so a screen that opens may take it.
+   */
+  isIdle(element: Element | null): boolean {
+    return !this.#isOpen && element !== null && element === this.#field;
   }
 
   /** Whether something else opened it - then Escape has a place to return focus to. */

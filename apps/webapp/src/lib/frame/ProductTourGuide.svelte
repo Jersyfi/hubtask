@@ -12,26 +12,31 @@
   import { t } from '../i18n/i18n.svelte.ts';
   import { PRODUCTS, productOf } from '../navigation.ts';
   import { onboarding } from '../onboarding/onboarding.svelte.ts';
-  import { homeModuleOf, marksFirstVisit } from '../product/producttour.ts';
+  import { asksAnAct, homeModuleOf, marksFirstVisit } from '../product/producttour.ts';
   import { productTour } from '../product/producttour.svelte.ts';
   import { tour } from '../tour.svelte.ts';
 
   interface Props {
     /** The route the frame is drawing, whose product home's first visit is marked. */
     routeName: string | null | undefined;
-    /** The home's tab the address names (`?tab=`): a tab other than the first is no first visit. */
-    routeTab?: string;
+    /** The address's query: one that names a tab or asks for an act is no first visit (`homeModuleOf`, `asksAnAct`). */
+    routeQuery?: Readonly<Record<string, string>>;
     onnavigate: (path: string) => void;
   }
 
-  const { routeName, routeTab, onnavigate }: Props = $props();
+  const { routeName, routeQuery, onnavigate }: Props = $props();
 
   $effect(() => {
     productTour.attach(onnavigate);
   });
 
+  /** The route whose visit began with an address asking for an act: no first visit while it stays. */
+  let actAskedOn: string | null | undefined;
+
   $effect(() => {
-    const module = homeModuleOf(routeName, PRODUCTS, routeTab);
+    if (asksAnAct(routeQuery)) actAskedOn = routeName;
+    else if (routeName !== actAskedOn) actAskedOn = undefined;
+    const module = actAskedOn === undefined ? homeModuleOf(routeName, PRODUCTS, routeQuery) : undefined;
     const marks = marksFirstVisit(module, actor.account, {
       baseTourOpen: tour.isOpen,
       baseTourMayStart: onboarding.tourMayStart,

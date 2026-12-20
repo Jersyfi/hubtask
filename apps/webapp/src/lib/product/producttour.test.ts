@@ -10,20 +10,28 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { PRODUCTS } from '../navigation.ts';
-import { homeModuleOf, marksFirstVisit, productTourSteps, withSeen } from './producttour.ts';
+import { asksAnAct, homeModuleOf, marksFirstVisit, productTourSteps, withSeen } from './producttour.ts';
 
 const free = { baseTourOpen: false, baseTourMayStart: true };
 
 test('every product with a home has its three steps, with words for each', () => {
   const catalogue = JSON.parse(readFileSync(new URL('../../../../../locales/en.json', import.meta.url), 'utf8')) as Record<string, string>;
   for (const row of PRODUCTS) {
-    const steps = productTourSteps(row.module);
+    const steps = productTourSteps(row.module, true);
     assert.deepEqual(steps.map((step) => step.id), ['create', 'find', 'configure'], row.module);
     assert.equal(steps[0]?.route, row.path);
     assert.match(steps[2]?.selector ?? '', new RegExp(row.module));
     for (const step of steps) assert.ok(catalogue[`app.product_tour.${step.id}.caption`] && catalogue[`app.product_tour.${step.id}.body`]);
   }
-  assert.deepEqual(productTourSteps('WORKFLOWS'), []);
+  assert.deepEqual(productTourSteps('WORKFLOWS', true), []);
+});
+
+test('a reader who does not reach the administration is not taken there: the tour has no configure step', () => {
+  for (const row of PRODUCTS) {
+    const steps = productTourSteps(row.module, false);
+    assert.deepEqual(steps.map((step) => step.id), ['create', 'find'], row.module);
+    assert.ok(steps.every((step) => !step.route.startsWith('/administration')), row.module);
+  }
 });
 
 test('the first visit is marked on a product home not yet seen, while neither the starter nor the base tour leads', () => {
@@ -31,7 +39,10 @@ test('the first visit is marked on a product home not yet seen, while neither th
   assert.equal(homeModuleOf('desk-settings', PRODUCTS), undefined);
   // A tab of the home is not its first visit: the mark would take the reader away from it.
   assert.equal(homeModuleOf('agents-home', PRODUCTS), 'AGENTS');
-  assert.equal(homeModuleOf('agents-home', PRODUCTS, 'runs'), undefined);
+  assert.equal(homeModuleOf('agents-home', PRODUCTS, { tab: 'runs' }), undefined);
+  assert.equal(homeModuleOf('whiteboards-home', PRODUCTS, {}), 'WHITEBOARD');
+  // An address that asks for an act is no first visit either: the tour would take its place.
+  assert.deepEqual([asksAnAct({ new: '1' }), asksAnAct({ start: 'kanban' }), asksAnAct({ tab: 'runs' }), asksAnAct({})], [true, true, false, false]);
   assert.equal(homeModuleOf('home', PRODUCTS), undefined);
   assert.equal(marksFirstVisit('SERVICE_DESK', { products_seen: [] }, free), true);
   assert.equal(marksFirstVisit('SERVICE_DESK', {}, free), true);

@@ -78,6 +78,16 @@ export interface MenuItem {
   /** Draws a divider above this item. A group of related actions, not decoration. */
   readonly hasSeparatorBefore?: boolean;
   /**
+   * Names the group this item starts: a heading drawn above it, under its divider. Resolved text.
+   * Not an item: the arrows pass it, and the items keep their own names.
+   */
+  readonly groupHeading?: string;
+  /**
+   * The item's keys: `drawn` as `Kbd` at its end, `aria` as its `aria-keyshortcuts` writes them.
+   * Both, because a drawn key ("⌘ Shift Z") is not the attribute's grammar ("Meta+Shift+Z").
+   */
+  readonly shortcut?: { readonly drawn: readonly string[]; readonly aria: string };
+  /**
    * A choice rather than an act: `radio` is one of the items of that kind (the current order, a
    * mode), `checkbox` one of several that are on or off (the labels shown, the columns). Each
    * says `checked`, and its mark stands at the item's end: a tick for a radio, a box for a checkbox.
@@ -92,26 +102,37 @@ export function menuItemRole(item: MenuItem): 'menuitem' | 'menuitemradio' | 'me
   return item.kind === 'radio' ? 'menuitemradio' : item.kind === 'checkbox' ? 'menuitemcheckbox' : 'menuitem';
 }
 
-/** A run of a menu's items: consecutive radio items are a group where the menu holds other items too. */
+/**
+ * A run of a menu's items: a group (`role="group"`) when it is named by its heading, or when it is
+ * a set of radio items among other items.
+ */
 export interface MenuRun {
-  readonly items: { readonly item: MenuItem; readonly index: number }[];
-  isGroup: boolean;
+  readonly heading: string | undefined;
+  readonly hasSeparatorBefore: boolean;
+  readonly isGroup: boolean;
+  readonly items: readonly { readonly item: MenuItem; readonly index: number }[];
 }
 
 /**
- * The items in runs (APG menu): a set of radio items among plain ones is a group of its own, one
- * chosen within it, not within the whole menu. A separator before a radio item starts a new set.
+ * The runs a menu's items stand in (APG menu): a new run at each divider, each heading and where
+ * radio items start or end, so a set of radio items among plain ones is chosen within itself, not
+ * within the whole menu. The items keep their order and their index, so the arrows and type-ahead
+ * walk the one list as before.
  */
 export function menuRuns(items: readonly MenuItem[]): MenuRun[] {
-  const out: MenuRun[] = [];
+  const runs: { heading: string | undefined; hasSeparatorBefore: boolean; isRadio: boolean; items: { item: MenuItem; index: number }[] }[] = [];
   items.forEach((item, index) => {
     const isRadio = item.kind === 'radio';
-    const last = out.at(-1);
-    if (last && last.isGroup === isRadio && !(isRadio && item.hasSeparatorBefore)) last.items.push({ item, index });
-    else out.push({ items: [{ item, index }], isGroup: isRadio });
+    const last = runs.at(-1);
+    if (last && !item.hasSeparatorBefore && !item.groupHeading && last.isRadio === isRadio) last.items.push({ item, index });
+    else runs.push({ heading: item.groupHeading, hasSeparatorBefore: index > 0 && !!item.hasSeparatorBefore, isRadio, items: [{ item, index }] });
   });
-  if (out.length === 1) out[0]!.isGroup = false;
-  return out;
+  return runs.map(({ heading, hasSeparatorBefore, isRadio, items: each }) => ({
+    heading,
+    hasSeparatorBefore,
+    isGroup: heading !== undefined || (isRadio && runs.length > 1),
+    items: each,
+  }));
 }
 
 /** Every row of a menu, whatever its kind: what the arrows walk. */

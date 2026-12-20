@@ -26,14 +26,18 @@
   import { CHANGED_WITHIN, changedFrom, pages, pagesPath, spaceLabelsPath, type ChangedWithin } from '../lib/data/pages.svelte.ts';
   import { people } from '../lib/data/people.svelte.ts';
   import { boardsPath, placeCarried, readNative, whiteboards } from '../lib/data/whiteboards.svelte.ts';
+  import { whiteboardTemplates } from '../lib/data/whiteboardTemplates.svelte.ts';
   import { toast } from '../lib/frame/toasts.svelte.ts';
   import { page as frame } from '../lib/frame/page.svelte.ts';
   import { formatPlainDay } from '../lib/i18n/datetime.ts';
   import { messages, t } from '../lib/i18n/i18n.svelte.ts';
   import { renderProblem } from '../lib/problem.ts';
   import { elementId } from '@hubtask/whiteboard';
-  import BoardTemplates, { STARTS, startElements, templateOf, type BoardStart } from '../lib/whiteboards/BoardTemplates.svelte';
-  import { makeBoard } from '../lib/whiteboards/make.ts';
+  import BoardTemplates, { startElements } from '../lib/whiteboards/BoardTemplates.svelte';
+  import { ownTemplates } from '../lib/whiteboards/ownTemplates.svelte.ts';
+  import MakeBoard from '../lib/whiteboards/MakeBoard.svelte';
+  import { dayBoardName, emptyBoardName, makeBoard } from '../lib/whiteboards/make.ts';
+  import { shippedOf, startAsked as askedStart, workspaceIdOf, type Start } from '../lib/whiteboards/starts.ts';
   import CreateDialog from '../lib/product/CreateDialog.svelte';
 
   interface Props {
@@ -182,8 +186,13 @@
   // own home makes one; the name a template suggests is kept until the person types their own.
   let isMaking = $state(false);
   let titleDraft = $state('');
-  let start = $state<BoardStart>('BLANK');
-  const suggested = (choice: BoardStart) => (choice === 'BLANK' ? '' : t(`app.whiteboards.start_${choice.toLowerCase()}`));
+  let start = $state<Start>('BLANK');
+  const own = ownTemplates();
+  const suggested = (choice: Start) => {
+    const id = workspaceIdOf(choice);
+    if (id) return own.list.find((each) => each.id === id)?.name ?? '';
+    return choice === 'BLANK' ? dayBoardName() : t(`app.whiteboards.start_${choice.toLowerCase()}`);
+  };
   let lastSuggested = '';
   $effect(() => {
     const name = suggested(start);
@@ -192,17 +201,23 @@
       lastSuggested = name;
     });
   });
-  /** A board is made at once (scene wnew); the dialog stays for one under a page and for an import. */
-  async function makeAtOnce(choice: BoardStart = 'BLANK', go: (path: string) => void = onnavigate) {
+  /**
+   * A board is made at once and opens with its sheet; a template card opens the sheet with it
+   * chosen (`specification-client.md` §12.1). The dialog stays for a board under a page.
+   */
+  async function makeAtOnce(go: (path: string) => void = onnavigate, then?: 'import') {
     try {
-      go(await makeBoard(hubId, choice));
+      go(await makeBoard(hubId, 'BLANK', then ? { then } : {}));
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
     }
   }
-  function startMaking(choice: BoardStart = 'BLANK') {
-    if (!parentAsked && !isImportOpen) {
-      void makeAtOnce(choice);
+  let isSheetOpen = $state(false);
+  let sheetStart = $state<Start>('BLANK');
+  function startMaking(choice: Start = 'BLANK') {
+    if (!parentAsked) {
+      if (choice === 'BLANK') void makeAtOnce();
+      else { sheetStart = choice; isSheetOpen = true; }
       return;
     }
     start = choice;
@@ -220,9 +235,9 @@
     if (!asked || wasAsked || !mayWrite) return;
     wasAsked = true;
     untrack(() => {
-      const choice = STARTS.find((each) => each === startAsked) ?? 'BLANK';
-      if (!parentAsked) {
-        void makeAtOnce(choice, onreplace ?? onnavigate);
+      const choice = askedStart(startAsked, own.isReady ? own.list.map((each) => each.id) : undefined) ?? 'BLANK';
+      if (!parentAsked && choice === 'BLANK') {
+        void makeAtOnce(onreplace ?? onnavigate);
         return;
       }
       startMaking(choice);
@@ -248,7 +263,7 @@
           label: t('app.whiteboards.new'),
           icon: 'plus',
           onclick: () => startMaking(),
-          menu: { label: t('app.split_more', { action: t('app.whiteboards.new') }), items: [{ id: 'import', label: t('app.whiteboards.import_menu'), icon: 'cloud-upload' as const }], onselect: () => { isImportOpen = true; start = 'BLANK'; titleDraft = ''; isMaking = true; } },
+          menu: { label: t('app.split_more', { action: t('app.whiteboards.new') }), items: [{ id: 'import', label: t('app.whiteboards.import_menu'), icon: 'cloud-upload' as const }], onselect: () => { if (!parentAsked) { void makeAtOnce(onnavigate, 'import'); return; } isImportOpen = true; start = 'BLANK'; titleDraft = dayBoardName(); isMaking = true; } },
         }
       : undefined,
   );
@@ -270,16 +285,20 @@
   });
 
   async function make() {
-    const title = titleDraft.trim();
-    if (!title) return;
+    if (isBusy) return;
     isBusy = true;
     makeFailure = undefined;
     try {
-      const name = templateOf(start);
+      // A board whose title was emptied is named as every empty board is (`specification-client.md` §12.1).
+      const title = titleDraft.trim() || (await emptyBoardName());
+      const name = imported ? undefined : shippedOf(start);
+      const templateId = imported ? undefined : workspaceIdOf(start);
       const elements = imported?.elements ?? (name ? startElements(name, (key) => t(`app.whiteboards.word_${key}`), elementId) : undefined);
+      // A workspace template's objects and files are copied by the server (`specification.md` §7.1).
       const made = await whiteboards.create(hubId, {
         title,
         ...(parentAsked ? { parent_page_id: parentAsked } : {}),
+        ...(templateId ? { template_id: templateId } : {}),
         ...(elements && elements.length > 0 ? { elements: elements as never } : {}),
       });
       // An export's pictures and files are placed on the new board, or its readers read none.
@@ -291,6 +310,7 @@
       onnavigate(`/whiteboards/${made.id}`);
     } catch (error) {
       makeFailure = renderProblem(error as never, messages).message;
+      await whiteboardTemplates.rereadWhenGone(error);
     } finally {
       isBusy = false;
     }
@@ -346,11 +366,11 @@
     <p class="refusal">{refusal}</p>
   {:else if isReading}
     <div aria-busy="true"><Skeleton lines={5} /></div>
-  {:else if rows.length === 0 && shownKind === 'whiteboards' && mayWrite}
+  {:else if rows.length === 0 && shownKind === 'whiteboards' && mayWrite && isOn('WHITEBOARD')}
     <!-- No board yet: one starts from a template in one press (user-experience.md §4, §5.5). -->
     <div class="start" data-boards-start>
-      <EmptyState kind="unused" title={t('app.whiteboards.empty')} description={t('app.whiteboards.empty_hint')} icon="layout-template" />
-      <BoardTemplates look="tiles" onpick={(choice) => startMaking(choice)} />
+      <EmptyState kind="unused" title={t('app.whiteboards.empty')} description={t('app.whiteboards.empty_hint')} icon="frame" />
+      <BoardTemplates look="tiles" blankName={dayBoardName()} onpick={(choice) => startMaking(choice)} />
     </div>
   {:else if rows.length === 0}
     <EmptyState kind="unused" title={t('app.nav.contents_empty')} />
@@ -365,6 +385,10 @@
   {/if}
 </ListPage>
 
+{#if isSheetOpen}
+  <MakeBoard bind:isOpen={isSheetOpen} bind:chosen={sheetStart} hubs={[{ id: hubId, label: hub?.name ?? '' }]} {onnavigate} />
+{/if}
+
 {#if isMaking}
   <CreateDialog
     bind:isOpen={isMaking}
@@ -375,17 +399,17 @@
     maxlength={200}
     isWide
     failure={makeFailure}
-    primary={{ label: t('app.whiteboards.create'), busyLabel: isBusy ? t('app.whiteboards.making') : undefined, disabledReason: titleDraft.trim() ? undefined : t('app.whiteboards.needs_title'), onclick: () => void make() }}
+    primary={{ label: t('app.whiteboards.create'), busyLabel: isBusy ? t('app.whiteboards.making') : undefined, onclick: () => void make() }}
     onClose={() => { titleDraft = ''; makeFailure = undefined; start = 'BLANK'; imported = undefined; importFailure = undefined; isImportOpen = false; }}
   >
     {#snippet gallery()}
       {#if imported}
         <Banner tone="info">{t('app.whiteboards.import_ready', { count: String(imported.elements.length) })}</Banner>
       {:else}
-        <BoardTemplates bind:chosen={start} />
+        <BoardTemplates bind:chosen={start} blankName={dayBoardName()} />
       {/if}
     {/snippet}
-    <Disclosure label={t('app.whiteboards.import_fold')} description={t('app.whiteboards.import_fold_hint')} tone="quiet" bind:isOpen={isImportOpen}>
+    <Disclosure label={t('app.whiteboards.put_import')} description={t('app.whiteboards.import_fold_hint')} tone="quiet" bind:isOpen={isImportOpen}>
       <UploadField
         label={t('app.whiteboards.import')}
         chooseLabel={t('app.import.choose')}

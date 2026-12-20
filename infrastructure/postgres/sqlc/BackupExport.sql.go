@@ -7186,6 +7186,98 @@ func (q *Queries) ExportWhiteboardMedia(ctx context.Context, arg ExportWhiteboar
 	return items, nil
 }
 
+const exportWhiteboardTemplateMedia = `-- name: ExportWhiteboardTemplateMedia :many
+SELECT s.record_id, s.changed_at, s.payload
+FROM (
+  SELECT (t.template_id::text || '/' || t.media_id::text)::text AS record_id,
+         NULL::timestamptz AS changed_at,
+         (to_jsonb(t) - 'tenant_id')::jsonb AS payload,
+         t.template_id AS key_1,
+         t.media_id AS key_2
+  FROM whiteboard_template_media t
+) s
+  WHERE (s.key_1, s.key_2) > ($1::uuid, $2::uuid)
+  ORDER BY s.key_1, s.key_2
+  LIMIT $3::int
+`
+
+type ExportWhiteboardTemplateMediaParams struct {
+	AfterID     pgtype.UUID
+	AfterSecond pgtype.UUID
+	Batch       int32
+}
+
+type ExportWhiteboardTemplateMediaRow struct {
+	RecordID  string
+	ChangedAt pgtype.Timestamptz
+	Payload   []byte
+}
+
+func (q *Queries) ExportWhiteboardTemplateMedia(ctx context.Context, arg ExportWhiteboardTemplateMediaParams) ([]ExportWhiteboardTemplateMediaRow, error) {
+	rows, err := q.db.Query(ctx, exportWhiteboardTemplateMedia, arg.AfterID, arg.AfterSecond, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportWhiteboardTemplateMediaRow{}
+	for rows.Next() {
+		var i ExportWhiteboardTemplateMediaRow
+		if err := rows.Scan(&i.RecordID, &i.ChangedAt, &i.Payload); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportWhiteboardTemplates = `-- name: ExportWhiteboardTemplates :many
+SELECT s.record_id, s.changed_at, s.payload
+FROM (
+  SELECT (w.id)::text AS record_id,
+         NULL::timestamptz AS changed_at,
+         (to_jsonb(w) - 'tenant_id')::jsonb AS payload,
+         w.id AS key_1
+  FROM whiteboard_template w
+) s
+  WHERE s.key_1 > $1::uuid
+  ORDER BY s.key_1
+  LIMIT $2::int
+`
+
+type ExportWhiteboardTemplatesParams struct {
+	AfterID pgtype.UUID
+	Batch   int32
+}
+
+type ExportWhiteboardTemplatesRow struct {
+	RecordID  string
+	ChangedAt pgtype.Timestamptz
+	Payload   []byte
+}
+
+func (q *Queries) ExportWhiteboardTemplates(ctx context.Context, arg ExportWhiteboardTemplatesParams) ([]ExportWhiteboardTemplatesRow, error) {
+	rows, err := q.db.Query(ctx, exportWhiteboardTemplates, arg.AfterID, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportWhiteboardTemplatesRow{}
+	for rows.Next() {
+		var i ExportWhiteboardTemplatesRow
+		if err := rows.Scan(&i.RecordID, &i.ChangedAt, &i.Payload); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportWhiteboardVersions = `-- name: ExportWhiteboardVersions :many
 SELECT s.record_id, s.changed_at, s.payload
 FROM (
@@ -7238,7 +7330,7 @@ SELECT s.record_id, s.changed_at, s.payload
 FROM (
   SELECT (w.id)::text AS record_id,
          NULL::timestamptz AS changed_at,
-         (to_jsonb(w) - 'tenant_id')::jsonb AS payload,
+         (to_jsonb(w) - 'tenant_id' - 'search_words' - 'search_document')::jsonb AS payload,
          w.id AS key_1
   FROM whiteboard w
 ) s

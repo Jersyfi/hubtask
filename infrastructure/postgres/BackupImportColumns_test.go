@@ -35,6 +35,8 @@ var notImported = map[string]string{
 	"tenant.archive_downloaded_at":     "not exported: the installation's window",
 	"tenant.address_changed_at":        "not exported: the owners' cooldown after a change of address, the installation's clock",
 	"page.search_document":             "not exported: the trigger builds it",
+	"whiteboard.search_words":          "not exported: the trigger builds it",
+	"whiteboard.search_document":       "not exported: the trigger builds it",
 	"work_item.search_configuration":   "the trigger sets it with the document",
 	"media_object.unreferenced_since":  "the recount's clock; NULL holds the sweep off until it counts",
 	"entry_status_change.seq":          "drawn anew: the identity is installation-wide, and a carried one could meet the next drawn",

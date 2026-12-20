@@ -60,7 +60,31 @@ func (h CopyWhiteboard) Execute(ctx context.Context, actor appshared.ActorContex
 	if cmd.Title != "" {
 		title = cmd.Title
 	}
-	scene := domain.Scene{Elements: slices.Clone(source.Scene.Elements)}
+	// A copy hands the objects beyond the board's readers: what private mode covers for the copier
+	// stays behind (known-traps.md).
+	scene, _ := domain.Scene{Elements: slices.Clone(source.Scene.Elements)}.Uncovered(actor.AccountID)
+	// The files the copy draws come along where the board holds them, which is what placing one asks
+	// (AttachWhiteboardMedia); an office file is copied, so an edit of the copy's reaches no other
+	// board (specification §7.1).
+	var files []shared.ID
+	err = h.Studio.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		for _, object := range scene.Media() {
+			held, err := h.Studio.Boards.HoldsMedia(ctx, source.ID, object)
+			if err != nil {
+				return err
+			}
+			if held {
+				files = append(files, object)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return domain.Board{}, err
+	}
+	if scene, files, err = h.Studio.copyOffice(ctx, actor, scene, files); err != nil {
+		return domain.Board{}, err
+	}
 	var board domain.Board
 	err = h.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		if err := h.Studio.hub(ctx, target); err != nil {
@@ -81,21 +105,14 @@ func (h CopyWhiteboard) Execute(ctx context.Context, actor appshared.ActorContex
 		if err != nil {
 			return err
 		}
-		board.ParentPageID, board.OrderKey = parent, key
+		board.ParentPageID, board.OrderKey, board.Background = parent, key, source.Background
+		board.BackgroundColor = source.BackgroundColor
 		if err := h.Studio.Boards.Insert(ctx, board); err != nil {
 			return err
 		}
-		// The files the copy draws come along: the copier reads a board that holds them, which is
-		// what placing one asks (AttachWhiteboardMedia).
-		for _, object := range scene.Media() {
-			held, err := h.Studio.Boards.HoldsMedia(ctx, source.ID, object)
-			if err != nil {
+		for _, object := range files {
+			if err := h.Studio.Boards.AttachMedia(ctx, board.ID, object); err != nil {
 				return err
-			}
-			if held {
-				if err := h.Studio.Boards.AttachMedia(ctx, board.ID, object); err != nil {
-					return err
-				}
 			}
 		}
 		if len(board.Scene.Elements) > 0 {

@@ -11,6 +11,7 @@
  */
 
 import { resolveKey } from '@hubtask/query';
+import { plainOf } from '@hubtask/whiteboard';
 import type { WorkflowList } from '@hubtask/sync-engine';
 
 import { boardShapeIn, statusCode, statusLabel } from '../data/workflows.ts';
@@ -60,6 +61,17 @@ export const BAR_KINDS: readonly Kind[] = ['ENTRY', 'TICKET', 'PAGE', 'POST', 'W
 export const PAGE_KINDS: readonly Kind[] = ['ENTRY', 'TICKET', 'PAGE', 'POST', 'WHITEBOARD', 'GOAL', 'PORTFOLIO', 'DASHBOARD', 'RELEASE', 'SPRINT', 'ASSET', 'PERSON', 'FILE', 'COMMENT'];
 
 /**
+ * What the palette asks: its scopes' kinds and comments, which it draws no scope of but counts, so
+ * that its *Show all N hits* counts what the search page lists.
+ */
+export const PALETTE_ASKED: readonly Kind[] = [...BAR_KINDS, 'COMMENT'];
+
+/** The hits of the kinds asked, summed. */
+export function hitCount(facets: readonly Facet[], kinds: readonly Kind[]): number {
+  return facets.filter((facet) => kinds.includes(facet.kind)).reduce((sum, facet) => sum + facet.count, 0);
+}
+
+/**
  * The module a kind needs, by the manifest's module keys; a kind whose module is off is never
  * asked and never drawn (P-17). Without TICKET asked, the server counts tickets as entries. A page
  * needs none: notes are the base's (UC-DOC-19 check 1).
@@ -101,9 +113,8 @@ export function scopesOf(facets: readonly Facet[], kinds: readonly Kind[], hasHe
     const facet = facets.find((each) => each.kind === kind);
     return facet && facet.count > 0 ? [{ id: kind, count: facet.count, more: facet.more }] : [];
   });
-  const total = counted.reduce((sum, each) => sum + each.count, 0);
   return [
-    { id: 'ALL', count: total, more: counted.some((each) => each.more) },
+    { id: 'ALL', count: hitCount(facets, kinds), more: counted.some((each) => each.more) },
     ...counted,
     ...(hasHere ? [{ id: 'HERE' as const }] : []),
   ];
@@ -186,6 +197,15 @@ export function marked(snippet: string): { readonly text: string; readonly isFou
   return pieces;
 }
 
+/**
+ * A board's passage as one line: its words as stored are Markdown, drawn without the marks as the
+ * board draws them, and the line breaks between its objects' words drawn as " · " - a row of one
+ * line would otherwise run the words of two notes together.
+ */
+export function boardPassage(snippet: string): string {
+  return plainOf(snippet).split('\n').map((line) => line.trim()).filter((line) => line !== '').join(' · ');
+}
+
 /** A title's pieces, marked where they hold a typed word - titles carry no «». */
 export function markWords(title: string, words: string): { readonly text: string; readonly isFound: boolean }[] {
   const terms = words
@@ -263,7 +283,7 @@ export function tileOf(hit: Pick<Hit, 'kind' | 'state' | 'on'>, wikiOn = true): 
     case 'POST':
       return { icon: 'bell', product: 'pages' };
     case 'WHITEBOARD':
-      return { icon: mark ?? 'layout-template', product: 'whiteboards' };
+      return { icon: mark ?? 'frame', product: 'whiteboards' };
     case 'GOAL':
       return { icon: 'flag', product: 'goals' };
     case 'DASHBOARD':

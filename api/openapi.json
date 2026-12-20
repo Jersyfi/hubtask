@@ -39227,7 +39227,7 @@
         "x-hubtask-rest-location": "/whiteboards/{id}",
         "x-hubtask-cli": "whiteboard create",
         "summary": "Make a new whiteboard",
-        "description": "Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Makes a board in the hub, empty or with objects - a template's, or the `elements` of a board exported before, which reads the export back. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`. `scene_version` names the version of the scene the client writes. The caller's own uploads staged as attachments that the objects name are placed on the board. With `template_id`, a template of the workspace is the start: its objects when `elements` is not sent; its pictures are placed on the board, and each of its office files as a copy of the board's own. Needs WRITE_ITEMS on the hub.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -39255,6 +39255,56 @@
         }
       }
     },
+    "/hubs/{hubId}/whiteboards:convert": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/HubId"
+        }
+      ],
+      "post": {
+        "tags": [
+          "whiteboards"
+        ],
+        "operationId": "convertWhiteboardFile",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "whiteboard convert",
+        "summary": "Read a file as whiteboard objects",
+        "description": "Reads a file - one uploaded (`media_id`, an upload of the caller's own) or a text given inline (`content`, a clipboard's) - and answers the objects it makes, the pictures it carried stored as the caller's uploads, and a report of what was brought in, approximated and left out. Nothing is put on a board: `createWhiteboard` makes a board of the objects, and an open board's client puts them. With `whiteboard_id` the pictures are placed on that board and its room is judged. The kind of file is recognised from its content. A file that makes more than a board holds is refused with the number, not cut. Nothing is fetched from elsewhere. One conversion runs at a time; a second waits up to five seconds and is then answered 503 with `Retry-After`. An upload of the caller's own that the installation's scanner still holds is answered `409` until it is cleared. Recorded in the audit trail. Needs WRITE_ITEMS on the hub.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhiteboardConvertRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The objects and the report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhiteboardConversion"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/whiteboards/{whiteboardId}": {
       "parameters": [
         {
@@ -39269,7 +39319,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "whiteboard get",
         "summary": "Read a whiteboard",
-        "description": "The board with its objects in drawing order and whether the reader may draw on it. A card names its entry only: what it shows is resolved for each reader (`/references:resolve`). A board in the trash is not found. Needs READ on the board's hub.\n",
+        "description": "The board with its objects in drawing order and whether the reader may draw on it. A card names its entry, page or board only: what it shows is resolved for each reader (`/references:resolve`). A board in the trash is not found. Needs READ on the board's hub.\n",
         "responses": {
           "200": {
             "description": "The board",
@@ -39294,7 +39344,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "whiteboard set",
         "summary": "Rename a whiteboard or save its objects",
-        "description": "Writes the title, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -39598,7 +39648,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "whiteboard export",
         "summary": "Export a whiteboard",
-        "description": "The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 1), whose `title` and `elements` make a new board again. A card exports the entry it names, not the entry's words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.\n",
+        "description": "The board - or, with `frame`, the objects inside one of its frames - as the native document (`hubtask.whiteboard`, version 2, with the files it names), whose `title` and `elements` make a new board again. A card exports what it names, not its words. Pictures (SVG, PNG) are drawn by the client. The export is recorded in the audit trail. Needs READ on the hub, and no product: exporting is the base's.\n",
         "requestBody": {
           "required": false,
           "content": {
@@ -39802,6 +39852,40 @@
           "$ref": "#/components/parameters/WhiteboardId"
         }
       ],
+      "get": {
+        "tags": [
+          "whiteboards"
+        ],
+        "operationId": "listWhiteboardMedia",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-rest-answer": "mediaResponse",
+        "x-hubtask-cli": "whiteboard files",
+        "summary": "A whiteboard's files with their download targets",
+        "description": "The board's files with a download target each, so a client draws a board's pictures without reading each record. A file not yet READY comes without a target, as `getMedia` answers it. Ordered by the file's id; continue with `page.next_cursor`. Needs read access to the board and the `media:read` scope.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The board's files",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaPage"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
       "post": {
         "tags": [
           "whiteboards"
@@ -39810,7 +39894,7 @@
         "x-hubtask-rest": "generated",
         "x-hubtask-cli": "whiteboard place-file",
         "summary": "Place an uploaded file on a whiteboard",
-        "description": "Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read already holds. Kept as long as the board; placing it twice is once. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -39958,6 +40042,177 @@
                 }
               }
             }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/whiteboard-templates": {
+      "get": {
+        "tags": [
+          "whiteboards"
+        ],
+        "operationId": "listWhiteboardTemplates",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "whiteboard templates",
+        "summary": "The workspace's whiteboard templates",
+        "description": "The templates the workspace keeps for its boards, by name, without their objects. Any member of the workspace reads them. At most 200 exist.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of the templates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhiteboardTemplateList"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "whiteboards"
+        ],
+        "operationId": "createWhiteboardTemplate",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-rest-location": "/whiteboard-templates/{id}",
+        "x-hubtask-cli": "whiteboard template-add",
+        "summary": "Keep a board or a frame as a template of the workspace",
+        "description": "Keeps objects under a name for everyone who makes a board: a board's (`whiteboard_id`), one frame of it (`frame` too), or objects given (`elements`). Pictures the objects draw are kept with it, and each office file as a copy of its own, which nobody edits. A note, shape or text private mode covers for another person than the caller is left out with the connectors tied to it; the caller's own go along with their words, and no object keeps `covered_by`. Needs the right to change the workspace's shape, and READ on the board's hub where a board is named.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhiteboardTemplateCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhiteboardTemplateRead"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/whiteboard-templates/{whiteboardTemplateId}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/WhiteboardTemplateId"
+        }
+      ],
+      "get": {
+        "tags": [
+          "whiteboards"
+        ],
+        "operationId": "readWhiteboardTemplate",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "whiteboard template",
+        "summary": "Read a whiteboard template with its objects",
+        "description": "Any member of the workspace reads it.",
+        "responses": {
+          "200": {
+            "description": "The template with its objects",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhiteboardTemplateRead"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "whiteboards"
+        ],
+        "operationId": "changeWhiteboardTemplate",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "whiteboard template-set",
+        "summary": "Rename or describe a whiteboard template",
+        "description": "Needs the right to change the workspace's shape.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhiteboardTemplateChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhiteboardTemplate"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "whiteboards"
+        ],
+        "operationId": "removeWhiteboardTemplate",
+        "x-hubtask-rest": "generated",
+        "x-hubtask-cli": "whiteboard template-rm",
+        "summary": "Remove a whiteboard template",
+        "description": "Deletes the template at once; there is no trash. The board it was made from and the boards made from it keep their objects and files. Under a legal hold on the workspace it is kept, unreadable, until the hold ends. Needs the right to change the workspace's shape.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
           },
           "4XX": {
             "$ref": "#/components/responses/Problem"
@@ -40533,6 +40788,15 @@
       },
       "WhiteboardId": {
         "name": "whiteboardId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "WhiteboardTemplateId": {
+        "name": "whiteboardTemplateId",
         "in": "path",
         "required": true,
         "schema": {
@@ -54734,7 +54998,7 @@
               "string",
               "null"
             ],
-            "description": "The passage that matched, the words found between « and »; for pages, posts, comments, and entries and tickets whose notes hold a word asked for."
+            "description": "The passage that matched, the words found between « and »; for pages, posts, comments, whiteboards found by their words and not by their title (the board's words as written, Markdown marks included), and entries and tickets whose notes hold a word asked for."
           },
           "state": {
             "type": [
@@ -74504,6 +74768,7 @@
           },
           "limits": {
             "type": "object",
+            "description": "The installation's bounds a client reads instead of being refused - among them a whiteboard's: max_board_elements objects, max_board_scene_bytes bytes of objects as stored, and max_board_files files placed on it; and what a conversion reads: max_convert_content bytes of text given inline, and a native package of at most max_package_entries entries and max_package_bytes bytes unpacked.\n",
             "additionalProperties": true
           },
           "features": {
@@ -77236,6 +77501,12 @@
             "type": "string",
             "format": "uuid",
             "description": "A confirmed upload."
+          },
+          "placed_media_id": {
+            "type": "string",
+            "format": "uuid",
+            "readOnly": true,
+            "description": "The file the board now holds: the upload named, or for an office file a template of the workspace keeps, the board's own copy of it. Objects put on the board name this one.\n"
           }
         }
       },
@@ -77538,6 +77809,8 @@
           "id",
           "hub_id",
           "title",
+          "background",
+          "background_color",
           "element_count",
           "trashed_at",
           "created_by",
@@ -77559,6 +77832,26 @@
           "title": {
             "type": "string",
             "maxLength": 200
+          },
+          "background": {
+            "type": "string",
+            "enum": [
+              "DOTS",
+              "LINES",
+              "NONE"
+            ],
+            "description": "The board's background pattern, the same for everyone. Pictures never draw it."
+          },
+          "background_color": {
+            "type": "string",
+            "enum": [
+              "DEFAULT",
+              "AMBER",
+              "BLUE",
+              "GREEN",
+              "VIOLET"
+            ],
+            "description": "The board's colour, the same for everyone; each person sees its light or dark tone. DEFAULT is the canvas of the person's appearance."
           },
           "element_count": {
             "type": "integer",
@@ -77617,7 +77910,7 @@
         }
       },
       "WhiteboardRead": {
-        "description": "A board with its objects and whether the reader may draw on it.",
+        "description": "A board with its objects, how full it is and whether the reader may draw on it.",
         "allOf": [
           {
             "$ref": "#/components/schemas/Whiteboard"
@@ -77626,12 +77919,39 @@
             "type": "object",
             "required": [
               "elements",
-              "writable"
+              "writable",
+              "scene_version",
+              "scene_bytes",
+              "file_count"
             ],
             "properties": {
               "writable": {
                 "type": "boolean",
                 "description": "The reader may draw on the board."
+              },
+              "scene_version": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2
+                ],
+                "description": "The version of the stored scene."
+              },
+              "scene_bytes": {
+                "type": "integer",
+                "description": "The stored objects' size in bytes. A save larger than max_board_scene_bytes (/meta/capabilities) is refused; a board stored before that limit existed may be larger."
+              },
+              "file_count": {
+                "type": "integer",
+                "description": "How many files are placed on the board; at most max_board_files."
+              },
+              "unplaced_media": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Only in the answer to a make or a save, and only when there are any: files the saved objects name that are not placed on the board and were not the caller's own to place. They draw as their place until placed (attachWhiteboardMedia). The caller's own confirmed uploads staged as attachments are placed by the save itself.\n"
               }
             }
           }
@@ -82056,7 +82376,7 @@
       },
       "WhiteboardElement": {
         "type": "object",
-        "description": "One object of a board. A connector's ends are the objects it is attached to (`from`, `to`) and follow them; an end attached to nothing is a point - the start at (x, y), the end at (x + width, y + height), so a connector's width and height may be negative. Members another kind does not draw are dropped.\n",
+        "description": "One object of a board. A connector's ends are the objects it is attached to (`from`, `to`) and follow them; an end attached to nothing is a point - the start at (x, y), the end at (x + width, y + height), so a connector's width and height may be negative. Members another kind does not draw are dropped. An answer writes every member of the object's kind; a member not sent takes the value the description names.\n",
         "required": [
           "id",
           "kind"
@@ -82079,7 +82399,8 @@
               "STROKE",
               "LINK",
               "IMAGE",
-              "FILE"
+              "FILE",
+              "TABLE"
             ]
           },
           "x": {
@@ -82105,14 +82426,68 @@
           "text": {
             "type": "string",
             "maxLength": 2000,
-            "description": "A sticky note's or shape's words, a text, a connector's label, a frame's name. `hubtask:` links are references."
+            "description": "A sticky note's, shape's or text's words, a connector's label, a frame's name, a picture's or file's caption, in the Markdown subset the whiteboard draws. `hubtask:` links are references."
           },
           "color_token": {
             "type": [
               "string",
               "null"
             ],
-            "description": "One of the ten label colour tokens, never a colour value; null for the kind's own."
+            "description": "The object's colour: one of the ten label colour tokens, never a colour value; null for the kind's own. A shape's fill, a stroke's ink, a connector's line, a text's words, a table's head row."
+          },
+          "stroke_token": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A shape's outline colour, a label colour token; null for the ink."
+          },
+          "stroke_width": {
+            "type": "string",
+            "enum": [
+              "THIN",
+              "MEDIUM",
+              "THICK"
+            ],
+            "description": "The line of a shape, connector, stroke or frame. THIN for a shape and a frame, MEDIUM for a connector and a stroke when not sent."
+          },
+          "stroke_style": {
+            "type": "string",
+            "enum": [
+              "SOLID",
+              "DASHED",
+              "DOTTED"
+            ],
+            "description": "SOLID when not sent."
+          },
+          "fill": {
+            "type": "string",
+            "enum": [
+              "SOLID",
+              "NONE"
+            ],
+            "description": "A shape's fill: its colour (or paper), or none. SOLID when not sent."
+          },
+          "rotation": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 360,
+            "description": "Degrees clockwise about the object's centre, for a sticky note, shape, text or picture; 0 when not sent."
+          },
+          "text_size": {
+            "type": "integer",
+            "minimum": 12,
+            "maximum": 144,
+            "description": "The words' size in board units; 14 when not sent."
+          },
+          "text_align": {
+            "type": "string",
+            "enum": [
+              "LEFT",
+              "CENTER",
+              "RIGHT"
+            ],
+            "description": "CENTER for a shape, LEFT otherwise, when not sent."
           },
           "shape": {
             "type": "string",
@@ -82120,9 +82495,23 @@
               "RECTANGLE",
               "ROUNDED",
               "ELLIPSE",
+              "TRIANGLE",
               "DIAMOND",
+              "PENTAGON",
+              "HEXAGON",
+              "OCTAGON",
+              "STAR",
+              "CROSS",
+              "ARROW_RIGHT",
+              "ARROW_LEFT",
+              "SPEECH_BUBBLE",
+              "CLOUD",
+              "PILL",
               "PARALLELOGRAM",
-              "TRIANGLE"
+              "DOCUMENT",
+              "CYLINDER",
+              "TRAPEZOID",
+              "SUBPROCESS"
             ],
             "description": "A shape's outline; RECTANGLE when not sent."
           },
@@ -82140,6 +82529,26 @@
             ],
             "description": "A connector's end: the object it is attached to."
           },
+          "from_side": {
+            "type": "string",
+            "enum": [
+              "TOP",
+              "RIGHT",
+              "BOTTOM",
+              "LEFT"
+            ],
+            "description": "The side of its object an attached start keeps; chosen anew as the objects move when not sent."
+          },
+          "to_side": {
+            "type": "string",
+            "enum": [
+              "TOP",
+              "RIGHT",
+              "BOTTOM",
+              "LEFT"
+            ],
+            "description": "The side of its object an attached end keeps; chosen anew when not sent."
+          },
           "route": {
             "type": "string",
             "enum": [
@@ -82152,7 +82561,11 @@
             "type": "string",
             "enum": [
               "NONE",
-              "ARROW"
+              "ARROW",
+              "TRIANGLE",
+              "CIRCLE",
+              "DIAMOND",
+              "BAR"
             ],
             "description": "A connector's start head; NONE when not sent."
           },
@@ -82160,13 +82573,17 @@
             "type": "string",
             "enum": [
               "NONE",
-              "ARROW"
+              "ARROW",
+              "TRIANGLE",
+              "CIRCLE",
+              "DIAMOND",
+              "BAR"
             ],
             "description": "A connector's end head; ARROW when not sent."
           },
           "target": {
             "type": "object",
-            "description": "What a card draws - an entry, resolved for each reader.",
+            "description": "What a card draws - an entry, a page or a whiteboard (one frame of it with `anchor`), resolved for each reader.",
             "required": [
               "kind",
               "id"
@@ -82175,18 +82592,25 @@
               "kind": {
                 "type": "string",
                 "enum": [
-                  "ENTRY"
+                  "ENTRY",
+                  "PAGE",
+                  "WHITEBOARD"
                 ]
               },
               "id": {
                 "type": "string",
                 "format": "uuid"
+              },
+              "anchor": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                "description": "A frame of the whiteboard; only with kind WHITEBOARD."
               }
             }
           },
           "locked": {
             "type": "boolean",
-            "description": "Not moved or changed by a pointer until unlocked."
+            "description": "Not moved, changed or deleted until unlocked."
           },
           "pen": {
             "type": "string",
@@ -82217,7 +82641,218 @@
           "media_id": {
             "type": "string",
             "format": "uuid",
-            "description": "The uploaded file a picture or a file draws, placed on the board first (attachWhiteboardMedia)."
+            "description": "The uploaded file a picture or a file draws; a save places the caller's own (attachWhiteboardMedia places any other)."
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "A table's rows."
+          },
+          "cols": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "A table's columns."
+          },
+          "cells": {
+            "type": "array",
+            "maxItems": 100,
+            "description": "A table's words, row by row, each row `cols` cells in the Markdown subset, at most 2000 characters each.",
+            "items": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            }
+          },
+          "col_widths": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "number",
+              "minimum": 24,
+              "maximum": 100000
+            },
+            "description": "A table's column widths; the width shared evenly when not sent."
+          },
+          "head": {
+            "type": "boolean",
+            "description": "Whether a table's first row is its head; true when not sent."
+          },
+          "slide": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000,
+            "description": "A frame's place among the slides of a presentation; frames without one follow in reading order."
+          },
+          "covered_by": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A sticky note's, shape's or text's cover in private mode: the account that put it while private mode was on. Clients draw its words for that account only, until someone reveals them. It is a courtesy of the screen, not a permission: the words are stored and returned to every reader. Absent when not covered.\n"
+          }
+        }
+      },
+      "WhiteboardTemplate": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "element_count",
+          "created_by",
+          "created_at",
+          "updated_by",
+          "updated_at",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "element_count": {
+            "type": "integer"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer"
+          }
+        }
+      },
+      "WhiteboardTemplateRead": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WhiteboardTemplate"
+          },
+          {
+            "type": "object",
+            "required": [
+              "elements",
+              "scene_version"
+            ],
+            "properties": {
+              "elements": {
+                "type": "array",
+                "maxItems": 5000,
+                "items": {
+                  "$ref": "#/components/schemas/WhiteboardElement"
+                }
+              },
+              "scene_version": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "WhiteboardTemplateList": {
+        "type": "object",
+        "required": [
+          "data",
+          "page"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WhiteboardTemplate"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        }
+      },
+      "WhiteboardTemplateCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "whiteboard_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The board whose objects are kept. Exactly one of whiteboard_id and elements."
+          },
+          "frame": {
+            "type": "string",
+            "description": "With whiteboard_id: one frame's objects only."
+          },
+          "elements": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5000,
+            "items": {
+              "$ref": "#/components/schemas/WhiteboardElement"
+            }
+          },
+          "scene_version": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ]
+          }
+        }
+      },
+      "WhiteboardTemplateChange": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
           }
         }
       },
@@ -82259,6 +82894,19 @@
             ],
             "format": "uuid",
             "description": "The sibling page or board it follows; absent or null for after the last."
+          },
+          "scene_version": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "description": "The version of the scene the client writes (the whiteboard's scene, version 2, adds tables, outlines, heads, lines, rotation and text sizes); 1 when not sent."
+          },
+          "template_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A workspace template to start from: its objects become the board's when elements is not sent, its pictures are placed on the board, and each of its office files as a copy of the board's own."
           }
         }
       },
@@ -82291,6 +82939,26 @@
             "minLength": 1,
             "maxLength": 200
           },
+          "background": {
+            "type": "string",
+            "enum": [
+              "DOTS",
+              "LINES",
+              "NONE"
+            ],
+            "description": "Sets the board's background; only whoever may write the board. Another value is refused with whiteboards.background_invalid. On a board whose background was once chosen in the app, the app's next save writes that choice back."
+          },
+          "background_color": {
+            "type": "string",
+            "enum": [
+              "DEFAULT",
+              "AMBER",
+              "BLUE",
+              "GREEN",
+              "VIOLET"
+            ],
+            "description": "Sets the board's colour; only whoever may write the board. Another value is refused with whiteboards.background_color_invalid. On a board whose colour was once chosen in the app, the app's next save writes that choice back."
+          },
           "elements": {
             "type": "array",
             "maxItems": 5000,
@@ -82298,6 +82966,14 @@
             "items": {
               "$ref": "#/components/schemas/WhiteboardElement"
             }
+          },
+          "scene_version": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "description": "The version of the scene the client writes; 1 when not sent. A save of objects that does not name version 2 is refused with whiteboards.scene_version_old while the board's saved objects hold tables, the new outlines, heads, lines, rotation, text sizes or page and board cards, since it would drop what it does not know."
           }
         }
       },
@@ -82405,7 +83081,8 @@
           "version": {
             "type": "integer",
             "enum": [
-              1
+              1,
+              2
             ]
           },
           "title": {
@@ -82420,6 +83097,323 @@
             "items": {
               "$ref": "#/components/schemas/WhiteboardElement"
             }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files the exported objects name, as the board holds them.",
+            "items": {
+              "type": "object",
+              "required": [
+                "media_id",
+                "name",
+                "content_type",
+                "byte_size"
+              ],
+              "properties": {
+                "media_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "content_type": {
+                  "type": "string"
+                },
+                "byte_size": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "WhiteboardConvertFormat": {
+        "type": "string",
+        "description": "The kinds of file a conversion reads; an import format carries its name.",
+        "enum": [
+          "NATIVE",
+          "NATIVE_PACKAGE",
+          "NATIVE_SVG",
+          "EXCALIDRAW",
+          "EXCALIDRAW_CLIPBOARD",
+          "DRAWIO",
+          "TLDRAW",
+          "JSON_CANVAS",
+          "MARKDOWN",
+          "OPML",
+          "FREEMIND",
+          "XMIND",
+          "CSV",
+          "TSV",
+          "PLAIN_TEXT",
+          "PICTURE",
+          "PDF"
+        ]
+      },
+      "WhiteboardConvertRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "media_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "An upload of the caller's own, confirmed, staged as an import or an attachment. Exactly one of media_id and content."
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 524288,
+            "description": "The file's text, UTF-8 - a clipboard's. Exactly one of media_id and content."
+          },
+          "format": {
+            "$ref": "#/components/schemas/WhiteboardConvertFormat"
+          },
+          "values_as": {
+            "type": "string",
+            "enum": [
+              "TABLE",
+              "NOTE_PER_ROW",
+              "NOTE_PER_CELL"
+            ],
+            "description": "What values (CSV, TSV) become; TABLE when not sent."
+          },
+          "head_row": {
+            "type": "boolean",
+            "description": "Whether the values' first row is a head; true when not sent."
+          },
+          "whiteboard_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The board of this hub the objects are for: its pictures are placed there and its room is judged."
+          },
+          "at": {
+            "type": "object",
+            "required": [
+              "x",
+              "y"
+            ],
+            "additionalProperties": false,
+            "description": "Where the objects' top left lands; (0, 0) when not sent.",
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000
+              },
+              "y": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000
+              }
+            }
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Answer the objects and the report and store nothing: pictures are counted, not stored, and their objects carry no media_id."
+          }
+        }
+      },
+      "WhiteboardConversion": {
+        "type": "object",
+        "required": [
+          "format",
+          "title",
+          "elements",
+          "files",
+          "counts",
+          "report",
+          "width",
+          "height"
+        ],
+        "properties": {
+          "format": {
+            "$ref": "#/components/schemas/WhiteboardConvertFormat"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The file's own title where it holds one (a native file's, an outline's), one line; null otherwise."
+          },
+          "elements": {
+            "type": "array",
+            "maxItems": 5000,
+            "items": {
+              "$ref": "#/components/schemas/WhiteboardElement"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The pictures and files the objects draw, stored as the caller's uploads (or, for a native file, the ones already held that the caller may place).",
+            "items": {
+              "type": "object",
+              "required": [
+                "media_id",
+                "element_ids",
+                "state",
+                "placed"
+              ],
+              "properties": {
+                "media_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "null in a dry run."
+                },
+                "element_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "READY",
+                    "PENDING_SCAN"
+                  ],
+                  "description": "PENDING_SCAN where the installation's scanner could not answer; such a file draws as its place until it is cleared."
+                },
+                "placed": {
+                  "type": "boolean",
+                  "description": "Whether it is placed on whiteboard_id."
+                }
+              }
+            }
+          },
+          "counts": {
+            "type": "array",
+            "description": "How many objects of each kind were made.",
+            "items": {
+              "type": "object",
+              "required": [
+                "kind",
+                "count"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "report": {
+            "$ref": "#/components/schemas/WhiteboardConversionReport"
+          },
+          "width": {
+            "type": "number",
+            "description": "The width of what was made."
+          },
+          "height": {
+            "type": "number",
+            "description": "The height of what was made."
+          }
+        }
+      },
+      "WhiteboardConversionReport": {
+        "type": "object",
+        "required": [
+          "approximated",
+          "left_out"
+        ],
+        "description": "What the file held that the board does not hold as it was. `counts` is what was brought in.",
+        "properties": {
+          "approximated": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WhiteboardReportRow"
+            }
+          },
+          "left_out": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WhiteboardReportRow"
+            }
+          }
+        }
+      },
+      "WhiteboardReportRow": {
+        "type": "object",
+        "required": [
+          "code",
+          "count"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "A stable code the client says in words.",
+            "enum": [
+              "outline_replaced",
+              "colour_nearest",
+              "font_dropped",
+              "hand_drawn_dropped",
+              "fill_style_solid",
+              "opacity_dropped",
+              "stroke_width_nearest",
+              "text_size_clamped",
+              "text_shortened",
+              "rich_text_plain",
+              "route_points_dropped",
+              "head_replaced",
+              "rotation_dropped",
+              "group_flattened",
+              "line_as_stroke",
+              "stroke_split",
+              "pressure_dropped",
+              "crop_dropped",
+              "position_moved",
+              "size_clamped",
+              "container_as_frame",
+              "page_as_frame",
+              "layer_flattened",
+              "layout_redone",
+              "depth_flattened",
+              "picture_held_for_scan",
+              "file_not_carried",
+              "embed_left_out",
+              "remote_picture_left_out",
+              "vault_file_left_out",
+              "picture_unreadable",
+              "picture_infected",
+              "file_damaged",
+              "package_entry_left_out",
+              "link_on_object_left_out",
+              "icon_left_out",
+              "node_note_left_out",
+              "unknown_element_left_out",
+              "data_left_out",
+              "pdf_pages_left_out"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sources": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "description": "The source format's own names of what this row counts, such as `embeddable`."
+          },
+          "element_ids": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "string"
+            },
+            "description": "The objects this row concerns, where they were made."
           }
         }
       }

@@ -11797,6 +11797,54 @@ func (e WebhookSubscriptionUpdateState) Valid() bool {
 	}
 }
 
+// Defines values for WhiteboardBackground.
+const (
+	WhiteboardBackgroundDOTS  WhiteboardBackground = "DOTS"
+	WhiteboardBackgroundLINES WhiteboardBackground = "LINES"
+	WhiteboardBackgroundNONE  WhiteboardBackground = "NONE"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardBackground enum.
+func (e WhiteboardBackground) Valid() bool {
+	switch e {
+	case WhiteboardBackgroundDOTS:
+		return true
+	case WhiteboardBackgroundLINES:
+		return true
+	case WhiteboardBackgroundNONE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardBackgroundColor.
+const (
+	WhiteboardBackgroundColorAMBER   WhiteboardBackgroundColor = "AMBER"
+	WhiteboardBackgroundColorBLUE    WhiteboardBackgroundColor = "BLUE"
+	WhiteboardBackgroundColorDEFAULT WhiteboardBackgroundColor = "DEFAULT"
+	WhiteboardBackgroundColorGREEN   WhiteboardBackgroundColor = "GREEN"
+	WhiteboardBackgroundColorVIOLET  WhiteboardBackgroundColor = "VIOLET"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardBackgroundColor enum.
+func (e WhiteboardBackgroundColor) Valid() bool {
+	switch e {
+	case WhiteboardBackgroundColorAMBER:
+		return true
+	case WhiteboardBackgroundColorBLUE:
+		return true
+	case WhiteboardBackgroundColorDEFAULT:
+		return true
+	case WhiteboardBackgroundColorGREEN:
+		return true
+	case WhiteboardBackgroundColorVIOLET:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WhiteboardBacklinkListDataSourceKind.
 const (
 	WhiteboardBacklinkListDataSourceKindCOMMENT    WhiteboardBacklinkListDataSourceKind = "COMMENT"
@@ -11842,10 +11890,200 @@ func (e WhiteboardBacklinkListDataStrength) Valid() bool {
 	}
 }
 
+// Defines values for WhiteboardChangeBackground.
+const (
+	WhiteboardChangeBackgroundDOTS  WhiteboardChangeBackground = "DOTS"
+	WhiteboardChangeBackgroundLINES WhiteboardChangeBackground = "LINES"
+	WhiteboardChangeBackgroundNONE  WhiteboardChangeBackground = "NONE"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardChangeBackground enum.
+func (e WhiteboardChangeBackground) Valid() bool {
+	switch e {
+	case WhiteboardChangeBackgroundDOTS:
+		return true
+	case WhiteboardChangeBackgroundLINES:
+		return true
+	case WhiteboardChangeBackgroundNONE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardChangeBackgroundColor.
+const (
+	WhiteboardChangeBackgroundColorAMBER   WhiteboardChangeBackgroundColor = "AMBER"
+	WhiteboardChangeBackgroundColorBLUE    WhiteboardChangeBackgroundColor = "BLUE"
+	WhiteboardChangeBackgroundColorDEFAULT WhiteboardChangeBackgroundColor = "DEFAULT"
+	WhiteboardChangeBackgroundColorGREEN   WhiteboardChangeBackgroundColor = "GREEN"
+	WhiteboardChangeBackgroundColorVIOLET  WhiteboardChangeBackgroundColor = "VIOLET"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardChangeBackgroundColor enum.
+func (e WhiteboardChangeBackgroundColor) Valid() bool {
+	switch e {
+	case WhiteboardChangeBackgroundColorAMBER:
+		return true
+	case WhiteboardChangeBackgroundColorBLUE:
+		return true
+	case WhiteboardChangeBackgroundColorDEFAULT:
+		return true
+	case WhiteboardChangeBackgroundColorGREEN:
+		return true
+	case WhiteboardChangeBackgroundColorVIOLET:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardChangeSceneVersion.
+const (
+	WhiteboardChangeSceneVersionN1 WhiteboardChangeSceneVersion = 1
+	WhiteboardChangeSceneVersionN2 WhiteboardChangeSceneVersion = 2
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardChangeSceneVersion enum.
+func (e WhiteboardChangeSceneVersion) Valid() bool {
+	switch e {
+	case WhiteboardChangeSceneVersionN1:
+		return true
+	case WhiteboardChangeSceneVersionN2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardConversionFilesState.
+const (
+	WhiteboardConversionFilesStatePENDINGSCAN WhiteboardConversionFilesState = "PENDING_SCAN"
+	WhiteboardConversionFilesStateREADY       WhiteboardConversionFilesState = "READY"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardConversionFilesState enum.
+func (e WhiteboardConversionFilesState) Valid() bool {
+	switch e {
+	case WhiteboardConversionFilesStatePENDINGSCAN:
+		return true
+	case WhiteboardConversionFilesStateREADY:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardConvertFormat.
+const (
+	WhiteboardConvertFormatCSV                 WhiteboardConvertFormat = "CSV"
+	WhiteboardConvertFormatDRAWIO              WhiteboardConvertFormat = "DRAWIO"
+	WhiteboardConvertFormatEXCALIDRAW          WhiteboardConvertFormat = "EXCALIDRAW"
+	WhiteboardConvertFormatEXCALIDRAWCLIPBOARD WhiteboardConvertFormat = "EXCALIDRAW_CLIPBOARD"
+	WhiteboardConvertFormatFREEMIND            WhiteboardConvertFormat = "FREEMIND"
+	WhiteboardConvertFormatJSONCANVAS          WhiteboardConvertFormat = "JSON_CANVAS"
+	WhiteboardConvertFormatMARKDOWN            WhiteboardConvertFormat = "MARKDOWN"
+	WhiteboardConvertFormatNATIVE              WhiteboardConvertFormat = "NATIVE"
+	WhiteboardConvertFormatNATIVEPACKAGE       WhiteboardConvertFormat = "NATIVE_PACKAGE"
+	WhiteboardConvertFormatNATIVESVG           WhiteboardConvertFormat = "NATIVE_SVG"
+	WhiteboardConvertFormatOPML                WhiteboardConvertFormat = "OPML"
+	WhiteboardConvertFormatPDF                 WhiteboardConvertFormat = "PDF"
+	WhiteboardConvertFormatPICTURE             WhiteboardConvertFormat = "PICTURE"
+	WhiteboardConvertFormatPLAINTEXT           WhiteboardConvertFormat = "PLAIN_TEXT"
+	WhiteboardConvertFormatTLDRAW              WhiteboardConvertFormat = "TLDRAW"
+	WhiteboardConvertFormatTSV                 WhiteboardConvertFormat = "TSV"
+	WhiteboardConvertFormatXMIND               WhiteboardConvertFormat = "XMIND"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardConvertFormat enum.
+func (e WhiteboardConvertFormat) Valid() bool {
+	switch e {
+	case WhiteboardConvertFormatCSV:
+		return true
+	case WhiteboardConvertFormatDRAWIO:
+		return true
+	case WhiteboardConvertFormatEXCALIDRAW:
+		return true
+	case WhiteboardConvertFormatEXCALIDRAWCLIPBOARD:
+		return true
+	case WhiteboardConvertFormatFREEMIND:
+		return true
+	case WhiteboardConvertFormatJSONCANVAS:
+		return true
+	case WhiteboardConvertFormatMARKDOWN:
+		return true
+	case WhiteboardConvertFormatNATIVE:
+		return true
+	case WhiteboardConvertFormatNATIVEPACKAGE:
+		return true
+	case WhiteboardConvertFormatNATIVESVG:
+		return true
+	case WhiteboardConvertFormatOPML:
+		return true
+	case WhiteboardConvertFormatPDF:
+		return true
+	case WhiteboardConvertFormatPICTURE:
+		return true
+	case WhiteboardConvertFormatPLAINTEXT:
+		return true
+	case WhiteboardConvertFormatTLDRAW:
+		return true
+	case WhiteboardConvertFormatTSV:
+		return true
+	case WhiteboardConvertFormatXMIND:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardConvertRequestValuesAs.
+const (
+	WhiteboardConvertRequestValuesAsNOTEPERCELL WhiteboardConvertRequestValuesAs = "NOTE_PER_CELL"
+	WhiteboardConvertRequestValuesAsNOTEPERROW  WhiteboardConvertRequestValuesAs = "NOTE_PER_ROW"
+	WhiteboardConvertRequestValuesAsTABLE       WhiteboardConvertRequestValuesAs = "TABLE"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardConvertRequestValuesAs enum.
+func (e WhiteboardConvertRequestValuesAs) Valid() bool {
+	switch e {
+	case WhiteboardConvertRequestValuesAsNOTEPERCELL:
+		return true
+	case WhiteboardConvertRequestValuesAsNOTEPERROW:
+		return true
+	case WhiteboardConvertRequestValuesAsTABLE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardCreateSceneVersion.
+const (
+	WhiteboardCreateSceneVersionN1 WhiteboardCreateSceneVersion = 1
+	WhiteboardCreateSceneVersionN2 WhiteboardCreateSceneVersion = 2
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardCreateSceneVersion enum.
+func (e WhiteboardCreateSceneVersion) Valid() bool {
+	switch e {
+	case WhiteboardCreateSceneVersionN1:
+		return true
+	case WhiteboardCreateSceneVersionN2:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WhiteboardElementEnd.
 const (
-	WhiteboardElementEndARROW WhiteboardElementEnd = "ARROW"
-	WhiteboardElementEndNONE  WhiteboardElementEnd = "NONE"
+	WhiteboardElementEndARROW    WhiteboardElementEnd = "ARROW"
+	WhiteboardElementEndBAR      WhiteboardElementEnd = "BAR"
+	WhiteboardElementEndCIRCLE   WhiteboardElementEnd = "CIRCLE"
+	WhiteboardElementEndDIAMOND  WhiteboardElementEnd = "DIAMOND"
+	WhiteboardElementEndNONE     WhiteboardElementEnd = "NONE"
+	WhiteboardElementEndTRIANGLE WhiteboardElementEnd = "TRIANGLE"
 )
 
 // Valid indicates whether the value is a known member of the WhiteboardElementEnd enum.
@@ -11853,7 +12091,57 @@ func (e WhiteboardElementEnd) Valid() bool {
 	switch e {
 	case WhiteboardElementEndARROW:
 		return true
+	case WhiteboardElementEndBAR:
+		return true
+	case WhiteboardElementEndCIRCLE:
+		return true
+	case WhiteboardElementEndDIAMOND:
+		return true
 	case WhiteboardElementEndNONE:
+		return true
+	case WhiteboardElementEndTRIANGLE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardElementFill.
+const (
+	WhiteboardElementFillNONE  WhiteboardElementFill = "NONE"
+	WhiteboardElementFillSOLID WhiteboardElementFill = "SOLID"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardElementFill enum.
+func (e WhiteboardElementFill) Valid() bool {
+	switch e {
+	case WhiteboardElementFillNONE:
+		return true
+	case WhiteboardElementFillSOLID:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardElementFromSide.
+const (
+	WhiteboardElementFromSideBOTTOM WhiteboardElementFromSide = "BOTTOM"
+	WhiteboardElementFromSideLEFT   WhiteboardElementFromSide = "LEFT"
+	WhiteboardElementFromSideRIGHT  WhiteboardElementFromSide = "RIGHT"
+	WhiteboardElementFromSideTOP    WhiteboardElementFromSide = "TOP"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardElementFromSide enum.
+func (e WhiteboardElementFromSide) Valid() bool {
+	switch e {
+	case WhiteboardElementFromSideBOTTOM:
+		return true
+	case WhiteboardElementFromSideLEFT:
+		return true
+	case WhiteboardElementFromSideRIGHT:
+		return true
+	case WhiteboardElementFromSideTOP:
 		return true
 	default:
 		return false
@@ -11871,6 +12159,7 @@ const (
 	WhiteboardElementKindSHAPE     WhiteboardElementKind = "SHAPE"
 	WhiteboardElementKindSTICKY    WhiteboardElementKind = "STICKY"
 	WhiteboardElementKindSTROKE    WhiteboardElementKind = "STROKE"
+	WhiteboardElementKindTABLE     WhiteboardElementKind = "TABLE"
 	WhiteboardElementKindTEXT      WhiteboardElementKind = "TEXT"
 )
 
@@ -11894,6 +12183,8 @@ func (e WhiteboardElementKind) Valid() bool {
 	case WhiteboardElementKindSTICKY:
 		return true
 	case WhiteboardElementKindSTROKE:
+		return true
+	case WhiteboardElementKindTABLE:
 		return true
 	case WhiteboardElementKindTEXT:
 		return true
@@ -11943,28 +12234,70 @@ func (e WhiteboardElementRoute) Valid() bool {
 
 // Defines values for WhiteboardElementShape.
 const (
-	DIAMOND       WhiteboardElementShape = "DIAMOND"
-	ELLIPSE       WhiteboardElementShape = "ELLIPSE"
-	PARALLELOGRAM WhiteboardElementShape = "PARALLELOGRAM"
-	RECTANGLE     WhiteboardElementShape = "RECTANGLE"
-	ROUNDED       WhiteboardElementShape = "ROUNDED"
-	TRIANGLE      WhiteboardElementShape = "TRIANGLE"
+	WhiteboardElementShapeARROWLEFT     WhiteboardElementShape = "ARROW_LEFT"
+	WhiteboardElementShapeARROWRIGHT    WhiteboardElementShape = "ARROW_RIGHT"
+	WhiteboardElementShapeCLOUD         WhiteboardElementShape = "CLOUD"
+	WhiteboardElementShapeCROSS         WhiteboardElementShape = "CROSS"
+	WhiteboardElementShapeCYLINDER      WhiteboardElementShape = "CYLINDER"
+	WhiteboardElementShapeDIAMOND       WhiteboardElementShape = "DIAMOND"
+	WhiteboardElementShapeDOCUMENT      WhiteboardElementShape = "DOCUMENT"
+	WhiteboardElementShapeELLIPSE       WhiteboardElementShape = "ELLIPSE"
+	WhiteboardElementShapeHEXAGON       WhiteboardElementShape = "HEXAGON"
+	WhiteboardElementShapeOCTAGON       WhiteboardElementShape = "OCTAGON"
+	WhiteboardElementShapePARALLELOGRAM WhiteboardElementShape = "PARALLELOGRAM"
+	WhiteboardElementShapePENTAGON      WhiteboardElementShape = "PENTAGON"
+	WhiteboardElementShapePILL          WhiteboardElementShape = "PILL"
+	WhiteboardElementShapeRECTANGLE     WhiteboardElementShape = "RECTANGLE"
+	WhiteboardElementShapeROUNDED       WhiteboardElementShape = "ROUNDED"
+	WhiteboardElementShapeSPEECHBUBBLE  WhiteboardElementShape = "SPEECH_BUBBLE"
+	WhiteboardElementShapeSTAR          WhiteboardElementShape = "STAR"
+	WhiteboardElementShapeSUBPROCESS    WhiteboardElementShape = "SUBPROCESS"
+	WhiteboardElementShapeTRAPEZOID     WhiteboardElementShape = "TRAPEZOID"
+	WhiteboardElementShapeTRIANGLE      WhiteboardElementShape = "TRIANGLE"
 )
 
 // Valid indicates whether the value is a known member of the WhiteboardElementShape enum.
 func (e WhiteboardElementShape) Valid() bool {
 	switch e {
-	case DIAMOND:
+	case WhiteboardElementShapeARROWLEFT:
 		return true
-	case ELLIPSE:
+	case WhiteboardElementShapeARROWRIGHT:
 		return true
-	case PARALLELOGRAM:
+	case WhiteboardElementShapeCLOUD:
 		return true
-	case RECTANGLE:
+	case WhiteboardElementShapeCROSS:
 		return true
-	case ROUNDED:
+	case WhiteboardElementShapeCYLINDER:
 		return true
-	case TRIANGLE:
+	case WhiteboardElementShapeDIAMOND:
+		return true
+	case WhiteboardElementShapeDOCUMENT:
+		return true
+	case WhiteboardElementShapeELLIPSE:
+		return true
+	case WhiteboardElementShapeHEXAGON:
+		return true
+	case WhiteboardElementShapeOCTAGON:
+		return true
+	case WhiteboardElementShapePARALLELOGRAM:
+		return true
+	case WhiteboardElementShapePENTAGON:
+		return true
+	case WhiteboardElementShapePILL:
+		return true
+	case WhiteboardElementShapeRECTANGLE:
+		return true
+	case WhiteboardElementShapeROUNDED:
+		return true
+	case WhiteboardElementShapeSPEECHBUBBLE:
+		return true
+	case WhiteboardElementShapeSTAR:
+		return true
+	case WhiteboardElementShapeSUBPROCESS:
+		return true
+	case WhiteboardElementShapeTRAPEZOID:
+		return true
+	case WhiteboardElementShapeTRIANGLE:
 		return true
 	default:
 		return false
@@ -11973,8 +12306,12 @@ func (e WhiteboardElementShape) Valid() bool {
 
 // Defines values for WhiteboardElementStart.
 const (
-	WhiteboardElementStartARROW WhiteboardElementStart = "ARROW"
-	WhiteboardElementStartNONE  WhiteboardElementStart = "NONE"
+	WhiteboardElementStartARROW    WhiteboardElementStart = "ARROW"
+	WhiteboardElementStartBAR      WhiteboardElementStart = "BAR"
+	WhiteboardElementStartCIRCLE   WhiteboardElementStart = "CIRCLE"
+	WhiteboardElementStartDIAMOND  WhiteboardElementStart = "DIAMOND"
+	WhiteboardElementStartNONE     WhiteboardElementStart = "NONE"
+	WhiteboardElementStartTRIANGLE WhiteboardElementStart = "TRIANGLE"
 )
 
 // Valid indicates whether the value is a known member of the WhiteboardElementStart enum.
@@ -11982,7 +12319,57 @@ func (e WhiteboardElementStart) Valid() bool {
 	switch e {
 	case WhiteboardElementStartARROW:
 		return true
+	case WhiteboardElementStartBAR:
+		return true
+	case WhiteboardElementStartCIRCLE:
+		return true
+	case WhiteboardElementStartDIAMOND:
+		return true
 	case WhiteboardElementStartNONE:
+		return true
+	case WhiteboardElementStartTRIANGLE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardElementStrokeStyle.
+const (
+	WhiteboardElementStrokeStyleDASHED WhiteboardElementStrokeStyle = "DASHED"
+	WhiteboardElementStrokeStyleDOTTED WhiteboardElementStrokeStyle = "DOTTED"
+	WhiteboardElementStrokeStyleSOLID  WhiteboardElementStrokeStyle = "SOLID"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardElementStrokeStyle enum.
+func (e WhiteboardElementStrokeStyle) Valid() bool {
+	switch e {
+	case WhiteboardElementStrokeStyleDASHED:
+		return true
+	case WhiteboardElementStrokeStyleDOTTED:
+		return true
+	case WhiteboardElementStrokeStyleSOLID:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardElementStrokeWidth.
+const (
+	MEDIUM WhiteboardElementStrokeWidth = "MEDIUM"
+	THICK  WhiteboardElementStrokeWidth = "THICK"
+	THIN   WhiteboardElementStrokeWidth = "THIN"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardElementStrokeWidth enum.
+func (e WhiteboardElementStrokeWidth) Valid() bool {
+	switch e {
+	case MEDIUM:
+		return true
+	case THICK:
+		return true
+	case THIN:
 		return true
 	default:
 		return false
@@ -11991,13 +12378,64 @@ func (e WhiteboardElementStart) Valid() bool {
 
 // Defines values for WhiteboardElementTargetKind.
 const (
-	WhiteboardElementTargetKindENTRY WhiteboardElementTargetKind = "ENTRY"
+	WhiteboardElementTargetKindENTRY      WhiteboardElementTargetKind = "ENTRY"
+	WhiteboardElementTargetKindPAGE       WhiteboardElementTargetKind = "PAGE"
+	WhiteboardElementTargetKindWHITEBOARD WhiteboardElementTargetKind = "WHITEBOARD"
 )
 
 // Valid indicates whether the value is a known member of the WhiteboardElementTargetKind enum.
 func (e WhiteboardElementTargetKind) Valid() bool {
 	switch e {
 	case WhiteboardElementTargetKindENTRY:
+		return true
+	case WhiteboardElementTargetKindPAGE:
+		return true
+	case WhiteboardElementTargetKindWHITEBOARD:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardElementTextAlign.
+const (
+	WhiteboardElementTextAlignCENTER WhiteboardElementTextAlign = "CENTER"
+	WhiteboardElementTextAlignLEFT   WhiteboardElementTextAlign = "LEFT"
+	WhiteboardElementTextAlignRIGHT  WhiteboardElementTextAlign = "RIGHT"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardElementTextAlign enum.
+func (e WhiteboardElementTextAlign) Valid() bool {
+	switch e {
+	case WhiteboardElementTextAlignCENTER:
+		return true
+	case WhiteboardElementTextAlignLEFT:
+		return true
+	case WhiteboardElementTextAlignRIGHT:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardElementToSide.
+const (
+	WhiteboardElementToSideBOTTOM WhiteboardElementToSide = "BOTTOM"
+	WhiteboardElementToSideLEFT   WhiteboardElementToSide = "LEFT"
+	WhiteboardElementToSideRIGHT  WhiteboardElementToSide = "RIGHT"
+	WhiteboardElementToSideTOP    WhiteboardElementToSide = "TOP"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardElementToSide enum.
+func (e WhiteboardElementToSide) Valid() bool {
+	switch e {
+	case WhiteboardElementToSideBOTTOM:
+		return true
+	case WhiteboardElementToSideLEFT:
+		return true
+	case WhiteboardElementToSideRIGHT:
+		return true
+	case WhiteboardElementToSideTOP:
 		return true
 	default:
 		return false
@@ -12021,13 +12459,250 @@ func (e WhiteboardExportFormat) Valid() bool {
 
 // Defines values for WhiteboardExportVersion.
 const (
-	N1 WhiteboardExportVersion = 1
+	WhiteboardExportVersionN1 WhiteboardExportVersion = 1
+	WhiteboardExportVersionN2 WhiteboardExportVersion = 2
 )
 
 // Valid indicates whether the value is a known member of the WhiteboardExportVersion enum.
 func (e WhiteboardExportVersion) Valid() bool {
 	switch e {
-	case N1:
+	case WhiteboardExportVersionN1:
+		return true
+	case WhiteboardExportVersionN2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardReadBackground.
+const (
+	WhiteboardReadBackgroundDOTS  WhiteboardReadBackground = "DOTS"
+	WhiteboardReadBackgroundLINES WhiteboardReadBackground = "LINES"
+	WhiteboardReadBackgroundNONE  WhiteboardReadBackground = "NONE"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardReadBackground enum.
+func (e WhiteboardReadBackground) Valid() bool {
+	switch e {
+	case WhiteboardReadBackgroundDOTS:
+		return true
+	case WhiteboardReadBackgroundLINES:
+		return true
+	case WhiteboardReadBackgroundNONE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardReadBackgroundColor.
+const (
+	WhiteboardReadBackgroundColorAMBER   WhiteboardReadBackgroundColor = "AMBER"
+	WhiteboardReadBackgroundColorBLUE    WhiteboardReadBackgroundColor = "BLUE"
+	WhiteboardReadBackgroundColorDEFAULT WhiteboardReadBackgroundColor = "DEFAULT"
+	WhiteboardReadBackgroundColorGREEN   WhiteboardReadBackgroundColor = "GREEN"
+	WhiteboardReadBackgroundColorVIOLET  WhiteboardReadBackgroundColor = "VIOLET"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardReadBackgroundColor enum.
+func (e WhiteboardReadBackgroundColor) Valid() bool {
+	switch e {
+	case WhiteboardReadBackgroundColorAMBER:
+		return true
+	case WhiteboardReadBackgroundColorBLUE:
+		return true
+	case WhiteboardReadBackgroundColorDEFAULT:
+		return true
+	case WhiteboardReadBackgroundColorGREEN:
+		return true
+	case WhiteboardReadBackgroundColorVIOLET:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardReadSceneVersion.
+const (
+	WhiteboardReadSceneVersionN1 WhiteboardReadSceneVersion = 1
+	WhiteboardReadSceneVersionN2 WhiteboardReadSceneVersion = 2
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardReadSceneVersion enum.
+func (e WhiteboardReadSceneVersion) Valid() bool {
+	switch e {
+	case WhiteboardReadSceneVersionN1:
+		return true
+	case WhiteboardReadSceneVersionN2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardReportRowCode.
+const (
+	ColourNearest         WhiteboardReportRowCode = "colour_nearest"
+	ContainerAsFrame      WhiteboardReportRowCode = "container_as_frame"
+	CropDropped           WhiteboardReportRowCode = "crop_dropped"
+	DataLeftOut           WhiteboardReportRowCode = "data_left_out"
+	DepthFlattened        WhiteboardReportRowCode = "depth_flattened"
+	EmbedLeftOut          WhiteboardReportRowCode = "embed_left_out"
+	FileDamaged           WhiteboardReportRowCode = "file_damaged"
+	FileNotCarried        WhiteboardReportRowCode = "file_not_carried"
+	FillStyleSolid        WhiteboardReportRowCode = "fill_style_solid"
+	FontDropped           WhiteboardReportRowCode = "font_dropped"
+	GroupFlattened        WhiteboardReportRowCode = "group_flattened"
+	HandDrawnDropped      WhiteboardReportRowCode = "hand_drawn_dropped"
+	HeadReplaced          WhiteboardReportRowCode = "head_replaced"
+	IconLeftOut           WhiteboardReportRowCode = "icon_left_out"
+	LayerFlattened        WhiteboardReportRowCode = "layer_flattened"
+	LayoutRedone          WhiteboardReportRowCode = "layout_redone"
+	LineAsStroke          WhiteboardReportRowCode = "line_as_stroke"
+	LinkOnObjectLeftOut   WhiteboardReportRowCode = "link_on_object_left_out"
+	NodeNoteLeftOut       WhiteboardReportRowCode = "node_note_left_out"
+	OpacityDropped        WhiteboardReportRowCode = "opacity_dropped"
+	OutlineReplaced       WhiteboardReportRowCode = "outline_replaced"
+	PackageEntryLeftOut   WhiteboardReportRowCode = "package_entry_left_out"
+	PageAsFrame           WhiteboardReportRowCode = "page_as_frame"
+	PdfPagesLeftOut       WhiteboardReportRowCode = "pdf_pages_left_out"
+	PictureHeldForScan    WhiteboardReportRowCode = "picture_held_for_scan"
+	PictureInfected       WhiteboardReportRowCode = "picture_infected"
+	PictureUnreadable     WhiteboardReportRowCode = "picture_unreadable"
+	PositionMoved         WhiteboardReportRowCode = "position_moved"
+	PressureDropped       WhiteboardReportRowCode = "pressure_dropped"
+	RemotePictureLeftOut  WhiteboardReportRowCode = "remote_picture_left_out"
+	RichTextPlain         WhiteboardReportRowCode = "rich_text_plain"
+	RotationDropped       WhiteboardReportRowCode = "rotation_dropped"
+	RoutePointsDropped    WhiteboardReportRowCode = "route_points_dropped"
+	SizeClamped           WhiteboardReportRowCode = "size_clamped"
+	StrokeSplit           WhiteboardReportRowCode = "stroke_split"
+	StrokeWidthNearest    WhiteboardReportRowCode = "stroke_width_nearest"
+	TextShortened         WhiteboardReportRowCode = "text_shortened"
+	TextSizeClamped       WhiteboardReportRowCode = "text_size_clamped"
+	UnknownElementLeftOut WhiteboardReportRowCode = "unknown_element_left_out"
+	VaultFileLeftOut      WhiteboardReportRowCode = "vault_file_left_out"
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardReportRowCode enum.
+func (e WhiteboardReportRowCode) Valid() bool {
+	switch e {
+	case ColourNearest:
+		return true
+	case ContainerAsFrame:
+		return true
+	case CropDropped:
+		return true
+	case DataLeftOut:
+		return true
+	case DepthFlattened:
+		return true
+	case EmbedLeftOut:
+		return true
+	case FileDamaged:
+		return true
+	case FileNotCarried:
+		return true
+	case FillStyleSolid:
+		return true
+	case FontDropped:
+		return true
+	case GroupFlattened:
+		return true
+	case HandDrawnDropped:
+		return true
+	case HeadReplaced:
+		return true
+	case IconLeftOut:
+		return true
+	case LayerFlattened:
+		return true
+	case LayoutRedone:
+		return true
+	case LineAsStroke:
+		return true
+	case LinkOnObjectLeftOut:
+		return true
+	case NodeNoteLeftOut:
+		return true
+	case OpacityDropped:
+		return true
+	case OutlineReplaced:
+		return true
+	case PackageEntryLeftOut:
+		return true
+	case PageAsFrame:
+		return true
+	case PdfPagesLeftOut:
+		return true
+	case PictureHeldForScan:
+		return true
+	case PictureInfected:
+		return true
+	case PictureUnreadable:
+		return true
+	case PositionMoved:
+		return true
+	case PressureDropped:
+		return true
+	case RemotePictureLeftOut:
+		return true
+	case RichTextPlain:
+		return true
+	case RotationDropped:
+		return true
+	case RoutePointsDropped:
+		return true
+	case SizeClamped:
+		return true
+	case StrokeSplit:
+		return true
+	case StrokeWidthNearest:
+		return true
+	case TextShortened:
+		return true
+	case TextSizeClamped:
+		return true
+	case UnknownElementLeftOut:
+		return true
+	case VaultFileLeftOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardTemplateCreateSceneVersion.
+const (
+	WhiteboardTemplateCreateSceneVersionN1 WhiteboardTemplateCreateSceneVersion = 1
+	WhiteboardTemplateCreateSceneVersionN2 WhiteboardTemplateCreateSceneVersion = 2
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardTemplateCreateSceneVersion enum.
+func (e WhiteboardTemplateCreateSceneVersion) Valid() bool {
+	switch e {
+	case WhiteboardTemplateCreateSceneVersionN1:
+		return true
+	case WhiteboardTemplateCreateSceneVersionN2:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhiteboardTemplateReadSceneVersion.
+const (
+	WhiteboardTemplateReadSceneVersionN1 WhiteboardTemplateReadSceneVersion = 1
+	WhiteboardTemplateReadSceneVersionN2 WhiteboardTemplateReadSceneVersion = 2
+)
+
+// Valid indicates whether the value is a known member of the WhiteboardTemplateReadSceneVersion enum.
+func (e WhiteboardTemplateReadSceneVersion) Valid() bool {
+	switch e {
+	case WhiteboardTemplateReadSceneVersionN1:
+		return true
+	case WhiteboardTemplateReadSceneVersionN2:
 		return true
 	default:
 		return false
@@ -15602,7 +16277,9 @@ type Capabilities struct {
 
 	// Legal The four links this installation is obliged to show, resolved for the caller's workspace or - where the caller has none - for the installation itself.
 	// Here as well as on `GET /auth/sign-in-rules`, and not by duplication: that route is what a signed-out card reads, and a footer inside the application needs the same four without asking a sign-in route for them. A link the installation never set is **absent**, not empty: a private installation owes nobody an imprint, and four links pointing nowhere are worse than none.
-	Legal  *LegalLinks             `json:"legal,omitempty"`
+	Legal *LegalLinks `json:"legal,omitempty"`
+
+	// Limits The installation's bounds a client reads instead of being refused - among them a whiteboard's: max_board_elements objects, max_board_scene_bytes bytes of objects as stored, and max_board_files files placed on it; and what a conversion reads: max_convert_content bytes of text given inline, and a native package of at most max_package_entries entries and max_package_bytes bytes unpacked.
 	Limits *map[string]interface{} `json:"limits,omitempty"`
 
 	// ModulesOn The modules on at the caller's workspace, in the order of `Module`; empty in a new workspace. Caller-scoped like `workspace_permissions`: absent for an anonymous caller. A client shows a module's screens, menus, fields and words only where it is listed here; an operation of a module that is off is refused through every door with `403 module.off`, the module as its parameter.
@@ -26567,7 +27244,7 @@ type SearchAllHit struct {
 		Kind SearchAllHitOnKind `json:"kind"`
 	} `json:"on"`
 
-	// Snippet The passage that matched, the words found between « and »; for pages, posts, comments, and entries and tickets whose notes hold a word asked for.
+	// Snippet The passage that matched, the words found between « and »; for pages, posts, comments, whiteboards found by their words and not by their title (the board's words as written, Markdown marks included), and entries and tickets whose notes hold a word asked for.
 	Snippet *string `json:"snippet"`
 
 	// State An entry's or a ticket's OPEN or DONE, a page's VERIFIED or REVIEW_DUE (null when never verified), a goal's or a portfolio's status, a release's or a sprint's state, an inventory object's stage, a dashboard's sharing, a person's account status.
@@ -28974,8 +29651,13 @@ type WebhookSubscriptionUpdateState string
 
 // Whiteboard A whiteboard of a hub. Its objects (`elements`) are left out of a list's rows; the live document (`/realtime/documents/whiteboard/{id}`) is where several people draw at once.
 type Whiteboard struct {
-	CreatedAt time.Time          `json:"created_at"`
-	CreatedBy openapi_types.UUID `json:"created_by"`
+	// Background The board's background pattern, the same for everyone. Pictures never draw it.
+	Background WhiteboardBackground `json:"background"`
+
+	// BackgroundColor The board's colour, the same for everyone; each person sees its light or dark tone. DEFAULT is the canvas of the person's appearance.
+	BackgroundColor WhiteboardBackgroundColor `json:"background_color"`
+	CreatedAt       time.Time                 `json:"created_at"`
+	CreatedBy       openapi_types.UUID        `json:"created_by"`
 
 	// ElementCount How many objects the board holds.
 	ElementCount int                  `json:"element_count"`
@@ -28998,6 +29680,12 @@ type Whiteboard struct {
 	// Version The optimistic lock.
 	Version int `json:"version"`
 }
+
+// WhiteboardBackground The board's background pattern, the same for everyone. Pictures never draw it.
+type WhiteboardBackground string
+
+// WhiteboardBackgroundColor The board's colour, the same for everyone; each person sees its light or dark tone. DEFAULT is the canvas of the person's appearance.
+type WhiteboardBackgroundColor string
 
 // WhiteboardBacklinkList defines model for WhiteboardBacklinkList.
 type WhiteboardBacklinkList struct {
@@ -29022,10 +29710,28 @@ type WhiteboardBacklinkListDataStrength string
 
 // WhiteboardChange defines model for WhiteboardChange.
 type WhiteboardChange struct {
+	// Background Sets the board's background; only whoever may write the board. Another value is refused with whiteboards.background_invalid. On a board whose background was once chosen in the app, the app's next save writes that choice back.
+	Background *WhiteboardChangeBackground `json:"background,omitempty"`
+
+	// BackgroundColor Sets the board's colour; only whoever may write the board. Another value is refused with whiteboards.background_color_invalid. On a board whose colour was once chosen in the app, the app's next save writes that choice back.
+	BackgroundColor *WhiteboardChangeBackgroundColor `json:"background_color,omitempty"`
+
 	// Elements The board's objects, sent whole in drawing order, the last on top.
 	Elements *[]WhiteboardElement `json:"elements,omitempty"`
-	Title    *string              `json:"title,omitempty"`
+
+	// SceneVersion The version of the scene the client writes; 1 when not sent. A save of objects that does not name version 2 is refused with whiteboards.scene_version_old while the board's saved objects hold tables, the new outlines, heads, lines, rotation, text sizes or page and board cards, since it would drop what it does not know.
+	SceneVersion *WhiteboardChangeSceneVersion `json:"scene_version,omitempty"`
+	Title        *string                       `json:"title,omitempty"`
 }
+
+// WhiteboardChangeBackground Sets the board's background; only whoever may write the board. Another value is refused with whiteboards.background_invalid. On a board whose background was once chosen in the app, the app's next save writes that choice back.
+type WhiteboardChangeBackground string
+
+// WhiteboardChangeBackgroundColor Sets the board's colour; only whoever may write the board. Another value is refused with whiteboards.background_color_invalid. On a board whose colour was once chosen in the app, the app's next save writes that choice back.
+type WhiteboardChangeBackgroundColor string
+
+// WhiteboardChangeSceneVersion The version of the scene the client writes; 1 when not sent. A save of objects that does not name version 2 is refused with whiteboards.scene_version_old while the board's saved objects hold tables, the new outlines, heads, lines, rotation, text sizes or page and board cards, since it would drop what it does not know.
+type WhiteboardChangeSceneVersion int
 
 // WhiteboardComment defines model for WhiteboardComment.
 type WhiteboardComment struct {
@@ -29074,6 +29780,90 @@ type WhiteboardCommentList struct {
 	Data []WhiteboardComment `json:"data"`
 }
 
+// WhiteboardConversion defines model for WhiteboardConversion.
+type WhiteboardConversion struct {
+	// Counts How many objects of each kind were made.
+	Counts []struct {
+		Count int    `json:"count"`
+		Kind  string `json:"kind"`
+	} `json:"counts"`
+	Elements []WhiteboardElement `json:"elements"`
+
+	// Files The pictures and files the objects draw, stored as the caller's uploads (or, for a native file, the ones already held that the caller may place).
+	Files []struct {
+		ElementIds []string `json:"element_ids"`
+
+		// MediaId null in a dry run.
+		MediaId *openapi_types.UUID `json:"media_id"`
+
+		// Placed Whether it is placed on whiteboard_id.
+		Placed bool `json:"placed"`
+
+		// State PENDING_SCAN where the installation's scanner could not answer; such a file draws as its place until it is cleared.
+		State WhiteboardConversionFilesState `json:"state"`
+	} `json:"files"`
+
+	// Format The kinds of file a conversion reads; an import format carries its name.
+	Format WhiteboardConvertFormat `json:"format"`
+
+	// Height The height of what was made.
+	Height float32 `json:"height"`
+
+	// Report What the file held that the board does not hold as it was. `counts` is what was brought in.
+	Report WhiteboardConversionReport `json:"report"`
+
+	// Title The file's own title where it holds one (a native file's, an outline's), one line; null otherwise.
+	Title *string `json:"title"`
+
+	// Width The width of what was made.
+	Width float32 `json:"width"`
+}
+
+// WhiteboardConversionFilesState PENDING_SCAN where the installation's scanner could not answer; such a file draws as its place until it is cleared.
+type WhiteboardConversionFilesState string
+
+// WhiteboardConversionReport What the file held that the board does not hold as it was. `counts` is what was brought in.
+type WhiteboardConversionReport struct {
+	Approximated []WhiteboardReportRow `json:"approximated"`
+	LeftOut      []WhiteboardReportRow `json:"left_out"`
+}
+
+// WhiteboardConvertFormat The kinds of file a conversion reads; an import format carries its name.
+type WhiteboardConvertFormat string
+
+// WhiteboardConvertRequest defines model for WhiteboardConvertRequest.
+type WhiteboardConvertRequest struct {
+	// At Where the objects' top left lands; (0, 0) when not sent.
+	At *struct {
+		X float32 `json:"x"`
+		Y float32 `json:"y"`
+	} `json:"at,omitempty"`
+
+	// Content The file's text, UTF-8 - a clipboard's. Exactly one of media_id and content.
+	Content *string `json:"content,omitempty"`
+
+	// DryRun Answer the objects and the report and store nothing: pictures are counted, not stored, and their objects carry no media_id.
+	DryRun *bool `json:"dry_run,omitempty"`
+
+	// Format The kinds of file a conversion reads; an import format carries its name.
+	Format *WhiteboardConvertFormat `json:"format,omitempty"`
+
+	// HeadRow Whether the values' first row is a head; true when not sent.
+	HeadRow *bool `json:"head_row,omitempty"`
+
+	// MediaId An upload of the caller's own, confirmed, staged as an import or an attachment. Exactly one of media_id and content.
+	MediaId *openapi_types.UUID `json:"media_id,omitempty"`
+
+	// ValuesAs What values (CSV, TSV) become; TABLE when not sent.
+	ValuesAs *WhiteboardConvertRequestValuesAs `json:"values_as,omitempty"`
+
+	// WhiteboardId The board of this hub the objects are for: its pictures are placed there and its room is judged.
+	WhiteboardId *openapi_types.UUID `json:"whiteboard_id,omitempty"`
+}
+
+// WhiteboardConvertRequestValuesAs What values (CSV, TSV) become; TABLE when not sent.
+type WhiteboardConvertRequestValuesAs string
+
 // WhiteboardCreate defines model for WhiteboardCreate.
 type WhiteboardCreate struct {
 	// AfterId The sibling page or board it follows; absent or null for after the last.
@@ -29085,58 +29875,117 @@ type WhiteboardCreate struct {
 
 	// ParentPageId The page of the same hub the board stands under; absent or null for the top of the space. Another hub's page is refused `whiteboards.parent_other_space`, a board `whiteboards.no_children`.
 	ParentPageId *openapi_types.UUID `json:"parent_page_id,omitempty"`
-	Title        string              `json:"title"`
+
+	// SceneVersion The version of the scene the client writes (the whiteboard's scene, version 2, adds tables, outlines, heads, lines, rotation and text sizes); 1 when not sent.
+	SceneVersion *WhiteboardCreateSceneVersion `json:"scene_version,omitempty"`
+
+	// TemplateId A workspace template to start from: its objects become the board's when elements is not sent, its pictures are placed on the board, and each of its office files as a copy of the board's own.
+	TemplateId *openapi_types.UUID `json:"template_id,omitempty"`
+	Title      string              `json:"title"`
 }
 
-// WhiteboardElement One object of a board. A connector's ends are the objects it is attached to (`from`, `to`) and follow them; an end attached to nothing is a point - the start at (x, y), the end at (x + width, y + height), so a connector's width and height may be negative. Members another kind does not draw are dropped.
+// WhiteboardCreateSceneVersion The version of the scene the client writes (the whiteboard's scene, version 2, adds tables, outlines, heads, lines, rotation and text sizes); 1 when not sent.
+type WhiteboardCreateSceneVersion int
+
+// WhiteboardElement One object of a board. A connector's ends are the objects it is attached to (`from`, `to`) and follow them; an end attached to nothing is a point - the start at (x, y), the end at (x + width, y + height), so a connector's width and height may be negative. Members another kind does not draw are dropped. An answer writes every member of the object's kind; a member not sent takes the value the description names.
 type WhiteboardElement struct {
-	// ColorToken One of the ten label colour tokens, never a colour value; null for the kind's own.
+	// Cells A table's words, row by row, each row `cols` cells in the Markdown subset, at most 2000 characters each.
+	Cells *[][]string `json:"cells,omitempty"`
+
+	// ColWidths A table's column widths; the width shared evenly when not sent.
+	ColWidths *[]float32 `json:"col_widths,omitempty"`
+
+	// ColorToken The object's colour: one of the ten label colour tokens, never a colour value; null for the kind's own. A shape's fill, a stroke's ink, a connector's line, a text's words, a table's head row.
 	ColorToken *string `json:"color_token,omitempty"`
+
+	// Cols A table's columns.
+	Cols *int `json:"cols,omitempty"`
+
+	// CoveredBy A sticky note's, shape's or text's cover in private mode: the account that put it while private mode was on. Clients draw its words for that account only, until someone reveals them. It is a courtesy of the screen, not a permission: the words are stored and returned to every reader. Absent when not covered.
+	CoveredBy *openapi_types.UUID `json:"covered_by,omitempty"`
 
 	// End A connector's end head; ARROW when not sent.
 	End *WhiteboardElementEnd `json:"end,omitempty"`
 
+	// Fill A shape's fill: its colour (or paper), or none. SOLID when not sent.
+	Fill *WhiteboardElementFill `json:"fill,omitempty"`
+
 	// From A connector's start: the object it is attached to.
 	From *string `json:"from,omitempty"`
 
+	// FromSide The side of its object an attached start keeps; chosen anew as the objects move when not sent.
+	FromSide *WhiteboardElementFromSide `json:"from_side,omitempty"`
+
 	// Group The group the object belongs to: chosen, moved and copied together.
-	Group  *string  `json:"group,omitempty"`
+	Group *string `json:"group,omitempty"`
+
+	// Head Whether a table's first row is its head; true when not sent.
+	Head   *bool    `json:"head,omitempty"`
 	Height *float32 `json:"height,omitempty"`
 
 	// Id Unique on the board; a reference's anchor names a frame by it.
 	Id   string                `json:"id"`
 	Kind WhiteboardElementKind `json:"kind"`
 
-	// Locked Not moved or changed by a pointer until unlocked.
+	// Locked Not moved, changed or deleted until unlocked.
 	Locked *bool `json:"locked,omitempty"`
 
-	// MediaId The uploaded file a picture or a file draws, placed on the board first (attachWhiteboardMedia).
+	// MediaId The uploaded file a picture or a file draws; a save places the caller's own (attachWhiteboardMedia places any other).
 	MediaId *openapi_types.UUID `json:"media_id,omitempty"`
 
 	// Pen What a stroke is drawn with; PEN when not sent.
 	Pen *WhiteboardElementPen `json:"pen,omitempty"`
 
 	// Points A stroke's line, x and y after each other, relative to (x, y) and within its width and height; at most 1000 points.
-	Points *[]float32              `json:"points,omitempty"`
-	Route  *WhiteboardElementRoute `json:"route,omitempty"`
+	Points *[]float32 `json:"points,omitempty"`
+
+	// Rotation Degrees clockwise about the object's centre, for a sticky note, shape, text or picture; 0 when not sent.
+	Rotation *float32                `json:"rotation,omitempty"`
+	Route    *WhiteboardElementRoute `json:"route,omitempty"`
+
+	// Rows A table's rows.
+	Rows *int `json:"rows,omitempty"`
 
 	// Shape A shape's outline; RECTANGLE when not sent.
 	Shape *WhiteboardElementShape `json:"shape,omitempty"`
 
+	// Slide A frame's place among the slides of a presentation; frames without one follow in reading order.
+	Slide *int `json:"slide,omitempty"`
+
 	// Start A connector's start head; NONE when not sent.
 	Start *WhiteboardElementStart `json:"start,omitempty"`
 
-	// Target What a card draws - an entry, resolved for each reader.
+	// StrokeStyle SOLID when not sent.
+	StrokeStyle *WhiteboardElementStrokeStyle `json:"stroke_style,omitempty"`
+
+	// StrokeToken A shape's outline colour, a label colour token; null for the ink.
+	StrokeToken *string `json:"stroke_token,omitempty"`
+
+	// StrokeWidth The line of a shape, connector, stroke or frame. THIN for a shape and a frame, MEDIUM for a connector and a stroke when not sent.
+	StrokeWidth *WhiteboardElementStrokeWidth `json:"stroke_width,omitempty"`
+
+	// Target What a card draws - an entry, a page or a whiteboard (one frame of it with `anchor`), resolved for each reader.
 	Target *struct {
-		Id   openapi_types.UUID          `json:"id"`
-		Kind WhiteboardElementTargetKind `json:"kind"`
+		// Anchor A frame of the whiteboard; only with kind WHITEBOARD.
+		Anchor *string                     `json:"anchor,omitempty"`
+		Id     openapi_types.UUID          `json:"id"`
+		Kind   WhiteboardElementTargetKind `json:"kind"`
 	} `json:"target,omitempty"`
 
-	// Text A sticky note's or shape's words, a text, a connector's label, a frame's name. `hubtask:` links are references.
+	// Text A sticky note's, shape's or text's words, a connector's label, a frame's name, a picture's or file's caption, in the Markdown subset the whiteboard draws. `hubtask:` links are references.
 	Text *string `json:"text,omitempty"`
+
+	// TextAlign CENTER for a shape, LEFT otherwise, when not sent.
+	TextAlign *WhiteboardElementTextAlign `json:"text_align,omitempty"`
+
+	// TextSize The words' size in board units; 14 when not sent.
+	TextSize *int `json:"text_size,omitempty"`
 
 	// To A connector's end: the object it is attached to.
 	To *string `json:"to,omitempty"`
+
+	// ToSide The side of its object an attached end keeps; chosen anew when not sent.
+	ToSide *WhiteboardElementToSide `json:"to_side,omitempty"`
 
 	// Url A web link's address, http or https. The board draws its card and never loads the page.
 	Url   *string  `json:"url,omitempty"`
@@ -29147,6 +29996,12 @@ type WhiteboardElement struct {
 
 // WhiteboardElementEnd A connector's end head; ARROW when not sent.
 type WhiteboardElementEnd string
+
+// WhiteboardElementFill A shape's fill: its colour (or paper), or none. SOLID when not sent.
+type WhiteboardElementFill string
+
+// WhiteboardElementFromSide The side of its object an attached start keeps; chosen anew as the objects move when not sent.
+type WhiteboardElementFromSide string
 
 // WhiteboardElementKind defines model for WhiteboardElement.Kind.
 type WhiteboardElementKind string
@@ -29163,16 +30018,36 @@ type WhiteboardElementShape string
 // WhiteboardElementStart A connector's start head; NONE when not sent.
 type WhiteboardElementStart string
 
+// WhiteboardElementStrokeStyle SOLID when not sent.
+type WhiteboardElementStrokeStyle string
+
+// WhiteboardElementStrokeWidth The line of a shape, connector, stroke or frame. THIN for a shape and a frame, MEDIUM for a connector and a stroke when not sent.
+type WhiteboardElementStrokeWidth string
+
 // WhiteboardElementTargetKind defines model for WhiteboardElement.Target.Kind.
 type WhiteboardElementTargetKind string
 
+// WhiteboardElementTextAlign CENTER for a shape, LEFT otherwise, when not sent.
+type WhiteboardElementTextAlign string
+
+// WhiteboardElementToSide The side of its object an attached end keeps; chosen anew when not sent.
+type WhiteboardElementToSide string
+
 // WhiteboardExport defines model for WhiteboardExport.
 type WhiteboardExport struct {
-	Elements   []WhiteboardElement     `json:"elements"`
-	ExportedAt time.Time               `json:"exported_at"`
-	Format     WhiteboardExportFormat  `json:"format"`
-	Title      string                  `json:"title"`
-	Version    WhiteboardExportVersion `json:"version"`
+	Elements   []WhiteboardElement `json:"elements"`
+	ExportedAt time.Time           `json:"exported_at"`
+
+	// Files The files the exported objects name, as the board holds them.
+	Files *[]struct {
+		ByteSize    int                `json:"byte_size"`
+		ContentType string             `json:"content_type"`
+		MediaId     openapi_types.UUID `json:"media_id"`
+		Name        *string            `json:"name"`
+	} `json:"files,omitempty"`
+	Format  WhiteboardExportFormat  `json:"format"`
+	Title   string                  `json:"title"`
+	Version WhiteboardExportVersion `json:"version"`
 }
 
 // WhiteboardExportFormat defines model for WhiteboardExport.Format.
@@ -29197,6 +30072,9 @@ type WhiteboardList struct {
 type WhiteboardMediaPlacement struct {
 	// MediaId A confirmed upload.
 	MediaId openapi_types.UUID `json:"media_id"`
+
+	// PlacedMediaId The file the board now holds: the upload named, or for an office file a template of the workspace keeps, the board's own copy of it. Objects put on the board name this one.
+	PlacedMediaId *openapi_types.UUID `json:"placed_media_id,omitempty"`
 }
 
 // WhiteboardMove defines model for WhiteboardMove.
@@ -29214,14 +30092,22 @@ type WhiteboardMoveToHub struct {
 	TargetHubId openapi_types.UUID `json:"target_hub_id"`
 }
 
-// WhiteboardRead A board with its objects and whether the reader may draw on it.
+// WhiteboardRead A board with its objects, how full it is and whether the reader may draw on it.
 type WhiteboardRead struct {
-	CreatedAt time.Time          `json:"created_at"`
-	CreatedBy openapi_types.UUID `json:"created_by"`
+	// Background The board's background pattern, the same for everyone. Pictures never draw it.
+	Background WhiteboardReadBackground `json:"background"`
+
+	// BackgroundColor The board's colour, the same for everyone; each person sees its light or dark tone. DEFAULT is the canvas of the person's appearance.
+	BackgroundColor WhiteboardReadBackgroundColor `json:"background_color"`
+	CreatedAt       time.Time                     `json:"created_at"`
+	CreatedBy       openapi_types.UUID            `json:"created_by"`
 
 	// ElementCount How many objects the board holds.
 	ElementCount int                 `json:"element_count"`
 	Elements     []WhiteboardElement `json:"elements"`
+
+	// FileCount How many files are placed on the board; at most max_board_files.
+	FileCount int `json:"file_count"`
 
 	// HubId The hub the board belongs to.
 	HubId openapi_types.UUID `json:"hub_id"`
@@ -29232,10 +30118,19 @@ type WhiteboardRead struct {
 
 	// ParentPageId The page of the same hub the board stands under in the content tree; null for the top of the space. A board has no children of its own, and its access stays its hub's.
 	ParentPageId *openapi_types.UUID `json:"parent_page_id,omitempty"`
-	Title        string              `json:"title"`
-	TrashedAt    *time.Time          `json:"trashed_at"`
-	UpdatedAt    time.Time           `json:"updated_at"`
-	UpdatedBy    openapi_types.UUID  `json:"updated_by"`
+
+	// SceneBytes The stored objects' size in bytes. A save larger than max_board_scene_bytes (/meta/capabilities) is refused; a board stored before that limit existed may be larger.
+	SceneBytes int `json:"scene_bytes"`
+
+	// SceneVersion The version of the stored scene.
+	SceneVersion WhiteboardReadSceneVersion `json:"scene_version"`
+	Title        string                     `json:"title"`
+	TrashedAt    *time.Time                 `json:"trashed_at"`
+
+	// UnplacedMedia Only in the answer to a make or a save, and only when there are any: files the saved objects name that are not placed on the board and were not the caller's own to place. They draw as their place until placed (attachWhiteboardMedia). The caller's own confirmed uploads staged as attachments are placed by the save itself.
+	UnplacedMedia *[]openapi_types.UUID `json:"unplaced_media,omitempty"`
+	UpdatedAt     time.Time             `json:"updated_at"`
+	UpdatedBy     openapi_types.UUID    `json:"updated_by"`
 
 	// Version The optimistic lock.
 	Version int `json:"version"`
@@ -29243,6 +30138,91 @@ type WhiteboardRead struct {
 	// Writable The reader may draw on the board.
 	Writable bool `json:"writable"`
 }
+
+// WhiteboardReadBackground The board's background pattern, the same for everyone. Pictures never draw it.
+type WhiteboardReadBackground string
+
+// WhiteboardReadBackgroundColor The board's colour, the same for everyone; each person sees its light or dark tone. DEFAULT is the canvas of the person's appearance.
+type WhiteboardReadBackgroundColor string
+
+// WhiteboardReadSceneVersion The version of the stored scene.
+type WhiteboardReadSceneVersion int
+
+// WhiteboardReportRow defines model for WhiteboardReportRow.
+type WhiteboardReportRow struct {
+	// Code A stable code the client says in words.
+	Code  WhiteboardReportRowCode `json:"code"`
+	Count int                     `json:"count"`
+
+	// ElementIds The objects this row concerns, where they were made.
+	ElementIds *[]string `json:"element_ids,omitempty"`
+
+	// Sources The source format's own names of what this row counts, such as `embeddable`.
+	Sources *[]string `json:"sources,omitempty"`
+}
+
+// WhiteboardReportRowCode A stable code the client says in words.
+type WhiteboardReportRowCode string
+
+// WhiteboardTemplate defines model for WhiteboardTemplate.
+type WhiteboardTemplate struct {
+	CreatedAt    time.Time           `json:"created_at"`
+	CreatedBy    *openapi_types.UUID `json:"created_by"`
+	Description  string              `json:"description"`
+	ElementCount int                 `json:"element_count"`
+	Id           openapi_types.UUID  `json:"id"`
+	Name         string              `json:"name"`
+	UpdatedAt    time.Time           `json:"updated_at"`
+	UpdatedBy    *openapi_types.UUID `json:"updated_by"`
+	Version      int                 `json:"version"`
+}
+
+// WhiteboardTemplateChange defines model for WhiteboardTemplateChange.
+type WhiteboardTemplateChange struct {
+	Description *string `json:"description,omitempty"`
+	Name        *string `json:"name,omitempty"`
+}
+
+// WhiteboardTemplateCreate defines model for WhiteboardTemplateCreate.
+type WhiteboardTemplateCreate struct {
+	Description *string              `json:"description,omitempty"`
+	Elements    *[]WhiteboardElement `json:"elements,omitempty"`
+
+	// Frame With whiteboard_id: one frame's objects only.
+	Frame        *string                               `json:"frame,omitempty"`
+	Name         string                                `json:"name"`
+	SceneVersion *WhiteboardTemplateCreateSceneVersion `json:"scene_version,omitempty"`
+
+	// WhiteboardId The board whose objects are kept. Exactly one of whiteboard_id and elements.
+	WhiteboardId *openapi_types.UUID `json:"whiteboard_id,omitempty"`
+}
+
+// WhiteboardTemplateCreateSceneVersion defines model for WhiteboardTemplateCreate.SceneVersion.
+type WhiteboardTemplateCreateSceneVersion int
+
+// WhiteboardTemplateList defines model for WhiteboardTemplateList.
+type WhiteboardTemplateList struct {
+	Data []WhiteboardTemplate `json:"data"`
+	Page PageInfo             `json:"page"`
+}
+
+// WhiteboardTemplateRead defines model for WhiteboardTemplateRead.
+type WhiteboardTemplateRead struct {
+	CreatedAt    time.Time                          `json:"created_at"`
+	CreatedBy    *openapi_types.UUID                `json:"created_by"`
+	Description  string                             `json:"description"`
+	ElementCount int                                `json:"element_count"`
+	Elements     []WhiteboardElement                `json:"elements"`
+	Id           openapi_types.UUID                 `json:"id"`
+	Name         string                             `json:"name"`
+	SceneVersion WhiteboardTemplateReadSceneVersion `json:"scene_version"`
+	UpdatedAt    time.Time                          `json:"updated_at"`
+	UpdatedBy    *openapi_types.UUID                `json:"updated_by"`
+	Version      int                                `json:"version"`
+}
+
+// WhiteboardTemplateReadSceneVersion defines model for WhiteboardTemplateRead.SceneVersion.
+type WhiteboardTemplateReadSceneVersion int
 
 // WhiteboardVersion defines model for WhiteboardVersion.
 type WhiteboardVersion struct {
@@ -30330,6 +31310,9 @@ type WeekOfTimesheet = openapi_types.Date
 
 // WhiteboardId defines model for WhiteboardId.
 type WhiteboardId = openapi_types.UUID
+
+// WhiteboardTemplateId defines model for WhiteboardTemplateId.
+type WhiteboardTemplateId = openapi_types.UUID
 
 // WopiAccessToken defines model for WopiAccessToken.
 type WopiAccessToken = string
@@ -31811,6 +32794,12 @@ type ListWhiteboardsParams struct {
 
 // ListWhiteboardsParamsOrder defines parameters for ListWhiteboards.
 type ListWhiteboardsParamsOrder string
+
+// ConvertWhiteboardFileParams defines parameters for ConvertWhiteboardFile.
+type ConvertWhiteboardFileParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
 
 // ConfigureFirstIdentityProviderParams defines parameters for ConfigureFirstIdentityProvider.
 type ConfigureFirstIdentityProviderParams struct {
@@ -33590,10 +34579,40 @@ type ChangeWhiteboardCommentParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// ListWhiteboardTemplatesParams defines parameters for ListWhiteboardTemplates.
+type ListWhiteboardTemplatesParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
+}
+
+// CreateWhiteboardTemplateParams defines parameters for CreateWhiteboardTemplate.
+type CreateWhiteboardTemplateParams struct {
+	// IdempotencyKey A UUID; identical requests return the same result for 24 h. Two answers are not kept: a `5xx`, and `403 auth.step_up_required` - neither is an outcome of the request, so the repeat reaches the operation again. A client that is asked for a proof retries with the proof under the same key.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// RemoveWhiteboardTemplateParams defines parameters for RemoveWhiteboardTemplate.
+type RemoveWhiteboardTemplateParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// ChangeWhiteboardTemplateParams defines parameters for ChangeWhiteboardTemplate.
+type ChangeWhiteboardTemplateParams struct {
+	// IfMatch The ETag of the state last read (optimistic locking).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
 // UpdateWhiteboardParams defines parameters for UpdateWhiteboard.
 type UpdateWhiteboardParams struct {
 	// IfMatch The ETag of the state last read (optimistic locking).
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// ListWhiteboardMediaParams defines parameters for ListWhiteboardMedia.
+type ListWhiteboardMediaParams struct {
+	Cursor *Cursor   `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Size   *PageSize `form:"size,omitempty" json:"size,omitempty"`
 }
 
 // ListWhiteboardVersionsParams defines parameters for ListWhiteboardVersions.
@@ -34304,6 +35323,9 @@ type AddHubTemplatePageJSONRequestBody AddHubTemplatePageJSONBody
 // CreateWhiteboardJSONRequestBody defines body for CreateWhiteboard for application/json ContentType.
 type CreateWhiteboardJSONRequestBody = WhiteboardCreate
 
+// ConvertWhiteboardFileJSONRequestBody defines body for ConvertWhiteboardFile for application/json ContentType.
+type ConvertWhiteboardFileJSONRequestBody = WhiteboardConvertRequest
+
 // ConfigureFirstIdentityProviderJSONRequestBody defines body for ConfigureFirstIdentityProvider for application/json ContentType.
 type ConfigureFirstIdentityProviderJSONRequestBody = IdentityProviderConfiguration
 
@@ -34939,6 +35961,12 @@ type TryVoiceSentenceJSONRequestBody = VoiceTry
 
 // ChangeWhiteboardCommentApplicationMergePatchPlusJSONRequestBody defines body for ChangeWhiteboardComment for application/merge-patch+json ContentType.
 type ChangeWhiteboardCommentApplicationMergePatchPlusJSONRequestBody = WhiteboardCommentChange
+
+// CreateWhiteboardTemplateJSONRequestBody defines body for CreateWhiteboardTemplate for application/json ContentType.
+type CreateWhiteboardTemplateJSONRequestBody = WhiteboardTemplateCreate
+
+// ChangeWhiteboardTemplateApplicationMergePatchPlusJSONRequestBody defines body for ChangeWhiteboardTemplate for application/merge-patch+json ContentType.
+type ChangeWhiteboardTemplateApplicationMergePatchPlusJSONRequestBody = WhiteboardTemplateChange
 
 // UpdateWhiteboardApplicationMergePatchPlusJSONRequestBody defines body for UpdateWhiteboard for application/merge-patch+json ContentType.
 type UpdateWhiteboardApplicationMergePatchPlusJSONRequestBody = WhiteboardChange
@@ -36800,6 +37828,9 @@ type ServerInterface interface {
 	// CreateWhiteboard Make a new whiteboard
 	// (POST /hubs/{hubId}/whiteboards)
 	CreateWhiteboard(w http.ResponseWriter, r *http.Request, hubId openapi_types.UUID)
+	// ConvertWhiteboardFile Read a file as whiteboard objects
+	// (POST /hubs/{hubId}/whiteboards:convert)
+	ConvertWhiteboardFile(w http.ResponseWriter, r *http.Request, hubId HubId, params ConvertWhiteboardFileParams)
 	// ReadIdentityProvider The workspace's first identity provider
 	// (GET /identity-provider)
 	ReadIdentityProvider(w http.ResponseWriter, r *http.Request)
@@ -38219,6 +39250,21 @@ type ServerInterface interface {
 	// ChangeWhiteboardComment Change a whiteboard comment
 	// (PATCH /whiteboard-comments/{commentId})
 	ChangeWhiteboardComment(w http.ResponseWriter, r *http.Request, commentId openapi_types.UUID, params ChangeWhiteboardCommentParams)
+	// ListWhiteboardTemplates The workspace's whiteboard templates
+	// (GET /whiteboard-templates)
+	ListWhiteboardTemplates(w http.ResponseWriter, r *http.Request, params ListWhiteboardTemplatesParams)
+	// CreateWhiteboardTemplate Keep a board or a frame as a template of the workspace
+	// (POST /whiteboard-templates)
+	CreateWhiteboardTemplate(w http.ResponseWriter, r *http.Request, params CreateWhiteboardTemplateParams)
+	// RemoveWhiteboardTemplate Remove a whiteboard template
+	// (DELETE /whiteboard-templates/{whiteboardTemplateId})
+	RemoveWhiteboardTemplate(w http.ResponseWriter, r *http.Request, whiteboardTemplateId WhiteboardTemplateId, params RemoveWhiteboardTemplateParams)
+	// ReadWhiteboardTemplate Read a whiteboard template with its objects
+	// (GET /whiteboard-templates/{whiteboardTemplateId})
+	ReadWhiteboardTemplate(w http.ResponseWriter, r *http.Request, whiteboardTemplateId WhiteboardTemplateId)
+	// ChangeWhiteboardTemplate Rename or describe a whiteboard template
+	// (PATCH /whiteboard-templates/{whiteboardTemplateId})
+	ChangeWhiteboardTemplate(w http.ResponseWriter, r *http.Request, whiteboardTemplateId WhiteboardTemplateId, params ChangeWhiteboardTemplateParams)
 	// TrashWhiteboard Put a whiteboard in the trash
 	// (DELETE /whiteboards/{whiteboardId})
 	TrashWhiteboard(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId)
@@ -38237,6 +39283,9 @@ type ServerInterface interface {
 	// AddWhiteboardComment Comment on a whiteboard
 	// (POST /whiteboards/{whiteboardId}/comments)
 	AddWhiteboardComment(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId)
+	// ListWhiteboardMedia A whiteboard's files with their download targets
+	// (GET /whiteboards/{whiteboardId}/media)
+	ListWhiteboardMedia(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId, params ListWhiteboardMediaParams)
 	// AttachWhiteboardMedia Place an uploaded file on a whiteboard
 	// (POST /whiteboards/{whiteboardId}/media)
 	AttachWhiteboardMedia(w http.ResponseWriter, r *http.Request, whiteboardId WhiteboardId)
@@ -53114,6 +54163,56 @@ func (siw *ServerInterfaceWrapper) CreateWhiteboard(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateWhiteboard(w, r, hubId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConvertWhiteboardFile operation middleware
+func (siw *ServerInterfaceWrapper) ConvertWhiteboardFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "hubId" -------------
+	var hubId HubId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "hubId", r.PathValue("hubId"), &hubId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hubId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ConvertWhiteboardFileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConvertWhiteboardFile(w, r, hubId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -69144,6 +70243,219 @@ func (siw *ServerInterfaceWrapper) ChangeWhiteboardComment(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// ListWhiteboardTemplates operation middleware
+func (siw *ServerInterfaceWrapper) ListWhiteboardTemplates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWhiteboardTemplatesParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWhiteboardTemplates(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateWhiteboardTemplate operation middleware
+func (siw *ServerInterfaceWrapper) CreateWhiteboardTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateWhiteboardTemplateParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateWhiteboardTemplate(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveWhiteboardTemplate operation middleware
+func (siw *ServerInterfaceWrapper) RemoveWhiteboardTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "whiteboardTemplateId" -------------
+	var whiteboardTemplateId WhiteboardTemplateId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "whiteboardTemplateId", r.PathValue("whiteboardTemplateId"), &whiteboardTemplateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whiteboardTemplateId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RemoveWhiteboardTemplateParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveWhiteboardTemplate(w, r, whiteboardTemplateId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadWhiteboardTemplate operation middleware
+func (siw *ServerInterfaceWrapper) ReadWhiteboardTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "whiteboardTemplateId" -------------
+	var whiteboardTemplateId WhiteboardTemplateId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "whiteboardTemplateId", r.PathValue("whiteboardTemplateId"), &whiteboardTemplateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whiteboardTemplateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadWhiteboardTemplate(w, r, whiteboardTemplateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeWhiteboardTemplate operation middleware
+func (siw *ServerInterfaceWrapper) ChangeWhiteboardTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "whiteboardTemplateId" -------------
+	var whiteboardTemplateId WhiteboardTemplateId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "whiteboardTemplateId", r.PathValue("whiteboardTemplateId"), &whiteboardTemplateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whiteboardTemplateId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ChangeWhiteboardTemplateParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeWhiteboardTemplate(w, r, whiteboardTemplateId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // TrashWhiteboard operation middleware
 func (siw *ServerInterfaceWrapper) TrashWhiteboard(w http.ResponseWriter, r *http.Request) {
 
@@ -69315,6 +70627,61 @@ func (siw *ServerInterfaceWrapper) AddWhiteboardComment(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AddWhiteboardComment(w, r, whiteboardId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWhiteboardMedia operation middleware
+func (siw *ServerInterfaceWrapper) ListWhiteboardMedia(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "whiteboardId" -------------
+	var whiteboardId WhiteboardId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "whiteboardId", r.PathValue("whiteboardId"), &whiteboardId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "whiteboardId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWhiteboardMediaParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWhiteboardMedia(w, r, whiteboardId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -71212,6 +72579,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pages:today", wrapper.OpenDailyNote)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/hubs/{hubId}/whiteboards", wrapper.ListWhiteboards)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hubs/{hubId}/whiteboards", wrapper.CreateWhiteboard)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hubs/{hubId}/whiteboards:convert", wrapper.ConvertWhiteboardFile)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/whiteboards/{whiteboardId}", wrapper.TrashWhiteboard)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboards/{whiteboardId}", wrapper.ReadWhiteboard)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/whiteboards/{whiteboardId}", wrapper.UpdateWhiteboard)
@@ -71226,10 +72594,16 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}/comments", wrapper.AddWhiteboardComment)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/whiteboard-comments/{commentId}", wrapper.DeleteWhiteboardComment)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/whiteboard-comments/{commentId}", wrapper.ChangeWhiteboardComment)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboards/{whiteboardId}/media", wrapper.ListWhiteboardMedia)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboards/{whiteboardId}/media", wrapper.AttachWhiteboardMedia)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboards/{whiteboardId}/versions", wrapper.ListWhiteboardVersions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboards/{whiteboardId}/versions/{seq}", wrapper.ReadWhiteboardVersion)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/whiteboards/{whiteboardId}/versions/{seq}", wrapper.NameWhiteboardVersion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboard-templates", wrapper.ListWhiteboardTemplates)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/whiteboard-templates", wrapper.CreateWhiteboardTemplate)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/whiteboard-templates/{whiteboardTemplateId}", wrapper.RemoveWhiteboardTemplate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/whiteboard-templates/{whiteboardTemplateId}", wrapper.ReadWhiteboardTemplate)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/whiteboard-templates/{whiteboardTemplateId}", wrapper.ChangeWhiteboardTemplate)
 
 	return m
 }

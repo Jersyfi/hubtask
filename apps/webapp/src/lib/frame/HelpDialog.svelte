@@ -15,7 +15,7 @@
   import { people } from '../data/people.svelte.ts';
   import { mayReadWorkspace } from '../data/capability.svelte.ts';
   import { workspace } from '../data/workspace.svelte.ts';
-  import { SHORTCUTS, type Scope } from '../shortcuts.ts';
+  import { BOARD_SHORTCUTS, SHORTCUTS, keyNameCode, type BoardPlace, type Scope, type Shortcut } from '../shortcuts.ts';
   import { recentReferences, supportDetails } from '../support.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { toast } from './toasts.svelte.ts';
@@ -34,6 +34,15 @@
   const productRow = $derived(product ? productOf(product) : undefined);
 
   const SCOPES: readonly Scope[] = ['everywhere', 'palette', 'list', 'selection'];
+  /**
+   * The board's keys under the places they act, in the columns the `keys` scene draws them (W-12):
+   * the tools and the board, the chosen objects, the writing field and the frames pane. The dialog is an L (the
+   * dialog ladder ends there), too narrow for three: two stand side by side where two fit, the
+   * third under the first, and one under another below that.
+   */
+  const COLUMNS: readonly (readonly BoardPlace[])[] = [['tools', 'board'], ['chosen', 'cell', 'find'], ['writing', 'frames', 'presenting']];
+  /** A line under a place's heading, where the scene draws one. */
+  const PLACE_NOTE: Partial<Record<BoardPlace, string>> = { tools: 'app.shortcuts.board_c_note', writing: 'app.shortcuts.board_writing_note' };
 
   // Where this workspace's people ask and read, set by the workspace or the installation above it;
   // a contact is a page or an address to write to.
@@ -87,6 +96,12 @@
       });
   }
 
+  /** A key as drawn, its name in the reader's language where it is a word. */
+  function keyName(key: string): string {
+    const code = keyNameCode(key);
+    return code ? t(code) : key;
+  }
+
   function takeTour() {
     isOpen = false;
     // After the dialog has returned focus: the tour's first step takes it from there.
@@ -98,6 +113,27 @@
     queueMicrotask(() => onproducttour?.(module));
   }
 </script>
+
+{#snippet list(shortcuts: readonly Shortcut[], isKeyByKey = false)}
+  <dl class="list">
+    {#each shortcuts as shortcut (shortcut.id)}
+      <div class="row">
+        <dt>{t(shortcut.code)}</dt>
+        <dd>
+          {#each shortcut.drawn as keys, index (keys)}
+            {#if index > 0}<span class="or">{t('app.shortcuts.or')}</span>{/if}
+            {#if isKeyByKey}
+              <!-- The board's ways are drawn a key at a time, as the `keys` scene draws them. -->
+              <span class="way">{#each keys.split(' ') as key, at (at)}<Kbd>{keyName(key)}</Kbd>{/each}</span>
+            {:else}
+              <Kbd>{keys}</Kbd>
+            {/if}
+          {/each}
+        </dd>
+      </div>
+    {/each}
+  </dl>
+{/snippet}
 
 <Dialog size="l" title={t('app.help.label')} dismissLabel={t('app.palette.close')} bind:isOpen>
   <Stack gap="300">
@@ -127,21 +163,26 @@
     {#each SCOPES as scope (scope)}
       <section aria-labelledby={`shortcuts-${scope}`}>
         <h3 class="group" id={`shortcuts-${scope}`}>{t(`app.shortcuts.group.${scope}`)}</h3>
-        <dl class="list">
-          {#each SHORTCUTS.filter((each) => each.scope === scope) as shortcut (shortcut.id)}
-            <div class="row">
-              <dt>{t(shortcut.code)}</dt>
-              <dd>
-                {#each shortcut.drawn as keys, index (keys)}
-                  {#if index > 0}<span class="or">{t('app.shortcuts.or')}</span>{/if}
-                  <Kbd>{keys}</Kbd>
-                {/each}
-              </dd>
-            </div>
-          {/each}
-        </dl>
+        {@render list(SHORTCUTS.filter((each) => each.scope === scope))}
       </section>
     {/each}
+    <section aria-labelledby="shortcuts-board" data-help-board>
+      <h3 class="board" id="shortcuts-board">{t('app.shortcuts.group.board')}</h3>
+      <div class="places">
+        {#each COLUMNS as column, index (index)}
+          <div class="column">
+            {#each column as place (place)}
+              <section aria-labelledby={`shortcuts-board-${place}`}>
+                <h4 class="group" id={`shortcuts-board-${place}`}>{t(`app.shortcuts.place.${place}`)}</h4>
+                {#if PLACE_NOTE[place]}<p class="body note">{t(PLACE_NOTE[place])}</p>{/if}
+                {@render list(BOARD_SHORTCUTS.filter((each) => each.place === place), true)}
+              </section>
+            {/each}
+          </div>
+        {/each}
+      </div>
+      <p class="body without" data-help-without-key>{t('app.shortcuts.board_without_key')}</p>
+    </section>
     <div class="tours">
       <!-- *again* only once the account took it: a newcomer starts it here first. -->
       <Button icon="compass" onclick={takeTour}>{t(actor.account?.onboarding_completed_at ? 'app.help.tour_again' : 'app.help.tour')}</Button>
@@ -156,6 +197,27 @@
 
 <style>
   .tours { display: flex; flex-wrap: wrap; gap: var(--sp-100); }
+  .board { margin: 0 0 var(--sp-150); font-size: var(--fs-200); font-weight: var(--fw-semibold); }
+  /* At most two columns, each at least a third of an L dialog: two where the width holds two, one
+     under another below that, as on a phone. */
+  .places {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(calc(var(--layout-dialog-l) / 3), calc((100% - var(--sp-300)) / 2))), 1fr));
+    gap: var(--sp-300);
+    align-items: start;
+  }
+  /* Each row sized by itself, as the scene draws it; a long way to press wraps rather than
+     squeezing what it does. */
+  .places .list { display: block; }
+  .places .row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-200); border-block-start: var(--bw-hairline) solid var(--border-subtle); }
+  .places .row:first-child { border-block-start: 0; }
+  .places dt, .places dd { border-block-start: 0; }
+  .places dt { flex: 1 1 auto; min-inline-size: var(--sp-1000); padding-inline-end: 0; }
+  .places dd { flex: 0 1 auto; flex-wrap: wrap; white-space: normal; }
+  .column { display: grid; gap: var(--sp-300); }
+  .way { display: inline-flex; gap: var(--sp-025); white-space: nowrap; }
+  .without { margin-block-start: var(--sp-300); font-size: var(--fs-075); }
+  .note { margin-block-end: var(--sp-100); }
   .group {
     margin: 0 0 var(--sp-050);
     font-size: var(--fs-075);

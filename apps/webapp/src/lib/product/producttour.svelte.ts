@@ -12,6 +12,7 @@
 import type { Account } from '@hubtask/sync-engine';
 
 import { actor } from '../data/account.svelte.ts';
+import { reachesAdministrationArea } from '../data/capability.svelte.ts';
 import { preferences } from '../data/preferences.svelte.ts';
 import { arrival } from '../tour.svelte.ts';
 import { productTourSteps, withSeen, type ProductStep } from './producttour.ts';
@@ -64,9 +65,12 @@ class ProductTourStore {
     return this.#shown.has(module);
   }
 
-  /** Starts `module`'s tour at its first step: the create act on its home. */
+  /**
+   * Starts `module`'s tour at its first step: the create act on its home. A step whose address the
+   * person cannot open is left out, so the tour never takes them where nothing is shown.
+   */
   async start(module: string): Promise<void> {
-    const steps = productTourSteps(module);
+    const steps = productTourSteps(module, reachesAdministrationArea() === true);
     if (steps.length === 0) return;
     this.#shown.add(module);
     this.#module = module;

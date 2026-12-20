@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-19]
 state: partial
 tasks: []
-checked_by: [core/domain/model/whiteboard/Comment_test.go, core/application/service/whiteboard/Comments_test.go, core/application/service/notification/RecordWhiteboardMention_test.go, test/integration/whiteboard_repository_test.go, apps/webapp/src/lib/data/whiteboards.test.ts, apps/webapp/e2e/whiteboardwork.test.mjs, core/application/service/sync/InitialSyncWhiteboards_test.go, apps/webapp/src/lib/data/live.test.ts, apps/webapp/e2e/livechanges.test.mjs, core/application/service/setting/ModuleGate_test.go]
+checked_by: [core/domain/model/whiteboard/Comment_test.go, core/application/service/whiteboard/Comments_test.go, core/application/service/notification/RecordWhiteboardMention_test.go, test/integration/whiteboard_repository_test.go, apps/webapp/src/lib/data/whiteboards.test.ts, apps/webapp/e2e/whiteboardwork.test.mjs, core/application/service/sync/InitialSyncWhiteboards_test.go, apps/webapp/src/lib/data/live.test.ts, apps/webapp/e2e/livechanges.test.mjs, apps/webapp/e2e/whiteboardcards.test.mjs, core/application/service/setting/ModuleGate_test.go]
 ---
 
 # Discuss a whiteboard where it is drawn
@@ -29,6 +29,7 @@ After the retro, Emil pins a comment to the sticky note "Deploys take too long" 
 5. The whiteboards' home lists the open threads in which someone else names the reader, each with the object it is pinned to, and opens its board at the thread.
 6. A comment written, resolved or taken back appears on every other open client that may read the board without a reload, and is in a device's copy after its next synchronisation.
 7. Comments on a board are Whiteboards' option *Comments*, in the standard set: where a hub leaves it out, no pin, thread or comment is offered and a comment written through any door is refused `module.option_off`; the comments are kept and are there again when the option is back.
+8. On the *Whiteboard* screen the author of a comment rewrites it in place.
 
 ## Where it ends
 

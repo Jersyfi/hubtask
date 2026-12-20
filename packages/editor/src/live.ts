@@ -39,6 +39,16 @@ const RECONNECT_MAX_MS = 30_000;
  */
 export const OPEN_DEADLINE_MS = 10_000;
 
+/**
+ * How long another client's awareness state stands without being renewed. Every client present
+ * renews its own within half of it, and the server keeps none, so a newcomer has heard from every
+ * client present once this long has passed since it connected.
+ */
+export const AWARENESS_TIMEOUT_MS = awarenessProtocol.outdatedTimeout;
+
+/** The most one awareness message may hold: the server ends a connection that sends a larger one (whiteboard specification-client.md §3.7). */
+const AWARENESS_MAX_BYTES = 16 * 1024;
+
 /** The close code the server ends a connection with when access ends while connected. */
 export const CLOSE_ACCESS_ENDED = 4403;
 /** The close code of a writer past its byte budget; the reason names the seconds to wait. */
@@ -78,6 +88,8 @@ export interface LiveDocumentOptions {
   readonly keep?: UpdateKeeper;
   /** Told how many local changes wait for the server, whenever that changes. */
   readonly onUnsent?: (count: number) => void;
+  /** Where the page's `pagehide` and `pageshow` arrive: the window, or a test's own target. */
+  readonly page?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
 }
 
 /** The device's store of a document's unsent updates; `save` replaces what it held. */
@@ -107,6 +119,8 @@ export class LiveDocument {
   /** The server's snapshot and log on this connection, until its state vector arrives. */
   #held: Uint8Array[] = [];
   #answered = false;
+  #handedEmpty = false;
+  #handedOut = false;
   /** Local changes made while no answered connection carried them, merged into one update. */
   #unsent: Uint8Array[] = [];
   #unsentCount = 0;
@@ -117,6 +131,8 @@ export class LiveDocument {
     this.#options = options;
     doc.on('update', this.#onUpdate);
     this.awareness.on('update', this.#onAwareness);
+    this.#page()?.addEventListener('pagehide', this.#onHide);
+    this.#page()?.addEventListener('pageshow', this.#onShow);
     void this.#restore().then(() => this.#connect());
   }
 
@@ -162,18 +178,61 @@ export class LiveDocument {
     return this.#attempt;
   }
 
+  /**
+   * Whether the server handed out nothing before its state vector on the last connection a writer
+   * answered: a document the server holds no update of, whatever this device put meanwhile.
+   */
+  get handedEmpty(): boolean {
+    return this.#handedEmpty;
+  }
+
   /** Whether the server's state has arrived on the current connection. */
   get synced(): boolean {
     return this.#synced;
   }
 
+  /**
+   * Whether the server's state vector, which ends its hand-out, has arrived on any connection; what
+   * changes after it is news. The server sends it to a writer only, so a reader's stays false.
+   */
+  get isHandedOut(): boolean {
+    return this.#handedOut;
+  }
+
+  #page(): LiveDocumentOptions['page'] {
+    return this.#options.page ?? (typeof window === 'undefined' ? undefined : window);
+  }
+
+  /** This device's state while the page is hidden, given back if it comes back from the browser's cache. */
+  #hidden: Record<string, unknown> | null = null;
+
+  /**
+   * A page that is left - reloaded, closed, navigated away - tells the others at once, as `destroy`
+   * does: the server sends nothing for a connection that ends, so they would count it until the
+   * awareness timeout.
+   */
+  #onHide = () => {
+    this.#hidden = this.awareness.getLocalState();
+    if (this.#hidden !== null) awarenessProtocol.removeAwarenessStates(this.awareness, [this.doc.clientID], 'pagehide');
+  };
+
+  #onShow = (event: Event) => {
+    if (!(event as PageTransitionEvent).persisted || this.#hidden === null) return;
+    this.awareness.setLocalState(this.#hidden);
+    this.#hidden = null;
+  };
+
   destroy(): void {
+    this.#page()?.removeEventListener('pagehide', this.#onHide);
+    this.#page()?.removeEventListener('pageshow', this.#onShow);
     this.#destroyed = true;
     this.#cancelRetry?.();
     this.#cancelDeadline?.();
     this.doc.off('update', this.#onUpdate);
-    this.awareness.off('update', this.#onAwareness);
+    // Removed while still heard, so the removal is sent: the others see this device leave now, not
+    // after the awareness timeout, and the next writer saves at once (specification-client §3.5).
     awarenessProtocol.removeAwarenessStates(this.awareness, [this.doc.clientID], 'destroy');
+    this.awareness.off('update', this.#onAwareness);
     this.#socket?.close(1000);
     this.#socket = undefined;
     this.awareness.destroy();
@@ -267,9 +326,16 @@ export class LiveDocument {
         }
         return;
       }
-      case MESSAGE_AWARENESS:
-        awarenessProtocol.applyAwarenessUpdate(this.awareness, decoding.readVarUint8Array(decoder), this);
+      case MESSAGE_AWARENESS: {
+        const update = decoding.readVarUint8Array(decoder);
+        this.#knowsMe = carries(update, this.doc.clientID);
+        try {
+          awarenessProtocol.applyAwarenessUpdate(this.awareness, update, this);
+        } finally {
+          this.#knowsMe = false;
+        }
         return;
+      }
       case MESSAGE_COMPACTION_DUE: {
         if (!this.#options.writable) return;
         const head = decoding.readVarUint(decoder);
@@ -302,6 +368,8 @@ export class LiveDocument {
     if (Y.decodeStateVector(vector).size === 0 && this.#held.length > 0) {
       vector = Y.encodeStateVectorFromUpdate(Y.mergeUpdates(this.#held));
     }
+    this.#handedEmpty = Y.decodeStateVector(vector).size === 0;
+    this.#handedOut = true;
     this.#held = [];
     this.#answered = true;
     const encoder = encoding.createEncoder();
@@ -333,9 +401,42 @@ export class LiveDocument {
     this.#send(encoding.toUint8Array(encoder));
   };
 
+  /** Whether the awareness message being applied carries this device's own state: its sender knows it. */
+  #knowsMe = false;
+  /** Devices seen for the first time whose answer is due, sent together at the end of the burst. */
+  #newcomers: number[] = [];
+
   #onAwareness = ({ added, updated, removed }: { added: number[]; updated: number[]; removed: number[] }, origin: unknown) => {
-    if (origin === this) return;
+    if (origin === this) {
+      // The server keeps no awareness, so a device seen for the first time knows nothing of this
+      // one until its next renewal - unless its message carries this device's state, as an answer
+      // does. Told once, unchanged: the others ignore a clock they hold.
+      if (added.length === 0 || this.#knowsMe || this.awareness.getLocalState() === null) return;
+      if (this.#newcomers.length === 0) queueMicrotask(this.#answer);
+      this.#newcomers.push(...added);
+      return;
+    }
     this.#send(awarenessMessage(this.awareness, [...added, ...updated, ...removed]));
+  };
+
+  /**
+   * One answer for every newcomer of a burst, carrying their states beside this device's: each of
+   * them then knows it is known here, and answers nothing back. Past the server's bound the
+   * newcomers are carried in several answers; one too large to carry is answered without its state.
+   */
+  #answer = () => {
+    const states = this.awareness.getStates();
+    const newcomers = [...new Set(this.#newcomers)].filter((id) => states.has(id));
+    this.#newcomers = [];
+    if (this.#destroyed || newcomers.length === 0 || this.awareness.getLocalState() === null) return;
+    const answer = (ids: number[]) => awarenessMessage(this.awareness, [this.doc.clientID, ...ids]);
+    const groups: number[][] = [[]];
+    for (const id of newcomers) {
+      const last = groups.at(-1) as number[];
+      if (answer([...last, id]).length <= AWARENESS_MAX_BYTES) last.push(id);
+      else if (answer([id]).length <= AWARENESS_MAX_BYTES) groups.push([id]);
+    }
+    for (const ids of groups) this.#send(answer(ids));
   };
 
   #send(message: Uint8Array): void {
@@ -347,6 +448,19 @@ export class LiveDocument {
     this.#status = status;
     this.#options.onStatus?.(status);
   }
+}
+
+/** Whether an awareness update holds a state for this client - not its removal. */
+function carries(update: Uint8Array, clientID: number): boolean {
+  const decoder = decoding.createDecoder(update);
+  const count = decoding.readVarUint(decoder);
+  for (let i = 0; i < count; i++) {
+    const id = decoding.readVarUint(decoder);
+    decoding.readVarUint(decoder);
+    const state = decoding.readVarString(decoder);
+    if (id === clientID) return state !== 'null';
+  }
+  return false;
 }
 
 function awarenessMessage(awareness: awarenessProtocol.Awareness, clients: number[]): Uint8Array {

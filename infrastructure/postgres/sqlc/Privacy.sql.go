@@ -1667,6 +1667,18 @@ WHERE m.tenant_id = current_tenant_id()
   AND NOT EXISTS (
     SELECT 1 FROM container c WHERE c.tenant_id = m.tenant_id AND c.logo_media_id = m.id
   )
+  AND NOT EXISTS (
+    SELECT 1 FROM whiteboard_media b WHERE b.tenant_id = m.tenant_id AND b.media_id = m.id
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM page_media g WHERE g.tenant_id = m.tenant_id AND g.media_id = m.id
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM cmdb_ci_media i WHERE i.tenant_id = m.tenant_id AND i.media_id = m.id
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM whiteboard_template_media t WHERE t.tenant_id = m.tenant_id AND t.media_id = m.id
+  )
 `
 
 type MediaUploadedByRow struct {
@@ -1676,10 +1688,11 @@ type MediaUploadedByRow struct {
 
 // The media the person uploaded that nothing points at any more.
 //
-// Only the unattached ones. A file attached to an entry, shown as its cover, as a desk's logo or as
-// one of the workspace's own pictures, is the workspace's content - somebody else's work refers to it - and
-// removing it would erase a third party's material along with the person's, which is exactly what
-// the two erasure modes exist to keep apart. A cover also holds its object by a restricting foreign
+// Only the unattached ones. A file attached to an entry, shown as its cover, as a desk's logo, as
+// one of the workspace's own pictures, or placed on a whiteboard, a page or an inventory object, is
+// the workspace's content - somebody else's work refers to it - and removing it would erase a
+// third party's material along with the person's, which is exactly what the two erasure modes exist
+// to keep apart. A cover also holds its object by a restricting foreign
 // key: handed to the discard, its bytes went and its row could not.
 func (q *Queries) MediaUploadedBy(ctx context.Context, createdBy pgtype.UUID) ([]MediaUploadedByRow, error) {
 	rows, err := q.db.Query(ctx, mediaUploadedBy, createdBy)

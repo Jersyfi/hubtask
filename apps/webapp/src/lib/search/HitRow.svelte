@@ -16,7 +16,8 @@
   import { formatRelative } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { manifest } from '../data/capabilities.svelte.ts';
-  import { marked, markWords, pathOf, saysItsKind, statusOfHit, tileOf, wikiIn, wordKind, type Hit } from './everything.ts';
+  import { askFind } from '../whiteboards/findhit.ts';
+  import { boardPassage, marked, markWords, pathOf, saysItsKind, statusOfHit, tileOf, wikiIn, wordKind, type Hit } from './everything.ts';
 
   interface Props {
     hit: Hit;
@@ -30,6 +31,7 @@
 
   const wikiOn = $derived(wikiIn(manifest.value?.modules_on as readonly string[] | undefined));
   const tile = $derived(tileOf(hit, wikiOn));
+  const snippet = $derived(hit.kind === 'WHITEBOARD' && hit.snippet ? boardPassage(hit.snippet) : hit.snippet);
   const href = $derived(pathOf(hit));
   const collection = $derived(hit.collection_id ? containers.find(hit.collection_id) : undefined);
   const hub = $derived(hit.hub_id ? containers.find(hit.hub_id) : collection?.parent_id ? containers.find(collection.parent_id) : undefined);
@@ -68,8 +70,8 @@
       <span class="title">{#each markWords(hit.title, words) as piece, index (index)}{#if piece.isFound}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>
       <VisuallyHidden>{t('app.search.kind_one', { kind: wordKind(hit.kind, wikiOn) })}</VisuallyHidden>
     </span>
-    {#if hit.snippet}
-      <span class="snippet">{#each marked(hit.snippet) as piece, index (index)}{#if piece.isFound}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>
+    {#if snippet}
+      <span class="snippet">{#each marked(snippet) as piece, index (index)}{#if piece.isFound}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}</span>
     {/if}
     {#if meta.length > 0 || lozenge}
       <span class="meta">
@@ -87,7 +89,8 @@
 {/snippet}
 
 {#if href}
-  <a class="hit" {href} data-kind={hit.kind} data-hit-row={hit.id}>{@render body()}</a>
+  <!-- A board found by its words opens on them (§12.4); a click that opens another tab asks nothing here. -->
+  <a class="hit" {href} data-kind={hit.kind} data-hit-row={hit.id} onclick={(event) => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey) askFind(hit); }}>{@render body()}</a>
 {:else}
   <button type="button" class="hit" data-kind={hit.kind} data-hit-row={hit.id} onclick={() => onperson?.(hit)}>{@render body()}</button>
 {/if}

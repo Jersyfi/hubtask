@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 import { TransportError } from '@hubtask/sync-engine';
@@ -9,6 +10,7 @@ import { TransportError } from '@hubtask/sync-engine';
 import { formatDateTime } from './i18n/datetime.ts';
 import { createMessages } from './i18n/messages.ts';
 import { SOURCE } from './i18n/source.ts';
+import GERMAN from '../../../../locales/de.json' with { type: 'json' };
 import { isNoSuchObject, isObjectId, needsConnection, renderProblem, renderRefusal } from './problem.ts';
 
 const messages = createMessages({ locale: 'en', catalogues: [SOURCE], onProblem: () => {} });
@@ -86,12 +88,29 @@ test('a 500 renders its reference, and does not say it twice', () => {
   assert.equal(rendered.isServerFault, true);
 });
 
-test('a refusal or a failure carries its reference in the sentence, so every screen shows it', () => {
-  for (const status of [403, 409, 422, 503]) {
-    const rendered = renderProblem(new TransportError('problem', { status, code: 'forbidden', requestId: 'r-77' }), messages);
+// user-experience.md §5.8: the reference stands in the sentence only for a 403, a server fault and
+// a code this build cannot word; a refusal the app words says what to do and hands the reference beside.
+test('a 403 and a server fault carry their reference in the sentence, so a toast shows it', () => {
+  for (const [status, code] of [[403, 'forbidden'], [503, 'unavailable']] as const) {
+    const rendered = renderProblem(new TransportError('problem', { status, code, requestId: 'r-77' }), messages);
     assert.ok(rendered.message.endsWith('Reference: r-77'), `${status}: ${rendered.message}`);
     assert.equal(rendered.reference, undefined, `${status}: said twice`);
   }
+});
+
+test('a refusal the app words does not carry its reference in the sentence, and hands it beside', () => {
+  for (const [status, code, detailCode] of [[409, 'conflict', 'links.exists'], [422, 'validation_failed', 'whiteboards.convert_file_unsafe'], [429, 'rate_limited', undefined]] as const) {
+    const rendered = renderProblem(new TransportError('problem', { status, code, detailCode, requestId: 'r-77' }), messages);
+    assert.ok(!rendered.message.includes('r-77') && !rendered.message.includes('Reference'), `${status}: ${rendered.message}`);
+    assert.equal(rendered.reference, 'r-77', `${status}: the reference is lost`);
+    assert.equal(rendered.requestId, 'r-77');
+  }
+});
+
+test('a detail code this build cannot word keeps the reference in the sentence', () => {
+  const rendered = renderProblem(new TransportError('problem', { status: 409, code: 'conflict', detailCode: 'links.invented_later', requestId: 'r-77' }), messages);
+  assert.equal(rendered.message, 'This action conflicts with the current state. Reference: r-77');
+  assert.equal(rendered.reference, undefined);
 });
 
 test('a reference the sentence does not carry is handed to the frame', () => {
@@ -286,6 +305,15 @@ test('a rate limit says what it guards and when to try again', () => {
   assert.ok(bare.message.includes(messages.t('app.retry_soon')), bare.message);
   assert.ok(!bare.message.includes('{'), bare.message);
 
+  // A wait of a second is not "in 1 minute": under a minute the sentence says soon.
+  const brief = renderProblem(
+    new TransportError('problem', { status: 429, code: 'rate_limited', detailCode: 'access.rate_limit_exceeded', params: { level: 'credential' }, retryAfterMs: 1_000 }),
+    messages,
+  );
+  assert.ok(brief.message.includes(`Try again ${messages.t('app.retry_soon')}.`), brief.message);
+  // A person in the browser holds no access key: the signed-in bucket is named by what it is.
+  assert.equal(brief.message, 'Too many requests at once. Try again in a moment.');
+
   // A numeric level - an approval's step - is not a limit and stays a number.
   const step = renderProblem(
     new TransportError('problem', { status: 409, code: 'conflict', detailCode: 'approvals.too_few_approvers', params: { level: '2' } }),
@@ -338,6 +366,91 @@ test('a write refused for want of a connection is told apart from a refusal', ()
   assert.equal(needsConnection(new TransportError('offline', {})), true, 'the server out of reach');
   assert.equal(needsConnection(new TransportError('timeout', {})), false);
   assert.equal(needsConnection(new TransportError('problem', { status: 409, code: 'conflict', detailCode: 'pages.parent_other_space' })), false);
+});
+
+// Two sizes a few kilobytes apart read the same at one decimal ("at most 4.2 MB; these take
+// 4.2 MB"): the sentence names the limit and how far the board is over it.
+test('a board refused as too large names the limit and the excess as a person reads them, not in bytes', () => {
+  const rendered = renderProblem(
+    new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.scene_too_large', params: { maximum: '4194304', size: '4200311' } }),
+    messages,
+  );
+  assert.equal(rendered.message, 'A whiteboard\'s objects may take at most 4.2 MB; these take 6 kB more.');
+});
+
+test('the German sentence names the limit and the excess too', () => {
+  const german = createMessages({ locale: 'de', catalogues: [GERMAN as Record<string, string>, SOURCE], onProblem: () => {} });
+  const rendered = renderProblem(
+    new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.scene_too_large', params: { maximum: '4194304', size: '4200311' } }),
+    german,
+  );
+  assert.equal(rendered.message, 'Die Objekte eines Whiteboards dürfen höchstens 4,2 MB belegen; diese belegen 6 kB mehr.');
+});
+
+test('a file refused as too large names the limit as a file\'s size is written, not in bytes', () => {
+  const error = new TransportError('problem', { status: 413, code: 'payload_too_large', detailCode: 'media.too_large', params: { limit_bytes: '67108864' } });
+  assert.equal(renderProblem(error, messages).sentence, 'The file is larger than this installation accepts (67.1 MB).');
+  const german = createMessages({ locale: 'de', catalogues: [GERMAN as Record<string, string>, SOURCE], onProblem: () => {} });
+  assert.equal(renderProblem(error, german).sentence, 'Die Datei ist größer, als diese Installation annimmt (67,1 MB).');
+});
+
+// UC-CNV-11 check 5: the number a file holds is said as the reader writes numbers.
+test('a file refused for its objects or files names the numbers as the reader writes them', () => {
+  const objects = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.convert_too_many_elements', params: { found: '7412', room: '5000', maximum: '5000' } });
+  const files = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.convert_too_many_files', params: { found: '1200', maximum: '500' } });
+  assert.equal(renderProblem(objects, messages).sentence, 'This file makes 7,412 objects; the whiteboard has room for 5,000.');
+  assert.equal(renderProblem(files, messages).sentence, 'This file carries 1,200 pictures and files; the whiteboard has room for 500.');
+  const german = createMessages({ locale: 'de', catalogues: [GERMAN as Record<string, string>, SOURCE], onProblem: () => {} });
+  assert.equal(renderProblem(objects, german).sentence, 'Diese Datei ergibt 7.412 Objekte; das Whiteboard hat Platz für 5.000.');
+});
+
+// `convert_too_large` is always bytes and `convert_too_many_parts` always a count (D-02): each
+// sentence names its bound as a person reads it, never a bare number.
+test('a file refused as unpacking to too much names the bound as a file size', () => {
+  const error = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.convert_too_large', params: { maximum: '134217728' } });
+  assert.equal(renderProblem(error, messages).sentence, 'This file, or a part of it, comes to more than 134.2 MB once unpacked, so it is not read.');
+  const german = createMessages({ locale: 'de', catalogues: [GERMAN as Record<string, string>, SOURCE], onProblem: () => {} });
+  assert.equal(renderProblem(error, german).sentence, 'Diese Datei oder ein Teil davon ergibt entpackt mehr als 134,2 MB; sie wird nicht gelesen.');
+});
+
+test('a file refused as made of too many parts names the bound as a count', () => {
+  const error = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.convert_too_many_parts', params: { maximum: '200000' } });
+  assert.equal(renderProblem(error, messages).sentence, 'This file is made of more than 200,000 parts, more than a whiteboard can read, so it is not read.');
+  const german = createMessages({ locale: 'de', catalogues: [GERMAN as Record<string, string>, SOURCE], onProblem: () => {} });
+  assert.equal(renderProblem(error, german).sentence, 'Diese Datei besteht aus mehr als 200.000 Teilen, mehr als ein Whiteboard lesen kann; sie wird nicht gelesen.');
+});
+
+test('a conversion names the kind of file as the import dialog names it, not by its code', () => {
+  const unsupported = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.convert_format_unsupported', params: { format: 'XMIND_8' } });
+  const malformed = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.convert_file_malformed', params: { format: 'DRAWIO' } });
+  assert.equal(renderProblem(unsupported, messages).message, 'This kind of file cannot be brought in yet: XMind 8.');
+  assert.equal(renderProblem(malformed, messages).message, 'This file cannot be read in this format: draw.io.');
+  assert.doesNotMatch(renderProblem(malformed, messages).message, /DRAWIO/u);
+});
+
+// The format may be the one the request named (REST, MCP, hubctl), not one recognised by content:
+// the sentence claims neither, and every format the server can name is said by the dialog's name,
+// after a colon, so a name with an article ("A picture", "Ein Bild") reads as well as one without.
+test('a file that does not read as its format is said neutrally, the format by its name in both languages', () => {
+  const contract = readFileSync(new URL('../../../../api/openapi.yaml', import.meta.url), 'utf8');
+  const listed = /WhiteboardConvertFormat:[\s\S]*?enum: \[([^\]]*)\]/u.exec(contract)?.[1] ?? '';
+  // ZIP and XMIND_8 are named by `convert_format_unsupported` only (infrastructure/boardfile/Converter.go).
+  const formats = [...listed.split(',').map((each) => each.trim()), 'ZIP', 'XMIND_8'];
+  assert.ok(formats.length >= 19, `${formats.length} formats`);
+  const german = createMessages({ locale: 'de', catalogues: [GERMAN as Record<string, string>, SOURCE], onProblem: () => {} });
+  for (const format of formats) {
+    const named = (into: typeof messages) => into.t(`app.whiteboards.import_format_${format.toLowerCase()}`);
+    assert.ok(messages.has(`app.whiteboards.import_format_${format.toLowerCase()}`), `a name for ${format}`);
+    const malformed = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.convert_file_malformed', params: { format } });
+    const unsupported = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'whiteboards.convert_format_unsupported', params: { format } });
+    assert.equal(renderProblem(malformed, messages).sentence, `This file cannot be read in this format: ${named(messages)}.`);
+    assert.equal(renderProblem(malformed, german).sentence, `Diese Datei lässt sich in diesem Format nicht lesen: ${named(german)}.`);
+    assert.equal(renderProblem(unsupported, messages).sentence, `This kind of file cannot be brought in yet: ${named(messages)}.`);
+    assert.equal(renderProblem(unsupported, german).sentence, `Diese Art von Datei lässt sich noch nicht einlesen: ${named(german)}.`);
+    for (const said of [renderProblem(malformed, messages).sentence, renderProblem(malformed, german).sentence, renderProblem(unsupported, messages).sentence, renderProblem(unsupported, german).sentence]) {
+      assert.doesNotMatch(said ?? '', /\b[A-Z]+_[A-Z0-9_]+\b/u, `no raw code in "${said}"`);
+    }
+  }
 });
 
 test('an option out of use is named as the products settings name it, never by its key', () => {

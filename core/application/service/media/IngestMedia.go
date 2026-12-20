@@ -79,7 +79,13 @@ func seedReconciliation(ctx context.Context, jobs Enqueuer, tenantID shared.ID) 
 
 // IngestedFile is one file the server already holds.
 type IngestedFile struct {
-	FileName string
+	// ID is the object's identifier, minted by the caller where it has to name the object before
+	// it is stored (a converted board's pictures); zero mints one.
+	ID shared.ID
+	// UploadedBy is the account the object is recorded as uploaded by: the person who brought the
+	// file in, where there is one. Zero records none, as for a mail.
+	UploadedBy shared.ID
+	FileName   string
 	// ClaimedType is what the sender called it. Held against the sniff by the guard and never
 	// trusted on its own, exactly as a client's claim is (T-11).
 	ClaimedType string
@@ -120,25 +126,44 @@ func (h IngestMedia) Execute(
 func (h IngestMedia) one(
 	ctx context.Context, tenantID shared.ID, file IngestedFile,
 ) (shared.ID, error) {
+	stored, err := h.IngestOne(ctx, tenantID, file)
+	return stored.ID, err
+}
+
+// Stored is one file the ingest stored: its object, and whether it waits for the scanner.
+type Stored struct {
+	ID   shared.ID
+	Held bool
+}
+
+// IngestOne runs the three steps for a single file and answers what became of it: an infected file is
+// refused media.infected, bytes the guard refuses with the guard's code.
+func (h IngestMedia) IngestOne(
+	ctx context.Context, tenantID shared.ID, file IngestedFile,
+) (Stored, error) {
 	now := h.Clock.Now()
 	scope := persistence.Scope{TenantID: tenantID}
+	id := file.ID
+	if id.IsZero() {
+		id = h.IDs.NewID()
+	}
 
 	object, err := media.NewPendingObject(media.NewObjectInput{
-		ID:           h.IDs.NewID(),
+		ID:           id,
 		TenantID:     tenantID,
 		FileName:     file.FileName,
 		ClaimedType:  file.ClaimedType,
 		DeclaredSize: int64(len(file.Content)),
 		SizeLimit:    h.Config.Request.MaxUploadBytes,
 		Usage:        media.UsageAttachment,
-		// No uploader. The intake authenticates the tenant and nobody else, and an account here
-		// would be an author this system invented.
-		CreatedBy: "",
+		// No uploader for a mail: the intake authenticates the tenant and nobody else, and an
+		// account there would be an author this system invented.
+		CreatedBy: file.UploadedBy,
 		Now:       now,
 		Text:      h.Text,
 	})
 	if err != nil {
-		return "", err
+		return Stored{}, err
 	}
 
 	if err := h.UnitOfWork.Within(ctx, scope, func(ctx context.Context) error {
@@ -147,12 +172,12 @@ func (h IngestMedia) one(
 		}
 		return seedReconciliation(ctx, h.Jobs, tenantID)
 	}); err != nil {
-		return "", err
+		return Stored{}, err
 	}
 
 	held, err := h.scan(ctx, object, file.Content)
 	if err != nil {
-		return "", err
+		return Stored{}, err
 	}
 	sealed, err := h.write(ctx, object, file.Content, held)
 	if err != nil {
@@ -160,7 +185,7 @@ func (h IngestMedia) one(
 		// left to the reconciliation. Removing the record here would be a second deletion path for
 		// media, and media deletion is kept in one place.
 		h.discard(ctx, object)
-		return "", err
+		return Stored{}, err
 	}
 
 	if err := h.UnitOfWork.Within(ctx, scope, func(ctx context.Context) error {
@@ -172,9 +197,9 @@ func (h IngestMedia) one(
 		}
 		return nil
 	}); err != nil {
-		return "", err
+		return Stored{}, err
 	}
-	return sealed.ID, nil
+	return Stored{ID: sealed.ID, Held: held}, nil
 }
 
 // scan judges the bytes before anything is stored and reports whether the file is to be held: the

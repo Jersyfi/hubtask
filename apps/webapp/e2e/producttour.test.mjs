@@ -21,7 +21,7 @@ const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
 test.after(() => served.close());
 
-async function open(browser, account) {
+async function open(browser, account, manifest = MANIFEST) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   forgetUnstubbed();
   const written = [];
@@ -29,7 +29,7 @@ async function open(browser, account) {
   await context.route('**/api/v1/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace(/^.*\/api\/v1/, '');
-    if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: ['WORKFLOWS', 'KNOWLEDGE'] } });
+    if (path === '/meta/capabilities') return route.fulfill({ json: { ...manifest, modules_on: ['WORKFLOWS', 'KNOWLEDGE'] } });
     if (path === '/accounts/me' || path === `/accounts/${ACCOUNT.id}`) return route.fulfill({ json: me });
     if (path === `/accounts/${ACCOUNT.id}/preferences` && request.method() === 'PATCH') {
       const body = request.postDataJSON();
@@ -45,9 +45,11 @@ async function open(browser, account) {
     sessionStorage.setItem('hubtask.refresh', 'e2e-refresh');
   });
   const page = await context.newPage();
+  const visited = [];
+  page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) visited.push(new URL(frame.url()).pathname); });
   const failures = [];
   page.on('pageerror', (error) => failures.push(String(error)));
-  return { page, written, failures, close: () => context.close() };
+  return { page, written, visited, failures, close: () => context.close() };
 }
 
 test('chromium: a product home\'s first visit is marked once, and ending it writes the product seen', async (t) => {
@@ -87,6 +89,27 @@ test('chromium: an account that has seen the product meets no mark on its home',
   await page.waitForTimeout(500);
   assert.equal(await page.getByRole('dialog').filter({ hasText: /Step \d of 3/u }).count(), 0, 'a seen product was marked again');
   assert.deepEqual(written, []);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a person who does not reach the administration is never taken there: the tour ends after its last step they can open, as seen', async (t) => {
+  const browser = await sharedChromium(t);
+  const { products_seen: _seen, ...newcomer } = ACCOUNT;
+  const { page, written, visited, failures, close } = await open(browser, newcomer, { ...MANIFEST, workspace_permissions: ['READ'] });
+  t.after(close);
+  await page.goto(`${served.origin}/pages`);
+  // No step leads to *Modules*: the tour has two steps for this person, not three.
+  const mark = page.getByRole('dialog').filter({ hasText: /Step \d of \d/u });
+  await mark.waitFor({ timeout: 15_000 });
+  assert.match((await mark.textContent()) ?? '', /Step 1 of 2/u);
+  const write = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(`/accounts/${ACCOUNT.id}/preferences`), { timeout: 15_000 });
+  // The second step's row is not pinned here: it is passed over, and the tour ends, written.
+  await mark.getByRole('button', { name: 'Next' }).click();
+  assert.deepEqual((await write).postDataJSON(), { products_seen: ['KNOWLEDGE'] });
+  await mark.waitFor({ state: 'detached', timeout: 10_000 });
+  assert.equal(new URL(page.url()).pathname, '/pages');
+  assert.ok(visited.every((path) => !path.startsWith('/administration')), `the tour went to ${visited.join(', ')}`);
+  assert.deepEqual(written, [{ products_seen: ['KNOWLEDGE'] }]);
   assert.deepEqual(failures, []);
 });
 

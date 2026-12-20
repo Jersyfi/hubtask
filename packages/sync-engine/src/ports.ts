@@ -73,13 +73,16 @@ export interface Response<T> {
   readonly etag?: string;
 }
 
-/** One server-sent event, as the stream framed it: the cursor, the entity, and one change record. */
+/**
+ * One server-sent event, as the stream framed it: the cursor, the entity, and one change record -
+ * or the server's `retry` alone, with empty data.
+ */
 export interface StreamEvent {
   /** The `id` field: the cursor after this record. What a reconnect sends back as `Last-Event-ID`. */
   readonly id?: string;
   /** The `event` field: the entity the record is about. */
   readonly event?: string;
-  /** The `data` lines, joined. One change record, as JSON text; parsing it is the engine's. */
+  /** The `data` lines, joined: one change record, as JSON text, or empty. Parsing it is the engine's. */
   readonly data: string;
   /** The `retry` field, when the server suggested a reconnect delay, in milliseconds. */
   readonly retryMs?: number;

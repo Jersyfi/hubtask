@@ -19,7 +19,7 @@ when the trash period is over — and the person knows beforehand exactly what g
 
 ## Story
 
-A person wants a deleted task gone now. In the trash they choose *Delete for good*; the dialog
+A person wants a deleted task gone now. In the trash they choose *Delete permanently*; the dialog
 names the task and says that it cannot be undone and that no backup brings it back. The owner can
 empty the whole trash at once; the dialog says how many deletions go and that nothing under a legal
 hold is removed, and afterwards the screen says how many were removed and how many were kept, and
