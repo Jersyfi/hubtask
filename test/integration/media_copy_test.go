@@ -7,6 +7,7 @@ package integration
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/domain/model/media"
@@ -14,8 +15,8 @@ import (
 )
 
 // An entry that holds a copy of a file answers that copy (migration 0501), so an attach of the
-// file again copies nothing; a file it holds no copy of answers none, and another workspace's
-// question sees no entry of this one.
+// file again copies nothing; a file it holds no copy of answers none, a copy marked for deletion
+// answers none, and another workspace's question sees no entry of this one.
 func TestAnEntryAnswersTheCopyOfAFileItHolds(t *testing.T) {
 	ctx := context.Background()
 	seedContainerTenants(ctx, t)
@@ -29,12 +30,25 @@ func TestAnEntryAnswersTheCopyOfAFileItHolds(t *testing.T) {
 		CreatedBy: authorA, CreatedAt: created, CopiedFrom: source,
 		ContentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 	}
+	marked := boardUpload(ctx, t, tenantA, authorA)
+	markedCopy := copied
+	markedCopy.ID, markedCopy.StorageKey, markedCopy.CopiedFrom = freshID(t), "media/marked", marked
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		if err := mediaRepo().Insert(ctx, copied); err != nil {
-			return err
+		for _, object := range []media.Object{copied, markedCopy} {
+			if err := mediaRepo().Insert(ctx, object); err != nil {
+				return err
+			}
 		}
-		_, err := mediaRepo().Add(ctx, task, copied.ID, shared.HLC{})
-		return err
+		// Marked while no entry held it, then held: the mark is what the read is about.
+		if marked, err := mediaRepo().MarkDeleted(ctx, markedCopy.ID, created); err != nil || !marked {
+			return fmt.Errorf("marking the copy: %t, %w", marked, err)
+		}
+		for _, object := range []media.Object{copied, markedCopy} {
+			if _, err := mediaRepo().Add(ctx, task, object.ID, shared.HLC{}); err != nil {
+				return err
+			}
+		}
+		return nil
 	}); err != nil {
 		t.Fatalf("seeding the copy: %v", err)
 	}
@@ -44,9 +58,10 @@ func TestAnEntryAnswersTheCopyOfAFileItHolds(t *testing.T) {
 		source shared.ID
 		want   shared.ID
 	}{
-		"the copied file":        {tenantA, source, copied.ID},
-		"a file not copied":      {tenantA, other, ""},
-		"from another workspace": {tenantB, source, ""},
+		"the copied file":            {tenantA, source, copied.ID},
+		"a file not copied":          {tenantA, other, ""},
+		"a copy marked for deletion": {tenantA, marked, ""},
+		"from another workspace":     {tenantB, source, ""},
 	} {
 		if err := read(ctx, t, tc.tenant, func(ctx context.Context) error {
 			got, found, err := mediaRepo().CopyHeld(ctx, task, tc.source)
