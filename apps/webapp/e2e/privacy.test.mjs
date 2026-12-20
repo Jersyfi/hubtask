@@ -332,7 +332,7 @@ test('chromium: starting an erasure asks first, naming the person and what the m
     const dialog = page.locator('dialog[open]');
     await dialog.waitFor();
     assert.match(await dialog.innerText(), new RegExp(`Erase ${ERASURE.subject_email}\\?`));
-    assert.match(await dialog.innerText(), /account goes, and every comment they wrote goes with it/);
+    assert.match(await dialog.innerText(), /account goes with every way they signed in, and every comment they wrote goes with it/);
     // What the hold keeps, said before the start (UC-PRV-03 check 11), for the case's own mode.
     await dialog.getByText('A hold on a hub or collection keeps 2 comments, 1 assignment').waitFor();
     assert.match(await dialog.innerText(), /Art\. 17\(3\)\(e\)/);
