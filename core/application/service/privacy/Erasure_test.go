@@ -360,12 +360,23 @@ func (e *erasureStore) OrphanedMedia(context.Context, shared.ID) ([]repository.M
 	return e.media, nil
 }
 
-func (e *erasureStore) DiscardMedium(_ context.Context, mediaID shared.ID) error {
+func (e *erasureStore) MarkMedia(_ context.Context, media []repository.Medium, _ time.Time) ([]repository.Medium, error) {
+	if err := e.step("mark media"); err != nil {
+		return nil, err
+	}
+	return media, nil
+}
+
+func (e *erasureStore) Unnamed(context.Context, shared.ID) (bool, error) {
+	return true, e.step("ask medium")
+}
+
+func (e *erasureStore) DiscardMedium(_ context.Context, mediaID shared.ID) (bool, error) {
 	if err := e.step("discard medium"); err != nil {
-		return err
+		return false, err
 	}
 	e.discarded = append(e.discarded, mediaID)
-	return nil
+	return true, nil
 }
 
 // removalStore is the one engine every removal goes through.
@@ -746,7 +757,7 @@ func TestAnErasureWithoutAModeIsRefused(t *testing.T) {
 func TestAStorageLocationThatRefusesFailsTheErasure(t *testing.T) {
 	for _, step := range []string{
 		"contributions", "credentials", "notifications", "ai drafts", "kudos", "arrangements", "time", "assignments", "delete comments",
-		"media",
+		"media", "mark media",
 	} {
 		h := newErasureHarness()
 		h.storage.failOn = step

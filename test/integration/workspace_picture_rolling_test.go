@@ -75,7 +75,7 @@ func TestAPreviousReleasesSweepLeavesAWorkspacePictureInPlace(t *testing.T) {
 	start := created.Add(10 * time.Hour)
 
 	// Confirmed and unused at a pass: both are stamped then.
-	if err := write(ctx, t, tenantA, func(ctx context.Context) error { return mediaRepo().Recount(ctx, start) }); err != nil {
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error { return recountWorkspace(ctx, start) }); err != nil {
 		t.Fatal(err)
 	}
 	if _, stamp, _, _ := mediaState(ctx, t, logo.ID); stamp == nil {
@@ -110,7 +110,7 @@ func TestAPreviousReleasesSweepLeavesAWorkspacePictureInPlace(t *testing.T) {
 	for pass, at := range []time.Time{start.Add(3 * time.Hour), start.Add(6 * time.Hour), start.Add(9 * time.Hour)} {
 		asWorkspace(ctx, t, tenantA, previousRecount, at)
 		if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-			if _, err := mediaRepo().MarkOrphans(ctx, at, mediarepo.Thresholds{
+			if _, err := markWorkspace(ctx, at, mediarepo.Thresholds{
 				Unreferenced: at.Add(-time.Hour), Pending: at.Add(-24 * time.Hour),
 			}); err != nil {
 				return err

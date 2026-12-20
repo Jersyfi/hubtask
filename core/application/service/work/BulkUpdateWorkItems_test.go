@@ -13,6 +13,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/port/clock"
+	"github.com/Jersyfi/hubtask/core/port/persistence"
 )
 
 // What a bulk owns: the order, and what happens when one operation fails. What each
@@ -417,5 +418,70 @@ func TestABulkChangesALevelAndSetsAParentInAnotherPlace(t *testing.T) {
 				t.Errorf("%s was run on %v", tc.op, h.catalogue.invoked[0].in["item_id"])
 			}
 		})
+	}
+}
+
+// refusingAtCommit is the unit of work whose first transaction runs its work and is then refused
+// by what it owes before its commit, as a media claim held for the commit refuses a marked file.
+type refusingAtCommit struct {
+	*unitOfWork
+	refusal error
+	refused bool
+}
+
+func (u *refusingAtCommit) Within(ctx context.Context, s persistence.Scope, fn func(context.Context) error) error {
+	if u.refused {
+		return u.unitOfWork.Within(ctx, s, fn)
+	}
+	u.refused = true
+	if err := u.unitOfWork.Within(ctx, s, fn); err != nil {
+		return err
+	}
+	u.rolledBack = true
+	return u.refusal
+}
+
+// An atomic bulk refused at its commit, after every operation ran, answers in the bulk's shape and
+// leaves the audit entry a rolled-back bulk leaves (audit.md §7).
+func TestAnAtomicBulkRefusedAtItsCommitIsReportedAndAudited(t *testing.T) {
+	h := newBulkHarness()
+	refusal := shared.ErrNotFound.WithDetail("media.not_found").
+		WithParams(map[string]string{"media_id": bulkItemID.String()})
+	uow := &refusingAtCommit{unitOfWork: h.uow, refusal: refusal}
+	h.handler.UnitOfWork = uow
+
+	result, err := h.handler.Execute(t.Context(), actor(), BulkUpdateWorkItemsCommand{
+		Atomic: true, Operations: operations(2),
+	})
+	if err != nil {
+		t.Fatalf("the bulk answered the bare refusal: %v", err)
+	}
+	if result.Applied != 0 || result.Failed != 2 || len(result.Outcomes) != 2 {
+		t.Fatalf("%d applied, %d failed, %d outcomes", result.Applied, result.Failed, len(result.Outcomes))
+	}
+	for index, outcome := range result.Outcomes {
+		if outcome.Index != index || outcome.Output != nil || outcome.Err == nil ||
+			outcome.Err.DetailCode != "media.not_found" || outcome.Err.Params["media_id"] != bulkItemID.String() {
+			t.Errorf("outcome %d is %+v", index, outcome)
+		}
+	}
+	if len(h.audit.entries) != 1 {
+		t.Fatalf("the trail is %+v", h.audit.entries)
+	}
+	failed, _ := h.audit.entries[0].Changes["failed"].(map[string]any)
+	if failed["to"] != "2" {
+		t.Errorf("the trail says %v failed", h.audit.entries[0].Changes["failed"])
+	}
+}
+
+// A commit that fails for the database's own reasons is still the bulk's failure, not an outcome.
+func TestAnAtomicBulkWhoseCommitFailsIsTheBulksFailure(t *testing.T) {
+	h := newBulkHarness()
+	h.handler.UnitOfWork = &refusingAtCommit{unitOfWork: h.uow,
+		refusal: shared.ErrUnavailable.WithDetail("postgres.commit_failed")}
+	if _, err := h.handler.Execute(t.Context(), actor(), BulkUpdateWorkItemsCommand{
+		Atomic: true, Operations: operations(2),
+	}); !errors.Is(err, shared.ErrUnavailable) {
+		t.Errorf("a failed commit answered %v", err)
 	}
 }

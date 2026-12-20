@@ -43,6 +43,23 @@ type Thresholds struct {
 	Pending time.Time
 }
 
+// Revival is what a pass's revival did: the rows that came back, and how many marked rows stay
+// marked although something still names them - a file nobody can open, counted for an operator.
+type Revival struct {
+	Revived []shared.ID
+	Kept    int
+}
+
+// Census is the instance journal's record of the releases whose servers recount every reference,
+// which is what bounds the revival: no table names the running servers.
+type Census interface {
+	// Counted records that a server of this release recounted, unless a record of it stands.
+	Counted(ctx context.Context, id shared.ID, release string, at time.Time) error
+	// CountedEverywhere answers the first record of the second release that recounted, and false
+	// while only one has.
+	CountedEverywhere(ctx context.Context) (time.Time, bool, error)
+}
+
 // ItemRef is one item a media object serves, with the collection its authorisation path starts
 // from.
 type ItemRef struct {
@@ -77,30 +94,47 @@ type Objects interface {
 	// One no longer held, marked or gone comes back as ErrConflict.
 	Settle(ctx context.Context, object media.Object) error
 
-	// AdjustRefCount moves the counter by delta, floored at zero. The fast half of reference
-	// counting; the reconciliation's recount is what keeps it honest.
+	// Claim counts one more reference in the transaction that writes it, and clears the stamp of
+	// the object's last zero. An object marked for deletion is refused with media.not_found
+	// (UC-MED-03): the one way a placement counts.
+	Claim(ctx context.Context, id shared.ID) error
+
+	// AdjustRefCount moves the counter by delta, floored at zero: a dropped reference's delta of
+	// -1, as an added one is a Claim. The reconciliation's recount keeps the counter honest.
 	AdjustRefCount(ctx context.Context, id shared.ID, delta int) error
 
 	// MarkDeleted marks an unreferenced, live object for the reconciliation to remove, and
 	// reports whether it matched - a referenced object never does.
 	MarkDeleted(ctx context.Context, id shared.ID, at time.Time) (bool, error)
 
-	// Recount makes every live counter what the references say, and records against every row
-	// that reaches zero since when nothing has pointed at it - keeping the first such moment
-	// rather than the latest, and clearing it again when a reference appears.
-	Recount(ctx context.Context, now time.Time) error
+	// LockBatch locks up to size of the workspace's rows after the identifier given, live and
+	// marked, in ascending id order, and answers them in that order; a zero after starts at the
+	// first. A pass's batch moves only these rows, in the transaction that locked them.
+	LockBatch(ctx context.Context, after shared.ID, size int) ([]shared.ID, error)
 
-	// MarkOrphans marks what nothing references and has not for long enough: READY rows
-	// unreferenced since before before.Unreferenced, and PENDING rows staged before
+	// Recount makes the counters of the live rows among ids what the references say, and records
+	// against every row that reaches zero since when nothing has pointed at it - keeping the first
+	// such moment rather than the latest, and clearing it again when a reference appears.
+	Recount(ctx context.Context, ids []shared.ID, now time.Time) error
+
+	// MarkOrphans marks, among ids, what nothing references and has not for long enough: READY
+	// rows unreferenced since before before.Unreferenced, and PENDING rows staged before
 	// before.Pending that nobody ever confirmed.
-	MarkOrphans(ctx context.Context, now time.Time, before Thresholds) (int, error)
+	MarkOrphans(ctx context.Context, ids []shared.ID, now time.Time, before Thresholds) (int, error)
 
-	// TakeOrphans returns up to batch marked rows whose grace ended before markedBefore.
+	// Revive brings back every marked row among ids something still names that was marked after
+	// countedEverywhere, and answers it with the marked rows that stay named. A nil moment brings
+	// nothing back (owner's point 2 of the concept Open items, data-protection.md §5).
+	Revive(ctx context.Context, ids []shared.ID, countedEverywhere *time.Time) (Revival, error)
+
+	// TakeOrphans returns up to batch marked rows whose grace ended before markedBefore and that
+	// nothing names.
 	TakeOrphans(ctx context.Context, markedBefore time.Time, batch int) ([]Orphan, error)
 
-	// RemoveRows deletes the records for good and reports how many went. The journal entries are
-	// the caller's to write first, in the same transaction (ADR-0020 §6).
-	RemoveRows(ctx context.Context, ids []shared.ID) (int, error)
+	// RemoveRows deletes the records among ids that are still marked, for good, and answers those
+	// that went. The journal entries are the caller's to write for them, in the same transaction
+	// (ADR-0020 §6).
+	RemoveRows(ctx context.Context, ids []shared.ID) ([]shared.ID, error)
 
 	// ReferencingItems returns the items the object serves - covers and attachments - bounded,
 	// for the authorisation question.

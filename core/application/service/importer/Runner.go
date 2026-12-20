@@ -355,10 +355,10 @@ func landedIn(records []archive.Record) []shared.ID {
 	return out
 }
 
-// finish records the outcome, advances the epoch on success, and marks the file for deletion
-// either way - a file somebody imported is not a file they attached. A dry run wrote nothing and
-// keeps the file for the import it previews; one never imported is the media sweep's, as any
-// object nothing references.
+// finish records the outcome, advances the epoch on success, releases the run's claim on its file
+// and marks the file for deletion either way - a file somebody imported is not a file they
+// attached. A dry run wrote nothing and keeps the file for the import it previews; one never
+// imported is the media sweep's, as any object nothing references.
 func (r Runner) finish(ctx context.Context, scope persistence.Scope, run domain.Run, report backupdomain.Report, refused []domain.Refusal, applied error) error {
 	status := domain.StatusSucceeded
 	code := ""
@@ -370,6 +370,9 @@ func (r Runner) finish(ctx context.Context, scope persistence.Scope, run domain.
 		if err := r.Runs.Finish(ctx, domain.Outcome{
 			ID: run.ID, Status: status, Report: report, Refused: refused, ErrorCode: code, FinishedAt: r.Clock.Now(),
 		}); err != nil {
+			return err
+		}
+		if err := r.release(ctx, run); err != nil {
 			return err
 		}
 		if run.DryRun {
@@ -387,6 +390,13 @@ func (r Runner) finish(ctx context.Context, scope persistence.Scope, run domain.
 	return err
 }
 
+// release gives back the count the run held on its file - its acceptance's claim, or a pass's
+// recount of the waiting run - in the transaction that ends the run, which Runs.Finish allows
+// once. Floored at zero, so a run nothing counted gives back nothing.
+func (r Runner) release(ctx context.Context, run domain.Run) error {
+	return r.Objects.AdjustRefCount(ctx, run.MediaID, -1)
+}
+
 // Abandon closes a run whose job the queue has given up on: FAILED under its own code, and the
 // file marked for deletion as after any import that ran. A dry run keeps its file, as when it ends;
 // a run that ended already, or is not there, is left as it is.
@@ -402,6 +412,9 @@ func (r Runner) Abandon(ctx context.Context, importID, tenantID shared.ID) error
 		if err := r.Runs.Finish(ctx, domain.Outcome{
 			ID: run.ID, Status: domain.StatusFailed, Report: run.Report, ErrorCode: domain.CodeRunAbandoned, FinishedAt: r.Clock.Now(),
 		}); err != nil {
+			return err
+		}
+		if err := r.release(ctx, run); err != nil {
 			return err
 		}
 		if run.DryRun {

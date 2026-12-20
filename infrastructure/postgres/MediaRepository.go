@@ -31,6 +31,7 @@ func NewMediaRepository(cursors security.CursorCodec) MediaRepository {
 var (
 	_ mediarepo.Objects     = MediaRepository{}
 	_ mediarepo.Attachments = MediaRepository{}
+	_ mediarepo.Census      = MediaRepository{}
 )
 
 // Insert stages a new object.
@@ -175,6 +176,28 @@ func (r MediaRepository) Settle(ctx context.Context, object media.Object) error 
 	return nil
 }
 
+// Claim counts one more reference to a live object and clears its stamp; a marked one is refused.
+func (r MediaRepository) Claim(ctx context.Context, id shared.ID) error {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return err
+	}
+	mediaID, err := uuidOf(id)
+	if err != nil {
+		return err
+	}
+	claimed, err := queries.ClaimMediaObject(ctx, mediaID)
+	if err != nil {
+		return shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("claiming the media object %s: %w", id, err))
+	}
+	if claimed == 0 {
+		return shared.ErrNotFound.WithDetail("media.not_found")
+	}
+	return nil
+}
+
 // AdjustRefCount moves the counter, floored at zero.
 func (r MediaRepository) AdjustRefCount(ctx context.Context, id shared.ID, delta int) error {
 	queries, err := queriesFrom(ctx)
@@ -219,13 +242,53 @@ func (r MediaRepository) MarkDeleted(ctx context.Context, id shared.ID, at time.
 	return affected != 0, nil
 }
 
-// Recount makes every live counter what the references say, and stamps what has reached zero.
-func (r MediaRepository) Recount(ctx context.Context, now time.Time) error {
+// LockBatch locks the workspace's next rows after the given one, in ascending id order.
+func (r MediaRepository) LockBatch(ctx context.Context, after shared.ID, size int) ([]shared.ID, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// A zero after is the nil UUID, below every identifier.
+	from := pgtype.UUID{Valid: true}
+	if !after.IsZero() {
+		if from, err = uuidOf(after); err != nil {
+			return nil, err
+		}
+	}
+	rows, err := queries.LockMediaBatch(ctx, sqlc.LockMediaBatchParams{
+		After: from,
+		//nolint:gosec // G115: a batch size is a small positive constant
+		Size: int32(size),
+	})
+	if err != nil {
+		return nil, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("locking a batch of media rows: %w", err))
+	}
+	ids := make([]shared.ID, 0, len(rows))
+	for _, row := range rows {
+		id, err := idFrom(row)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+// Recount makes the batch's live counters what the references say, and stamps what reached zero.
+func (r MediaRepository) Recount(ctx context.Context, ids []shared.ID, now time.Time) error {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
 		return err
 	}
-	if err := queries.RecountMediaReferences(ctx, timestampOf(now)); err != nil {
+	keys, err := uuidsOf(ids)
+	if err != nil {
+		return err
+	}
+	if err := queries.RecountMediaReferences(ctx, sqlc.RecountMediaReferencesParams{
+		Now: timestampOf(now), Ids: keys,
+	}); err != nil {
 		return shared.ErrUnavailable.
 			WithDetail("postgres.query_failed").
 			WithCause(fmt.Errorf("recounting the media references: %w", err))
@@ -233,17 +296,22 @@ func (r MediaRepository) Recount(ctx context.Context, now time.Time) error {
 	return nil
 }
 
-// MarkOrphans marks what nothing references and has not for long enough.
+// MarkOrphans marks, among the batch, what nothing references and has not for long enough.
 func (r MediaRepository) MarkOrphans(
-	ctx context.Context, now time.Time, before mediarepo.Thresholds,
+	ctx context.Context, ids []shared.ID, now time.Time, before mediarepo.Thresholds,
 ) (int, error) {
 	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return 0, err
+	}
+	keys, err := uuidsOf(ids)
 	if err != nil {
 		return 0, err
 	}
 
 	marked, err := queries.MarkMediaOrphans(ctx, sqlc.MarkMediaOrphansParams{
 		Now:                timestampOf(now),
+		Ids:                keys,
 		UnreferencedBefore: timestampOf(before.Unreferenced),
 		PendingBefore:      timestampOf(before.Pending),
 	})
@@ -253,6 +321,83 @@ func (r MediaRepository) MarkOrphans(
 			WithCause(fmt.Errorf("marking the media orphans: %w", err))
 	}
 	return int(marked), nil
+}
+
+// Revive brings back the batch's marked rows something names that were marked after the moment.
+func (r MediaRepository) Revive(
+	ctx context.Context, ids []shared.ID, countedEverywhere *time.Time,
+) (mediarepo.Revival, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return mediarepo.Revival{}, err
+	}
+	keys, err := uuidsOf(ids)
+	if err != nil {
+		return mediarepo.Revival{}, err
+	}
+	var moment pgtype.Timestamptz
+	if countedEverywhere != nil {
+		moment = timestampOf(*countedEverywhere)
+	}
+	rows, err := queries.ReviveReferencedMediaObjects(ctx, sqlc.ReviveReferencedMediaObjectsParams{
+		CountedEverywhere: moment, Ids: keys,
+	})
+	if err != nil {
+		return mediarepo.Revival{}, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("reviving the named media objects: %w", err))
+	}
+	var revival mediarepo.Revival
+	for _, row := range rows {
+		if !row.Revived {
+			revival.Kept++
+			continue
+		}
+		id, err := idFrom(row.ID)
+		if err != nil {
+			return mediarepo.Revival{}, err
+		}
+		revival.Revived = append(revival.Revived, id)
+	}
+	return revival, nil
+}
+
+// Counted records once per release that a server of it recounted.
+func (r MediaRepository) Counted(ctx context.Context, id shared.ID, release string, at time.Time) error {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return err
+	}
+	key, err := uuidOf(id)
+	if err != nil {
+		return err
+	}
+	if _, err := queries.RecordMediaReferencesCounted(ctx, sqlc.RecordMediaReferencesCountedParams{
+		ID: key, At: timestampOf(at), Release: release,
+	}); err != nil {
+		return shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("recording the release's recount: %w", err))
+	}
+	return nil
+}
+
+// CountedEverywhere answers the moment from which every server counts, if one has come.
+func (r MediaRepository) CountedEverywhere(ctx context.Context) (time.Time, bool, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	rows, err := queries.MediaCountedEverywhere(ctx)
+	if err != nil {
+		return time.Time{}, false, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("reading the releases' recounts: %w", err))
+	}
+	if len(rows) == 0 || !rows[0].Valid {
+		return time.Time{}, false, nil
+	}
+	return rows[0].Time.UTC(), true, nil
 }
 
 // TakeOrphans returns marked rows whose grace ended.
@@ -286,28 +431,32 @@ func (r MediaRepository) TakeOrphans(
 	return orphans, nil
 }
 
-// RemoveRows deletes the records for good.
-func (r MediaRepository) RemoveRows(ctx context.Context, ids []shared.ID) (int, error) {
+// RemoveRows deletes the records still marked for good and answers them.
+func (r MediaRepository) RemoveRows(ctx context.Context, ids []shared.ID) ([]shared.ID, error) {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	uuids := make([]pgtype.UUID, 0, len(ids))
-	for _, id := range ids {
-		uuid, err := uuidOf(id)
-		if err != nil {
-			return 0, err
-		}
-		uuids = append(uuids, uuid)
+	uuids, err := uuidsOf(ids)
+	if err != nil {
+		return nil, err
 	}
 
-	removed, err := queries.RemoveMediaObjectRows(ctx, uuids)
+	rows, err := queries.RemoveMediaObjectRows(ctx, uuids)
 	if err != nil {
-		return 0, shared.ErrUnavailable.
+		return nil, shared.ErrUnavailable.
 			WithDetail("postgres.query_failed").
 			WithCause(fmt.Errorf("removing the media records: %w", err))
 	}
-	return int(removed), nil
+	removed := make([]shared.ID, 0, len(rows))
+	for _, row := range rows {
+		id, err := idFrom(row)
+		if err != nil {
+			return nil, err
+		}
+		removed = append(removed, id)
+	}
+	return removed, nil
 }
 
 // ReferencingItems returns the items the object serves.

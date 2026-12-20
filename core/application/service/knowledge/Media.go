@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 
+	mediarepo "github.com/Jersyfi/hubtask/core/application/repository/media"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
@@ -33,6 +34,9 @@ type MediaObjects interface {
 	Find(ctx context.Context, id shared.ID) (media.Object, error)
 	// ReferencingPages answers the live pages that already hold an object.
 	ReferencingPages(ctx context.Context, mediaID shared.ID) ([]shared.ID, error)
+	// Claim counts a holding in its transaction and refuses an object marked for deletion
+	// (UC-MED-03).
+	Claim(ctx context.Context, id shared.ID) error
 }
 
 func mediaNotFound() error { return shared.ErrNotFound.WithDetail("pages.media_not_found") }
@@ -105,6 +109,9 @@ func (h AttachPageMedia) Execute(ctx context.Context, actor appshared.ActorConte
 		if err := h.Space.Pages.AttachMedia(ctx, page.ID, mediaID); err != nil {
 			return err
 		}
+		if err := mediarepo.ClaimInOrder(ctx, h.Space.Media, []shared.ID{mediaID}, nil); err != nil {
+			return err
+		}
 		return h.Space.record(ctx, actor, PageMediaAttachedAction, pageTarget, page.ID, []audit.Change{
 			{Field: "media_id", Classification: audit.Open, To: mediaID.String()},
 		}, now)
@@ -139,6 +146,82 @@ func (h AttachPageMedia) Descriptor() usecase.Descriptor {
 			return usecase.Output{"media_id": object.String()}, nil
 		}),
 	}, base)
+}
+
+// coverImage answers the file an image cover a change sets names, where it is another than the
+// page's own cover names already; zero otherwise.
+func coverImage(page domain.Page, change domain.Change) shared.ID {
+	if change.Cover == nil || change.Cover.Cover == nil || change.Cover.Cover.Source != domain.CoverImage {
+		return ""
+	}
+	key := change.Cover.Cover.Key
+	if page.Cover != nil && page.Cover.Source == domain.CoverImage && page.Cover.Key == key {
+		return ""
+	}
+	id, err := shared.ParseID(key)
+	if err != nil {
+		return ""
+	}
+	return id
+}
+
+func coverFileNotFound(id shared.ID) error {
+	return shared.ErrNotFound.WithDetail("media.not_found").
+		WithParams(map[string]string{"media_id": id.String()}).
+		WithFields(shared.FieldError{Path: "/cover/key", Code: "media.not_found"})
+}
+
+// judgeCoverFile asks of an image cover's file what AttachPageMedia asks of a picture, before the
+// write's transaction: a confirmed upload the writer made, or one a page they read holds. Anything
+// else, another workspace's file and one marked for deletion included, is not found (UC-MED-03).
+func (s Space) judgeCoverFile(ctx context.Context, actor appshared.ActorContext, pageID, mediaID shared.ID) error {
+	if s.Media == nil {
+		return coverFileNotFound(mediaID)
+	}
+	var object media.Object
+	var holders []shared.ID
+	err := s.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		if object, err = s.Media.Find(ctx, mediaID); err != nil {
+			return err
+		}
+		holders, err = s.Media.ReferencingPages(ctx, mediaID)
+		return err
+	})
+	if errors.Is(err, shared.ErrNotFound) || (err == nil && (object.Status != media.StatusReady || object.DeletedAt != nil)) {
+		return coverFileNotFound(mediaID)
+	}
+	if err != nil || slices.Contains(holders, pageID) || object.CreatedBy == actor.AccountID {
+		return err
+	}
+	mayRead, err := s.readsAnyPage(ctx, actor, holders)
+	if err != nil {
+		return err
+	}
+	if !mayRead {
+		return coverFileNotFound(mediaID)
+	}
+	return nil
+}
+
+// placeCoverFile makes an image cover's file one the page holds and claims it, in the write's
+// transaction, as AttachPageMedia does; a file the page holds already is counted. The cover's
+// holding never counts against MaxMediaPerPage (CountMedia leaves it out), so a full page takes it.
+// A cleared or replaced cover releases nothing: the page keeps holding its pictures until it is
+// removed (UC-DOC-14).
+func (s Space) placeCoverFile(ctx context.Context, pageID, mediaID shared.ID) error {
+	holders, err := s.Media.ReferencingPages(ctx, mediaID)
+	if err != nil || slices.Contains(holders, pageID) {
+		return err
+	}
+	if err := s.Pages.AttachMedia(ctx, pageID, mediaID); err != nil {
+		if errors.Is(err, shared.ErrNotFound) {
+			return coverFileNotFound(mediaID)
+		}
+		return err
+	}
+	// Claimed before the write commits; a file marked meanwhile is refused at the cover's key.
+	return mediarepo.ClaimInOrder(ctx, s.Media, []shared.ID{mediaID}, func(shared.ID) string { return "/cover/key" })
 }
 
 // readsAnyPage answers, without a record, whether the actor reads one of the pages: admitted by

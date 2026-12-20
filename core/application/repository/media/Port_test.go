@@ -23,21 +23,26 @@ func (objectDouble) Insert(context.Context, media.Object) error { return nil }
 func (objectDouble) Find(context.Context, shared.ID) (media.Object, error) {
 	return media.Object{}, shared.ErrNotFound
 }
-func (objectDouble) Seal(context.Context, media.Object) error             { return nil }
-func (objectDouble) Held(context.Context, int) ([]media.Object, error)    { return nil, nil }
-func (objectDouble) Settle(context.Context, media.Object) error           { return nil }
+func (objectDouble) Seal(context.Context, media.Object) error          { return nil }
+func (objectDouble) Held(context.Context, int) ([]media.Object, error) { return nil, nil }
+func (objectDouble) Settle(context.Context, media.Object) error        { return nil }
+func (objectDouble) Revive(context.Context, []shared.ID, *time.Time) (Revival, error) {
+	return Revival{}, nil
+}
+func (objectDouble) Claim(context.Context, shared.ID) error               { return nil }
 func (objectDouble) AdjustRefCount(context.Context, shared.ID, int) error { return nil }
 func (objectDouble) MarkDeleted(context.Context, shared.ID, time.Time) (bool, error) {
 	return false, nil
 }
-func (objectDouble) Recount(context.Context, time.Time) error { return nil }
-func (objectDouble) MarkOrphans(context.Context, time.Time, Thresholds) (int, error) {
+func (objectDouble) LockBatch(context.Context, shared.ID, int) ([]shared.ID, error) { return nil, nil }
+func (objectDouble) Recount(context.Context, []shared.ID, time.Time) error          { return nil }
+func (objectDouble) MarkOrphans(context.Context, []shared.ID, time.Time, Thresholds) (int, error) {
 	return 0, nil
 }
 func (objectDouble) TakeOrphans(context.Context, time.Time, int) ([]Orphan, error) {
 	return nil, nil
 }
-func (objectDouble) RemoveRows(context.Context, []shared.ID) (int, error) { return 0, nil }
+func (objectDouble) RemoveRows(context.Context, []shared.ID) ([]shared.ID, error) { return nil, nil }
 func (objectDouble) ReferencingItems(context.Context, shared.ID) ([]ItemRef, error) {
 	return nil, nil
 }

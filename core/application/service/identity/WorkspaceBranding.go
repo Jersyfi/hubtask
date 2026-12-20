@@ -275,13 +275,8 @@ func (h SetWorkspacePicture) Execute(
 		if err := b.Branding.Set(ctx, after, now); err != nil {
 			return err
 		}
-		if err := b.Objects.AdjustRefCount(ctx, mediaID, 1); err != nil {
+		if err := mediarepo.Replace(ctx, b.Objects, mediaID, replaced); err != nil {
 			return err
-		}
-		if !replaced.IsZero() {
-			if err := b.Objects.AdjustRefCount(ctx, replaced, -1); err != nil {
-				return err
-			}
 		}
 		answer = after
 		return b.record(ctx, actor, WorkspacePictureSetAction, now, audit.Change{
@@ -353,7 +348,7 @@ func (h RemoveWorkspacePicture) Execute(
 		if err := b.Branding.Set(ctx, after, now); err != nil {
 			return err
 		}
-		if err := b.Objects.AdjustRefCount(ctx, removed, -1); err != nil {
+		if err := mediarepo.Release(ctx, b.Objects, removed); err != nil {
 			return err
 		}
 		answer = after

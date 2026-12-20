@@ -38,6 +38,7 @@ const MaxFilesPerCI = 500
 type Files interface {
 	mediarepo.CiFiles
 	Find(ctx context.Context, id shared.ID) (media.Object, error)
+	Claim(ctx context.Context, id shared.ID) error
 	AdjustRefCount(ctx context.Context, id shared.ID, delta int) error
 }
 
@@ -120,7 +121,7 @@ func (s Inventory) linkFile(ctx context.Context, ciID, mediaID shared.ID, attach
 		if err != nil || !removed {
 			return false, err
 		}
-		return true, s.Files.AdjustRefCount(ctx, mediaID, -1)
+		return true, mediarepo.Release(ctx, s.Files, mediaID)
 	}
 	count, err := s.Files.CountCiMedia(ctx, ciID)
 	if err != nil {
@@ -142,7 +143,7 @@ func (s Inventory) linkFile(ctx context.Context, ciID, mediaID shared.ID, attach
 	if err != nil || !added {
 		return false, err
 	}
-	return true, s.Files.AdjustRefCount(ctx, mediaID, 1)
+	return true, mediarepo.ClaimInOrder(ctx, s.Files, []shared.ID{mediaID}, nil)
 }
 
 // mayHold refuses an upload the media context does not stand behind, or one the writer neither

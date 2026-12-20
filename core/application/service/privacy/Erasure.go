@@ -358,6 +358,11 @@ func (e Eraser) erase(
 		if err := e.finishAccount(ctx, subject, plan.Account, now, &erased); err != nil {
 			return err
 		}
+		// Decided again and marked before the bytes go, the person's picture cleared by now: a
+		// file placed since OrphanedMedia stays, and a marked one is claimed by nothing.
+		if orphaned, err = e.Erasure.MarkMedia(ctx, orphaned, now); err != nil {
+			return err
+		}
 		if e.LastMember != nil && (erased.AccountAnonymised || erased.AccountRemoved) {
 			if _, err := e.LastMember.AfterMemberLeft(ctx, actor.TenantID, held); err != nil {
 				return err
@@ -572,14 +577,31 @@ func (e Eraser) finishAccount(
 
 // discardBytes removes what the object store holds, and counts what actually went.
 //
-// A medium the store will not release keeps its row and is left to the media reconciliation, which
-// is the job that exists for exactly this (data-protection.md §5). Failing the whole erasure
-// over one file would leave the erasure half done and the case still open.
+// Only media MarkMedia marked arrive here, and each is asked again under its lock before its bytes
+// go and before its row goes: a pass may have revived it since (data-protection.md §5). One the
+// store will not release keeps its marked row and is left to the media reconciliation, which is
+// the job that exists for exactly this. Failing the whole erasure over one file would leave the
+// erasure half done and the case still open.
 func (e Eraser) discardBytes(
 	ctx context.Context, actor appshared.ActorContext, media []repository.Medium, now time.Time,
 ) int {
 	discarded := 0
 	for _, medium := range media {
+		var unnamed bool
+		err := e.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+			var err error
+			unnamed, err = e.Erasure.Unnamed(ctx, medium.ID)
+			return err
+		})
+		if err != nil {
+			slog.WarnContext(ctx, "an erased medium could not be asked about",
+				slog.String("media_id", medium.ID.String()),
+				slog.String("error", shared.AsError(err).Code))
+			continue
+		}
+		if !unnamed {
+			continue
+		}
 		if e.Objects != nil {
 			if err := e.Objects.Delete(ctx, medium.StorageKey); err != nil {
 				slog.WarnContext(ctx, "an erased medium's bytes could not be removed",
@@ -589,13 +611,17 @@ func (e Eraser) discardBytes(
 			}
 		}
 
-		err := e.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-			if err := e.Removals.Record(ctx, []lifecycle.Removal{{
-				Entity: "media_object", EntityID: medium.ID, Reason: lifecycle.DeletedByErasure,
-			}}, now, now.Add(e.TombstoneWindow)); err != nil {
+		// A crash here leaves a marked row without bytes. No claim reaches a marked row, and the
+		// pass takes it once its grace ends; a key that is gone deletes successfully at the store.
+		removed := false
+		err = e.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+			var err error
+			if removed, err = e.Erasure.DiscardMedium(ctx, medium.ID); err != nil || !removed {
 				return err
 			}
-			return e.Erasure.DiscardMedium(ctx, medium.ID)
+			return e.Removals.Record(ctx, []lifecycle.Removal{{
+				Entity: "media_object", EntityID: medium.ID, Reason: lifecycle.DeletedByErasure,
+			}}, now, now.Add(e.TombstoneWindow))
 		})
 		if err != nil {
 			slog.WarnContext(ctx, "an erased medium's row could not be removed",
@@ -603,7 +629,9 @@ func (e Eraser) discardBytes(
 				slog.String("error", shared.AsError(err).Code))
 			continue
 		}
-		discarded++
+		if removed {
+			discarded++
+		}
 	}
 	return discarded
 }

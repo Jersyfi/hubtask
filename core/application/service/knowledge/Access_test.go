@@ -118,7 +118,14 @@ func (s *store) AttachMedia(_ context.Context, page, object shared.ID) error {
 	return nil
 }
 func (s *store) CountMedia(_ context.Context, page shared.ID) (int, error) {
-	return len(s.media[page]), nil
+	count := 0
+	cover := s.pages[page].Cover
+	for _, object := range s.media[page] {
+		if cover == nil || cover.Source != domain.CoverImage || cover.Key != object.String() {
+			count++
+		}
+	}
+	return count, nil
 }
 
 // changes keeps what the change log was told.

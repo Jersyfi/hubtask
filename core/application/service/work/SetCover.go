@@ -8,6 +8,7 @@ import (
 	"errors"
 	"time"
 
+	mediarepo "github.com/Jersyfi/hubtask/core/application/repository/media"
 	metarepo "github.com/Jersyfi/hubtask/core/application/repository/meta"
 	"github.com/Jersyfi/hubtask/core/application/repository/outbox"
 	changelog "github.com/Jersyfi/hubtask/core/application/repository/sync"
@@ -46,6 +47,8 @@ const (
 // used at all, is the media domain's answer (media.Object.Attachable).
 type MediaReferences interface {
 	Find(ctx context.Context, id shared.ID) (media.Object, error)
+	// Claim counts an added reference and refuses an object marked for deletion (UC-MED-03).
+	Claim(ctx context.Context, id shared.ID) error
 	AdjustRefCount(ctx context.Context, id shared.ID, delta int) error
 }
 
@@ -367,15 +370,8 @@ func (w CoverWriter) adjustReferences(ctx context.Context, before, after domain.
 		return nil
 	}
 
-	if !arrived.IsZero() {
-		if err := w.Media.AdjustRefCount(ctx, arrived, 1); err != nil {
-			return err
-		}
-	}
-	if !displaced.IsZero() {
-		return w.Media.AdjustRefCount(ctx, displaced, -1)
-	}
-	return nil
+	// The lower id first, as every transaction that moves two media rows (mediarepo.Replace).
+	return mediarepo.Replace(ctx, w.Media, arrived, displaced)
 }
 
 // recordActivity writes the step of the entry's own history.

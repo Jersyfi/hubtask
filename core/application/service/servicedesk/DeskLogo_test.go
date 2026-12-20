@@ -44,6 +44,11 @@ func (o *logoObjects) Find(_ context.Context, id shared.ID) (media.Object, error
 	return object, nil
 }
 
+// Claim counts as an added reference does.
+func (o *logoObjects) Claim(ctx context.Context, id shared.ID) error {
+	return o.AdjustRefCount(ctx, id, 1)
+}
+
 func (o *logoObjects) AdjustRefCount(_ context.Context, id shared.ID, delta int) error {
 	o.counts[id] += delta
 	return nil

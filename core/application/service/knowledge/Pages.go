@@ -595,6 +595,13 @@ func (h UpdatePage) write(ctx context.Context, actor appshared.ActorContext, cmd
 	if err := h.Space.authorizeWrite(ctx, actor, place.HubID, place.ID, PageChangedAction, pageTarget); err != nil {
 		return Written{}, err
 	}
+	// An image cover places its file on the page (UC-MED-03), judged as a picture's attach is.
+	judged := coverImage(place, cmd.Change)
+	if !judged.IsZero() {
+		if err := h.Space.judgeCoverFile(ctx, actor, place.ID, judged); err != nil {
+			return Written{}, err
+		}
+	}
 	var out Written
 	err = h.Space.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		current, err := h.Space.find(ctx, cmd.PageID, true)
@@ -603,6 +610,14 @@ func (h UpdatePage) write(ctx context.Context, actor appshared.ActorContext, cmd
 		}
 		if cmd.ExpectedVersion != 0 && cmd.ExpectedVersion != current.Version {
 			return shared.ErrVersionConflict.WithDetail("pages.version_conflict")
+		}
+		if file := coverImage(current, cmd.Change); file != judged {
+			// The cover changed since it was judged: the file was not.
+			return shared.ErrVersionConflict.WithDetail("pages.version_conflict")
+		} else if !file.IsZero() {
+			if err := h.Space.placeCoverFile(ctx, current.ID, file); err != nil {
+				return err
+			}
 		}
 		change := cmd.Change
 		// In a space with drafts a published page's title and body change in its draft; its readers

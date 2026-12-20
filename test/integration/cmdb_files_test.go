@@ -59,7 +59,7 @@ func TestAnObjectsFilesStayInItsWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		return repo.Recount(ctx, created)
+		return recountWorkspace(ctx, created)
 	}); err != nil {
 		t.Fatal(err)
 	}

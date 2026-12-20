@@ -32,9 +32,16 @@ type reclaimable struct {
 	held    []mediadomain.Object
 }
 
-func (r *reclaimable) Recount(context.Context, time.Time) error { return nil }
+// LockBatch answers one row, once: a pass of one batch.
+func (r *reclaimable) LockBatch(_ context.Context, after shared.ID, _ int) ([]shared.ID, error) {
+	if !after.IsZero() {
+		return nil, nil
+	}
+	return []shared.ID{shared.ID("00000000-0000-4000-8000-000000000001")}, nil
+}
+func (r *reclaimable) Recount(context.Context, []shared.ID, time.Time) error { return nil }
 func (r *reclaimable) MarkOrphans(
-	context.Context, time.Time, mediarepo.Thresholds,
+	context.Context, []shared.ID, time.Time, mediarepo.Thresholds,
 ) (int, error) {
 	return len(r.orphans), nil
 }
@@ -48,9 +55,9 @@ func (r *reclaimable) TakeOrphans(
 	return r.orphans, nil
 }
 
-func (r *reclaimable) RemoveRows(_ context.Context, ids []shared.ID) (int, error) {
+func (r *reclaimable) RemoveRows(_ context.Context, ids []shared.ID) ([]shared.ID, error) {
 	r.orphans = nil
-	return len(ids), nil
+	return ids, nil
 }
 
 func (r *reclaimable) Insert(context.Context, mediadomain.Object) error { return nil }
@@ -60,7 +67,11 @@ func (r *reclaimable) Find(context.Context, shared.ID) (mediadomain.Object, erro
 func (r *reclaimable) Seal(context.Context, mediadomain.Object) error          { return nil }
 func (r *reclaimable) Held(context.Context, int) ([]mediadomain.Object, error) { return r.held, nil }
 func (r *reclaimable) Settle(context.Context, mediadomain.Object) error        { return nil }
-func (r *reclaimable) AdjustRefCount(context.Context, shared.ID, int) error    { return nil }
+func (r *reclaimable) Revive(context.Context, []shared.ID, *time.Time) (mediarepo.Revival, error) {
+	return mediarepo.Revival{}, nil
+}
+func (r *reclaimable) Claim(context.Context, shared.ID) error               { return nil }
+func (r *reclaimable) AdjustRefCount(context.Context, shared.ID, int) error { return nil }
 func (r *reclaimable) MarkDeleted(context.Context, shared.ID, time.Time) (bool, error) {
 	return false, nil
 }
