@@ -46405,6 +46405,7 @@ components:
             answered today are `mail`, `storage`, `tracing`, `web_ui`, `backup_encryption`,
             `backup_targets`, `ai_suggestions`, `query_from_words`, `semantic_search`, `natural_ordering`,
             `sign_in_rules`, `search_filter`, `structure`, `structure_enforced`, `setup_open`,
+            `offline_moves`,
             `mail_domain` (the operator's receiving domain is set, so a workspace's mail intake has
             an address there) and `encryption` (the installation holds an encryption key, so a
             secret a workspace keeps - a webhook's signing secret, a backup target's or a
