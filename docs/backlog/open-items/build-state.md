@@ -87,14 +87,14 @@ State on 2026-12-20:
   checkpoint's CI run; then stage 2's cut.
 - Alert 153 waits on the owner (`stages/s1.md`, *Not done*).
 - Stage 2: steps 1 to 10 are built; the second fix review is answered in `stages/s2.md`,
-  *Reviews*: findings 1 to 4, 8, 10 to 12 and the checkpoint's finding 8 fixed (`09454e557` to
-  `807354d1a`); a stale integration test fixed; the final gates ran (*Record*). Next, in order:
-  (1) findings 5, 6, 7 and 9 of the second fix review (`s2.md`, *Not done*; 7 needs a migration
-  for a copy's source); (2) the tests for the page's attach and cover and `BoardStore.nameCopies`;
-  (3) the scene `pictures-refused` beside the screens and `error={failure}` on `UploadField` in
-  `PictureField.svelte` and `DeskLogoPanel.svelte`; (4) the independent review of this round;
-  (5) the final gates again on the last tree; then the row above `done (worker)` and the
-  checkpoint's CI run.
+  *Reviews*: findings 1 to 6, 8 to 12 and the checkpoint's finding 8 fixed (`09454e557` to
+  `9d9a51c0c`); the final gates ran on `807354d1a` (*Record*). Next, in order: (1) finding 7 of
+  the second fix review (`s2.md`, *Not done*; needs a migration for a copy's source) and the
+  cover that is an office file; (2) the tests for the page's attach and cover and
+  `BoardStore.nameCopies`; (3) the scene `pictures-refused` beside the screens and
+  `error={failure}` on `UploadField` in `PictureField.svelte` and `DeskLogoPanel.svelte`; (4) the
+  independent review of this round; (5) the final gates again on the last tree; then the row
+  above `done (worker)` and the checkpoint's CI run.
 - For stage 6: the design system's `Banner` gives its warning tone `role="alert"`; the privacy
   case's waiting banner needs a status read in the page's order (`clients.md` §2). A `role` (or
   `live`) property on `Banner` that leaves today's users as they are, with its story and test, then
