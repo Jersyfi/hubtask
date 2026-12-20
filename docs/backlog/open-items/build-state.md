@@ -62,7 +62,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | 0 Housekeeping on GitHub | closed (2026-12-19) | no stage file: nothing on the branch |
 | U.1 Import kinds (#1982), own pull request | closed (merged 2026-12-19) | its pull request |
 | U.2 Files claimed (#2030), own pull request | closed (merged 2026-12-20) | its pull request (#2035) |
-| 1 Supply chain and CI | in progress: #2037's walk, the gates and the checkpoint open | `stages/s1.md` |
+| 1 Supply chain and CI | done (worker) | `stages/s1.md` |
 | 2 Files, erasure and privacy | open | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | open | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | open | `stages/s4.md` |
@@ -78,17 +78,11 @@ alone five times and its cause is found and recorded; it is never retried until 
 
 State on 2026-12-20:
 
-- `main` with the file fix (#2035), #1929 and #1939 is taken in (merge `6ebcee93b`). The concept's
-  planned migrations moved by three (0481 to 0499); the specification says what the file fix
-  built, and stage 2 builds none of it again.
-- Stage 1: the review's findings are answered (`stages/s1.md`, *Reviews*). The storm's cause was
-  the test's own connections, not the database: see *The storm* in `stages/s1.md` for the pool
-  wait and the run after the fix.
-- Next: #2037's walk `whiteboardcards` alone five times on its head (worktree
-  `open-items-dep-2037` is made, nothing installed yet) and the walk's wait for the second message
-  (`stages/s1.md`, *Dependabot*); #1940's CI; then the checkpoint's gates on the final tree
-  (`make generate`, `make check`, `make verify`, `make gate-integration`, `make gate-data`,
-  `make gate-upgrade`), the independent review of the new commits and one CI run by hand.
+- Stage 1 is done by its worker: the second review's findings answered, the restore walk's gap
+  fixed in the product, the checkpoint's gates green, the storms run five times each
+  (`stages/s1.md`, *Record of the second round*). Factor 2 failed once in ten local runs.
+- Next: the review of the stage's second round (from `444494170`), one CI run by hand on the
+  pushed head, then stage 2's cut.
 - Alert 153 waits on the owner (`stages/s1.md`, *Not done*).
 
 ## 6. Decisions
