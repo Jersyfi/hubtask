@@ -93,7 +93,7 @@ func endSignIn(
 	return ended
 }
 
-// UC-PRV-03 check 3 (#1545): an account that ends loses every way in and every connection to
+// UC-PRV-03 check 3: an account that ends loses every way in and every connection to
 // another server, and the same person's account in another workspace keeps all of its own.
 func TestEndingSignInRemovesEveryWayInOfOneWorkspacesAccount(t *testing.T) {
 	ctx := context.Background()
@@ -134,7 +134,7 @@ func TestEndingSignInRemovesEveryWayInOfOneWorkspacesAccount(t *testing.T) {
 	}
 }
 
-// Point 4, option (1): an account a hold keeps loses its connections to other servers and keeps
+// UC-PRV-03 check 13: an account a hold keeps loses its connections to other servers and keeps
 // the rest of its ways in, its passkeys included.
 func TestAKeptAccountLosesItsFileStoresAndKeepsItsPasskeys(t *testing.T) {
 	ctx := context.Background()

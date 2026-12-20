@@ -284,7 +284,7 @@ func (e Eraser) erase(
 		}
 		// The connections to other servers go in every erasure, for the same reason. A kept
 		// account keeps its other ways in, its password and passkeys, so the person still signs
-		// in (point 4's option (1)); an account that ends loses them all.
+		// in (UC-PRV-03 check 13); an account that ends loses them all.
 		ended, err := e.Erasure.EndSignIn(ctx, subject, plan.Account != domain.AccountKept, now)
 		if err != nil {
 			return err

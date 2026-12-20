@@ -1057,7 +1057,7 @@ func TestAnAnonymisationLeavesWhatThePersonWroteOutsideEntries(t *testing.T) {
 	}
 }
 
-// UC-PRV-03 check 3 (#1545): an erasure that ends the account ends every way in, and the trail
+// UC-PRV-03 check 3: an erasure that ends the account ends every way in, and the trail
 // counts each kind; a passkey counts among the credentials.
 func TestAnErasureEndsEverySignInAndCountsEachKind(t *testing.T) {
 	h := newErasureHarness()
@@ -1091,7 +1091,7 @@ func TestAnErasureEndsEverySignInAndCountsEachKind(t *testing.T) {
 	}
 }
 
-// Point 4, option (1): an account a hold keeps loses its connections to other servers and keeps
+// UC-PRV-03 check 13: an account a hold keeps loses its connections to other servers and keeps
 // its passkeys and the rest of its ways in.
 func TestAKeptAccountEndsOnlyItsConnections(t *testing.T) {
 	h := newErasureHarness()

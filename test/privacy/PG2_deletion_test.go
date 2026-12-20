@@ -562,7 +562,7 @@ func seedWaysIn(ctx context.Context, t *testing.T, tenant, subject shared.ID) {
 	}
 }
 
-// PG-2 for the mode that keeps the account row (#1545): the sweep finds the person in no table of
+// PG-2 for the mode that keeps the account row (UC-PRV-03 check 3): the sweep finds the person in no table of
 // a way in or a connection to another server.
 func TestPG2AnAnonymisationLeavesNoWayIn(t *testing.T) {
 	ctx := context.Background()
