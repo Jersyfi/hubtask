@@ -13,6 +13,7 @@ import (
 	adminservice "github.com/Jersyfi/hubtask/core/application/service/admin"
 	"github.com/Jersyfi/hubtask/core/domain/event"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/port/persistence"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres"
 )
 
@@ -109,5 +110,39 @@ func TestTheMachineGivesAnOwnerlessWorkspaceAnOwner(t *testing.T) {
 
 	if err := machine.Execute(ctx, slug, memberAddress); shared.AsError(err).DetailCode != "admin.workspace_has_owner" {
 		t.Errorf("a second grant answered %v, want admin.workspace_has_owner", err)
+	}
+}
+
+// Today a role at any scope makes an account a member the machine may name the owner: a guest of
+// one collection is one, as an auditor is. Pinned so that a narrower rule, the workspace's own
+// roles from member up, changes this answer visibly.
+func TestAGuestOfOneCollectionCountsAsAMember(t *testing.T) {
+	ctx := context.Background()
+	admin := adminPool(ctx, t)
+	uow := postgres.NewUnitOfWork(appPool(ctx, t))
+	tenant := seedWorkspace(ctx, t, "guestonly")
+	guest := freshID(t)
+	for _, statement := range []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO account (id, tenant_id, email, display_name, status) VALUES ($1, $2, $3, 'Gil', 'ACTIVE')`,
+			[]any{guest.String(), tenant.String(), "gil-" + strings.ReplaceAll(guest.String(), "-", "") + "@example.org"}},
+		{`INSERT INTO membership (id, tenant_id, account_id, scope_type, scope_id, role)
+		  VALUES ($1, $2, $3, 'COLLECTION', $4, 'GUEST')`,
+			[]any{freshID(t).String(), tenant.String(), guest.String(), freshID(t).String()}},
+	} {
+		if _, err := admin.Exec(ctx, statement.sql, statement.args...); err != nil {
+			t.Fatalf("seeding: %v\n%s", err, statement.sql)
+		}
+	}
+	var held bool
+	err := uow.Within(ctx, persistence.Scope{TenantID: tenant}, func(ctx context.Context) error {
+		var err error
+		held, err = postgres.NewMembershipRepository().HoldsAny(ctx, guest)
+		return err
+	})
+	if err != nil || !held {
+		t.Errorf("a guest of one collection holds a role: %v (%v), want true", held, err)
 	}
 }
