@@ -1287,6 +1287,12 @@ async function ladderAllows(fields: Record<string, unknown>, storage: Storage): 
   return !Array.isArray(above.children) || above.children.includes(level);
 }
 
+/** Whether the copy holds an entry that is not deleted. */
+async function holds(storage: Storage, itemId: string): Promise<boolean> {
+  const record = await storage.get<StoredRecord<Document>>('items', itemId);
+  return record !== undefined && !record.tombstone;
+}
+
 export async function mutationFor(
   method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
@@ -1299,6 +1305,14 @@ export async function mutationFor(
   if (method === 'POST' && pathname === '/items') {
     if (!(await ladderAllows(fields, helpers.storage))) return undefined;
     return { kind: 'ITEM_CREATE', itemId: helpers.mintId(), payload: fields };
+  }
+
+  // A change written into an entry the copy lacks would predict a partial entry (#1894, C-88):
+  // it goes directly online and is refused offline. A deletion and the entry's own records - a
+  // reminder, the series - file a record of their own and stay queued.
+  const into = /^\/items\/([^/:]+)(?::(?:complete|reopen|assign|unassign|move|reorder)|\/(?:due|custom-fields\/[^/]+|labels\/[^/]+|members\/[^/]+|attachments\/[^/]+|comments))?$/.exec(pathname);
+  if (into?.[1] && !(method === 'DELETE' && pathname === `/items/${into[1]}`) && !(await holds(helpers.storage, into[1]))) {
+    return undefined;
   }
 
   let match = /^\/items\/([^/:]+)$/.exec(pathname);

@@ -223,6 +223,28 @@ test('SET_ADD, SET_REMOVE, ITEM_DELETE, COMMENT_ADD', async () => {
   );
 });
 
+test('UC-SYN-01 check 3: a change to an entry the copy lacks is not queued, so no partial entry is predicted', async () => {
+  const storage = await workspace();
+  await storage.put('items', 'i-dead', { ...record({ id: 'i-dead', title: 'gone', collection_id: COLLECTION }), tombstone: true });
+  const h = helpers(storage);
+  for (const id of ['i-absent', 'i-dead']) {
+    const writes: [method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown][] = [
+      ['PATCH', `/items/${id}`, { title: 'renamed' }],
+      ['POST', `/items/${id}:complete`],
+      ['POST', `/items/${id}:assign`, { account_id: 'acc-2' }],
+      ['PUT', `/items/${id}/due`, { due_at: '2026-12-24T00:00:00Z' }],
+      ['PUT', `/items/${id}/custom-fields/urgency`, { value: 'high' }],
+      ['POST', `/items/${id}:move`, { target_collection_id: COLLECTION, before_item_id: null }],
+      ['PUT', `/items/${id}/labels/l-1`],
+      ['DELETE', `/items/${id}/members/acc-1`],
+      ['POST', `/items/${id}/comments`, { body: 'soon' }],
+    ];
+    for (const [method, path, body] of writes) {
+      assert.equal(await mutationFor(method, path, body, h), undefined, `${method} ${path} was queued`);
+    }
+  }
+});
+
 test('ENTITY_*: the vocabulary written offline, a versioned change against the version the copy holds', async () => {
   const storage = await workspace();
   await storage.put('entry_types', 't-1', { ...record({ id: 't-1', key: 'bug', name: 'Bug', level: 'TASK' }), version: 4 });
