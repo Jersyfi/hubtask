@@ -89,11 +89,14 @@ export class Session {
     return until(`${selector}${name === null ? '' : ` named "${name}"`}`, () => this.find(selector, name, { exact }), ms);
   }
 
-  /** Finds and clicks it, again while it is still moving into place (a sheet sliding in). */
+  /**
+   * Finds and clicks it, again while it is still moving into place (a sheet sliding in), and only
+   * once it is available: an unavailable control is drawn and answers a press with nothing.
+   */
   click(selector, name = null, { exact = true, ms = 30_000 } = {}) {
     return until(`to click ${selector}${name === null ? '' : ` named "${name}"`}`, async () => {
       const element = await this.find(selector, name, { exact });
-      if (element === null) return false;
+      if (element === null || !(await element.available())) return false;
       await element.click();
       return true;
     }, ms);
@@ -162,6 +165,11 @@ export class Element {
   /** Selects the field's text, so typing replaces it without the blur a clear ends with. */
   select() {
     return this.session.script('arguments[0].focus(); arguments[0].select();', { [ELEMENT]: this.id });
+  }
+
+  /** Whether a press reaches it: neither disabled nor marked unavailable. */
+  available() {
+    return this.session.script('return !arguments[0].disabled && arguments[0].getAttribute("aria-disabled") !== "true";', { [ELEMENT]: this.id });
   }
 
   /** Whether the field takes typing: not read-only, not disabled. */
