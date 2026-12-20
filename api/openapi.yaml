@@ -45732,7 +45732,8 @@ components:
             CONTAINER_CREATE, CONTAINER_PATCH, CONTAINER_DELETE,
             LABEL_CREATE, LABEL_PATCH, LABEL_DELETE,
             BUCKET_CREATE, BUCKET_PATCH, BUCKET_DELETE,
-            ENTITY_UPSERT, ENTITY_PATCH, ENTITY_DELETE]
+            ENTITY_UPSERT, ENTITY_PATCH, ENTITY_DELETE,
+            PAGE_MOVE, WHITEBOARD_MOVE, CONTAINER_REORDER]
           description: |
             What the device did. The entry's kinds name it by `item_id`. A reminder, a recurrence
             rule, a container, a label and a bucket travel whole on creation (`*_CREATE`, the
@@ -45746,6 +45747,14 @@ components:
             ordinary creations. `ENTITY_UPSERT`, `ENTITY_PATCH` and `ENTITY_DELETE` are about an
             entity of the workspace's vocabulary, named by `entity` and `entity_key`. A kind this
             build does not know is `sync.kind_unknown`.
+            `PAGE_MOVE`, `WHITEBOARD_MOVE` and `CONTAINER_REORDER` name their subject by
+            `entity_id` and carry the online move's body as `payload`: a page's `parent_id` and
+            `after_id`, a board's `parent_page_id` and `after_id`, a hub's or collection's
+            `before_container_id`. The latest move wins on the place's own clock; a move older
+            than the place's is answered MERGED with the subject as it stands. A move the online
+            use case refuses is REJECTED with its code. Moving a collection to another hub has no
+            kind: it stays online. A server answers these kinds where
+            `Capabilities.features.offline_moves` is true.
         item_id: { type: string, format: uuid, description: "Assigned by the client (UUIDv7), including on CREATE" }
         entity:
           type: [string, "null"]
@@ -45777,7 +45786,8 @@ components:
           format: uuid
           description: |
             The reminder, recurrence rule, container, label or bucket the mutation is about,
-            assigned by the client (UUIDv7) on its creation. Absent on the entry's kinds.
+            assigned by the client (UUIDv7) on its creation; the page, board, hub or collection a
+            move names. Absent on the entry's kinds.
         container_id:
           type: [string, "null"]
           format: uuid
@@ -45824,7 +45834,13 @@ components:
         op_id: { type: string, format: uuid }
         result: { type: string, enum: [APPLIED, MERGED, REJECTED, CONFLICT] }
         entity_id: { type: [string, "null"], format: uuid }
-        server_state: { type: [object, "null"], additionalProperties: true }
+        server_state:
+          type: [object, "null"]
+          additionalProperties: true
+          description: >
+            The subject as the server holds it, on APPLIED and MERGED, and on a move's REJECTED
+            where the caller still reads the subject, so the device's copy returns to where it
+            stands.
         placed_element:
           type: [string, "null"]
           format: uuid
@@ -46410,6 +46426,10 @@ components:
             both can be written (`PATCH /containers/{containerId}/structure`,
             `PATCH /tenant/structure`). It does not say that entries already obey `levels` and
             `fields`; a client offers only what they allow either way.
+
+            `offline_moves`, a property of this version as well, says that `POST /sync:push` applies
+            `PAGE_MOVE`, `WHITEBOARD_MOVE` and `CONTAINER_REORDER`; a client queues an offline move
+            only where it is true.
 
             `query_from_words` says that `POST /query:ask` can answer the caller: it follows
             `ai_suggestions`, and a client without it draws no question field beside the query.

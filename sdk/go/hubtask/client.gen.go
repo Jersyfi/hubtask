@@ -11188,6 +11188,7 @@ const (
 	CONTAINERCREATE  SyncMutationKind = "CONTAINER_CREATE"
 	CONTAINERDELETE  SyncMutationKind = "CONTAINER_DELETE"
 	CONTAINERPATCH   SyncMutationKind = "CONTAINER_PATCH"
+	CONTAINERREORDER SyncMutationKind = "CONTAINER_REORDER"
 	ENTITYDELETE     SyncMutationKind = "ENTITY_DELETE"
 	ENTITYPATCH      SyncMutationKind = "ENTITY_PATCH"
 	ENTITYUPSERT     SyncMutationKind = "ENTITY_UPSERT"
@@ -11198,6 +11199,7 @@ const (
 	LABELDELETE      SyncMutationKind = "LABEL_DELETE"
 	LABELPATCH       SyncMutationKind = "LABEL_PATCH"
 	MOVE             SyncMutationKind = "MOVE"
+	PAGEMOVE         SyncMutationKind = "PAGE_MOVE"
 	RECURRENCECREATE SyncMutationKind = "RECURRENCE_CREATE"
 	RECURRENCEDELETE SyncMutationKind = "RECURRENCE_DELETE"
 	RECURRENCEPATCH  SyncMutationKind = "RECURRENCE_PATCH"
@@ -11207,6 +11209,7 @@ const (
 	SETADD           SyncMutationKind = "SET_ADD"
 	SETREMOVE        SyncMutationKind = "SET_REMOVE"
 	TEMPLATEAPPLY    SyncMutationKind = "TEMPLATE_APPLY"
+	WHITEBOARDMOVE   SyncMutationKind = "WHITEBOARD_MOVE"
 )
 
 // Valid indicates whether the value is a known member of the SyncMutationKind enum.
@@ -11225,6 +11228,8 @@ func (e SyncMutationKind) Valid() bool {
 	case CONTAINERDELETE:
 		return true
 	case CONTAINERPATCH:
+		return true
+	case CONTAINERREORDER:
 		return true
 	case ENTITYDELETE:
 		return true
@@ -11246,6 +11251,8 @@ func (e SyncMutationKind) Valid() bool {
 		return true
 	case MOVE:
 		return true
+	case PAGEMOVE:
+		return true
 	case RECURRENCECREATE:
 		return true
 	case RECURRENCEDELETE:
@@ -11263,6 +11270,8 @@ func (e SyncMutationKind) Valid() bool {
 	case SETREMOVE:
 		return true
 	case TEMPLATEAPPLY:
+		return true
+	case WHITEBOARDMOVE:
 		return true
 	default:
 		return false
@@ -16294,6 +16303,7 @@ type Capabilities struct {
 	// `setup_open` is `true` exactly while the installation has no workspace and nobody in its operator register: then `POST /auth/installation:set-up` is offered, and a client shows the setup in place of the sign-in.
 	// Two of them describe this version rather than its configuration, and every installation of it answers them `true`: `sign_in_rules` (`GET /auth/sign-in-rules` is served) and `search_filter` (`POST /search` takes a `filter`, and answers one without `words`). They are here for a client that also talks to an older server, which does not answer them: it can tell rather than probe.
 	// `structure`, a property of this version as well, says that `/presets` is served, that every container read answers its `structure` and `GET /tenant` the workspace's, and that both can be written (`PATCH /containers/{containerId}/structure`, `PATCH /tenant/structure`). It does not say that entries already obey `levels` and `fields`; a client offers only what they allow either way.
+	// `offline_moves`, a property of this version as well, says that `POST /sync:push` applies `PAGE_MOVE`, `WHITEBOARD_MOVE` and `CONTAINER_REORDER`; a client queues an offline move only where it is true.
 	// `query_from_words` says that `POST /query:ask` can answer the caller: it follows `ai_suggestions`, and a client without it draws no question field beside the query.
 	// `ai_suggestions` and `semantic_search` are the same two names `degraded_features` uses in `/meta/health`, so a client reading either learns about one feature. Both are answered for the caller's workspace rather than for the installation, because an AI provider is configured per workspace; an anonymous caller, who can neither search nor ask, reads `false` for both, and so does a person who keeps their own content out of AI - no AI action is offered to them. `semantic_search` needs the store *and* a provider that embeds: a database carrying pgvector with nobody to produce vectors searches lexically, which is complete but is not the feature.
 	// `natural_ordering` says whether names sort under the ICU root collation here - the same order on every installation, `Ä` beside `A` - or under the database's own locale where PostgreSQL was built without ICU. Names sort either way; a client that orders a list itself with `Intl.Collator` reads here whether the server already ordered it the same way.
@@ -28641,7 +28651,8 @@ type SyncMutation struct {
 	Entity *SyncMutationEntity `json:"entity,omitempty"`
 
 	// EntityId The reminder, recurrence rule, container, label or bucket the mutation is about,
-	// assigned by the client (UUIDv7) on its creation. Absent on the entry's kinds.
+	// assigned by the client (UUIDv7) on its creation; the page, board, hub or collection a
+	// move names. Absent on the entry's kinds.
 	EntityId *openapi_types.UUID `json:"entity_id,omitempty"`
 
 	// EntityKey The entity an `ENTITY_*` mutation names: its key, or for an `entry_link` the identifier the client assigned (UUIDv7).
@@ -28669,6 +28680,14 @@ type SyncMutation struct {
 	// ordinary creations. `ENTITY_UPSERT`, `ENTITY_PATCH` and `ENTITY_DELETE` are about an
 	// entity of the workspace's vocabulary, named by `entity` and `entity_key`. A kind this
 	// build does not know is `sync.kind_unknown`.
+	// `PAGE_MOVE`, `WHITEBOARD_MOVE` and `CONTAINER_REORDER` name their subject by
+	// `entity_id` and carry the online move's body as `payload`: a page's `parent_id` and
+	// `after_id`, a board's `parent_page_id` and `after_id`, a hub's or collection's
+	// `before_container_id`. The latest move wins on the place's own clock; a move older
+	// than the place's is answered MERGED with the subject as it stands. A move the online
+	// use case refuses is REJECTED with its code. Moving a collection to another hub has no
+	// kind: it stays online. A server answers these kinds where
+	// `Capabilities.features.offline_moves` is true.
 	Kind SyncMutationKind `json:"kind"`
 
 	// OpId The idempotency key. The server keeps it for the maximum offline window - the `tombstone_window_days` a pull answers, 90 days by default - so a mutation pushed again within that window takes effect exactly once.
@@ -28711,6 +28730,14 @@ type SyncMutationEntity string
 // ordinary creations. `ENTITY_UPSERT`, `ENTITY_PATCH` and `ENTITY_DELETE` are about an
 // entity of the workspace's vocabulary, named by `entity` and `entity_key`. A kind this
 // build does not know is `sync.kind_unknown`.
+// `PAGE_MOVE`, `WHITEBOARD_MOVE` and `CONTAINER_REORDER` name their subject by
+// `entity_id` and carry the online move's body as `payload`: a page's `parent_id` and
+// `after_id`, a board's `parent_page_id` and `after_id`, a hub's or collection's
+// `before_container_id`. The latest move wins on the place's own clock; a move older
+// than the place's is answered MERGED with the subject as it stands. A move the online
+// use case refuses is REJECTED with its code. Moving a collection to another hub has no
+// kind: it stays online. A server answers these kinds where
+// `Capabilities.features.offline_moves` is true.
 type SyncMutationKind string
 
 // SyncMutationSet Which set of the entry the element belongs to. For `attachments`, a device that
@@ -28748,7 +28775,9 @@ type SyncMutationResult struct {
 	// PlacedElement On APPLIED of a SET_ADD, the element the server put where it differs from the one sent: an office file the person may only read is attached as their own copy. The set holds this element, and not the one sent. Null where the two are the same.
 	PlacedElement *openapi_types.UUID      `json:"placed_element,omitempty"`
 	Result        SyncMutationResultResult `json:"result"`
-	ServerState   *map[string]interface{}  `json:"server_state,omitempty"`
+
+	// ServerState The subject as the server holds it, on APPLIED and MERGED, and on a move's REJECTED where the caller still reads the subject, so the device's copy returns to where it stands.
+	ServerState *map[string]interface{} `json:"server_state,omitempty"`
 }
 
 // SyncMutationResultResult defines model for SyncMutationResult.Result.

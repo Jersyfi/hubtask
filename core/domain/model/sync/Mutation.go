@@ -44,6 +44,13 @@ const (
 	EntityUpsert MutationKind = "ENTITY_UPSERT"
 	EntityPatch  MutationKind = "ENTITY_PATCH"
 	EntityDelete MutationKind = "ENTITY_DELETE"
+
+	// PageMove, WhiteboardMove and ContainerReorder are a place moved offline: a page or a board
+	// under another page, a hub or a collection among its siblings, named by the subject's
+	// identifier and carrying the online move's body. The latest move wins on the place's clock.
+	PageMove         MutationKind = "PAGE_MOVE"
+	WhiteboardMove   MutationKind = "WHITEBOARD_MOVE"
+	ContainerReorder MutationKind = "CONTAINER_REORDER"
 )
 
 // MutationKinds is the closed set, in the contract's order.
@@ -57,6 +64,7 @@ func MutationKinds() []MutationKind {
 		LabelCreate, LabelPatch, LabelDelete,
 		BucketCreate, BucketPatch, BucketDelete,
 		EntityUpsert, EntityPatch, EntityDelete,
+		PageMove, WhiteboardMove, ContainerReorder,
 	}
 }
 
