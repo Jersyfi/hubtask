@@ -183,6 +183,18 @@ func TestATimerStopsIntoARecord(t *testing.T) {
 	}
 }
 
+// offline-sync.md §4.4: a stop before the start names the start, which a stop pushed from a device
+// is judged against.
+func TestAStopBeforeTheStartNamesTheStart(t *testing.T) {
+	start := time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
+	timer := Timer{AccountID: person, EntryID: entryA, WorkType: "development", StartedAt: start}
+	_, err := timer.Stop(recordID, start.Add(-3*time.Minute), time.UTC)
+	var e *shared.Error
+	if !errors.As(err, &e) || e.DetailCode != "timers.not_started" || e.Params["started_at"] != "2026-11-02T09:00:00Z" {
+		t.Fatalf("a stop before the start answered %v, want timers.not_started naming the start", err)
+	}
+}
+
 func TestAWorkTypeIsHeldToItsBounds(t *testing.T) {
 	if err := CheckWorkType(WorkType{Key: "development", Name: "Development"}); err != nil {
 		t.Fatal(err)

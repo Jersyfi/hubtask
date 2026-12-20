@@ -487,9 +487,11 @@ ahead of it is now, a start more than a day before it is `timers.ran_too_long` -
 and stopped without the server records the minutes it ran, not the minutes the push waited. The
 answer names the caller's account, under which the walk hands the timer out; a stop answers nothing,
 and the record it wrote and the timer's removal arrive with the stream. A stop that finds no timer
-running, or whose moment lies before the running timer's start - a newer timer started on another
-device meanwhile - is answered `MERGED` and changes nothing: the newer timer runs on. While a stop
-waits, the web app reads the timer as stopped.
+running, or whose moment lies more than the skew bound (§4.1) before the running timer's start - a
+newer timer started on another device meanwhile - is answered `MERGED` and changes nothing: the
+newer timer runs on. Within the bound the stop may be the person's own of that timer on a device
+whose clock is behind, so `timers.not_started` stays `REJECTED` and is shown; the refusal names the
+start as `started_at`. While a stop waits, the web app reads the timer as stopped.
 
 The person's own time records are the second: `time_record` (user-experience.md §5.11). An upsert
 records time through `LogTime` - its key is the identifier the device minted, which the server's

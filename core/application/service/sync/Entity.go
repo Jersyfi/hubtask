@@ -5,6 +5,7 @@ package sync
 
 import (
 	"context"
+	"time"
 
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
@@ -97,16 +98,37 @@ func judgeEntity(m Mutation) error {
 	return nil
 }
 
-// staleStops are StopTimer's refusals of a stop whose timer is no longer the one running.
-var staleStops = map[string]bool{"timers.not_running": true, "timers.not_started": true}
+// stale reports whether StopTimer's refusal of a stop queued offline concerns a timer that is no
+// longer the one running (offline-sync.md §4.4): none runs, or the running one started more than
+// the skew bound after the stop's moment. Within the bound it may be the same timer stopped on a
+// device whose clock is behind, which stays a refusal the person sees.
+func (p PushChanges) stale(m Mutation, err error) bool {
+	refusal := shared.AsError(err)
+	switch refusal.DetailCode {
+	case "timers.not_running":
+		return true
+	case "timers.not_started":
+		started, startErr := time.Parse(time.RFC3339, refusal.Params["started_at"])
+		raw, _ := m.Payload["stopped_at"].(string)
+		stopped, stopErr := time.Parse(time.RFC3339, raw)
+		if startErr != nil || stopErr != nil {
+			return false
+		}
+		skew := p.Skew
+		if skew == 0 {
+			skew = DefaultSkew
+		}
+		return started.Sub(stopped) > skew
+	}
+	return false
+}
 
 // entity applies one entity mutation.
 func (p PushChanges) entity(ctx context.Context, actor appshared.ActorContext, m Mutation) (Result, error) {
 	result, err := p.applyEntity(ctx, actor, m)
-	if err != nil && m.Entity == domain.EntityTimer && m.Kind == domain.EntityPatch && staleStops[shared.AsError(err).DetailCode] {
-		// A stop queued offline that finds no timer, or one started after the device's moment,
-		// stopped a timer that is gone: settled, nothing changed, the running one left (point 55).
-		// The use case refuses both, as it must for an online stop at a moment.
+	if err != nil && m.Entity == domain.EntityTimer && m.Kind == domain.EntityPatch && p.stale(m, err) {
+		// Settled, nothing changed, the running timer left. The use case refuses both, as it
+		// must for an online stop at a moment.
 		result, err = Result{OpID: m.OpID, Result: domain.Merged}, nil
 	}
 	if err != nil || m.Entity != domain.EntityTimer {
