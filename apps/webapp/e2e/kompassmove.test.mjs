@@ -400,6 +400,7 @@ test('UC-WRK-38 check 8: offline a page\'s and a collection\'s move stand at onc
   await copyHolds(page, 'pages', ONBOARDING.id, ACCOUNT.id);
   // The snapshot is complete once its cursor is held: before, the copy is still being filled.
   await copyHolds(page, 'meta', 'position', ACCOUNT.id);
+  await page.locator('.sync .trigger[data-connection="connected"]').waitFor({ timeout: 15_000 });
   await copyHolds(page, 'containers', DESIGN.id, ACCOUNT.id);
   record.state.offline = true;
 
@@ -409,6 +410,8 @@ test('UC-WRK-38 check 8: offline a page\'s and a collection\'s move stand at onc
   await row(page, 'Onboarding').locator('.waiting').waitFor({ state: 'attached', timeout: 10_000 });
   assert.equal(await row(page, 'Onboarding').getAttribute('aria-level'), '2');
   assert.equal(await side(page).locator('.failure').count(), 0, 'the sidebar said a move needs a connection');
+  // Queued before the next move is made: the order made is the order sent.
+  await waitingSaid(page, '1 change is waiting to be sent');
   // A collection ranked by keys within its hub: Design above Mobile.
   const design = () => side(page).getByRole('tree', { name: 'Collections of Product development' }).getByRole('treeitem', { name: /^Design/ });
   await design().focus();
@@ -457,7 +460,10 @@ test('UC-WRK-38 check 8: a move refused on its return goes back where the server
   await copyHolds(page, 'pages', ONBOARDING.id, ACCOUNT.id);
   // The snapshot is complete once its cursor is held: before, the copy is still being filled.
   await copyHolds(page, 'meta', 'position', ACCOUNT.id);
+  await page.locator('.sync .trigger[data-connection="connected"]').waitFor({ timeout: 15_000 });
   record.state.offline = true;
+  // The browser offline as well: its return is what sends the queue at once.
+  await page.context().setOffline(true);
   await row(page, 'Onboarding').focus();
   await page.keyboard.press('Alt+ArrowRight');
   await row(page, 'Onboarding').locator('.waiting').waitFor({ state: 'attached', timeout: 10_000 });
@@ -470,6 +476,7 @@ test('UC-WRK-38 check 8: a move refused on its return goes back where the server
     new MutationObserver(() => window.said.push(region.textContent)).observe(region, { childList: true, characterData: true, subtree: true });
   });
   record.state.offline = false;
+  await page.context().setOffline(false);
   const why = 'A page cannot sit under itself or one of its own pages.';
   await page.waitForFunction((words) => window.said.some((each) => each.includes(words)), why, { timeout: 30_000 })
   assert.equal(server.pushes.length, 1);
@@ -493,6 +500,7 @@ test('UC-WRK-38 check 8: without the feature key, offline a move is not kept to 
   await copyHolds(page, 'pages', ONBOARDING.id, ACCOUNT.id);
   // The snapshot is complete once its cursor is held: before, the copy is still being filled.
   await copyHolds(page, 'meta', 'position', ACCOUNT.id);
+  await page.locator('.sync .trigger[data-connection="connected"]').waitFor({ timeout: 15_000 });
   record.state.offline = true;
   await page.context().setOffline(true);
   await row(page, 'Onboarding').focus();
