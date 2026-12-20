@@ -14,9 +14,10 @@ import (
 // week apart runs a different server and an upgrade is not reproducible (deployment.md §2.1).
 // Dependabot moves the pin in every file in one pull request (.github/dependabot.yml). The
 // reference stack's db, upgrade-dump and ops share one image, so pg_dump and pg_restore always
-// match the server, and the platform file's two carry the same one.
+// match the server, and the platform file's two carry the same one. A release may name its
+// Debian (`-bookworm`), which keeps the operating system under a volume when the extension moves.
 func TestTheComposeDatabaseImageIsPinnedByDigest(t *testing.T) {
-	pinned := regexp.MustCompile(`^pgvector/pgvector:\d+\.\d+\.\d+-pg\d+@sha256:[0-9a-f]{64}$`)
+	pinned := regexp.MustCompile(`^pgvector/pgvector:\d+\.\d+\.\d+-pg\d+(-[a-z]+)?@sha256:[0-9a-f]{64}$`)
 	image := regexp.MustCompile(`(?m)^\s+image:\s*(\S+)\s*$`)
 	var seen []string
 	for _, file := range []string{"../../deploy/docker/compose.yaml", "../../deploy/docker/compose.dev.yaml", "../../deploy/coolify/compose.yaml"} {
