@@ -141,3 +141,37 @@ func TestReplacingCasesWithTooFewProofsSendsNothing(t *testing.T) {
 		t.Errorf("the refusal reads %q", errOut)
 	}
 }
+
+// A batch the server refuses ends the run: the error names the batch and how many went through,
+// and the answers gathered before it are printed, so the operator sees what was written.
+func TestReplacingCasesNamesTheBatchThatFailed(t *testing.T) {
+	recoveredCases = func(context.Context, string, shared.ID, time.Time, time.Duration) (postgres.RecoveredCases, error) {
+		return postgres.RecoveredCases{Cases: manyCases()}, nil
+	}
+	t.Cleanup(func() { recoveredCases = postgres.ReadRecoveredCases })
+	sent := 0
+	stub := serve(t, func(w http.ResponseWriter, _ *http.Request) {
+		sent++
+		w.Header().Set("Content-Type", "application/json")
+		if sent > 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"code":"unavailable","status":503}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"cases":[{"id":"0192f000-0000-7000-8000-00000000aaa1","outcome":"REPLACED"}]}`))
+	})
+	env := signedIn(stub)
+	env[envStepUp] = "hbt_" + "sup_first hbt_" + "sup_second"
+
+	code, out, errOut := invokeAgainst(t, stub, env, "", "admin", "tenant", "replace-cases", replaceTenantID,
+		"--recovery-point", "2026-08-16T00:00:00Z", "--from-cluster", "postgres://recovered/hubtask")
+	if code == exitOK {
+		t.Fatalf("exit %d after a refused batch", code)
+	}
+	if !strings.Contains(errOut, "batch 2 of 2") || !strings.Contains(errOut, "1 went through") {
+		t.Errorf("the error reads %q", errOut)
+	}
+	if !strings.Contains(out, "0192f000-0000-7000-8000-00000000aaa1") {
+		t.Errorf("the first batch's answers were not printed: %q", out)
+	}
+}

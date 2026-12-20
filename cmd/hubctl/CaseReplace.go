@@ -116,6 +116,10 @@ func adminTenantReplaceCases(ctx context.Context, cli *CLI, args []string) error
 		return nil
 	})
 	if err != nil {
+		// What the batches before the failed one wrote, so the operator sees it.
+		if len(all.Cases) > 0 {
+			_ = cli.Emit(all, casesTable(all))
+		}
 		return err
 	}
 	return cli.Emit(all, casesTable(all))

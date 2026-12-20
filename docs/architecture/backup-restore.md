@@ -487,7 +487,10 @@ hubctl admin tenant replace-cases <workspace> --recovery-point <step 1's moment>
 signed-in session is asked to prove itself once per batch. A personal access token cannot prove
 itself: mint one proof per batch with `hubctl step-up` where you are signed in, and pass them in
 `HUBTASK_STEP_UP`, separated by spaces, within the minutes each lives. With fewer proofs than
-batches the command sends nothing and says how many it needs.
+batches the command sends nothing and says how many it needs. A batch that fails ends the run:
+`hubctl` names the batch and how many went through, and prints the answers of those that did. A
+second run is safe, because the server answers a case it already holds as `ALREADY_PRESENT`
+(an erasure as `ALREADY_COMPLETED`), and it needs fresh proofs, one per batch again.
 
 `hubctl` reads the workspace's data subject cases received, completed or set waiting after the
 recovery point, or named by a case's trail entry after it, under the workspace's own scope. An

@@ -112,6 +112,10 @@ func adminTenantReapplyErasures(ctx context.Context, cli *CLI, args []string) er
 		return nil
 	})
 	if err != nil {
+		// What the batches before the failed one wrote, so the operator sees it.
+		if len(all.Erasures) > 0 {
+			_ = cli.Emit(all, reappliedTable(all, nil))
+		}
 		return err
 	}
 	for _, item := range skipped {
