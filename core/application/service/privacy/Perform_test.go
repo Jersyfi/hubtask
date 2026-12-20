@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/port/audit"
 	"github.com/Jersyfi/hubtask/core/port/clock"
+	"github.com/Jersyfi/hubtask/core/port/persistence"
 )
 
 // The job's half: the work, and the completion that goes with it. They are one step here
@@ -396,5 +398,69 @@ func TestAnErasureWhoseCaseWasCompletedMeanwhileErasesNothing(t *testing.T) {
 	}
 	if len(h.storage.order) != 0 || h.storage.deleted {
 		t.Errorf("the second job erased: %v", h.storage.order)
+	}
+}
+
+// afterErasingWrite runs then once, after the first write transaction that erased commits: the
+// moment a second job's lock is granted once the first job's erasure is done.
+type afterErasingWrite struct {
+	unitOfWork
+	erasures func() int
+	then     func()
+}
+
+func (u *afterErasingWrite) Within(
+	ctx context.Context, scope persistence.Scope, fn func(context.Context) error,
+) error {
+	before := u.erasures()
+	err := u.unitOfWork.Within(ctx, scope, fn)
+	if then := u.then; err == nil && then != nil && u.erasures() > before {
+		u.then = nil
+		then()
+	}
+	return err
+}
+
+// A second job of the case takes the lock once the first job's erasure commits: the case is
+// completed by then, so the second erases nothing (data-protection.md §4).
+func TestASecondJobAfterTheErasureErasesNothing(t *testing.T) {
+	for name, request := range map[string]domain.Request{
+		"an account": startedCase(domain.KindErasure, domain.ModeFullDelete),
+		"an address": addressCase(domain.ModeFullDelete),
+	} {
+		t.Run(name, func(t *testing.T) {
+			requests, h := newRequestStore(), newErasureHarness()
+			addresses := &addressStore{held: 2}
+			h.addresses = addresses
+			requests.stored[request.ID] = request
+			erasures := func() int {
+				return len(addresses.erased) + len(slices.DeleteFunc(slices.Clone(h.storage.order),
+					func(step string) bool { return step != "sign-in" }))
+			}
+			hooked := &afterErasingWrite{erasures: erasures}
+			var afterFirst int
+			hooked.then = func() {
+				afterFirst = erasures()
+				if _, err := performerFor(requests, h).Perform(context.Background(), PerformInput{
+					RequestID: request.ID, TenantID: tenantID,
+				}); err != nil {
+					t.Errorf("the second job: %v", err)
+				}
+			}
+			first := performerFor(requests, h)
+			first.Eraser.UnitOfWork = hooked
+
+			if _, err := first.Perform(context.Background(), PerformInput{
+				RequestID: request.ID, TenantID: tenantID,
+			}); err != nil {
+				t.Fatalf("the first job: %v", err)
+			}
+			if afterFirst != 1 || erasures() != 1 {
+				t.Errorf("erased %d times by the first job, %d in all", afterFirst, erasures())
+			}
+			if status := requests.stored[request.ID].Status; status != domain.StatusCompleted {
+				t.Errorf("the case is %s", status)
+			}
+		})
 	}
 }

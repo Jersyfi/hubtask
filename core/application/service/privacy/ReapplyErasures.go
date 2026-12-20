@@ -243,7 +243,7 @@ func (h ReapplyErasures) reapply(
 		return h.complete(ctx, scope, record, "", ErasureSubjectAbsent, false)
 	}
 
-	erased, err := h.Eraser.erase(ctx, operator, opened(record), ErasureReappliedAction,
+	erased, err := h.Eraser.erase(ctx, operator, opened(record), ErasureReappliedAction, nil,
 		audit.Change{Field: "recovery_point", Classification: audit.Open,
 			To: point.UTC().Format(time.RFC3339Nano)})
 	if err != nil {

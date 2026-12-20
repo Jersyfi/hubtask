@@ -184,16 +184,27 @@ var errCaseMovedOn = errors.New("privacy: the case moved on before the erasure h
 func (e Eraser) Erase(
 	ctx context.Context, actor appshared.ActorContext, request domain.Request,
 ) (Erased, error) {
-	return e.erase(ctx, actor, request, ErasedAction)
+	return e.erase(ctx, actor, request, ErasedAction, nil)
 }
 
+// EraseAndSettle erases as Erase does and runs settle at the end of the erasure's own transaction,
+// still under the case's lock: the job completes the case there, so a second job that waited at
+// the lock finds it completed and erases nothing.
+func (e Eraser) EraseAndSettle(
+	ctx context.Context, actor appshared.ActorContext, request domain.Request,
+	settle func(context.Context, Erased) error,
+) (Erased, error) {
+	return e.erase(ctx, actor, request, ErasedAction, settle)
+}
+
+// erase is the erasure; settle, where given, runs last inside its transaction.
 func (e Eraser) erase(
 	ctx context.Context, actor appshared.ActorContext, request domain.Request, action audit.Action,
-	extra ...audit.Change,
+	settle func(context.Context, Erased) error, extra ...audit.Change,
 ) (Erased, error) {
 	if request.SubjectAccountID.IsZero() {
 		if address := strings.ToLower(strings.TrimSpace(request.SubjectEmail)); address != "" && e.Addresses != nil {
-			return e.eraseAddress(ctx, actor, request, address, action, extra...)
+			return e.eraseAddress(ctx, actor, request, address, action, settle, extra...)
 		}
 		// A case about an address nobody here holds. There is nothing in this workspace to erase,
 		// and saying so is the honest answer rather than an error: the person asked, and the
@@ -396,7 +407,13 @@ func (e Eraser) erase(
 				return err
 			}
 		}
-		return e.Kept.RecordKept(ctx, request.ID, plan.Kept, now)
+		if err := e.Kept.RecordKept(ctx, request.ID, plan.Kept, now); err != nil {
+			return err
+		}
+		if settle == nil {
+			return nil
+		}
+		return settle(ctx, erased)
 	})
 	if err != nil {
 		return Erased{}, err
@@ -417,23 +434,32 @@ func (e Eraser) erase(
 // The job's erasure (inProgress) then reads the case under the lock: a second job of the case
 // waits there for the first, and finds it completed or moved by an owner meanwhile.
 func (e Eraser) plan(ctx context.Context, request domain.Request, inProgress bool) (domain.Plan, error) {
-	found, err := e.Requests.Lock(ctx, request.ID)
-	if err != nil {
+	if err := e.lock(ctx, request, inProgress); err != nil {
 		return domain.Plan{}, err
 	}
-	if !found {
-		return domain.Plan{}, shared.ErrNotFound.WithDetail(domain.CodeRequestNotFound)
-	}
-	if inProgress {
-		held, err := e.Requests.Find(ctx, request.ID)
-		if err != nil && !errors.Is(err, shared.ErrNotFound) {
-			return domain.Plan{}, err
-		}
-		if err == nil && held.Status != domain.StatusInProgress {
-			return domain.Plan{}, errCaseMovedOn
-		}
-	}
 	return e.decide(ctx, request.SubjectAccountID, request.ErasureMode)
+}
+
+// lock takes the case's lock and, for the job's erasure (inProgress), reads the case under it.
+func (e Eraser) lock(ctx context.Context, request domain.Request, inProgress bool) error {
+	found, err := e.Requests.Lock(ctx, request.ID)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return shared.ErrNotFound.WithDetail(domain.CodeRequestNotFound)
+	}
+	if !inProgress {
+		return nil
+	}
+	held, err := e.Requests.Find(ctx, request.ID)
+	if err != nil && !errors.Is(err, shared.ErrNotFound) {
+		return err
+	}
+	if err == nil && held.Status != domain.StatusInProgress {
+		return errCaseMovedOn
+	}
+	return nil
 }
 
 // decide is the reading half of the plan, which the preview shares.
@@ -895,26 +921,30 @@ func (e Eraser) addressKept(ctx context.Context, request domain.Request) ([]doma
 // narrower hold reaches what an address sent (data-protection.md §4.1).
 func (e Eraser) eraseAddress(
 	ctx context.Context, actor appshared.ActorContext, request domain.Request, address string,
-	action audit.Action, extra ...audit.Change,
+	action audit.Action, settle func(context.Context, Erased) error, extra ...audit.Change,
 ) (Erased, error) {
 	if !request.ErasureMode.Valid() {
 		return Erased{}, shared.ErrConflict.WithDetail(domain.CodeErasureModeRequired)
 	}
 	now := e.Clock.Now()
 	erased := Erased{Mode: request.ErasureMode}
-	// The lines first, each through its own edit: a refusal leaves the case open rather than
+	inProgress := action == ErasedAction
+	// The case first, under its lock, as the account's erasure reads it: a case completed or moved
+	// meanwhile is left as it is.
+	if err := e.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		return e.lock(ctx, request, inProgress)
+	}); err != nil {
+		return Erased{}, err
+	}
+	// Then the lines, each through its own edit: a refusal leaves the case open rather than
 	// reported erased while the name is still on an entry. A workspace hold keeps them.
 	stripped, err := e.stripIntakeLines(ctx, actor, address)
 	if err != nil {
 		return Erased{}, err
 	}
 	err = e.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		found, err := e.Requests.Lock(ctx, request.ID)
-		if err != nil {
+		if err := e.lock(ctx, request, inProgress); err != nil {
 			return err
-		}
-		if !found {
-			return shared.ErrNotFound.WithDetail(domain.CodeRequestNotFound)
 		}
 		held, kept, err := e.keptOfAddress(ctx, address, now)
 		if err != nil {
@@ -922,14 +952,20 @@ func (e Eraser) eraseAddress(
 		}
 		if held {
 			erased.Kept = kept
-			return e.Kept.RecordKept(ctx, request.ID, erased.Kept, now)
+		} else {
+			if erased.Intake, err = e.Addresses.EraseAddress(ctx, address, request.ErasureMode == domain.ModeFullDelete); err != nil {
+				return err
+			}
+			erased.Intake += stripped
 		}
-		if erased.Intake, err = e.Addresses.EraseAddress(ctx, address, request.ErasureMode == domain.ModeFullDelete); err != nil {
+		// What a hold kept, or nothing: a remainder that runs this marks the earlier record erased.
+		if err := e.Kept.RecordKept(ctx, request.ID, erased.Kept, now); err != nil {
 			return err
 		}
-		erased.Intake += stripped
-		// Nothing kept: a remainder that runs this marks the earlier record erased.
-		return e.Kept.RecordKept(ctx, request.ID, nil, now)
+		if settle == nil {
+			return nil
+		}
+		return settle(ctx, erased)
 	})
 	if err != nil {
 		return Erased{}, err

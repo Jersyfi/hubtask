@@ -122,7 +122,7 @@ func TestAReappliedErasureIsNotHeldToTheLastOwnerRule(t *testing.T) {
 	eraser.Owners = &ownersOf{accounts: []shared.ID{subjectID}}
 
 	if _, err := eraser.erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete),
-		ErasureReappliedAction); err != nil {
+		ErasureReappliedAction, nil); err != nil {
 		t.Fatalf("re-applying the erasure of the only owner was refused: %v", err)
 	}
 	if !harness.storage.deleted {

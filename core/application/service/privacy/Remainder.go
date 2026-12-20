@@ -124,7 +124,7 @@ func (h ResumeErasure) Resume(ctx context.Context, in PerformInput) error {
 		})
 	}
 
-	erased, err := h.Eraser.erase(ctx, actor, request, RemainderErasedAction)
+	erased, err := h.Eraser.erase(ctx, actor, request, RemainderErasedAction, nil)
 	if err != nil {
 		if problem := blockingRefusal(err); problem != nil {
 			return h.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {

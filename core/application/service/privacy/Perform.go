@@ -72,11 +72,19 @@ func (p Performer) Perform(ctx context.Context, in PerformInput) (domain.Request
 		return request, nil
 	}
 
-	archive := ""
-	accountGone := false
 	switch {
 	case request.Kind == domain.KindErasure:
-		erased, err := p.Eraser.Erase(ctx, actor, request)
+		// Completed inside the erasure's transaction, under the case's lock (Eraser.EraseAndSettle).
+		var done domain.Request
+		_, err := p.Eraser.EraseAndSettle(ctx, actor, request, func(ctx context.Context, erased Erased) error {
+			// Gone when a full deletion neither kept nor anonymised it - removed now, or by an
+			// earlier run of this job that died before completing the case.
+			gone := request.ErasureMode == domain.ModeFullDelete &&
+				!erased.AccountKept && !erased.AccountAnonymised
+			var err error
+			done, err = p.complete(ctx, request, "", gone)
+			return err
+		})
 		if errors.Is(err, errCaseMovedOn) {
 			return p.reread(ctx, actor, request.ID)
 		}
@@ -88,22 +96,41 @@ func (p Performer) Perform(ctx context.Context, in PerformInput) (domain.Request
 		if err != nil {
 			return domain.Request{}, err
 		}
-		// Gone when a full deletion neither kept nor anonymised it - removed now, or by an earlier
-		// run of this job that died before completing the case.
-		accountGone = request.ErasureMode == domain.ModeFullDelete &&
-			!erased.AccountKept && !erased.AccountAnonymised
+		return done, nil
 	case request.Kind.ProducesArchive():
 		written, err := p.Exporter.Export(ctx, actor, request)
 		if err != nil {
 			return domain.Request{}, err
 		}
-		archive = written.Archive
+		return p.completeAlone(ctx, actor, request, written.Archive)
 	default:
 		// A kind with no work behind it should never have been queued; carrying on and completing
 		// the case is the harmless reading, and the queue's own deduplication makes a second
 		// arrival of this the same no-op.
+		return p.completeAlone(ctx, actor, request, "")
 	}
+}
 
+// completeAlone completes the case in a transaction of its own.
+func (p Performer) completeAlone(
+	ctx context.Context, actor appshared.ActorContext, request domain.Request, archive string,
+) (domain.Request, error) {
+	var done domain.Request
+	err := p.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		done, err = p.complete(ctx, request, archive, false)
+		return err
+	})
+	if err != nil {
+		return domain.Request{}, err
+	}
+	return done, nil
+}
+
+// complete saves the case completed, inside the caller's transaction.
+func (p Performer) complete(
+	ctx context.Context, request domain.Request, archive string, accountGone bool,
+) (domain.Request, error) {
 	done, err := request.Complete(p.Clock.Now(), archive)
 	if err != nil {
 		return domain.Request{}, err
@@ -114,19 +141,12 @@ func (p Performer) Perform(ctx context.Context, in PerformInput) (domain.Request
 		// fulfilled". A full deletion a hold held back keeps its subject: the remainder needs it.
 		done.SubjectAccountID = ""
 	}
-
-	err = p.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		saved, err := p.Requests.Save(ctx, done)
-		if err != nil {
-			return err
-		}
-		if !saved {
-			return shared.ErrNotFound.WithDetail(domain.CodeRequestNotFound)
-		}
-		return nil
-	})
+	saved, err := p.Requests.Save(ctx, done)
 	if err != nil {
 		return domain.Request{}, err
+	}
+	if !saved {
+		return domain.Request{}, shared.ErrNotFound.WithDetail(domain.CodeRequestNotFound)
 	}
 	return done, nil
 }
