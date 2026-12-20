@@ -367,12 +367,17 @@ func sweptAttachment() media.Object {
 type placer struct {
 	answer shared.ID
 	err    error
-	asked  []shared.ID
-	read   []shared.ID
+	// readErr refuses the read question alone; err refuses both.
+	readErr error
+	asked   []shared.ID
+	read    []shared.ID
 }
 
 func (p *placer) Reads(_ context.Context, _ appshared.ActorContext, mediaID shared.ID) error {
 	p.read = append(p.read, mediaID)
+	if p.readErr != nil {
+		return p.readErr
+	}
 	return p.err
 }
 
@@ -484,10 +489,14 @@ func TestAnAttachOfAFileTheEntryHoldsACopyOfAsksTheRead(t *testing.T) {
 	h := newAttachmentHarness(t)
 	h.withItem(domain.ItemTask)
 	copied := shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")
-	h.attach.Writer.Placing = &placer{err: shared.ErrNotFound}
+	// The entry holds the copy and the placing would answer it: only the read question refuses.
+	h.media.stored[copied] = readyAttachment(copied)
+	h.attachments.carried[attachedItem] = []shared.ID{copied}
+	h.attach.Writer.Placing = &placer{answer: copied, readErr: shared.ErrNotFound}
 	h.attach.Writer.Copies = heldCopies{receiptID: copied}
 
-	if _, err := h.attach.Execute(t.Context(), actor(), attachCmd()); shared.AsError(err).DetailCode != "media.not_found" {
-		t.Fatalf("answered %v; want media.not_found", err)
+	set, err := h.attach.Execute(t.Context(), actor(), attachCmd())
+	if err == nil || shared.AsError(err).DetailCode != "media.not_found" {
+		t.Fatalf("answered %v, %v; want media.not_found", set.MediaIDs, err)
 	}
 }
