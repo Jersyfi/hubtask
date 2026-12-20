@@ -12,10 +12,10 @@ import (
 	domain "github.com/Jersyfi/hubtask/core/domain/model/sync"
 )
 
-// PAGE_MOVE, WHITEBOARD_MOVE and CONTAINER_REORDER (offline-sync.md §4.2's hierarchy row, point
-// 50): a page or a board placed under another page, a hub or a collection ranked among its
-// siblings. Each is the online move, called as the pushing person, so the online use case asks
-// its own right (rule 2). The latest move wins on the place's own clock, which only the online
+// PAGE_MOVE, WHITEBOARD_MOVE and CONTAINER_REORDER (offline-sync.md §4.2's hierarchy row): a page
+// or a board placed under another page, a hub or a collection ranked among its siblings. Each is
+// the online move, called as the pushing person, so the online use case asks its own right
+// (rule 2). The latest move wins on the place's own clock, which only the online
 // move stamps; the state answered is always the subject's read through the catalogue as that
 // person, so it never shows what the person may not read.
 
@@ -110,7 +110,8 @@ func (p PushChanges) placeRead(ctx context.Context, actor appshared.ActorContext
 }
 
 // refusedPlace adds to a refused move the subject as the person still reads it, so that the
-// device's copy returns to where it stands (point 52); a read refused too answers no state.
+// device's copy returns to where it stands (offline-sync.md §4.2); a read refused too answers no
+// state.
 func (p PushChanges) refusedPlace(ctx context.Context, actor appshared.ActorContext, m Mutation, result Result) (Result, error) {
 	if _, moves := places[m.Kind]; !moves || m.EntityID.IsZero() {
 		return result, nil

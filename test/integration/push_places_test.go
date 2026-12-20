@@ -27,7 +27,7 @@ import (
 	textadapter "github.com/Jersyfi/hubtask/infrastructure/text"
 )
 
-// A page and a hub moved offline against a real database (UC-WRK-38 check 8, point 50): the push
+// A page and a hub moved offline against a real database (UC-WRK-38 check 8, offline-sync.md §4.2): the push
 // calls the online move, which stamps the place's clock; a move older than that clock is MERGED
 // with the place as it stands, the online move's refusal REJECTED with the place, another
 // workspace's subject REJECTED without one, and no title or name reaches a log (rule 10).

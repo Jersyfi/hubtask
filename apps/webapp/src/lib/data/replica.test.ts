@@ -460,7 +460,7 @@ test('a copy held without a container\'s structure is fetched afresh where the m
   assert.deepEqual(await asked(new MemoryStorage(), { structure: true }), [], 'an empty copy waits for its first snapshot');
 });
 
-// UC-SYN-04 check 1, point 54: a copy held from before the filing is taken afresh once, so that a
+// UC-SYN-04 check 1, offline-sync.md §6: a copy held from before the filing is taken afresh once, so that a
 // revocation finds every record of a lost hub by the container it is filed under.
 test('a copy holding a record without its filing is taken afresh under \'filing\'', async () => {
   const asked = async (storage: MemoryStorage | undefined) => {

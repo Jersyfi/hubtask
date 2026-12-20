@@ -416,7 +416,7 @@ test('a prediction keeps the container the server filed the record under', async
 const unfiled = (storage: Storage, collection: string, id: string, document: Record<string, unknown>, pending?: true) =>
   storage.put(collection, id, { id, document: { id, ...document }, version: 1, seenAt: 0, ...(pending ? { pending } : {}) });
 
-test('point 54: the filing snapshot files what it delivers and sweeps only what it should have delivered and did not', async () => {
+test('UC-SYN-04 check 1, offline-sync.md §6: the filing snapshot files what it delivers and sweeps only what it should have delivered and did not', async () => {
   const storage = new MemoryStorage();
   const LOST_PAGE = '0192f000-0000-7000-8000-0000000000b8';
   const MADE_HERE = '0192f000-0000-7000-8000-0000000000b9';
