@@ -91,6 +91,7 @@ func TestTheJobsOwnWaitEndsItRefusedWithItsReason(t *testing.T) {
 	if err != nil {
 		t.Fatalf("refusal: %v", err)
 	}
+	lines := logged(t)
 	result := resultOf(context.Background(), service.Performed{
 		Request: domain.Request{ID: dsrID, Kind: domain.KindErasure, Status: domain.StatusBlocked, Refusal: refusal},
 		Acted:   true,
@@ -98,6 +99,12 @@ func TestTheJobsOwnWaitEndsItRefusedWithItsReason(t *testing.T) {
 	if result.Refusal == nil || result.Refusal.Code != domain.CodeErasureBlockedByRule ||
 		result.Refusal.Params["rules"] != "2" {
 		t.Errorf("the job ended with %+v", result.Refusal)
+	}
+	// The log says the case waits, with the refusal's code, and never that it was carried out.
+	logLine := lines.String()
+	if !strings.Contains(logLine, "code="+domain.CodeErasureBlockedByRule) ||
+		strings.Contains(logLine, "carried out") {
+		t.Errorf("logged %q", logLine)
 	}
 }
 
