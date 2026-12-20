@@ -90,3 +90,7 @@ When a fixed wait is removed or a suite cites its check, the first command says 
 `bounds.json` to lower or remove. When an answer is corrected, walk every suite with
 `make e2e RECORD=1`; `WALK_BASELINE=prune make gate-walks` then removes the baseline's lines that
 no suite met. It refuses where a suite has no record in that run.
+
+`test:engines` bounds each test at ten minutes and ends a shard with its last test
+(`docs/architecture/ci-cd.md`, the `engines` job). A walk that needs longer says so in its own
+`{ timeout }`; a `describe` is not bound, its tests are.
