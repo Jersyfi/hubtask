@@ -27,6 +27,10 @@ type Requests interface {
 	// there, which is a case somebody deleted under the caller rather than a failure to write.
 	Save(ctx context.Context, request domain.Request) (bool, error)
 
+	// Block sets a case waiting with its refusal, as the domain decided it, but only while it is
+	// still in progress. False means another writer moved it first, or it is not there.
+	Block(ctx context.Context, request domain.Request) (bool, error)
+
 	// Extend writes the extension the domain decided onto the case - the new deadline, the reason
 	// and the informed day; the stored deadline becomes the original - but only while the case is
 	// still open, unextended and before its deadline at now. False means one of those no longer

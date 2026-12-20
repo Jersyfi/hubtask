@@ -51,6 +51,15 @@ func (d *double) Save(_ context.Context, request domain.Request) (bool, error) {
 	return true, nil
 }
 
+func (d *double) Block(_ context.Context, request domain.Request) (bool, error) {
+	stored, found := d.stored[request.ID]
+	if !found || stored.Status != domain.StatusInProgress {
+		return false, nil
+	}
+	d.stored[request.ID] = request
+	return true, nil
+}
+
 func (d *double) Extend(_ context.Context, request domain.Request, now time.Time) (bool, error) {
 	stored, found := d.stored[request.ID]
 	if !found || stored.Extended() || stored.Status.Closed() || !stored.DueAt.After(now) {

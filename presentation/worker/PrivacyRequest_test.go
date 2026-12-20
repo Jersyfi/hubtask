@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Jérôme Bastian Winkel
+
+package worker
+
+import (
+	"context"
+	"testing"
+
+	repository "github.com/Jersyfi/hubtask/core/application/repository/privacy"
+	service "github.com/Jersyfi/hubtask/core/application/service/privacy"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/privacy"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/port/audit"
+	"github.com/Jersyfi/hubtask/core/port/clock"
+	"github.com/Jersyfi/hubtask/core/port/queue"
+)
+
+// The privacy job's two answers beyond success (UC-PRV-03 checks 5 and 15): a case that waits ends
+// the job refused with its reason, never retried; and the dead letter sets an erasure waiting with
+// the attempts made.
+
+var dsrID = shared.MustParseID("0192f000-0000-7000-8000-0000000000e1")
+
+// casesDouble is the privacy cases with the one case under test.
+type casesDouble struct {
+	repository.Requests
+	request domain.Request
+	blocked []domain.Request
+}
+
+func (c *casesDouble) Find(context.Context, shared.ID) (domain.Request, error) {
+	return c.request, nil
+}
+
+func (c *casesDouble) Block(_ context.Context, request domain.Request) (bool, error) {
+	if c.request.Status != domain.StatusInProgress {
+		return false, nil
+	}
+	c.blocked = append(c.blocked, request)
+	c.request = request
+	return true, nil
+}
+
+type trailDouble struct{ entries []audit.Entry }
+
+func (t *trailDouble) Append(_ context.Context, entry audit.Entry) error {
+	t.entries = append(t.entries, entry)
+	return nil
+}
+
+func privacyJob(attempts int) queue.Job {
+	return queue.Job{
+		ID: jobID, Kind: queue.KindPrivacyRequest, TenantID: tenantID,
+		Payload:  map[string]any{"request_id": dsrID.String()},
+		Attempts: attempts, MaxAttempts: attempts,
+	}
+}
+
+func TestAWaitingCaseEndsTheJobRefusedWithItsReason(t *testing.T) {
+	refusal, err := domain.RefusalOf(domain.CodeErasureBlockedByRule, map[string]string{"rules": "2"}, now)
+	if err != nil {
+		t.Fatalf("refusal: %v", err)
+	}
+	cases := &casesDouble{request: domain.Request{
+		ID: dsrID, Kind: domain.KindErasure, Status: domain.StatusBlocked, Refusal: refusal,
+	}}
+	handler := PrivacyRequest{Performer: service.Performer{
+		Requests: cases, Audit: &trailDouble{}, UnitOfWork: passthroughWork{}, Clock: clock.Fixed(now),
+	}}
+
+	result, err := handler.Run(context.Background(), privacyJob(1))
+	if err != nil {
+		t.Fatalf("a waiting case failed the job: %v", err)
+	}
+	if result.Refusal == nil || result.Refusal.Code != domain.CodeErasureBlockedByRule ||
+		result.Refusal.Params["rules"] != "2" {
+		t.Errorf("the job ended with %+v", result.Refusal)
+	}
+}
+
+func TestTheDeadLetterSetsTheErasureWaiting(t *testing.T) {
+	cases := &casesDouble{request: domain.Request{
+		ID: dsrID, Kind: domain.KindErasure, Status: domain.StatusInProgress,
+	}}
+	trail := &trailDouble{}
+	handler := PrivacyRequest{Performer: service.Performer{
+		Requests: cases, Audit: trail, UnitOfWork: passthroughWork{}, Clock: clock.Fixed(now),
+	}}
+	var _ queue.Releaser = handler
+
+	handler.Release(context.Background(), privacyJob(5))
+
+	if len(cases.blocked) != 1 {
+		t.Fatalf("blocked %d times, want once", len(cases.blocked))
+	}
+	got := cases.blocked[0].Refusal
+	if got.Code != domain.CodeErasureGaveUp || got.Params["attempts"] != 5 {
+		t.Errorf("the case waits with %+v", got)
+	}
+	if len(trail.entries) != 1 || trail.entries[0].Action != service.BlockedAction {
+		t.Errorf("the trail holds %+v", trail.entries)
+	}
+}

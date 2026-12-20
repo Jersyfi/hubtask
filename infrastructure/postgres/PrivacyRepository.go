@@ -5,6 +5,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -132,6 +133,11 @@ func (r PrivacyRepository) Save(ctx context.Context, request domain.Request) (bo
 		return false, err
 	}
 
+	code, params, at, err := refusalColumns(request.Refusal)
+	if err != nil {
+		return false, err
+	}
+
 	rows, err := queries.UpdateDataSubjectRequest(ctx, sqlc.UpdateDataSubjectRequestParams{
 		ID: id, Status: string(request.Status),
 		ErasureMode:      optionalText(string(request.ErasureMode)),
@@ -142,6 +148,7 @@ func (r PrivacyRepository) Save(ctx context.Context, request domain.Request) (bo
 		ResultArchive:    optionalText(request.ResultArchive),
 		SubjectAccountID: subject,
 		Notes:            optionalText(request.Notes),
+		RefusalCode:      code, RefusalParams: params, RefusedAt: at,
 	})
 	if err != nil {
 		return false, shared.ErrUnavailable.
@@ -149,6 +156,59 @@ func (r PrivacyRepository) Save(ctx context.Context, request domain.Request) (bo
 			WithCause(fmt.Errorf("writing a data subject request: %w", err))
 	}
 	return rows > 0, nil
+}
+
+// Block sets a case waiting with its refusal, guarded on its being in progress.
+func (r PrivacyRepository) Block(ctx context.Context, request domain.Request) (bool, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	id, err := uuidOf(request.ID)
+	if err != nil {
+		return false, err
+	}
+	code, params, at, err := refusalColumns(request.Refusal)
+	if err != nil {
+		return false, err
+	}
+	if code == nil {
+		return false, shared.Internalf("postgres: a case set waiting without its reason")
+	}
+	rows, err := queries.BlockDataSubjectRequest(ctx, sqlc.BlockDataSubjectRequestParams{
+		ID: id, RefusalCode: code, RefusalParams: params, RefusedAt: at,
+	})
+	if err != nil {
+		return false, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("blocking a data subject request: %w", err))
+	}
+	return rows > 0, nil
+}
+
+// refusalColumns writes a refusal as its three columns, all null for none.
+func refusalColumns(refusal domain.Refusal) (*string, []byte, pgtype.Timestamptz, error) {
+	if refusal.IsZero() {
+		return nil, nil, pgtype.Timestamptz{}, nil
+	}
+	params, err := json.Marshal(refusal.Params)
+	if err != nil {
+		return nil, nil, pgtype.Timestamptz{}, shared.Internalf("postgres: a refusal's counts: %v", err)
+	}
+	code := refusal.Code
+	return &code, params, timestampOf(refusal.At), nil
+}
+
+// refusalFrom reads the three columns back; a row without a code has no refusal.
+func refusalFrom(code *string, params []byte, at pgtype.Timestamptz) (domain.Refusal, error) {
+	if code == nil {
+		return domain.Refusal{}, nil
+	}
+	counts := map[string]int{}
+	if err := json.Unmarshal(params, &counts); err != nil {
+		return domain.Refusal{}, shared.Internalf("postgres: a stored refusal's counts: %v", err)
+	}
+	return domain.Refusal{Code: *code, Params: counts, At: timeFrom(at)}, nil
 }
 
 // Extend writes an extension, guarded on the conditions the domain checked.
@@ -526,6 +586,10 @@ func requestFrom(row sqlc.ListDataSubjectRequestsRow) (domain.Request, error) {
 	if err != nil {
 		return domain.Request{}, err
 	}
+	refusal, err := refusalFrom(row.RefusalCode, row.RefusalParams, row.RefusedAt)
+	if err != nil {
+		return domain.Request{}, err
+	}
 
 	return domain.Request{
 		ID: id, Kind: domain.Kind(row.Kind), Status: domain.Status(row.Status),
@@ -540,6 +604,7 @@ func requestFrom(row sqlc.ListDataSubjectRequestsRow) (domain.Request, error) {
 		OriginalDueAt:   timeFrom(row.OriginalDueAt),
 		ExtensionReason: domain.ExtensionReason(stringFrom(row.ExtensionReason)),
 		InformedOn:      dayFrom(row.InformedOn),
+		Refusal:         refusal,
 	}, nil
 }
 

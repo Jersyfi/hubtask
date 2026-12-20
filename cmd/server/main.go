@@ -5362,7 +5362,7 @@ func run() error {
 	}
 	privacyPerformer := privacyservice.Performer{
 		Requests: privacyStore, Eraser: privacyEraser, Exporter: privacyExporter,
-		UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+		Audit: privacyEraser.Audit, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 	}
 
 	// The audit export. It writes to a backup target through the seam that owns a target's

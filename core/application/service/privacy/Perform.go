@@ -5,14 +5,22 @@ package privacy
 
 import (
 	"context"
+	"maps"
+	"slices"
+	"strconv"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/privacy"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/privacy"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/port/audit"
 	"github.com/Jersyfi/hubtask/core/port/clock"
 	"github.com/Jersyfi/hubtask/core/port/persistence"
+	"github.com/Jersyfi/hubtask/core/shared/correlation"
 )
+
+// BlockedAction is the trail's entry for a case set waiting: its code and counts, never a name.
+const BlockedAction audit.Action = "dsr.blocked"
 
 // Performer carries out a case that has been started, and closes it.
 //
@@ -28,6 +36,8 @@ type Performer struct {
 	Requests repository.Requests
 	Eraser   Eraser
 	Exporter Exporter
+	// Audit receives `dsr.blocked` when a case is set waiting.
+	Audit audit.Sink
 	// System is the actor a job acts as. A case is carried out by the installation rather than by
 	// whoever asked for it: the person who started it may have gone home, and the entry the work
 	// leaves says which case it belonged to (audit.md §2).
@@ -43,9 +53,7 @@ type PerformInput struct {
 
 // Perform does the work and completes the case.
 func (p Performer) Perform(ctx context.Context, in PerformInput) (domain.Request, error) {
-	actor := appshared.ActorContext{
-		Kind: appshared.ActorSystem, TenantID: in.TenantID, AccountName: "the installation",
-	}
+	actor := systemActor(in.TenantID)
 
 	var request domain.Request
 	if err := p.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
@@ -68,6 +76,11 @@ func (p Performer) Perform(ctx context.Context, in PerformInput) (domain.Request
 	switch {
 	case request.Kind == domain.KindErasure:
 		erased, err := p.Eraser.Erase(ctx, actor, request)
+		if problem := blockingRefusal(err); problem != nil {
+			// Asking again would meet the same answer: the case waits with the reason until an
+			// owner acts on it and starts it again (UC-PRV-03 check 5).
+			return p.block(ctx, actor, request, problem.DetailCode, problem.Params)
+		}
 		if err != nil {
 			return domain.Request{}, err
 		}
@@ -112,6 +125,94 @@ func (p Performer) Perform(ctx context.Context, in PerformInput) (domain.Request
 		return domain.Request{}, err
 	}
 	return done, nil
+}
+
+// GiveUp sets an erasure the queue gave up on waiting with the attempts it made (UC-PRV-03 check
+// 15). Only an erasure waits; a case no longer in progress is left as it is.
+func (p Performer) GiveUp(ctx context.Context, in PerformInput, attempts int) error {
+	actor := systemActor(in.TenantID)
+	var request domain.Request
+	if err := p.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var err error
+		request, err = p.Requests.Find(ctx, in.RequestID)
+		return err
+	}); err != nil {
+		return err
+	}
+	if request.Kind != domain.KindErasure || request.Status != domain.StatusInProgress {
+		return nil
+	}
+	_, err := p.block(ctx, actor, request, domain.CodeErasureGaveUp,
+		map[string]string{"attempts": strconv.Itoa(attempts)})
+	return err
+}
+
+// block sets the case waiting and records why, in a unit of work of its own: the erasure's
+// transaction rolled back, and the reason must not go with it. A case another writer moved first
+// is answered as it now stands.
+func (p Performer) block(
+	ctx context.Context, actor appshared.ActorContext, request domain.Request,
+	code string, params map[string]string,
+) (domain.Request, error) {
+	now := p.Clock.Now()
+	refusal, err := domain.RefusalOf(code, params, now)
+	if err != nil {
+		return domain.Request{}, err
+	}
+	blocked, err := request.Block(refusal)
+	if err != nil {
+		return domain.Request{}, err
+	}
+	answer := blocked
+	err = p.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		moved, err := p.Requests.Block(ctx, blocked)
+		if err != nil {
+			return err
+		}
+		if !moved {
+			answer, err = p.Requests.Find(ctx, request.ID)
+			return err
+		}
+		changes := []audit.Change{{Field: "code", Classification: audit.Open, To: code}}
+		for _, key := range slices.Sorted(maps.Keys(refusal.Params)) {
+			changes = append(changes, audit.Change{
+				Field: key, Classification: audit.Open, To: refusal.Params[key],
+			})
+		}
+		return p.Audit.Append(ctx, audit.Entry{
+			TenantID: actor.TenantID, OccurredAt: now,
+			Action: BlockedAction, Outcome: audit.OutcomeSuccess, Severity: audit.SeverityWarning,
+			ActorKind: actor.Kind, ActorLabel: actor.AccountName,
+			TargetType: requestTarget, TargetID: request.ID,
+			Context: audit.Context{RequestID: correlation.RequestIDFrom(ctx)},
+			Changes: audit.Changes(changes...),
+		})
+	})
+	if err != nil {
+		return domain.Request{}, err
+	}
+	return answer, nil
+}
+
+// blockingRefusal answers the refusal an erasure meets before it removes anything - a rule or an
+// integration acting as the person, or the last owner - and nil for any other outcome. Each is
+// an answer somebody acts on, never a failure to retry.
+func blockingRefusal(err error) *shared.Error {
+	problem := shared.AsError(err)
+	if problem == nil {
+		return nil
+	}
+	switch problem.DetailCode {
+	case domain.CodeErasureBlockedByRule, domain.CodeErasureBlockedByIntegration, lastOwnerCode:
+		return problem
+	}
+	return nil
+}
+
+func systemActor(tenantID shared.ID) appshared.ActorContext {
+	return appshared.ActorContext{
+		Kind: appshared.ActorSystem, TenantID: tenantID, AccountName: "the installation",
+	}
 }
 
 // RequestOf reads the job's payload back into the input this performer takes.

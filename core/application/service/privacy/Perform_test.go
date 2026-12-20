@@ -5,11 +5,14 @@ package privacy
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 
+	repository "github.com/Jersyfi/hubtask/core/application/repository/privacy"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/privacy"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/port/audit"
 	"github.com/Jersyfi/hubtask/core/port/clock"
 )
 
@@ -19,8 +22,8 @@ import (
 
 func performerFor(requests *requestStore, h *erasureHarness) Performer {
 	return Performer{
-		Requests:   requests,
-		Eraser:     h.eraserFor(requests),
+		Requests: requests,
+		Eraser:   h.eraserFor(requests), Audit: h.audit,
 		UnitOfWork: &unitOfWork{}, Clock: clock.Fixed(now),
 	}
 }
@@ -211,5 +214,126 @@ func TestACopyCompletesTheCaseWithItsArchive(t *testing.T) {
 	}
 	if requests.stored[request.ID].ResultArchive != done.ResultArchive {
 		t.Error("the case was not written back with its archive")
+	}
+}
+
+// A refusal the erasure meets before it removes anything sets the case waiting with its reason
+// (UC-PRV-03 checks 5 and 14): nothing is erased, the trail says why, and the job is not retried.
+func TestAnErasureThatIsRefusedWaitsWithItsReason(t *testing.T) {
+	for name, tc := range map[string]struct {
+		arrange   func(*erasureHarness)
+		onlyOwner bool
+		mode      domain.ErasureMode
+		code      string
+		params    map[string]int
+	}{
+		"a rule": {
+			arrange: func(h *erasureHarness) { h.storage.runningRules = 3 },
+			mode:    domain.ModeFullDelete, code: domain.CodeErasureBlockedByRule,
+			params: map[string]int{"rules": 3},
+		},
+		"an integration": {
+			arrange: func(h *erasureHarness) {
+				h.storage.integrations = repository.IntegrationsAs{Connectors: 1, Agents: 2}
+			},
+			mode: domain.ModeFullDelete, code: domain.CodeErasureBlockedByIntegration,
+			params: map[string]int{"connectors": 1, "hooks": 0, "agents": 2},
+		},
+		"the last owner": {
+			arrange: func(*erasureHarness) {}, onlyOwner: true,
+			mode: domain.ModeAnonymize, code: lastOwnerCode, params: map[string]int{},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			requests, h := newRequestStore(), newErasureHarness()
+			tc.arrange(h)
+			request := startedCase(domain.KindErasure, tc.mode)
+			requests.stored[request.ID] = request
+
+			performer := performerFor(requests, h)
+			if tc.onlyOwner {
+				performer.Eraser.Owners = &ownersOf{accounts: []shared.ID{subjectID}}
+			}
+			got, err := performer.Perform(context.Background(), PerformInput{
+				RequestID: request.ID, TenantID: tenantID,
+			})
+			if err != nil {
+				t.Fatalf("a refusal was handed back to be retried: %v", err)
+			}
+			stored := requests.stored[request.ID]
+			if got.Status != domain.StatusBlocked || stored.Status != domain.StatusBlocked {
+				t.Fatalf("the case is %s, stored %s", got.Status, stored.Status)
+			}
+			if stored.Refusal.Code != tc.code || !reflect.DeepEqual(stored.Refusal.Params, tc.params) ||
+				!stored.Refusal.At.Equal(now) {
+				t.Errorf("the case waits with %+v", stored.Refusal)
+			}
+			if h.storage.deleted || h.storage.anonymised {
+				t.Error("something was erased although the erasure was refused")
+			}
+			var blocked []audit.Entry
+			for _, entry := range h.audit.entries {
+				if entry.Action == BlockedAction {
+					blocked = append(blocked, entry)
+				}
+			}
+			if len(blocked) != 1 || blocked[0].Severity != audit.SeverityWarning ||
+				blocked[0].TargetID != request.ID {
+				t.Errorf("the trail holds %+v", h.audit.entries)
+			}
+		})
+	}
+}
+
+// A case an owner rejected while the job ran is not set waiting: the block is guarded on the
+// state, and the job leaves the case as it is.
+func TestACaseRejectedMeanwhileIsNotSetWaiting(t *testing.T) {
+	requests, h := newRequestStore(), newErasureHarness()
+	h.storage.runningRules = 1
+	request := startedCase(domain.KindErasure, domain.ModeFullDelete)
+	requests.stored[request.ID] = request
+	requests.moveBeforeBlock = domain.StatusRejected
+
+	got, err := performerFor(requests, h).Perform(context.Background(), PerformInput{
+		RequestID: request.ID, TenantID: tenantID,
+	})
+	if err != nil {
+		t.Fatalf("performing: %v", err)
+	}
+	if requests.stored[request.ID].Status != domain.StatusRejected || got.Status == domain.StatusBlocked {
+		t.Errorf("the case is %s, the job answered %s", requests.stored[request.ID].Status, got.Status)
+	}
+}
+
+// The queue gave up on the erasure (UC-PRV-03 new check 15): the case waits with the attempts made,
+// and the trail says so. A case no longer in progress, or not an erasure, is left alone.
+func TestAnErasureTheQueueGaveUpOnWaits(t *testing.T) {
+	requests, h := newRequestStore(), newErasureHarness()
+	request := startedCase(domain.KindErasure, domain.ModeAnonymize)
+	requests.stored[request.ID] = request
+
+	if err := performerFor(requests, h).GiveUp(context.Background(), PerformInput{
+		RequestID: request.ID, TenantID: tenantID,
+	}, 5); err != nil {
+		t.Fatalf("giving up: %v", err)
+	}
+	stored := requests.stored[request.ID]
+	if stored.Status != domain.StatusBlocked || stored.Refusal.Code != domain.CodeErasureGaveUp ||
+		stored.Refusal.Params["attempts"] != 5 {
+		t.Errorf("the case is %s with %+v", stored.Status, stored.Refusal)
+	}
+	if len(h.audit.entries) != 1 || h.audit.entries[0].Action != BlockedAction {
+		t.Errorf("the trail holds %+v", h.audit.entries)
+	}
+
+	copied := startedCase(domain.KindAccess, "")
+	requests.stored[copied.ID] = copied
+	if err := performerFor(requests, h).GiveUp(context.Background(), PerformInput{
+		RequestID: copied.ID, TenantID: tenantID,
+	}, 5); err != nil {
+		t.Fatalf("giving up on a copy: %v", err)
+	}
+	if requests.stored[copied.ID].Status != domain.StatusInProgress {
+		t.Errorf("a copy the queue gave up on is %s", requests.stored[copied.ID].Status)
 	}
 }

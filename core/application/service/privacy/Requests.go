@@ -560,7 +560,7 @@ func requireInstanceScope(actor appshared.ActorContext) error {
 
 func statusKnown(status domain.Status) bool {
 	switch status {
-	case domain.StatusReceived, domain.StatusInProgress,
+	case domain.StatusReceived, domain.StatusInProgress, domain.StatusBlocked,
 		domain.StatusCompleted, domain.StatusRejected:
 		return true
 	default:
@@ -741,7 +741,8 @@ func (h ListDataSubjectRequests) Descriptor() usecase.Descriptor {
 				Name: "status", Kind: usecase.KindString,
 				Enum: []string{
 					string(domain.StatusReceived), string(domain.StatusInProgress),
-					string(domain.StatusCompleted), string(domain.StatusRejected),
+					string(domain.StatusBlocked), string(domain.StatusCompleted),
+					string(domain.StatusRejected),
 				},
 				Description: "Only the cases in that state.",
 			},
@@ -811,15 +812,17 @@ func (h UpdateDataSubjectRequest) Descriptor() usecase.Descriptor {
 			{Name: "request_id", Kind: usecase.KindID, Required: true, Description: "Which case."},
 			{
 				Name: "status", Kind: usecase.KindString,
-				// RECEIVED is where a case starts and nothing moves back to it. It is in the set
-				// anyway, because refusing it here would answer a generic validation code where
-				// `privacy.transition_refused` names both ends of the step somebody tried to take.
+				// RECEIVED is where a case starts and nothing moves back to it; BLOCKED is set by the
+				// job alone. Both are in the set anyway, because refusing them here would answer a
+				// generic validation code where `privacy.transition_refused` names both ends of the
+				// step somebody tried to take.
 				Enum: []string{
 					string(domain.StatusReceived), string(domain.StatusInProgress),
-					string(domain.StatusCompleted), string(domain.StatusRejected),
+					string(domain.StatusBlocked), string(domain.StatusCompleted),
+					string(domain.StatusRejected),
 				},
-				Description: "Where the case moves to. RECEIVED is where one starts, and moving " +
-					"back to it is refused by name.",
+				Description: "Where the case moves to. RECEIVED is where one starts and BLOCKED is " +
+					"set by the job alone; naming either is refused by name.",
 			},
 			{
 				Name: "erasure_mode", Kind: usecase.KindString,

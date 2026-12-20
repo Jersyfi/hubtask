@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	repository "github.com/Jersyfi/hubtask/core/application/repository/privacy"
 	lifecycle "github.com/Jersyfi/hubtask/core/domain/model/lifecycle"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/privacy"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -157,5 +158,23 @@ func TestARemainderWithNothingLeftToEraseIsHarmless(t *testing.T) {
 				t.Errorf("a storage location was touched: %v", h.storage.order)
 			}
 		})
+	}
+}
+
+// An integration acting as the person stops the rest the same way: recorded, not retried.
+func TestAnIntegrationStandingInTheWayIsRecordedAndNotRetried(t *testing.T) {
+	requests, h := newRequestStore(), newErasureHarness()
+	h.storage.integrations = repository.IntegrationsAs{Hooks: 1}
+	request := erasureCase(domain.ModeFullDelete)
+	request.Status = domain.StatusCompleted
+	requests.stored[request.ID] = request
+
+	if err := resumer(requests, h).Resume(context.Background(), PerformInput{
+		RequestID: request.ID, TenantID: tenantID,
+	}); err != nil {
+		t.Fatalf("a refusal was handed back to be retried: %v", err)
+	}
+	if h.kept.blocked[request.ID] != domain.CodeErasureBlockedByIntegration {
+		t.Errorf("the case records %q", h.kept.blocked[request.ID])
 	}
 }

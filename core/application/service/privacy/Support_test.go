@@ -54,6 +54,8 @@ type requestStore struct {
 	missing   bool
 	err       error
 	locked    int
+	// moveBeforeBlock is a state another writer moves the case to just before the job blocks it.
+	moveBeforeBlock domain.Status
 }
 
 func newRequestStore() *requestStore {
@@ -119,6 +121,20 @@ func (s *requestStore) List(_ context.Context, filter repository.Filter) (reposi
 
 func (s *requestStore) Deadlines(context.Context, time.Time) (repository.Deadlines, error) {
 	return s.deadlines, nil
+}
+
+// Block holds the statement's guard: only a case still in progress is set waiting.
+func (s *requestStore) Block(_ context.Context, request domain.Request) (bool, error) {
+	stored, found := s.stored[request.ID]
+	if s.moveBeforeBlock != "" {
+		stored.Status = s.moveBeforeBlock
+		s.stored[request.ID] = stored
+	}
+	if !found || stored.Status != domain.StatusInProgress {
+		return false, nil
+	}
+	s.stored[request.ID] = request
+	return true, nil
 }
 
 func (s *requestStore) Lock(context.Context, shared.ID) (bool, error) {

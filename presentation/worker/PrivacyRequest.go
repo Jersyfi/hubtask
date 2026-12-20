@@ -8,6 +8,7 @@ import (
 	"log/slog"
 
 	service "github.com/Jersyfi/hubtask/core/application/service/privacy"
+	domain "github.com/Jersyfi/hubtask/core/domain/model/privacy"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/port/queue"
 )
@@ -32,6 +33,7 @@ type PrivacyRequest struct {
 var (
 	_ queue.Handler  = PrivacyRequest{}
 	_ queue.Detached = PrivacyRequest{}
+	_ queue.Releaser = PrivacyRequest{}
 )
 
 // OwnsItsTransactions is the assertion queue.Detached asks for. See the type's comment.
@@ -59,5 +61,25 @@ func (h PrivacyRequest) Run(ctx context.Context, job queue.Job) (queue.Result, e
 		slog.String("request_id", in.RequestID.String()),
 		slog.String("kind", string(request.Kind)),
 		slog.String("status", string(request.Status)))
+	if request.Status == domain.StatusBlocked {
+		// The case waits with its reason; asking again would meet the same answer.
+		return queue.Result{Refusal: &queue.Refusal{
+			Code: request.Refusal.Code, Params: request.Refusal.ParamStrings(),
+		}}, nil
+	}
 	return queue.Result{}, nil
+}
+
+// Release sets an erasure the queue gave up on waiting with the attempts made, so the case says
+// why it stopped instead of reading as being answered (UC-PRV-03 check 15). A failure is logged;
+// the case then stays in progress, as it did before.
+func (h PrivacyRequest) Release(ctx context.Context, job queue.Job) {
+	in, err := service.RequestOf(job.Payload, job.TenantID)
+	if err == nil {
+		err = h.Performer.GiveUp(ctx, in, job.Attempts)
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "a data subject request the queue gave up on could not be set waiting",
+			slog.String("job_id", job.ID.String()), slog.String("error", err.Error()))
+	}
 }
