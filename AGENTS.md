@@ -254,7 +254,7 @@ it. How to ask, and where the answer goes: `.agents/skills/ask-the-owner/SKILL.m
 
 | Changed | Run |
 |---|---|
-| Anything, while working | `make check` — the changed packages' checks, about a minute |
+| Anything, while working | `make check` — the changed packages' checks, one to two minutes, a few minutes for a wide change |
 | Before `gh pr ready` | `make check`, the independent review, the outside reviewer where its app is installed, `make check` on the last fix, `make gate-pr BODY=<file> TITLE="<title>"`; CI runs the rest |
 | A change that reaches wide | `make verify` — every gate that runs without containers |
 | One concern | `make gate-quick`, `gate-unit`, `gate-architecture`, `gate-security`, `gate-docs` |
