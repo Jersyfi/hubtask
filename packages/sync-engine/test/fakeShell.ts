@@ -29,6 +29,11 @@ export class FakeShell {
     await Promise.resolve();
     this.commands.push(command);
     const { name, collection = '', id = '', value } = raw as unknown as Args;
+    // The shell's commands take the identifier as a `String` (`lib.rs`): a call without one is
+    // refused before it reaches the copy, as the real shell refuses it.
+    if ((command === 'copy_get' || command === 'copy_put' || command === 'copy_delete') && typeof (raw as unknown as Args).id !== 'string') {
+      throw new Error(`invalid args \`id\` for command \`${command}\``);
+    }
     const rows = () => {
       this.keys.add(name);
       let file = this.files.get(name);

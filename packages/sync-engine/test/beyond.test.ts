@@ -181,6 +181,18 @@ for (const [store, fresh] of STORES) {
   });
 }
 
+// UC-SYN-01 check 6: a session that ended unasked keeps what was done, the captured bytes with it.
+for (const [store, fresh] of STORES) {
+  test(`a captured file's bytes survive a session that ended (${store})`, async () => {
+    const { engine, storage } = await synced(true, fresh());
+    await engine.capture({ itemId: ITEM, fileName: 'a.png', contentType: 'image/png', size: 2, bytes: new Uint8Array([4, 2]) });
+    assert.equal(await engine.release(), 1);
+    const held = await storage.all<{ bytes: Uint8Array }>(FILES);
+    assert.deepEqual([...(held[0]?.bytes ?? [])], [4, 2], 'the bytes wait for the same account');
+    assert.equal((await storage.all(QUEUE)).length, 1);
+  });
+}
+
 test('a capture that cannot reach the server stays queued with its bytes', async () => {
   const { transport, engine, storage } = await synced(true);
   await engine.capture({ itemId: ITEM, fileName: 'a.png', contentType: 'image/png', size: 1, bytes: new Uint8Array([9]) });

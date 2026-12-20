@@ -15,7 +15,7 @@
 // first is pushed first, and a push that fails to reach the server leaves the queue as it was.
 
 import type { Storage } from './ports.ts';
-import { collectionOf, Replica, META } from './replica.ts';
+import { collectionOf, Replica, META, FILES } from './replica.ts';
 import type {
   ChangeRecord, ConflictRecord, MutationKind, PendingMutation, QueuedKind, QueuedWrite, RefusedField, RejectedMutation, StoredRecord,
   SyncMutation, SyncMutationResult,
@@ -24,8 +24,7 @@ import type {
 export const QUEUE = 'queue';
 export const REJECTED = 'rejected';
 export const CONFLICTS = 'conflicts';
-/** Where a captured file's bytes wait, under its operation's identifier, until they are up. */
-export const FILES = 'files';
+export { FILES };
 
 /**
  * What a kind beyond the entry's is about (offline-sync.md §4.2): the entity its records carry

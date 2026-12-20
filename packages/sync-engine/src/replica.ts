@@ -26,13 +26,15 @@ import type { HlcReading } from './hlc.ts';
 export const META = 'meta';
 /** The application's collection of live documents' unsent words (offline-sync.md §13). */
 export const LIVE_UNSENT = 'live_unsent';
+/** Where a captured file's bytes wait, under its operation's identifier, until they are up. */
+export const FILES = 'files';
 /**
  * The collections that are the device's rather than the server's: the store's own records, the
- * queue's three (queue.ts) and a live document's unsent words. A walk over the replica's entities
- * skips them, and emptying the replica keeps them - what a device did offline is not stale because
- * its copy is.
+ * queue's three (queue.ts), a captured file's bytes and a live document's unsent words. A walk
+ * over the replica's entities skips them, and emptying the replica keeps them - what a device did
+ * offline is not stale because its copy is.
  */
-export const OWN_COLLECTIONS: ReadonlySet<string> = new Set([META, 'queue', 'rejected', 'conflicts', LIVE_UNSENT]);
+export const OWN_COLLECTIONS: ReadonlySet<string> = new Set([META, 'queue', 'rejected', 'conflicts', FILES, LIVE_UNSENT]);
 
 /** Where the delta left off, and what the server said beside it. */
 export interface SyncPosition {
