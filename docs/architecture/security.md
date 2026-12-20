@@ -301,8 +301,11 @@ from its tables. The token's write flag only narrows.
 `presentation/webui` sets its policy on every answer, 404 and 405 included. **A local-storage
 target is minted at the host the request came on** - a workspace's own host - with the
 installation's scheme, so the page fetching it needs neither a wider policy nor CORS; a call from no
-request (a job) keeps `HUBTASK_BASE_URL`. No mail carries a media target. **The upload's middle
-step carries no credential**: the presigned URL is its own, and a bearer sent to a bucket is leaked.
+request (a job) keeps `HUBTASK_BASE_URL`. No mail carries a media target. **A media link answers
+on any workspace's address**, not only the host it was minted at: the token names its workspace,
+its file and whether it uploads or downloads, and opens only that, until it expires. **The upload's
+middle step carries no credential**: the presigned URL is its own, and a bearer sent to a bucket
+is leaked.
 
 ---
 
