@@ -80,6 +80,10 @@ updates:
       # that line waits for Node 26 to be declared LTS.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # pdf.js stays on 4.x until a later major renders without WebAssembly evaluation, which the
+      # content security policy refuses (security.md §9, `isEvalSupported: false`).
+      - dependency-name: "pdfjs-dist"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "chore(deps)"
 
