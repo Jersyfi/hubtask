@@ -7,7 +7,7 @@ deployments: [D3, D4, D5, D6, D7]
 serves: [P-08, P-11, P-12]
 state: built
 tasks: [E-10, E-12, H-13, F4-20, PH-02, CP-03]
-checked_by: [core/application/service/privacy/Requests_test.go, core/application/service/privacy/ErasureAddress_test.go, core/application/service/privacy/IntakeLines_test.go, test/integration/requester_test.go, test/integration/intake_page_test.go, core/application/service/privacy/Deadlines_test.go, core/domain/model/privacy/Request_test.go, cmd/hubctl/Privacy_test.go, deploy/observability/alerts/tests/selfhosting.test.yaml, core/domain/model/privacy/Extension_test.go, core/application/service/privacy/Extension_test.go, core/application/service/privacy/ExtensionEntry_test.go, test/contract/privacy_extension_test.go, test/integration/privacy_extension_test.go, test/integration/privacy_extension_case_test.go, test/integration/privacy_extension_fanout_test.go, apps/webapp/src/lib/data/privacy.test.ts, apps/webapp/e2e/privacy.test.mjs, docs/evidence/PH-08-D4-2026-10-13.md, presentation/rest/PrivacyController_test.go, core/application/service/privacy/Erasure_test.go, test/integration/erasure_integrations_test.go]
+checked_by: [core/application/service/privacy/Requests_test.go, core/application/service/privacy/ErasureAddress_test.go, core/application/service/privacy/IntakeLines_test.go, test/integration/requester_test.go, test/integration/intake_page_test.go, core/application/service/privacy/Deadlines_test.go, core/domain/model/privacy/Request_test.go, cmd/hubctl/Privacy_test.go, deploy/observability/alerts/tests/selfhosting.test.yaml, core/domain/model/privacy/Extension_test.go, core/application/service/privacy/Extension_test.go, core/application/service/privacy/ExtensionEntry_test.go, test/contract/privacy_extension_test.go, test/integration/privacy_extension_test.go, test/integration/privacy_extension_case_test.go, test/integration/privacy_extension_fanout_test.go, apps/webapp/src/lib/data/privacy.test.ts, apps/webapp/e2e/privacy.test.mjs, docs/evidence/PH-08-D4-2026-10-13.md, presentation/rest/PrivacyController_test.go, core/application/service/privacy/Erasure_test.go, test/integration/erasure_integrations_test.go, test/integration/privacy_test.go]
 ---
 
 # Record a data subject request and answer it in time
@@ -38,13 +38,14 @@ so it does not depend on somebody opening the screen.
 2. A case records the day the request was received (today unless stated, never later) and, without a
    stated deadline, gets one calendar month from that day, ending at the end of the day in the
    workspace's time zone; a case whose deadline has already passed is recorded and shown overdue.
-3. A case moves only *received → in progress → completed* or to *rejected*; any other move is
-   refused with `privacy.transition_refused`, and a rejection without a reason with
+3. A case moves only *received → in progress → completed* or to *rejected*, *in progress →
+   waiting* (by the job only), *waiting → in progress* or *rejected*; any other move is refused
+   with `privacy.transition_refused`, and a rejection without a reason with
    `privacy.rejection_reason_required`.
 4. The register lists open cases soonest deadline first and marks overdue cases; closed cases can be
-   shown or hidden.
+   shown or hidden; a waiting case counts as open.
 5. From seven days before a deadline, the register marks the case as owed soon — the same moment
-   the installation's deadline watch starts warning.
+   the installation's deadline watch starts warning; a waiting case counts as open.
 6. A case can be given its own deadline when it is recorded, through every door that records one.
 7. Recording, starting, completing and rejecting each write an entry (`dsr.recorded`,
    `dsr.started`, `dsr.completed`, `dsr.rejected`) with the right as its legal basis and no note
@@ -52,7 +53,8 @@ so it does not depend on somebody opening the screen.
 8. A member without the administrator's right neither sees the register nor records a case.
 9. An open case whose original deadline has not passed can be extended **once**, to at most three
    months after receipt, with a reason — complexity or the number of requests — and the date the
-   person was informed; without either it is refused. A second extension is refused.
+   person was informed; without either it is refused. A second extension is refused. A waiting
+   case counts as open.
 10. After an extension the register shows the original and the extended date, and the watch and
     *owed soon* read the extended one; the extension writes `dsr.extended` with the
     reason and no note text. An installation-wide case is extended by the operator and every

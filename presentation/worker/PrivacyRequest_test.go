@@ -20,9 +20,9 @@ import (
 	"github.com/Jersyfi/hubtask/core/port/queue"
 )
 
-// The privacy job's two answers beyond success (UC-PRV-03 check 5): a case that waits ends
-// the job refused with its reason, never retried; and the dead letter sets an erasure waiting with
-// the attempts made.
+// The privacy job's two answers beyond success: a case that waits ends the job refused with its
+// reason, never retried (UC-PRV-03 check 5); and the dead letter sets an erasure waiting with the
+// attempts made (UC-PRV-03 check 15).
 
 var dsrID = shared.MustParseID("0192f000-0000-7000-8000-0000000000e1")
 
