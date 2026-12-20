@@ -83,6 +83,20 @@ updates:
     commit-message:
       prefix: "chore(deps)"
 
+  # The desktop shell's crates (security.md §11): without this entry no update and no advisory
+  # for them ever arrives as a pull request.
+  - package-ecosystem: cargo
+    directory: /apps/webapp/src-tauri
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      patch-and-minor:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "chore(deps)"
+
   - package-ecosystem: docker
     directory: /deploy/docker
     schedule:
