@@ -524,6 +524,8 @@ hubctl admin tenant reapply-erasures <workspace> --recovery-point <step 1's mome
   --from-cluster "postgres://hubtask_app@<temporary>-rw.<namespace>.svc:5432/<database>"
 ```
 
+The erasures travel in batches as the cases do, each behind its own proof (see above).
+
 `hubctl` reads the workspace's erasure cases completed after the recovery point, under the
 workspace's own scope and with the workspace named in its statement. A full deletion's case no
 longer names the person once the account went. The reader takes the one account the erasure

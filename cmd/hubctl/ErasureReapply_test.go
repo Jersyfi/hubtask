@@ -6,9 +6,11 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -140,5 +142,40 @@ func TestReapplyingErasuresRefusesAnIncompleteCommand(t *testing.T) {
 				t.Errorf("exit %d, want %d", code, exitUsage)
 			}
 		})
+	}
+}
+
+// One proof per batch, as for the cases (C-48): the server spends a proof on the one request it is
+// presented to; fewer proofs than batches send nothing.
+func TestReapplyingErasuresSpendsOneProofPerBatch(t *testing.T) {
+	records := make([]string, reapplyBatch+1)
+	for i := range records {
+		records[i] = fmt.Sprintf(`{"id":"0192f000-0000-7000-8000-%012d","erasure_mode":"ANONYMIZE",`+
+			`"subject_account_id":"%s","received_at":"2026-08-17T08:00:00Z",`+
+			`"due_at":"2026-09-16T08:00:00Z","completed_at":"2026-08-18T09:00:00Z"}`, i, itemID)
+	}
+	path := filepath.Join(t.TempDir(), "erasures.json")
+	if err := os.WriteFile(path, []byte("["+strings.Join(records, ",")+"]"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var proofs []string
+	stub := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		proofs = append(proofs, r.Header.Get(stepUpHeader))
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"erasures":[]}`))
+	})
+	args := []string{"admin", "tenant", "reapply-erasures", replaceTenantID,
+		"--recovery-point", "2026-08-16T00:00:00Z", "--from", path}
+
+	if code, _, _ := invokeAgainst(t, stub, withProof(stub), "", args...); code == exitOK || len(proofs) != 0 {
+		t.Fatalf("one proof for two batches: exit %d after %d requests", code, len(proofs))
+	}
+	env := signedIn(stub)
+	env[envStepUp] = "hbt_" + "sup_first hbt_" + "sup_second"
+	if code, _, errOut := invokeAgainst(t, stub, env, "", args...); code != exitOK {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if want := []string{"hbt_" + "sup_first", "hbt_" + "sup_second"}; !slices.Equal(proofs, want) {
+		t.Errorf("the batches carried %q", proofs)
 	}
 }
