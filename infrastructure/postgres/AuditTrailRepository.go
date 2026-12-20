@@ -427,6 +427,28 @@ func (r AuditPartitionRepository) Ensure(ctx context.Context, month time.Time) (
 
 var _ repository.TrailRetention = AuditPartitionRepository{}
 
+// MoveDefaultMonth moves one month of the trail's catch-all partition into its own partition
+// (0485_audit_default_month_move.sql): the function picks the month, moves each workspace's entries
+// as that workspace, and answers what it did; no row is nothing to move.
+func (r AuditPartitionRepository) MoveDefaultMonth(ctx context.Context) (repository.TrailMove, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return repository.TrailMove{}, err
+	}
+	rows, err := queries.MoveAuditDefaultMonth(ctx)
+	if err != nil {
+		return repository.TrailMove{}, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("moving a month out of the trail's default partition: %w", err))
+	}
+	if len(rows) == 0 {
+		return repository.TrailMove{}, nil
+	}
+	return repository.TrailMove{
+		Month: rows[0].MovedMonth.Time, Entries: rows[0].Moved, Outcome: rows[0].Outcome,
+	}, nil
+}
+
 // DropAged lets the trail's months past their period go, whole (0152_audit_partition_drop.sql):
 // the function decides, holds and the default partition included, and answers what it did.
 func (r AuditPartitionRepository) DropAged(ctx context.Context, defaultDays int) ([]repository.TrailDrop, error) {

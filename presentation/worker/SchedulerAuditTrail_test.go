@@ -29,6 +29,11 @@ func (r *trailRetention) DropAged(_ context.Context, defaultDays int) ([]auditre
 	return r.drops, r.err
 }
 
+// MoveDefaultMonth finds nothing to move.
+func (r *trailRetention) MoveDefaultMonth(context.Context) (auditrepo.TrailMove, error) {
+	return auditrepo.TrailMove{}, nil
+}
+
 // enqueueingQueue keeps what the leader queued.
 type enqueueingQueue struct {
 	depthQueue

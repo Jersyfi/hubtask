@@ -15,6 +15,13 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	repository "github.com/Jersyfi/hubtask/core/application/repository/audit"
+	auditservice "github.com/Jersyfi/hubtask/core/application/service/audit"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	portclock "github.com/Jersyfi/hubtask/core/port/clock"
+	"github.com/Jersyfi/hubtask/core/port/persistence"
+	auditadapter "github.com/Jersyfi/hubtask/infrastructure/audit"
+	"github.com/Jersyfi/hubtask/infrastructure/postgres"
 	"github.com/Jersyfi/hubtask/test/dbtest"
 )
 
@@ -216,4 +223,140 @@ func deleteWithoutMarker(ctx context.Context, t *testing.T, tx pgx.Tx) string {
 		t.Fatalf("deleting: %v", err)
 	}
 	return "the trigger does not fire on the detached default: " + tag.String()
+}
+
+// Entries that landed in the catch-all partition move into their month, each workspace's whole and
+// as its own (UC-AUD-07 check 3): the month then goes whole like any other with each workspace's
+// count, and the chain still verifies. A row of a workspace that no longer exists stops its
+// month's move without deleting anything; once the journal records the month as left over, the
+// next move takes the month after it.
+func TestAStrayMonthMovesIntoItsOwnPartition(t *testing.T) {
+	ctx := context.Background()
+	admin, _ := databaseMigratedTo(ctx, t, "audit_move", latestMigration(t))
+	app := appPoolOf(ctx, t, "audit_move")
+	unitOfWork := postgres.NewUnitOfWork(app)
+	partitions := postgres.NewAuditPartitionRepository()
+	sink := postgres.NewAuditSink(generator{t})
+
+	first, second := freshID(t), freshID(t)
+	for _, tenant := range []shared.ID{first, second} {
+		if _, err := admin.Exec(ctx, `INSERT INTO tenant (id, slug, display_name) VALUES ($1, $2, 'Move')`,
+			tenant.String(), slugOf(tenant)); err != nil {
+			t.Fatalf("seeding the tenant: %v", err)
+		}
+	}
+	now := time.Now().UTC()
+	stray := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, -20, 0)
+	write := func(tenant shared.ID, at time.Time) {
+		t.Helper()
+		entry := auditEntry(tenant, "container.created", "move")
+		entry.OccurredAt = at
+		if err := unitOfWork.Within(ctx, persistence.Scope{TenantID: tenant},
+			func(ctx context.Context) error { return sink.Append(ctx, entry) }); err != nil {
+			t.Fatalf("appending: %v", err)
+		}
+	}
+	write(first, stray.AddDate(0, 0, 3))
+	write(first, stray.AddDate(0, 0, 4))
+	write(second, stray.AddDate(0, 0, 5))
+
+	move := func() repository.TrailMove {
+		t.Helper()
+		var moved repository.TrailMove
+		if err := unitOfWork.Within(ctx, persistence.SystemScope(), func(ctx context.Context) error {
+			var err error
+			moved, err = partitions.MoveDefaultMonth(ctx)
+			return err
+		}); err != nil {
+			t.Fatalf("moving: %v", err)
+		}
+		return moved
+	}
+	inDefault := func(month time.Time) int {
+		t.Helper()
+		var n int
+		if err := admin.QueryRow(ctx, `SELECT count(*) FROM audit_log_default
+			WHERE occurred_at >= $1 AND occurred_at < $1::timestamptz + interval '1 month'`, month).Scan(&n); err != nil {
+			t.Fatalf("counting the default: %v", err)
+		}
+		return n
+	}
+
+	moved := move()
+	if moved.Outcome != repository.TrailMoved || moved.Entries != 3 || !moved.Month.Equal(stray) {
+		t.Fatalf("the move answered %+v, want 3 entries of %s moved", moved, stray.Format("2006-01"))
+	}
+	if left := inDefault(stray); left != 0 {
+		t.Errorf("%d entries of the month are still in the default", left)
+	}
+	// Each workspace still sees its own entries, and only those.
+	for tenant, want := range map[shared.ID]int{first: 2, second: 1} {
+		var seen int
+		if err := admin.QueryRow(ctx, `SELECT count(*) FROM `+"audit_log_"+stray.Format("2006_01")+` WHERE tenant_id = $1`,
+			tenant.String()).Scan(&seen); err != nil || seen != want {
+			t.Errorf("the month's partition holds %d of the workspace's entries (%v), want %d", seen, err, want)
+		}
+	}
+	verifier := auditservice.VerifyAuditChain{
+		Trail: auditTrailRepo(), Chain: auditadapter.Links{}, Authorizer: permissive{},
+		Audit: sink, UnitOfWork: unitOfWork, Clock: portclock.Fixed(now),
+	}
+	found, err := verifier.Execute(ctx, auditActor(first), repository.Period{From: stray, To: stray.AddDate(0, 1, 0)})
+	if err != nil || !found.Valid || found.Checked != 2 {
+		t.Fatalf("the moved chain: %+v (%v), want two entries that verify", found, err)
+	}
+
+	// The moved month is aged, and goes whole with each workspace's count.
+	var drops []repository.TrailDrop
+	if err := unitOfWork.Within(ctx, persistence.SystemScope(), func(ctx context.Context) error {
+		drops, err = partitions.DropAged(ctx, 400)
+		return err
+	}); err != nil {
+		t.Fatalf("dropping: %v", err)
+	}
+	counts := map[shared.ID]int64{}
+	for _, d := range drops {
+		if d.Outcome == repository.TrailDropped && d.Month.Equal(stray) {
+			counts[d.Workspace] = d.Entries
+		}
+	}
+	if counts[first] != 2 || counts[second] != 1 {
+		t.Errorf("the drop counted %v, want 2 and 1", counts)
+	}
+
+	// A row of a workspace that is gone: its month stays where it is, whole.
+	gone := freshID(t)
+	blocked := stray.AddDate(0, 1, 0)
+	write(first, blocked.AddDate(0, 0, 2))
+	if _, err := admin.Exec(ctx, `
+		INSERT INTO audit_log (id, tenant_id, seq, occurred_at, action, outcome, actor_type, hash)
+		VALUES (gen_random_uuid(), $1, 1, $2, 'container.created', 'SUCCESS', 'SYSTEM', '\x00')`,
+		gone.String(), blocked.AddDate(0, 0, 9)); err != nil {
+		t.Fatalf("writing the gone workspace's row: %v", err)
+	}
+	next := blocked.AddDate(0, 1, 0)
+	write(second, next.AddDate(0, 0, 1))
+
+	leftOver := move()
+	if leftOver.Outcome != repository.TrailLeftOver || leftOver.Entries != 0 || !leftOver.Month.Equal(blocked) {
+		t.Fatalf("the move answered %+v, want %s left over", leftOver, blocked.Format("2006-01"))
+	}
+	if left := inDefault(blocked); left != 2 {
+		t.Errorf("the left-over month holds %d entries in the default, want both still there", left)
+	}
+	if _, err := admin.Exec(ctx, `
+		INSERT INTO instance_event (id, occurred_at, action, details)
+		VALUES (gen_random_uuid(), now(), 'retention.default_month_left_over',
+		        jsonb_build_object('table', 'audit_log', 'month', $1::date))`, blocked); err != nil {
+		t.Fatalf("recording the month as left over: %v", err)
+	}
+	if after := move(); after.Outcome != repository.TrailMoved || after.Entries != 1 || !after.Month.Equal(next) {
+		t.Errorf("after the left-over month the move answered %+v, want %s moved", after, next.Format("2006-01"))
+	}
+	if left := inDefault(blocked); left != 2 {
+		t.Errorf("the left-over month holds %d entries in the default after the next move, want 2", left)
+	}
+	if nothing := move(); nothing.Outcome != "" {
+		t.Errorf("with only a left-over month the move answered %+v, want nothing", nothing)
+	}
 }

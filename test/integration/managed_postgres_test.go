@@ -370,6 +370,54 @@ func TestTheBoundaryHoldsOnADatabaseWithoutASuperuser(t *testing.T) {
 		}
 	})
 
+	// Entries in the catch-all partition move into their month here too: the move reads and
+	// deletes each workspace's rows as that workspace, and each keeps seeing only its own.
+	t.Run("a stray month moves into its own partition", func(t *testing.T) {
+		const (
+			first  = "44444444-4444-4444-8444-444444444444"
+			second = "45555555-5555-4555-8555-555555555555"
+		)
+		month := time.Date(2024, time.June, 1, 0, 0, 0, 0, time.UTC)
+		for i, id := range []string{first, second} {
+			inRawTenant(ctx, t, app, id, true, func(tx pgx.Tx) {
+				if _, err := tx.Exec(ctx, `INSERT INTO tenant (id, slug, display_name) VALUES ($1, $2, 'Stray')`,
+					id, fmt.Sprintf("managed-stray-%d", i)); err != nil {
+					t.Fatalf("writing a workspace: %v", err)
+				}
+				if _, err := tx.Exec(ctx, `
+					INSERT INTO audit_log (id, tenant_id, seq, occurred_at, action, outcome, actor_type, hash)
+					SELECT gen_random_uuid(), $1, s.n, $2::timestamptz + s.n * interval '1 hour',
+					       'container.created', 'SUCCESS', 'SYSTEM', '\x00'
+					FROM generate_series(1, $3::int) AS s(n)`, id, month, i+1); err != nil {
+					t.Fatalf("writing the trail: %v", err)
+				}
+			})
+		}
+		var moved int64
+		var outcome string
+		if err := app.QueryRow(ctx, `SELECT moved, outcome FROM move_audit_default_month($1::date)`, month).
+			Scan(&moved, &outcome); err != nil {
+			t.Fatalf("moving: %v", err)
+		}
+		if outcome != "moved" || moved != 3 {
+			t.Errorf("the move answered %s with %d entries, want 3 moved", outcome, moved)
+		}
+		for i, id := range []string{first, second} {
+			inRawTenant(ctx, t, app, id, false, func(tx pgx.Tx) {
+				var inMonth, inDefault int
+				if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM audit_log_2024_06),
+					(SELECT count(*) FROM audit_log_default WHERE occurred_at < '2024-07-01')`).
+					Scan(&inMonth, &inDefault); err != nil {
+					t.Fatalf("reading the trail: %v", err)
+				}
+				if inMonth != i+1 || inDefault != 0 {
+					t.Errorf("the workspace sees %d entries in its month and %d left in the default, want %d and 0",
+						inMonth, inDefault, i+1)
+				}
+			})
+		}
+	})
+
 	// A stream's month goes whole, and the evidence counts its rows on this database too: each
 	// workspace's rows are counted as that workspace.
 	t.Run("a stream's month is counted before it goes", func(t *testing.T) {

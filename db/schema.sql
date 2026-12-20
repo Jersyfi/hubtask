@@ -3458,9 +3458,9 @@ CREATE INDEX audit_target_idx     ON audit_log (tenant_id, target_id, occurred_a
 
 -- Immutability, level 2 (level 1 = the absent GRANTs, level 3 = the hash chain).
 -- The one exception (migration 0067): a row may fall only while the transaction-scoped
--- purge marker names exactly its tenant - and the only writer of that marker is
--- purge_tenant_trail, which closes the window before it returns. UPDATE stays impossible
--- unconditionally.
+-- purge marker names exactly its tenant - and its only writers are purge_tenant_trail and
+-- move_audit_default_month (0485), which copies each row into its month before it deletes it;
+-- both close the window before they return. UPDATE stays impossible unconditionally.
 CREATE OR REPLACE FUNCTION audit_log_immutable() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -5740,6 +5740,103 @@ END $$;
 
 REVOKE ALL ON FUNCTION drop_audit_partition(integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION drop_audit_partition(integer) TO hubtask_app;
+
+-- Entries that landed in the catch-all partition move into their month, one month a call (0485):
+-- the default is detached, the month's partition made, each workspace's rows copied whole and
+-- deleted under the purge marker as that workspace, and the default attached again. A row of a
+-- workspace that no longer exists makes the attach refuse; the move then undoes itself and answers
+-- left_over. With no month given it leaves out a month the instance journal records as left over.
+CREATE OR REPLACE FUNCTION move_audit_default_month(month date)
+RETURNS TABLE (moved_month date, moved bigint, outcome text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  caller   text := coalesce(current_setting('app.tenant_id', true), '');
+  everyone uuid[];
+  skipped  date[];
+  one      uuid;
+  oldest   timestamptz;
+  first    timestamptz;
+  starts   timestamptz;
+  ends     timestamptz;
+  n        bigint;
+  total    bigint := 0;
+BEGIN
+  IF to_regclass('public.audit_log_default') IS NULL THEN
+    RETURN;
+  END IF;
+  SELECT coalesce(array_agg(t.id ORDER BY t.id), '{}') INTO everyone FROM tenant t;
+
+  IF month IS NULL THEN
+    -- A month whose latest journal record is left_over waits for an operator (RB-A34).
+    SELECT coalesce(array_agg(l.month), '{}') INTO skipped
+    FROM (
+      SELECT DISTINCT ON (e.details->>'month') (e.details->>'month')::date AS month, e.action
+      FROM instance_event e
+      WHERE e.action IN ('retention.default_month_left_over', 'retention.default_month_moved')
+        AND e.details->>'table' = 'audit_log'
+      ORDER BY e.details->>'month', e.occurred_at DESC
+    ) l
+    WHERE l.action = 'retention.default_month_left_over';
+    FOREACH one IN ARRAY everyone LOOP
+      PERFORM set_config('app.tenant_id', one::text, true);
+      SELECT min(d.occurred_at) INTO first FROM audit_log_default d
+      WHERE d.tenant_id = one
+        AND NOT (date_trunc('month', d.occurred_at)::date = ANY (skipped));
+      IF first IS NOT NULL AND (oldest IS NULL OR first < oldest) THEN
+        oldest := first;
+      END IF;
+    END LOOP;
+    PERFORM set_config('app.tenant_id', caller, true);
+    IF oldest IS NULL THEN
+      RETURN;
+    END IF;
+    starts := date_trunc('month', oldest);
+  ELSE
+    starts := date_trunc('month', month);
+  END IF;
+  ends := starts + interval '1 month';
+
+  -- A month that has its partition holds nothing in the default: PostgreSQL routes it there.
+  IF to_regclass(format('public.%I', 'audit_log_' || to_char(starts, 'YYYY_MM'))) IS NOT NULL THEN
+    RETURN;
+  END IF;
+
+  BEGIN
+    ALTER TABLE audit_log DETACH PARTITION audit_log_default;
+    PERFORM ensure_audit_partition(starts::date);
+
+    FOREACH one IN ARRAY everyone LOOP
+      PERFORM set_config('app.tenant_id', one::text, true);
+      INSERT INTO audit_log
+      SELECT d.* FROM audit_log_default d
+      WHERE d.tenant_id = one AND d.occurred_at >= starts AND d.occurred_at < ends;
+      GET DIAGNOSTICS n = ROW_COUNT;
+      IF n > 0 THEN
+        PERFORM set_config('hubtask.trail_purge', one::text, true);
+        DELETE FROM audit_log_default d
+        WHERE d.tenant_id = one AND d.occurred_at >= starts AND d.occurred_at < ends;
+        PERFORM set_config('hubtask.trail_purge', '', true);
+        total := total + n;
+      END IF;
+    END LOOP;
+    PERFORM set_config('app.tenant_id', caller, true);
+
+    ALTER TABLE audit_log ATTACH PARTITION audit_log_default DEFAULT;
+  EXCEPTION WHEN check_violation THEN
+    -- A row of the month the loop did not reach: a workspace no longer in tenant. Everything in
+    -- the block is undone, the default attached as it was; nothing is deleted.
+    PERFORM set_config('app.tenant_id', caller, true);
+    PERFORM set_config('hubtask.trail_purge', '', true);
+    moved_month := starts::date; moved := 0; outcome := 'left_over';
+    RETURN NEXT;
+    RETURN;
+  END;
+  moved_month := starts::date; moved := total; outcome := 'moved';
+  RETURN NEXT;
+END $$;
+
+REVOKE ALL ON FUNCTION move_audit_default_month(date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION move_audit_default_month(date) TO hubtask_app;
 
 SELECT ensure_stream_partition('activity_entry', (date_trunc('month', now()) + interval '1 month')::date);
 SELECT ensure_stream_partition('outbox_event', (date_trunc('month', now()) + interval '1 month')::date);

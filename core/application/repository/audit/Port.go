@@ -202,9 +202,29 @@ type TrailDrop struct {
 	Outcome   string
 }
 
+// The outcomes of a move of a month out of the trail's catch-all partition (audit.md §3).
+const (
+	// TrailMoved is a month whose entries moved into the month's own partition.
+	TrailMoved = "moved"
+	// TrailLeftOver is a month an entry of a workspace that no longer exists keeps in the
+	// catch-all partition: nothing moved and nothing was deleted.
+	TrailLeftOver = "left_over"
+)
+
+// TrailMove is what one move did: the month, how many entries moved, and the outcome. A zero
+// Outcome is nothing to move.
+type TrailMove struct {
+	Month   time.Time
+	Entries int64
+	Outcome string
+}
+
 // TrailRetention lets the months of the trail past their period go, a partition at a time.
 //
 // The installation's act, not a workspace's: a month's partition holds every workspace's entries.
 type TrailRetention interface {
 	DropAged(ctx context.Context, defaultDays int) ([]TrailDrop, error)
+	// MoveDefaultMonth moves the oldest month the catch-all partition holds into its own
+	// partition, leaving out a month the instance journal records as left over.
+	MoveDefaultMonth(ctx context.Context) (TrailMove, error)
 }

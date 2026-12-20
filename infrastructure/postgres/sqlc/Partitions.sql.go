@@ -109,3 +109,37 @@ func (q *Queries) EnsureStreamPartition(ctx context.Context, arg EnsureStreamPar
 	err := row.Scan(&partition_name)
 	return partition_name, err
 }
+
+const moveAuditDefaultMonth = `-- name: MoveAuditDefaultMonth :many
+SELECT m.moved_month::date AS moved_month, m.moved::bigint AS moved, m.outcome::text AS outcome
+FROM move_audit_default_month(NULL::date) AS m
+`
+
+type MoveAuditDefaultMonthRow struct {
+	MovedMonth pgtype.Date
+	Moved      int64
+	Outcome    string
+}
+
+// The trail's entries in the catch-all partition move into their month (0485): the oldest month it
+// holds that the instance journal does not record as left over. No row is nothing to move. The
+// casts are for the generator, as above.
+func (q *Queries) MoveAuditDefaultMonth(ctx context.Context) ([]MoveAuditDefaultMonthRow, error) {
+	rows, err := q.db.Query(ctx, moveAuditDefaultMonth)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MoveAuditDefaultMonthRow{}
+	for rows.Next() {
+		var i MoveAuditDefaultMonthRow
+		if err := rows.Scan(&i.MovedMonth, &i.Moved, &i.Outcome); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
