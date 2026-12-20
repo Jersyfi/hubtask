@@ -27,8 +27,9 @@ was provisioned, suspended, changed and by whom, newest first.
 ## How to check
 
 1. The overview shows counts and states that agree with each other at one instant.
-2. The number of operators is right, including "you are the operator because this installation has
-   one workspace" when the register is empty, with correct singular and plural.
+2. The number of operators is right, including, when the register is empty, a sentence that the
+   workspace's owner runs it; in single mode the sentence names neither an installation nor an
+   operator, with correct singular and plural.
 3. The journal lists provisioning, lifecycle changes, default and lock changes, operator changes and
    raised sessions, newest first, with who did it.
 4. Nothing on either screen names a workspace's hubs, tasks, comments or files

@@ -5121,6 +5121,7 @@
   "app.instance.digest_providers_none": "This installation offers none of its own",
   "app.instance.digest_operators": "{count, plural, one {# account may run this installation} other {# accounts may run this installation}}",
   "app.instance.digest_operators_sole": "You run this installation because it has one workspace and nobody is registered.",
+  "app.instance.digest_operators_single": "You run this because nobody else is registered.",
   "app.instance.digest_journal": "Last: {action}, {at}",
   "app.instance.action.tenant_provisioned": "Workspace provisioned",
   "app.instance.action.tenant_suspended": "Workspace suspended",

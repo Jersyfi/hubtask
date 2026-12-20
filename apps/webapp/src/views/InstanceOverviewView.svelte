@@ -87,12 +87,14 @@
   /**
    * Who may run the installation, as one line (UC-INS-12 check 2). An empty register is not "nobody":
    * this reader reached the overview because the installation has one workspace and they own it,
-   * which is said as such. Nothing is said while the register is still being read.
+   * which is said as such - in single mode naming neither an installation nor an operator
+   * (deployments.md D1). Nothing is said while the register is still being read.
    */
   const operatorsLine = $derived.by(() => {
     if (instance.operatorsState.status !== 'ready') return '';
     const count = instance.operators.length;
-    return count === 0 ? t('app.instance.digest_operators_sole') : t('app.instance.digest_operators', { count });
+    if (count > 0) return t('app.instance.digest_operators', { count });
+    return t(manifest.isSingleTenant ? 'app.instance.digest_operators_single' : 'app.instance.digest_operators_sole');
   });
 
   /** The newest journal entry, as the overview's one line of "what happened". */

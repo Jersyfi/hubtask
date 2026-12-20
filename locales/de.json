@@ -6737,6 +6737,7 @@
   "app.instance.digest_providers_none": "Diese Installation bietet keinen eigenen an",
   "app.instance.digest_operators": "{count, plural, one {# Konto darf diese Installation betreiben} other {# Konten dürfen diese Installation betreiben}}",
   "app.instance.digest_operators_sole": "Du betreibst diese Installation, weil sie einen Arbeitsbereich hat und niemand eingetragen ist.",
+  "app.instance.digest_operators_single": "Du betreibst das, weil niemand sonst eingetragen ist.",
   "app.instance.digest_journal": "Zuletzt: {action}, {at}",
   "app.instance.action.tenant_provisioned": "Arbeitsbereich angelegt",
   "app.instance.action.tenant_suspended": "Arbeitsbereich stillgelegt",
