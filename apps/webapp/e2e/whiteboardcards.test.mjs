@@ -1468,15 +1468,15 @@ test('chromium: a version brought back over another closes the first one\'s mess
   assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of then', 'n3:Gone since']);
 
   // The other version over it: every object the first one changed holds a later value. Its saves
-  // answer late, as on a slow network: the board shows the version before they are answered.
-  await page.route(`**/api/v1/whiteboards/${BOARD_ID}`, async (route) => {
-    if (route.request().method() === 'PATCH') await new Promise((resolve) => { setTimeout(resolve, 1_500); });
-    return route.fallback();
-  });
+  // are held, as on a slow network: the board shows the version before they are answered.
+  const held = { routes: [], isOpen: false };
+  await page.route(`**/api/v1/whiteboards/${BOARD_ID}`, (route) => (held.isOpen || route.request().method() !== 'PATCH' ? route.fallback() : held.routes.push(route)));
   await bringBack(0);
   await page.waitForFunction(() => document.querySelector('[role="application"] g.object[data-id="n2"]'), null, { timeout: 5_000 });
   // Once the board shows the version, its message stands, and the first one's is gone.
   assert.equal(await said.count(), 1, 'the board shows the version with no message, or the first version\'s message still offers an *Undo* that changes nothing');
+  held.isOpen = true;
+  await Promise.all(held.routes.map((route) => route.fallback()));
   await said.getByRole('button', { name: 'Undo' }).click();
   await page.waitForFunction(() => document.querySelector('[role="application"] g.object[data-id="n3"]'), null, { timeout: 5_000 });
   assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of then', 'n3:Gone since'], 'the second version\'s *Undo* did not take it back');
