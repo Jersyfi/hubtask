@@ -62,7 +62,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | 0 Housekeeping on GitHub | closed (2026-12-19) | no stage file: nothing on the branch |
 | U.1 Import kinds (#1982), own pull request | closed (merged 2026-12-19) | its pull request |
 | U.2 Files claimed (#2030), own pull request | closed (merged 2026-12-20) | its pull request (#2035) |
-| 1 Supply chain and CI | in progress: the storm's bound near its limit and never run on CI, the second storm's floor never run (third review, findings 1 to 3) | `stages/s1.md` |
+| 1 Supply chain and CI | in progress: the storm red on CI's runner (nightly 50577373233), measured; point 25's proposal waits on the owner | `stages/s1.md` |
 | 2 Files, erasure and privacy | open | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | open | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | open | `stages/s4.md` |
@@ -78,10 +78,13 @@ alone five times and its cause is found and recorded; it is never retried until 
 
 State on 2026-12-20:
 
-- Stage 1 is in progress: the third review's findings 4 to 10 are fixed, findings 1 to 3 (the
-  storm) stay open (`stages/s1.md`, *Reviews*).
-- Next: the nightly run 50577373233 on the branch decides the storm; then the checkpoint's CI
-  run; then stage 2's cut.
+- Stage 1 is in progress: the third review's findings 4 to 10 are fixed. The nightly 50577373233
+  on the branch: the fuzzer's find and one more are fixed (`ef6b34101`, `b0436ad21`); the storm
+  is red on CI's runner and measured (`stages/s1.md`, *Record of the nightly on the branch*): the
+  test's own client, the refusal flood and the share's work on a small machine. Nothing is built
+  for it (C-16).
+- Next: the owner chooses among point 25's three options (the stage file's proposal); then the
+  checkpoint's CI run; then stage 2's cut.
 - Alert 153 waits on the owner (`stages/s1.md`, *Not done*).
 
 ## 6. Decisions
