@@ -261,3 +261,12 @@ export function trashInvalidates(page: Pick<Page, 'id' | 'hub_id'>, leaving: boo
   const lists = [`/hubs/${page.hub_id}/pages`, '/trash', ...posts];
   return leaving ? lists : [`/pages/${page.id}`, `/hubs/${page.hub_id}/pages`, `/pages/${page.id}/versions`, ...posts];
 }
+
+/**
+ * The file a page holds after an attach: its own copy of an office file the person may only read
+ * where the server answers one (`placed_media_id`), else the upload sent. The editor's file and
+ * the cover both draw this one.
+ */
+export function placedMediaOf(answer: { placed_media_id?: string | null }, sent: string): string {
+  return answer.placed_media_id ?? sent;
+}

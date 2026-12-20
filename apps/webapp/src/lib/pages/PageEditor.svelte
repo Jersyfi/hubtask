@@ -33,7 +33,7 @@
   import { referencesIn, resolveAll, targetLabel } from '../data/links.svelte.ts';
   import { items } from '../data/items.svelte.ts';
   import { media } from '../data/media.svelte.ts';
-  import { caretOf, pages, writersHere, writtenBody } from '../data/pages.svelte.ts';
+  import { caretOf, pages, placedMediaOf, writersHere, writtenBody } from '../data/pages.svelte.ts';
   import { unsentDocuments } from '../data/unsentdocs.ts';
   import { liveKeeper } from '../data/unsentkeeper.ts';
   import { toast } from '../frame/toasts.svelte.ts';
@@ -813,7 +813,7 @@
       const object = await media.upload(file, 'ATTACHMENT', { idempotencyKey: crypto.randomUUID() });
       const attached = await pages.attachMedia(page.id, object.id);
       if (!editor) return;
-      insertReference(editor, { kind: 'media', id: attached.placed_media_id ?? object.id, anchor: null }, true);
+      insertReference(editor, { kind: 'media', id: placedMediaOf(attached, object.id), anchor: null }, true);
       changed(markdownOf(editor));
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });

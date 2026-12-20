@@ -6,7 +6,7 @@ import { test } from 'node:test';
 
 import type { Page } from '@hubtask/sync-engine';
 
-import { SHIPPED_SPACES, SHIPPED_TEMPLATES, ancestorsOf, homePageOf, publicPreviewOf, writersHere, draftStateOf, hasSubpages, shippedSpace, writtenBody, caretOf, changedFrom, withLabels, exportFileName, publicLinkAddress, pageTree, shippedTemplate, subtreeOf, verifiedUntil, trashInvalidates } from './pages.ts';
+import { SHIPPED_SPACES, SHIPPED_TEMPLATES, ancestorsOf, homePageOf, publicPreviewOf, writersHere, draftStateOf, hasSubpages, shippedSpace, writtenBody, caretOf, changedFrom, withLabels, exportFileName, publicLinkAddress, pageTree, shippedTemplate, subtreeOf, verifiedUntil, trashInvalidates, placedMediaOf } from './pages.ts';
 
 test('a trash that leaves the page invalidates what lists it; any other re-reads the page as before', () => {
   const page = { id: 'p-1', hub_id: 'h-1' };
@@ -127,4 +127,11 @@ test('the public preview counts what the link shows and what it leaves out (UC-D
 test('who else writes on a page is named once, never the reader (user-experience.md §7.1)', () => {
   const states = new Map<number, unknown>([[1, { user: { name: 'Me' } }], [2, { user: { name: 'Bert' } }], [3, { user: { name: 'Bert' } }], [4, {}], [5, { user: { name: ' ' } }]]);
   assert.deepEqual(writersHere(states, 1), ['Bert']);
+});
+
+test('a page holds the file the server placed: its own copy where it answers one, else the upload', () => {
+  assert.equal(placedMediaOf({ placed_media_id: 'copy-1' }, 'upload-1'), 'copy-1');
+  assert.equal(placedMediaOf({ placed_media_id: 'upload-1' }, 'upload-1'), 'upload-1');
+  assert.equal(placedMediaOf({ placed_media_id: null }, 'upload-1'), 'upload-1');
+  assert.equal(placedMediaOf({}, 'upload-1'), 'upload-1');
 });

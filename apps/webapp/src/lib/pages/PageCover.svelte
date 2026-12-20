@@ -9,7 +9,7 @@
   import { Button, IconButton, SearchField, UploadField } from '@hubtask/design-system/components';
   import type { CoverImageSearch } from '@hubtask/sync-engine';
   import { media } from '../data/media.svelte.ts';
-  import { pages } from '../data/pages.svelte.ts';
+  import { pages, placedMediaOf } from '../data/pages.svelte.ts';
   import { toast } from '../frame/toasts.svelte.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { renderProblem } from '../problem.ts';
@@ -88,7 +88,7 @@
     try {
       const object = await media.upload(file, 'COVER', { idempotencyKey: crypto.randomUUID() });
       const attached = await pages.attachMedia(pageId, object.id);
-      await onchange({ source: 'IMAGE', key: attached.placed_media_id ?? object.id, position: 50, ...(credit ? { credit } : {}) });
+      await onchange({ source: 'IMAGE', key: placedMediaOf(attached, object.id), position: 50, ...(credit ? { credit } : {}) });
       isPicking = false;
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
