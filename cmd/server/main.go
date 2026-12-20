@@ -2602,6 +2602,7 @@ func run() error {
 	// that holds it nowhere, and an office file they change at no such place as their own copy.
 	filePlacing := mediaservice.Placing{Host: wopiHost, Copier: officeCopies, Jumble: mediaObjects}
 	attachmentWriter.Placing, inventory.Placing = filePlacing, filePlacing
+	coverWriter.Reading = filePlacing
 	documentServers := mediaservice.DocumentServers{
 		Wopi: postgres.WopiRepository{}, Authorizer: authorizer, Audit: auditSink,
 		UnitOfWork: unitOfWork, Clock: clockadapter.System{},
