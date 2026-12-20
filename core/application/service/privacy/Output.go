@@ -66,6 +66,12 @@ func RequestOutput(request domain.Request, days Days, kept []domain.Kept) usecas
 		out["extension_reason"] = string(request.ExtensionReason)
 		out["informed_on"] = request.InformedOn.String()
 	}
+	if !request.Refusal.IsZero() {
+		out["refusal"] = map[string]any{
+			"code": request.Refusal.Code, "params": request.Refusal.ParamStrings(),
+			"at": request.Refusal.At.UTC(),
+		}
+	}
 	if !days.ReceivedOn.IsZero() {
 		out["received_on"] = days.ReceivedOn.String()
 	}
