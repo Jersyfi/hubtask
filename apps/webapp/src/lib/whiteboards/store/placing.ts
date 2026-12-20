@@ -127,3 +127,18 @@ export function steppedAside(elements: readonly Element[], others: readonly Box[
   const { dx, dy, view: shown } = landAside(area, others, view, room);
   return { elements: dx === 0 && dy === 0 ? [...elements] : elements.map((e) => ({ ...e, x: e.x + dx, y: e.y + dy })), view: shown };
 }
+
+/**
+ * The pasted objects whose file the placing answered as the board's own copy, with that copy: an
+ * object taken off meanwhile, or one that still names the file it was pasted with, is left.
+ */
+export function copiesToName(
+  pasted: readonly Pick<Element, 'id' | 'media_id'>[], held: (id: string) => Pick<Element, 'media_id'> | undefined,
+): { id: string; media_id: string }[] {
+  const named: { id: string; media_id: string }[] = [];
+  for (const e of pasted) {
+    const now = held(e.id);
+    if (now && e.media_id && now.media_id !== e.media_id) named.push({ id: e.id, media_id: e.media_id });
+  }
+  return named;
+}

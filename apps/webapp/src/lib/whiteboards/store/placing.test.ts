@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import type { Element } from '@hubtask/whiteboard';
 
 import { SHOW_MARGIN } from '../media/place.ts';
-import { GRID, PLACE_GAP, boardRoom, clearOf, landAside, landingPoint, placed, steppedAside } from './placing.ts';
+import { GRID, PLACE_GAP, boardRoom, clearOf, copiesToName, landAside, landingPoint, placed, steppedAside } from './placing.ts';
 
 const HOW = { shape: 'ELLIPSE' as const, isSnapOn: false, frameName: 'Frame 1' };
 
@@ -126,4 +126,18 @@ test('a PDF\'s pages put from their placeholder\'s place step aside from an obje
   assert.deepEqual(steppedAside(row.map((e) => ({ ...e })), [], view).elements.map((e) => [e.x, e.y]), row.map((e) => [e.x, e.y]));
   const far = row.map((e) => ({ ...e, x: e.x + 5_000 }));
   assert.deepEqual(steppedAside(far, [picture], view).elements.map((e) => [e.x, e.y]), far.map((e) => [e.x, e.y]), 'an act out of view standing on nothing was moved');
+});
+
+test('UC-CNV-08 check 2: a paste names the board\'s own copy where the placing answered one, and leaves the rest', () => {
+  const held = new Map<string, Pick<Element, 'id' | 'media_id'>>([
+    ['copy', { id: 'copy', media_id: 'upload' }],
+    ['same', { id: 'same', media_id: 'picture' }],
+  ]);
+  const placedObjects = [
+    { id: 'copy', media_id: 'own-copy' },
+    { id: 'same', media_id: 'picture' },
+    { id: 'gone', media_id: 'other-copy' },
+    { id: 'note' },
+  ];
+  assert.deepEqual(copiesToName(placedObjects, (id) => held.get(id)), [{ id: 'copy', media_id: 'own-copy' }]);
 });

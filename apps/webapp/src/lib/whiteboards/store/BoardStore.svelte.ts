@@ -73,7 +73,7 @@ import type { Start } from '../starts.ts';
 import { scaledPoints, sizedByKey } from '../tools/select.ts';
 import { withEnd } from '../tools/ends.ts';
 import type { Gesture, Tool } from '../tools/types.ts';
-import { landAside, landingPoint, placed, steppedAside } from './placing.ts';
+import { copiesToName, landAside, landingPoint, placed, steppedAside } from './placing.ts';
 import { beforeLive, coveredFor, coveredForOthers, savedCovers, type Covers } from './cover.ts';
 import { fitShown, revealed } from './reveal.ts';
 import { findOnBoard, type FindHit } from '../find.ts';
@@ -2670,10 +2670,7 @@ export class BoardStore {
    * taken off meanwhile is left.
    */
   nameCopies(placed: readonly Element[]): void {
-    for (const e of placed) {
-      const held = this.byId.get(e.id);
-      if (held && e.media_id && held.media_id !== e.media_id) this.model.update(e.id, { media_id: e.media_id });
-    }
+    for (const copy of copiesToName(placed, (id) => this.byId.get(id))) this.model.update(copy.id, { media_id: copy.media_id });
   }
 
   /** The last import's objects that still stand on the board: what *Take back* would take off. */
