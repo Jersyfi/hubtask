@@ -13,6 +13,7 @@
   import { Input, MultiSelect, Radio, Select, SettingRow, Switch } from '@hubtask/design-system/components';
   import type { SettingDefinition } from '@hubtask/sync-engine';
 
+  import { manifest } from '../data/capabilities.svelte.ts';
   import { holdsHere } from '../data/capability.svelte.ts';
   import { chooseSeveral } from '../forms/chooseSeveral.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
@@ -53,7 +54,7 @@
     const code = `${nameWords(definition.key).code}_hint`;
     return messages.has(code) ? t(code) : undefined;
   });
-  const reason = $derived(say(lockedWords(definition, cell, level, holds)));
+  const reason = $derived(say(lockedWords(definition, cell, level, holds, manifest.isSingleTenant)));
   const current = $derived(value === undefined ? cell?.value : value);
   const options = $derived(
     (definition.options ?? []).map((option) => {

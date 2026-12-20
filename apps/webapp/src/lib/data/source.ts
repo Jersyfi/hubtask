@@ -42,17 +42,21 @@ const KNOWN: ReadonlySet<string> = new Set(['DEFAULT', 'INSTANCE', 'PLAN', 'WORK
  * installation locked is the installation's, whatever the workspace once stored. `operates` is
  * whether the reader runs this installation themselves - in a private installation they usually
  * do, and "ask the operator" would send them to themselves. `atHub` is whether the value is read
- * at a hub, where the hub's own is "set here" and the workspace's is a level above.
+ * at a hub, where the hub's own is "set here" and the workspace's is a level above. `single` is
+ * whether the installation runs one workspace by design: its level is then said as applying to
+ * every workspace, never as an installation (deployments.md D1, UC-INS-09 check 5).
  */
 export function chipCodes(
   origin: { readonly source?: string | null; readonly lock?: string | null },
-  reader: { readonly operates: boolean; readonly atHub?: boolean },
+  reader: { readonly operates: boolean; readonly atHub?: boolean; readonly single?: boolean },
 ): ChipCodes | undefined {
   const lock = origin.lock === 'INSTANCE' || origin.lock === 'PLAN' ? origin.lock : undefined;
   const source = lock ?? origin.source;
   if (!source || !KNOWN.has(source)) return undefined;
   const isLocked = lock !== undefined;
-  const level = reader.atHub && source === 'WORKSPACE' ? 'workspace_above' : source.toLowerCase();
+  const level = reader.atHub && source === 'WORKSPACE' ? 'workspace_above'
+    : reader.single && source === 'INSTANCE' ? 'single'
+    : source.toLowerCase();
   return {
     label: `app.source.${isLocked ? 'locked' : 'label'}_${level}`,
     isLocked,

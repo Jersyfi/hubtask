@@ -28,6 +28,12 @@ test('a value a level above locked says which level, before any permission is as
   assert.deepEqual(lockedWords({ writers }, { value: 'FULL', locked_by: 'INSTANCE' }, 'WORKSPACE', holdsAll), { code: 'app.source.locked_sentence_instance' });
 });
 
+// UC-INS-09 check 5: in single mode the lock is said without naming an installation.
+test('in single mode a value the installation locked applies to every workspace', () => {
+  assert.deepEqual(lockedWords({ writers }, { value: 'FULL', locked_by: 'INSTANCE' }, 'WORKSPACE', holdsAll, true), { code: 'app.source.locked_sentence_single' });
+  assert.deepEqual(lockedWords({ writers }, { value: 'FULL', locked_by: 'PLAN' }, 'WORKSPACE', holdsAll, true), { code: 'app.source.locked_sentence_plan' });
+});
+
 test('a reader without the writer\'s permission at the level sees the value and may not change it', () => {
   assert.deepEqual(lockedWords({ writers }, { value: 'FULL' }, 'WORKSPACE', () => false), { code: 'app.setting.not_yours' });
   assert.deepEqual(lockedWords({ writers }, { value: 'FULL' }, 'HUB', holdsAll), { code: 'app.setting.not_yours' });

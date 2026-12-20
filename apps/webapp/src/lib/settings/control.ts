@@ -68,16 +68,18 @@ export interface Cell {
 /**
  * Why the reader cannot change the setting here, or undefined where they can: a level above
  * locked it, or the reader lacks the permission its writer needs at this level (P-05 - the
- * control is then drawn read-only rather than refused on save).
+ * control is then drawn read-only rather than refused on save). In single mode the installation's
+ * lock is said as applying to every workspace (UC-INS-09 check 5).
  */
 export function lockedWords(
   definition: Pick<SettingDefinition, 'writers'>,
   cell: Cell | undefined,
   level: Level,
   holds: (permission: string) => boolean,
+  single = false,
 ): Words | undefined {
   const lock = cell?.locked_by;
-  if (lock === 'INSTANCE') return { code: 'app.source.locked_sentence_instance' };
+  if (lock === 'INSTANCE') return { code: single ? 'app.source.locked_sentence_single' : 'app.source.locked_sentence_instance' };
   if (lock === 'PLAN') return { code: 'app.source.locked_sentence_plan' };
   const writer = definition.writers.find((each) => each.level === level);
   if (!writer || !holds(writer.permission)) return { code: 'app.setting.not_yours' };
