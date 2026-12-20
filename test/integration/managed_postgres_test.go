@@ -338,13 +338,17 @@ func TestTheBoundaryHoldsOnADatabaseWithoutASuperuser(t *testing.T) {
 				t.Fatalf("placing the hold: %v", err)
 			}
 		})
+		// A month without a partition: its entry is in the default, aged, and counted as this
+		// workspace's under FORCE.
+		strayMonth := time.Date(2024, time.September, 1, 0, 0, 0, 0, time.UTC)
 		inRawTenant(ctx, t, app, other, true, func(tx pgx.Tx) {
 			trail(tx, other, keptMonth, 1)
 			trail(tx, other, goneMonth, 3)
+			trail(tx, other, strayMonth, 1)
 		})
 
 		rows, err := app.Query(ctx, `SELECT part, coalesce(workspace::text, ''), coalesce(entries, -1), outcome
-			FROM drop_audit_partition(400) WHERE part IN ($1, $2)`, keptPart, gonePart)
+			FROM drop_audit_partition(400)`)
 		if err != nil {
 			t.Fatalf("dropping: %v", err)
 		}
@@ -364,14 +368,17 @@ func TestTheBoundaryHoldsOnADatabaseWithoutASuperuser(t *testing.T) {
 		want := []string{
 			fmt.Sprintf("held %s  -1", keptPart),
 			fmt.Sprintf("dropped %s %s 3", gonePart, other),
+			"default_aged audit_log_default  1",
 		}
 		if fmt.Sprint(answers) != fmt.Sprint(want) {
 			t.Errorf("the drop answered %q, want %q", answers, want)
 		}
 	})
 
-	// Entries in the catch-all partition move into their month here too: the move reads and
-	// deletes each workspace's rows as that workspace, and each keeps seeing only its own.
+	// Entries in the catch-all partition move into their month here too, as the leader asks: the
+	// move finds the oldest month as each workspace, reads and deletes each workspace's rows as
+	// that workspace, and each keeps seeing only its own. The month is older than the previous
+	// subtest's stray entry.
 	t.Run("a stray month moves into its own partition", func(t *testing.T) {
 		const (
 			first  = "44444444-4444-4444-8444-444444444444"
@@ -393,14 +400,16 @@ func TestTheBoundaryHoldsOnADatabaseWithoutASuperuser(t *testing.T) {
 				}
 			})
 		}
+		var movedMonth time.Time
 		var moved int64
 		var outcome string
-		if err := app.QueryRow(ctx, `SELECT moved, outcome FROM move_audit_default_month($1::date)`, month).
-			Scan(&moved, &outcome); err != nil {
+		if err := app.QueryRow(ctx, `SELECT moved_month, moved, outcome FROM move_audit_default_month(NULL)`).
+			Scan(&movedMonth, &moved, &outcome); err != nil {
 			t.Fatalf("moving: %v", err)
 		}
-		if outcome != "moved" || moved != 3 {
-			t.Errorf("the move answered %s with %d entries, want 3 moved", outcome, moved)
+		if outcome != "moved" || moved != 3 || !movedMonth.Equal(month) {
+			t.Errorf("the move answered %s with %d entries of %s, want 3 of 2024-06 moved",
+				outcome, moved, movedMonth.Format("2006-01"))
 		}
 		for i, id := range []string{first, second} {
 			inRawTenant(ctx, t, app, id, false, func(tx pgx.Tx) {
