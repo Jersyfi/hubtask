@@ -873,3 +873,24 @@ func TestStartingAgainQueuesAJobOfItsOwn(t *testing.T) {
 		t.Errorf("the work was queued as %+v", work)
 	}
 }
+
+// Only a move into progress queues the work: noting something on a case started again queues no
+// second job under the case's plain key, which would erase the case twice beside the restart's.
+func TestANoteOnACaseInProgressQueuesNothing(t *testing.T) {
+	h := newHarness()
+	request := waitingErasure(h)
+	update := UpdateDataSubjectRequest{Cases: h.cases()}
+	if _, err := update.Execute(context.Background(), actor(), UpdateCommand{
+		RequestID: request.ID, Status: domain.StatusInProgress,
+	}); err != nil {
+		t.Fatalf("starting again: %v", err)
+	}
+	if _, err := update.Execute(context.Background(), actor(), UpdateCommand{
+		RequestID: request.ID, Notes: "asked by phone",
+	}); err != nil {
+		t.Fatalf("noting: %v", err)
+	}
+	if work := queuedOf(h, queue.KindPrivacyRequest); len(work) != 1 {
+		t.Errorf("the work was queued %d times: %+v", len(work), work)
+	}
+}

@@ -436,7 +436,10 @@ func (h UpdateDataSubjectRequest) execute(
 		}
 		extendable = daysOf(moved, now, zone)
 
-		if moved.Status == domain.StatusInProgress && needsWork(moved.Kind) {
+		// Only a move into progress queues: a note on a case started again would queue a second job
+		// under the plain key beside the start's own (jobKey).
+		if moved.Status == domain.StatusInProgress && current.Status != domain.StatusInProgress &&
+			needsWork(moved.Kind) {
 			if _, err := h.Cases.Jobs.Enqueue(ctx, queue.Request{
 				Kind:      queue.KindPrivacyRequest,
 				TenantID:  actor.TenantID,
