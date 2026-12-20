@@ -76,17 +76,24 @@ func FuzzParseQuery(f *testing.F) {
 // the writer spells lists wider than the person typed them, so a text near MaxLineLength can grow
 // past it.
 func TestAWrittenQueryReadsBackOrIsNotWritten(t *testing.T) {
-	for name, text := range map[string]string{
-		"kinds written longer":  "type:task" + strings.Repeat(",task", 789),
-		"people written longer": "who:me" + strings.Repeat(",me", 1299),
-		"a short query":         "who: me, none due: 2026-01-01..+2w sort: -due",
+	for name, c := range map[string]struct {
+		text    string
+		written bool
+	}{
+		"kinds written longer":  {"type:task" + strings.Repeat(",task", 789), false},
+		"people written longer": {"who:me" + strings.Repeat(",me", 1299), false},
+		"a short query":         {"who: me, none due: 2026-01-01..+2w sort: -due", true},
 	} {
 		t.Run(name, func(t *testing.T) {
+			text := c.text
 			q, err := ParseQuery(text, "/q")
 			if err != nil {
 				t.Fatalf("%d bytes are refused: %v", len(text), err)
 			}
 			formatted, ok := FormatQuery(q)
+			if ok != c.written {
+				t.Fatalf("%d bytes written: %v, want %v", len(text), ok, c.written)
+			}
 			if !ok {
 				return
 			}
