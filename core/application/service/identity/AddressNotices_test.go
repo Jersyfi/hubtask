@@ -5,6 +5,8 @@ package identity
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -62,5 +64,9 @@ func TestAnAcknowledgementOfTheAddressNoticesLeavesAnEntryEveryTime(t *testing.T
 	}
 	if len(entry.Changes) != 0 {
 		t.Errorf("the entry carries %v, want no address in it", entry.Changes)
+	}
+	if entry.TargetLabel != "" || strings.Contains(fmt.Sprintf("%+v", entry.Context), "@") {
+		t.Errorf("the entry is labelled %q with context %+v, want no address in either",
+			entry.TargetLabel, entry.Context)
 	}
 }
