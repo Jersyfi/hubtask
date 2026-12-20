@@ -139,3 +139,23 @@ func TestAFailedReleaseLogsOnlyItsCode(t *testing.T) {
 		t.Errorf("the log reads %s", lines.String())
 	}
 }
+
+// A case that ends waiting is not logged as carried out.
+func TestAWaitingCaseIsNotLoggedAsCarriedOut(t *testing.T) {
+	lines := logged(t)
+	refusal, _ := domain.RefusalOf(domain.CodeErasureGaveUp, map[string]string{"attempts": "1"}, now)
+	cases := &casesDouble{request: domain.Request{
+		ID: dsrID, Kind: domain.KindErasure, Status: domain.StatusBlocked, Refusal: refusal,
+	}}
+	handler := PrivacyRequest{Performer: service.Performer{
+		Requests: cases, Audit: &trailDouble{}, UnitOfWork: passthroughWork{}, Clock: clock.Fixed(now),
+	}}
+
+	if _, err := handler.Run(context.Background(), privacyJob(1)); err != nil {
+		t.Fatalf("running: %v", err)
+	}
+	if strings.Contains(lines.String(), "carried out") ||
+		!strings.Contains(lines.String(), "code="+domain.CodeErasureGaveUp) {
+		t.Errorf("the log reads %s", lines.String())
+	}
+}

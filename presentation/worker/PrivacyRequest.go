@@ -55,18 +55,22 @@ func (h PrivacyRequest) Run(ctx context.Context, job queue.Job) (queue.Result, e
 		return queue.Result{}, err
 	}
 
-	// The kind and the state, and nothing about the person: a log line is not the audit trail, and
-	// what it is for is an operator seeing that the work happened (rule 10).
-	slog.InfoContext(ctx, "a data subject request was carried out",
-		slog.String("request_id", in.RequestID.String()),
-		slog.String("kind", string(request.Kind)),
-		slog.String("status", string(request.Status)))
+	// The kind, the state and a reason's code, and nothing about the person: a log line is not the
+	// audit trail, and what it is for is an operator seeing what the work came to (rule 10).
 	if request.Status == domain.StatusBlocked {
-		// The case waits with its reason; asking again would meet the same answer.
+		slog.InfoContext(ctx, "a data subject request waits with its reason",
+			slog.String("request_id", in.RequestID.String()),
+			slog.String("kind", string(request.Kind)),
+			slog.String("code", request.Refusal.Code))
+		// Asking again would meet the same answer.
 		return queue.Result{Refusal: &queue.Refusal{
 			Code: request.Refusal.Code, Params: request.Refusal.ParamStrings(),
 		}}, nil
 	}
+	slog.InfoContext(ctx, "a data subject request was carried out",
+		slog.String("request_id", in.RequestID.String()),
+		slog.String("kind", string(request.Kind)),
+		slog.String("status", string(request.Status)))
 	return queue.Result{}, nil
 }
 
