@@ -278,7 +278,7 @@ func TestAnErasureThatIsRefusedWaitsWithItsReason(t *testing.T) {
 				}
 			}
 			if len(blocked) != 1 || blocked[0].Severity != audit.SeverityWarning ||
-				blocked[0].TargetID != request.ID {
+				blocked[0].TargetID != request.ID || blocked[0].LegalBasis != "dsr.erasure" {
 				t.Errorf("the trail holds %+v", h.audit.entries)
 			}
 		})
@@ -322,7 +322,8 @@ func TestAnErasureTheQueueGaveUpOnWaits(t *testing.T) {
 		stored.Refusal.Params["attempts"] != 5 {
 		t.Errorf("the case is %s with %+v", stored.Status, stored.Refusal)
 	}
-	if len(h.audit.entries) != 1 || h.audit.entries[0].Action != BlockedAction {
+	if len(h.audit.entries) != 1 || h.audit.entries[0].Action != BlockedAction ||
+		h.audit.entries[0].LegalBasis != "dsr.erasure" {
 		t.Errorf("the trail holds %+v", h.audit.entries)
 	}
 

@@ -184,8 +184,9 @@ func (p Performer) block(
 			Action: BlockedAction, Outcome: audit.OutcomeSuccess, Severity: audit.SeverityWarning,
 			ActorKind: actor.Kind, ActorLabel: actor.AccountName,
 			TargetType: requestTarget, TargetID: request.ID,
-			Context: audit.Context{RequestID: correlation.RequestIDFrom(ctx)},
-			Changes: audit.Changes(changes...),
+			Context:    audit.Context{RequestID: correlation.RequestIDFrom(ctx)},
+			Changes:    audit.Changes(changes...),
+			LegalBasis: LegalBasisOf(request.Kind),
 		})
 	})
 	if err != nil {
