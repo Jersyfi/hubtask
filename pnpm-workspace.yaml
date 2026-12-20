@@ -12,14 +12,16 @@ packages:
 # release itself, but svelte asks for ^5.9.2 and so still admits one that is not fixed; the bound
 # keeps the lock on the fixed one whatever resolves it. `brace-expansion` below 2.1.7
 # carries three denials of service and reaches the tree through minimatch 5 under
-# openapi-typescript, a build-time tool of the API client. Both bounds stay inside the major the
-# dependent asks for.
+# openapi-typescript, a build-time tool of the API client. `dompurify` below 3.5.0 carries two
+# advisories and reaches the editor only through its diagram library; `minimatch` below 11.0.10
+# one, at build time only. Every bound stays inside the major the dependent asks for.
 overrides:
   devalue@<5.9.3: ^5.9.4
   brace-expansion@>=2.0.0 <2.1.7: ^2.1.7
   qs@>=6.7.0 <6.16.1: ^6.16.1
   glob@>=9.0.0 <14.0.2: ^14.0.2
-  minimatch@>=7.0.0 <11.0.1: ^11.0.1
+  minimatch@>=7.0.0 <11.0.10: ^11.0.10
+  dompurify@<3.5.0: ^3.5.0
   # The one distribution of IBM Plex Sans SC (design-system.md §3) depends on a telemetry package
   # and runs it after install. Nothing of this repository phones home (NG-phone-home), installing
   # included: the dependency is removed here, and the package's install script is refused below,
