@@ -394,6 +394,21 @@ func (q *Queries) DeleteAiRequestsOfAccount(ctx context.Context, accountID pgtyp
 	return result.RowsAffected(), nil
 }
 
+const deleteCalendarPushAuthorizationsOfAccount = `-- name: DeleteCalendarPushAuthorizationsOfAccount :execrows
+DELETE FROM calendar_push_authorization
+WHERE tenant_id = current_tenant_id() AND account_id = $1
+`
+
+// A calendar authorisation the person began and did not finish, for the reason above. Its feed has
+// no key to it, so removing the feed does not remove it.
+func (q *Queries) DeleteCalendarPushAuthorizationsOfAccount(ctx context.Context, accountID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteCalendarPushAuthorizationsOfAccount, accountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteChatLinksOfAccount = `-- name: DeleteChatLinksOfAccount :execrows
 DELETE FROM chat_link WHERE tenant_id = current_tenant_id() AND account_id = $1
 `
@@ -521,6 +536,35 @@ DELETE FROM calendar_feed WHERE account_id = $1
 
 func (q *Queries) DeleteFeedsOfAccount(ctx context.Context, accountID pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteFeedsOfAccount, accountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteFileStoreAuthorizationsOfAccount = `-- name: DeleteFileStoreAuthorizationsOfAccount :execrows
+DELETE FROM file_store_authorization
+WHERE tenant_id = current_tenant_id() AND account_id = $1
+`
+
+// A file store authorisation the person began and did not finish, for the reason above.
+func (q *Queries) DeleteFileStoreAuthorizationsOfAccount(ctx context.Context, accountID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteFileStoreAuthorizationsOfAccount, accountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteFileStoreConnectionsOfAccount = `-- name: DeleteFileStoreConnectionsOfAccount :execrows
+DELETE FROM file_store_connection
+WHERE tenant_id = current_tenant_id() AND account_id = $1
+`
+
+// The person's logins on their file servers act for them elsewhere and go in every erasure, a kept
+// account's included: no hold reaches them (data-protection.md §4.1).
+func (q *Queries) DeleteFileStoreConnectionsOfAccount(ctx context.Context, accountID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteFileStoreConnectionsOfAccount, accountID)
 	if err != nil {
 		return 0, err
 	}
@@ -677,9 +721,23 @@ DELETE FROM webauthn_credential WHERE account_id = $1
 `
 
 // A passkey is a way in like a token: an anonymised account keeps its row and none of its
-// credentials (identity.md §23.5).
+// credentials (identity.md §23.5). An account a hold keeps keeps its passkeys (§4.1).
 func (q *Queries) DeletePasskeysOfAccount(ctx context.Context, accountID pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deletePasskeysOfAccount, accountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deletePasswordHistoryOfAccount = `-- name: DeletePasswordHistoryOfAccount :execrows
+DELETE FROM account_password_history
+WHERE tenant_id = current_tenant_id() AND account_id = $1
+`
+
+// Every earlier password of an account that ends; TrimPasswordHistory keeps the newest ten.
+func (q *Queries) DeletePasswordHistoryOfAccount(ctx context.Context, accountID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deletePasswordHistoryOfAccount, accountID)
 	if err != nil {
 		return 0, err
 	}
@@ -2228,6 +2286,25 @@ type RevokeConsentParams struct {
 // kept, and a second withdrawal must not move it.
 func (q *Queries) RevokeConsent(ctx context.Context, arg RevokeConsentParams) (int64, error) {
 	result, err := q.db.Exec(ctx, revokeConsent, arg.RevokedAt, arg.Purpose, arg.AccountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const revokeOauthGrantsOfAccount = `-- name: RevokeOauthGrantsOfAccount :execrows
+UPDATE oauth_grant SET revoked_at = $1
+WHERE tenant_id = current_tenant_id() AND account_id = $2 AND revoked_at IS NULL
+`
+
+type RevokeOauthGrantsOfAccountParams struct {
+	RevokedAt pgtype.Timestamptz
+	AccountID pgtype.UUID
+}
+
+// Every app grant of an account that ends, revoked as a withdrawal by the person would be.
+func (q *Queries) RevokeOauthGrantsOfAccount(ctx context.Context, arg RevokeOauthGrantsOfAccountParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeOauthGrantsOfAccount, arg.RevokedAt, arg.AccountID)
 	if err != nil {
 		return 0, err
 	}

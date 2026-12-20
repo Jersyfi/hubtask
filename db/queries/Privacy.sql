@@ -378,8 +378,35 @@ WHERE id = sqlc.arg('account_id') AND status = 'INVITED';
 
 -- name: DeletePasskeysOfAccount :execrows
 -- A passkey is a way in like a token: an anonymised account keeps its row and none of its
--- credentials (identity.md §23.5).
+-- credentials (identity.md §23.5). An account a hold keeps keeps its passkeys (§4.1).
 DELETE FROM webauthn_credential WHERE account_id = sqlc.arg('account_id');
+
+-- name: DeletePasswordHistoryOfAccount :execrows
+-- Every earlier password of an account that ends; TrimPasswordHistory keeps the newest ten.
+DELETE FROM account_password_history
+WHERE tenant_id = current_tenant_id() AND account_id = sqlc.arg('account_id');
+
+-- name: RevokeOauthGrantsOfAccount :execrows
+-- Every app grant of an account that ends, revoked as a withdrawal by the person would be.
+UPDATE oauth_grant SET revoked_at = sqlc.arg('revoked_at')
+WHERE tenant_id = current_tenant_id() AND account_id = sqlc.arg('account_id') AND revoked_at IS NULL;
+
+-- name: DeleteFileStoreConnectionsOfAccount :execrows
+-- The person's logins on their file servers act for them elsewhere and go in every erasure, a kept
+-- account's included: no hold reaches them (data-protection.md §4.1).
+DELETE FROM file_store_connection
+WHERE tenant_id = current_tenant_id() AND account_id = sqlc.arg('account_id');
+
+-- name: DeleteFileStoreAuthorizationsOfAccount :execrows
+-- A file store authorisation the person began and did not finish, for the reason above.
+DELETE FROM file_store_authorization
+WHERE tenant_id = current_tenant_id() AND account_id = sqlc.arg('account_id');
+
+-- name: DeleteCalendarPushAuthorizationsOfAccount :execrows
+-- A calendar authorisation the person began and did not finish, for the reason above. Its feed has
+-- no key to it, so removing the feed does not remove it.
+DELETE FROM calendar_push_authorization
+WHERE tenant_id = current_tenant_id() AND account_id = sqlc.arg('account_id');
 
 -- name: DeleteNotificationsOfAccount :execrows
 -- What was sent to them, and what was about to be. A notification carries a person's name in the
