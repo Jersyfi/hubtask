@@ -69,7 +69,9 @@ Structured JSON through `log/slog`. Mandatory fields: `ts`, `level`, `msg`, `ser
   A call refused by load shedding (`capacity.shed`) is the exception: it is counted
   (`load_shed:*`, `load_shed_tenant`) and summarised, not logged per call — one `WARN` line per
   scope, workspace and minute with the count refused (`rest.ShedSummary`), so its request ID
-  leads by time to that minute's line, which names the workspace refused.
+  leads by time to that minute's line. A workspace's refusal (`load_shed_tenant`, an archive
+  download) names the workspace as `tenant_id`; a class refusal (`load_shed:deferrable`,
+  `load_shed:interactive`) is decided before sign-in, and its line names no workspace.
 
 ### 3.2 Metrics
 

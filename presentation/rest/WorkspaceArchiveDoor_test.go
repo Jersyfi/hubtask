@@ -222,9 +222,14 @@ func TestDownloadsBeyondTheBoundAreRefused(t *testing.T) {
 }
 
 // A download refused for capacity is counted under the shedder's counter and summarised like any
-// shed call, as nothing else writes a line for it (observability-reliability.md §6).
+// shed call under the workspace that asked, as nothing else writes a line for it
+// (observability-reliability.md §6).
 func TestARefusedDownloadIsCountedAndSummarised(t *testing.T) {
+	const workspace = "0192f000-0000-7000-8000-00000000000b"
 	lines := captureLogs(t)
+	owner := appshared.ContextWithActor(t.Context(), appshared.ActorContext{
+		Kind: appshared.ActorUser, TenantID: shared.MustParseID(workspace),
+	})
 	now := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
 	signals := &shedSignal{}
 	summary := NewShedSummary(func() time.Time { return now })
@@ -233,7 +238,7 @@ func TestARefusedDownloadIsCountedAndSummarised(t *testing.T) {
 	serve := func() *httptest.ResponseRecorder {
 		recorder := httptest.NewRecorder()
 		door.DownloadWorkspaceArchive(recorder,
-			httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/backups:download-workspace", nil),
+			httptest.NewRequestWithContext(owner, http.MethodPost, "/api/v1/backups:download-workspace", nil),
 			openapi.DownloadWorkspaceArchiveParams{})
 		return recorder
 	}
@@ -251,7 +256,8 @@ func TestARefusedDownloadIsCountedAndSummarised(t *testing.T) {
 	}
 	now = now.Add(time.Minute)
 	summary.Flush(t.Context())
-	if got := lines(); len(got) != 1 || got[0].attrs["scope"] != "load_shed:archive_download" || got[0].attrs["refused"] != "1" {
-		t.Errorf("lines %+v, want one summary of the refused download", got)
+	if got := lines(); len(got) != 1 || got[0].attrs["scope"] != "load_shed:archive_download" ||
+		got[0].attrs["refused"] != "1" || got[0].attrs["tenant_id"] != workspace {
+		t.Errorf("lines %+v, want one summary of the refused download for %s", got, workspace)
 	}
 }
