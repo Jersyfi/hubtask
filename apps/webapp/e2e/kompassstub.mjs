@@ -139,7 +139,7 @@ export function boardRead(found, writable = true) {
 }
 
 /** `extra(route, request, url)` answers first where a walk needs more; it returns whether it did. */
-export function stubFor({ modulesOn, hubModules = {}, stars = [], prefs = {}, administration = true, owner = false, extra }) {
+export function stubFor({ modulesOn, hubModules = {}, stars = [], prefs = {}, administration = true, owner = false, features = {}, extra }) {
   const written = { preferences: [], stars: [], pages: [], boards: [] };
   // The hubs in their shared order, which a `:reorder` changes as the server would: the preview
   // shows a hub where it was dropped rather than snapping back.
@@ -180,7 +180,12 @@ export function stubFor({ modulesOn, hubModules = {}, stars = [], prefs = {}, ad
     }
     if (path.endsWith('/api/v1/stream')) return route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'retry: 3600000\n\n' });
     if (path.endsWith('/api/v1/sync:snapshot')) {
-      const records = [...HUBS, ...COLLECTIONS].map((each) => JSON.stringify({ op: 'UPSERT', entity: 'container', entity_id: each.id, container_id: each.parent_id, payload: each }));
+      const records = [
+        ...[...HUBS, ...COLLECTIONS].map((each) => ({ op: 'UPSERT', entity: 'container', entity_id: each.id, container_id: each.parent_id, payload: each })),
+        // The product hub's contents, so that a move of one offline is predicted in the copy.
+        ...PD_PAGES.map((each) => ({ op: 'UPSERT', entity: 'page', entity_id: each.id, container_id: PD.id, payload: each })),
+        ...PD_BOARDS.map((each) => ({ op: 'UPSERT', entity: 'whiteboard', entity_id: each.id, container_id: PD.id, payload: each })),
+      ].map((each) => JSON.stringify(each));
       return route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: `${records.join('\n')}\n{"cursor":"c-e2e"}\n` });
     }
     if (path.endsWith('/api/v1/sync:pull')) return route.fulfill({ json: { changes: [], cursor: 'c-e2e', has_more: false, tombstone_window_days: 90 } });
@@ -202,7 +207,7 @@ export function stubFor({ modulesOn, hubModules = {}, stars = [], prefs = {}, ad
     if (path.endsWith('/api/v1/meta/capabilities')) {
       // The shared manifest's types and query fields: a board groups by `bucket_id` because the manifest
       // says it may, and a collection offers *Add an entry* for a type the manifest declares.
-      return route.fulfill({ json: { product_version: '0.9.0', api_version: 'v1', tenancy_mode: 'single', item_types: MANIFEST.item_types, query_fields: MANIFEST.query_fields, view_layouts: ['LIST_COLLAPSED', 'LIST_EXPANDED', 'KANBAN', 'TIMELINE'], supported_locales: [{ locale: 'en', direction: 'ltr' }], workspace_permissions: administration ? PERMISSIONS.OWNER : ['READ', 'WRITE_ITEMS'], modules_on: modulesOn, ...(owner ? { roles: ROLES } : {}) } });
+      return route.fulfill({ json: { product_version: '0.9.0', api_version: 'v1', tenancy_mode: 'single', item_types: MANIFEST.item_types, query_fields: MANIFEST.query_fields, view_layouts: ['LIST_COLLAPSED', 'LIST_EXPANDED', 'KANBAN', 'TIMELINE'], supported_locales: [{ locale: 'en', direction: 'ltr' }], workspace_permissions: administration ? PERMISSIONS.OWNER : ['READ', 'WRITE_ITEMS'], modules_on: modulesOn, features, ...(owner ? { roles: ROLES } : {}) } });
     }
     const modules = /\/api\/v1\/containers\/([^/]+)\/modules$/.exec(path);
     if (modules) {

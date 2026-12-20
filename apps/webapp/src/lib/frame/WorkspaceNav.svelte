@@ -75,7 +75,7 @@
   import { POSTS_SHOWN, hubPostsPath, postMoment, posts, publishedPosts } from '../data/posts.svelte.ts';
   import { people } from '../data/people.svelte.ts';
   import { preferences } from '../data/preferences.svelte.ts';
-  import { anchorFor } from '../data/rank.ts';
+  import { queue } from '../data/queue.svelte.ts';
   import { watchPageReviews } from '../data/reviews.svelte.ts';
   import { sprintsPath } from '../data/sprints.svelte.ts';
   import { goalsPath } from '../data/goals.svelte.ts';
@@ -455,6 +455,7 @@
     part: 'contents',
     canHoldChildren: node.kind === 'page' && isWiki,
     children: node.children.length > 0 ? node.children.map(toTree) : undefined,
+    ...waitingOf(node.id),
   });
   const baseContentTree = $derived(contentNodes.map(toTree));
 
@@ -590,6 +591,26 @@
   let contentsKind = $state('all');
 
   // ---- Rows, figures, menus -----------------------------------------------------------------
+  /** A row whose move waits in the queue to be sent (UC-WRK-38 check 8): marked until answered. */
+  function waitingOf(id: string): { waitingLabel?: string } {
+    return queue.isPending(id) ? { waitingLabel: t('app.nav.waiting') } : {};
+  }
+  // A move refused on its return puts the row back from the copy; the reason is said once, and
+  // the focus stays where it is (clients.md §4).
+  const refusalsSaid = new Set<string>();
+  let refusalsSeen = false;
+  $effect(() => {
+    const refused = queue.refused;
+    untrack(() => {
+      for (const change of refused) {
+        if (refusalsSaid.has(change.id)) continue;
+        refusalsSaid.add(change.id);
+        if (refusalsSeen && ['PAGE_MOVE', 'WHITEBOARD_MOVE', 'CONTAINER_REORDER'].includes(change.record.kind)) announcer.say(change.reason);
+      }
+      refusalsSeen = true;
+    });
+  });
+
   function figureOf(container: Container): { text?: string; isUrgent: boolean } {
     const figure = container.figure;
     const words = figure ? rowMessage(figure, messages.locale) : undefined;
@@ -657,8 +678,8 @@
     });
   }
   const failed = (error: unknown) => {
-    // Offline a move is refused rather than queued (the push frame carries no move of a page, a
-    // board or a container), so the sidebar says that, not only that the server is away.
+    // Offline a move is queued where the server applies moves from the queue and the copy holds the
+    // place; otherwise it is refused, and the sidebar says that, not only that the server is away.
     rankFailure = needsConnection(error as never) ? t('app.nav.move_offline') : renderProblem(error as never, messages).message;
     announcer.say(rankFailure);
   };
@@ -670,8 +691,9 @@
     const from = siblings.findIndex((each) => each.id === id);
     rankFailure = undefined;
     try {
-      if (container.type === 'HUB') await containers.reorder(id, siblings, to, crypto.randomUUID());
-      else if (container.parent_id) await containers.move(id, container.parent_id, anchorFor(siblings, id, to), crypto.randomUUID());
+      // A rank within the level is a reorder for a hub and a collection alike, which offline is queued
+      // (C-97); a collection's `:move` is the change of hub, which stays online.
+      if (container.type === 'HUB' || container.parent_id) await containers.reorder(id, siblings, to, crypto.randomUUID());
     } catch (error) {
       failed(error);
       return false;
@@ -819,6 +841,7 @@
     badge: privateBadge(each),
     figure: '›',
     figureLabel: t('app.nav.open_level', { name: each.name }),
+    ...waitingOf(each.id),
   });
   const hubNodes = $derived(orderedHubs.map(hubNode));
   const hiddenHubNodes = $derived(hubSets.more.map((each) => ({ ...hubNode(each), figure: undefined, figureLabel: undefined })));
@@ -1017,6 +1040,7 @@
         color: each.color_token ?? DEFAULT_TILE,
         part: 'collections',
         canHoldChildren: false,
+        ...waitingOf(each.id),
         figure: figure.text,
         isFigureUrgent: figure.isUrgent,
         badge: sprinting[each.id] ? { icon: 'repeat', label: t('app.nav.runs_sprints') } : desk ? { icon: 'inbox', label: t('app.nav.desk_mark') } : undefined,
@@ -1564,7 +1588,7 @@
       {#each stepRows as node (node.id)}
         <NavItem id={node.id} label={node.title} icon={node.kind === 'page' ? 'file-text' : 'frame'} href={contentPath(node)} size="touch" onnavigate={() => !reordering && onnavigate(contentPath(node))}
           isReordering={reordering === 'contents'} dropState={phoneDrop(node.id)} onpointerdown={(event) => beginReorder(event, node.id)} onmovekey={reordering ? (key) => reorderKey(node.id, key) : undefined}
-          waitingLabel={pendingContent?.isWaiting && pendingContent.id === node.id ? t('app.nav.waiting') : undefined}
+          waitingLabel={pendingContent?.isWaiting && pendingContent.id === node.id ? t('app.nav.waiting') : waitingOf(node.id).waitingLabel}
           descendLabel={node.children.length > 0 && !reordering ? t('app.nav.descend', { name: node.title }) : undefined}
           ondescend={node.children.length > 0 && !reordering ? () => onnavigate(contentsStep(hub.id, node.id)) : undefined} />
       {/each}
