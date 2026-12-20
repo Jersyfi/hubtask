@@ -267,9 +267,10 @@ func (h DuplicateWorkItem) plan(
 	return plan, nil
 }
 
-// placeFiles asks the placing about every file the entries to copy hold, as an attach asks it: a
-// copy holds the file itself, or the duplicator's own copy of an office file they may change at no
-// place that holds it (UC-MED-06). Outside the write transaction, as storage is.
+// placeFiles asks the placing about every file the copy will hold, as an attach asks it: a copy
+// holds the file itself, or the duplicator's own copy of an office file they may change at no
+// place that holds it (UC-MED-06). A file the destination's profile drops is not asked about.
+// Outside the write transaction, as storage is.
 func (h DuplicateWorkItem) placeFiles(
 	ctx context.Context, actor appshared.ActorContext, plan duplication,
 ) (map[shared.ID]shared.ID, error) {
@@ -282,7 +283,18 @@ func (h DuplicateWorkItem) placeFiles(
 		if err != nil {
 			return err
 		}
+		hierarchy, err := h.hierarchy(ctx, plan.destination)
+		if err != nil {
+			return err
+		}
 		for _, entry := range entries {
+			profile, err := hierarchy.Profile(entry.Type)
+			if err != nil {
+				return err
+			}
+			if !profile.Allows(domain.CapabilityAttachments) {
+				continue
+			}
 			ids, err := h.Attachments.MediaIDs(ctx, entry.ID)
 			if err != nil {
 				return err

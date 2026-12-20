@@ -899,3 +899,19 @@ func TestACopyOfAFileThePlacingRefusesIsRefused(t *testing.T) {
 		t.Fatalf("copied %d entries, %v; want media.not_found", len(h.items.stored), err)
 	}
 }
+
+// A file whose copy the destination's profile drops is not asked about: the copy will not hold it.
+func TestAFileTheProfileDropsIsNotPlaced(t *testing.T) {
+	h := newDuplicateHarness(t)
+	original := h.withTask()
+	h.handler.Profiles = &profiles{rows: systemProfiles(), system: systemProfiles()}
+	places := &placer{err: shared.ErrNotFound}
+	h.handler.Placing = places
+
+	if _, err := h.handler.Execute(t.Context(), actor(), DuplicateWorkItemCommand{ItemID: original.ID}); err != nil {
+		t.Fatalf("the copy was refused over a file it does not carry: %v", err)
+	}
+	if len(places.asked) != 0 {
+		t.Errorf("the placing was asked about %v", places.asked)
+	}
+}
