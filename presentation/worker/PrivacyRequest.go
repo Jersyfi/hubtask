@@ -78,9 +78,15 @@ func (h PrivacyRequest) Run(ctx context.Context, job queue.Job) (queue.Result, e
 // why it stopped instead of reading as being answered (data-protection.md §4). A failure is logged;
 // the case then stays in progress, as it did before.
 func (h PrivacyRequest) Release(ctx context.Context, job queue.Job) {
+	// A job reclaimed after its worker died is dead-lettered one attempt past its budget, an
+	// attempt that never ran; the case says the attempts the budget allowed.
+	attempts := job.Attempts
+	if job.MaxAttempts > 0 {
+		attempts = min(attempts, job.MaxAttempts)
+	}
 	in, err := service.RequestOf(job.Payload, job.TenantID)
 	if err == nil {
-		err = h.Performer.GiveUp(ctx, in, job.Attempts)
+		err = h.Performer.GiveUp(ctx, in, attempts)
 	}
 	if err != nil {
 		slog.WarnContext(ctx, "a data subject request the queue gave up on could not be set waiting",

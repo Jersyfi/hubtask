@@ -159,3 +159,22 @@ func TestAWaitingCaseIsNotLoggedAsCarriedOut(t *testing.T) {
 		t.Errorf("the log reads %s", lines.String())
 	}
 }
+
+// A job reclaimed after its worker died goes to the dead letter one attempt past its budget; the
+// case says the attempts the budget allowed, not one more.
+func TestAReclaimedJobSetsTheCaseWaitingWithItsBudget(t *testing.T) {
+	cases := &casesDouble{request: domain.Request{
+		ID: dsrID, Kind: domain.KindErasure, Status: domain.StatusInProgress,
+	}}
+	handler := PrivacyRequest{Performer: service.Performer{
+		Requests: cases, Audit: &trailDouble{}, UnitOfWork: passthroughWork{}, Clock: clock.Fixed(now),
+	}}
+	job := privacyJob(5)
+	job.Attempts = job.MaxAttempts + 1
+
+	handler.Release(context.Background(), job)
+
+	if len(cases.blocked) != 1 || cases.blocked[0].Refusal.Params["attempts"] != 5 {
+		t.Errorf("the case waits with %+v", cases.blocked)
+	}
+}
