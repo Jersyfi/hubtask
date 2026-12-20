@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// The import on the screen (specification-client.md §9.1, §15.2): UC-CNV-11 checks 1, 3, 5 and 10.
+// The import on the screen (specification-client.md §9.1, §15.2): UC-CNV-11 checks 1, 3, 5 and
+// 10, UC-CNV-08 check 2.
 // *Insert* › *Import…* opens the dialog, by the keyboard too; its first step offers the files
 // Hubtask reads and the tools without an open file, and a tile and Next say its way; a file chosen
 // is uploaded once as an import and read by the server, its objects drawn small with their number
@@ -15,7 +16,8 @@
 // said in the board's words; a file past the open board's room offers no *Bring in* and is made a
 // new board; a file past what any board holds is refused with its numbers as the reader writes
 // them; a reader is offered no *Import…*. A picture the file carried is placed before the put and
-// drawn, on this board and on a new one; values past a table's bounds are offered as notes; the
+// drawn, on this board and on a new one, an office file placed as the board's own copy put naming
+// the copy; values past a table's bounds are offered as notes; the
 // report stays until its own pane is closed, and *Take back* says when nothing of the import is
 // left. The files are the converter's own test files; what the server answers for them is stubbed,
 // as every walk's answer is (e2e/AGENTS.md), and the conversion itself is proven against the server
@@ -103,7 +105,7 @@ const PICTURED = {
  * confirmation's idempotency key. Bytes sent to a confirmed object are refused as the server refuses
  * them (`media.already_confirmed`).
  */
-function serverOf(convert = {}, { placing, refusing = 0, refusal = limiterRefusal(1) } = {}) {
+function serverOf(convert = {}, { placing, copying, refusing = 0, refusal = limiterRefusal(1) } = {}) {
   const sent = [];
   const keys = [];
   const objects = new Map();
@@ -177,7 +179,7 @@ function serverOf(convert = {}, { placing, refusing = 0, refusal = limiterRefusa
         const { media_id: id } = request.postDataJSON();
         sent.push(['place', objects.get(id)?.name ?? id, place[1]]);
         if (placing) await placing(id);
-        return route.fulfill({ json: { media_id: id } });
+        return route.fulfill({ json: { media_id: id, ...(copying ? { placed_media_id: copying(id, place[1]) } : {}) } });
       }
       if (path === `/hubs/${HUB.id}/whiteboards` && method === 'POST') {
         const body = request.postDataJSON();
@@ -875,6 +877,30 @@ test('chromium: a picture the file carried is placed before the objects are put,
   const made = server.sent.findIndex(([what]) => what === 'make');
   assert.ok(made >= 0 && made < server.sent.findLastIndex(([what]) => what === 'place'), 'made first, then placed');
   await page.getByRole('application').locator('image').first().waitFor({ timeout: 20_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: an office file the file carried, placed as the board\'s own copy, is put naming the copy, on this board and on a new one (UC-CNV-08 check 2)', async (t) => {
+  const copyOf = (board) => `01a0e2e0-0000-7000-8000-c0${board.slice(-10)}`;
+  const server = serverOf({ 'drawing.excalidraw': [PICTURED] }, { copying: (_id, board) => copyOf(board) });
+  const { page, context, failures } = await open(await sharedChromium(t), { server, made: PICTURED.elements });
+  t.after(() => context.close());
+  const dialog = await openImport(page);
+  await choose(page, dialog, fixture('drawing.excalidraw', ''));
+  await dialog.locator('[data-board-import="preview"]').waitFor({ timeout: 10_000 });
+  const saving = saveWhere(page, (all) => all.some((e) => e.kind === 'IMAGE'));
+  await dialog.getByRole('button', { name: 'Bring in 2 objects' }).click();
+  const put = (await saving).postDataJSON().elements;
+  assert.equal(put.find((e) => e.kind === 'IMAGE').media_id, copyOf(BOARD_ID), 'the put names the board\'s copy');
+  // A new board is made of the export, its file placed, and its scene saved again naming its copy.
+  const again = await openImport(page);
+  await choose(page, again, fixture('drawing.excalidraw', ''));
+  await again.getByRole('radio', { name: 'A new whiteboard' }).click();
+  const resaved = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(`/whiteboards/${MADE_ID}`), { timeout: 20_000 });
+  await again.getByRole('button', { name: 'Make the whiteboard' }).click();
+  const scene = (await resaved).postDataJSON().elements;
+  assert.equal(scene.find((e) => e.kind === 'IMAGE').media_id, copyOf(MADE_ID));
+  await page.waitForURL(new RegExp(`/whiteboards/${MADE_ID}`), { timeout: 10_000 });
   assert.deepEqual(failures, []);
 });
 

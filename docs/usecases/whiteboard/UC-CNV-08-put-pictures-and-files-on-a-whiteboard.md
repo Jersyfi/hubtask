@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-19]
 state: built
 tasks: []
-checked_by: [apps/webapp/e2e/fileviewer.test.mjs, apps/webapp/e2e/whiteboardmedia.test.mjs, apps/webapp/src/lib/whiteboards/media/place.test.ts, core/domain/model/whiteboard/Scene_test.go, core/application/service/whiteboard/Files_test.go, core/application/service/media/ReadMedia_test.go, core/application/service/media/Wopi_test.go, test/integration/whiteboard_repository_test.go, packages/whiteboard/test/geometry.test.ts, packages/whiteboard/test/scene.test.ts, test/integration/whiteboard_save_files_test.go, test/integration/erasure_shown_pictures_test.go, apps/webapp/src/lib/whiteboards/media/plate.test.ts, apps/webapp/e2e/whiteboardplate.test.mjs]
+checked_by: [apps/webapp/e2e/fileviewer.test.mjs, apps/webapp/e2e/whiteboardmedia.test.mjs, apps/webapp/e2e/whiteboardimport.test.mjs, apps/webapp/src/lib/data/whiteboards.test.ts, apps/webapp/src/lib/whiteboards/media/place.test.ts, core/domain/model/whiteboard/Scene_test.go, core/application/service/whiteboard/Files_test.go, core/application/service/media/ReadMedia_test.go, core/application/service/media/Wopi_test.go, test/integration/whiteboard_repository_test.go, packages/whiteboard/test/geometry.test.ts, packages/whiteboard/test/scene.test.ts, test/integration/whiteboard_save_files_test.go, test/integration/erasure_shown_pictures_test.go, apps/webapp/src/lib/whiteboards/media/plate.test.ts, apps/webapp/e2e/whiteboardplate.test.mjs]
 ---
 
 # Put pictures and files on a whiteboard
