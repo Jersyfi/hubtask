@@ -80,6 +80,8 @@ type Shedding struct {
 	// away, because the question an operator asks under load is how much is being refused, and
 	// an answer split across instruments is one nobody assembles. Optional; nil records nothing.
 	Signals LimitSignals
+	// Refused holds the bearers the second stage refused. Optional; nil remembers none.
+	Refused *RefusedBearers
 }
 
 func (s Shedding) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -94,21 +96,32 @@ func (s Shedding) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if DeferrableRoutes[route] && s.Refused != nil {
+		if err := s.Refused.refusal(r); err != nil {
+			s.refuse(w, r, err, "load_shed_tenant")
+			return
+		}
+	}
+
 	release, err := s.Admit(DeferrableRoutes[route])
 	if release != nil {
 		defer release()
 	}
 	if err != nil {
-		if s.Signals != nil {
-			s.Signals.RateLimited(r.Context(), shedScope(DeferrableRoutes[route]))
-		}
-		if seconds := retryAfterOf(err); seconds != "" {
-			w.Header().Set("Retry-After", seconds)
-		}
-		WriteProblem(w, err, correlation.RequestIDFrom(r.Context()))
+		s.refuse(w, r, err, shedScope(DeferrableRoutes[route]))
 		return
 	}
 	s.Next.ServeHTTP(w, r)
+}
+
+func (s Shedding) refuse(w http.ResponseWriter, r *http.Request, err error, scope string) {
+	if s.Signals != nil {
+		s.Signals.RateLimited(r.Context(), scope)
+	}
+	if seconds := retryAfterOf(err); seconds != "" {
+		w.Header().Set("Retry-After", seconds)
+	}
+	WriteProblem(w, err, correlation.RequestIDFrom(r.Context()))
 }
 
 // shedScope labels the counter. The class rather than the route: the route is already a label on
@@ -155,6 +168,8 @@ type TenantShedding struct {
 	// Admit is nil when shedding is switched off.
 	Admit   TenantShedder
 	Signals LimitSignals
+	// Refused remembers a refused bearer for the first stage. Optional; nil remembers none.
+	Refused *RefusedBearers
 }
 
 func (s TenantShedding) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -173,6 +188,9 @@ func (s TenantShedding) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		defer release()
 	}
 	if err != nil {
+		if s.Refused != nil {
+			s.Refused.remember(r, err)
+		}
 		if s.Signals != nil {
 			s.Signals.RateLimited(r.Context(), "load_shed_tenant")
 		}

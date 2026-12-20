@@ -4787,6 +4787,9 @@ func run() error {
 			}
 			admitTenant = shedder.AdmitTenant
 		}
+		// A bearer the second stage refused is refused by the first until its Retry-After passes,
+		// in front of the sign-in check (rest.RefusedBearers).
+		refusedBearers := rest.NewRefusedBearers(clockadapter.System{}.Now)
 
 		// The web interface, when this installation serves one (ADR-0028). It is built from the
 		// bundle embedded at link time, so it is the same version as the API by construction -
@@ -4860,7 +4863,7 @@ func run() error {
 						BaseURL: cfg.BaseURL, InstallationHost: installationHost, Tenancy: cfg.Tenancy,
 					},
 					Serve: rest.Secured{CORS: cfg.CORS, Next: rest.BuildMarked{Build: build, Routes: apiRoutes, Next: rest.Shedding{
-						Routes: apiRoutes, Admit: admit, Signals: metrics,
+						Routes: apiRoutes, Admit: admit, Signals: metrics, Refused: refusedBearers,
 						Next: rest.Bounded{
 							MaxBodyBytes: cfg.Request.MaxBodyBytes,
 							// The mail door's own bound: a message is not a document, and the
@@ -4944,7 +4947,7 @@ func run() error {
 																		Bucket: rest.TenantBucket(
 																			cfg.RateLimit.TenantPerMinute, cfg.RateLimit.TenantDepth()),
 																		Next: rest.TenantShedding{
-																			Routes: apiRoutes, Admit: admitTenant, Signals: metrics,
+																			Routes: apiRoutes, Admit: admitTenant, Signals: metrics, Refused: refusedBearers,
 																			Next: rest.Idempotent{
 																				Guard:  idempotency.Guard{Store: postgres.NewIdempotencyStore(), UnitOfWork: unitOfWork},
 																				Routes: apiRoutes,
