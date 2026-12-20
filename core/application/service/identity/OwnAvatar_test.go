@@ -53,6 +53,11 @@ func (p *pictures) Find(_ context.Context, id shared.ID) (media.Object, error) {
 	return object, nil
 }
 
+// Claim counts as an added reference does.
+func (p *pictures) Claim(ctx context.Context, id shared.ID) error {
+	return p.AdjustRefCount(ctx, id, 1)
+}
+
 func (p *pictures) AdjustRefCount(_ context.Context, id shared.ID, delta int) error {
 	p.counts[id] += delta
 	return nil

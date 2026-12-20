@@ -90,13 +90,8 @@ func (h SetOwnAvatar) Execute(
 		if err := h.Avatars.SetAvatar(ctx, account.ID, mediaID, now); err != nil {
 			return err
 		}
-		if err := h.Objects.AdjustRefCount(ctx, mediaID, 1); err != nil {
+		if err := mediarepo.Replace(ctx, h.Objects, mediaID, account.AvatarMediaID); err != nil {
 			return err
-		}
-		if !account.AvatarMediaID.IsZero() {
-			if err := h.Objects.AdjustRefCount(ctx, account.AvatarMediaID, -1); err != nil {
-				return err
-			}
 		}
 
 		before := account.AvatarMediaID
@@ -183,7 +178,7 @@ func (h RemoveOwnAvatar) Execute(
 		if err := h.Avatars.SetAvatar(ctx, account.ID, "", now); err != nil {
 			return err
 		}
-		if err := h.Objects.AdjustRefCount(ctx, before, -1); err != nil {
+		if err := mediarepo.Release(ctx, h.Objects, before); err != nil {
 			return err
 		}
 		account.AvatarMediaID = ""

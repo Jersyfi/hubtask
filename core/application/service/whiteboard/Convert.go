@@ -611,10 +611,14 @@ func (h ConvertWhiteboardFile) finish(ctx context.Context, actor appshared.Actor
 				return shared.ErrConflict.WithDetail("whiteboards.media_full").
 					WithParams(map[string]string{"maximum": strconv.Itoa(domain.MaxFiles)})
 			}
+			ids := make([]shared.ID, 0, len(placing))
 			for _, i := range placing {
-				if err := h.Studio.Boards.AttachMedia(ctx, board.ID, result.Files[i].MediaID); err != nil {
-					return err
-				}
+				ids = append(ids, result.Files[i].MediaID)
+			}
+			if err := h.Studio.placeFiles(ctx, board.ID, board.Scene, ids); err != nil {
+				return err
+			}
+			for _, i := range placing {
 				result.Files[i].Placed = true
 			}
 			if len(placing) > 0 {

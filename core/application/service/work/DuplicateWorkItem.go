@@ -354,8 +354,11 @@ func (h DuplicateWorkItem) perform(
 		now := h.Clock.Now()
 
 		var err error
-		result, err = h.copyInto(ctx, actor, plan, now)
-		return err
+		claims := &fileClaims{}
+		if result, err = h.copyInto(ctx, actor, plan, now, claims); err != nil {
+			return err
+		}
+		return claims.claim(ctx, h.Media)
 	})
 	if err != nil {
 		return DuplicateResult{}, err
@@ -372,8 +375,11 @@ func (h DuplicateWorkItem) perform(
 // authorisation service about an actor with no memberships would refuse the only caller that has
 // the right to be here. What is *not* skipped is everything that makes a copy correct: the fresh
 // read, the lifecycle guards, the placement, and the records each entry owes.
+//
+// The files the copy places are added to claims, which the caller claims once every copy of its
+// transaction is written (fileClaims).
 func (h DuplicateWorkItem) copyInto(
-	ctx context.Context, actor appshared.ActorContext, plan duplication, now time.Time,
+	ctx context.Context, actor appshared.ActorContext, plan duplication, now time.Time, claims *fileClaims,
 ) (DuplicateResult, error) {
 	var result DuplicateResult
 
@@ -459,7 +465,7 @@ func (h DuplicateWorkItem) copyInto(
 			return err
 		}
 
-		result, err = h.write(ctx, actor, fresh, spot, entries, vocabulary, hierarchy, now)
+		result, err = h.write(ctx, actor, fresh, spot, entries, vocabulary, hierarchy, now, claims)
 		return err
 	})
 	if err != nil {
@@ -634,6 +640,32 @@ type copies struct {
 	// shapes is the workflow in force at the destination per entry type, nil where none runs:
 	// asked once per type rather than once per copied entry.
 	shapes map[string]*domain.WorkflowShape
+	// claims collects the files every copied entry places.
+	claims *fileClaims
+}
+
+// fileClaims are the files the copies of one transaction place, claimed together in one ascending
+// order once every copy is written (mediarepo.ClaimInOrder): a claim per entry, or per copy, would
+// take them in the subtree's order and could deadlock beside another claim or the clean-up's
+// batch. Each file is named by the path in its source that names it first.
+type fileClaims struct {
+	ids   []shared.ID
+	paths map[shared.ID]string
+}
+
+func (c *fileClaims) add(id shared.ID, path string) {
+	c.ids = append(c.ids, id)
+	if c.paths == nil {
+		c.paths = map[shared.ID]string{}
+	}
+	if _, named := c.paths[id]; !named {
+		c.paths[id] = path
+	}
+}
+
+// claim counts every file; one marked for deletion refuses the copy, named by its path.
+func (c *fileClaims) claim(ctx context.Context, claimer mediarepo.Claimer) error {
+	return mediarepo.ClaimInOrder(ctx, claimer, c.ids, func(id shared.ID) string { return c.paths[id] })
 }
 
 // write produces every entry of the copy, and the records each one owes.
@@ -645,13 +677,14 @@ type copies struct {
 func (h DuplicateWorkItem) write(
 	ctx context.Context, actor appshared.ActorContext, plan duplication,
 	spot service.Placement, entries []domain.WorkItem, known *vocabulary,
-	hierarchy service.Hierarchy, now time.Time,
+	hierarchy service.Hierarchy, now time.Time, claims *fileClaims,
 ) (DuplicateResult, error) {
 	made := copies{
 		newIDs:   make(map[shared.ID]domain.WorkItem, len(entries)),
 		lastRank: map[shared.ID]string{},
 		dropped:  []domain.DroppedReference{},
 		shapes:   map[string]*domain.WorkflowShape{},
+		claims:   claims,
 	}
 
 	// Where the copy of the entry itself lands: at the end of the level it is asked for, which is
@@ -1002,9 +1035,9 @@ func (h DuplicateWorkItem) copyMembers(
 	return nil
 }
 
-// copyAttachments links the copy to the same files and raises their reference counts. The bytes are
-// not copied: an attachment is a reference to an object of this tenant, and two entries pointing at
-// one file is what the counter exists to describe.
+// copyAttachments links the copy to the same files and keeps them for the copy's one claim
+// (copies.claims). The bytes are not copied: an attachment is a reference to an object of this
+// tenant, and two entries pointing at one file is what the counter exists to describe.
 func (h DuplicateWorkItem) copyAttachments(
 	ctx context.Context, actor appshared.ActorContext, plan duplication,
 	source, copied domain.WorkItem, profile domain.CapabilityProfile, made *copies,
@@ -1014,7 +1047,8 @@ func (h DuplicateWorkItem) copyAttachments(
 		return err
 	}
 
-	for _, mediaID := range files {
+	claim := made.claims.add
+	for index, mediaID := range files {
 		if !profile.Allows(domain.CapabilityAttachments) {
 			made.dropped = append(made.dropped, domain.DroppedCapability(
 				copied.ID, domain.ReferenceAttachment, mediaID.String()))
@@ -1028,9 +1062,7 @@ func (h DuplicateWorkItem) copyAttachments(
 		if !added {
 			continue
 		}
-		if err := h.Media.AdjustRefCount(ctx, mediaID, 1); err != nil {
-			return err
-		}
+		claim(mediaID, "/attachments/"+strconv.Itoa(index))
 		if err := h.recordElement(ctx, actor, plan, copied, domain.SetAttachments, mediaID, tag); err != nil {
 			return err
 		}
@@ -1039,7 +1071,7 @@ func (h DuplicateWorkItem) copyAttachments(
 	// The cover is a reference of its own rather than an attachment, and it is counted the same
 	// way: the copy points at the same image, so the image has one more entry standing on it.
 	if copied.Cover != nil && !copied.Cover.MediaID.IsZero() {
-		return h.Media.AdjustRefCount(ctx, copied.Cover.MediaID, 1)
+		claim(copied.Cover.MediaID, "/cover/media_id")
 	}
 	return nil
 }

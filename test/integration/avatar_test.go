@@ -76,7 +76,7 @@ func TestAPictureIsSetReadAndCountedInItsOwnWorkspace(t *testing.T) {
 
 	// The recount sees the account's reference: a picture somebody shows is never an orphan.
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		return mediaRepo().Recount(ctx, created)
+		return recountWorkspace(ctx, created)
 	}); err != nil {
 		t.Fatalf("recounting: %v", err)
 	}
@@ -106,9 +106,13 @@ func TestAPictureRemovedLeavesTheAccountWithTheInitials(t *testing.T) {
 	picture := sealMedia(ctx, t, tenantA, stagedMedia(ctx, t, tenantA, authorA, media.UsageAvatar))
 
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		if err := postgres.NewAccountRepository().SetAvatar(ctx, account.ID, picture.ID, created); err != nil {
-			return err
-		}
+		return postgres.NewAccountRepository().SetAvatar(ctx, account.ID, picture.ID, created)
+	}); err != nil {
+		t.Fatalf("setting the picture: %v", err)
+	}
+	// Only a marked row is removed.
+	markAt(ctx, t, picture.ID, created)
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
 		_, err := mediaRepo().RemoveRows(ctx, []shared.ID{picture.ID})
 		return err
 	}); err != nil {
@@ -137,15 +141,23 @@ func TestAnAnonymisationTakesThePicture(t *testing.T) {
 
 	var orphaned []shared.ID
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		media, err := postgres.NewPrivacyRepository(pageCursors()).OrphanedMedia(ctx, account.ID)
+		privacy := postgres.NewPrivacyRepository(pageCursors())
+		media, err := privacy.OrphanedMedia(ctx, account.ID)
 		for _, medium := range media {
 			orphaned = append(orphaned, medium.ID)
 		}
 		if err != nil {
 			return err
 		}
-		// What the erasure does next with each: the row goes, and nothing holds it back.
-		return postgres.NewPrivacyRepository(pageCursors()).DiscardMedium(ctx, picture.ID)
+		// What the erasure does next with each: marked, then the row goes, and nothing holds it back.
+		if _, err := privacy.MarkMedia(ctx, media, created); err != nil {
+			return err
+		}
+		removed, err := privacy.DiscardMedium(ctx, picture.ID)
+		if err == nil && !removed {
+			t.Error("the erasure kept the picture's row")
+		}
+		return err
 	}); err != nil {
 		t.Fatalf("discarding the picture: %v", err)
 	}

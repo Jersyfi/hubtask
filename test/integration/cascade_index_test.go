@@ -15,7 +15,6 @@ import (
 // the parent is deleted, and what one more index costs every write - rather than indexed in one
 // sweep. The list only shrinks; a new foreign key is never added to it.
 var unindexedCascades = map[string]bool{
-	"account.account_avatar_media_fkey":                                    true,
 	"account_group_member.account_group_member_account_id_fkey":            true,
 	"account_identity.account_identity_provider_id_fkey":                   true,
 	"account_mfa.account_mfa_account_fkey":                                 true,

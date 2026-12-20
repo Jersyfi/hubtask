@@ -251,14 +251,14 @@ func (w ItemAttachmentWriter) apply(
 		if err != nil || !removed {
 			return false, err
 		}
-		return true, w.Media.AdjustRefCount(ctx, cmd.MediaID, -1)
+		return true, mediarepo.Release(ctx, w.Media, cmd.MediaID)
 	}
 
 	added, err := w.Attachments.Add(ctx, cmd.ItemID, cmd.MediaID, tag)
 	if err != nil || !added {
 		return false, err
 	}
-	return true, w.Media.AdjustRefCount(ctx, cmd.MediaID, 1)
+	return true, mediarepo.ClaimInOrder(ctx, w.Media, []shared.ID{cmd.MediaID}, nil)
 }
 
 // ensureFileUsable refuses a media object the media context will not stand behind.

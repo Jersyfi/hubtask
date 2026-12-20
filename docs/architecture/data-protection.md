@@ -334,16 +334,63 @@ job coming back daily, and leaves that state through the operator's *Cancel dele
 **Media reconciliation** runs per tenant, seeded by an upload's staging and rescheduling itself
 ([multi-tenancy.md](./multi-tenancy.md) §2.1). One pass:
 
-1. **Recount and mark**, in one transaction: every live reference is recounted (the counter can
-   drift) and what nothing points at is marked. Every read path refuses a marked object, so marking
-   cannot be undone. An object one of the workspace's pictures names is held by the database
-   itself: whatever an update writes, it keeps a count of at least its pictures, no stamp and no
-   mark (migration 0449), so a release that does not count those pictures cannot take one.
-2. **Remove the bytes**, outside any transaction
+1. **Recount and mark**, batch by batch: the pass walks the workspace's files in ascending id,
+   a fixed number at a time (`RecountBatch`), and each batch is one transaction that locks its
+   rows in that order, recounts their references (the counter can drift) and marks what nothing
+   points at among them. A placement waits for one batch at most, never for the pass. Every
+   claim and release of a file goes through one helper (`mediarepo`: `ClaimInOrder`, `Replace`,
+   `Release`); in a transaction it holds them until just before the commit and then takes all of
+   them, from every use case the transaction joins, in ascending id order. A savepoint takes its
+   own in that order before it is released, so the order holds per transaction and per savepoint:
+   a transaction whose savepoint and own work both claim takes two ordered groups and can meet a
+   deadlock, which the database ends by refusing one transaction, no file lost. No code that runs
+   under a savepoint claims a file today; no test holds that, because what a savepoint runs is
+   chosen at run time (a timer's or an alert's handler). An import run's end alone releases its one
+   file at once, since it marks the file next. `test/architecture/media_claims_test.go` holds that
+   nothing else in `core/` claims or moves a count, that nothing outside `core/` but the media
+   repository calls the repository's claim and release or runs the statements that do, and which
+   statements write a file's count: besides the media repository's, a backup import's row
+   (`ImportMediaObject`), written with the archive's count. The budget (`TestMediaPassAtScale`, `make capacity`):
+   one batch holds its rows at most 1 s, so no placement waits longer, well under the API's lock
+   wait of 15 s; a whole pass over 100,000 files and 10,000 pages, every kind of source among them,
+   takes at most 10 s, a sixth of the job's deadline; it takes about 5 s. The pass has no resume
+   point: a workspace whose walk does not end within the job's deadline of 60 s never reaches the
+   take, as the single recount before the batches never did either - at the measured pace, a
+   workspace of some 1.3 million files. Each source is asked per file through an index, an intake
+   entry's files and a page's image cover by reading them once per statement (migrations 0478 to
+   0480). Every placement claims its object in the
+   transaction that writes the reference, refuses a marked one and clears the stamp, so a recount
+   beside it cannot mark it, in this batch or a later one; a person's *Delete* of a file anything names is refused. Every read
+   path refuses a marked object. A marked object something still names comes back in its batch, before the recount, if
+   it was marked after the moment every server counts boards, pages and templates - the first
+   `media.references_counted` record of the second release in the instance journal, which each
+   release's first recount writes. One marked before it may be a person's *Delete* and stays
+   marked; the pass logs how many such objects the workspace has when it first sees them and
+   whenever that number changes. An object one of the workspace's pictures
+   names is held by the database itself: whatever an update writes, it keeps a count of at least
+   its pictures, no stamp and no mark (migration 0449), so a release that does not count those
+   pictures cannot take one.
+2. **Remove the bytes** of marked objects nothing names, outside any transaction
    ([observability-reliability.md](./observability-reliability.md) §8); an object whose bytes will
    not go keeps its row for the next pass.
-3. **Write the deletion journal entry and the tombstone and drop the row**, in one transaction, so a
-   restore never brings back a file decided gone ([backup-restore.md](./backup-restore.md) §7).
+3. **Drop the rows still marked and write the deletion journal entry and the tombstone for each
+   that went**, in one transaction, so a restore never brings back a file decided gone
+   ([backup-restore.md](./backup-restore.md) §7). A failure here is counted as failed; the next
+   pass takes the same rows.
+
+What names an object is one list of thirteen sources: an entry's attachment and cover, an intake
+entry's attachments, a person's picture, a desk's logo, the workspace's pictures, a board's, a
+template's, a page's and an inventory object's files, an earlier version of a file, an import's
+file while its run waits or runs, and a page's image cover. The recount, the take, the revival, a
+*Delete* and an erasure's own file removal ask all thirteen (`test/architecture/media_reference_sources_test.go`);
+an erasure keeps the person's own picture out of the list, because it clears it. An erasure asks
+twice: once to decide, and again once every placement holding one of its files has committed,
+marking what goes before its bytes, so a file placed in between keeps its row and its bytes. Each
+marked file is then asked once more under its row's lock before its bytes go, and again before its
+row goes; a file a pass revived in between keeps both, and only a row that went is journalled.
+Setting a page's image cover places its file on the page as attaching a picture does (the page
+holds it and claims it), so a cover never names a file marked for deletion and a revival never
+brings one back; the cover stays a source for the covers set before.
 
 Graces ([deployment.md](./deployment.md)): a confirmed object is an orphan only after pointing at
 nothing for `HUBTASK_MEDIA_UNREFERENCED_GRACE` (1 hour, never zero; the recount stamps when a row

@@ -33,6 +33,12 @@ import (
 
 func itemCatalogueFor(ctx context.Context, t *testing.T) *usecase.Registry {
 	t.Helper()
+	return itemCatalogueWith(ctx, t, mediaRepo())
+}
+
+// itemCatalogueWith is itemCatalogueFor with the cover writer's media repository given.
+func itemCatalogueWith(ctx context.Context, t *testing.T, media work.MediaReferences) *usecase.Registry {
+	t.Helper()
 
 	unitOfWork := postgres.NewUnitOfWork(appPool(ctx, t))
 	fixed := portclock.Fixed(created)
@@ -101,7 +107,7 @@ func itemCatalogueFor(ctx context.Context, t *testing.T) *usecase.Registry {
 		// `cover` and `custom_fields` dispatch into them inside the create's transaction.
 		Covers: work.CoverWriter{
 			Items: itemRepo(), Containers: containerRepo(),
-			Profiles: postgres.NewCapabilityProfileRepository(), Media: mediaRepo(),
+			Profiles: postgres.NewCapabilityProfileRepository(), Media: media,
 			Authorizer: authorizer, Events: postgres.NewOutbox(jobQueue(t)),
 			Changes: postgres.NewChangeLog(), Audit: sink,
 			Activity:   work.ActivityJournal{Entries: historyRepo(), IDs: ids},

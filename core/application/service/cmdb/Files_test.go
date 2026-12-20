@@ -35,6 +35,12 @@ func (s *shelf) Find(_ context.Context, id shared.ID) (media.Object, error) {
 	}
 	return o, nil
 }
+
+// Claim counts as an added reference does.
+func (s *shelf) Claim(ctx context.Context, id shared.ID) error {
+	return s.AdjustRefCount(ctx, id, 1)
+}
+
 func (s *shelf) AdjustRefCount(_ context.Context, id shared.ID, delta int) error {
 	o := s.objects[id]
 	o.RefCount += delta

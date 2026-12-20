@@ -35246,7 +35246,7 @@
         ],
         "operationId": "deleteMedia",
         "x-hubtask-rest": "generated",
-        "description": "Removes an unreferenced media object: the record now, the bytes through the reconciliation job. Refused while anything references it - detach it or clear the cover first. Only the uploader or an administrator may.\n",
+        "description": "Removes an unreferenced media object: the record now, the bytes through the reconciliation job. Refused with `media.still_referenced` as long as anything in the workspace still shows or holds the file; such a file goes on its own once nothing shows or holds it any more. Only the uploader or an administrator may.\n",
         "responses": {
           "204": {
             "description": "Removed"
@@ -75579,7 +75579,7 @@
             "type": "boolean"
           },
           "cover": {
-            "description": "The picture over the page's content; null takes it away.",
+            "description": "The picture over the page's content; null takes it away. An image cover places its file on the page, as attaching a picture does: a file the caller may not use, one of another workspace or one deleted is refused `media.not_found` at `/cover/key`.\n",
             "oneOf": [
               {
                 "$ref": "#/components/schemas/PageCover"

@@ -2546,6 +2546,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON template_page TO hubtask_app;
 ALTER TABLE account ADD CONSTRAINT account_avatar_media_fkey
   FOREIGN KEY (tenant_id, avatar_media_id) REFERENCES media_object (tenant_id, id)
   ON DELETE SET NULL (avatar_media_id);
+-- Migration 0480: a person's picture, which the media clean-up asks once per file and the key above
+-- clears.
+CREATE INDEX account_avatar_media_idx ON account (tenant_id, avatar_media_id)
+  WHERE avatar_media_id IS NOT NULL;
 -- The same for a desk's logo (migration 0320).
 ALTER TABLE container ADD CONSTRAINT container_logo_media_fkey
   FOREIGN KEY (tenant_id, logo_media_id) REFERENCES media_object (tenant_id, id)
@@ -2684,6 +2688,8 @@ CREATE TABLE jumble_entry (
   intake_reason  text
 );
 CREATE INDEX jumble_status_idx ON jumble_entry (tenant_id, status, received_at DESC);
+-- Migration 0479: the entries that carry files, which the media clean-up reads once per statement.
+CREATE INDEX jumble_entry_attachments_idx ON jumble_entry (tenant_id) WHERE attachments <> '{}';
 
 -- The jumble's webhook intake (migration 0060): one token-protected address per tenant,
 -- stored as a hash under the intake's own purpose label. Rotating replaces it in one statement.
@@ -4028,7 +4034,8 @@ CREATE TABLE field_clock (
 
 -- An import from another system (backup-restore.md §9): what was asked, where it stands,
 -- and the report the applier wrote in the restore's shape. Not a restore_run, which names a
--- target and an archive at it; an import's file is a media object deleted when the job ends.
+-- target and an archive at it; an import's file is a media object the run holds while it waits or
+-- runs, and that is marked for deletion when the run ends.
 CREATE TABLE import_run (
   id            uuid PRIMARY KEY,
   tenant_id     uuid NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
@@ -4055,6 +4062,9 @@ CREATE TABLE import_run (
   finished_at   timestamptz
 );
 CREATE INDEX import_run_tenant_idx ON import_run (tenant_id, created_at DESC);
+-- Migration 0480: a waiting or running import's file, which the media clean-up asks once per file.
+CREATE INDEX import_run_waiting_media_idx ON import_run (tenant_id, media_id)
+  WHERE status IN ('PENDING', 'RUNNING');
 
 CREATE TABLE sync_device (
   id            uuid PRIMARY KEY,
@@ -8403,6 +8413,9 @@ ALTER TABLE automation_rule ADD COLUMN entries text NOT NULL DEFAULT '';
 
 -- Migration 0400: a page's cover (UC-DOC-16).
 ALTER TABLE page ADD COLUMN cover jsonb;
+-- Migration 0478: a workspace's image covers, which the media clean-up reads once per statement.
+CREATE INDEX page_image_cover_idx ON page (tenant_id, (cover->>'key'))
+  WHERE cover->>'source' = 'IMAGE';
 
 -- Migration 0401: posts, a page with a date (UC-DOC-17, UC-DOC-18). Seen and confirmed are personal
 -- data: gone with the person, never in the trail (rule 10).

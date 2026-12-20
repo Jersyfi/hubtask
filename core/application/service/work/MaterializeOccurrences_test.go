@@ -321,7 +321,7 @@ func TestAPassThatReadAStaleWatermarkRefuses(t *testing.T) {
 	before := h.recurrences.stored[rule.ID]
 	before.LastMaterializedAt = nil
 
-	_, _, err := h.pass.materialize(t.Context(), systemActor(), before, materialisedAt)
+	_, _, err := h.pass.materialize(t.Context(), systemActor(), before, materialisedAt, &fileClaims{})
 	if err == nil {
 		t.Fatal("a pass with a stale watermark wrote its occurrences")
 	}

@@ -322,3 +322,5 @@ func TestASavePastTheFilesLimitIsRefused(t *testing.T) {
 		t.Errorf("%d files held, want %d", len(got), domain.MaxFiles)
 	}
 }
+
+func (uploads) Claim(context.Context, shared.ID) error { return nil }
