@@ -5548,15 +5548,19 @@ CREATE POLICY retention_maintenance_read ON retention_rule FOR SELECT
 
 -- The retention half: an aged-out month of a partitioned stream is a dropped partition, not a
 -- million-row DELETE. It refuses the default partition and anything not wholly past the cutoff,
--- and counts the rows for the evidence.
+-- and counts the rows for the evidence, one workspace at a time as that workspace (0484).
 CREATE OR REPLACE FUNCTION drop_stream_partition(parent text, default_days integer) RETURNS TABLE (
   dropped text, rows_removed bigint
 )
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
+  caller    text := coalesce(current_setting('app.tenant_id', true), '');
   kind      text;
   horizon   integer;
   cutoff    timestamptz;
+  everyone  uuid[];
+  one       uuid;
+  n         bigint;
   candidate record;
   removed   bigint;
 BEGIN
@@ -5586,6 +5590,7 @@ BEGIN
   PERFORM set_config('hubtask.retention_scan', '', true);
 
   cutoff := now() - make_interval(days => horizon);
+  SELECT coalesce(array_agg(t.id ORDER BY t.id), '{}') INTO everyone FROM tenant t;
 
   FOR candidate IN
     SELECT c.relname AS name,
@@ -5600,7 +5605,14 @@ BEGIN
     IF candidate.upper_bound IS NULL OR candidate.upper_bound::timestamptz > cutoff THEN
       CONTINUE;
     END IF;
-    EXECUTE format('SELECT count(*) FROM %I', candidate.name) INTO removed;
+    removed := 0;
+    FOREACH one IN ARRAY everyone LOOP
+      PERFORM set_config('app.tenant_id', one::text, true);
+      EXECUTE format('SELECT count(*) FROM %I WHERE tenant_id = $1', candidate.name)
+        INTO n USING one;
+      removed := removed + n;
+    END LOOP;
+    PERFORM set_config('app.tenant_id', caller, true);
     EXECUTE format('ALTER TABLE %I DETACH PARTITION %I', parent, candidate.name);
     EXECUTE format('DROP TABLE %I', candidate.name);
     dropped := candidate.name;
@@ -5616,29 +5628,27 @@ GRANT EXECUTE ON FUNCTION drop_stream_partition(text, integer) TO hubtask_app;
 -- ============ The trail's period ====================================
 -- drop_stream_partition's shape for audit_log: a month goes whole once it ended more than the
 -- longest audit period any workspace has ago; a tenant-wide hold keeps it for every workspace in it,
--- the default partition is only counted, and an owner that cannot read across workspaces drops
--- nothing. See db/migrations/0153_audit_partition_drop.sql for the whole reasoning.
+-- the default partition is only counted. Each partition is read one workspace at a time, as that
+-- workspace, so the drop works where the owner is neither superuser nor BYPASSRLS (0484); see
+-- db/migrations/0153_audit_partition_drop.sql for the rest of the reasoning.
 CREATE OR REPLACE FUNCTION drop_audit_partition(default_days integer) RETURNS TABLE (
   part text, part_month date, workspace uuid, entries bigint, outcome text
 )
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
+  caller    text := coalesce(current_setting('app.tenant_id', true), '');
   horizon   integer;
   cutoff    timestamptz;
+  everyone  uuid[];
   held      uuid[];
+  one       uuid;
+  n         bigint;
+  aged      bigint := 0;
   candidate record;
-  counted   record;
   is_held   boolean;
   any_rows  boolean;
 BEGIN
   IF default_days <= 0 THEN
-    RETURN;
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_roles WHERE rolname = current_user AND (rolsuper OR rolbypassrls)
-  ) THEN
-    part := NULL; part_month := NULL; workspace := NULL; entries := NULL; outcome := 'unreadable';
-    RETURN NEXT;
     RETURN;
   END IF;
 
@@ -5650,15 +5660,20 @@ BEGIN
               FROM retention_rule r WHERE r.data_kind = 'AUDIT' AND r.enabled), 0)
   ) INTO horizon;
   PERFORM set_config('hubtask.retention_scan', '', true);
-
   cutoff := now() - make_interval(days => horizon);
+
+  -- Read once, before any workspace setting changes: tenant and legal_hold are read through the
+  -- owner's doors_read (0159) on a managed database.
+  SELECT coalesce(array_agg(t.id ORDER BY t.id), '{}') INTO everyone FROM tenant t;
   SELECT coalesce(array_agg(DISTINCT h.tenant_id), '{}') INTO held
   FROM legal_hold h WHERE h.scope_kind = 'TENANT' AND h.released_at IS NULL;
 
   FOR candidate IN
     SELECT c.relname AS name,
-           (regexp_match(pg_get_expr(c.relpartbound, c.oid), 'FROM \(''([^'')]+)''\)'))[1] AS lower_bound,
-           (regexp_match(pg_get_expr(c.relpartbound, c.oid), 'TO \(''([^'')]+)''\)'))[1] AS upper_bound
+           (regexp_match(pg_get_expr(c.relpartbound, c.oid),
+                         'FROM \(''([^'')]+)''\)'))[1] AS lower_bound,
+           (regexp_match(pg_get_expr(c.relpartbound, c.oid),
+                         'TO \(''([^'')]+)''\)'))[1] AS upper_bound
     FROM pg_class c
     JOIN pg_inherits i ON i.inhrelid = c.oid
     JOIN pg_class p ON p.oid = i.inhparent
@@ -5670,8 +5685,14 @@ BEGIN
       CONTINUE;
     END IF;
 
-    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I WHERE tenant_id = ANY($1))', candidate.name)
-      INTO is_held USING held;
+    is_held := false;
+    FOREACH one IN ARRAY held LOOP
+      PERFORM set_config('app.tenant_id', one::text, true);
+      EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I WHERE tenant_id = $1)', candidate.name)
+        INTO is_held USING one;
+      EXIT WHEN is_held;
+    END LOOP;
+    PERFORM set_config('app.tenant_id', caller, true);
     IF is_held THEN
       part := candidate.name; part_month := candidate.lower_bound::date;
       workspace := NULL; entries := NULL; outcome := 'held';
@@ -5680,14 +5701,18 @@ BEGIN
     END IF;
 
     any_rows := false;
-    FOR counted IN EXECUTE format(
-      'SELECT tenant_id AS tenant, count(*) AS n FROM %I GROUP BY tenant_id', candidate.name)
-    LOOP
-      any_rows := true;
-      part := candidate.name; part_month := candidate.lower_bound::date;
-      workspace := counted.tenant; entries := counted.n; outcome := 'dropped';
-      RETURN NEXT;
+    FOREACH one IN ARRAY everyone LOOP
+      PERFORM set_config('app.tenant_id', one::text, true);
+      EXECUTE format('SELECT count(*) FROM %I WHERE tenant_id = $1', candidate.name)
+        INTO n USING one;
+      IF n > 0 THEN
+        any_rows := true;
+        part := candidate.name; part_month := candidate.lower_bound::date;
+        workspace := one; entries := n; outcome := 'dropped';
+        RETURN NEXT;
+      END IF;
     END LOOP;
+    PERFORM set_config('app.tenant_id', caller, true);
     IF NOT any_rows THEN
       part := candidate.name; part_month := candidate.lower_bound::date;
       workspace := NULL; entries := 0; outcome := 'dropped';
@@ -5699,8 +5724,15 @@ BEGIN
   END LOOP;
 
   IF to_regclass('public.audit_log_default') IS NOT NULL THEN
-    SELECT count(*) INTO entries FROM audit_log_default d WHERE d.occurred_at < cutoff;
-    part := 'audit_log_default'; part_month := NULL; workspace := NULL; outcome := 'default_aged';
+    FOREACH one IN ARRAY everyone LOOP
+      PERFORM set_config('app.tenant_id', one::text, true);
+      SELECT count(*) INTO n FROM audit_log_default d
+      WHERE d.tenant_id = one AND d.occurred_at < cutoff;
+      aged := aged + n;
+    END LOOP;
+    PERFORM set_config('app.tenant_id', caller, true);
+    part := 'audit_log_default'; part_month := NULL; workspace := NULL;
+    entries := aged; outcome := 'default_aged';
     RETURN NEXT;
   END IF;
   RETURN;

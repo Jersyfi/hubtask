@@ -89,7 +89,8 @@ Entries are deleted only by retention, a month partition at a time, never indivi
 deletion writes an entry with the count and the period. The scheduler's leader, once an hour, drops
 every month that ended more than the longest audit period any workspace has ago
 (`drop_audit_partition`, the owner's function; the application role still cannot delete a row).
-Before a month goes, it is counted per workspace, and each workspace that had entries in it gets
+Before a month goes, it is counted per workspace, as that workspace, so this holds on a database
+whose owner is neither superuser nor `BYPASSRLS` too, and each workspace that had entries in it gets
 `audit.trail_removed` in its own trail with the month and the count, queued in the same
 transaction; the instance journal records the partition and its total. A month in which a workspace
 under a tenant-wide legal hold has entries stays whole, for every workspace in it, until the hold

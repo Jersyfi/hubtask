@@ -296,25 +296,123 @@ func TestTheBoundaryHoldsOnADatabaseWithoutASuperuser(t *testing.T) {
 	})
 
 	// The owner's policies reach the tables the doors read (legal holds among them), but not the
-	// trail's partitions, each of which carries its own tenant policy: an owner that is neither
-	// superuser nor BYPASSRLS cannot count a month across workspaces, and a count it cannot make
-	// must not read as an empty month - the trail's partition drop refuses rather than guesses.
-	t.Run("the trail drops nothing it cannot read", func(t *testing.T) {
-		var outcomes []string
-		rows, err := app.Query(ctx, `SELECT outcome FROM drop_audit_partition(400)`)
+	// trail's partitions, each of which carries its own tenant policy. The drop asks each partition
+	// one workspace at a time, as that workspace, so an aged month goes here as on a self-hosted
+	// database: a hold keeps its month, and every workspace of a month that went is counted.
+	t.Run("the trail drops an aged month and counts each workspace", func(t *testing.T) {
+		const (
+			held  = "41111111-1111-4111-8111-111111111111"
+			other = "42222222-2222-4222-8222-222222222222"
+		)
+		now := time.Now().UTC()
+		keptMonth := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, -16, 0)
+		goneMonth := keptMonth.AddDate(0, 1, 0)
+		var keptPart, gonePart string
+		if err := app.QueryRow(ctx, `SELECT ensure_audit_partition($1::date), ensure_audit_partition($2::date)`,
+			keptMonth, goneMonth).Scan(&keptPart, &gonePart); err != nil {
+			t.Fatalf("making the months: %v", err)
+		}
+		trail := func(tx pgx.Tx, tenant string, month time.Time, n int) {
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO audit_log (id, tenant_id, seq, occurred_at, action, outcome, actor_type, hash)
+				SELECT gen_random_uuid(), $1,
+				       s.n + coalesce((SELECT max(seq) FROM audit_log WHERE tenant_id = $1), 0),
+				       $2::timestamptz + s.n * interval '1 hour', 'container.created', 'SUCCESS', 'SYSTEM', '\x00'
+				FROM generate_series(1, $3::int) AS s(n)`, tenant, month, n); err != nil {
+				t.Fatalf("writing the trail: %v", err)
+			}
+		}
+		for i, id := range []string{held, other} {
+			inRawTenant(ctx, t, app, id, true, func(tx pgx.Tx) {
+				if _, err := tx.Exec(ctx, `INSERT INTO tenant (id, slug, display_name) VALUES ($1, $2, 'Trail')`,
+					id, fmt.Sprintf("managed-trail-%d", i)); err != nil {
+					t.Fatalf("writing a workspace: %v", err)
+				}
+			})
+		}
+		inRawTenant(ctx, t, app, held, true, func(tx pgx.Tx) {
+			trail(tx, held, keptMonth, 1)
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO legal_hold (id, tenant_id, scope_kind, reason, placed_by)
+				VALUES (gen_random_uuid(), $1, 'TENANT', 'litigation', gen_random_uuid())`, held); err != nil {
+				t.Fatalf("placing the hold: %v", err)
+			}
+		})
+		inRawTenant(ctx, t, app, other, true, func(tx pgx.Tx) {
+			trail(tx, other, keptMonth, 1)
+			trail(tx, other, goneMonth, 3)
+		})
+
+		rows, err := app.Query(ctx, `SELECT part, coalesce(workspace::text, ''), coalesce(entries, -1), outcome
+			FROM drop_audit_partition(400) WHERE part IN ($1, $2)`, keptPart, gonePart)
 		if err != nil {
 			t.Fatalf("dropping: %v", err)
 		}
 		defer rows.Close()
+		var answers []string
 		for rows.Next() {
-			var outcome string
-			if err := rows.Scan(&outcome); err != nil {
+			var part, workspace, outcome string
+			var entries int64
+			if err := rows.Scan(&part, &workspace, &entries, &outcome); err != nil {
 				t.Fatalf("scan: %v", err)
 			}
-			outcomes = append(outcomes, outcome)
+			answers = append(answers, fmt.Sprintf("%s %s %s %d", outcome, part, workspace, entries))
 		}
-		if len(outcomes) != 1 || outcomes[0] != "unreadable" {
-			t.Errorf("the drop answered %v, want only unreadable", outcomes)
+		if err := rows.Err(); err != nil {
+			t.Fatalf("reading the drop: %v", err)
+		}
+		want := []string{
+			fmt.Sprintf("held %s  -1", keptPart),
+			fmt.Sprintf("dropped %s %s 3", gonePart, other),
+		}
+		if fmt.Sprint(answers) != fmt.Sprint(want) {
+			t.Errorf("the drop answered %q, want %q", answers, want)
+		}
+	})
+
+	// A stream's month goes whole, and the evidence counts its rows on this database too: each
+	// workspace's rows are counted as that workspace.
+	t.Run("a stream's month is counted before it goes", func(t *testing.T) {
+		const writer = "43333333-3333-4333-8333-333333333333"
+		owner, err := pgxpool.New(ctx, ownerDSN)
+		if err != nil {
+			t.Fatalf("owner pool: %v", err)
+		}
+		defer owner.Close()
+		// The history partition reaches up to the month after the migration; an aged month needs it
+		// ended earlier, which the owner may do to an empty table.
+		month := time.Date(2025, time.January, 1, 0, 0, 0, 0, time.UTC)
+		for _, statement := range []string{
+			`ALTER TABLE activity_entry DETACH PARTITION activity_entry_history`,
+			`ALTER TABLE activity_entry ATTACH PARTITION activity_entry_history FOR VALUES FROM (MINVALUE) TO ('2025-01-01')`,
+		} {
+			if _, err := owner.Exec(ctx, statement); err != nil {
+				t.Fatalf("ending the history early: %v", err)
+			}
+		}
+		var made *string
+		if err := app.QueryRow(ctx, `SELECT ensure_stream_partition('activity_entry', $1::date)`, month).Scan(&made); err != nil || made == nil {
+			t.Fatalf("making the month (%v, %v)", made, err)
+		}
+		inRawTenant(ctx, t, app, writer, true, func(tx pgx.Tx) {
+			if _, err := tx.Exec(ctx, `INSERT INTO tenant (id, slug, display_name) VALUES ($1, 'managed-stream', 'Stream')`,
+				writer); err != nil {
+				t.Fatalf("writing a workspace: %v", err)
+			}
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO activity_entry (id, tenant_id, actor_type, verb, occurred_at)
+				SELECT gen_random_uuid(), $1, 'SYSTEM', 'updated', $2::timestamptz + s.n * interval '1 hour'
+				FROM generate_series(1, 4) AS s(n)`, writer, month); err != nil {
+				t.Fatalf("writing the stream: %v", err)
+			}
+		})
+		var removed int64 = -1
+		if err := app.QueryRow(ctx, `SELECT rows_removed FROM drop_stream_partition('activity_entry', 30)
+			WHERE dropped = $1`, *made).Scan(&removed); err != nil {
+			t.Fatalf("dropping: %v", err)
+		}
+		if removed != 4 {
+			t.Errorf("the month went with %d rows counted, want 4", removed)
 		}
 	})
 }

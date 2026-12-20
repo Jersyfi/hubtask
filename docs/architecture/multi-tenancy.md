@@ -47,9 +47,17 @@ CREATE POLICY tenant_isolation ON work_item
   integration suite and a developer's database connect as the superuser.
 * Migrations run as `hubtask_migrator`, which **owns** the objects; `0001`'s default privileges
   name that role, so migrations under another owner would grant the application nothing.
-* Exactly one place sets the context: the transaction wrapper in `infrastructure/postgres/Tenant.go`
-  runs `SET LOCAL app.tenant_id = $1` and `SET LOCAL app.actor_id = $2` before every transaction —
-  bound to the transaction, so safe under `pgbouncer` transaction pooling.
+* Exactly one place in the application sets the context: the transaction wrapper in
+  `infrastructure/postgres/Tenant.go` runs `SET LOCAL app.tenant_id = $1` and
+  `SET LOCAL app.actor_id = $2` before every transaction — bound to the transaction, so safe under
+  `pgbouncer` transaction pooling.
+* One exception sits inside the database: the trail's and the streams' drop functions
+  (`drop_audit_partition`, `drop_stream_partition`, migration 0484) set `app.tenant_id` themselves,
+  so that a partition's own policy admits each workspace's rows on a database whose owner is
+  neither superuser nor `BYPASSRLS` (§2.1.1). Its bound: owner's functions the leader calls in its
+  system scope; one workspace at a time; every read also names the workspace in its predicate, which
+  is what bounds it where the owner is a superuser; the caller's value restored before the function
+  returns. No standing read across workspaces is added.
 * A nested unit of work may not switch tenant (`postgres.tenant_switch_in_transaction`); a helper
   that may run inside somebody else's transaction reads in the ambient scope.
 * Without a context, every query returns zero rows — "nothing found", never another tenant's data.

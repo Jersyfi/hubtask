@@ -33,7 +33,7 @@ import (
 // database's trail belongs to the other tests.
 func TestAMonthPastThePeriodGoesWholeAndAHoldKeepsIt(t *testing.T) {
 	ctx := context.Background()
-	admin, _ := databaseMigratedTo(ctx, t, "audit_period", 153)
+	admin, _ := databaseMigratedTo(ctx, t, "audit_period", latestMigration(t))
 	app := appPoolOf(ctx, t, "audit_period")
 	unitOfWork := postgres.NewUnitOfWork(app)
 	partitions := postgres.NewAuditPartitionRepository()
