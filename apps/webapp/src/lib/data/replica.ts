@@ -1307,8 +1307,8 @@ export async function mutationFor(
     return { kind: 'ITEM_CREATE', itemId: helpers.mintId(), payload: fields };
   }
 
-  // A change written into an entry the copy lacks would predict a partial entry (#1894, C-88):
-  // it goes directly online and is refused offline. A deletion and the entry's own records - a
+  // A change written into an entry the copy lacks would predict a partial entry: it goes directly
+  // online and is refused offline (UC-SYN-01 check 3). A deletion and the entry's own records - a
   // reminder, the series - file a record of their own and stay queued.
   const into = /^\/items\/([^/:]+)(?::(?:complete|reopen|assign|unassign|move|reorder)|\/(?:due|custom-fields\/[^/]+|labels\/[^/]+|members\/[^/]+|attachments\/[^/]+|comments))?$/.exec(pathname);
   if (into?.[1] && !(method === 'DELETE' && pathname === `/items/${into[1]}`) && !(await holds(helpers.storage, into[1]))) {
