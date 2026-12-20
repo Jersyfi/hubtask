@@ -79,238 +79,66 @@ Nothing in this stage.
 
 ## 2. Stage 2 — Files, erasure and privacy
 
-### 2.1 `media_object` and the reference tables (#2030) — no migration
+### 2.1 `media_object` and the reference tables (#2030) — built with the file fix
 
-**Today** (`db/schema.sql:2289-2319`): `ref_count integer NOT NULL DEFAULT 0`, `deleted_at`,
-`unreferenced_since`; indexes `media_object_tenant_id_uq (tenant_id, id)` and
-`media_object_reconcile_idx (tenant_id, status, ref_count, created_at)`; row-level security from the
-tenant list (`:4234`). The trigger `media_object_keeps_workspace_picture` (`:3134-3153`) keeps a
-workspace picture's object counted and unmarked.
+Built on `main` by the file fix (#2035, merged 2026-12-20), with migrations 0478 to 0480. This
+section says what was built; the rule is `data-protection.md` §5, the statements are in
+`db/queries/Media.sql` and `db/queries/Privacy.sql`. Nothing of it is built again in stage 2.
 
-Twelve places name an object. The recount reads the first eleven (`db/queries/Media.sql:99-119`);
-the twelfth, an import's file, it does not read today:
-
-| Source | Index on the media column | Delete rule |
-|---|---|---|
-| `item_attachment.media_id` | `item_attachment_media_idx` (`:2564`) | `RESTRICT` |
-| `work_item.cover_media_id` | `wi_cover_media_idx` (`:1442`) | `RESTRICT` |
-| `jumble_entry.attachments` (an array) | none | no key |
-| `account.avatar_media_id` | none | `SET NULL` (`:2547-2548`) |
-| `container.logo_media_id` | none | `SET NULL` (`:2551-2552`) |
-| `workspace_picture.media_id` | `workspace_picture_media_idx` (`:3130`) | `CASCADE` |
-| `whiteboard_media.media_id` | `whiteboard_media_object_idx` (`:2338`) | `CASCADE` |
-| `whiteboard_template_media` | `whiteboard_template_media_object_idx` (`:2383`) | `CASCADE` |
-| `page_media.media_id` | `page_media_object_idx` (`:2448`) | `CASCADE` |
-| `cmdb_ci_media.media_id` | `cmdb_ci_media_object_idx` (`:8591`) | `CASCADE` |
-| `media_version.earlier_media_id` | `media_version_earlier_idx` (`:2431`) | `CASCADE` |
-| `import_run.media_id`, while the run is `PENDING` or `RUNNING` | none | no key (`:4037`) |
-
-**The twelfth source.** An import names its file in `import_run.media_id` (`db/schema.sql:4037`)
-with no foreign key, and no statement of the clean-up reads it. A confirmed import file has the
-unreferenced grace of one hour (`ReconcileMedia.go:254-259`) and then the orphan grace; an import
-still waiting in the queue after both loses its file, and `ImportEntries` refuses it
-(`importer/ImportEntries.go:286`). Targeted: a run that is `PENDING` or `RUNNING` holds its file
-in all four statements. A finished run holds nothing: its file is the sweep's, as
-`backup-restore.md:685-691` says, a dry run's included, so a dry run confirmed after the grace is
-refused as today. Two columns that name a file are not sources: `media_lock.media_id`
-(`:2406-2411`), a lock on the file that goes with it by cascade, and
-`data_subject_request.result_media_id`, unused (`:3514`).
-
-**Targeted.** No column changes. Two statements are new and three change: `ClaimMediaObject` and
-the revival of point 2 are new; `RecountMediaReferences` gains the twelfth source;
-`TakeMediaOrphans` and `MediaUploadedBy` ask all twelve; and the two false comments are rewritten.
-One list of the twelve sources serves the recount, the take, the revival and the erasure's own
-file removal.
-
-`ClaimMediaObject :execrows` (new, `db/queries/Media.sql`), the placement's guarded claim:
-
-```sql
--- name: ClaimMediaObject :execrows
--- A placement claims the object in its own transaction: zero rows is an object marked for
--- deletion, which the caller answers media.not_found (UC-MED-03). Clearing the stamp is what keeps
--- a recount that waited on this row from marking it in the same pass.
-UPDATE media_object SET ref_count = ref_count + 1, unreferenced_since = NULL
-WHERE id = sqlc.arg('id')::uuid AND deleted_at IS NULL;
-```
-
-Every positive adjustment becomes this claim: the eight callers of `AdjustRefCount(+1)` and the
-board, template and page placements (`application.md` §2.1). `AdjustMediaRefCount`
-(`Media.sql:61-64`) keeps its text and serves only negative deltas. An `AdjustRefCount` that
-refuses a marked row is not an alternative: it leaves `unreferenced_since` as it was, and a recount
-that waited on the row then keeps the old stamp (`COALESCE`, `Media.sql:88-93`), so
-`MarkMediaOrphans` marks the just-placed file in the same transaction.
-
-**Boards, pages and templates count their files.** Today their placements insert the holding and
-never move the counter (`WhiteboardRepository.go:628`, `WhiteboardTemplateRepository.go:247`,
-`PageRepository.go:1219`), so between two recounts a file only a board shows has `ref_count = 0`
-and `DeleteMediaObjectRow` (`Media.sql:66-70`) marks it on a person's *Delete*. With the claim at
-every placement, the counter counts the holding from the moment it is written. No statement in
-`db/queries/` removes a single holding of a board, a page or a template (only the backup import
-empties the three tables); a holding goes with its board, page or template by cascade when that is
-purged, and the next recount lowers the counter. A marked row that a reference still names can
-then come only from the race the claim closes, from a placement of a pod of the previous release
-during the update, or from a row marked before this build.
-
-What a person sees: deleting by hand a file a board, a page or a template shows, a trashed one
-included, is refused with `media.still_referenced`, as an attachment's file is today
-(`DeleteMedia.go:89-96`). The file goes once nothing shows it: after the board, page or template is
-purged and the next recount. The words of the code change to say so (`contract.md` §2.3).
-
-`TakeMediaOrphans` (`Media.sql:145-152`) leaves out every marked row that a reference still names:
-
-```sql
--- name: TakeMediaOrphans :many
--- Marked rows past their grace that nothing names any more. The bytes go before the rows, in the
--- same pass (ReconcileMedia); a row something still names is never taken.
-SELECT m.id, m.storage_key
-FROM media_object m
-WHERE m.deleted_at IS NOT NULL AND m.deleted_at <= sqlc.arg('marked_before')
-  AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM work_item w WHERE w.cover_media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM jumble_entry j WHERE m.id = ANY(j.attachments))
-  AND NOT EXISTS (SELECT 1 FROM account p WHERE p.avatar_media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM container d WHERE d.logo_media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM workspace_picture w WHERE w.media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM whiteboard_media b WHERE b.media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM whiteboard_template_media t WHERE t.media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM page_media g WHERE g.media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM cmdb_ci_media c WHERE c.media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM media_version v WHERE v.earlier_media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM import_run r
-                  WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING'))
-ORDER BY m.deleted_at
-LIMIT sqlc.arg('batch');
-```
-
-The revival of owner's point 2, option (1), is one statement in the plan's transaction. Its name is
-not in the ledger; `ReviveReferencedMediaObjects` is proposed:
-
-```sql
--- name: ReviveReferencedMediaObjects :execrows
--- A row marked after every server counted boards, pages and templates, that something still
--- names, is wanted: it comes back, and the next recount sets its count. A row marked before that
--- moment may be a person's Delete and stays marked (owner's point 2).
-UPDATE media_object m SET deleted_at = NULL
-WHERE m.deleted_at IS NOT NULL
-  AND m.deleted_at > sqlc.arg('counted_everywhere')::timestamptz
-  AND (EXISTS (SELECT 1 FROM item_attachment a WHERE a.media_id = m.id)
-    OR EXISTS (SELECT 1 FROM work_item w WHERE w.cover_media_id = m.id)
-    -- ... the other ten sources, as in TakeMediaOrphans
-  );
-```
-
-**The moment the revival starts from.** Once every server counts boards, pages and templates, a
-person's *Delete* of a file something shows is refused and never marks it. Before that, it can:
-a *Delete* before the build marks a file a board placed since the last recount (the board's
-holding is not counted, `Media.sql:66-70`), and so does a *Delete* through a server of the
-previous release during the update. Nothing in the row tells such a mark from the race's or a
-clean-up's. So the revival takes only rows marked after a moment at which no older server is
-left:
-- No table names the running servers, and a server's pool names only its role
-  (`infrastructure/postgres/Pool.go:176`), so no server can see when the last older one stopped.
-- The leader's clean-up writes one record in the instance journal at its first recount of each
-  release: action `media.references_counted`, details `{release}`, the server's product version.
-- A release runs only beside the one before it (`versioning-release.md` §4, where a contract step
-  waits for release n+1 for the same reason). So the first record of the release after the one
-  that brought the counting marks a moment at which every server counts. The revival passes that
-  record's time as `counted_everywhere`.
-- Until that record exists, the revival brings nothing back. A row marked before the moment stays
-  marked under both options; the take never removes it while something names it (above).
-
-After the moment no known path marks a shown file, so the revival is a safety net, and it never
-brings back a file a person deleted by hand. An erasure's removal is a hard delete
-(`Privacy.sql:510`), not a mark, so no revival reaches it. Both options count every marked row
-that something still names, for the operator; with option (2) nothing is revived. The count is
-logged with identifiers only (rule 10).
-
-**The erasure's own file removal.** `MediaUploadedBy` (`db/queries/Privacy.sql:470-506`) answers
-the files the erased person uploaded that nothing names, and `DiscardMedium` hard-deletes each row
-after its bytes (`PrivacyRepository.go:937-951`, `Erasure.go:575-600`). Today it skips eight
-sources and not `jumble_entry.attachments` or `media_version.earlier_media_id`. In the anonymising
-mode the person's intake entries stay (`ReleaseIntakeOf`, `Privacy.sql:254-264`), and the files the
-person attached to them lose their bytes and their row; a version the person saved of a colleague's
-file goes, and its `media_version` row with it by cascade (`db/schema.sql:2428-2429`). Targeted:
-the statement asks the same twelve sources as the recount, with one difference: the person's own
-picture does not hold the file, because the erasure clears it in the same transaction
-(`Privacy.sql:236`).
-
-```sql
--- name: MediaUploadedBy :many
--- The files the person uploaded that nothing kept names: the recount's twelve sources, the
--- person's own picture excepted, which the erasure clears. A file a kept entry or a colleague's
--- version holds stays, under an uploader's identifier that names a former user or nobody.
-SELECT m.id, m.storage_key
-FROM media_object m
-WHERE m.tenant_id = current_tenant_id()
-  AND m.created_by = sqlc.arg('created_by')
-  AND NOT EXISTS (SELECT 1 FROM item_attachment a WHERE a.media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM work_item w WHERE w.cover_media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM jumble_entry j WHERE m.id = ANY(j.attachments))
-  AND NOT EXISTS (SELECT 1 FROM account p
-                  WHERE p.avatar_media_id = m.id AND p.id <> sqlc.arg('created_by'))
-  AND NOT EXISTS (SELECT 1 FROM container d WHERE d.logo_media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM workspace_picture w WHERE w.media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM whiteboard_media b WHERE b.media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM whiteboard_template_media t WHERE t.media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM page_media g WHERE g.media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM cmdb_ci_media c WHERE c.media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM media_version v WHERE v.earlier_media_id = m.id)
-  AND NOT EXISTS (SELECT 1 FROM import_run r
-                  WHERE r.media_id = m.id AND r.status IN ('PENDING', 'RUNNING'));
-```
-
-The recount adds the same source to its sum (`Media.sql:99-119`):
-`+ (SELECT count(*) FROM import_run r WHERE r.media_id = o.id AND r.status IN ('PENDING',
-'RUNNING'))`.
-
-The statement runs after the comments and writings go and before the account is anonymised or
-removed (`Erasure.go:344-358`), so an entry the full deletion removes (`DiscardIntakeOf`) no longer
-holds a file, and one the anonymisation keeps still does. UC-PRV-03's *Story* already says "media
-nobody else uses is removed"; the code is corrected to it, and no sentence of the use case changes.
-
-**One list of sources.** sqlc has no shared fragment, and a SQL function for the list would need a
-migration the ledger has not reserved. A test holds the lists equal instead, and takes its list
-from the schema, not from a list of its own: `test/architecture/media_reference_sources_test.go`
-(new) reads `db/schema.sql` and collects every column that names a file — every column with a
-foreign key to `media_object`, every `uuid` or `uuid[]` column whose name ends in `media_id`, and
-`jumble_entry.attachments`, the one array that names files under another name. From that set it
-takes out only the columns of a short list in the test, each with its reason (today
-`media_lock.media_id` and `data_subject_request.result_media_id`). It then reads
-`RecountMediaReferences`, `TakeMediaOrphans`, `ReviveReferencedMediaObjects` and `MediaUploadedBy`
-and fails unless each names exactly the remaining pairs. A thirteenth column with a key or such a
-name therefore fails the test until a statement or the list of exceptions names it.
-
-The two false comments of `Media.sql:146-147` and `:155-156` are rewritten in the same step
-(build.md §U.2 step 5).
-
-**Rolling update.** No schema change, so nothing for an older server to meet. An older server's
-attach still adds 1 without a guard, and its board, page and template placements still count
-nothing; the new take never removes a row that a reference names, and the revival never brings back
-a row an older server marked, because it takes only rows marked after the moment above. An older
-server's reconciliation can still stall on a restricting key, and its erasure still removes a file a
-kept entry holds, until the last older pod is gone (`analysis-s2.md` §2.1).
-
-**Indexes.** Eight of the twelve sources have an index on the media column. Four have none:
-`account.avatar_media_id`, `container.logo_media_id`, `jumble_entry.attachments` and
-`import_run.media_id`. The analysis
-called all of them indexed; that is corrected here. The take decides at most `BatchSize` (100)
-marked rows a pass, and PostgreSQL can answer each `NOT EXISTS` over the four unindexed sources as
-one anti-join over the workspace's rows of that table, the scan the recount already makes of the
-first three tables every pass (`Media.sql:91-123`); `import_run` is one more such scan, of a
-workspace's imports. `MediaUploadedBy` reads the person's uploads
-once per erasure, in a job. No index is added before the race test's plan shows the take as the
-pass's cost (AGENTS.md, "Style").
-
-**Budget.** One indexed `UPDATE` per placement (one row by primary key). The take adds at most one
-scan each of `account`, `container`, `jumble_entry` and `import_run` per pass for the workspace; the
-erasure adds two more anti-joins per erased account. Not measured.
-
-**Retention and erasure.** Unchanged in rule. `data-protection.md` §5's sentence "marking cannot be
-undone" becomes false with option (1) and is rewritten in the step (owner's point 2). The storage
-usage trigger `media_object_usage_updated` (`db/schema.sql:5863-5865`) counts a revived row's bytes
-again, which is what the workspace holds. The catalogue's row for `media_version`
-(`data-catalog.md:198`) already says the earlier version is kept while the file lives; the erasure
-now keeps it too.
+- **Thirteen sources**, not twelve: the twelve of the plan and a page's image cover (`page.cover`,
+  its `key`, a JSON field no schema pattern finds). `test/architecture/media_reference_sources_test.go`
+  takes the columns from `db/schema.sql` and the JSON field from its list `jsonSources`, and holds
+  every statement that asks the sources to the same thirteen. `test/integration/
+  media_cover_plan_test.go` holds the seven statements that read the covers to the cover index.
+- **Migrations, not none.** 0478 `page_image_cover_idx`, a partial expression index on `page` for
+  image covers; 0479 a partial btree on `jumble_entry (tenant_id) WHERE attachments <> '{}'`; 0480
+  `account_avatar_media_idx` and `import_run_waiting_media_idx`, both partial. All are built
+  `CONCURRENTLY`. The measurement showed the intake source as most of the pass, so the plan's "no
+  index before the plan shows it" was met and passed. Under row level security neither `->>` nor
+  an array operator is leakproof, so each statement reads the covers and the intake attachments
+  once, in a materialised CTE through these indexes.
+- **The claim.** `ClaimMediaObject :execrows` as planned: a marked row is refused, the stamp is
+  cleared. Every claim and release goes through `core/application/repository/media`
+  (`ClaimInOrder`, `Replace`, `Release`). Inside a transaction they are held
+  (`persistence.BeforeCommit`) and taken just before the commit, from every use case the
+  transaction joined, in ascending id order; a savepoint takes its own before it is released.
+  `test/architecture/media_claims_test.go` holds that nothing else claims or moves a count. A
+  refusal of a marked file therefore comes at the commit: an atomic bulk refused there answers 200
+  with the refusal on each operation.
+- **The pass in batches**, not one transaction of recount, mark and take. It walks the workspace's
+  rows in ascending id, `RecountBatch` (1,000) at a time. Each batch locks its rows `FOR NO KEY
+  UPDATE` in that order (`LockMediaBatch`), revives, recounts and marks them, and commits. The take
+  (`TakeMediaOrphans`) follows in a transaction of its own, the bytes go outside every transaction,
+  and `RemoveMediaObjectRows` drops only rows still marked and answers which went; only those are
+  journalled.
+- **The revival** of point 2, option (1), is built with the file fix, not in stage 2.
+  `ReviveReferencedMediaObjects :many` runs per batch, before the recount, for rows marked after
+  the moment `MediaCountedEverywhere` answers: the first `media.references_counted` record of the
+  second release that wrote one (`RecordMediaReferencesCounted`, once per release). Until then
+  nothing comes back. The rows that stay marked although something names them are logged as a
+  count when first seen and when it changes; the revived ones by identifier (rule 10).
+- **The erasure's removal.** `MediaUploadedBy` asks the thirteen sources, the person's own picture
+  excepted. After deciding, the erasure locks its files in id order (`LockMediaForErasure`, `FOR NO
+  KEY UPDATE`) and asks again (`MarkMediaForErasure`), marking what goes. Each marked file is asked
+  once more under its lock (`ErasedMediumUnnamed`) before its bytes go and again before its row
+  goes; `DeleteMediaObject` removes only a row still marked, and only a row that went gets its
+  journal entry and tombstone. The plan's hard delete of every row `MediaUploadedBy` answers is
+  gone.
+- **The import's claim.** A run claims its file in the transaction that writes the run. Its end,
+  an abandoned run and a dry run give the count back at once (`AdjustRefCount(-1)`, floored at
+  zero), before the file is marked. A run that is `PENDING` or `RUNNING` stays a source.
+- **A page's image cover places its file.** The page holds it in `page_media` and claims it; a
+  marked file, another workspace's or one the writer may not use is refused `media.not_found` at
+  `/cover/key`. A cover's file does not count against the page's 500 pictures.
+- **Budget** (`TestMediaPassAtScale`, `make capacity`, `mediaPassBudget`): a batch and a placement
+  at most 1 s, well under the API's lock wait of 15 s; a pass over 100,000 files and 10,000 pages
+  with every source at most 10 s. Measured on 2026-12-19 with 0479 and 0480: 4.3 s and 4.7 s
+  alone, the longest batch 79 ms, the longest placement beside a pass 18 ms. The pass has no
+  resume point: a workspace of about 1.3 million files does not end within the job's 60 s
+  (`data-protection.md` §5).
+- **Rolling update.** As planned: an older server's placements count nothing and its erasure
+  removes more; the take never removes a named row, and the revival reaches only rows marked after
+  the release records say every server counts.
 
 ### 2.2 `data_subject_request` — migration 0481 (#1615)
 
@@ -567,7 +395,7 @@ ALTER TABLE media_object ADD COLUMN first_holder text
 ```
 
 `ClaimMediaObject` (§2.1) writes it at an entry's, a board's, a page's and an inventory object's
-placement: `first_holder = COALESCE(first_holder, sqlc.narg('holder'))`; the other claims pass
+placement, through the held claim of `ClaimInOrder` that the file fix built: `first_holder = COALESCE(first_holder, sqlc.narg('holder'))`; the other claims pass
 `NULL`. No backfill: for an object placed before the build the place is its one holder where it
 has one, and none where it has several (§2.1's sources, read at the edit). Nothing is copied or
 deleted. The check is new on a new column, so it holds from the start without `NOT VALID`.

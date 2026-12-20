@@ -274,14 +274,11 @@ a code for `position` on a view that is not shared, if #1811's brief refuses one
   item: #2030.
 - query `ClaimMediaObject :execrows` — change: new; with point 13's option (1) it also writes
   `first_holder` once from an optional holder (0494); stage: 2; item: #2030, #1963.
-- query `TakeMediaOrphans` — change: leaves out every marked row one of the twelve reference
-  sources names; stage: 2; item: #2030.
-- query `RecountMediaReferences` — change: gains the twelfth source, `import_run.media_id` while
-  the run is `PENDING` or `RUNNING`; stage: 2; item: #2030.
-- query `ReviveReferencedMediaObjects :execrows` — change: new, only with point 2's option (1);
-  stage: 2; item: #2030.
-- query `MediaUploadedBy` and the privacy repository's `OrphanedMedia` — change: ask the recount's
-  twelve sources, the erased person's own picture excepted; stage: 2; item: #2030.
+- queries `TakeMediaOrphans`, `RecountMediaReferences`, `ReviveReferencedMediaObjects :many`,
+  `MediaUploadedBy` and the erasure's `LockMediaForErasure`, `MarkMediaForErasure`,
+  `ErasedMediumUnnamed`, `DeleteMediaObject` — change: ask the thirteen sources, a page's image
+  cover the thirteenth; built with the file fix (#2035), with migrations 0478 to 0480 (`data.md`
+  §2.1); stage: U.2; item: #2030.
 - query `BlockDataSubjectRequest` and the privacy cases repository's `Block` — change: new; stage:
   2; item: #1615.
 - query `UpdateDataSubjectRequest` — change: writes the three refusal columns; stage: 2; item:
@@ -830,11 +827,10 @@ does not exist on `main` at `05ba18b48`.
 
 - §4.7, UC-IMP-05 checks 6, 7; UC-IMP-01 check 10 — specification: data.md §7, build.md §U; stage:
   7, first; test: `test/integration/import_test.go`, every kind of the enum.
-- §4.2, UC-MED-03 *Goal*, checks 2, 3, 7 — specification: application.md §2, data.md §2; stage: 2,
-  first; test: `test/integration/media_reconcile_race_test.go` (new) (a) to (h);
-  `test/architecture/media_reference_sources_test.go` (new): the four statements name the same
-  twelve sources, the list taken from `db/schema.sql` (every column that names a file) less the
-  test's reasoned exceptions.
+- §4.2, UC-MED-03 *Goal*, checks 2, 3, 7 — specification: application.md §2, data.md §2; stage:
+  U.2, built with the file fix; test: `test/integration/media_reconcile_race_test.go` (a) to (p);
+  `test/architecture/media_reference_sources_test.go`: every statement names the same thirteen
+  sources, the columns taken from `db/schema.sql` and the JSON field from `jsonSources`.
 - §4.2, UC-MED-01 checks 5, 8 — specification: application.md §2; stage: 2; test:
   `test/integration/media_test.go`, the claim refused across workspaces.
 - §4.2, UC-PRV-03 *Story* (media nobody else uses) — specification: data.md §2, application.md §2;

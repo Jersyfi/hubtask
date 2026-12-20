@@ -86,104 +86,31 @@ it takes the server's clock as a constructor argument anyway, so its test sets t
 
 ## §2 Stage 2 — Files, erasure and privacy
 
-### 2.1 Files: a placement claims its object (#2030)
+### 2.1 Files: a placement claims its object (#2030) — built with the file fix
 
-**Today.**
-- The reconciliation pass is three parts: recount, mark and take in one transaction; the bytes
-  outside it; the journal and the rows in a second (`core/application/service/media/
-  ReconcileMedia.go:132-168`, `:175-195`, `:203-224`).
-- `AdjustMediaRefCount` has no `deleted_at` condition, and nobody reads its row count
-  (`db/queries/Media.sql:61-64`; `infrastructure/postgres/MediaRepository.go:179-197`).
-- `AttachMedia` checks the object with a plain `Find` that takes no lock
-  (`core/application/service/work/AttachMedia.go:203,269-275`), then inserts and adds one
-  (`:257-261`).
-- Boards, templates and pages insert their reference and never move the counter
-  (`WhiteboardRepository.go:628`, `WhiteboardTemplateRepository.go:247`, `PageRepository.go:1219`).
-  Until the next recount a file only a board holds has `ref_count = 0`, so `DeleteMedia`
-  (`core/application/service/media/DeleteMedia.go:83-101`) marks it.
-- `TakeMediaOrphans` takes marked rows by age and asks for no reference (`Media.sql:148-152`).
-- `discard` deletes the bytes before `forget` removes the rows (`ReconcileMedia.go:99-110`); a
-  `forget` error returns before `report` (`:103-107`, `:115`), so `MediaReclaimFailed` never
-  counts it.
+Built on `main` by the file fix (#2035, merged 2026-12-20); `data.md` §2.1 says what differs from
+the plan, `data-protection.md` §5 is the rule. Nothing here is built again in stage 2. What a
+later step builds on:
 
-**Domain.** No new type. `Object.Attachable` keeps answering `media.not_found` for a marked object
-(`core/domain/model/media/Object.go:254-256`).
-
-**Ports.**
-- The media repository's `Claim(ctx, id) error` (ledger §4.1): a row with `deleted_at` set changes
-  nothing and answers `media.not_found`; otherwise the count rises by one and `unreferenced_since`
-  is cleared. Backed by the query `ClaimMediaObject :execrows`: zero rows answered means refused.
-  With point 13's option (1) it takes an optional holder, which fills `first_holder` once (§2.6).
-  `AdjustRefCount` keeps serving negative deltas only. A variant of `AdjustRefCount` that refuses a
-  marked row is not built: it would leave the stamp, and the race below would then mark a
-  just-placed file.
-- The whiteboard `Studio.Media` port (`core/application/service/whiteboard/Files.go:24-38`) and the
-  knowledge side's media port (`core/application/service/knowledge/Media.go:105`) gain the claim.
-- `TakeMediaOrphans` leaves out every marked row that any of the twelve reference sources of the
-  recount still names (`Media.sql:99-119`, and `import_run.media_id` while the run is `PENDING` or
-  `RUNNING`, which the recount gains, `data.md` §2.1).
-- The privacy repository's `OrphanedMedia` asks the same twelve sources (`MediaUploadedBy`,
-  `data.md` §2.1), the erased person's own picture excepted.
-
-**Use cases that change.** Each claims in the transaction that writes its reference, so the
-reference and the claim commit together or not at all:
-- the eight callers of `AdjustRefCount(+1)`: `OwnAvatar.go:93`, `WorkspaceBranding.go:278`,
-  `DeskLogo.go:87`, `jumble/Entries.go:176`, `SetCover.go:371`, `AttachMedia.go:261`,
-  `DuplicateWorkItem.go:1031`, `cmdb/Files.go:145`;
-- the board, template and page placements, beside `Boards.AttachMedia`, `Templates.AttachMedia`
-  and `Pages.AttachMedia`. With them, boards, pages and templates count their files as an entry's
-  attachments do. No door removes a single file from a board, a page or a template; a holding goes
-  only by cascade with what holds it, and the recount lowers the counter.
-- `DeleteMedia` is unchanged in code. Its `DeleteMediaObjectRow … WHERE ref_count = 0` now meets a
-  claimed row, a board's, page's or template's file included, and answers `media.still_referenced`
-  as it does for an attachment today (`DeleteMedia.go:89-96`). A person's *Delete* therefore never
-  marks a file something shows.
-- `ReconcileMedia`: the take leaves out referenced rows; a `forget` error is reported with the
-  batch's size before the pass returns; the order bytes-before-rows stays
-  (`ReconcileMedia.go:170-174` gives the reason).
-- The erasure (`core/application/service/privacy/Erasure.go:344-347`): `OrphanedMedia` no longer
-  answers a file that a kept intake entry or an earlier version of a colleague's file holds. Such
-  a file stays under an uploader's identifier that names a former user or nobody, as an
-  attachment's does today (`Media.sql`'s comment above `AdjustMediaRefCount`). UC-PRV-03's *Story*
-  already promises it: "media nobody else uses is removed".
-
-**Why it closes the races** (reasoning on read committed, proven by
-`test/integration/media_reconcile_race_test.go` (a) to (g)):
-- Mark first: the claim waits on the row, reads it again, finds `deleted_at` set and refuses.
-- Claim first: the recount waits on the claimed row. PostgreSQL then evaluates the recount's
-  `SET` against the row as the claim left it, so `COALESCE(m.unreferenced_since, now)`
-  (`Media.sql:88-93`) finds the stamp the claim cleared and writes `now`, while the count it writes
-  is the stale zero of its snapshot. `MarkMediaOrphans` in the same transaction asks for a stamp
-  older than the grace and leaves the row; the next recount sees the reference. This holds only
-  because the claim clears the stamp; case (f) holds a row whose stamp is older than the grace.
-- Hand deletion: the claimed row no longer has `ref_count = 0`; case (g) holds a board's file.
-
-**After point 2.** Option (1): the plan's transaction sets `deleted_at = NULL` on a marked row
-something still references and marked after the moment every server counts boards, pages and
-templates: the time of the first `media.references_counted` record of the release after the one
-that brought the counting (`data.md` §2.1). Until that record exists, nothing is revived. A row
-marked before the moment can be a person's *Delete*, made before the build or through an older
-server, and stays marked; the take never removes it while something names it. The recount then
-sets a revived row's count; the pass counts every marked referenced row and logs identifiers
-only. Option (2): every such row is left marked, skipped and counted for an operator; it needs the
-claim to clear the stamp, which it does.
-
-**Authorisation.** Unchanged. The claim is bookkeeping inside a transaction the use case already
-authorised.
-
-**Clock, random, ids.** The claim takes no time. The recount and the mark keep reading `now` from
-the job's `Clock` as today.
-
-**Background job: media reconciliation, every outcome.**
-- Nothing marked past its grace: the pass reports zero, as today.
-- A marked row still referenced: not taken, and counted. With point 2's option (1) it is revived
-  only if it was marked after the moment the instance journal names (`data.md` §2.1); otherwise,
-  and with option (2), it is skipped.
-- The first recount of a release: the leader writes `media.references_counted` with its release
-  into the instance journal, once per release.
-- A byte deletion fails: counted in `Failed`, the row stays for the next pass, as today.
-- `forget` fails: `MediaReclaimFailed` counts the batch, the pass returns the error; the next pass
-  takes the same rows, finds no bytes, which storage reports as success, and finishes.
+- **Ports.** `core/application/repository/media.Objects`: `Claim(ctx, id)` refuses a marked row
+  with `media.not_found`; `AdjustRefCount` serves negative deltas; the pass works on a batch's ids:
+  `LockBatch`, `Recount(ids, now)`, `MarkOrphans(ids, now, before)`, `Revive(ids, moment)`
+  answering a `Revival` (the ids revived, the count kept marked); `TakeOrphans`, `RemoveRows`
+  answering the ids that went. `Census` (`Counted`, `CountedEverywhere`) reads and writes the
+  release records the revival is bounded by.
+- **One way to claim.** A use case claims and releases only through `ClaimInOrder`, `Replace` and
+  `Release` of the same package; in a transaction they are held until just before the commit and
+  taken in ascending id order (`persistence.BeforeCommit`). A claim's refusal therefore surfaces
+  at the commit, not at the call: a use case that names the refused file does so from the error's
+  fields (`/attachments/<i>`, `/cover/media_id`, `/elements/<i>/media_id`, `/cover/key`).
+- **Placements that claim.** The eight former callers of `AdjustRefCount(+1)`, boards, templates,
+  board copies, conversions, entry duplicates, pages and a page's image cover, and an import run.
+- **The pass** (`core/application/service/media/ReconcileMedia.go`): batches of `RecountBatch`
+  rows, each revived, recounted and marked in its own transaction; the take, the bytes and the
+  removal of the rows still marked after it. A failed removal is counted (`MediaReclaimFailed`).
+- **The erasure** (`core/application/service/privacy/Erasure.go`): decides, locks and asks again
+  to mark, then per file asks under the lock before the bytes and before the row.
+- **Authorisation** unchanged: the claim is bookkeeping in a transaction its use case authorised.
 
 ### 2.2 A privacy case that cannot go on (#1615)
 

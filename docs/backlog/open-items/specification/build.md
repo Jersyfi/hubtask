@@ -119,38 +119,30 @@ branch then starts from `main` with both merged: §U is not built on it, its mig
    app claims.
 **Delivers:** every import kind can be written again, from the app, the tool door and `hubctl`.
 
-**U.2 #2030 — the files.**
-1. Red: `test/integration/media_reconcile_race_test.go` (new): (a) a marked object an attachment
-   still names stalls the pass; (b) the same with a board's file loses bytes and row; (c) deleting
-   a file only a board holds marks it; (d) the recount and an attach interleaved by advisory-lock
-   barriers mark an attached file; (e) a hand deletion and an attach interleaved the same way; (f)
-   a claim on a row whose stamp is older than the grace, in the same pass as the mark; (g) a
-   person's *Delete* of a file only a board shows is refused with `media.still_referenced`.
-   `test/architecture/media_reference_sources_test.go` (new): `TakeMediaOrphans`, the recount,
-   `MediaUploadedBy` and the revival name the same twelve sources, the list taken from
-   `db/schema.sql` (every column that names a file, less the test's reasoned exceptions), so a
-   thirteenth column fails it. Red as well: an import waiting in the queue past both graces keeps
-   its file (`media_reconcile_race_test.go`, a case (h)).
-2. The claim: query `ClaimMediaObject`; the repository's `Claim`, which refuses a marked row with
-   `media.not_found` and clears `unreferenced_since`; every positive adjustment becomes the claim
-   (the eight callers of `AdjustRefCount(+1)`), and the board, template and page placements claim
-   through their media ports. Green: (c) to (g). `test/integration/media_test.go`: the claim
-   refused across workspaces.
-3. The clean-up: the take leaves out referenced rows; a failed forget is reported. Green: (a), (b).
-   `core/application/service/media/ReconcileMedia_test.go`: a failing forget is counted.
-4. The erasure's own file removal: `MediaUploadedBy` asks the twelve sources. Red:
-   `core/application/service/privacy/Erasure_test.go` and `test/integration/privacy_test.go` — a
-   file the person attached to a kept intake entry, and a version the person saved of a colleague's
-   file, both stay. UC-PRV-03 *Today* records that media nobody else uses is removed.
-5. After point 2: the leader's `media.references_counted` record at the first recount of each
-   release; with option (1), `ReviveReferencedMediaObjects` from the moment that record names
-   (`data.md` §2.1), counted and logged by identifier only; with option (2), the count for an
-   operator. Red (`media_reconcile_race_test.go`): a row marked by a *Delete* before the moment
-   stays marked while a board shows it; with option (1), a row marked after it comes back.
-6. Documents: `data-protection.md` §5; the two false comments of `db/queries/Media.sql`;
-   `media.still_referenced`'s words in en and de (`contract.md` §2.3); UC-MED-03 `checked_by`.
+**U.2 #2030 — the files.** Built with the file fix (#2035, merged 2026-12-20), with migrations
+0478 to 0480; point 2's answer, option (1), came in time, so the revival is in it and stage 2 does
+not build it. What was built differs from the steps first planned here; `data.md` §2.1,
+`application.md` §2.1 and `contract.md` §2.3 say what stands, `data-protection.md` §5 is the rule.
+1. Red first, each seen failing: `test/integration/media_reconcile_race_test.go` (a) to (p), the
+   revival's bound among them; `test/architecture/media_reference_sources_test.go` with thirteen
+   sources (a page's image cover the thirteenth); `test/architecture/media_claims_test.go`;
+   `test/integration/media_claim_order_test.go`, `before_commit_test.go`,
+   `page_cover_media_test.go`, `media_cover_plan_test.go`.
+2. The claim, `ClaimMediaObject` and `Objects.Claim`, through `ClaimInOrder`, `Replace` and
+   `Release`, held until just before the commit (`persistence.BeforeCommit`) and taken in
+   ascending id order. Every placement claims, a page's image cover and an import run included.
+3. The pass in batches of `RecountBatch` (1,000) rows, each locked `FOR NO KEY UPDATE`, revived,
+   recounted and marked in its own transaction; the take of rows nothing names; the removal of
+   rows still marked only; a failed removal counted.
+4. The erasure: the thirteen sources asked to decide, again to mark under the rows' locks, and
+   again per file before its bytes and before its row.
+5. The revival from the first `media.references_counted` record of the second counting release.
+6. The pass's budget: a batch and a placement at most 1 s, a pass over 100,000 files at most 10 s
+   (`TestMediaPassAtScale`); measured 4.3 s and 4.7 s.
+7. Documents: `data-protection.md` §5, `audit.md` §6, `Media.sql`'s comments,
+   `media.still_referenced` in en and de, the use cases' `checked_by`.
 **Delivers:** no file that something shows is deleted, by the clean-up or by an erasure; the
-clean-up never stalls on a reference.
+clean-up never stalls on a reference; a placement waits for one batch at most.
 
 **Checkpoint U:** `make check`; walks `make e2e SUITES="fileviewer whiteboardmedia"`; `make
 gate-upgrade`; the independent review; one CI run. On route A each pull request has its own.
@@ -200,7 +192,8 @@ paths; `make gate-upgrade`; the independent review; one CI run; one nightly by d
 
 ## §2 Stage 2 — Files, erasure and privacy
 
-#2030 is built in §U. The rest:
+#2030 is built in §U, the revival of point 2 included: built with the file fix (#2035), and not
+repeated here. The rest:
 
 1. **Migration and queries** (#1615): 0481; `BlockDataSubjectRequest`; `UpdateDataSubjectRequest`
    writes the refusal columns; `CompleteReappliedErasure` and the open-state queries admit
@@ -253,7 +246,9 @@ paths; `make gate-upgrade`; the independent review; one CI run; one nightly by d
    alone, a holder that does not hold the file is refused `media.edit_forbidden`, and a save asks
    there again; without `holder`, the right is asked only at `first_holder`, or at the one holder of
    a file placed before the build, and a file with several holders and no first place opens read
-   only (red: today any holder is asked); migration 0494 and the claim's holder first, with
+   only (red: today any holder is asked); migration 0494 and the claim's holder first (the claim
+   is held until the commit since the file fix, so `ClaimInOrder` carries the holder to
+   `ClaimMediaObject`; the placements already claim and are not built again), with
    `test/integration/media_test.go` — the first placement writes `first_holder`, a later one does
    not change it, across workspaces refused; `apps/webapp/src/lib/data/whiteboards.test.ts`:
    `placeCarried` rewrites to `placed_media_id`.

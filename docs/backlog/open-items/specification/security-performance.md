@@ -136,8 +136,8 @@ a hash, `RateLimit.go:223-224`).
 - Defence: a placement claims its object in the transaction that writes the reference, and clears
   its stamp; boards, pages and templates count their files, so a person's *Delete* of a file
   something shows is refused with `media.still_referenced`; the clean-up's take and the erasure's
-  file removal leave out every referenced row, by one list of twelve sources (`application.md`
-  §2.1, `data.md` §2.1).
+  file removal leave out every referenced row, by one list of thirteen sources, a page's image
+  cover among them (`application.md` §2.1, `data.md` §2.1). Built with the file fix (#2035).
 - Tests: `test/integration/media_reconcile_race_test.go` (a) to (e) — the stall, the board's lost
   bytes, a board's file deleted by hand, recount against attach, deletion against attach, each
   interleaved by advisory-lock barriers; (f) a claim on a row whose stamp is older than the grace,
@@ -262,9 +262,10 @@ device behind the cursor pulls only the deletion.
 ### Budgets
 
 - The claim: one indexed `UPDATE` per placement, inside the placement's write (SLO-3).
-- The take: a `NOT EXISTS` over the twelve reference sources per marked row, eight of them indexed
-  (`data.md` §2.1), at most 100 rows a pass (`BatchSize`). The recount gains one count, of a
-  workspace's unfinished imports.
+- The pass, as built with the file fix: a batch and a placement at most 1 s, a pass over 100,000
+  files and 10,000 pages at most 10 s (`TestMediaPassAtScale`); measured 4.3 s and 4.7 s, the
+  longest batch 79 ms, with migrations 0478 to 0480 indexing the covers, the intake entries, the
+  avatars and the waiting imports (`data.md` §2.1).
 - The erasure: about ten indexed statements more per erased account, and two more anti-joins in
   its file removal, in a job.
 - The picture: the confirmation reads the stored object again, as far as the size marker and never

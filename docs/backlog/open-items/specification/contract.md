@@ -299,27 +299,25 @@ the restriction does today (its action name was not read).
 **An older client or server.** A new operation; an older `hubctl` does not know it, an older
 server answers `404` for the route.
 
-### 2.3 Files that are claimed (#2030)
+### 2.3 Files that are claimed (#2030) — built with the file fix
 
-No operation, field or code is added. A placement of a file marked for deletion is refused with the
-existing `media.not_found` (`en.json:907`, `de.json:1710`). Boards, pages and templates now count
-their files (`data.md` §2.1), so deleting by hand a file that a board, a page or a template shows,
-a trashed one included, is refused with the existing `media.still_referenced` (`en.json:908`,
-`de.json:1711`), as a file an entry holds is today. Its English names a cover and an attachment
-only, and its advice to remove the file first cannot be followed for a board or a page: no door
-removes a single file from one; the file goes once the board or page is purged. Its words change in
-both locales:
-- en: `"media.still_referenced": "This file is still shown on an entry, a board or a page, so it
-  is not deleted. It is removed once nothing shows it any more."`
-- de: `"media.still_referenced": "Diese Datei wird noch auf einem Eintrag, einem Board oder einer
-  Seite gezeigt und darum nicht gelöscht. Sie wird entfernt, sobald nichts sie mehr zeigt."`
+Built on `main` by the file fix (#2035, merged 2026-12-20). No operation, field or code was added.
+A placement of a file marked for deletion is refused with the existing `media.not_found`; a copy,
+a board or a template that would place one names the file in the error's fields, and an image
+cover answers it at `/cover/key`. Deleting by hand a file anything shows is refused with the
+existing `media.still_referenced`, whose words were changed in both locales to name no holder:
+- en: `"media.still_referenced": "Something in this workspace still shows or holds this file, so
+  it is not deleted. It is removed once nothing shows or holds it any more."`
+- de: `"media.still_referenced": "Etwas in diesem Arbeitsbereich zeigt oder enthält diese Datei
+  noch, darum wird sie nicht gelöscht. Sie wird entfernt, sobald nichts sie mehr zeigt oder
+  enthält."`
 
-The erasure's own file removal keeps a file that a kept entry or a colleague's version holds
-(`data.md` §2.1). No operation changes for it; `dsr.erased` counts what was removed, as today.
-
-The operations that place a file: `attachMedia`, `attachWhiteboardMedia`, the page and template
-placements, the cover, the avatar, the desk logo, the workspace pictures. Their contracts are
-unchanged.
+The words this section planned (an entry, a board or a page) are not built: a template, an
+inventory object and a page's image cover hold files too. An atomic bulk whose claim is refused at
+its commit answers 200 with the refusal on each operation, a shape the contract already has. One
+instance-journal action is new, `media.references_counted`, with its words
+`app.instance.action.media_references_counted`. The erasure keeps a file a kept entry or a
+colleague's version holds; `dsr.erased` counts what was removed, as before.
 
 ### 2.4 The erasure's sign-in step (#1545)
 
