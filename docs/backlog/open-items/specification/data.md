@@ -385,22 +385,22 @@ it was first put (`application.md` §2.6). No column records that place today: t
 column:
 
 ```sql
--- 0494_media_first_holder.sql
--- The place an object was first put (#1963): an office file edited without a named holder is
--- asked there only. Written once, by the first placement's claim; empty for an object placed before
--- this migration. Additive and nullable: a pod of the previous release neither reads nor writes it.
-
--- +goose Up
-ALTER TABLE media_object ADD COLUMN first_holder text
-  CONSTRAINT media_object_first_holder_check
-  CHECK (first_holder ~ '^(item|whiteboard|page|ci):[0-9a-f-]{36}$');
+-- 0494_media_first_holder.sql (no transaction)
+ALTER TABLE media_object ADD COLUMN IF NOT EXISTS first_holder text;
+ALTER TABLE media_object ADD CONSTRAINT media_object_first_holder_check
+  CHECK (first_holder ~ '^(item|whiteboard|page|ci):[0-9a-f-]{36}$') NOT VALID;
+ALTER TABLE media_object VALIDATE CONSTRAINT media_object_first_holder_check;
 ```
 
 `ClaimMediaObject` (§2.1) writes it at an entry's, a board's, a page's and an inventory object's
-placement, through the held claim of `ClaimInOrder` that the file fix built: `first_holder = COALESCE(first_holder, sqlc.narg('holder'))`; the other claims pass
-`NULL`. No backfill: for an object placed before the build the place is its one holder where it
-has one, and none where it has several (§2.1's sources, read at the edit). Nothing is copied or
-deleted. The check is new on a new column, so it holds from the start without `NOT VALID`.
+placement, through the held claim of `ClaimInOrder` that the file fix built:
+`first_holder = COALESCE(first_holder, sqlc.narg('holder'))`; the other claims, a template's
+among them, pass `NULL`. No backfill: for an object placed before the build the place is its one
+holder where it has one, and none where it has several (§2.1's sources, read at the edit). Nothing
+is copied or deleted. The check is added `NOT VALID` and validated in its own statement, as 0481's
+is: a check written with the column scans the released table under its lock, which the migration
+gate refuses. The restore of a backup writes the column back (`ImportMediaObject`,
+`db/queries/BackupImport.sql`), as it does every column of `media_object`.
 Number: 0494 is built in stage 2 and keeps the last number, so that no other number moves; the
 migrator applies files out of order (`cmd/migrate/main.go:231`).
 
