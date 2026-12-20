@@ -78,6 +78,7 @@ import { beforeLive, coveredFor, coveredForOthers, savedCovers, type Covers } fr
 import { fitShown, revealed } from './reveal.ts';
 import { findOnBoard, type FindHit } from '../find.ts';
 import { heldByNewer } from './heldbynewer.ts';
+import { readByOlder } from './readbyolder.ts';
 import { OneSave } from './onesave.ts';
 import { WaitSign } from './waitsign.ts';
 import { SceneSize, fullnessOf, limitsOf } from './size.ts';
@@ -129,6 +130,12 @@ export class BoardStore {
   title = $state('');
   /** Whether this person may write the board: what its live document, its saver and its seed go by. */
   readonly mayWrite: boolean;
+  /**
+   * The board was read through an older server (`readByOlder`): seeded or saved, it would drop what
+   * the older server left out. It waits as for its live document, unconnected, until the screen
+   * draws it anew from a newer server's answer.
+   */
+  readonly isReadByOlder: boolean;
   /**
    * Whether the screen offers what changes the board: never while a version is looked at, which
    * nothing changes (UC-CNV-06 check 6), so the board is drawn as a reader's.
@@ -569,6 +576,7 @@ export class BoardStore {
     this.#measure = measure;
     this.#navigate = navigate;
     this.mayWrite = board.writable;
+    this.isReadByOlder = readByOlder(board);
     this.#saved = (board.elements ?? []) as Element[];
     this.#savedCovers = savedCovers(this.#saved);
     this.scene = new LiveScene(this.#saved, !this.mayWrite);
@@ -711,6 +719,10 @@ export class BoardStore {
    * the document. `awareness` is this device's first state.
    */
   connect(options: { awareness: Record<string, unknown>; onPeers: () => void }): () => void {
+    if (this.isReadByOlder) {
+      this.#waitSign.start();
+      return () => this.#leave();
+    }
     const { board, mayWrite: writable, model, history } = this;
     const stop = model.observe((ids, _structural, own) => {
       if (own) this.#ownAt = Date.now();
@@ -780,7 +792,6 @@ export class BoardStore {
     return () => {
       clearTimeout(this.#timer);
       clearTimeout(seedTimer);
-      this.#waitSign.stop();
       stopSeeding();
       if (this.isLive && writable && (this.#isSaver() || (this.#connected() && Date.now() - this.#ownAt <= LEAVE_SAVE_MS))) void this.save();
       stop();
@@ -789,16 +800,22 @@ export class BoardStore {
       live.awareness.off('change', options.onPeers);
       live.awareness.off('change', peersChanged);
       live.destroy();
-      this.uploads.leave();
       unsentDocuments.forget(`whiteboard:${board.id}`);
       this.connection = undefined;
-      this.#leaveLooking();
-      this.scene.destroy();
-      // Words offered back belong to this board: their warnings do not outlive it.
-      for (const offer of [...this.#wordsOffered.keys()]) this.#closeOffer(offer);
-      this.#isLeft = true;
-      this.#closeResolveFailed();
+      this.#leave();
     };
+  }
+
+  /** The board is left, connected or not: nothing it started outlives it. */
+  #leave(): void {
+    this.#waitSign.stop();
+    this.uploads.leave();
+    this.#leaveLooking();
+    this.scene.destroy();
+    // Words offered back belong to this board: their warnings do not outlive it.
+    for (const offer of [...this.#wordsOffered.keys()]) this.#closeOffer(offer);
+    this.#isLeft = true;
+    this.#closeResolveFailed();
   }
 
   /**

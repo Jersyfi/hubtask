@@ -28,6 +28,7 @@
   import { isEmptyBoardName } from '../lib/whiteboards/make.ts';
   import type { Start } from '../lib/whiteboards/starts.ts';
   import { noteBoardOpened } from '../lib/whiteboards/opened.ts';
+  import { READ_AGAIN_MS, readByOlder } from '../lib/whiteboards/store/readbyolder.ts';
   import HubMoveDialog from '../lib/workspace/HubMoveDialog.svelte';
   import StarToggle from '../lib/workspace/StarToggle.svelte';
 
@@ -60,6 +61,14 @@
   /** Whiteboards is off at the board's hub: the board is kept and exported all the same (`BoardKept`). */
   const isProductOff = $derived(opened.state.status === 'failed' && (opened.state.error.detailCode === 'module.off' || opened.state.error.code === 'module.off'));
   const hubId = $derived(current?.hub_id ?? '');
+  // A board an older server answered mid-rollout waits unconnected (`BoardStore.isReadByOlder`): it
+  // is read again until a newer server answers, and drawn anew from that answer.
+  const isReadByOlder = $derived(current ? readByOlder(current) : false);
+  $effect(() => {
+    if (!isReadByOlder) return;
+    const timer = setInterval(() => void opened.refresh(), READ_AGAIN_MS);
+    return () => clearInterval(timer);
+  });
   // The whiteboards' home continues what was opened here last (scene whome).
   $effect(() => {
     const seen = current?.id;
@@ -183,7 +192,7 @@
     {/if}
   </div>
 {:else}
-  {#key current.id}
+  {#key `${current.id}:${isReadByOlder}`}
     <BoardCanvas board={current} {collections} {onnavigate} {boardMenu} isNew={newAsked} isImportAsked={importAsked} {thread} onbegin={(choice, name) => void begun(choice, name)} back={hub ? boardsOf(hub.id) : '/whiteboards'}>
       {#snippet heading()}
         {#if viewport.isCompact}
