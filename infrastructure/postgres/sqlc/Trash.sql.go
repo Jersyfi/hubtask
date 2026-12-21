@@ -305,6 +305,24 @@ func (q *Queries) PurgeFieldClocks(ctx context.Context, ids []pgtype.UUID) error
 	return err
 }
 
+const purgeFieldClocksUnderHubs = `-- name: PurgeFieldClocksUnderHubs :exec
+DELETE FROM field_clock f
+WHERE f.tenant_id = current_tenant_id()
+  AND ((f.entity = 'page' AND f.entity_id IN (
+         SELECT p.id FROM page p
+          WHERE p.tenant_id = current_tenant_id() AND p.hub_id = ANY($1::uuid[])))
+    OR (f.entity = 'whiteboard' AND f.entity_id IN (
+         SELECT w.id FROM whiteboard w
+          WHERE w.tenant_id = current_tenant_id() AND w.hub_id = ANY($1::uuid[]))))
+`
+
+// Before the hubs go: their pages and boards go with them by cascade, and their clocks with no
+// cascade (a page's or a board's place is stamped with the device's reading).
+func (q *Queries) PurgeFieldClocksUnderHubs(ctx context.Context, ids []pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, purgeFieldClocksUnderHubs, ids)
+	return err
+}
+
 const purgeWorkItems = `-- name: PurgeWorkItems :execrows
 DELETE FROM work_item
 WHERE id = ANY($1::uuid[])

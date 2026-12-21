@@ -325,6 +325,18 @@ ORDER BY path;
 DELETE FROM field_clock
 WHERE tenant_id = current_tenant_id() AND entity_id = ANY(sqlc.arg('ids')::uuid[]);
 
+-- name: PurgeFieldClocksUnderHubs :exec
+-- Before the hubs go: their pages and boards go with them by cascade, and their clocks with no
+-- cascade (a page's or a board's place is stamped with the device's reading).
+DELETE FROM field_clock f
+WHERE f.tenant_id = current_tenant_id()
+  AND ((f.entity = 'page' AND f.entity_id IN (
+         SELECT p.id FROM page p
+          WHERE p.tenant_id = current_tenant_id() AND p.hub_id = ANY(sqlc.arg('ids')::uuid[])))
+    OR (f.entity = 'whiteboard' AND f.entity_id IN (
+         SELECT w.id FROM whiteboard w
+          WHERE w.tenant_id = current_tenant_id() AND w.hub_id = ANY(sqlc.arg('ids')::uuid[]))));
+
 -- name: ClearPartsOfPurged :many
 -- The parts naming entries about to be removed for good lose that parent first, in the same
 -- transaction, so each part's history and change record can say so (data.md §4.3); the reference's

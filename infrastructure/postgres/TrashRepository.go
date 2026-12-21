@@ -446,6 +446,10 @@ func (r TrashRepository) PurgeContainers(ctx context.Context, ids []shared.ID) (
 		if err := queries.PurgeFieldClocks(ctx, keys); err != nil {
 			return 0, err
 		}
+		// A hub's pages and boards go by cascade; their clocks are taken here, while they are held.
+		if err := queries.PurgeFieldClocksUnderHubs(ctx, keys); err != nil {
+			return 0, err
+		}
 		return queries.PurgeContainers(ctx, keys)
 	})
 }

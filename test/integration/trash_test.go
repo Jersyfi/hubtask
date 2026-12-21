@@ -929,3 +929,54 @@ func TestTheOneTrashNamesWhoTrashedAPageOrABoard(t *testing.T) {
 		t.Errorf("a restored page still names who trashed it: %v %v", kind, err)
 	}
 }
+
+// A hub's pages and boards go with it by cascade (`page_hub_fkey`, `whiteboard_hub_fkey`), so the
+// purge takes their field clocks itself: a page's or a board's moved place is stamped with the
+// device's reading (data-catalog.md, `field_clock`, "with the entity").
+func TestAPurgedHubTakesTheFieldClocksOfItsPagesAndBoards(t *testing.T) {
+	ctx := context.Background()
+	hub := hubFor(ctx, t, tenantA, authorA)
+	pool := adminPool(ctx, t)
+	page, board := freshID(t), freshID(t)
+	if _, err := pool.Exec(ctx, `INSERT INTO page (id, tenant_id, hub_id, title, order_key, created_by,
+		created_at, updated_by, updated_at) VALUES ($1, $2, $3, 'P', 'a', $4, $5, $4, $5)`,
+		page.String(), tenantA.String(), hub.String(), authorA.String(), created); err != nil {
+		t.Fatalf("writing a page: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO whiteboard (id, tenant_id, hub_id, title, created_by, created_at,
+		updated_by, updated_at) VALUES ($1, $2, $3, 'B', $4, $5, $4, $5)`,
+		board.String(), tenantA.String(), hub.String(), authorA.String(), created); err != nil {
+		t.Fatalf("writing a board: %v", err)
+	}
+	clock := func(tenant shared.ID, entity string, id shared.ID, field string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, `INSERT INTO field_clock (tenant_id, entity, entity_id, field, hlc)
+			VALUES ($1, $2, $3, $4, '1797806278803:00000:device-1')`, tenant.String(), entity, id.String(), field); err != nil {
+			t.Fatalf("writing a clock: %v", err)
+		}
+	}
+	clock(tenantA, "page", page, "parent_id")
+	clock(tenantA, "whiteboard", board, "parent_page_id")
+	clock(tenantB, "page", page, "parent_id")
+	clock(tenantB, "whiteboard", board, "parent_page_id")
+
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		_, err := trashRepo().PurgeContainers(ctx, []shared.ID{hub})
+		return err
+	}); err != nil {
+		t.Fatalf("purging the hub: %v", err)
+	}
+	if n := countIn(ctx, t, `SELECT count(*) FROM page WHERE id = $1`, page.String()); n != 0 {
+		t.Fatal("the hub's page outlived it")
+	}
+	for _, id := range []shared.ID{page, board} {
+		if n := countIn(ctx, t, `SELECT count(*) FROM field_clock WHERE tenant_id = $1 AND entity_id = $2`,
+			tenantA.String(), id.String()); n != 0 {
+			t.Errorf("%d clocks of %s stayed after its hub was purged", n, id)
+		}
+		if n := countIn(ctx, t, `SELECT count(*) FROM field_clock WHERE tenant_id = $1 AND entity_id = $2`,
+			tenantB.String(), id.String()); n != 1 {
+			t.Errorf("another workspace's clock under %s went", id)
+		}
+	}
+}
