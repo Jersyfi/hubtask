@@ -193,6 +193,12 @@
   // The act of the message that another person brought a version back: the history, opened.
   const presence = new Presence(() => store.connection, doc.clientID, store, () => { if (store.pane !== 'history') void store.togglePane('history'); }, (restore) => store.restoredVersion(restore), () => sessionState.othersRevealed());
   store.onRestored = (at, version) => presence.restored(at, version);
+  // One's own drop holds a follow until the board is heard again (path d1).
+  $effect(() => {
+    const status = store.status;
+    untrack(() => presence.connection(status));
+  });
+  $effect(() => () => presence.destroy());
   store.onRestoreUndone = () => presence.restoreUndone();
   // An account that arrives after the live document is told then, its name with it.
   $effect(() => {

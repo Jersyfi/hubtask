@@ -258,3 +258,14 @@ test('a follow ends when its person leaves, and a follow begun while they presen
   assert.equal(followEnds(ana(), true), 'presenting_ended', 'a follow begun while presenting outlived the presentation');
   assert.equal(followEnds(ana(), false), undefined, 'a follow begun without a presentation ended with none');
 });
+
+// This device's own connection drops: the others are gone from its awareness, though they are
+// still on the board. The follow is held and nothing is said; once the connection is back and
+// everyone present was heard, the person is there and it goes on, or is not and it ends, said once.
+test('a follow is held while this device has not heard from the board since its own connection dropped', () => {
+  const ana = { key: 'ana', name: 'Ana', views: [{ id: 2, name: 'Ana', writes: true }] };
+  assert.equal(followEnds(undefined, false, false), undefined, 'one\'s own drop ended the follow');
+  assert.equal(followEnds(undefined, true, false), undefined);
+  assert.equal(followEnds(ana, false, false), undefined);
+  assert.equal(followEnds(undefined, false, true), 'left', 'heard from everyone, the person is gone');
+});

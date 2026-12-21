@@ -7,7 +7,7 @@
  * device's own view and cursor, told at most every 50 ms.
  */
 
-import type { LiveDocument } from '@hubtask/editor';
+import { AWARENESS_TIMEOUT_MS, type LiveDocument, type LiveStatus } from '@hubtask/editor';
 import type { Point, Viewport } from '@hubtask/whiteboard';
 
 import { actor } from '../../data/account.svelte.ts';
@@ -44,6 +44,13 @@ export class Presence {
   following = $state<string | undefined>(undefined);
   #followBegunPresenting = false;
   #followedName = '';
+  /**
+   * Whether this device has heard from the board since its own connection last dropped: until
+   * every other device renewed its state (the awareness timeout), a person not seen has not left.
+   */
+  #heard = true;
+  #wasConnected = false;
+  #hearing: ReturnType<typeof setTimeout> | undefined;
   /** How often another person brought this device to them: the follow bar takes the focus each time. */
   brought = $state(0);
   readonly #live: () => LiveDocument | undefined;
@@ -109,8 +116,36 @@ export class Presence {
     return trailedOf(this.peers, this.followed, actor.account?.id);
   }
 
-  /** Reads the others again; the view follows the one followed. */
-  changed = (): void => {
+  /**
+   * Where the live document's connection stands. Once it is back, the board is heard within the
+   * awareness timeout; a follow held meanwhile then goes on, or ends and says so once.
+   */
+  connection(status: LiveStatus | 'reading'): void {
+    clearTimeout(this.#hearing);
+    // Before the first connection nobody is followed, and the others answer a newcomer at once.
+    if (status !== 'connected') {
+      if (this.#wasConnected) this.#heard = false;
+      return;
+    }
+    this.#wasConnected = true;
+    if (this.#heard) return;
+    this.#hearing = setTimeout(() => {
+      this.#heard = true;
+      this.#followGoesOn();
+    }, AWARENESS_TIMEOUT_MS);
+  }
+
+  /** Stops the wait for the board after a reconnect. */
+  destroy(): void {
+    clearTimeout(this.#hearing);
+  }
+
+  /**
+   * Reads the others again; the view follows the one followed. A removal of origin `connection` is
+   * this device's own drop, which removes everyone before the status says so.
+   */
+  changed = (_change?: unknown, origin?: unknown): void => {
+    if (origin === 'connection') this.#heard = false;
     const live = this.#live();
     if (!live) return;
     const all = peersOf(live.awareness.getStates(), this.#self, t('app.whiteboards.someone'));
@@ -163,7 +198,7 @@ export class Presence {
   #followGoesOn(): void {
     if (this.following === undefined) return;
     const person = this.#followable.find((each) => each.key === this.following);
-    const ended = followEnds(person, this.#followBegunPresenting);
+    const ended = followEnds(person, this.#followBegunPresenting, this.#heard);
     if (person) this.#followedName = firstName(followedView(person)?.name ?? '') || t('app.people.unnamed');
     if (!ended) return;
     this.following = undefined;
