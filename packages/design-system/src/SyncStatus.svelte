@@ -55,6 +55,8 @@
     /** Present for a conflict the person may act on: opens the resolver. */
     readonly onResolve?: () => void;
     readonly resolveLabel?: string;
+    /** Offered *Dismiss* beside its resolve: a file kept for a full workspace is sent again or let go. */
+    readonly dismissible?: boolean;
   }
 
   interface Props {
@@ -161,7 +163,7 @@
                 {:else if change.href && openLabel}
                   <a class="open" href={change.href}>{openLabel}</a>
                 {/if}
-                {#if onDismiss && dismissLabel && !change.onResolve}
+                {#if onDismiss && dismissLabel && (!change.onResolve || change.dismissible)}
                   <Button size="sm" tone="secondary" onclick={() => onDismiss(change.id)}>{dismissLabel}</Button>
                 {/if}
               </span>

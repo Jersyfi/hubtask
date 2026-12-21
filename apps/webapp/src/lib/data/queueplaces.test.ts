@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { ENTITY_PLACES, PLACE_KINDS, QUEUEABLE_ENTITIES, draftFields, fieldRefusals, fileRefusalWords, opensAsDraft, placeRefusalCode, refusedMovesToSay, sendsFileAgain } from './queueplaces.ts';
+import { ENTITY_PLACES, PLACE_KINDS, QUEUEABLE_ENTITIES, draftFields, fieldRefusals, fileRefusalWords, opensAsDraft, placeRefusalCode, refusalActs, refusedMovesToSay, sendsFileAgain } from './queueplaces.ts';
 
 const catalogue = (name: string): Record<string, string> =>
   JSON.parse(readFileSync(new URL(`../../../../../locales/${name}`, import.meta.url), 'utf8')) as Record<string, string>;
@@ -130,4 +130,15 @@ test('every quota a push can meet has its words', () => {
       assert.ok(catalogue(name)[code], `${name} has no ${code}`);
     }
   }
+});
+
+// The panel's acts on a refused change (scene `sync-queue-panel`): a file kept for a full
+// workspace is sent again or dismissed, which deletes it from the device - both are offered; a
+// change that opens as a draft is resolved there; any other is dismissed.
+test('a file kept for a full workspace offers Send again and Dismiss, a draft opens, any other is dismissed', () => {
+  const file = { fileName: 'big.mov', contentType: 'video/quicktime', size: 10 };
+  assert.deepEqual(refusalActs({ kind: 'ATTACHMENT_CAPTURE', file }, ''), { resolve: 'send_again', dismiss: true });
+  assert.deepEqual(refusalActs({ kind: 'ATTACHMENT_CAPTURE' }, ''), { dismiss: true });
+  assert.deepEqual(refusalActs({ kind: 'ITEM_PATCH', mutation: { kind: 'ITEM_PATCH' } as never }, '/items/1'), { resolve: 'open_as_draft', dismiss: false });
+  assert.deepEqual(refusalActs({ kind: 'ITEM_PATCH' }, '/items/1'), { dismiss: true });
 });

@@ -64,6 +64,20 @@ export function sendsFileAgain(record: Pick<RejectedMutation, 'kind' | 'file'>):
 }
 
 /**
+ * What the panel offers on a refused change (scene `sync-queue-panel`): a file kept for a full
+ * workspace is sent again or dismissed, which deletes it from the device; a change that opens as a
+ * draft is resolved there; any other is dismissed.
+ */
+export function refusalActs(
+  record: Pick<RejectedMutation, 'kind' | 'file' | 'mutation'>,
+  href: string,
+): { resolve?: 'send_again' | 'open_as_draft'; dismiss: boolean } {
+  if (sendsFileAgain(record)) return { resolve: 'send_again', dismiss: true };
+  if (opensAsDraft(record, href)) return { resolve: 'open_as_draft', dismiss: false };
+  return { dismiss: true };
+}
+
+/**
  * The words of a refused file, which say whether it is still on this device: only a refusal for
  * the workspace's storage keeps the bytes, and one recorded before that kept nothing. Any other
  * refused file is gone, so its words never say "kept". `reason` is the server's own code where the
