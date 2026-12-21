@@ -15,7 +15,7 @@ import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { announcer } from '../../announce.svelte.ts';
 import { formatDateTime } from '../../i18n/datetime.ts';
 import { toast, type ToastHandle } from '../../frame/toasts.svelte.ts';
-import { TRAIL_MS, broughtTo, firstName, followEnds, followedView, followedViewport, othersOf, peersOf, peopleOf, personKey, pointsOnTurn, presenterOf, presentingStarts, restorer, revealer, timedOutUnheard, toldState, trailOf, trailedOf, viewCentre, type Peer, type Person, type TrailPoint } from '../peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followEnds, followedView, followedViewport, othersOf, peersOf, peopleOf, personKey, pointsOnTurn, presenterOf, presentingStarts, followShown, restorer, revealer, timedOutUnheard, toldState, trailOf, trailedOf, viewCentre, type Peer, type Person, type TrailPoint } from '../peers.ts';
 
 /** The least time between two tellings of this device's view and cursor, in milliseconds. */
 const CURSOR_EVERY = 50;
@@ -44,6 +44,8 @@ export class Presence {
   following = $state<string | undefined>(undefined);
   #followBegunPresenting = false;
   #followedName = '';
+  /** The whole name of the person followed, as last heard. */
+  #followedFull = '';
   /**
    * Whether this device has heard from the board since its own connection last dropped: until
    * every other device renewed its state (the awareness timeout), a person not seen has not left.
@@ -106,6 +108,11 @@ export class Presence {
   get followed(): Peer | undefined {
     const person = this.following === undefined ? undefined : this.#followable.find((each) => each.key === this.following);
     return person ? followedView(person) : undefined;
+  }
+
+  /** The name the follow bar shows, also while the follow is held unheard. */
+  get followName(): string | undefined {
+    return followShown(this.followed?.name, this.following, this.#followedFull);
   }
 
   /** Whether this view follows one of the person's own other views: the follow bar names no person then. */
@@ -222,7 +229,10 @@ export class Presence {
     // Heard again after a drop, the person followed is there: a later absence is their leave.
     if (person && this.#live()?.status === 'connected') this.#heard = true;
     const ended = followEnds(person, this.#followBegunPresenting, this.#heard);
-    if (person) this.#followedName = firstName(followedView(person)?.name ?? '') || t('app.people.unnamed');
+    if (person) {
+      this.#followedFull = followedView(person)?.name ?? '';
+      this.#followedName = firstName(this.#followedFull) || t('app.people.unnamed');
+    }
     if (!ended) return;
     this.following = undefined;
     toast.show({ text: t(ended === 'left' ? 'app.whiteboards.follow_left' : 'app.whiteboards.follow_presenting_ended', { name: this.#followedName }), tone: 'info' });
@@ -233,7 +243,10 @@ export class Presence {
     this.following = key;
     const person = key === undefined ? undefined : this.#followable.find((each) => each.key === key);
     this.#followBegunPresenting = !!person?.views.some((view) => view.presenting !== undefined);
-    if (person) this.#followedName = firstName(followedView(person)?.name ?? '') || t('app.people.unnamed');
+    if (person) {
+      this.#followedFull = followedView(person)?.name ?? '';
+      this.#followedName = firstName(this.#followedFull) || t('app.people.unnamed');
+    }
   }
 
   /** Follows a view that called this one; the follow bar takes the focus. */

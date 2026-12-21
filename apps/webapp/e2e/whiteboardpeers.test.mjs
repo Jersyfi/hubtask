@@ -441,11 +441,13 @@ test('chromium: a follow begun while the person presents ends with the presentat
   }, null, { timeout: 5_000 });
   assert.equal(await bar.count(), 1, 'a follow begun outside a presentation ended with one');
 
-  // This device's own connection drops and comes back while Ada stays (path d1): the follow is
-  // held, nothing says she left, and it goes on once she is heard again.
+  // This device's own connection drops and comes back while Ada stays: the follow is held, its
+  // bar stays, nothing says she left, and it goes on once she is heard again (UC-CNV-05 check 3).
   const back = new Promise((resolve) => { reopened = resolve; });
   socket.close();
   await back;
+  assert.equal(await bar.count(), 1, 'a follow held through one\'s own drop lost its bar');
+  await bar.getByText('You follow Ada').waitFor({ timeout: 5_000 });
   socket.send(awareness(6, { ...ada, view: { x: 650, y: 400, zoom: 1 } }, ADA));
   await page.waitForFunction(() => {
     const [x, , w] = document.querySelector('[role="application"]').getAttribute('viewBox').split(/\s+/).map(Number);

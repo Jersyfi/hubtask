@@ -141,6 +141,14 @@ export function followEnds(person: Pick<Person, 'views'> | undefined, begunPrese
 }
 
 /**
+ * The name the follow bar shows: the person followed while heard, the last name heard while the
+ * follow is held unheard, none once it ended.
+ */
+export function followShown(followedName: string | undefined, following: string | undefined, lastName: string): string | undefined {
+  return following === undefined ? undefined : followedName ?? lastName;
+}
+
+/**
  * Whether a removal by the awareness timeout says nothing of the person: the library judges by the
  * wall clock, so after a sleep or a clock set forward it removes everyone. On the monotonic clock,
  * this device then heard no message for the timeout, or heard a removed view within it.

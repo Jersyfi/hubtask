@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, othersOf, toldState, peersOf, peopleOf, pointsOnTurn, presenterOf, presentingStarts, followEnds, restoredVersion, restorer, timedOutUnheard, revealer, startedPresenting, summoner, trailOf, trailedOf, viewCentre } from './peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, othersOf, toldState, peersOf, peopleOf, pointsOnTurn, presenterOf, presentingStarts, followEnds, followShown, restoredVersion, restorer, timedOutUnheard, revealer, startedPresenting, summoner, trailOf, trailedOf, viewCentre } from './peers.ts';
 
 const states = new Map<number, unknown>([
   [1, { name: 'Me', cursor: { x: 0, y: 0 } }],
@@ -283,4 +283,12 @@ test('a removal by the timeout is held as unheard where this device slept or its
   assert.equal(timedOutUnheard(100_000, 98_000, [98_000], timeout), true);
   // A person never heard on this clock is judged by this device's own hearing alone.
   assert.equal(timedOutUnheard(100_000, 99_000, [undefined], timeout), false);
+});
+
+// A follow held through one's own drop keeps its bar: the person is gone from this device's
+// awareness, not from the board.
+test('followShown: the bar names the person followed, the last name heard while the follow is held, nobody once it ended', () => {
+  assert.equal(followShown('Ada Lovelace', 'a1', 'Ada Lovelace'), 'Ada Lovelace');
+  assert.equal(followShown(undefined, 'a1', 'Ada Lovelace'), 'Ada Lovelace', 'a held follow loses its bar');
+  assert.equal(followShown(undefined, undefined, 'Ada Lovelace'), undefined);
 });
