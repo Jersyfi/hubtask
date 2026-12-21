@@ -232,6 +232,8 @@ test('a writer told it writes too fast reconnects no sooner than the server says
   live.destroy();
 });
 
+const sameBytes = (a: Uint8Array, b: Uint8Array) => a.byteLength === b.byteLength && a.every((byte, at) => byte === b[at]);
+
 /**
  * A keeper in memory, as the application's store would hold it across a reload: each tab's
  * records under its own owner (`unsentdocs.ts`, `keeperIn`). `kept` is every tab's records.
@@ -246,8 +248,10 @@ function keeper() {
       if (updates.length === 0) groups.delete(owner);
       else groups.set(owner, { owner, updates: [...updates], counts: [...counts] });
     },
+    // As the web app's keeper: a tab's key is forgotten only while it holds what was read.
     forget: async (seen: KeptRecords) => {
-      if (groups.get(seen.owner)?.updates.length === seen.updates.length) groups.delete(seen.owner);
+      const now = groups.get(seen.owner)?.updates;
+      if (now && now.length === seen.updates.length && now.every((update, at) => sameBytes(update, seen.updates[at]!))) groups.delete(seen.owner);
     },
   };
 }
@@ -1125,3 +1129,123 @@ test('words a closed tab left behind are sent by the tab that answers next', asy
   assert.equal(serverAfter(socket.sent).getText('t').toString(), 'left behind', 'the closed tab\'s words were not sent');
   live.destroy();
 });
+
+/** A tab of one person that the test connects: its sockets, opened in turn, and its reconnect. */
+function connectedTab(store: ReturnType<typeof keeper>) {
+  const sockets = [new FakeSocket(), new FakeSocket(), new FakeSocket()];
+  const opened = [...sockets];
+  let retry: (() => void) | undefined;
+  const doc = new Y.Doc();
+  const live = new LiveDocument(doc, { open: () => opened.shift()!, writable: true, keep: store, schedule: (run) => { retry = run; return () => {}; }, deadline: () => () => {} });
+  return { doc, live, sockets, reconnect: async () => { retry?.(); await flush(); } };
+}
+
+const recordsIn = (store: ReturnType<typeof keeper>) => store.kept.length;
+
+// A page opened again offline, again and again (each opening a new tab and a new merge client):
+// each opening takes the last one's records in and leaves one key behind, so the count says what
+// was typed and the store does not grow with the openings.
+test('a page opened offline six times counts each change once, and keeps it in few records under one key', async () => {
+  const store = keeper();
+  for (let opening = 1; opening <= 6; opening += 1) {
+    const tab = offlineTab(store);
+    await flush();
+    await flush();
+    assert.equal(tab.live.unsent, (opening - 1) * 100, `opening ${opening} restored a count other than what was typed`);
+    for (let at = 0; at < 100; at += 1) appended(tab.doc, 'x');
+    await flush();
+    await flush();
+    assert.equal(tab.live.unsent, opening * 100);
+    tab.live.destroy();
+  }
+  assert.equal(store.groups.size, 1, `kept under ${store.groups.size} keys`);
+  assert.ok(recordsIn(store) <= 2, `kept as ${recordsIn(store)} records`);
+  assert.equal(reopened([], store.kept), 'x'.repeat(600));
+});
+
+// Two tabs offline at once, each typing; then each answers and drops, and a third opens. Each tab
+// counts the words it holds - its own and those it took in - once, however the other merged them.
+test('two tabs that take each other\'s words in count each change once, and a third opening counts them all once', async () => {
+  const store = keeper();
+  const a = connectedTab(store);
+  await flush();
+  a.sockets[0]!.open();
+  a.sockets[0]!.drop();
+  for (let at = 0; at < 10; at += 1) appended(a.doc, 'a');
+  await flush();
+  const b = connectedTab(store);
+  await flush();
+  await flush();
+  assert.equal(b.live.unsent, 10, 'the second tab did not take the first one\'s words in');
+  for (let at = 0; at < 5; at += 1) appended(b.doc, 'b');
+  for (let at = 0; at < 5; at += 1) appended(a.doc, 'A');
+  await flush();
+  assert.equal(a.live.unsent, 15);
+  assert.equal(b.live.unsent, 15);
+  await a.reconnect();
+  a.sockets[1]!.open();
+  a.sockets[1]!.push(serverStep1());
+  await flush();
+  await flush();
+  a.sockets[1]!.drop();
+  await flush();
+  assert.equal(a.live.unsent, 20, 'the answering tab counted a record twice');
+  // The second tab never connected before: its first socket answers now.
+  b.sockets[0]!.open();
+  b.sockets[0]!.push(serverStep1());
+  await flush();
+  await flush();
+  b.sockets[0]!.drop();
+  await flush();
+  assert.equal(b.live.unsent, 20, 'the second answering tab counted a record twice');
+  a.live.destroy();
+  b.live.destroy();
+  const c = offlineTab(store);
+  await flush();
+  await flush();
+  assert.equal(c.live.unsent, 20, 'the third opening counted a record twice');
+  const text = c.doc.getText('t').toString();
+  assert.equal(text.length, 20);
+  for (const words of ['aaaaaaaaaa', 'bbbbb', 'AAAAA']) assert.ok(text.includes(words), `"${words}" is lost: "${text}"`);
+  c.live.destroy();
+});
+
+// A live tab whose key another tab took in has its words under that tab's key meanwhile; its next
+// change keeps them under its own again, and nothing is lost when both close.
+test('a tab whose records another tab took in keeps them again at its next change, and both closing lose nothing', async () => {
+  const store = keeper();
+  const a = offlineTab(store);
+  await flush();
+  appended(a.doc, 'first ');
+  await flush();
+  const b = offlineTab(store);
+  await flush();
+  await flush();
+  appended(a.doc, 'second ');
+  await flush();
+  assert.ok(store.groups.has(a.doc.clientID), 'the first tab did not keep its words again');
+  a.live.destroy();
+  b.live.destroy();
+  const c = offlineTab(store);
+  await flush();
+  await flush();
+  assert.equal(c.doc.getText('t').toString(), 'first second ');
+  assert.equal(c.live.unsent, 2);
+  c.live.destroy();
+});
+
+// A record the release before kept (no tab, no count) is taken in at an opening like any other
+// tab's: kept under the opening tab, its old key forgotten, its count one.
+test('a record the release before kept is taken under the opening tab, and its old key forgotten', async () => {
+  const store = keeper();
+  const before = new Y.Doc();
+  before.getText('t').insert(0, 'kept before the update');
+  store.groups.set(undefined, { updates: [Y.encodeStateAsUpdate(before)] });
+  const tab = offlineTab(store);
+  await flush();
+  await flush();
+  assert.equal(tab.live.unsent, 1);
+  assert.deepEqual([...store.groups.keys()], [tab.doc.clientID]);
+  tab.live.destroy();
+});
+

@@ -182,6 +182,11 @@ export class LiveDocument {
   #carrying: Uint8Array[] = [];
   #carryingBytes = 0;
   #carriedCount = 0;
+  /**
+   * Records taken from other tabs: this tab's own changes are never merged into one, so a record
+   * the other tab merges further still holds it whole and it is counted once.
+   */
+  #taken = new WeakSet<Uint8Array>();
 
   constructor(doc: Y.Doc, options: LiveDocumentOptions) {
     this.doc = doc;
@@ -199,42 +204,111 @@ export class LiveDocument {
     return this.#unsentCount;
   }
 
+  /**
+   * An opening takes every other key's records in, keeps them under this tab and then forgets each
+   * key it took whole: a page opened again and again offline leaves one key, its count what was
+   * typed. A tab still open whose key is forgotten keeps its records in memory and under this
+   * tab's key, and writes its own key again at its next save; a key changed since it was read is
+   * not forgotten (offline-sync.md §13).
+   */
   async #restore(): Promise<void> {
-    if (!this.#options.keep || !this.#options.writable) return;
+    const keep = this.#options.keep;
+    if (!keep || !this.#options.writable) return;
     let groups: readonly KeptRecords[] = [];
     try {
-      groups = await this.#options.keep.load();
+      groups = await keep.load();
     } catch {
       return;
     }
-    if (this.#destroyed || this.#adopt(groups).length === 0) return;
+    if (this.#destroyed) return;
+    const adopted = this.#adopt(groups);
+    if (adopted.length === 0) return;
+    // Taken records are merged once here, so the openings do not add a record each.
+    if (this.#unsent.length === adopted.length) this.#mergeTaken();
     this.#setUnsent(this.#counts.reduce((sum, count) => sum + count, 0));
-    this.#keep();
+    await this.#forgetTaken(groups);
   }
 
   /**
-   * Takes other tabs' kept records into this one, each once, unless `covered` says the server
-   * holds it: applied as the server's - not sent on their own, but part of what the answer to its
-   * vector carries - and kept under this tab until a hand-out covers them. Answers those taken.
+   * Takes other tabs' kept records into this one, unless `covered` says the server holds it, or a
+   * record this tab holds already holds it whole: applied as the server's - not sent on their own,
+   * but part of what the answer to its vector carries - and kept under this tab until a hand-out
+   * covers them. A taken record that holds one of this tab's whole replaces it, its count with it,
+   * so a record another tab merged further is counted once. Answers those taken.
    */
   #adopt(groups: readonly KeptRecords[], covered?: (record: Uint8Array) => boolean): Uint8Array[] {
     const adopted: Uint8Array[] = [];
+    let extents = this.#unsent.map(extentOf);
     for (const group of groups) {
       if (group.owner === this.doc.clientID) continue;
       group.updates.forEach((update, at) => {
-        if (covered?.(update) || this.#unsent.some((held) => sameBytes(held, update))) return;
+        if (covered?.(update)) return;
+        const extent = extentOf(update);
+        if (extents.some((held) => holds(held, extent))) return;
         Y.applyUpdate(this.doc, update, this);
-        this.#unsent = [...this.#unsent, update];
-        this.#counts = [...this.#counts, group.counts?.[at] ?? 1];
+        this.#taken.add(update);
+        const count = group.counts?.[at] ?? 1;
+        const inner = extents.flatMap((held, index) => (holds(extent, held) ? [index] : []));
+        if (inner.length === 0) {
+          this.#unsent = [...this.#unsent, update];
+          this.#counts = [...this.#counts, count];
+          extents = [...extents, extent];
+        } else {
+          const first = inner[0] as number;
+          const kept = (_: unknown, index: number) => index === first || !inner.includes(index);
+          this.#unsent = this.#unsent.map((held, index) => (index === first ? update : held)).filter(kept);
+          this.#counts = this.#counts.map((held, index) => (index === first ? count : held)).filter(kept);
+          extents = extents.map((held, index) => (index === first ? extent : held)).filter(kept);
+        }
         adopted.push(update);
       });
     }
     return adopted;
   }
 
+  /** Merges the records an opening took in into runs of at most `RECORD_MAX_BYTES`. */
+  #mergeTaken(): void {
+    const records: Uint8Array[] = [];
+    const counts: number[] = [];
+    this.#unsent.forEach((record, at) => {
+      const last = records.at(-1);
+      const count = this.#counts[at] ?? 1;
+      if (last === undefined || last.byteLength + record.byteLength > RECORD_MAX_BYTES) {
+        records.push(record);
+        counts.push(count);
+      } else {
+        records[records.length - 1] = Y.mergeUpdates([last, record]);
+        counts[counts.length - 1] = (counts.at(-1) as number) + count;
+      }
+    });
+    this.#unsent = records;
+    this.#counts = counts;
+    for (const record of records) this.#taken.add(record);
+  }
+
   /**
-   * After an answer: records a tab closed before sending them are sent by this one, and a tab's
-   * records the server holds are forgotten, whoever kept them.
+   * Keeps what this tab holds, then forgets each other key whose every record the server or this
+   * tab holds, unless it changed since it was read.
+   */
+  async #forgetTaken(groups: readonly KeptRecords[], covered?: (record: Uint8Array) => boolean): Promise<void> {
+    const keep = this.#options.keep;
+    if (!keep) return;
+    try {
+      await keep.save(this.doc.clientID, this.#unsent, this.#counts);
+    } catch {
+      return;
+    }
+    const extents = this.#unsent.map(extentOf);
+    for (const group of groups) {
+      if (group.owner === this.doc.clientID) continue;
+      const whole = group.updates.every((update) => covered?.(update) || extents.some((held) => holds(held, extentOf(update))));
+      if (whole) await keep.forget(group).catch(() => {});
+    }
+  }
+
+  /**
+   * After an answer: the records other tabs keep that the server lacks are sent by this one and
+   * kept under it until a hand-out covers them.
    */
   async #takeOver(covered: (record: Uint8Array) => boolean): Promise<void> {
     const keep = this.#options.keep;
@@ -248,14 +322,10 @@ export class LiveDocument {
     if (this.#destroyed) return;
     const others = groups.filter((group) => group.owner !== this.doc.clientID);
     const adopted = this.#adopt(others, covered);
-    for (const group of others) {
-      if (group.updates.every(covered)) void keep.forget(group).catch(() => {});
-    }
-    if (adopted.length === 0) return;
-    this.#keep();
-    if (this.#answered && this.#socket?.readyState === OPEN) {
+    if (adopted.length > 0 && this.#answered && this.#socket?.readyState === OPEN) {
       for (const update of adopted) this.#send(updateMessage(update));
     }
+    await this.#forgetTaken(others, covered);
   }
 
   #setUnsent(count: number): void {
@@ -621,7 +691,7 @@ export class LiveDocument {
     const mine = !this.#options.unkept?.(origin);
     if (mine && (this.#socket?.readyState !== OPEN || !this.#answered)) {
       const last = this.#unsent.at(-1);
-      if (last === undefined || last.byteLength + update.byteLength > RECORD_MAX_BYTES) {
+      if (last === undefined || this.#taken.has(last) || last.byteLength + update.byteLength > RECORD_MAX_BYTES) {
         this.#unsent = [...this.#unsent, update];
         this.#counts = [...this.#counts, 1];
       } else {
@@ -718,15 +788,44 @@ function deleteRangesOf(updates: readonly Uint8Array[]): DeleteRanges {
       ranges.set(client, list);
     }
   }
+  return joined(ranges);
+}
+
+/** A record's items and its deletions, by client. */
+interface Extent {
+  readonly items: DeleteRanges;
+  readonly deletes: DeleteRanges;
+}
+
+function extentOf(record: Uint8Array): Extent {
+  const decoded = Y.decodeUpdate(record);
+  const items: DeleteRanges = new Map();
+  for (const struct of decoded.structs) {
+    // A skip is a gap in a merged update, not an item it holds.
+    if (struct instanceof Y.Skip) continue;
+    const list = items.get(struct.id.client) ?? [];
+    list.push({ clock: struct.id.clock, len: struct.length });
+    items.set(struct.id.client, list);
+  }
+  return { items: joined(items), deletes: deleteRangesOf([record]) };
+}
+
+/** Whether `outer` holds every item and every deletion of `inner`. */
+function holds(outer: Extent, inner: Extent): boolean {
+  return within(inner.items, outer.items) && within(inner.deletes, outer.deletes);
+}
+
+/** Each client's ranges sorted and joined where they touch. */
+function joined(ranges: DeleteRanges): DeleteRanges {
   for (const [client, list] of ranges) {
     list.sort((a, b) => a.clock - b.clock);
-    const joined: { clock: number; len: number }[] = [];
+    const touching: { clock: number; len: number }[] = [];
     for (const range of list) {
-      const last = joined.at(-1);
+      const last = touching.at(-1);
       if (last && range.clock <= last.clock + last.len) last.len = Math.max(last.len, range.clock + range.len - last.clock);
-      else joined.push({ ...range });
+      else touching.push({ ...range });
     }
-    ranges.set(client, joined);
+    ranges.set(client, touching);
   }
   return ranges;
 }
@@ -759,10 +858,6 @@ function updateMessage(update: Uint8Array): Uint8Array {
   encoding.writeVarUint(encoder, MESSAGE_SYNC);
   syncProtocol.writeUpdate(encoder, update);
   return encoding.toUint8Array(encoder);
-}
-
-function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
-  return a.byteLength === b.byteLength && a.every((byte, at) => byte === b[at]);
 }
 
 function carries(update: Uint8Array, clientID: number): boolean {
