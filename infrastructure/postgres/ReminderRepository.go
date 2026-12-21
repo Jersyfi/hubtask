@@ -273,7 +273,16 @@ func (r ReminderRepository) Delete(
 			WithDetail("postgres.query_failed").
 			WithCause(fmt.Errorf("deleting the reminder %s: %w", id, err))
 	}
-	return reminderConflictIfUntouched(affected, id, expectedVersion)
+	if err := reminderConflictIfUntouched(affected, id, expectedVersion); err != nil {
+		return err
+	}
+	// A hard delete: the merge's bookkeeping goes with the row (data-catalog.md, `field_clock`).
+	if err := queries.PurgeFieldClocks(ctx, []pgtype.UUID{reminderID}); err != nil {
+		return shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("removing the field clocks of the reminder %s: %w", id, err))
+	}
+	return nil
 }
 
 // ClaimDue takes what is due, locking the rows for the caller's transaction.

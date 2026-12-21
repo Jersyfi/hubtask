@@ -161,6 +161,12 @@ func (r RecurrenceRepository) Delete(
 	if err := recurrenceConflictIfUntouched(affected, rule.ID, expectedVersion); err != nil {
 		return err
 	}
+	// A hard delete: the merge's bookkeeping goes with the row (data-catalog.md, `field_clock`).
+	if err := queries.PurgeFieldClocks(ctx, []pgtype.UUID{id}); err != nil {
+		return shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("removing the field clocks of the series %s: %w", rule.ID, err))
+	}
 	return r.point(ctx, rule.ItemID, "")
 }
 
