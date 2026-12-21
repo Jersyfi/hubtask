@@ -773,11 +773,16 @@ for one.
   (`restore`), the frame presented (`presenting`) and the presenter's `trail`. The server owns
   each connection's client identifiers, at most 32 a connection, and stamps every state from its
   owner: `account`, and `writes` only for an owner that may write, capped at the scene version it
-  saves. A state relayed by another connection is replaced by its owner's own last state, and only
-  its owner removes it, so what a state says - who calls everyone, who revealed, who saves - is its
-  owner's word. An identifier whose connection ended stays its account's for ninety seconds, the
-  read deadline, so the same client's reconnect finds it free; another account's claim of it is
-  dropped and that client is not told. The owner table is per process: across processes the
+  saves. A state relayed by another connection is replaced by its owner's own last state, so what
+  a state says - who calls everyone, who revealed, who saves - is its owner's word. Only a live
+  owner's removal of its own identifier goes out; any other removal is dropped, here or for an
+  identifier owned on another process, since its clock would hide the owner's later states. A
+  connection that ends without its own removal is announced by nobody: every client drops its
+  state at its own awareness timeout (30 s). The server keeps each owned identifier's last state,
+  stamped: at most 32 states of at most 16 KiB a connection, about 512 KiB, beside the 16 MiB a
+  message may hold. An identifier whose connection ended stays its account's for ninety seconds,
+  the read deadline, so the same client's reconnect finds it free; another account's claim of it
+  is dropped and that client is not told. The owner table is per process: across processes the
   stamp holds - a state carries the account of the connection that sent it as its own - but one
   identifier is not unique, so two accounts claiming it on two processes replace each other's
   presence.

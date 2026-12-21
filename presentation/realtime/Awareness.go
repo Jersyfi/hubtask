@@ -49,10 +49,10 @@ func isRemoval(state []byte) bool { return string(state) == "null" }
 // and capped at the scene version this server saves. The first entry is the sender's own:
 // unowned, it is claimed for the sender while it owns fewer than MaxOwnedClients; owned by the
 // same account - a reconnect - it is taken over; owned by another account, live or released
-// within its read deadline, it is dropped. Clients relay each other's states (C-108), but a later
-// entry owned by another connection carries that owner's last own state and clock, never the
-// relayed bytes, and its removal is dropped (C-120). A later entry without an owner is dropped, a
-// removal of it kept. Nil answers that nothing is left to relay.
+// within its read deadline, it is dropped. Clients relay each other's states, but a later entry
+// owned by another connection carries that owner's last own state and clock, never the relayed
+// bytes (offline-sync.md §13). Only an identifier's owner removes it: any other removal is dropped,
+// as is a later entry without a live owner. Nil answers that nothing is left to relay.
 func (r *Relay) Stamp(tenant shared.ID, ref domain.Ref, from int64, account shared.ID, writable bool, payload []byte) ([]byte, error) {
 	entries, err := decodeAwareness(payload)
 	if err != nil {
@@ -101,6 +101,11 @@ func (r *Relay) resolve(tenant shared.ID, ref domain.Ref, from int64, account sh
 			row, ok = owner{}, false
 		}
 		if i == 0 && (!ok || row.conn != from) {
+			if isRemoval(entry.state) {
+				// A removal claims nothing: at the sender's clock it would hide the owner's later
+				// states, here or on another process.
+				continue
+			}
 			if ok && row.account != account {
 				// Another person's identifier claimed as one's own: refused.
 				continue
@@ -116,13 +121,10 @@ func (r *Relay) resolve(tenant shared.ID, ref domain.Ref, from int64, account sh
 			table[entry.client] = row
 			kept = append(kept, entry)
 		case ok && row.conn != 0:
-			// Another connection's identifier: its own last state, whoever relays it; only its
-			// owner removes it.
+			// Another connection's identifier: its own last state, whoever relays it.
 			if row.state != nil && !isRemoval(entry.state) {
 				kept = append(kept, awarenessEntry{client: entry.client, clock: row.clock, state: row.state})
 			}
-		case isRemoval(entry.state):
-			kept = append(kept, entry)
 		}
 	}
 	return kept

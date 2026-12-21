@@ -158,8 +158,8 @@ func TestOwnersOfTwoWorkspacesNeverMeet(t *testing.T) {
 }
 
 // Clients relay each other's states (brief 7.4): an entry another connection owns carries its
-// owner's own last state and clock, whatever the relaying connection wrote (C-120); an unowned
-// one is dropped, a removal of it kept.
+// owner's own last state and clock, whatever the relaying connection wrote; an unowned one is
+// dropped, and so is a removal of it.
 func TestARelayedStateIsTheOwnersOwn(t *testing.T) {
 	relay := NewRelay()
 	if _, err := relay.Stamp(tenant, doc, 1, alice, true, awarenessOf(t, state{client: 7, clock: 5, fields: map[string]any{
@@ -193,8 +193,8 @@ func TestARelayedStateIsTheOwnersOwn(t *testing.T) {
 	if _, ok := got[5]; ok {
 		t.Errorf("an unowned state was relayed: %v", got[5])
 	}
-	if removal, ok := got[4]; !ok || removal != nil {
-		t.Errorf("the removal of an unowned identifier was not kept: %v", got)
+	if removal, ok := got[4]; ok {
+		t.Errorf("the removal of an unowned identifier was relayed: %v", removal)
 	}
 }
 
@@ -213,6 +213,52 @@ func TestAnotherConnectionsIdentifierIsNotRemovedByARelay(t *testing.T) {
 	}
 	if relayed, _ := relay.Stamp(tenant, doc, 1, alice, true, awarenessOf(t, state{client: 7, clock: 6})); relayed == nil {
 		t.Error("alice's own removal was not relayed")
+	}
+}
+
+// A removal goes out only from the identifier's owner. One of an identifier nobody here owns -
+// released within its hold, or owned on another process - would go out at the sender's clock, and
+// a huge clock hides the owner's later states from every receiver.
+func TestARemovalIsRelayedOnlyFromItsOwner(t *testing.T) {
+	relay := NewRelay()
+	send := func(conn int64, account shared.ID, states ...state) map[uint64]map[string]any {
+		t.Helper()
+		relayed, err := relay.Stamp(tenant, doc, conn, account, false, awarenessOf(t, states...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if relayed == nil {
+			return nil
+		}
+		return statesIn(t, relayed)
+	}
+	m, _, _ := relay.Join(tenant, doc)
+	if got := send(m, bob, state{client: 7, clock: 1 << 40}); got != nil {
+		t.Errorf("a removal of an identifier nobody owns here went out as the sender's own: %v", got)
+	}
+	if _, ok := send(m, bob, state{client: 8, clock: 1, fields: map[string]any{}}, state{client: 9, clock: 1 << 40})[9]; ok {
+		t.Error("a relayed removal of an identifier nobody owns here went out")
+	}
+	a, _, leaveA := relay.Join(tenant, doc)
+	send(a, alice, state{client: 7, clock: 3, fields: map[string]any{"name": "Alice"}})
+	if got := send(m, bob, state{client: 7, clock: 1 << 40}); got != nil {
+		t.Errorf("another account's removal of a live identifier went out: %v", got)
+	}
+	leaveA()
+	got := send(m, bob, state{client: 8, clock: 2, fields: map[string]any{}}, state{client: 7, clock: 1 << 40}, state{client: 7, clock: 9, fields: map[string]any{}})
+	if _, ok := got[7]; ok {
+		t.Errorf("a removal or a state of an identifier held for its owner went out: %v", got[7])
+	}
+	if got := send(m, bob, state{client: 7, clock: 1 << 40}); got != nil {
+		t.Errorf("another account's removal of a held identifier went out: %v", got)
+	}
+	a2, _, _ := relay.Join(tenant, doc)
+	relayed, err := relay.Stamp(tenant, doc, a2, alice, true, awarenessOf(t, state{client: 7, clock: 4, fields: map[string]any{"name": "Alice"}}))
+	if err != nil || relayed == nil || clockIn(t, relayed, 7) != 4 {
+		t.Fatalf("alice's reconnect was not relayed at her clock: %v", err)
+	}
+	if got := send(a2, alice, state{client: 7, clock: 5}); got == nil || got[7] != nil {
+		t.Errorf("alice's own removal did not go out: %v", got)
 	}
 }
 
