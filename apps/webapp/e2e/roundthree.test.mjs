@@ -100,7 +100,10 @@ test('chromium: no ⚙ beside the collection\'s menu, and *Position…* moves an
     const step = other === 0 ? `Move ${name} down` : `Move ${name} up`;
     await order.getByRole('button', { name: step }).click();
     await page.waitForTimeout(400);
-    assert.ok(written.some((each) => /\/containers\/[^/]+:move$/.test(each.call) && !each.call.includes(COLLECTION.id)), `moved: ${written.map((each) => each.call)}`);
+    // Ranked within its hub by `:reorder`, as the sidebar ranks it (C-97): `:move` is a change of hub.
+    const ranked = written.find((each) => /\/containers\/[^/]+:(move|reorder)$/.test(each.call) && !each.call.includes(COLLECTION.id));
+    assert.match(ranked?.call ?? '', /:reorder$/, `moved: ${written.map((each) => each.call)}`);
+    assert.deepEqual(Object.keys(ranked.body), ['before_container_id']);
   } finally {
     await close();
   }
