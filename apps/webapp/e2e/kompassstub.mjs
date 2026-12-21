@@ -141,15 +141,16 @@ export function boardRead(found, writable = true) {
 /** `extra(route, request, url)` answers first where a walk needs more; it returns whether it did. */
 /**
  * The hub rows as the hub list answers them, with each hub's `viewer` where `expand=viewer` asks:
- * the reader owns the workspace in every stub here, the hub's modules are its modules read's, and no
+ * the reader's role there - an owner of the workspace unless `roles` names the hub, null where a
+ * suite's memberships give none -, the hub's modules as its modules read answers them, and no
  * stubbed page is the reader's with its verification run out.
  */
-export const hubRows = (hubs, url, modulesOn, hubModules = {}) =>
+export const hubRows = (hubs, url, modulesOn, hubModules = {}, roles = {}) =>
   (url.searchParams.get('expand') ?? '').split(',').includes('viewer')
-    ? hubs.map((each) => ({ ...each, viewer: { role: 'OWNER', modules_on: hubModules[each.id] ?? modulesOn, pages_to_review: 0 } }))
+    ? hubs.map((each) => ({ ...each, viewer: { role: each.id in roles ? roles[each.id] : 'OWNER', modules_on: hubModules[each.id] ?? modulesOn, pages_to_review: 0 } }))
     : hubs;
 
-export function stubFor({ modulesOn, hubModules = {}, stars = [], prefs = {}, administration = true, owner = false, features = {}, extra }) {
+export function stubFor({ modulesOn, hubModules = {}, roles = {}, stars = [], prefs = {}, administration = true, owner = false, features = {}, extra }) {
   const written = { preferences: [], stars: [], pages: [], boards: [] };
   // The hubs in their shared order, which a `:reorder` changes as the server would: the preview
   // shows a hub where it was dropped rather than snapping back.
@@ -339,7 +340,7 @@ export function stubFor({ modulesOn, hubModules = {}, stars = [], prefs = {}, ad
       hubOrder.splice(at < 0 ? hubOrder.length : at, 0, ranked);
       return route.fulfill({ json: ranked });
     }
-    if (path.endsWith('/api/v1/containers') && url.searchParams.get('type') === 'HUB') return route.fulfill({ json: { ...PAGE, data: hubRows(hubOrder, url, modulesOn, hubModules) } });
+    if (path.endsWith('/api/v1/containers') && url.searchParams.get('type') === 'HUB') return route.fulfill({ json: { ...PAGE, data: hubRows(hubOrder, url, modulesOn, hubModules, roles) } });
     if (path.endsWith('/api/v1/containers')) return route.fulfill({ json: { ...PAGE, data: COLLECTIONS.filter((each) => each.parent_id === url.searchParams.get('parent_id')) } });
     // A plan's schedule, empty: the tool's and a collection's timeline open on it.
     if (/\/api\/v1\/plans\/[^/]+\/schedule$/.test(path)) return route.fulfill({ json: { zone: 'UTC', finish: null, entries: [], dependencies: [], conflicts: [], unscheduled: [], undated: [], critical_path: [] } });

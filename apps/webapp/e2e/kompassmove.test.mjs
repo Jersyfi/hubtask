@@ -18,6 +18,8 @@ import { id, ACCOUNT, IT, PD, OTHERS, WEB, MOBILE, DESIGN, HUBS, COLLECTIONS, PD
 const SHOTS = process.env.SHOTS;
 const PEOPLE = OTHERS[1];
 const FINANCE = OTHERS[2];
+/** The hub list's `viewer` as the memberships below give it: no role at Finance. */
+const ROLES = { [FINANCE.id]: null };
 
 test.after(() => served.close());
 
@@ -96,7 +98,7 @@ async function expectLine(page, target, share) {
 test('UC-WRK-38 checks 1-5, UC-CNV-10 check 6: a page carried into a folded page, the reason on a board, Esc, Undo and Cmd/Ctrl+Z', async (t) => {
   const browser = await sharedChromium(t);
   const record = recorder();
-  const { page, failures, close } = await open(browser, { path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
+  const { page, failures, close } = await open(browser, { roles: ROLES, path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
   t.after(close);
   await row(page, 'Onboarding').waitFor({ timeout: 10_000 });
   // Check 1: the grip only where ordering is allowed, and a short press stays a click.
@@ -149,7 +151,7 @@ test('UC-WRK-38 checks 1-5, UC-CNV-10 check 6: a page carried into a folded page
 test('UC-WRK-38 checks 6 and 8: Alt+arrows indent a page, M offers greyed places, a move shows waiting until answered', async (t) => {
   const browser = await sharedChromium(t);
   const record = recorder();
-  const { page, failures, close } = await open(browser, { path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
+  const { page, failures, close } = await open(browser, { roles: ROLES, path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
   t.after(close);
   await row(page, 'Onboarding').waitFor({ timeout: 10_000 });
   // Check 8: the move stands at once with *waiting* until the server answers.
@@ -182,7 +184,7 @@ test('UC-WRK-38 checks 6 and 8: Alt+arrows indent a page, M offers greyed places
 test('UC-WRK-38 check 7, UC-WRK-37 check 6: hubs ordered in the shared order with Undo, stars and products personally', async (t) => {
   const browser = await sharedChromium(t);
   const record = recorder();
-  const { page, failures, written, close } = await open(browser, { modulesOn: ALL, owner: true, extra: record.extra, stars: [{ kind: 'HUB', id: IT.id }, { kind: 'COLLECTION', id: WEB.id }] });
+  const { page, failures, written, close } = await open(browser, { roles: ROLES, modulesOn: ALL, owner: true, extra: record.extra, stars: [{ kind: 'HUB', id: IT.id }, { kind: 'COLLECTION', id: WEB.id }] });
   t.after(close);
   const hubs = side(page).getByRole('tree', { name: 'Hubs' });
   await hubs.getByRole('treeitem', { name: /^IT operations/ }).waitFor({ timeout: 10_000 });
@@ -287,7 +289,7 @@ async function walkMoveDialog(page, record, isPhone) {
 test('UC-WRK-39 checks 6-8: M on a collection row opens the move with its pre-check', async (t) => {
   const browser = await sharedChromium(t);
   const record = recorder({ preview: PREVIEW });
-  const { page, failures, close } = await open(browser, { path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
+  const { page, failures, close } = await open(browser, { roles: ROLES, path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
   t.after(close);
   const web = side(page).getByRole('tree', { name: 'Collections of Product development' }).getByRole('treeitem', { name: /^Web app/ });
   await web.waitFor({ timeout: 10_000 });
@@ -298,7 +300,7 @@ test('UC-WRK-39 checks 6-8: M on a collection row opens the move with its pre-ch
 });
 
 const phone = (browser, path, options) =>
-  open(browser, { path, modulesOn: ALL, owner: true, width: 390, height: 844, hasTouch: true, ready: (page) => page.locator('[data-phone-bar]'), ...options });
+  open(browser, { roles: ROLES, path, modulesOn: ALL, owner: true, width: 390, height: 844, hasTouch: true, ready: (page) => page.locator('[data-phone-bar]'), ...options });
 
 test('UC-WRK-38 check 9, UC-WRK-39 check 8: a long press opens the row\'s sheet; Move to… names the destination on its button', async (t) => {
   const browser = await sharedChromium(t);
@@ -394,7 +396,7 @@ test('UC-WRK-38 check 8: offline a page\'s and a collection\'s move stand at onc
     result: 'APPLIED',
     server_state: mutation.kind === 'PAGE_MOVE' ? { ...ONBOARDING, parent_id: id(316), position: 'a316V', version: 2 } : { ...DESIGN, order_key: 'a211V', version: 2 },
   }));
-  const { page, failures, close } = await open(browser, { path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, features: { offline_moves: true }, extra: server.extra });
+  const { page, failures, close } = await open(browser, { roles: ROLES, path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, features: { offline_moves: true }, extra: server.extra });
   t.after(close);
   await row(page, 'Onboarding').waitFor({ timeout: 10_000 });
   await copyHolds(page, 'pages', ONBOARDING.id, ACCOUNT.id);
@@ -456,7 +458,7 @@ test('UC-WRK-38 check 8: a move refused on its return goes back where the server
   const server = pushing(record, () => ({
     result: 'REJECTED', error: { code: 'validation_failed', message_code: 'pages.parent_cycle' }, server_state: ONBOARDING,
   }));
-  const { page, failures, close } = await open(browser, { path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, features: { offline_moves: true }, extra: server.extra });
+  const { page, failures, close } = await open(browser, { roles: ROLES, path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, features: { offline_moves: true }, extra: server.extra });
   t.after(close);
   await row(page, 'Onboarding').waitFor({ timeout: 10_000 });
   await copyHolds(page, 'pages', ONBOARDING.id, ACCOUNT.id);
@@ -519,7 +521,7 @@ test('UC-WRK-38 check 8: a move refused while the phone shows Today, without the
   const server = pushing(record, () => ({
     result: 'REJECTED', error: { code: 'validation_failed', message_code: 'pages.parent_cycle' }, server_state: ONBOARDING,
   }));
-  const { page, failures, close } = await open(browser, { path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, features: { offline_moves: true }, extra: server.extra });
+  const { page, failures, close } = await open(browser, { roles: ROLES, path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, features: { offline_moves: true }, extra: server.extra });
   t.after(close);
   await row(page, 'Onboarding').waitFor({ timeout: 10_000 });
   await copyHolds(page, 'pages', ONBOARDING.id, ACCOUNT.id);
@@ -550,7 +552,7 @@ test('UC-WRK-38 check 8: a move refused while the phone shows Today, without the
 test('UC-WRK-38 check 8: without the feature key, offline a move is not kept to send later, and the sidebar says so', async (t) => {
   const browser = await sharedChromium(t);
   const record = recorder();
-  const { page, failures, close } = await open(browser, { path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
+  const { page, failures, close } = await open(browser, { roles: ROLES, path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
   t.after(close);
   await row(page, 'Onboarding').waitFor({ timeout: 10_000 });
   await copyHolds(page, 'pages', ONBOARDING.id, ACCOUNT.id);
@@ -579,7 +581,7 @@ test('UC-WRK-38 check 8: without the feature key, offline a move is not kept to 
 test('UC-WRK-38: a page\'s ⋯ archives it or puts it in the trash, a board\'s only the trash, each with Undo', async (t) => {
   const browser = await sharedChromium(t);
   const record = recorder();
-  const { page, failures, close } = await open(browser, { path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
+  const { page, failures, close } = await open(browser, { roles: ROLES, path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
   t.after(close);
   await row(page, 'Meeting notes').waitFor({ timeout: 10_000 });
   await row(page, 'Meeting notes').hover();
@@ -626,7 +628,7 @@ for (const [kind, gone, name, toast, missing] of [
       if (path === `/${kind}/${gone.id}` && request.method() === 'DELETE') isGone = true;
       return record.extra(route, request, url);
     };
-    const { page, failures, close } = await open(browser, { width: 1280, path: `/${kind}/${gone.id}`, modulesOn: ALL, owner: true, extra });
+    const { page, failures, close } = await open(browser, { roles: ROLES, width: 1280, path: `/${kind}/${gone.id}`, modulesOn: ALL, owner: true, extra });
     t.after(close);
     const passed = [];
     page.on('framenavigated', (frame) => frame === page.mainFrame() && passed.push(new URL(frame.url()).pathname));
@@ -648,7 +650,7 @@ for (const [kind, gone, name, toast, missing] of [
   test(`1280 px: the open ${name} put in the trash from the sidebar does not pull away a reader who went on meanwhile`, async (t) => {
     const browser = await sharedChromium(t);
     const record = recorder();
-    const { page, failures, close } = await open(browser, { width: 1280, path: `/${kind}/${gone.id}`, modulesOn: ALL, owner: true, extra: record.extra });
+    const { page, failures, close } = await open(browser, { roles: ROLES, width: 1280, path: `/${kind}/${gone.id}`, modulesOn: ALL, owner: true, extra: record.extra });
     t.after(close);
     const onboarding = PD_PAGES.find((each) => each.title === 'Onboarding');
     await row(page, gone.title).waitFor({ timeout: 10_000 });
