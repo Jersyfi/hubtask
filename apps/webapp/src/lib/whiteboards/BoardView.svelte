@@ -23,7 +23,7 @@
   import { formatFileSize } from '../i18n/bytes.ts';
   import { resolveAll } from '../data/links.svelte.ts';
   import { resource } from '../data/resource.svelte.ts';
-  import { cardReferences } from './cards.ts';
+  import { cardReferences, cardState } from './cards.ts';
   import { BOARD_COLOURS, boardInWords, boardPath, chipEntries, chipLabel, whiteboards } from '../data/whiteboards.svelte.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { renderProblem } from '../problem.ts';
@@ -219,6 +219,7 @@
       const target = e.target ? cards.get(e.target.id.toLowerCase()) : undefined;
       // Not resolved yet: no words, never "not available".
       if (!target) return '—';
+      if (cardState(target) === 'trashed') return t('app.whiteboards.card_trashed');
       return (target.available ? target.title : undefined) ?? t('app.whiteboards.card_unavailable');
     }
     if (e.kind === 'LINK') return linkHost(e.url ?? '');

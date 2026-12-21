@@ -8,7 +8,7 @@
   import { gridOf, hasHead, plainOf, tableShape, type Chip, type Element } from '@hubtask/whiteboard';
 
   import { t } from '../i18n/i18n.svelte.ts';
-  import { cardKind } from './cards.ts';
+  import { cardKind, cardState } from './cards.ts';
   import { connectorLine, listOfBoard } from './list.ts';
   import { kindCode } from './bars.ts';
 
@@ -41,10 +41,12 @@
   const groups = $derived(listOfBoard(elements, frames));
   const byId = $derived(new Map(elements.map((e) => [e.id, e])));
 
-  /** What an object is called in the list: a card by its key and title, any other by its words. */
+  /** What an object is called in the list: a card by its key and title, or why it has none; any other by its words. */
   function wordsOfRow(e: Element): string {
     const card = e.kind === 'CARD' ? cardOf(e) : undefined;
-    return card ? `${card.key ?? ''} ${(card.available ? card.title : undefined) ?? t('app.whiteboards.card_unavailable')}`.trim() : wordsOf(e);
+    if (!card) return wordsOf(e);
+    const words = cardState(card) === 'trashed' ? t('app.whiteboards.card_trashed') : (card.available ? card.title : undefined) ?? t('app.whiteboards.card_unavailable');
+    return `${card.key ?? ''} ${words}`.trim();
   }
 
   /** A row's turn and lock, said where the board draws them (§13). */

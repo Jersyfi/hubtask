@@ -198,7 +198,7 @@ test('chromium: a card of an entry in the trash says *In the trash*, with no tit
   ];
   // As the server answers: the trashed entry its address and the reason alone, the other its address.
   const targets = [{ kind: 'ENTRY', id: trashed, anchor: null, available: false, unavailable_reason: 'TRASHED' }];
-  const { context, failures, canvas } = await open(browser, { elements, targets });
+  const { page, context, failures, canvas } = await open(browser, { elements, targets });
   t.after(() => context.close());
   const trashedCard = canvas.locator('g.card[data-id=t1]');
   const hiddenCard = canvas.locator('g.card[data-id=h1]');
@@ -210,6 +210,14 @@ test('chromium: a card of an entry in the trash says *In the trash*, with no tit
   assert.equal(await trashedCard.locator('.open-key').count(), 0, 'a trashed card opens its entry');
   assert.equal(await hiddenCard.getByText('Not available to you').count(), 1);
   assert.equal(await hiddenCard.getByText('In the trash').count(), 0, 'a card out of reach says it is in the trash');
+  // The list a keyboard and a screen reader use says the same of each card (clients.md).
+  await page.locator('[data-board-menu]').click();
+  await page.getByRole('menu', { name: 'More on this whiteboard' }).getByRole('menuitem', { name: 'Show as a list' }).click();
+  const list = page.locator('[data-board-list]');
+  await list.waitFor({ timeout: 5_000 });
+  const rows = (await list.locator('.words').allTextContents()).map((each) => each.trim());
+  assert.ok(rows.includes('In the trash'), `the list says ${JSON.stringify(rows)} of the trashed card`);
+  assert.ok(rows.includes('Not available to you'), `the list says ${JSON.stringify(rows)} of the card out of reach`);
   assert.deepEqual(failures, []);
 });
 
