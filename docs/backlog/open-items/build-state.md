@@ -66,7 +66,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | 2 Files, erasure and privacy | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959) | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: the single mode's words, the read across gone workspaces, a guest as owner | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | closed (2026-12-21): CI by hand green on `0e09aa482` (run 50759855037, the Android shell job on its second attempt: the package server had refused a download); open with the owner: `:reorder` of a collection asks at its hub, queued edits after a restore that replaces a workspace | `stages/s4.md` |
-| 5 Live documents and the sync engine | in progress (2026-12-21): cut; 5a built and its review answered; 5b steps 4 to 7 built, their review and its second review answered, the paths of a kept change held by tests; steps 8 to 11 built with their walks; the review of step 8 and 9 answered whole; the fifth review answered; steps 12 and 13 (part 5d) built; next step 14 | `stages/s5.md` |
+| 5 Live documents and the sync engine | in progress (2026-12-21): cut; 5a built and its review answered; 5b steps 4 to 7 built, their review and its second review answered, the paths of a kept change held by tests; steps 8 to 11 built with their walks; the review of step 8 and 9 answered whole; the fifth review answered; steps 12 and 13 (part 5d) built; the sixth review answered; next step 14 | `stages/s5.md` |
 | 5p1 Page restore, Part 1 | open | `stages/s5.md` |
 | 5p2 Page restore, Part 2, after its own review | open | `stages/s5.md` |
 | 6 Design system, accessibility, phone, messages, tour | open | `stages/s6.md` |
@@ -106,7 +106,11 @@ State on 2026-12-21:
   `live-follow-ends` and `live-restore-message`. The tenth worker: the fifth review's finding 6
   (a marked version read by its time, C-146), step 12 (reads against direct writes, isolated
   listeners, `onListenerError`; C-145) and step 13 (an embed's failed head with *Try again*,
-  `LiveBlock`'s new props; C-147). Next, exactly: step 14 (#1974, `expand=viewer`), then steps 15
+  `LiveBlock`'s new props; C-147). The eleventh worker: the sixth review whole (`s5.md`,
+  *Reviews*): a tab forgets another tab's key in one step of the store (`Storage.deleteIf`), a
+  store refusing the words is said (C-148), a follow is held through a sleep or a clock jump and
+  keeps its bar, a trashed card says so in the list, the panel's acts on a kept file (C-149).
+  Next, exactly: step 14 (#1974, `expand=viewer`), then steps 15
   and 16 (5d). Open under *Not done*: the
   focus and the glyph on the import's *Try again* (stage 6), a reservation whose process died, the
   store rewritten per offline keystroke, the server storing an update it cannot apply. For the
