@@ -422,6 +422,11 @@ SELECT EXISTS (SELECT 1 FROM container WHERE id = (sqlc.arg('payload')::jsonb->>
 -- name: ClearContainer :execrows
 DELETE FROM container;
 
+-- name: ClearFieldClocks :exec
+-- With the container's clear: the archive carries no clock, and a field without one loses to any
+-- reading (offline-sync.md §4.2).
+DELETE FROM field_clock;
+
 -- name: ImportBucket :execrows
 INSERT INTO bucket (
   id,

@@ -831,6 +831,17 @@ func (q *Queries) ClearEntryType(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const clearFieldClocks = `-- name: ClearFieldClocks :exec
+DELETE FROM field_clock
+`
+
+// With the container's clear: the archive carries no clock, and a field without one loses to any
+// reading (offline-sync.md §4.2).
+func (q *Queries) ClearFieldClocks(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, clearFieldClocks)
+	return err
+}
+
 const clearFileLink = `-- name: ClearFileLink :execrows
 DELETE FROM file_link
 `

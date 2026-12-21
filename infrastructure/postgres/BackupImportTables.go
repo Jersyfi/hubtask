@@ -168,7 +168,12 @@ var importers = map[string]importer{
 		holds: func(ctx context.Context, queries *sqlc.Queries, payload []byte) (bool, error) {
 			return queries.HoldsContainer(ctx, payload)
 		},
+		// The field clocks go with the structure: the archive holds none, and every entity a clock
+		// is about sits in a container, so a replace leaves none of them.
 		clear: func(ctx context.Context, queries *sqlc.Queries) (int64, error) {
+			if err := queries.ClearFieldClocks(ctx); err != nil {
+				return 0, err
+			}
 			return queries.ClearContainer(ctx)
 		},
 	},
