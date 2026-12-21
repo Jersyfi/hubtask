@@ -250,6 +250,14 @@ export function changedFrom(choice: ChangedWithin, now: Date): string | undefine
 }
 
 /**
+ * What a page's review makes stale: the page and its lists, and the hub list, whose `viewer`
+ * counts the reader's pages to review for the sidebar's *Today* row.
+ */
+export function verifyInvalidates(page: Pick<Page, 'id' | 'hub_id'>): string[] {
+  return [`/pages/${page.id}`, `/hubs/${page.hub_id}/pages`, `/pages/${page.id}/versions`, '/containers'];
+}
+
+/**
  * What putting a page in the trash makes stale. A screen that leaves the page invalidates only what
  * lists it: `/pages/{id}` is a prefix of its labels, comments and backlinks, which the screen still
  * showing it would read again and find gone. Any other caller re-reads the page too, so a screen

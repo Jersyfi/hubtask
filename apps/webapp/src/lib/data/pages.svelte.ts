@@ -16,7 +16,7 @@ import type {
 } from '@hubtask/sync-engine';
 
 import { engine, INTENT } from './engine.ts';
-import { livePath, trashInvalidates } from './pages.ts';
+import { livePath, trashInvalidates, verifyInvalidates } from './pages.ts';
 
 export * from './pages.ts';
 
@@ -163,7 +163,7 @@ class Pages {
     return engine.mutate<Page>('POST', `${pagePath(page.id)}:verify`, {
       ...(until ? { verified_until: until } : {}),
       ...(ownerId ? { owner_id: ownerId } : {}),
-    }, { invalidates: touched(page.hub_id, page.id) });
+    }, { invalidates: verifyInvalidates(page) });
   }
 
   nameVersion(page: Page, seq: number, name: string): Promise<PageVersionNamed> {

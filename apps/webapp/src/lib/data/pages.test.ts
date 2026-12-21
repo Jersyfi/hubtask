@@ -6,7 +6,11 @@ import { test } from 'node:test';
 
 import type { Page } from '@hubtask/sync-engine';
 
-import { SHIPPED_SPACES, SHIPPED_TEMPLATES, ancestorsOf, homePageOf, publicPreviewOf, writersHere, draftStateOf, hasSubpages, shippedSpace, writtenBody, caretOf, changedFrom, withLabels, exportFileName, publicLinkAddress, pageTree, shippedTemplate, subtreeOf, verifiedUntil, trashInvalidates, placedMediaOf } from './pages.ts';
+import { SHIPPED_SPACES, SHIPPED_TEMPLATES, ancestorsOf, homePageOf, publicPreviewOf, writersHere, draftStateOf, hasSubpages, shippedSpace, writtenBody, caretOf, changedFrom, withLabels, exportFileName, publicLinkAddress, pageTree, shippedTemplate, subtreeOf, verifiedUntil, trashInvalidates, verifyInvalidates, placedMediaOf } from './pages.ts';
+
+test("a page's review makes the hub list stale, whose viewer counts the pages to review (Container.viewer)", () => {
+  assert.deepEqual(verifyInvalidates({ id: 'p-1', hub_id: 'h-1' }), ['/pages/p-1', '/hubs/h-1/pages', '/pages/p-1/versions', '/containers']);
+});
 
 test('a trash that leaves the page invalidates what lists it; any other re-reads the page as before', () => {
   const page = { id: 'p-1', hub_id: 'h-1' };
