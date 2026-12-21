@@ -66,7 +66,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | 2 Files, erasure and privacy | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959) | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: the single mode's words, the read across gone workspaces, a guest as owner | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | built (2026-12-21): steps 1 to 9, P-S4-21, the interim review, checkpoint 4's review and its re-review answered; CI run 50706611598 failed three walks: `treerank` and `meanwhile` fixed, `scrollbar` made to name its hang (cause unknown); CI run 50728015873 failed two tests, both fixed (C-125, C-126), and the local run found a third (C-127); CI run 50742134224 failed three jobs: a walk's stand-in outside the contract (C-135) and the image's smoke reading a script as binary (C-134) fixed, the webview's apt timeout the runner's; one CI run by hand next | `stages/s4.md` |
-| 5 Live documents and the sync engine | in progress (2026-12-21): cut; 5a built and its review answered; 5b steps 4 to 7 built, their review and its second review answered, the paths of a kept change held by tests; step 8 next | `stages/s5.md` |
+| 5 Live documents and the sync engine | in progress (2026-12-21): cut; 5a built and its review answered; 5b steps 4 to 7 built, their review and its second review answered, the paths of a kept change held by tests; step 8 built; step 9's server half built (`1c63aeff5`); next the walks with `RECORD=1`, then step 9's web app | `stages/s5.md` |
 | 5p1 Page restore, Part 1 | open | `stages/s5.md` |
 | 5p2 Page restore, Part 2, after its own review | open | `stages/s5.md` |
 | 6 Design system, accessibility, phone, messages, tour | open | `stages/s6.md` |
@@ -86,8 +86,12 @@ State on 2026-12-21:
   the paths of a kept change were written and held by tests (`s5.md`): eight findings fixed, C-128
   to C-133 - a removal only from its live owner, a deletion kept until a hand-out holds it, a
   quota refusal after a restaging bounded, the local refusal synced, live changes carried in runs,
-  a leave's sweep in order. Next, exactly: step 8, the web app
-  (`s5.md`, *Not done*), with the walk `whiteboardsession`; then 5c. Open under *Not done*: the
+  a leave's sweep in order. Step 8 built (the too-large state with *Try again* on the page and
+  the board, a reader told of private mode); step 9's server half built (migration 0490, the mark,
+  retention, the feature key; C-136, C-137). Next, exactly: `make e2e SUITES="pageopen
+  whiteboardsession" RECORD=1`, the `pnpm -r` lanes, `make verify`, `make gate-integration`,
+  `make gate-data` (none ran on `1c63aeff5`); then step 9's web app (`s5.md`, *Not done*); then
+  steps 10 and 11. Open under *Not done*: the
   focus and the glyph on the import's *Try again* (stage 6), a reservation whose process died, the
   store rewritten per offline keystroke, the server storing an update it cannot apply. For the
   owner (`s5.md`): an awareness identifier is unique per process only, a refused claim is not
