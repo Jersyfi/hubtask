@@ -1391,13 +1391,14 @@ sequence number, nothing personal.
 The hub list with `expand=viewer` answers each hub's `pages_to_review`: the pages there the reader
 owns whose verification ran out (the rule of `apps/webapp/src/lib/product/home.ts:344-350`). One
 grouped statement over `page`, name not in the ledger, proposed `CountPagesToReviewByHub :many`:
-`WHERE owner_id = $reader AND verified_until < $now AND deleted_at IS NULL AND hub_id = ANY($hubs)
-GROUP BY hub_id`, plus the content conditions `isContent` applies (read in the step).
+`WHERE owner_id = $reader AND verified_until <= $now AND deleted_at IS NULL AND hub_id = ANY($hubs)
+GROUP BY hub_id`, plus the content conditions the hub's page list applies: not archived, not a
+template, not a daily note, not a post's page (`db/queries/Page.sql`). `<=`, because
+`knowledge.Page.DueForReview` is `!now.Before(verified_until)`.
 
-**Index.** `page_verified_until_idx (tenant_id, verified_until) WHERE verified_until IS NOT NULL
-AND deleted_at IS NULL` (`db/schema.sql:1743-1744`) serves the range. The analysis named an index on
-`(tenant_id, owner_id)` only if the plan shows a scan; the builder measures before adding one, and a
-migration for it would need a number the ledger has not reserved.
+**Index.** None added. `page_owner_id_ref_idx (tenant_id, owner_id)` exists (migration 0356), and the
+plan reads it: an index scan of the reader's pages, no scan of the table (`stages/s5.md`,
+*Measurements*, step 14).
 
 ### 5.5 #1964 — trashed reference targets, no migration
 
