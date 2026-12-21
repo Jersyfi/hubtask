@@ -2138,10 +2138,9 @@ message of its own when private mode goes on there after the server's hand-out, 
 it on (the switch, a restore, an undo or a redo; `SessionState.changed`, told by
 `Facilitation.observe` whether the change was its own), and a "Revealed" message still standing
 closes on every device. The hand-out at opening replays the board's log and says nothing. Its end
-is the server's state vector (`LiveDocument.isHandedOut`), which the server sends a writer only: a
-reader is sent the snapshot and the log's updates and nothing after them that marks their end, so a
-reader's device cannot tell a switch from the replay, and a reader is shown private mode by the
-session bar alone, at opening and later. `restore` carries no more than §3.7 says. Nothing is said
+is the server's `102` (`LiveDocument.isHandedOut`), which every connection is sent, a reader's
+too, so a reader is told as a writer is, and is shown private mode by the session bar at opening
+and later. `restore` carries no more than §3.7 says. Nothing is said
 where private mode was on. This changes what G built: a cover an undo brings back counts, where
 G's note above says a cover counts only while private mode is on. Starting private mode by hand
 still takes off a cover that counts for nothing: one on a note put, or brought back by an undo, a

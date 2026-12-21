@@ -54,6 +54,8 @@ function varUint(n) {
   return out;
 }
 const Y = await import(pathToFileURL(createRequire(import.meta.resolve('@hubtask/whiteboard')).resolve('yjs').replace(/\.cjs$/, '.mjs')).href);
+/** The server's end of a hand-out (`102`), naming the last place handed out. */
+const HANDED_OUT = Buffer.from([102, 0]);
 /**
  * The server's hand-out of a drawing that holds these objects: its updates, then its state vector.
  * `covered`: objects put by their maker while private mode is on, as the live document holds them.
@@ -104,8 +106,10 @@ async function session(browser, people, { clock = false, saved = ELEMENTS, drawi
       if (gate === 'down') { ws.close(); return; }
       // `drawing` as a function is asked at each connection too: the server may hold another by then.
       const handOut = typeof drawing === 'function' ? drawing() : drawing;
-      // A reader is sent no state vector: the server asks only a writer for what it holds.
-      const given = person.writable ? handOut : handOut.filter((message) => !(message[0] === 0 && message[1] === 0));
+      // As the server: the snapshot and the log, `102` with the last place handed out, then the state
+      // vector, which only a writer is sent: the server asks only a writer for what it holds.
+      const isStep1 = (message) => message[0] === 0 && message[1] === 0;
+      const given = [...handOut.filter((message) => !isStep1(message) && message[0] !== HANDED_OUT[0]), HANDED_OUT, ...(person.writable ? handOut.filter(isStep1) : [])];
       handedOut[index] = (gate ?? Promise.resolve()).then(() => {
         for (const message of given) ws.send(message);
       });
@@ -464,12 +468,13 @@ test('chromium: private mode covers what the others put until Reveal, is said to
   // Every writer, the one who switched it on too, reads the same sentence: anyone of them reveals.
   for (const page of [moderator, participant]) await sessionBar(page).getByText('New notes are covered for others until someone reveals them.').waitFor({ timeout: 10_000 });
   await sessionBar(reader).getByText('New notes are covered until someone reveals them.').waitFor({ timeout: 10_000 });
-  // The other writer is told in a message; the one who switched it on by their act. A reader is
-  // shown it by the bar alone: the server ends a reader's hand-out with nothing, so a reader's
-  // device cannot tell a switch from the board's log replayed at opening (specification-client.md §10.2).
+  // The other writer and a reader are told in a message; the one who switched it on by their act.
+  // The server ends a reader's hand-out with `102`, so a reader's device tells a switch from the
+  // board's log replayed at opening (specification-client.md §10.2).
   const started = 'Private mode is on: new notes are covered for others until someone reveals them.';
-  await participant.locator('.toast', { hasText: started }).waitFor({ timeout: 10_000 });
-  for (const page of [moderator, reader]) assert.equal(await page.locator('.toast', { hasText: started }).count(), 0, `${page === reader ? 'a reader' : 'the one who switched it on'} is told by a message`);
+  for (const page of [participant, reader]) await page.locator('.toast', { hasText: started }).waitFor({ timeout: 10_000 });
+  assert.equal(await reader.locator('.toast', { hasText: started }).count(), 1, 'a reader is told more than once');
+  assert.equal(await moderator.locator('.toast', { hasText: started }).count(), 0, 'the one who switched it on is told by a message');
   // The reader, who never opens the pane, reads the honest sentence behind the bar's info mark.
   await sessionBar(reader).getByRole('button', { name: 'What covering means' }).click();
   await reader.getByText('Covering is a courtesy of the screen, not a secret.').waitFor({ timeout: 5_000 });
@@ -905,7 +910,7 @@ test('chromium: a writer whose copy of a covered note was kept on the device off
 // the first writer seeds the board only once that vector says the live document is empty.
 test('chromium: the first writer of a board with a saved scene and an empty live document, handed 102 before the state vector as the server hands it, sees the saved scene and a save keeps it (UC-CNV-05 check 7)', async (t) => {
   const browser = await sharedChromium(t);
-  const people = await session(browser, [{ account: ACCOUNT, writable: true }], { drawing: [Buffer.from([102, 0]), Buffer.from([0, 0, 1, 0])] });
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }], { drawing: [Buffer.from([0, 0, 1, 0])] });
   const [{ page, context, failures }] = people;
   t.after(() => context.close());
   await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
