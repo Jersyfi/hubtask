@@ -18553,6 +18553,17 @@ type Container struct {
 	Type      ContainerType       `json:"type"`
 	UpdatedAt *time.Time          `json:"updated_at,omitempty"`
 	Version   int                 `json:"version"`
+
+	// Viewer Only with `expand=viewer`, and only on a hub: the caller's view of the hub.
+	Viewer *struct {
+		ModulesOn []Module `json:"modules_on"`
+
+		// PagesToReview Pages of the hub the caller owns whose verification ran out; 0 without the Wiki.
+		PagesToReview int `json:"pages_to_review"`
+
+		// Role The caller's role at the hub as the access service decides it; null where the caller reads it without a role of their own there.
+		Role *MembershipRole `json:"role"`
+	} `json:"viewer,omitempty"`
 }
 
 // ContainerCreate defines model for ContainerCreate.
@@ -32398,6 +32409,9 @@ type ListContainersParams struct {
 	Cursor          *Cursor              `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Size            *PageSize            `form:"size,omitempty" json:"size,omitempty"`
 	IncludeArchived *IncludeArchived     `form:"include_archived,omitempty" json:"include_archived,omitempty"`
+
+	// Expand Relations to include, e.g. children:1, labels, assignee, cover. A relation this installation does not serve is refused by name rather than ignored: an entry that came back without its labels because they were not implemented is indistinguishable from one that carries none.
+	Expand *Expand `form:"expand,omitempty" json:"expand,omitempty"`
 }
 
 // CreateContainerParams defines parameters for CreateContainer.
@@ -41273,6 +41287,8 @@ type ClientInterface interface {
 	ValidateConfig(ctx context.Context, body ValidateConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListContainers performs a GET /containers (the `ListContainers` operationId) request.
+	//
+	// One level of the workspace tree in its manual order: the hubs the caller may read when no parent is named, that hub's collections when one is. `expand=viewer` answers, on each hub row, the caller's view of that hub: their role there, the modules they see on and how many pages there they own whose verification ran out. Rows of collections carry none.
 	ListContainers(ctx context.Context, params *ListContainersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateContainerWithBody performs a POST /containers (the `CreateContainer` operationId) request,
@@ -58486,6 +58502,8 @@ func (c *Client) ValidateConfig(ctx context.Context, body ValidateConfigJSONRequ
 }
 
 // ListContainers performs a GET /containers (the `ListContainers` operationId) request.
+//
+// One level of the workspace tree in its manual order: the hubs the caller may read when no parent is named, that hub's collections when one is. `expand=viewer` answers, on each hub row, the caller's view of that hub: their role there, the modules they see on and how many pages there they own whose verification ran out. Rows of collections carry none.
 func (c *Client) ListContainers(ctx context.Context, params *ListContainersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListContainersRequest(c.Server, params)
 	if err != nil {
@@ -90121,6 +90139,18 @@ func NewListContainersRequest(server string, params *ListContainersParams) (*htt
 		if params.IncludeArchived != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include_archived", *params.IncludeArchived, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Expand != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "expand", *params.Expand, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -126378,6 +126408,8 @@ type ClientWithResponsesInterface interface {
 	ValidateConfigWithResponse(ctx context.Context, body ValidateConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*ValidateConfigResult, error)
 
 	// ListContainersWithResponse performs a GET /containers (the `ListContainers` operationId) request.
+	//
+	// One level of the workspace tree in its manual order: the hubs the caller may read when no parent is named, that hub's collections when one is. `expand=viewer` answers, on each hub row, the caller's view of that hub: their role there, the modules they see on and how many pages there they own whose verification ran out. Rows of collections carry none.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	ListContainersWithResponse(ctx context.Context, params *ListContainersParams, reqEditors ...RequestEditorFn) (*ListContainersResult, error)
@@ -189462,6 +189494,8 @@ func (c *ClientWithResponses) ValidateConfigWithResponse(ctx context.Context, bo
 }
 
 // ListContainersWithResponse performs a GET /containers (the `ListContainers` operationId) request.
+//
+// One level of the workspace tree in its manual order: the hubs the caller may read when no parent is named, that hub's collections when one is. `expand=viewer` answers, on each hub row, the caller's view of that hub: their role there, the modules they see on and how many pages there they own whose verification ran out. Rows of collections carry none.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) ListContainersWithResponse(ctx context.Context, params *ListContainersParams, reqEditors ...RequestEditorFn) (*ListContainersResult, error) {

@@ -18547,6 +18547,17 @@ type Container struct {
 	Type      ContainerType       `json:"type"`
 	UpdatedAt *time.Time          `json:"updated_at,omitempty"`
 	Version   int                 `json:"version"`
+
+	// Viewer Only with `expand=viewer`, and only on a hub: the caller's view of the hub.
+	Viewer *struct {
+		ModulesOn []Module `json:"modules_on"`
+
+		// PagesToReview Pages of the hub the caller owns whose verification ran out; 0 without the Wiki.
+		PagesToReview int `json:"pages_to_review"`
+
+		// Role The caller's role at the hub as the access service decides it; null where the caller reads it without a role of their own there.
+		Role *MembershipRole `json:"role"`
+	} `json:"viewer,omitempty"`
 }
 
 // ContainerCreate defines model for ContainerCreate.
@@ -32392,6 +32403,9 @@ type ListContainersParams struct {
 	Cursor          *Cursor              `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Size            *PageSize            `form:"size,omitempty" json:"size,omitempty"`
 	IncludeArchived *IncludeArchived     `form:"include_archived,omitempty" json:"include_archived,omitempty"`
+
+	// Expand Relations to include, e.g. children:1, labels, assignee, cover. A relation this installation does not serve is refused by name rather than ignored: an entry that came back without its labels because they were not implemented is indistinguishable from one that carries none.
+	Expand *Expand `form:"expand,omitempty" json:"expand,omitempty"`
 }
 
 // CreateContainerParams defines parameters for CreateContainer.
@@ -49091,6 +49105,19 @@ func (siw *ServerInterfaceWrapper) ListContainers(w http.ResponseWriter, r *http
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_archived"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_archived", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "expand" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "expand", r.URL.Query(), &params.Expand, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "expand"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "expand", Err: err})
 		}
 		return
 	}

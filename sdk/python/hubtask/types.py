@@ -3971,6 +3971,7 @@ class Container(TypedDict, total=False):
     clipped_by_levels: list["StructureSettingName"]
     figure: "CollectionFigure"
     milestone: "ContainerMilestone"
+    viewer: dict[str, Any]
 
 class ContainerMilestone(TypedDict, total=False):
     reached_at: Required[str]

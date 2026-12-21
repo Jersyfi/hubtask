@@ -1334,9 +1334,10 @@ var generatedCommands = []door{
 			{Name: "version", Kind: "integer", Help: "", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"version"}},
-	{Group: "container", Verb: "ls", OperationID: "listContainers", Method: "GET", Path: "/containers", Summary: "",
+	{Group: "container", Verb: "ls", OperationID: "listContainers", Method: "GET", Path: "/containers", Summary: "One level of the workspace tree in its manual order: the hubs the caller may read when no parent is …",
 		Query: []doorParam{
 			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "expand", Kind: "strings", Help: "Relations to include, e.g", Required: false},
 			{Name: "include_archived", Kind: "boolean", Help: "", Required: false},
 			{Name: "parent_id", Kind: "uuid", Help: "", Required: false},
 			{Name: "size", Kind: "integer", Help: "", Required: false},

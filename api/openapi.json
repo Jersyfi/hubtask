@@ -30628,7 +30628,11 @@
           "archived_at"
         ],
         "x-hubtask-rest": "generated",
+        "x-hubtask-rest-expand": {
+          "viewer": "expand_viewer"
+        },
         "x-hubtask-rest-answer": "containerResponse",
+        "description": "One level of the workspace tree in its manual order: the hubs the caller may read when no parent is named, that hub's collections when one is. `expand=viewer` answers, on each hub row, the caller's view of that hub: their role there, the modules they see on and how many pages there they own whose verification ran out. Rows of collections carry none.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/ContainerTypeFilter"
@@ -30644,6 +30648,9 @@
           },
           {
             "$ref": "#/components/parameters/IncludeArchived"
+          },
+          {
+            "$ref": "#/components/parameters/Expand"
           }
         ],
         "responses": {
@@ -62799,6 +62806,39 @@
           "milestone": {
             "$ref": "#/components/schemas/ContainerMilestone",
             "description": "The last time every entry of this collection, or of every collection in this hub, was finished. Recorded by the completion that left nothing open and kept when entries are added afterwards, which `open_since` counts; a later finish moves it. Absent until the first.\n"
+          },
+          "viewer": {
+            "type": "object",
+            "description": "Only with `expand=viewer`, and only on a hub: the caller's view of the hub.\n",
+            "required": [
+              "role",
+              "modules_on",
+              "pages_to_review"
+            ],
+            "properties": {
+              "role": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/MembershipRole"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The caller's role at the hub as the access service decides it; null where the caller reads it without a role of their own there.\n"
+              },
+              "modules_on": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Module"
+                }
+              },
+              "pages_to_review": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Pages of the hub the caller owns whose verification ran out; 0 without the Wiki.\n"
+              }
+            }
           }
         }
       },
