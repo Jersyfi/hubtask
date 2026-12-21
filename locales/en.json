@@ -16749,6 +16749,7 @@
   "app.whiteboards.restore_confirm": "Bring it back",
   "app.whiteboards.before_restore": "Before bringing back {when}",
   "app.whiteboards.before_restore_named": "Before bringing back {version}",
+  "app.whiteboards.before_restore_earlier": "Before bringing back an earlier version",
   "app.whiteboards.blank_read": "Nothing is drawn here yet.",
   "app.whiteboards.blank_write": "An empty whiteboard",
   "app.whiteboards.board_menu": "More on this whiteboard",

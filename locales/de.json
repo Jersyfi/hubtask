@@ -16749,6 +16749,7 @@
   "app.whiteboards.restore_confirm": "Zurückholen",
   "app.whiteboards.before_restore": "Vor dem Zurückholen von {when}",
   "app.whiteboards.before_restore_named": "Vor dem Zurückholen von {version}",
+  "app.whiteboards.before_restore_earlier": "Vor dem Zurückholen einer früheren Version",
   "app.whiteboards.blank_read": "Hier ist noch nichts gezeichnet.",
   "app.whiteboards.blank_write": "Ein leeres Whiteboard",
   "app.whiteboards.board_menu": "Mehr zu diesem Whiteboard",

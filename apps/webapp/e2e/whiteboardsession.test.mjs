@@ -75,7 +75,7 @@ function drawingOf(elements, covered = []) {
  * The people of one session, each in a context of their own, joined by the relay. A person is
  * `{ account, writable, width, height }`; the first is the moderator.
  */
-async function session(browser, people, { clock = false, saved = ELEMENTS, drawing = drawingOf(ELEMENTS), held, heard = false, hereWithin = 10_000, versions = [], options } = {}) {
+async function session(browser, people, { clock = false, saved = ELEMENTS, drawing = drawingOf(ELEMENTS), held, heard = false, hereWithin = 10_000, versions = [], options, features = {}, refusesMark = false } = {}) {
   const sockets = [];
   // No awareness is kept for a page that comes later: the server keeps none either.
   const handedOut = [];
@@ -125,10 +125,20 @@ async function session(browser, people, { clock = false, saved = ELEMENTS, drawi
       // `versions`: the board's history, each with its objects.
       if (at.endsWith(`/whiteboards/${BOARD_ID}/versions`)) return route.fulfill({ json: { data: versions.map(({ elements: _, ...each }) => each) } });
       const versioned = new RegExp(`/whiteboards/${BOARD_ID}/versions/(\\d+)$`).exec(at);
-      if (versioned && request.method() === 'PATCH') return route.fulfill({ json: { seq: Number(versioned[1]), name: request.postDataJSON().name } });
+      if (versioned && request.method() === 'PATCH') {
+        const body = request.postDataJSON();
+        // `refusesMark`: a server of the previous release, which does not know the mark (D-08).
+        if (refusesMark && 'before_restore_of' in body) {
+          return route.fulfill({ status: 422, contentType: 'application/problem+json', body: JSON.stringify({
+            type: 'https://hubtask.eu/problems/validation_failed', title: 'validation_failed', status: 422, code: 'validation_failed',
+            detail_code: 'usecase.input_invalid', field_errors: [{ path: '/before_restore_of', code: 'usecase.field_unknown' }],
+          }) });
+        }
+        return route.fulfill({ json: { seq: Number(versioned[1]), name: body.name ?? null } });
+      }
       if (versioned) return route.fulfill({ json: versions.find((each) => each.seq === Number(versioned[1])) });
       if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [board(person.writable)] } });
-      if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+      if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, features: { ...MANIFEST.features, ...features }, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
       // The hub uses every option of its products, *Sessions* too, unless the walk names its options.
       if (/\/containers\/[^/]+\/modules$/.test(at)) {
         const here = modulesAt([...(MANIFEST.modules_on ?? []), 'WHITEBOARD']);
@@ -1574,6 +1584,60 @@ test('chromium: a version brought back is told once to the others with History, 
   await writer.locator('[data-board-side]').getByRole('button', { name: 'More for this version' }).first().waitFor({ timeout: 5_000 });
   assert.ok(await writer.locator('.toast', { hasText: 'brought back the version' }).count() <= 1, 'the message stands twice');
   for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
+test('chromium: where the server announces the mark, the version kept before a restore is marked and named in one request, and named alone where an older server refuses the mark (UC-CNV-06 check 3, D-08)', async (t) => {
+  const browser = await sharedChromium(t);
+  const older = ELEMENTS.filter((e) => e.id !== 's2');
+  const version = (seq, elements, name = null) => ({ seq, title: 'Retro', author_id: ACCOUNT.id, name, before_restore_of: null, element_count: elements.length, created_at: `2026-11-2${seq}T16:05:00Z`, elements });
+  for (const refusesMark of [false, true]) {
+    const people = await session(browser, [{ account: ACCOUNT, writable: true }], {
+      versions: [version(2, ELEMENTS), version(1, older, 'Before the retro')], features: { whiteboard_restore_marker: true }, refusesMark,
+    });
+    const [{ page }] = people;
+    const sent = [];
+    page.on('request', (request) => {
+      if (request.method() === 'PATCH' && /\/versions\/2$/u.test(request.url())) sent.push(request.postDataJSON());
+    });
+    await page.locator('[data-board-sheet=history]').click();
+    await page.locator('[data-board-side]').getByRole('button', { name: 'More for this version' }).nth(1).click();
+    await page.getByRole('menuitem', { name: 'Bring back' }).click();
+    await page.getByRole('dialog', { name: 'Bring this version back for everyone?' }).getByRole('button', { name: 'Bring it back' }).click();
+    await page.locator('.toast', { hasText: 'The version “Before the retro” is back on the whiteboard; what stood before is kept in the history.' }).waitFor({ timeout: 10_000 });
+    // A pod of the previous release does not read the mark, but spares a named version from the fold.
+    const both = { name: 'Before bringing back Before the retro', before_restore_of: 1 };
+    assert.deepEqual(sent, refusesMark ? [both, { name: both.name }] : [both], `the kept version's requests, refusesMark ${refusesMark}`);
+    assert.deepEqual(people[0].failures, []);
+    await close(people);
+  }
+});
+
+test('chromium: the history tells two versions of one minute apart by their seconds and says which version was kept before a restore, by the time of the one brought back or as an earlier one (UC-CNV-06 checks 2 and 3, scene live-history-pane)', async (t) => {
+  const browser = await sharedChromium(t);
+  const at = (seq, created_at, before_restore_of = null, name = null) => ({ seq, title: 'Retro', author_id: ACCOUNT.id, name, before_restore_of, element_count: ELEMENTS.length, created_at, elements: ELEMENTS });
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }], { versions: [
+    at(5, '2026-12-17T14:40:00Z', 1, 'Before bringing back 3 Dec'),
+    at(4, '2026-12-17T14:33:00Z', 2, 'Vor dem Zurückholen von 17.12.2026, 14:32'),
+    at(3, '2026-12-17T14:32:51Z'),
+    at(2, '2026-12-17T14:32:08Z'),
+  ] });
+  t.after(() => close(people));
+  const [{ page, failures }] = people;
+  await page.locator('[data-board-sheet=history]').click();
+  const rows = page.getByRole('group', { name: 'History' });
+  await rows.getByRole('radio').nth(4).waitFor({ timeout: 5_000 });
+  const names = await rows.locator('.row-name').allTextContents();
+  // Now, then the four versions: the two of 14:32 with seconds, the others to the minute.
+  assert.match(names[3], /:32:51/u, 'the version of 14:32:51 shows no seconds');
+  assert.match(names[4], /:32:08/u, 'the version of 14:32:08 shows no seconds');
+  assert.doesNotMatch(names[2], /:33:00/u, 'a version alone in its minute shows seconds');
+  const marks = await rows.locator('[data-board-version-mark]').allTextContents();
+  assert.equal(marks.length, 2, 'not every marked version says it');
+  assert.equal(marks[0], 'Before bringing back an earlier version', 'a mark of a version no longer listed');
+  assert.match(marks[1], /^Before bringing back .*:32:08/u, 'the mark does not name the version brought back by its time, with seconds');
+  // The mark stands in place of the name an older server needed, written in the restorer's language.
+  assert.equal(await rows.getByText('Vor dem Zurückholen von 17.12.2026, 14:32').count(), 0, 'the restorer\'s words stand beside the mark');
+  assert.deepEqual(failures, []);
 });
 
 test('chromium: the restorer\'s undo of a version brought back closes the others\' message of it, by the message\'s Undo and by Ctrl+Z, and the next restore is told again (D-28)', async (t) => {

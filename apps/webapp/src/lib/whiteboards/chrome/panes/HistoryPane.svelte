@@ -9,7 +9,7 @@
 
   import { accounts } from '../../../data/accounts.svelte.ts';
   import { viewport } from '../../../frame/viewport.svelte.ts';
-  import { formatDateTime } from '../../../i18n/datetime.ts';
+  import { formatDateTimeAmong } from '../../../i18n/datetime.ts';
   import { messages, t } from '../../../i18n/i18n.svelte.ts';
   import { firstName } from '../../peers.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
@@ -20,6 +20,17 @@
   const chosen = $derived(store.looking?.version.seq);
   const here = $derived(presence.people.map((person) => firstName(person.name)).filter((name) => name !== '').join(', '));
   const nameOf = (id: string | null) => (id ? (accounts.nameOf(id) ?? t('app.people.unnamed')) : t('app.people.unnamed'));
+  // Two versions of one minute are told apart by their seconds (UC-CNV-06 check 2).
+  const moments = $derived((store.versions ?? []).map((each) => each.created_at));
+  const when = (iso: string) => formatDateTimeAmong(iso, moments, messages.locale);
+  // The version kept before a restore, in each reader's words (UC-CNV-06 check 3): by the time of the version
+  // brought back, or "an earlier version" where that one is no longer listed. The mark stands in
+  // place of the name the restorer's app sent beside it for an older server.
+  function markOf(broughtBack: number | null | undefined): string | undefined {
+    if (!broughtBack) return undefined;
+    const back = store.versions?.find((each) => each.seq === broughtBack);
+    return back ? t('app.whiteboards.before_restore', { when: when(back.created_at) }) : t('app.whiteboards.before_restore_earlier');
+  }
 
   $effect(() => {
     const ids = (store.versions ?? []).map((each) => each.author_id).filter((id): id is string => !!id);
@@ -56,13 +67,15 @@
       </span>
     </label>
     {#each store.versions as version (version.seq)}
+      {@const mark = markOf(version.before_restore_of)}
       <div class="row" class:on={chosen === version.seq}>
         <label class="pick">
           <input type="radio" name="board-version" checked={chosen === version.seq} onchange={(event) => void choose(version.seq, event.currentTarget)} data-board-version={version.seq} />
           <span class="row-text">
-            <span class="row-name">{formatDateTime(version.created_at, messages.locale)}</span>
+            <span class="row-name">{when(version.created_at)}</span>
             <span class="quiet small">{t('app.whiteboards.version_saved_by', { name: nameOf(version.author_id) })} · {t('app.whiteboards.objects', { count: String(version.element_count) })}</span>
-            {#if version.name}<span class="name"><StateLozenge label={version.name} tone="info" size="sm" /></span>{/if}
+            {#if mark}<span class="mark small" data-board-version-mark>{mark}</span>
+            {:else if version.name}<span class="name"><StateLozenge label={version.name} tone="info" size="sm" /></span>{/if}
           </span>
         </label>
         {#if store.mayWrite && store.isLive && chosen !== version.seq}
@@ -94,6 +107,7 @@
   .row-text { display: grid; gap: var(--sp-025); min-inline-size: 0; }
   .row-name { overflow: hidden; color: var(--text-primary); font-weight: var(--fw-semibold); font-size: var(--fs-090); text-overflow: ellipsis; white-space: nowrap; }
   .name { display: flex; }
+  .mark { color: var(--text-brand); }
   .quiet { margin: 0; color: var(--text-secondary); }
   .small { font-size: var(--fs-075); }
   .none { padding: var(--sp-200) 0; text-align: center; }
