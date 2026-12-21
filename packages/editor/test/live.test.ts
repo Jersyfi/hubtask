@@ -1271,3 +1271,28 @@ test('a live tab answering beside another tab\'s paste past the bound sends noth
   assert.equal(reopened([], store.kept).length, 2 << 20, 'the pasted words are no longer kept');
   live.live.destroy();
 });
+
+// The device's store refuses the write (full): the words live in this tab only, and that is said
+// until a later save lands.
+test('a save the store refuses is said, and a later save that lands clears it', async (t) => {
+  const store = keeper();
+  let refuse = true;
+  const saving = { ...store, save: async (owner: number, updates: readonly Uint8Array[], counts: readonly number[]) => {
+    if (refuse) throw new Error('the store is full');
+    await store.save(owner, updates, counts);
+  } };
+  const told: boolean[] = [];
+  const doc = new Y.Doc();
+  const live = new LiveDocument(doc, { open: () => new FakeSocket(), writable: true, keep: saving, onKeepFailed: (failed) => told.push(failed), schedule: () => () => {}, deadline: () => () => {} });
+  t.after(() => live.destroy());
+  await flush();
+  appended(doc, 'kept nowhere ');
+  await flush();
+  assert.equal(live.keepFailed, true, 'a refused save was not said');
+  assert.equal(live.unsent, 1);
+  refuse = false;
+  appended(doc, 'kept now');
+  await flush();
+  assert.equal(live.keepFailed, false);
+  assert.deepEqual(told, [true, false]);
+});

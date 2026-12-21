@@ -103,6 +103,11 @@ export interface LiveDocumentOptions {
   /** Told how many local changes wait for the server, whenever that changes. */
   readonly onUnsent?: (count: number) => void;
   /**
+   * Told when the device's store refuses to keep the words (full, gone) and when a later save
+   * lands: meanwhile they live in this tab only.
+   */
+  readonly onKeepFailed?: (failed: boolean) => void;
+  /**
    * Whether a local change, by its transaction's origin, is nobody's to keep: a saved scene seeded
    * into an empty document, which the server holds already. It is sent, never kept or counted.
    */
@@ -170,6 +175,7 @@ export class LiveDocument {
   /** How many changes each record of `#unsent` holds, so the count follows what stays kept. */
   #counts: number[] = [];
   #unsentCount = 0;
+  #keepFailed = false;
   /**
    * Live changes the answered connection carried, held in memory: the server sends no word that it
    * stored one, so they are kept on the device only if the connection drops. Merged in runs of at
@@ -296,8 +302,10 @@ export class LiveDocument {
     try {
       await keep.save(this.doc.clientID, this.#unsent, this.#counts);
     } catch {
+      this.#kept(false);
       return;
     }
+    this.#kept(true);
     const extents = this.#unsent.map(extentOf);
     for (const group of groups) {
       if (group.owner === this.doc.clientID) continue;
@@ -339,7 +347,18 @@ export class LiveDocument {
   }
 
   #keep(): void {
-    void this.#options.keep?.save(this.doc.clientID, this.#unsent, this.#counts).catch(() => {});
+    void this.#options.keep?.save(this.doc.clientID, this.#unsent, this.#counts).then(() => this.#kept(true), () => this.#kept(false));
+  }
+
+  #kept(landed: boolean): void {
+    if (this.#keepFailed === !landed) return;
+    this.#keepFailed = !landed;
+    this.#options.onKeepFailed?.(!landed);
+  }
+
+  /** Whether the device's store refused the last save: the words wait in this tab only. */
+  get keepFailed(): boolean {
+    return this.#keepFailed;
   }
 
   get status(): LiveStatus {
