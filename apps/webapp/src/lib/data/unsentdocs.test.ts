@@ -150,6 +150,39 @@ test('a save between a taking tab\'s read and its forget stays kept, and the tak
   assert.ok(words.includes('B1') && words.includes('B2'), `the next opening restores ${JSON.stringify(words)}`);
 });
 
+/** A store that is full: it refuses every save and still deletes. */
+class Full extends MemoryStorage {
+  full = false;
+
+  override async put<T>(collection: string, id: string, value: T): Promise<void> {
+    if (this.full) throw new DOMException('the store is full', 'QuotaExceededError');
+    return super.put(collection, id, value);
+  }
+}
+
+// A taker whose own save failed holds the other tab's words in memory only: forgetting that tab's
+// key would lose them once the taker closes (path a36).
+test('a taker whose own save the store refuses forgets no other tab\'s key', async () => {
+  const storage = new Full();
+  const closed = tabOn(storage);
+  await flush();
+  closed.type('B1 ');
+  for (let turn = 0; turn < 4; turn += 1) await flush();
+  closed.live.destroy();
+
+  storage.full = true;
+  const taker = tabOn(storage);
+  for (let turn = 0; turn < 10; turn += 1) await flush();
+  taker.live.destroy();
+  storage.full = false;
+
+  const next = tabOn(storage);
+  for (let turn = 0; turn < 10; turn += 1) await flush();
+  const words = next.doc.getText('t').toString();
+  next.live.destroy();
+  assert.ok(words.includes('B1'), `the next opening restores ${JSON.stringify(words)}`);
+});
+
 test('leaving asks while any open document holds unsent changes', () => {
   const unsent = new UnsentDocuments();
   assert.equal(unsent.waiting, 0);
