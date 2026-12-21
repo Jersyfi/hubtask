@@ -803,6 +803,45 @@ test('a request made while the stream is open reconnects and takes the snapshot 
   assert.deepEqual((await held(storage, 'container', HUB))?.document.structure, STRUCTURE);
 });
 
+/**
+ * What the store holds outside the engine's own collections, by name, and the cursor. A record the
+ * server sent again may be newer; none may be missing.
+ */
+async function copyOf(storage: Storage) {
+  const records: string[] = [];
+  for (const name of await storage.collections()) {
+    if (name === META || name === QUEUE || name === REJECTED || name === CONFLICTS) continue;
+    for (const each of await storage.all<StoredRecord<Record<string, unknown>>>(name)) records.push(`${name}/${each.id}`);
+  }
+  return { records: records.sort(), cursor: (await storage.get<{ cursor?: string }>(META, 'position'))?.cursor };
+}
+
+for (const reason of ['filing', 'structure', 'place']) {
+  for (const [how, session] of [
+    ['refused as it begins', { refuse: new TransportError('offline') }],
+    ['cut off after its first record', { records: [STRUCTURED[0]], breaks: new TransportError('offline') }],
+  ] as const) {
+    test(`a snapshot asked under ${reason} that is ${how} leaves the copy as it was, and the request waits`, async () => {
+      const storage = await heldFromBefore();
+      await unfiled(storage, 'pages', PAGE, { hub_id: HUB, title: 'Notes' });
+      const before = await copyOf(storage);
+      const transport = new FakeTransport()
+        .snapshotSessions(session)
+        .streamSessions({ open: true })
+        .answer('/sync:pull', { changes: [], cursor: 'c-100', has_more: false });
+      const { engine } = await attached(transport, storage);
+      assert.equal(await engine.resynchronise(reason), true);
+      const stop = engine.listen({ pathsFor, random: () => 1 });
+      await settle(30);
+      stop();
+
+      assert.ok(transport.snapshots.length > 0, 'the snapshot was asked');
+      assert.deepEqual(await copyOf(storage), before, 'the copy the person reads offline changed');
+      assert.equal((await engine.resynchronisations())[reason], 'pending');
+    });
+  }
+}
+
 test('offline the request waits in the store and is taken once the server answers', async () => {
   const storage = await heldFromBefore();
   const offline = new FakeTransport().fail('/sync:pull', new TransportError('offline'));
