@@ -23,6 +23,12 @@ const CURSOR_EVERY = 50;
 /** Where the board's view is kept: following someone moves it. */
 export interface ViewHolder { view: Viewport }
 
+/** A version another person brought back, as their message names it: its name, or its moment. */
+export interface RestoredVersion {
+  readonly name?: string | null | undefined;
+  readonly when: string;
+}
+
 export class Presence {
   /** Every other view, one per tab or device, one's own other ones included: a call and following read them (D-22). */
   views = $state<Peer[]>([]);
@@ -66,20 +72,21 @@ export class Presence {
   ownTrail = $state<number[]>([]);
 
   readonly #onHistory: () => void;
-  readonly #versionName: (at: string) => Promise<string | undefined>;
+  readonly #versionOf: (restore: { at: string; version?: number }) => Promise<RestoredVersion | undefined>;
   readonly #onRevealed: () => void;
 
   /**
    * `onHistory` opens the board's history, the act of the message that another person brought a
-   * version back; `versionName` reads that version's name from the board's history, where it has one;
+   * version back; `versionOf` reads that version from the board's history - its name, and its moment
+   * as the history writes it - where it is still listed;
    * `onRevealed` says that another person revealed (§10.2).
    */
-  constructor(live: () => LiveDocument | undefined, self: number, at: ViewHolder, onHistory: () => void, versionName: (at: string) => Promise<string | undefined>, onRevealed: () => void) {
+  constructor(live: () => LiveDocument | undefined, self: number, at: ViewHolder, onHistory: () => void, versionOf: (restore: { at: string; version?: number }) => Promise<RestoredVersion | undefined>, onRevealed: () => void) {
     this.#live = live;
     this.#self = self;
     this.#at = at;
     this.#onHistory = onHistory;
-    this.#versionName = versionName;
+    this.#versionOf = versionOf;
     this.#onRevealed = onRevealed;
   }
 
@@ -125,15 +132,18 @@ export class Presence {
     }
     const restoring = restorer(all, this.#restoresSeen);
     if (restoring?.restore && !Number.isNaN(Date.parse(restoring.restore.at))) {
-      const { id, restore: { at, seq } } = restoring;
+      const { id, restore } = restoring;
+      const { at, seq } = restore;
       const name = firstName(restoring.name);
       // The name is read from the history, not sent through awareness: a version's name is the board's content.
       // Private mode a restore switched on is said by the session, as any switch made elsewhere (§10.2).
-      void this.#versionName(at).then((version) => {
+      void this.#versionOf(restore).then((version) => {
         if (!this.views.some((peer) => peer.id === id && peer.restore?.seq === seq)) return;
         this.#restoreMessages.get(id)?.dismiss();
         this.#restoreMessages.set(id, toast.show({
-          text: version ? t('app.whiteboards.version_back_by_named', { name, version }) : t('app.whiteboards.version_back_by', { name, when: formatDateTime(at, messages.locale) }),
+          // The version the restorer names, by its name or its moment with seconds where two share
+          // a minute; one no longer listed by the moment the restorer sent.
+          text: version?.name ? t('app.whiteboards.version_back_by_named', { name, version: version.name }) : t('app.whiteboards.version_back_by', { name, when: version?.when ?? formatDateTime(at, messages.locale) }),
           action: { label: t('app.whiteboards.history'), run: this.#onHistory },
         }));
       });
@@ -176,10 +186,10 @@ export class Presence {
     this.#live()?.awareness.setLocalStateField('reveal', { seq: this.#reveals });
   }
 
-  /** Tells the others that this device brought the version of `at` back (D-28): each of them says it once. */
-  restored(at: string): void {
+  /** Tells the others that this device brought `version`, of `at`, back (D-28): each of them says it once. */
+  restored(at: string, version: number): void {
     this.#restores += 1;
-    this.#live()?.awareness.setLocalStateField('restore', { seq: this.#restores, at });
+    this.#live()?.awareness.setLocalStateField('restore', { seq: this.#restores, at, version });
   }
 
   /**

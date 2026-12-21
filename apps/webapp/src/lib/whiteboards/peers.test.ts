@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, othersOf, toldState, peersOf, peopleOf, pointsOnTurn, presenterOf, presentingStarts, restorer, revealer, startedPresenting, summoner, trailOf, trailedOf, viewCentre } from './peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, othersOf, toldState, peersOf, peopleOf, pointsOnTurn, presenterOf, presentingStarts, restoredVersion, restorer, revealer, startedPresenting, summoner, trailOf, trailedOf, viewCentre } from './peers.ts';
 
 const states = new Map<number, unknown>([
   [1, { name: 'Me', cursor: { x: 0, y: 0 } }],
@@ -236,4 +236,17 @@ test('D-22: while one\'s account is read no start of presenting is said; once kn
   assert.deepEqual(presentingStarts(views, 'me', seen), [], 'a held start is said twice');
   // The read of the account ended without one (refused or failed): nothing can be told apart, and every start is said.
   assert.deepEqual(presentingStarts(views, null, new Set<number>()).map((p) => p.id), [2, 3], 'another person\'s start is never said where the account is not answered');
+});
+
+test('the others read the version brought back by the one the restorer names, and an older restorer\'s by its moment', () => {
+  const read = (restore: unknown) => peersOf(new Map<number, unknown>([[2, { name: 'Ada', restore }]]), 1, 'Someone')[0]?.restore;
+  assert.deepEqual(read({ seq: 1, at: '2026-12-17T14:32:08Z', version: 3 }), { seq: 1, at: '2026-12-17T14:32:08Z', version: 3 });
+  assert.deepEqual(read({ seq: 1, at: '2026-12-17T14:32:08Z', version: 'three' }), { seq: 1, at: '2026-12-17T14:32:08Z' }, 'a version that is no whole number is read');
+  const versions = [
+    { seq: 4, created_at: '2026-12-17T14:32:08Z' },
+    { seq: 3, created_at: '2026-12-17T14:32:08Z' },
+  ];
+  assert.equal(restoredVersion({ at: '2026-12-17T14:32:08Z', version: 3 }, versions)?.seq, 3, 'two versions of one moment are not told apart by the one named');
+  assert.equal(restoredVersion({ at: '2026-12-17T14:32:08Z' }, versions)?.seq, 4, 'an older restorer\'s version is not found by its moment');
+  assert.equal(restoredVersion({ at: '2026-12-17T14:32:08Z', version: 9 }, versions), undefined, 'a version no longer listed is guessed');
 });

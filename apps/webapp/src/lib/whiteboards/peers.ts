@@ -22,7 +22,7 @@ export interface Peer {
   /** How often this person revealed every covered note (*Reveal*, §10.2). */
   reveal?: number;
   /** How often this person brought a version back, and the last one's time (D-28). */
-  restore?: { seq: number; at: string };
+  restore?: { seq: number; at: string; version?: number };
   /** The frame this person presents (§10.3), and their pointer's trail: x and y pairs, oldest first (§10.5). */
   presenting?: string;
   trail?: number[];
@@ -44,10 +44,10 @@ export function peersOf(states: Map<number, unknown>, self: number, someone: str
   const out: Peer[] = [];
   states.forEach((state, id) => {
     if (id === self || !state) return;
-    const s = state as { account?: unknown; name?: unknown; cursor?: Point; view?: PeerView; writes?: unknown; summon?: { seq?: unknown }; reveal?: { seq?: unknown }; restore?: { seq?: unknown; at?: unknown }; presenting?: { frame?: unknown }; trail?: unknown };
+    const s = state as { account?: unknown; name?: unknown; cursor?: Point; view?: PeerView; writes?: unknown; summon?: { seq?: unknown }; reveal?: { seq?: unknown }; restore?: { seq?: unknown; at?: unknown; version?: unknown }; presenting?: { frame?: unknown }; trail?: unknown };
     const summon = typeof s.summon?.seq === 'number' ? s.summon.seq : undefined;
     const reveal = typeof s.reveal?.seq === 'number' ? s.reveal.seq : undefined;
-    const restore = typeof s.restore?.seq === 'number' && typeof s.restore.at === 'string' && s.restore.at.length <= RESTORE_AT_LENGTH ? { seq: s.restore.seq, at: s.restore.at } : undefined;
+    const restore = typeof s.restore?.seq === 'number' && typeof s.restore.at === 'string' && s.restore.at.length <= RESTORE_AT_LENGTH ? { seq: s.restore.seq, at: s.restore.at, ...(Number.isInteger(s.restore.version) ? { version: s.restore.version as number } : {}) } : undefined;
     const presenting = typeof s.presenting?.frame === 'string' ? s.presenting.frame : undefined;
     // Another client's trail is read only as pairs of numbers within the bound: anything else draws nothing.
     const trail = Array.isArray(s.trail) && s.trail.length <= TRAIL_NUMBERS && s.trail.length % 2 === 0 && s.trail.every((n) => typeof n === 'number' && Number.isFinite(n)) ? (s.trail as number[]) : undefined;
@@ -203,6 +203,14 @@ export function summoner(peers: readonly Peer[], seen: Map<number, number>): Pee
  */
 export function revealer(peers: readonly Peer[], seen: Map<number, number>): Peer | undefined {
   return risen(peers, seen, (peer) => peer.reveal);
+}
+
+/**
+ * The version a restore brought back, among those listed: the one the restorer names by
+ * `version`; from a restorer of an earlier release, which names none, the one of its moment.
+ */
+export function restoredVersion<V extends { readonly seq: number; readonly created_at: string }>(restore: { readonly at: string; readonly version?: number }, versions: readonly V[]): V | undefined {
+  return restore.version !== undefined ? versions.find((each) => each.seq === restore.version) : versions.find((each) => each.created_at === restore.at);
 }
 
 /**

@@ -54,7 +54,7 @@ import { firstPageOf, type FirstPage } from '../../files/firstPage.ts';
 import { viewer } from '../../files/viewer.svelte.ts';
 import { viewOf as fileViewOf } from '../../files/viewing.ts';
 import { formatFileSize } from '../../i18n/bytes.ts';
-import { formatDateTime } from '../../i18n/datetime.ts';
+import { formatDateTime, formatDateTimeAmong } from '../../i18n/datetime.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { formatCount } from '../../i18n/number.ts';
 import { renderProblem, type RenderedProblem } from '../../problem.ts';
@@ -62,7 +62,9 @@ import { keyboardTool } from '../keys.ts';
 import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse, opensOptions } from '../dock.ts';
 import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
+import { restoredVersion } from '../peers.ts';
 import { isMarkUnknown, keepThenReplace, versionWords } from '../restore.ts';
+import type { RestoredVersion } from './presence.svelte.ts';
 import { backCode, besideCode, changedCode, isWordKind, offerState, putBackOf, unkeptCode, wordsLeft, type Offer, type OfferState } from '../editgone.ts';
 import { kindCode } from '../bars.ts';
 import { AskedReferences, UnresolvedCards, CARD_SIZES, cardKind, cardPath, cardReferences, dependencyRowState, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
@@ -296,7 +298,7 @@ export class BoardStore {
   editing = $state<string | undefined>(undefined);
   draft = $state('');
   /** Tells the others that this device brought a version back (D-28): the presence's `restored`. */
-  onRestored: ((at: string) => void) | undefined;
+  onRestored: ((at: string, version: number) => void) | undefined;
   /** Tells the others that this device's undo took its restore back: their message of it closes. */
   onRestoreUndone: (() => void) | undefined;
   /** The step of this device's last restore while the others' message of it may stand. */
@@ -1810,10 +1812,12 @@ export class BoardStore {
    * The name of the version saved at `at`, read from the history, where it has one: the message that
    * another person brought it back names it (D-28). None where the history cannot be read.
    */
-  async versionNamed(at: string): Promise<string | undefined> {
+  async restoredVersion(restore: { at: string; version?: number }): Promise<RestoredVersion | undefined> {
     try {
-      this.versions = await whiteboards.versions(this.board.id);
-      return this.versions.find((version) => version.created_at === at)?.name ?? undefined;
+      const versions = await whiteboards.versions(this.board.id);
+      this.versions = versions;
+      const found = restoredVersion(restore, versions);
+      return found && { name: found.name, when: formatDateTimeAmong(found.created_at, versions.map((each) => each.created_at), messages.locale) };
     } catch {
       return undefined;
     }
@@ -1926,7 +1930,7 @@ export class BoardStore {
           return replaced;
         },
         replaced: () => {
-          this.onRestored?.(version.created_at);
+          this.onRestored?.(version.created_at, seq);
           this.#restoreStep = step;
           this.selected = [];
           // A version that names covers switches private mode on (§10.2): said as the switch says it.
