@@ -10720,7 +10720,7 @@
   "app.live.became_live": "Änderungen werden jetzt gezeigt, während sie passieren.",
   "app.live.lost": "Änderungen kommen gerade nicht an. Es wird noch einmal versucht.",
   "app.live.paused": "Live-Aktualisierungen pausieren, solange der Server ausgelastet ist. Änderungen kommen weiter an, etwas später.",
-  "app.live.device_offline": "Dieses Gerät hat kein Netz. Deine Änderungen bleiben hier und werden gesendet, sobald das Netz wieder da ist.",
+  "app.live.device_offline": "Dieses Gerät hat kein Netz. Änderungen an dem, was auf ihm gespeichert ist, bleiben hier und werden gesendet, sobald das Netz wieder da ist.",
   "app.live.reloaded": "Alles wird neu geladen: Dieser Tab war zu lange weg, um aufzuholen.",
   "app.live.access_revoked": "Du hast keinen Zugang mehr dazu. Jemand hat geändert, wer es lesen darf.",
   "app.live.access_revoked_short": "Zugang entfernt",
