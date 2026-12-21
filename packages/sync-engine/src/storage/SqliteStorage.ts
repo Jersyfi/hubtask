@@ -54,6 +54,25 @@ function escaped(text: string): string {
   return out;
 }
 
+/**
+ * The writes of each record, in the order they were made, across every `SqliteStorage` of the
+ * page: the shell runs its commands off the main thread in no fixed order, so two saves of one
+ * record could land reversed, and a read and a delete of `deleteIf` could have another write come
+ * between them. The installed app is one window, so this page makes every call its copy gets.
+ */
+const writing = new Map<string, Promise<unknown>>();
+
+function inOrder<T>(record: string, write: () => Promise<T>): Promise<T> {
+  const before = writing.get(record) ?? Promise.resolve();
+  const done = before.then(write, write);
+  const settled = done.then(() => undefined, () => undefined);
+  writing.set(record, settled);
+  void settled.then(() => {
+    if (writing.get(record) === settled) writing.delete(record);
+  });
+  return done;
+}
+
 export class SqliteStorage implements Storage {
   readonly #name: string;
   readonly #call: ShellCall;
@@ -69,11 +88,26 @@ export class SqliteStorage implements Storage {
   }
 
   async put<T>(collection: string, id: string, value: T): Promise<void> {
-    await this.#call('copy_put', { name: this.#name, collection, id, value: JSON.stringify(await written(value)) });
+    // Written down at the call, and queued at the call, so a later put cannot overtake it.
+    const text = written(value).then((each) => JSON.stringify(each));
+    await inOrder(this.#record(collection, id), async () => this.#call('copy_put', { name: this.#name, collection, id, value: await text }));
   }
 
   async delete(collection: string, id: string): Promise<void> {
-    await this.#call('copy_delete', { name: this.#name, collection, id });
+    await inOrder(this.#record(collection, id), () => this.#call('copy_delete', { name: this.#name, collection, id }));
+  }
+
+  deleteIf<T>(collection: string, id: string, same: (held: T) => boolean): Promise<boolean> {
+    return inOrder(this.#record(collection, id), async () => {
+      const held = await this.#call('copy_get', { name: this.#name, collection, id });
+      if (typeof held !== 'string' || !same(read(held) as T)) return false;
+      await this.#call('copy_delete', { name: this.#name, collection, id });
+      return true;
+    });
+  }
+
+  #record(collection: string, id: string): string {
+    return `${this.#name}\u0000${collection}\u0000${id}`;
   }
 
   async all<T>(collection: string): Promise<readonly T[]> {

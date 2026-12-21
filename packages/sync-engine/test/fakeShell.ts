@@ -25,8 +25,19 @@ export class FakeShell {
   /** Every command, in order. */
   readonly commands: string[] = [];
 
+  /**
+   * Commands answered a timer later than they were called. The shell runs each command off the
+   * main thread, in no fixed order, so a command called later may land first.
+   */
+  readonly #late: ReadonlySet<string>;
+
+  constructor(late: readonly string[] = []) {
+    this.#late = new Set(late);
+  }
+
   readonly call: ShellCall = async (command, raw) => {
     await Promise.resolve();
+    if (this.#late.has(command)) await new Promise((resolve) => setTimeout(resolve, 5));
     this.commands.push(command);
     const { name, collection = '', id = '', value } = raw as unknown as Args;
     // The shell's commands take the identifier as a `String` (`lib.rs`): a call without one is

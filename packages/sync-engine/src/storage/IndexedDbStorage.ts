@@ -168,6 +168,32 @@ export class IndexedDbStorage implements Storage {
     await this.#write((store) => store.delete([collection, id]));
   }
 
+  /** One read-write transaction of its own: IndexedDB runs no other writer of the store inside it. */
+  async deleteIf<T>(collection: string, id: string, same: (held: T) => boolean): Promise<boolean> {
+    const database = await this.#open();
+    const transaction = database.transaction(STORE, 'readwrite');
+    const store = transaction.objectStore(STORE);
+    let deleted = false;
+    await new Promise<void>((resolve, reject) => {
+      const read = store.get([collection, id]);
+      read.onsuccess = () => {
+        const row = read.result as Row | undefined;
+        try {
+          if (row !== undefined && same(row.value as T)) {
+            store.delete([collection, id]);
+            deleted = true;
+          }
+        } catch (cause) {
+          reject(cause);
+        }
+      };
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error ?? new Error('indexeddb: the transaction was aborted'));
+      transaction.onerror = () => reject(transaction.error ?? new Error('indexeddb: the transaction failed'));
+    });
+    return deleted;
+  }
+
   async all<T>(collection: string): Promise<readonly T[]> {
     const rows = await this.#read((store) => store.index(BY_COLLECTION).getAll(collection));
     return (rows as Row[]).map((row) => row.value as T);

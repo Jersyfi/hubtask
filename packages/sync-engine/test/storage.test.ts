@@ -45,7 +45,8 @@ const IMPLEMENTATIONS: readonly Implementation[] = [
   {
     name: 'SqliteStorage',
     fresh: () => {
-      const shell = new FakeShell();
+      // A delete lands later than a command called after it, as the shell's order allows.
+      const shell = new FakeShell(['copy_delete']);
       const name = copyNameFor('https://hubtask.example', 'account-1');
       return {
         storage: new SqliteStorage(name, shell.call),
@@ -138,7 +139,57 @@ for (const { name, fresh } of IMPLEMENTATIONS) {
     await again.put('items', 'b', { id: 'b' });
     assert.deepEqual(await again.get('items', 'b'), { id: 'b' });
   });
+
+  test(`${name}: deleteIf deletes a record only as it was compared`, async () => {
+    const { storage } = fresh();
+    assert.equal(await storage.deleteIf('items', 'a', () => true), false, 'nothing held, nothing deleted');
+    await storage.put('items', 'a', { id: 'a', n: 1 });
+    assert.equal(await storage.deleteIf<{ n: number }>('items', 'a', (held) => held.n === 2), false);
+    assert.deepEqual(await storage.get('items', 'a'), { id: 'a', n: 1 });
+    assert.equal(await storage.deleteIf<{ n: number }>('items', 'a', (held) => held.n === 1), true);
+    assert.equal(await storage.get('items', 'a'), undefined);
+  });
+
+  // Another tab - another store over the same database, or another caller on the same page in the
+  // installed app - writes the record while the compare runs: the write is not deleted.
+  test(`${name}: deleteIf lets no other write of the record come between its read and its delete`, async () => {
+    const { storage, reopen } = fresh();
+    const other = reopen();
+    await storage.put('items', 'a', { id: 'a', n: 1 });
+    // Read later, as a tab reads another's record: the put's own transaction has completed, and
+    // the other tab's store is open.
+    assert.deepEqual(await other.get('items', 'a'), { id: 'a', n: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    let written: Promise<void> | undefined;
+    await storage.deleteIf<{ n: number }>('items', 'a', (held) => {
+      written = other.put('items', 'a', { id: 'a', n: 2 });
+      return held.n === 1;
+    });
+    await written;
+    assert.deepEqual(await storage.get('items', 'a'), { id: 'a', n: 2 }, 'the newer write was deleted');
+  });
 }
+
+test('SqliteStorage: two writes of one record land in the order they were made, whatever order the shell answers in', async () => {
+  const shell = new FakeShell();
+  const name = copyNameFor('https://hubtask.example', 'account-1');
+  // The shell runs each command off the main thread: the first put is the slower one here.
+  let puts = 0;
+  const slow: typeof shell.call = async (command, args) => {
+    if (command === 'copy_put') {
+      const wait = puts === 0 ? 20 : 0;
+      puts += 1;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+    return shell.call(command, args);
+  };
+  const storage = new SqliteStorage(name, slow);
+  await Promise.all([
+    storage.put('live_unsent', 'page:p1:7', { n: 1 }),
+    storage.put('live_unsent', 'page:p1:7', { n: 2 }),
+  ]);
+  assert.deepEqual(await storage.get('live_unsent', 'page:p1:7'), { n: 2 }, 'the older save landed last');
+});
 
 test('IndexedDbStorage: the database name is the origin and the account, so two accounts never share one', () => {
   assert.equal(databaseNameFor('https://hubtask.example', 'acc-1'), 'hubtask:https://hubtask.example:acc-1');

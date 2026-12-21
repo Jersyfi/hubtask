@@ -916,6 +916,10 @@ class CrashingStorage implements Storage {
     this.#write(collection);
     await this.#inner.delete(collection, id);
   }
+  async deleteIf<T>(collection: string, id: string, same: (held: T) => boolean) {
+    this.#write(collection);
+    return this.#inner.deleteIf(collection, id, same);
+  }
 }
 
 test('an addition whose answer was lost is answered again with its placed element, and the removal after it follows', async () => {
