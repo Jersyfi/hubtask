@@ -51,9 +51,8 @@ export interface StoredRecord<T> {
    */
   readonly pending?: true;
   /**
-   * A record the server has told us is gone. Kept rather than removed until the next full pull
-   * confirms it, because a deletion that arrives before the write that caused it would otherwise
-   * resurrect the row (`offline-sync.md` §5).
+   * Written by nothing: a deletion removes the record. Older reads of the web app still skip a
+   * record that carries it.
    */
   readonly tombstone?: true;
 }
