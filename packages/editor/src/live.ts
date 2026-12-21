@@ -469,11 +469,13 @@ export class LiveDocument {
     this.#settle(vector);
     const parts = this.#parts(vector);
     if (parts === undefined) {
-      // Nothing the server could apply fits: sent, it would be stored and never read.
+      // Nothing the server could apply fits: sent, it would be stored and never read. The page is
+      // still the live document's, so the person sees the kept words and can make them smaller.
       const socket = this.#socket;
       this.#socket = undefined;
       socket?.close(1000);
       this.#dropped();
+      this.#syncedOnce();
       this.#refuseTooLarge();
       return true;
     }
@@ -481,11 +483,14 @@ export class LiveDocument {
     // Sent is not stored: the records stay kept until a later hand-out covers them.
     this.#answeredCount = this.#unsentCount;
     if (this.#unsentCount > 0) this.#setUnsent(0);
-    if (!this.#synced) {
-      this.#synced = true;
-      this.#options.onSynced?.();
-    }
+    this.#syncedOnce();
     return true;
+  }
+
+  #syncedOnce(): void {
+    if (this.#synced) return;
+    this.#synced = true;
+    this.#options.onSynced?.();
   }
 
   /**

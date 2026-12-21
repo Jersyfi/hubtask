@@ -851,3 +851,32 @@ test('a change the application marks unkept is sent, and a dropped connection ne
   assert.equal(live.unsent, 1, 'the seed is counted as a change that waits');
   assert.equal(kept.kept.length, 1, 'the seed is kept on the device');
 });
+
+/** What the server holds after its log and the device's kept records, as a document opened again. */
+function reopened(log: readonly Uint8Array[], kept: readonly Uint8Array[]): string {
+  const device = new Y.Doc();
+  for (const update of [...log, ...kept]) Y.applyUpdate(device, update);
+  return device.getText('t').toString();
+}
+
+// a13, the local refusal: nothing the server could apply fits. The writer is still synced once,
+// so the page is the live document's, its kept words shown and open to making smaller.
+test('the local refusal syncs the writer once, and keeps its words', async (t) => {
+  const socket = new FakeSocket();
+  const doc = new Y.Doc();
+  const kept = keeper();
+  let synced = 0;
+  const live = new LiveDocument(doc, { open: () => socket, writable: true, keep: kept, onSynced: () => { synced += 1; }, schedule: () => () => {} });
+  t.after(() => live.destroy());
+  const other = new Y.Doc();
+  other.getText('t').insert(0, 'o'.repeat(1_200_000));
+  Y.applyUpdate(doc, Y.encodeStateAsUpdate(other), live);
+  doc.getText('t').insert(0, 'x');
+  await flush();
+  socket.open();
+  socket.push(new Uint8Array([102, 0]));
+  socket.push(serverStep1());
+  assert.equal(live.refusedFor, 'too_large');
+  assert.equal(synced, 1, 'the refused writer was never synced');
+  assert.ok(kept.kept.length > 0);
+});
