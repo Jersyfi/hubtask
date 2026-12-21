@@ -705,3 +705,17 @@ test('a reader is synced and handed out on 102, even with nothing handed out bef
   assert.equal(live.isHandedOut, true);
   assert.equal(synced, 1);
 });
+
+// contract.md §5: the server sends 102 to every connection, a writer's before its state vector. A
+// writer is synced by its answer to that vector, once it knows whether anything was handed out.
+test('a writer handed 102 before an empty state vector is synced after it, handed empty', async (t) => {
+  const socket = new FakeSocket();
+  const seen: boolean[] = [];
+  const live: LiveDocument = new LiveDocument(new Y.Doc(), { open: () => socket, writable: true, onSynced: () => { seen.push(live.handedEmpty); } });
+  t.after(() => live.destroy());
+  await flush();
+  socket.open();
+  socket.push(new Uint8Array([102, 0]));
+  socket.push(serverStep1());
+  assert.deepEqual(seen, [true]);
+});

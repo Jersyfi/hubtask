@@ -377,9 +377,10 @@ export class LiveDocument {
         return;
       }
       case MESSAGE_HANDED_OUT: {
-        // The server's hand-out ended: a reader's, which no state vector ends, is synced here.
+        // The server's hand-out ended: a reader's, which no state vector ends, is synced here. A
+        // writer's comes before its state vector, and is synced by its answer to it.
         this.#handedOut = true;
-        if (!this.#synced) {
+        if (!this.#options.writable && !this.#synced) {
           this.#synced = true;
           this.#options.onSynced?.();
         }

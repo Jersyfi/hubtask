@@ -901,6 +901,29 @@ test('chromium: a writer whose copy of a covered note was kept on the device off
   assert.deepEqual(thrown, []);
 });
 
+// contract.md §5: the server ends every hand-out with 102, a writer's before its state vector, so
+// the first writer seeds the board only once that vector says the live document is empty.
+test('chromium: the first writer of a board with a saved scene and an empty live document, handed 102 before the state vector as the server hands it, sees the saved scene and a save keeps it (UC-CNV-05 check 7)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }], { drawing: [Buffer.from([102, 0]), Buffer.from([0, 0, 1, 0])] });
+  const [{ page, context, failures }] = people;
+  t.after(() => context.close());
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+  const objects = page.getByRole('application').locator('g.object');
+  for (const id of ['s1', 's2', 's3']) await objects.and(page.locator(`[data-id="${id}"]`)).waitFor({ timeout: 10_000 });
+  const saving = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID) && (request.postData() ?? '').includes('New thought'), { timeout: 20_000 });
+  await page.getByRole('application').focus();
+  await page.keyboard.press('n');
+  await page.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => !!document.activeElement?.closest('.editor'), null, { timeout: 5_000 });
+  await page.keyboard.type('New thought');
+  await page.keyboard.press('Escape');
+  const sent = (await saving).postDataJSON().elements ?? [];
+  assert.deepEqual(ELEMENTS.map((e) => e.id).filter((id) => !sent.some((e) => e.id === id)), [], 'the save left out objects of the saved scene');
+  for (const id of ['s1', 's2', 's3']) await objects.and(page.locator(`[data-id="${id}"]`)).waitFor({ timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: Present shows the frames without the chrome, stepped by its keys with a counter, the pointer\'s trail reaching the others, and Esc ends it (UC-CNV-05 check 8)', async (t) => {
   const browser = await sharedChromium(t);
   const people = await session(browser, [{ account: ACCOUNT, writable: true }, { account: OTHER, writable: true }]);
