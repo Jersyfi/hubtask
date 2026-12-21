@@ -980,3 +980,77 @@ func TestAPurgedHubTakesTheFieldClocksOfItsPagesAndBoards(t *testing.T) {
 		}
 	}
 }
+
+// A collection's labels and buckets go with it by cascade, and an entry's reminders and series
+// with it: each is stamped when it changes (UpdateLabel, UpdateBucket, ChangeReminder, the series),
+// so the purge takes their field clocks itself (data-catalog.md, `field_clock`, "with the entity").
+func TestAPurgeTakesTheFieldClocksOfWhatGoesByCascade(t *testing.T) {
+	ctx := context.Background()
+	pool := adminPool(ctx, t)
+	collection := collectionFor(ctx, t, tenantA, authorA)
+	label, bucket := freshID(t), freshID(t)
+	if _, err := pool.Exec(ctx, `INSERT INTO label (id, tenant_id, collection_id, name, color_token)
+		VALUES ($1, $2, $3, 'L', 'label-1')`, label.String(), tenantA.String(), collection.String()); err != nil {
+		t.Fatalf("writing a label: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO bucket (id, tenant_id, collection_id, name, order_key)
+		VALUES ($1, $2, $3, 'B', 'a')`, bucket.String(), tenantA.String(), collection.String()); err != nil {
+		t.Fatalf("writing a bucket: %v", err)
+	}
+
+	entries := collectionFor(ctx, t, tenantA, authorA)
+	task := taskIn(tenantA, authorA, entries, freshID(t), "Weekly shop", "a0")
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		_, err := itemRepo().Insert(ctx, task)
+		return err
+	}); err != nil {
+		t.Fatalf("writing the entry: %v", err)
+	}
+	reminder, rule := freshID(t), freshID(t)
+	if _, err := pool.Exec(ctx, `INSERT INTO reminder (id, tenant_id, item_id, offset_spec)
+		VALUES ($1, $2, $3, 'REL:-PT1H')`, reminder.String(), tenantA.String(), task.ID.String()); err != nil {
+		t.Fatalf("writing a reminder: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO recurrence_rule (id, tenant_id, source_item_id, rrule, time_zone, mode)
+		VALUES ($1, $2, $3, 'FREQ=WEEKLY', 'UTC', 'ON_SCHEDULE')`,
+		rule.String(), tenantA.String(), task.ID.String()); err != nil {
+		t.Fatalf("writing a series: %v", err)
+	}
+
+	clocked := map[shared.ID]string{label: "label", bucket: "bucket", reminder: "reminder", rule: "recurrence_rule"}
+	for id, entity := range clocked {
+		for _, tenant := range []shared.ID{tenantA, tenantB} {
+			if _, err := pool.Exec(ctx, `INSERT INTO field_clock (tenant_id, entity, entity_id, field, hlc)
+				VALUES ($1, $2, $3, 'name', '1797806278803:00000:device-1')`,
+				tenant.String(), entity, id.String()); err != nil {
+				t.Fatalf("writing a clock: %v", err)
+			}
+		}
+	}
+
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		if _, err := trashRepo().PurgeItems(ctx, []shared.ID{task.ID}); err != nil {
+			return err
+		}
+		_, err := trashRepo().PurgeContainers(ctx, []shared.ID{collection})
+		return err
+	}); err != nil {
+		t.Fatalf("purging: %v", err)
+	}
+	if n := countIn(ctx, t, `SELECT count(*) FROM reminder WHERE id = $1`, reminder.String()); n != 0 {
+		t.Fatal("the entry's reminder outlived it")
+	}
+	if n := countIn(ctx, t, `SELECT count(*) FROM label WHERE id = $1`, label.String()); n != 0 {
+		t.Fatal("the collection's label outlived it")
+	}
+	for id, entity := range clocked {
+		if n := countIn(ctx, t, `SELECT count(*) FROM field_clock WHERE tenant_id = $1 AND entity_id = $2`,
+			tenantA.String(), id.String()); n != 0 {
+			t.Errorf("%d clocks of the %s stayed after the purge", n, entity)
+		}
+		if n := countIn(ctx, t, `SELECT count(*) FROM field_clock WHERE tenant_id = $1 AND entity_id = $2`,
+			tenantB.String(), id.String()); n != 1 {
+			t.Errorf("another workspace's clock under the %s's identifier went", entity)
+		}
+	}
+}
