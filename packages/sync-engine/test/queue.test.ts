@@ -1154,3 +1154,17 @@ test('a read held behind a push that does not reach the server leaves the predic
   assert.deepEqual(shown.slice(shown.findIndex((each) => each.endsWith(':Offline edit'))).filter((each) => each.endsWith(':Buy milk')), [], 'the older value was shown over the queued edit');
   assert.ok(shown.at(-1)?.endsWith(':Offline edit'));
 });
+
+test('a queue listener that throws fails no write that was queued, and reaches onListenerError', async () => {
+  const thrown: unknown[] = [];
+  const { transport, engine } = await synced(new MemoryStorage(), new FixedClock(1_700_000_000_000), { onListenerError: (error) => thrown.push(error) });
+  const broken = new Error('a status line failed');
+  engine.queue(() => {
+    throw broken;
+  });
+  transport.down = true;
+  const prediction = await engine.mutate<{ title: string }>('PATCH', `/items/${ITEM}`, { title: 'Offline edit' }, { invalidates: [`/items/${ITEM}`] });
+  assert.equal(prediction.title, 'Offline edit');
+  assert.equal(engine.queueState.count, 1);
+  assert.ok(thrown.length >= 2 && thrown.every((each) => each === broken), 'the throws did not reach onListenerError');
+});

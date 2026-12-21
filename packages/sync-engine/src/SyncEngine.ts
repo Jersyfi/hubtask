@@ -1242,7 +1242,7 @@ export class SyncEngine {
    */
   queue(listener: (state: QueueState) => void): Unsubscribe {
     this.#queueListeners.add(listener);
-    listener(this.#queueState);
+    this.#tell(listener, this.#queueState);
     return () => {
       this.#queueListeners.delete(listener);
     };
@@ -1325,7 +1325,7 @@ export class SyncEngine {
     };
     if (session?.aborted) return;
     this.#queueState = state;
-    for (const listener of this.#queueListeners) listener(state);
+    for (const listener of this.#queueListeners) this.#tell(listener, state);
   }
 
   /**
@@ -2277,7 +2277,8 @@ export class SyncEngine {
     for (const listener of entry.listeners) this.#tell(listener, state);
   }
 
-  #tell<T>(listener: Listener<T>, state: ResourceState<T>): void {
+  /** A listener's throw is the screen's: it reaches `onListenerError`, never the write that published. */
+  #tell<S>(listener: (state: S) => void, state: S): void {
     try {
       listener(state);
     } catch (error) {
