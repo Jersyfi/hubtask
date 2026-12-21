@@ -11,6 +11,7 @@ import type { ConflictRecord, QueuedKind, QueueState, RejectedMutation, StoredRe
 
 import { engine } from './engine.ts';
 import { ENTITY_PLACES, PLACE_KINDS, fieldRefusals, placeRefusalCode } from './queueplaces.ts';
+import { announcer } from '../announce.svelte.ts';
 import { messages, t } from '../i18n/i18n.svelte.ts';
 
 /** The message code for a mutation kind, and for a patch the field that moved. */
@@ -131,6 +132,9 @@ class QueueView {
   #refused = $state<readonly ListedRefusal[]>([]);
   /** The entries a queued change names: what a row marks as on its way. */
   #pendingItems = $state<ReadonlySet<string>>(new Set());
+  /** When this page load first started the queue, and the refused moves already said since. */
+  #since: number | undefined;
+  readonly #said = new Set<string>();
 
   get count(): number {
     return this.#state.count;
@@ -170,6 +174,7 @@ class QueueView {
   }
 
   start(): () => void {
+    this.#since ??= Date.now();
     return engine.queue((state) => {
       this.#state = state;
       void this.#spell(state);
@@ -199,7 +204,22 @@ class QueueView {
     }
     this.#queued = listed;
     this.#refused = refused;
+    this.#sayRefusedMoves(refused);
     this.#pendingItems = new Set(pending.map((change) => change.itemId || (PLACE_KINDS[change.kind as keyof typeof PLACE_KINDS] ? change.entityId ?? '' : '')).filter((id) => id !== ''));
+  }
+
+  /**
+   * A move refused on its return is said once, wherever the frame stands (clients.md §4): only one
+   * refused after this page load started the queue, by its own moment, so a stored refusal read a
+   * moment after the start is not said again after a reload.
+   */
+  #sayRefusedMoves(refused: readonly ListedRefusal[]): void {
+    const since = this.#since ?? Number.POSITIVE_INFINITY;
+    for (const change of refused) {
+      if (this.#said.has(change.id) || !PLACE_KINDS[change.record.kind as keyof typeof PLACE_KINDS] || change.record.at < since) continue;
+      this.#said.add(change.id);
+      announcer.say(change.reason);
+    }
   }
 
   async dismiss(id: string): Promise<void> {

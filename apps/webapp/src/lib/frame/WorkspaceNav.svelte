@@ -595,22 +595,20 @@
   function waitingOf(id: string): { waitingLabel?: string } {
     return queue.isPending(id) ? { waitingLabel: t('app.nav.waiting') } : {};
   }
-  // A move refused on its return puts the row back from the copy; the reason is said once, and
-  // the focus stays where it is (clients.md §4).
-  const refusalsSaid = new Set<string>();
-  let refusalsSeen = false;
+  // A move refused on its return puts the row back from the copy; the queue says why (C-101), and
+  // the focus stays where it is (clients.md §4). The row is back where the server keeps it, so an
+  // *Undo* of the move would move it again: it goes.
+  const refusalsSeen = new Set<string>();
+  let isFirstLook = true;
   $effect(() => {
     const refused = queue.refused;
     untrack(() => {
       for (const change of refused) {
-        if (refusalsSaid.has(change.id)) continue;
-        refusalsSaid.add(change.id);
-        if (!refusalsSeen || !['PAGE_MOVE', 'WHITEBOARD_MOVE', 'CONTAINER_REORDER'].includes(change.record.kind)) continue;
-        // The row is back where the server keeps it: an *Undo* of the move would move it again.
-        movedToast?.dismiss();
-        announcer.say(change.reason);
+        if (refusalsSeen.has(change.id)) continue;
+        refusalsSeen.add(change.id);
+        if (!isFirstLook && ['PAGE_MOVE', 'WHITEBOARD_MOVE', 'CONTAINER_REORDER'].includes(change.record.kind)) movedToast?.dismiss();
       }
-      refusalsSeen = true;
+      isFirstLook = false;
     });
   });
 

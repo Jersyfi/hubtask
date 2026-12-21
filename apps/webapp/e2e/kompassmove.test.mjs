@@ -492,6 +492,57 @@ test('UC-WRK-38 check 8: a move refused on its return goes back where the server
   await page.locator('.list').getByText(why).first().waitFor({ timeout: 10_000 });
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/sync-queue-panel-refused.png` });
 
+  // Said once: after a reload the refusal is still listed and not said again.
+  await page.addInitScript(heard);
+  await page.reload();
+  await trigger(page).click();
+  await page.getByText('1 change not accepted').first().waitFor({ timeout: 15_000 });
+  await page.locator('.list').getByText(why).first().waitFor({ timeout: 10_000 });
+  await row(page, 'Onboarding').waitFor({ timeout: 10_000 });
+  assert.ok(!(await page.evaluate(() => window.heard)).some((each) => each.includes(why)), 'the refusal was said again after a reload');
+  assert.deepEqual(record.moves, []);
+  assert.deepEqual(failures, []);
+});
+
+/** Before the app starts: every sentence the announcement region holds, kept in `window.heard`. */
+function heard() {
+  window.heard = [];
+  new MutationObserver(() => {
+    const said = document.querySelector('.announcement')?.textContent ?? '';
+    if (said && window.heard.at(-1) !== said) window.heard.push(said);
+  }).observe(document, { childList: true, characterData: true, subtree: true });
+}
+
+test('UC-WRK-38 check 8: a move refused while the phone shows Today, without the tree, is said', async (t) => {
+  const browser = await sharedChromium(t);
+  const record = recorder();
+  const server = pushing(record, () => ({
+    result: 'REJECTED', error: { code: 'validation_failed', message_code: 'pages.parent_cycle' }, server_state: ONBOARDING,
+  }));
+  const { page, failures, close } = await open(browser, { path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, features: { offline_moves: true }, extra: server.extra });
+  t.after(close);
+  await row(page, 'Onboarding').waitFor({ timeout: 10_000 });
+  await copyHolds(page, 'pages', ONBOARDING.id, ACCOUNT.id);
+  await copyHolds(page, 'meta', 'position', ACCOUNT.id);
+  await page.locator('.sync .trigger[data-connection="connected"]').waitFor({ timeout: 15_000 });
+  record.state.offline = true;
+  await page.context().setOffline(true);
+  await row(page, 'Onboarding').focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  await row(page, 'Onboarding').locator('.waiting').waitFor({ state: 'attached', timeout: 10_000 });
+  await waitingSaid(page, '1 change is waiting to be sent');
+
+  // The phone's width, on Today: no tree is drawn.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Today' }).click();
+  await page.waitForFunction(() => !document.querySelector('[role="treeitem"]'), null, { timeout: 10_000 });
+  await page.evaluate(heard);
+
+  record.state.offline = false;
+  await page.context().setOffline(false);
+  const why = 'A page cannot sit under itself or one of its own pages.';
+  await page.waitForFunction((words) => window.heard.some((each) => each.includes(words)), why, { timeout: 30_000 });
+  assert.equal(server.pushes.length, 1);
   assert.deepEqual(record.moves, []);
   assert.deepEqual(failures, []);
 });
