@@ -159,8 +159,10 @@
   const current = $derived(chosen === 'jumble' ? undefined : (chosen ?? door?.collectionId ?? currentCollectionId ?? itemCollectionId));
   const hubHere = $derived(current ? (containers.find(current)?.parent_id ?? undefined) : currentHubId);
 
-  // Every hub's collections while open, so `@` finds a collection wherever it is.
-  const hubIds = $derived(isOpen ? containers.hubs.map((hub) => hub.id).join(',') : '');
+  // Every hub's collections while open, so `@` finds a collection wherever it is - from the first
+  // `@` typed, so that a page holding the field in place reads no hub for it until then.
+  const namesPlace = $derived(text.includes('@'));
+  const hubIds = $derived(isOpen && namesPlace ? containers.hubs.map((hub) => hub.id).join(',') : '');
   $effect(() => {
     if (hubIds === '') return;
     return openLevels();
