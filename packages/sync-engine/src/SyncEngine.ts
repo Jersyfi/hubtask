@@ -1122,7 +1122,8 @@ export class SyncEngine {
         stale.push(...(mutation.invalidates ?? []));
         // An older server in a rolling update never moved the place and names no state; no pull
         // brings it back, so the copy is read again whole.
-        if (result.result === 'REJECTED' && placeOf(mutation.kind) && unknownKind(result)) {
+        // An ended session's answer asks nothing of the copy the next session holds.
+        if (result.result === 'REJECTED' && placeOf(mutation.kind) && unknownKind(result) && !session.aborted) {
           await this.#askSnapshot('place', true);
         }
       }
