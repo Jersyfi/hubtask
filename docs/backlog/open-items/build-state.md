@@ -65,7 +65,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | 1 Supply chain and CI | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: alert 153 | `stages/s1.md` |
 | 2 Files, erasure and privacy | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959) | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: the single mode's words, the read across gone workspaces, a guest as owner | `stages/s3.md` |
-| 4 The copy on the device and the offline queue | built (2026-12-21): steps 1 to 9 and P-S4-21; waiting for checkpoint 4's review and one CI run | `stages/s4.md` |
+| 4 The copy on the device and the offline queue | built (2026-12-21): steps 1 to 9, P-S4-21, the interim review answered; waiting for checkpoint 4's review and one CI run | `stages/s4.md` |
 | 5 Live documents and the sync engine | open | `stages/s5.md` |
 | 5p1 Page restore, Part 1 | open | `stages/s5.md` |
 | 5p2 Page restore, Part 2, after its own review | open | `stages/s5.md` |
@@ -76,13 +76,13 @@ alone five times and its cause is found and recorded; it is never retried until 
 
 ## 5. Next step
 
-State on 2026-12-20:
+State on 2026-12-21:
 
-- Stage 4 (`stages/s4.md`): steps 1 to 9 built, P-S4-21 fixed (the purge takes a page's and a
-  board's field clocks). Next, exactly: checkpoint 4's independent review, then one CI run by
-  hand. What stays open is under *Not done* there: the waiting mark against the scene (a
-  design-system change, for stage 6), C-91's own test, a board's move in the integration test.
-  Nothing for the owner.
+- Stage 4 (`stages/s4.md`): steps 1 to 9 built, P-S4-21 fixed, the interim review of steps 1 to 7
+  answered (*Reviews*: twelve findings fixed, one answered). Next, exactly: checkpoint 4's
+  independent review, then one CI run by hand. Open under *Not done*: the waiting mark against
+  the scene (a design-system change, for stage 6). For the owner: the filing sweep after a
+  snapshot that skipped a kind (finding 7).
 
 - Stage 3 is built (`stages/s3.md`, *Record*). Steps 1 to 12 are built or measured; #1584
   builds no index and no rewrite in this run (C-76). Step 13 is built: #1407 in the web app
