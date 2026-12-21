@@ -21,21 +21,21 @@ export const PD = hub(101, 'Product development', 'orange');
 export const HOME = hub(102, 'Household', 'violet');
 export const OTHERS = ['Marketing', 'People', 'Finance', 'Facilities', 'Sales', 'Purchasing', 'Legal', 'Research', 'Support', 'Design', 'Data'].map((name, i) => hub(110 + i, name, 'blue'));
 export const HUBS = [PD, IT, HOME, ...OTHERS];
-export const collection = (n, parent, name, extra = {}) => ({ id: id(n), type: 'COLLECTION', parent_id: parent.id, name, order_key: `a${n}`, version: 1, ...extra, structure: { ...presetStructure('PROJECT'), settings: { ...presetStructure('PROJECT').settings, ...extra.structure?.settings } } });
-export const DESK = collection(200, IT, 'Service desk', { structure: { settings: { entry_types: { TASK: ['incident'] } } }, figure: { kind: 'DUE', due: 1 } });
-export const CHANGES = collection(201, IT, 'Changes', { figure: { kind: 'OPEN', open: 4 } });
-export const WEB = collection(210, PD, 'Web app', { figure: { kind: 'OPEN', open: 18 } });
-export const MOBILE = collection(212, PD, 'Mobile', { figure: { kind: 'OPEN', open: 12 } });
-export const DESIGN = collection(213, PD, 'Design', { figure: { kind: 'OPEN', open: 14 } });
-export const BUGS = collection(211, PD, 'Bugs', { figure: { kind: 'DUE', due: 3 } });
-export const TODO = collection(220, HOME, 'To do');
-export const COLLECTIONS = [DESK, CHANGES, WEB, MOBILE, DESIGN, BUGS, TODO];
 /** A day counted from today, as a calendar date where the walk runs: the app counts in local days. */
 export const day = (offset) => {
   const at = new Date();
   at.setDate(at.getDate() + offset);
   return [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 };
+export const collection = (n, parent, name, extra = {}) => ({ id: id(n), type: 'COLLECTION', parent_id: parent.id, name, order_key: `a${n}`, version: 1, ...extra, structure: { ...presetStructure('PROJECT'), settings: { ...presetStructure('PROJECT').settings, ...extra.structure?.settings } } });
+export const DESK = collection(200, IT, 'Service desk', { structure: { settings: { entry_types: { TASK: ['incident'] } } }, figure: { kind: 'DUE', due: 1, today: day(0) } });
+export const CHANGES = collection(201, IT, 'Changes', { figure: { kind: 'OPEN', open: 4, today: day(0) } });
+export const WEB = collection(210, PD, 'Web app', { figure: { kind: 'OPEN', open: 18, today: day(0) } });
+export const MOBILE = collection(212, PD, 'Mobile', { figure: { kind: 'OPEN', open: 12, today: day(0) } });
+export const DESIGN = collection(213, PD, 'Design', { figure: { kind: 'OPEN', open: 14, today: day(0) } });
+export const BUGS = collection(211, PD, 'Bugs', { figure: { kind: 'DUE', due: 3, today: day(0) } });
+export const TODO = collection(220, HOME, 'To do');
+export const COLLECTIONS = [DESK, CHANGES, WEB, MOBILE, DESIGN, BUGS, TODO];
 export const sprint = (n, at, name, endIn) => ({ id: id(n), collection_id: at.id, name, goal: '', start_on: day(endIn - 13), end_on: day(endIn), state: 'ACTIVE', unit: 'POINTS', committed_value: 0, committed_count: 29, completed_value: 0, completed_count: 18, started_at: null, closed_at: null, version: 1 });
 export const SPRINTS = { [WEB.id]: [sprint(600, WEB, 'Sprint 42', 5)], [MOBILE.id]: [sprint(601, MOBILE, 'Sprint 9', 8)] };
 // Product development's handbook: pages nested two deep, boards among them and one not yet filed.
