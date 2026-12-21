@@ -214,6 +214,51 @@ func (q *Queries) CountPageMedia(ctx context.Context, pageID pgtype.UUID) (int32
 	return column_1, err
 }
 
+const countPagesToReviewByHub = `-- name: CountPagesToReviewByHub :many
+SELECT hub_id, count(*)::integer AS pages
+FROM page
+WHERE page.tenant_id = current_tenant_id() AND page.hub_id = ANY($1::uuid[])
+  AND owner_id = $2::uuid
+  AND verified_until <= $3::timestamptz
+  AND deleted_at IS NULL AND archived_at IS NULL AND NOT template AND daily_for IS NULL
+  AND NOT EXISTS (SELECT 1 FROM post po WHERE po.tenant_id = page.tenant_id AND po.page_id = page.id)
+GROUP BY hub_id
+`
+
+type CountPagesToReviewByHubParams struct {
+	HubIds  []pgtype.UUID
+	OwnerID pgtype.UUID
+	Now     pgtype.Timestamptz
+}
+
+type CountPagesToReviewByHubRow struct {
+	HubID pgtype.UUID
+	Pages int32
+}
+
+// The hub list's review count (Container.viewer.pages_to_review): per hub named, the pages the
+// owner owns whose verification ran out by `now`, as the hub's page list shows them to review -
+// neither trashed, archived, a template, a daily note nor a post's page.
+func (q *Queries) CountPagesToReviewByHub(ctx context.Context, arg CountPagesToReviewByHubParams) ([]CountPagesToReviewByHubRow, error) {
+	rows, err := q.db.Query(ctx, countPagesToReviewByHub, arg.HubIds, arg.OwnerID, arg.Now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountPagesToReviewByHubRow{}
+	for rows.Next() {
+		var i CountPagesToReviewByHubRow
+		if err := rows.Scan(&i.HubID, &i.Pages); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countPendingPageDrafts = `-- name: CountPendingPageDrafts :one
 SELECT count(*)::int FROM page_draft d
 JOIN page p ON p.tenant_id = d.tenant_id AND p.id = d.page_id

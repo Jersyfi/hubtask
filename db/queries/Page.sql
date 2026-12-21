@@ -660,3 +660,16 @@ WHERE a.tenant_id = current_tenant_id()
   AND (sqlc.narg('hub_id')::uuid IS NULL OR a.collection_id IN (
     SELECT c.id FROM container c
     WHERE c.tenant_id = current_tenant_id() AND c.parent_id = sqlc.narg('hub_id')::uuid));
+
+-- name: CountPagesToReviewByHub :many
+-- The hub list's review count (Container.viewer.pages_to_review): per hub named, the pages the
+-- owner owns whose verification ran out by `now`, as the hub's page list shows them to review -
+-- neither trashed, archived, a template, a daily note nor a post's page.
+SELECT hub_id, count(*)::integer AS pages
+FROM page
+WHERE page.tenant_id = current_tenant_id() AND page.hub_id = ANY(sqlc.arg('hub_ids')::uuid[])
+  AND owner_id = sqlc.arg('owner_id')::uuid
+  AND verified_until <= sqlc.arg('now')::timestamptz
+  AND deleted_at IS NULL AND archived_at IS NULL AND NOT template AND daily_for IS NULL
+  AND NOT EXISTS (SELECT 1 FROM post po WHERE po.tenant_id = page.tenant_id AND po.page_id = page.id)
+GROUP BY hub_id;
