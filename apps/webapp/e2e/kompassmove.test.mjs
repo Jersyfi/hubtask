@@ -410,6 +410,8 @@ test('UC-WRK-38 check 8: offline a page\'s and a collection\'s move stand at onc
   await row(page, 'Onboarding').locator('.waiting').waitFor({ state: 'attached', timeout: 10_000 });
   assert.equal(await row(page, 'Onboarding').getAttribute('aria-level'), '2');
   assert.equal(await side(page).locator('.failure').count(), 0, 'the sidebar said a move needs a connection');
+  // The announcer says the new place and that it waits to be sent (clients.md §4, keyboard).
+  await page.waitForFunction(() => /Moved\. Position .* Waiting to be sent\./.test(document.querySelector('.announcement')?.textContent ?? ''), null, { timeout: 10_000 });
   // Queued before the next move is made: the order made is the order sent.
   await waitingSaid(page, '1 change is waiting to be sent');
   // A collection ranked by keys within its hub: Design above Mobile.
@@ -489,6 +491,7 @@ test('UC-WRK-38 check 8: a move refused on its return goes back where the server
   await page.getByText('1 change not accepted').first().waitFor({ timeout: 10_000 });
   await page.locator('.list').getByText(why).first().waitFor({ timeout: 10_000 });
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/sync-queue-panel-refused.png` });
+
   assert.deepEqual(record.moves, []);
   assert.deepEqual(failures, []);
 });

@@ -2777,6 +2777,7 @@
   "app.nav.cancelled": "Cancelled. Nothing changed.",
   "app.nav.moved": "Moved. Position {position} of {count} under {parent}.",
   "app.nav.moved_top": "Moved. Position {position} of {count}.",
+  "app.nav.moved_waiting": "{moved} Waiting to be sent.",
   "app.nav.may_not_order": "You may not change the order here.",
   "app.nav.move_to": "Move to…",
   "app.nav.move_row_to": "Move “{name}” to…",

@@ -361,6 +361,8 @@ New, en and de:
   Seitenleiste geändert"
 - `app.sync.where.unavailable` — en: "No longer available to you" — de: "Für dich nicht mehr
   verfügbar"
+- `app.nav.moved_waiting` — en: "{moved} Waiting to be sent." — de: "{moved} Wartet auf das
+  Senden." (the announcer's words after a move that was queued, below)
 
 First words for an existing code (binding words in `contract.md` §4):
 - `sync.capture_lost` — en: "The file waiting on this device to be uploaded is no longer here, so

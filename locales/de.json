@@ -2775,6 +2775,7 @@
   "app.nav.cancelled": "Abgebrochen. Nichts geändert.",
   "app.nav.moved": "Verschoben. Position {position} von {count} unter {parent}.",
   "app.nav.moved_top": "Verschoben. Position {position} von {count}.",
+  "app.nav.moved_waiting": "{moved} Wartet auf das Senden.",
   "app.nav.may_not_order": "Du darfst die Reihenfolge hier nicht ändern.",
   "app.nav.move_to": "Verschieben nach…",
   "app.nav.move_row_to": "„{name}“ verschieben nach…",

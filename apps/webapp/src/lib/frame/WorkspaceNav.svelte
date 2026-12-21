@@ -503,9 +503,9 @@
     pendingContent = { id, placement, isWaiting: false };
     land(id);
     const at = positionOf(after, id);
-    const said = at?.parent
+    const said = waitingWords(at?.parent
       ? t('app.nav.moved', { position: at.position, count: at.of, parent: at.parent.label })
-      : t('app.nav.moved_top', { position: at?.position ?? 1, count: at?.of ?? 1 });
+      : t('app.nav.moved_top', { position: at?.position ?? 1, count: at?.of ?? 1 }));
     if (isUndo) announcer.say(said);
     else movedToast = offerMoved(said, () => placeContent(id, before, true));
     return true;
@@ -675,6 +675,12 @@
     clearTimeout(landTimer);
     landTimer = setTimeout(() => (landed = undefined), ms);
   }
+  /**
+   * The new place, and when the move was queued that it waits to be sent (clients.md §4): a write
+   * is queued only while the queue holds something or the server is away, so a queue that holds
+   * something once the move returned holds it.
+   */
+  const waitingWords = (moved: string) => (queue.count > 0 ? t('app.nav.moved_waiting', { moved }) : moved);
   /** Says where the row stands now and offers the way back; the way back offers none. */
   function offerMoved(text: string, back: () => Promise<boolean>): ToastHandle {
     return toast.show({
@@ -707,7 +713,7 @@
       return false;
     }
     land(id);
-    const said = t('app.nav.moved_top', { position: to + 1, count: siblings.length });
+    const said = waitingWords(t('app.nav.moved_top', { position: to + 1, count: siblings.length }));
     if (isUndo || from < 0) announcer.say(said);
     else {
       const parent = container.parent_id;
