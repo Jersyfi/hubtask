@@ -44,7 +44,7 @@
 </script>
 
 <g class="card" class:chosen={ctx.chosen.has(e.id)} class:done={target?.completed} data-card-kind={kind.toLowerCase()} data-card-reach={reach} data-id={e.id}>
-  {#if target?.available && target.title}<title>{target.title}</title>{/if}
+  {#if target?.available && target.title}<title>{target.title}</title>{:else if reach === 'trashed'}<title>{t('app.whiteboards.card_trashed')}</title>{/if}
   <path d={outlinePath(e)} />
   {#if target?.available && kind !== 'ENTRY'}
     <!-- A page's or a board's card: its tile, its title, and for a board how many objects it holds. -->
@@ -130,6 +130,9 @@
         <rect class="card-placeholder" x={e.x + 12} y={e.y + 48 + i * 18 - 10.5} width={(e.width - 36) * part} height="7" />
       {/each}
     {/if}
+  {:else if reach === 'trashed'}
+    <g transform={`translate(${e.x + 12 + glyph / 2} ${e.y + 25})`} class="card-glyph quiet"><DrawnIcon name="trash" side="--fs-100" /></g>
+    <text x={e.x + 20 + glyph} y={e.y + 30} class="words quiet">{t('app.whiteboards.card_trashed')}</text>
   {:else}
     <text x={e.x + 12} y={e.y + 30} class="words quiet">{t('app.whiteboards.card_unavailable')}</text>
   {/if}

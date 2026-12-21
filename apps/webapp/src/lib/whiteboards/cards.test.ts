@@ -106,6 +106,13 @@ test('a card is pending until its target is resolved, then available or out of r
   assert.equal(cardState({ available: true }), 'available');
 });
 
+test('a card the server says is in the trash is trashed; any other refusal stays out of reach', () => {
+  assert.equal(cardState({ available: false, unavailable_reason: 'TRASHED' }), 'trashed');
+  assert.equal(cardState({ available: false }), 'unavailable');
+  // A reason beside an answer that is available changes nothing.
+  assert.equal(cardState({ available: true, unavailable_reason: 'TRASHED' }), 'available');
+});
+
 test('a change of the board\'s references asks only for those not asked yet, a request of a hundred each', () => {
   const asked = new AskedReferences();
   const refs = Array.from({ length: 250 }, (_, i) => ({ kind: 'ENTRY' as const, id: `id-${i}` }));

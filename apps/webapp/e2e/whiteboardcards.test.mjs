@@ -188,6 +188,31 @@ test('chromium: a page\'s card shows its title and a board\'s its title and how 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a card of an entry in the trash says *In the trash*, with no title, to a reader of its place; one out of reach says it is not available (scene live-trashed-card)', async (t) => {
+  const browser = await sharedChromium(t);
+  const trashed = '01a0e2e0-0000-7000-8000-00000000c0f1';
+  const hidden = '01a0e2e0-0000-7000-8000-00000000c0f2';
+  const elements = [
+    { id: 't1', kind: 'CARD', x: 0, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: trashed } },
+    { id: 'h1', kind: 'CARD', x: 320, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: hidden } },
+  ];
+  // As the server answers: the trashed entry its address and the reason alone, the other its address.
+  const targets = [{ kind: 'ENTRY', id: trashed, anchor: null, available: false, unavailable_reason: 'TRASHED' }];
+  const { context, failures, canvas } = await open(browser, { elements, targets });
+  t.after(() => context.close());
+  const trashedCard = canvas.locator('g.card[data-id=t1]');
+  const hiddenCard = canvas.locator('g.card[data-id=h1]');
+  // The words drawn on the card; its title element says them too, as its name.
+  await trashedCard.locator('text.words', { hasText: 'In the trash' }).waitFor({ timeout: 10_000 });
+  assert.equal(await trashedCard.getAttribute('data-card-reach'), 'trashed');
+  assert.equal((await trashedCard.locator('title').textContent()).trim(), 'In the trash', 'the card\'s name does not say it is in the trash');
+  assert.equal(await trashedCard.getByText('Not available to you').count(), 0);
+  assert.equal(await trashedCard.locator('.open-key').count(), 0, 'a trashed card opens its entry');
+  assert.equal(await hiddenCard.getByText('Not available to you').count(), 1);
+  assert.equal(await hiddenCard.getByText('In the trash').count(), 0, 'a card out of reach says it is in the trash');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a card\'s open mark opens in a new tab with Ctrl or ⌘ (D-39), and a web link\'s ↗ opens on a plain click as a card\'s mark does', async (t) => {
   const browser = await sharedChromium(t);
   const elements = [...CARDS, { id: 'l1', kind: 'LINK', x: 0, y: 200, width: 260, height: 64, url: 'https://example.org/plan' }];

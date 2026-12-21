@@ -244,6 +244,7 @@
     .card .card-glyph.pages { color: var(--product-pages-ink); stroke-width: var(--bw-ring); }
     .card .card-glyph.boards { color: var(--product-whiteboards-ink); stroke-width: var(--bw-ring); }
     .card .card-glyph.entries { color: var(--text-secondary); stroke-width: var(--bw-ring); }
+    .card .card-glyph.quiet { color: var(--text-subtle); stroke-width: var(--bw-ring); }
     /* Where a card's words will stand until it is resolved: quiet, without motion. */
     .card .card-placeholder { fill: var(--border-subtle); }
     .card .card-emoji { font-size: var(--fs-100); }

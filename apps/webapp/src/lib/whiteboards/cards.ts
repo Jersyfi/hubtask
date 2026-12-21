@@ -148,12 +148,14 @@ export function cardReferences(elements: readonly Element[], chipEntries: (e: El
 
 /**
  * What a card can say of its target: its title once resolved and the reader may see it, that it is
- * out of reach once resolved and not - offline, the device's copy answers so for what it does not
- * hold - and nothing in words while no answer arrived: a read under way or failed.
+ * in the trash where the server told a reader of its place so, that it is out of reach once
+ * resolved and not - offline, the device's copy answers so for what it does not hold - and nothing
+ * in words while no answer arrived: a read under way or failed.
  */
-export type CardState = 'pending' | 'unavailable' | 'available';
+export type CardState = 'pending' | 'unavailable' | 'trashed' | 'available';
 
-export const cardState = (target: { available: boolean } | undefined): CardState => (!target ? 'pending' : target.available ? 'available' : 'unavailable');
+export const cardState = (target: { available: boolean; unavailable_reason?: string } | undefined): CardState =>
+  !target ? 'pending' : target.available ? 'available' : target.unavailable_reason === 'TRASHED' ? 'trashed' : 'unavailable';
 
 /** An entry's status as its card shows it: the word, its category, and its state in the design system's `category` vocabulary, which tones it. */
 export interface CardStatus {
