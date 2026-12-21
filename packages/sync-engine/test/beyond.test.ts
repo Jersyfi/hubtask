@@ -475,3 +475,20 @@ test('a step restaged under a new key repeats under that key, and stages no thir
   assert.deepEqual(attached.map((m) => m.element), [RESTAGED]);
   assert.equal((await storage.all(FILES)).length, 0);
 });
+
+// "A refusal of the new address is the server's word": a file every transfer refuses is
+// recorded refused after one restaging, and staged no more.
+test('a file every transfer refuses as a type mismatch is refused after two stagings, and staged no third time', async () => {
+  const { transport, engine, storage } = await synced(true);
+  await engine.capture({ itemId: ITEM, fileName: 'a.png', contentType: 'image/png', size: 2, bytes: new Uint8Array([4, 2]) });
+  transport.down = false;
+  transport.refuseTransfer = () => new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'media.type_mismatch' });
+  await engine.push();
+  const rejected = await storage.all<{ messageCode?: string }>(REJECTED);
+  assert.equal(rejected.length, 1);
+  assert.equal(rejected[0]!.messageCode, 'media.type_mismatch');
+  assert.equal(transport.staged.size, 2);
+  assert.equal((await storage.all(FILES)).length, 0);
+  await engine.push();
+  assert.equal(transport.staged.size, 2, 'a refused file was staged again');
+});
