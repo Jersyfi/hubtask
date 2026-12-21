@@ -251,7 +251,7 @@ test('the others read the version brought back by the one the restorer names, an
   assert.equal(restoredVersion({ at: '2026-12-17T14:32:08Z', version: 9 }, versions), undefined, 'a version no longer listed is guessed');
 });
 
-test('a follow ends when its person leaves, and a follow begun while they presented ends with the presentation (point 42)', () => {
+test('a follow ends when its person leaves, and a follow begun while they presented ends with the presentation (UC-CNV-05 check 3)', () => {
   const ana = (presenting?: string) => ({ key: 'ana', name: 'Ana', views: [{ id: 2, name: 'Ana', writes: true, ...(presenting ? { presenting } : {}) }] });
   assert.equal(followEnds(undefined, false), 'left');
   assert.equal(followEnds(ana('f1'), true), undefined, 'a follow ended while the presentation goes on');
