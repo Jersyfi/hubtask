@@ -246,13 +246,14 @@ class QueueView {
  */
 function reasonOf(record: RejectedMutation): string {
   const code = record.messageCode ?? record.code;
-  if (code === 'sync.gone') return t('app.sync.refused.gone');
-  if (code === 'access.forbidden' || record.code === 'forbidden') return t('app.sync.refused.forbidden');
   if (code === 'sync.device_revoked') return t('app.sync.refused.device_revoked');
-  const place = placeRefusalCode(record.kind, code);
-  if (place) return t(place);
+  // A file's words say whether it is still on this device, which "kept here" would not.
   const file = fileRefusalWords(record, (each) => messages.has(each));
   if (file) return t(file.code, file.reason ? { reason: t(file.reason, record.params ?? {}) } : {});
+  if (code === 'sync.gone') return t('app.sync.refused.gone');
+  if (code === 'access.forbidden' || record.code === 'forbidden') return t('app.sync.refused.forbidden');
+  const place = placeRefusalCode(record.kind, code);
+  if (place) return t(place);
   if (record.messageCode && messages.has(record.messageCode)) {
     return t('app.sync.refused.named', { reason: t(record.messageCode, record.params ?? {}) });
   }

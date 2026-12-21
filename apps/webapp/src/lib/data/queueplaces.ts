@@ -80,13 +80,15 @@ export function refusalActs(
 /**
  * The words of a refused file, which say whether it is still on this device: only a refusal for
  * the workspace's storage keeps the bytes, and one recorded before that kept nothing. Any other
- * refused file is gone, so its words never say "kept". `reason` is the server's own code where the
- * catalogue words it (`known`). Undefined for a change that is not a file.
+ * refused file is gone, so its words never say "kept"; an attachment refused after its upload too,
+ * since the upload took its bytes. `reason` is the server's own code where the catalogue words it
+ * (`known`). Undefined for a change that is not a file.
  */
 export function fileRefusalWords(
-  record: Pick<RejectedMutation, 'kind' | 'messageCode' | 'file'>,
+  record: Pick<RejectedMutation, 'kind' | 'messageCode' | 'file'> & { readonly mutation?: { readonly set?: string | null } },
   known: (code: string) => boolean,
 ): { code: string; reason?: string } | undefined {
+  if (record.kind === 'SET_ADD' && record.mutation?.set === 'attachments') return { code: 'app.sync.refused.file_other' };
   if (record.kind !== 'ATTACHMENT_CAPTURE') return undefined;
   if (record.messageCode === 'capacity.media_bytes') {
     return { code: record.file ? 'app.sync.refused.media_bytes' : 'app.sync.refused.media_bytes_lost' };

@@ -119,6 +119,12 @@ test('a refused file says whether it is still on this device, and only a kept on
     }
   }
   assert.equal(fileRefusalWords({ kind: 'ITEM_PATCH', messageCode: 'capacity.media_bytes' }, known), undefined, 'not a file');
+  // A captured file whose attachment was refused after its upload: its bytes left with the upload.
+  for (const messageCode of ['sync.gone', 'access.forbidden', undefined]) {
+    const attach = { kind: 'SET_ADD', mutation: { set: 'attachments' }, ...(messageCode ? { messageCode } : {}) } as const;
+    assert.equal(fileRefusalWords(attach, known)?.code, 'app.sync.refused.file_other', `a refused attachment (${messageCode}) says the file is kept`);
+  }
+  assert.equal(fileRefusalWords({ kind: 'SET_ADD', mutation: { set: 'labels' }, messageCode: 'sync.gone' }, known), undefined, 'a label is no file');
   assert.deepEqual(fileRefusalWords({ ...capture, messageCode: 'media.too_large' }, known)?.reason, 'media.too_large');
 });
 

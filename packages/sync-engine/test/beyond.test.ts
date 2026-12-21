@@ -52,6 +52,11 @@ class Server extends FakeTransport {
   deletionState: Record<string, unknown> | undefined;
   /** Every mutation answered `REJECTED`, with the state the server holds. */
   refuse = false;
+  /**
+   * A `SET_ADD` refused as `PushChanges` refuses a write to a purged entry: `gone`, `sync.gone`
+   * (`rejected(m, shared.ErrGone.WithDetail("sync.gone"))`).
+   */
+  refuseSetAdd = false;
   /** Each request with the bearer it carried. */
   readonly bearers: (readonly [string, string | undefined])[] = [];
   /** What happens on the device once a request arrived, before it is answered. */
@@ -128,6 +133,9 @@ class Server extends FakeTransport {
           server_state: { ...this.deletionState, id },
           ...(this.refuse ? { error: { code: 'conflict', message_code: 'sync.refused' } } : {}),
         } as SyncMutationResult;
+      }
+      if (m.kind === 'SET_ADD' && this.refuseSetAdd) {
+        return { op_id: m.op_id, result: 'REJECTED', entity_id: id ?? null, error: { code: 'gone', message_code: 'sync.gone' } } as SyncMutationResult;
       }
       return {
         op_id: m.op_id, result: 'APPLIED', entity_id: id ?? null,
@@ -661,5 +669,19 @@ test('Send again pressed twice at once captures, attaches and charges the file o
   assert.equal(transport.pushes.flatMap((push) => push.mutations).filter((m) => m.kind === 'SET_ADD').length, 1);
   assert.equal(quota.used, 10, 'the storage was charged twice');
   assert.deepEqual(await storage.all(REJECTED), []);
+  assert.equal((await storage.all(FILES)).length, 0);
+});
+
+// (c), the attachment refused after the upload (the entry deleted meanwhile): the step was the
+// file's SET_ADD, its bytes already gone, and the refusal says the server's code.
+test('a captured file whose attachment is refused after the upload is refused as SET_ADD, its bytes gone', async () => {
+  const { transport, engine, storage } = await synced(true);
+  await engine.capture({ itemId: ITEM, fileName: 'a.png', contentType: 'image/png', size: 2, bytes: new Uint8Array([4, 2]) });
+  transport.down = false;
+  transport.refuseSetAdd = true;
+  await engine.push();
+  const rejected = engine.queueState.rejected;
+  assert.deepEqual(rejected.map((each) => [each.kind, each.messageCode]), [['SET_ADD', 'sync.gone']]);
+  assert.equal(rejected[0]!.file, undefined);
   assert.equal((await storage.all(FILES)).length, 0);
 });
