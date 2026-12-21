@@ -198,6 +198,8 @@ export class Presence {
   #followGoesOn(): void {
     if (this.following === undefined) return;
     const person = this.#followable.find((each) => each.key === this.following);
+    // Heard again after a drop, the person followed is there: a later absence is their leave.
+    if (person && this.#live()?.status === 'connected') this.#heard = true;
     const ended = followEnds(person, this.#followBegunPresenting, this.#heard);
     if (person) this.#followedName = firstName(followedView(person)?.name ?? '') || t('app.people.unnamed');
     if (!ended) return;

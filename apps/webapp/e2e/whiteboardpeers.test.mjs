@@ -403,8 +403,10 @@ test('chromium: a follow begun while the person presents ends with the presentat
   const browser = await sharedChromium(t);
   let socket;
   const ada = { account: '01a0e2e0-0000-7000-8000-0000000000ad', name: 'Ada Lovelace', view: { x: 900, y: 700, zoom: 1 } };
+  let reopened;
   const { page, context, failures } = await onBoard(browser, (ws) => {
     socket = ws;
+    reopened?.();
     ws.send(awareness(1, { ...ada, presenting: { frame: 'f1' } }, ADA));
   });
   t.after(() => context.close());
@@ -435,8 +437,21 @@ test('chromium: a follow begun while the person presents ends with the presentat
   }, null, { timeout: 5_000 });
   assert.equal(await bar.count(), 1, 'a follow begun outside a presentation ended with one');
 
+  // This device's own connection drops and comes back while Ada stays (path d1): the follow is
+  // held, nothing says she left, and it goes on once she is heard again.
+  const back = new Promise((resolve) => { reopened = resolve; });
+  socket.close();
+  await back;
+  socket.send(awareness(6, { ...ada, view: { x: 650, y: 400, zoom: 1 } }, ADA));
+  await page.waitForFunction(() => {
+    const [x, , w] = document.querySelector('[role="application"]').getAttribute('viewBox').split(/\s+/).map(Number);
+    return Math.abs(x + w / 2 - 650) < 2;
+  }, null, { timeout: 10_000 });
+  assert.equal(await bar.count(), 1, 'one\'s own drop ended the follow');
+  assert.equal(await page.locator('.toast', { hasText: 'Ada left the whiteboard' }).count(), 0, 'one\'s own drop said that Ada left');
+
   // She leaves: the follow ends, and the message says she left.
-  socket.send(Buffer.from([...varUint(1), ...varBytes([...varUint(1), ...varUint(ADA), ...varUint(6), ...varBytes([...Buffer.from('null')])])]));
+  socket.send(Buffer.from([...varUint(1), ...varBytes([...varUint(1), ...varUint(ADA), ...varUint(7), ...varBytes([...Buffer.from('null')])])]));
   await bar.waitFor({ state: 'detached', timeout: 5_000 });
   await page.locator('.toast', { hasText: 'Ada left the whiteboard, so you no longer follow.' }).waitFor({ timeout: 5_000 });
   // Said as a status, which a screen reader reads at its next pause.
