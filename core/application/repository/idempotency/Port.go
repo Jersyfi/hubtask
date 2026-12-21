@@ -4,7 +4,11 @@
 // Package idempotency declares what the idempotency guard needs from storage.
 package idempotency
 
-import "context"
+import (
+	"context"
+
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+)
 
 // Key identifies one attempt: the client's key, scoped to the operation it was sent to.
 //
@@ -14,6 +18,9 @@ import "context"
 type Key struct {
 	Key      string
 	Endpoint string
+	// Account is the account the key is reserved for; zero for an actor without one. It is not
+	// part of the key's identity: another account's record is refused, never replayed.
+	Account shared.ID
 }
 
 // Record is what a previous attempt left behind.
@@ -25,6 +32,9 @@ type Record struct {
 	// Status is zero while the first attempt is still running.
 	Status int
 	Body   []byte
+	// Account is the account that reserved the key; zero where an older server or an actor
+	// without an account reserved it.
+	Account shared.ID
 }
 
 // InProgress reports an attempt that was reserved and has not finished. A second request arriving

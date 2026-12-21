@@ -3390,6 +3390,7 @@ CREATE TABLE idempotency_key (
   response_code integer,
   response_body jsonb,
   created_at    timestamptz NOT NULL DEFAULT now(),
+  account_id    uuid,
   PRIMARY KEY (tenant_id, key, endpoint)
 );
 CREATE INDEX idempotency_gc_idx ON idempotency_key (created_at);

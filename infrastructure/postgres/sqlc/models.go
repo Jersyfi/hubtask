@@ -2021,6 +2021,7 @@ type IdempotencyKey struct {
 	ResponseCode *int32
 	ResponseBody []byte
 	CreatedAt    pgtype.Timestamptz
+	AccountID    pgtype.UUID
 }
 
 type IdentityProvider struct {

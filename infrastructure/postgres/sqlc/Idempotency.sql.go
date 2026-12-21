@@ -88,7 +88,7 @@ func (q *Queries) DeleteExpiredIdempotencyKeys(ctx context.Context, arg DeleteEx
 }
 
 const findIdempotencyRecord = `-- name: FindIdempotencyRecord :one
-SELECT request_hash, response_code, response_body
+SELECT request_hash, response_code, response_body, account_id
 FROM idempotency_key
 WHERE key = $1 AND endpoint = $2
 `
@@ -102,12 +102,18 @@ type FindIdempotencyRecordRow struct {
 	RequestHash  []byte
 	ResponseCode *int32
 	ResponseBody []byte
+	AccountID    pgtype.UUID
 }
 
 func (q *Queries) FindIdempotencyRecord(ctx context.Context, arg FindIdempotencyRecordParams) (FindIdempotencyRecordRow, error) {
 	row := q.db.QueryRow(ctx, findIdempotencyRecord, arg.Key, arg.Endpoint)
 	var i FindIdempotencyRecordRow
-	err := row.Scan(&i.RequestHash, &i.ResponseCode, &i.ResponseBody)
+	err := row.Scan(
+		&i.RequestHash,
+		&i.ResponseCode,
+		&i.ResponseBody,
+		&i.AccountID,
+	)
 	return i, err
 }
 
@@ -131,8 +137,9 @@ func (q *Queries) ReleaseIdempotencyKey(ctx context.Context, arg ReleaseIdempote
 
 const reserveIdempotencyKey = `-- name: ReserveIdempotencyKey :execrows
 
-INSERT INTO idempotency_key (tenant_id, key, endpoint, request_hash)
-VALUES (current_tenant_id(), $1, $2, $3)
+INSERT INTO idempotency_key (tenant_id, key, endpoint, request_hash, account_id)
+VALUES (current_tenant_id(), $1, $2, $3,
+        $4)
 ON CONFLICT (tenant_id, key, endpoint) DO NOTHING
 `
 
@@ -140,13 +147,20 @@ type ReserveIdempotencyKeyParams struct {
 	Key         string
 	Endpoint    string
 	RequestHash []byte
+	AccountID   pgtype.UUID
 }
 
 // The tenant is never a parameter here: it comes from the transaction's own context through
 // current_tenant_id(), which is the same value row level security compares against. A row can
 // therefore not be written into the wrong tenant even by a caller that wanted to.
+// The account is null for an actor without one; such a record is answered to whoever repeats it.
 func (q *Queries) ReserveIdempotencyKey(ctx context.Context, arg ReserveIdempotencyKeyParams) (int64, error) {
-	result, err := q.db.Exec(ctx, reserveIdempotencyKey, arg.Key, arg.Endpoint, arg.RequestHash)
+	result, err := q.db.Exec(ctx, reserveIdempotencyKey,
+		arg.Key,
+		arg.Endpoint,
+		arg.RequestHash,
+		arg.AccountID,
+	)
 	if err != nil {
 		return 0, err
 	}
