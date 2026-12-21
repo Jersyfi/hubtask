@@ -1021,7 +1021,7 @@ test('UC-WRK-38 check 8: a refused move takes the place the server answers back 
   assert.equal(engine.queueState.rejected[0]?.kind, 'PAGE_MOVE');
 });
 
-test('brief item 7.5: an older server answers sync.kind_unknown without a state; the place stays predicted, unmarked and listed', async () => {
+test('brief item 7.5: an older server answers sync.kind_unknown without a state; the copy reads the place the server keeps again', async () => {
   const { transport, engine, storage } = await synced();
   await withPage(storage);
   transport.results = (mutation) => ({
@@ -1033,9 +1033,20 @@ test('brief item 7.5: an older server answers sync.kind_unknown without a state;
   transport.down = false;
   await engine.push();
 
-  const held = await page(storage);
-  assert.equal(held?.document.parent_id, PARENT, 'corrected by the next pull of the page, not guessed here');
-  assert.equal(held?.pending, undefined, 'no longer shown as waiting');
+  assert.equal((await page(storage))?.pending, undefined, 'no longer shown as waiting');
   assert.equal(engine.queueState.count, 0);
   assert.equal(engine.queueState.rejected[0]?.messageCode, 'sync.kind_unknown');
+  assert.deepEqual(Object.values(await engine.resynchronisations()), ['pending'], 'the server never moved it: the copy is read again');
+
+  transport.snapshotSessions({
+    records: [...WORKSPACE, {
+      op: 'UPSERT', entity: 'page', entity_id: PAGE, container_id: COLLECTION,
+      payload: { id: PAGE, title: 'Release notes', parent_id: null, position: 'a1', version: 2 },
+    } as ChangeRecord],
+    cursor: 'c-2',
+  });
+  const stop = engine.listen({ pathsFor });
+  await settle();
+  stop();
+  assert.equal((await page(storage))?.document.parent_id, null, 'the row is back where the server keeps it');
 });

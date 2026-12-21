@@ -20,7 +20,7 @@ import type { ChangeRecord } from './schema.ts';
 import { META, Replica, collectionOf } from './replica.ts';
 import { boundedIdentity, mintUuidV7, type DeviceIdentity } from './device.ts';
 import { HybridClock, formatHlc } from './hlc.ts';
-import { Queue, mutationOf, namesElement, rewriteOf, subjectOf } from './queue.ts';
+import { Queue, mutationOf, namesElement, placeOf, rewriteOf, subjectOf } from './queue.ts';
 import type { PendingMutation, QueueState, QueuedWrite, SyncMutationResult } from './schema.ts';
 
 /** How long a read may take before it is abandoned. A number, because "no deadline" is not one. */
@@ -1079,6 +1079,11 @@ export class SyncEngine {
         if (!result) continue;
         await queue.settle(mutation, result, at);
         stale.push(...(mutation.invalidates ?? []));
+        // An older server in a rolling update never moved the place and names no state; no pull
+        // brings it back, so the copy is read again whole.
+        if (result.result === 'REJECTED' && placeOf(mutation.kind) && unknownKind(result)) {
+          await this.resynchronise(`place:${mutation.id}`);
+        }
       }
       // After a release the store holds no copy: a cursor alone would make the next sign-in
       // pull only a delta.
@@ -1634,8 +1639,9 @@ export class SyncEngine {
    * succeeds. Answers whether this call asked: `false` without a store, and for a reason
    * already asked under - a snapshot that left the copy as it was is not taken twice.
    *
-   * The engine does not judge when one is due; the application does, from what it reads in the
-   * copy (offline-sync.md §4.2, a container held without its structure).
+   * The application judges when one is due, from what it reads in the copy (offline-sync.md
+   * §4.2, a container held without its structure). The engine asks one itself only for a place
+   * moved offline that an older server refused as an unknown kind.
    */
   async resynchronise(reason: string): Promise<boolean> {
     const replica = this.#replica;
@@ -2300,4 +2306,9 @@ interface ResourceEntry<T> {
   unasked?: boolean;
   /** How many `refresh` calls await the read: each listens as a screen does until it is answered. */
   awaited?: number;
+}
+
+/** Whether a push's refusal says the server does not know the mutation's kind. */
+function unknownKind(result: SyncMutationResult): boolean {
+  return result.error?.message_code === 'sync.kind_unknown' || result.error?.code === 'sync.kind_unknown';
 }
