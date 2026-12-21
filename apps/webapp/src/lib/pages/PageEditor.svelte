@@ -1017,7 +1017,7 @@
   <!-- A change too large is said once, as the line changes to it; *Try again* follows it in Tab order. -->
   <div class="status-line">
     <p class="status" class:danger={lineState.isRetry} aria-live="polite">{t(lineState.code, lineState.params)}</p>
-    {#if lineState.isRetry}<Button size="sm" tone="subtle" icon="rotate-cw" onclick={() => liveDoc?.retry()}>{t('app.retry')}</Button>{/if}
+    {#if lineState.isRetry}<Button size="sm" tone="secondary" icon="rotate-cw" onclick={() => liveDoc?.retry()}>{t('app.retry')}</Button>{/if}
   </div>
 {/if}
 <div class="chooser"><UploadField bind:this={fileChooser} variant="icon" size="sm" label={t('app.pages.tool_file')} chooseLabel={t('app.pages.tool_file')} onChoose={(file) => void putFile(file)} /></div>

@@ -301,6 +301,7 @@ test('a change the server refuses as too large is said in the status line with T
   const lineHeight = await line.locator('[aria-live]').evaluate((node) => parseFloat(getComputedStyle(node).lineHeight));
   assert.ok(said.height < lineHeight * 1.5, `the sentence wraps (${said.height}px for a line of ${lineHeight}px)`);
   assert.ok(button.x >= said.x + said.width && button.y < said.y + said.height, 'Try again does not stand after the sentence');
+  assert.equal(await retry.getAttribute('data-tone'), 'secondary', 'Try again is not the bordered button the scene draws');
   assert.equal(sockets.length, 1, 'the page connected again after the final refusal');
   // The words stay editable, so the change can be made smaller.
   assert.equal(await body.getAttribute('contenteditable'), 'true', 'the page is no longer editable');
