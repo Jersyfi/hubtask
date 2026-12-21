@@ -30413,7 +30413,7 @@ type WhiteboardVersionList struct {
 	Data []WhiteboardVersion `json:"data"`
 }
 
-// WhiteboardVersionName A version's name, and the mark of a version kept before a restore. Each is changed only when sent.
+// WhiteboardVersionName A version's name, and the mark of a version kept before a restore. Without the mark, an absent name takes the name away, as before the mark existed.
 type WhiteboardVersionName struct {
 	// BeforeRestoreOf The version of the same board brought back right after this one was kept.
 	BeforeRestoreOf *int `json:"before_restore_of,omitempty"`
@@ -49164,7 +49164,7 @@ type ClientInterface interface {
 
 	// NameWhiteboardVersionWithBody Name a version of a whiteboard
 	//
-	// Names the version, or takes its name away with an empty name; or marks it as the version kept right before a restore, by the version brought back. Each is changed only when sent. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+	// Names the version, or takes its name away with an empty, null or absent name; or marks it as the version kept right before a restore, by the version brought back. A body with the mark and no name leaves the name as it is. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -49173,7 +49173,7 @@ type ClientInterface interface {
 
 	// NameWhiteboardVersionWithApplicationMergePatchPlusJSONBody Name a version of a whiteboard
 	//
-	// Names the version, or takes its name away with an empty name; or marks it as the version kept right before a restore, by the version brought back. Each is changed only when sent. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+	// Names the version, or takes its name away with an empty, null or absent name; or marks it as the version kept right before a restore, by the version brought back. A body with the mark and no name leaves the name as it is. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
 	//
@@ -75526,7 +75526,7 @@ func (c *Client) ReadWhiteboardVersion(ctx context.Context, whiteboardId Whitebo
 
 // NameWhiteboardVersionWithBody Name a version of a whiteboard
 //
-// Names the version, or takes its name away with an empty name; or marks it as the version kept right before a restore, by the version brought back. Each is changed only when sent. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+// Names the version, or takes its name away with an empty, null or absent name; or marks it as the version kept right before a restore, by the version brought back. A body with the mark and no name leaves the name as it is. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -75545,7 +75545,7 @@ func (c *Client) NameWhiteboardVersionWithBody(ctx context.Context, whiteboardId
 
 // NameWhiteboardVersionWithApplicationMergePatchPlusJSONBody Name a version of a whiteboard
 //
-// Names the version, or takes its name away with an empty name; or marks it as the version kept right before a restore, by the version brought back. Each is changed only when sent. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+// Names the version, or takes its name away with an empty, null or absent name; or marks it as the version kept right before a restore, by the version brought back. A body with the mark and no name leaves the name as it is. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/merge-patch+json` content type.
 //
@@ -135061,7 +135061,7 @@ type ClientWithResponsesInterface interface {
 
 	// NameWhiteboardVersionWithBodyWithResponse Name a version of a whiteboard
 	//
-	// Names the version, or takes its name away with an empty name; or marks it as the version kept right before a restore, by the version brought back. Each is changed only when sent. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+	// Names the version, or takes its name away with an empty, null or absent name; or marks it as the version kept right before a restore, by the version brought back. A body with the mark and no name leaves the name as it is. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -135070,7 +135070,7 @@ type ClientWithResponsesInterface interface {
 
 	// NameWhiteboardVersionWithApplicationMergePatchPlusJSONBodyWithResponse Name a version of a whiteboard
 	//
-	// Names the version, or takes its name away with an empty name; or marks it as the version kept right before a restore, by the version brought back. Each is changed only when sent. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+	// Names the version, or takes its name away with an empty, null or absent name; or marks it as the version kept right before a restore, by the version brought back. A body with the mark and no name leaves the name as it is. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -203635,7 +203635,7 @@ func (c *ClientWithResponses) ReadWhiteboardVersionWithResponse(ctx context.Cont
 
 // NameWhiteboardVersionWithBodyWithResponse Name a version of a whiteboard
 //
-// Names the version, or takes its name away with an empty name; or marks it as the version kept right before a restore, by the version brought back. Each is changed only when sent. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+// Names the version, or takes its name away with an empty, null or absent name; or marks it as the version kept right before a restore, by the version brought back. A body with the mark and no name leaves the name as it is. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -203650,7 +203650,7 @@ func (c *ClientWithResponses) NameWhiteboardVersionWithBodyWithResponse(ctx cont
 
 // NameWhiteboardVersionWithApplicationMergePatchPlusJSONBodyWithResponse Name a version of a whiteboard
 //
-// Names the version, or takes its name away with an empty name; or marks it as the version kept right before a restore, by the version brought back. Each is changed only when sent. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+// Names the version, or takes its name away with an empty, null or absent name; or marks it as the version kept right before a restore, by the version brought back. A body with the mark and no name leaves the name as it is. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 //

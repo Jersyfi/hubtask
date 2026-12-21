@@ -7765,7 +7765,7 @@ class WhiteboardVersion(TypedDict, total=False):
     created_at: Required[str]
 
 class WhiteboardVersionName(TypedDict, total=False):
-    """A version's name, and the mark of a version kept before a restore. Each is changed only when sent."""
+    """A version's name, and the mark of a version kept before a restore. Without the mark, an absent name takes the name away, as before the mark existed."""
     name: str
     before_restore_of: int
 

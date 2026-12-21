@@ -27888,10 +27888,10 @@ paths:
       x-hubtask-cli: "whiteboard version-name"
       summary: Name a version of a whiteboard
       description: >
-        Names the version, or takes its name away with an empty name; or marks it as the version
-        kept right before a restore, by the version brought back. Each is changed only when sent. A
-        named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS
-        on the hub.
+        Names the version, or takes its name away with an empty, null or absent name; or marks it
+        as the version kept right before a restore, by the version brought back. A body with the
+        mark and no name leaves the name as it is. A named or marked version stays as it is: the
+        next save starts a new one. Needs WRITE_ITEMS on the hub.
       requestBody:
         required: true
         content:
@@ -49342,8 +49342,8 @@ components:
     WhiteboardVersionName:
       type: object
       description: >
-        A version's name, and the mark of a version kept before a restore. Each is changed only
-        when sent.
+        A version's name, and the mark of a version kept before a restore. Without the mark, an
+        absent name takes the name away, as before the mark existed.
       properties:
         name: { type: string, maxLength: 120, description: "Empty takes the name away." }
         before_restore_of:

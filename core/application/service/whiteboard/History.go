@@ -228,8 +228,9 @@ func (h NameWhiteboardVersion) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: NameWhiteboardVersionName, Permission: service.PermissionWriteItems,
 		Summary: "Names a version of a whiteboard, or takes its name away with an empty name; or marks it " +
-			"as the version kept right before a restore. Each is changed only when sent. A named or marked " +
-			"version stays as it is when the drawing goes on.",
+			"as the version kept right before a restore. A body with the mark and no name leaves the name; " +
+			"without the mark an absent name takes it away. A named or marked version stays as it is when " +
+			"the drawing goes on.",
 		SideEffects: "Writes the version's name or mark and an audit entry.",
 		TokenScope:  boardsWrite,
 		Input: []usecase.Field{
@@ -245,15 +246,19 @@ func (h NameWhiteboardVersion) Descriptor() usecase.Descriptor {
 				return nil, err
 			}
 			seq := in.Int("seq")
-			var raw *string
-			if in.Present("name") {
-				given := in.String("name")
-				raw = &given
-			}
 			var marker *int
 			if in.Present("before_restore_of") {
 				given := in.Int("before_restore_of")
 				marker = &given
+			}
+			// Only a body with the mark and no name leaves the name alone: a body without either
+			// took the name away before the mark existed, and a null name takes it away as
+			// merge-patch says.
+			_, sent := in["name"]
+			var raw *string
+			if sent || marker == nil {
+				given := in.String("name")
+				raw = &given
 			}
 			name, err := h.Execute(ctx, actor, id, seq, raw, marker)
 			if err != nil {

@@ -801,8 +801,8 @@ and says "Not available to you". **An older server** omits it.
     WhiteboardVersionName:
       type: object
       description: >
-        PageVersionName's name, and the marker of a version kept before a restore. Each is changed
-        only when sent.
+        PageVersionName's name, and the marker of a version kept before a restore. Without the
+        mark, an absent name takes the name away, as before the mark existed.
       properties:
         name: { type: string, maxLength: 120, description: "Empty takes the name away." }
         before_restore_of:
@@ -813,7 +813,9 @@ and says "Not available to you". **An older server** omits it.
 
 `nameWhiteboardVersion` (`api/openapi.yaml:27808-27835`) takes `WhiteboardVersionName` in place of
 `PageVersionName` as its request body. `PageVersionName` is unchanged and still the body of the
-page's naming. The body change is additive for a caller: every body valid before is valid now. The
+page's naming. The body change is additive for a caller: every body valid before is valid now and
+means what it meant (a body without `name` takes the name away; only one with the marker and no
+`name` leaves it, which no earlier body could send). The
 answer stays `PageVersionNamed`; the marker is read through `listWhiteboardVersions` and
 `readWhiteboardVersion`, which answer `WhiteboardVersion`. The database stores `0` for "none"
 (`data.md` §5.3); the answer gives `null`.

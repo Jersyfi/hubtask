@@ -30407,7 +30407,7 @@ type WhiteboardVersionList struct {
 	Data []WhiteboardVersion `json:"data"`
 }
 
-// WhiteboardVersionName A version's name, and the mark of a version kept before a restore. Each is changed only when sent.
+// WhiteboardVersionName A version's name, and the mark of a version kept before a restore. Without the mark, an absent name takes the name away, as before the mark existed.
 type WhiteboardVersionName struct {
 	// BeforeRestoreOf The version of the same board brought back right after this one was kept.
 	BeforeRestoreOf *int `json:"before_restore_of,omitempty"`

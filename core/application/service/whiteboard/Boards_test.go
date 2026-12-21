@@ -601,6 +601,52 @@ func TestTheVersionKeptBeforeARestoreIsMarked(t *testing.T) {
 	}
 }
 
+// A body that names neither the name nor the mark takes the name away, as it did before the mark
+// existed (a released client sends `{}` for that), and a null name takes it away as merge-patch
+// says, with or without the mark.
+func TestABodyWithoutANameStillTakesTheNameAway(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	at := start
+	s.Clock = movingClock{at: &at}
+	out, err := CreateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(context.Background(), actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Retro"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := out["id"].(string)
+	update := UpdateWhiteboard{Studio: s}.Descriptor().Handler
+	for _, elements := range [][]any{sent()[:1], sent()[:2]} {
+		if _, err := update.Invoke(context.Background(), actor(anna), usecase.Input{"whiteboard_id": id, "elements": elements}); err != nil {
+			t.Fatal(err)
+		}
+		at = at.Add(domain.SessionGap)
+	}
+	naming := NameWhiteboardVersion{Studio: s}.Descriptor()
+	for _, tc := range []struct {
+		body     usecase.Input
+		wantMark int
+	}{
+		{usecase.Input{}, 0},
+		{usecase.Input{"name": nil}, 0},
+		{usecase.Input{"name": nil, "before_restore_of": 2}, 2},
+	} {
+		if _, err := naming.Handler.Invoke(context.Background(), actor(anna), usecase.Input{"whiteboard_id": id, "seq": 1, "name": "Kickoff"}); err != nil {
+			t.Fatal(err)
+		}
+		in := usecase.Input{"whiteboard_id": id, "seq": 1}
+		for key, value := range tc.body {
+			in[key] = value
+		}
+		if err := naming.ValidateInput(in); err != nil {
+			t.Fatalf("%v was refused as input: %v", tc.body, err)
+		}
+		answered, err := naming.Handler.Invoke(context.Background(), actor(anna), in)
+		kept := boards.versions[shared.MustParseID(id)][0]
+		if err != nil || kept.Name != "" || answered["name"] != nil || kept.BeforeRestoreOf != tc.wantMark {
+			t.Fatalf("%v: answered %+v, %v; version %+v", tc.body, answered, err, kept)
+		}
+	}
+}
+
 func (s *store) AttachMedia(_ context.Context, boardID, mediaID shared.ID) error {
 	if s.media == nil {
 		s.media = map[shared.ID][]shared.ID{}
