@@ -39,12 +39,20 @@ type Pointing struct {
 
 // VersionRow is a version as a history lists it: without its scene.
 type VersionRow struct {
-	Seq       int
-	Title     string
-	AuthorID  shared.ID
-	Name      string
-	CreatedAt time.Time
-	Elements  int
+	Seq             int
+	Title           string
+	AuthorID        shared.ID
+	Name            string
+	BeforeRestoreOf int
+	CreatedAt       time.Time
+	Elements        int
+}
+
+// VersionMark is what naming a version changes: its name where Name is set (empty takes it away),
+// and the version brought back right after it was kept where BeforeRestoreOf is above zero.
+type VersionMark struct {
+	Name            *string
+	BeforeRestoreOf int
 }
 
 // Sibling is a page or a board standing directly under one parent of a hub's content tree.
@@ -93,7 +101,9 @@ type Boards interface {
 	InsertVersion(ctx context.Context, version whiteboard.Version) error
 	// FoldVersion rewrites a version's state in place: a save of the same drawing session.
 	FoldVersion(ctx context.Context, version whiteboard.Version) error
-	NameVersion(ctx context.Context, boardID shared.ID, seq int, name string) error
+	// NameVersion changes a version's name and its mark as kept before a restore, each only where
+	// given, and answers the name it holds then.
+	NameVersion(ctx context.Context, boardID shared.ID, seq int, mark VersionMark) (string, error)
 	// Versions answers a board's history newest first, before a place (0 for the newest).
 	Versions(ctx context.Context, boardID shared.ID, before, limit int) ([]VersionRow, error)
 	Version(ctx context.Context, boardID shared.ID, seq int) (whiteboard.Version, error)

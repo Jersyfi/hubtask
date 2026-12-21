@@ -494,30 +494,36 @@ func (WhiteboardRepository) FoldVersion(ctx context.Context, version whiteboard.
 	return nil
 }
 
-// NameVersion names a version, or takes its name away.
-func (WhiteboardRepository) NameVersion(ctx context.Context, boardID shared.ID, seq int, name string) error {
+// NameVersion changes a version's name and its mark as kept before a restore, each only where given.
+func (WhiteboardRepository) NameVersion(ctx context.Context, boardID shared.ID, seq int, mark repository.VersionMark) (string, error) {
 	place, err := boardVersionSeq(seq)
 	if err != nil {
-		return err
+		return "", err
 	}
 	queries, err := queriesFrom(ctx)
 	if err != nil {
-		return err
+		return "", err
 	}
 	board, err := uuidOf(boardID)
 	if err != nil {
-		return err
+		return "", err
 	}
-	rows, err := queries.NameWhiteboardVersion(ctx, sqlc.NameWhiteboardVersionParams{
-		WhiteboardID: board, Seq: place, Name: name,
-	})
+	params := sqlc.NameWhiteboardVersionParams{WhiteboardID: board, Seq: place, Name: mark.Name}
+	if mark.BeforeRestoreOf > 0 {
+		marker, err := boardVersionSeq(mark.BeforeRestoreOf)
+		if err != nil {
+			return "", err
+		}
+		params.BeforeRestoreOf = &marker
+	}
+	name, err := queries.NameWhiteboardVersion(ctx, params)
+	if IsNoRows(err) {
+		return "", shared.ErrNotFound.WithDetail("whiteboards.version_not_found")
+	}
 	if err != nil {
-		return boardFailed("naming the version", err)
+		return "", boardFailed("naming the version", err)
 	}
-	if rows == 0 {
-		return shared.ErrNotFound.WithDetail("whiteboards.version_not_found")
-	}
-	return nil
+	return name, nil
 }
 
 // Versions answers a board's history newest first, before a place (0 for the newest).
@@ -544,7 +550,7 @@ func (WhiteboardRepository) Versions(ctx context.Context, boardID shared.ID, bef
 	return mapRows(rows, func(row sqlc.ListWhiteboardVersionsRow) (repository.VersionRow, error) {
 		author, err := optionalID(row.AuthorID)
 		return repository.VersionRow{
-			Seq: int(row.Seq), Title: row.Title, AuthorID: author, Name: row.Name,
+			Seq: int(row.Seq), Title: row.Title, AuthorID: author, Name: row.Name, BeforeRestoreOf: int(row.BeforeRestoreOf),
 			CreatedAt: timeFrom(row.CreatedAt), Elements: int(row.Elements),
 		}, err
 	})
@@ -607,7 +613,7 @@ func boardVersionFrom(boardID shared.ID, row sqlc.FindWhiteboardVersionRow) (whi
 	}
 	return whiteboard.Version{
 		BoardID: boardID, Seq: int(row.Seq), Title: row.Title, Scene: scene, AuthorID: author, Name: row.Name,
-		CreatedAt: timeFrom(row.CreatedAt),
+		BeforeRestoreOf: int(row.BeforeRestoreOf), CreatedAt: timeFrom(row.CreatedAt),
 	}, nil
 }
 

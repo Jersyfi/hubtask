@@ -3733,14 +3733,15 @@ type WhiteboardTemplateMedium struct {
 }
 
 type WhiteboardVersion struct {
-	TenantID     pgtype.UUID
-	WhiteboardID pgtype.UUID
-	Seq          int32
-	Title        string
-	Scene        []byte
-	AuthorID     pgtype.UUID
-	Name         string
-	CreatedAt    pgtype.Timestamptz
+	TenantID        pgtype.UUID
+	WhiteboardID    pgtype.UUID
+	Seq             int32
+	Title           string
+	Scene           []byte
+	AuthorID        pgtype.UUID
+	Name            string
+	CreatedAt       pgtype.Timestamptz
+	BeforeRestoreOf int32
 }
 
 type WorkItem struct {

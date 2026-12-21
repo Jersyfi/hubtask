@@ -201,16 +201,17 @@ SELECT count(*) FROM (
 ) AS due;
 
 -- A whiteboard's history past the WHITEBOARD_HISTORY period (UC-CNV-06, UC-CNV-09): unnamed
--- versions that are not the newest of their day (UTC), oldest first, as a page's are thinned, and
--- threads resolved before the cutoff, whose replies go by the parent's cascade. A board in a held hub stays, and so does a
--- version by a held or restricted author or a thread one of them wrote in.
+-- versions not kept before a restore that are not the newest of their day (UTC), oldest first,
+-- as a page's are thinned, and threads resolved before the cutoff, whose replies go by the
+-- parent's cascade. A board in a held hub stays, and so does a version by a held or restricted
+-- author or a thread one of them wrote in.
 
 -- name: DeleteAgedWhiteboardVersions :execrows
 DELETE FROM whiteboard_version v
 WHERE (v.tenant_id, v.whiteboard_id, v.seq) IN (
   SELECT d.tenant_id, d.whiteboard_id, d.seq FROM whiteboard_version d
   JOIN whiteboard b ON b.tenant_id = d.tenant_id AND b.id = d.whiteboard_id
-  WHERE d.tenant_id = current_tenant_id() AND d.name = ''
+  WHERE d.tenant_id = current_tenant_id() AND d.name = '' AND d.before_restore_of = 0
     AND d.created_at < sqlc.arg('cutoff')::timestamptz
     AND NOT (b.hub_id = ANY(coalesce(sqlc.narg('held_hubs')::uuid[], '{}')))
     AND (d.author_id IS NULL OR NOT (d.author_id = ANY(coalesce(sqlc.narg('held_accounts')::uuid[], '{}'))))
@@ -226,7 +227,7 @@ WHERE (v.tenant_id, v.whiteboard_id, v.seq) IN (
 SELECT count(*) FROM (
   SELECT 1 FROM whiteboard_version d
   JOIN whiteboard b ON b.tenant_id = d.tenant_id AND b.id = d.whiteboard_id
-  WHERE d.tenant_id = current_tenant_id() AND d.name = ''
+  WHERE d.tenant_id = current_tenant_id() AND d.name = '' AND d.before_restore_of = 0
     AND d.created_at < sqlc.arg('cutoff')::timestamptz
     AND NOT (b.hub_id = ANY(coalesce(sqlc.narg('held_hubs')::uuid[], '{}')))
     AND (d.author_id IS NULL OR NOT (d.author_id = ANY(coalesce(sqlc.narg('held_accounts')::uuid[], '{}'))))

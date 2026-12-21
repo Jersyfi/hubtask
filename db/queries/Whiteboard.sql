@@ -100,7 +100,7 @@ FROM whiteboard
 WHERE tenant_id = current_tenant_id() AND id = ANY(sqlc.arg('ids')::uuid[]) AND deleted_at IS NULL;
 
 -- name: LastWhiteboardVersion :one
-SELECT seq, title, scene, author_id, name, created_at FROM whiteboard_version
+SELECT seq, title, scene, author_id, name, created_at, before_restore_of FROM whiteboard_version
 WHERE tenant_id = current_tenant_id() AND whiteboard_id = sqlc.arg('whiteboard_id')
 ORDER BY seq DESC LIMIT 1;
 
@@ -114,19 +114,24 @@ UPDATE whiteboard_version SET title = sqlc.arg('title'), scene = sqlc.arg('scene
   author_id = sqlc.narg('author_id'), created_at = sqlc.arg('at')
 WHERE tenant_id = current_tenant_id() AND whiteboard_id = sqlc.arg('whiteboard_id') AND seq = sqlc.arg('seq');
 
--- name: NameWhiteboardVersion :execrows
-UPDATE whiteboard_version SET name = sqlc.arg('name')
-WHERE tenant_id = current_tenant_id() AND whiteboard_id = sqlc.arg('whiteboard_id') AND seq = sqlc.arg('seq');
+-- name: NameWhiteboardVersion :one
+-- The name and the mark of a version kept before a restore, each only where given.
+UPDATE whiteboard_version SET name = coalesce(sqlc.narg('name'), name),
+  before_restore_of = coalesce(sqlc.narg('before_restore_of')::int, before_restore_of)
+WHERE tenant_id = current_tenant_id() AND whiteboard_id = sqlc.arg('whiteboard_id') AND seq = sqlc.arg('seq')
+RETURNING name;
 
 -- name: ListWhiteboardVersions :many
 -- A board's history newest first, without the scenes.
-SELECT seq, title, author_id, name, created_at, jsonb_array_length(scene)::int AS elements FROM whiteboard_version
+SELECT seq, title, author_id, name, created_at, jsonb_array_length(scene)::int AS elements,
+  before_restore_of
+FROM whiteboard_version
 WHERE tenant_id = current_tenant_id() AND whiteboard_id = sqlc.arg('whiteboard_id')
   AND (sqlc.arg('before')::int = 0 OR seq < sqlc.arg('before')::int)
 ORDER BY seq DESC LIMIT sqlc.arg('batch');
 
 -- name: FindWhiteboardVersion :one
-SELECT seq, title, scene, author_id, name, created_at FROM whiteboard_version
+SELECT seq, title, scene, author_id, name, created_at, before_restore_of FROM whiteboard_version
 WHERE tenant_id = current_tenant_id() AND whiteboard_id = sqlc.arg('whiteboard_id') AND seq = sqlc.arg('seq');
 
 -- name: AttachWhiteboardMedia :exec

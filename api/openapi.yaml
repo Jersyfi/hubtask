@@ -27888,14 +27888,16 @@ paths:
       x-hubtask-cli: "whiteboard version-name"
       summary: Name a version of a whiteboard
       description: >
-        Names the version, or takes its name away with an empty name. A named version stays as it
-        is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+        Names the version, or takes its name away with an empty name; or marks it as the version
+        kept right before a restore, by the version brought back. Each is changed only when sent. A
+        named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS
+        on the hub.
       requestBody:
         required: true
         content:
           application/merge-patch+json:
             schema:
-              $ref: "#/components/schemas/PageVersionName"
+              $ref: "#/components/schemas/WhiteboardVersionName"
       responses:
         "200":
           description: Named
@@ -46412,7 +46414,7 @@ components:
             answered today are `mail`, `storage`, `tracing`, `web_ui`, `backup_encryption`,
             `backup_targets`, `ai_suggestions`, `query_from_words`, `semantic_search`, `natural_ordering`,
             `sign_in_rules`, `search_filter`, `structure`, `structure_enforced`, `setup_open`,
-            `offline_moves`,
+            `offline_moves`, `whiteboard_restore_marker`,
             `mail_domain` (the operator's receiving domain is set, so a workspace's mail intake has
             an address there) and `encryption` (the installation holds an encryption key, so a
             secret a workspace keeps - a webhook's signing secret, a backup target's or a
@@ -46438,6 +46440,10 @@ components:
             `offline_moves`, a property of this version as well, says that `POST /sync:push` applies
             `PAGE_MOVE`, `WHITEBOARD_MOVE` and `CONTAINER_REORDER`; a client queues an offline move
             only where it is true.
+
+            `whiteboard_restore_marker`, a property of this version as well, says that
+            `PATCH /whiteboards/{whiteboardId}/versions/{seq}` takes `before_restore_of`; a client
+            marks the version kept before a restore only where it is true, and names it elsewhere.
 
             `query_from_words` says that `POST /query:ask` can answer the caller: it follows
             `ai_suggestions`, and a client without it draws no question field beside the query.
@@ -49323,8 +49329,27 @@ components:
         title: { type: string }
         author_id: { type: [string, "null"], format: uuid, description: "Who saved the version last." }
         name: { type: [string, "null"], maxLength: 120 }
+        before_restore_of:
+          type: [integer, "null"]
+          minimum: 1
+          readOnly: true
+          description: >
+            The version brought back right after this one was kept; null for every other version. A
+            marked version is never folded into and never thinned.
         element_count: { type: integer }
         created_at: { type: string, format: date-time }
+
+    WhiteboardVersionName:
+      type: object
+      description: >
+        A version's name, and the mark of a version kept before a restore. Each is changed only
+        when sent.
+      properties:
+        name: { type: string, maxLength: 120, description: "Empty takes the name away." }
+        before_restore_of:
+          type: integer
+          minimum: 1
+          description: The version of the same board brought back right after this one was kept.
 
     WhiteboardVersionRead:
       allOf:

@@ -3917,7 +3917,7 @@ class Client:
         """Read one version of a whiteboard"""
         return self._call("GET", "/whiteboards/{whiteboardId}/versions/{seq}", {"whiteboardId": whiteboard_id, "seq": seq}, None, {}, None, "none", None, "json")
 
-    def name_whiteboard_version(self, whiteboard_id: str, seq: str, body: "PageVersionName") -> "PageVersionNamed":
+    def name_whiteboard_version(self, whiteboard_id: str, seq: str, body: "WhiteboardVersionName") -> "PageVersionNamed":
         """Name a version of a whiteboard"""
         return self._call("PATCH", "/whiteboards/{whiteboardId}/versions/{seq}", {"whiteboardId": whiteboard_id, "seq": seq}, None, {}, body, "json", "application/merge-patch+json", "json")
 

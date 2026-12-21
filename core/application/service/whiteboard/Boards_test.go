@@ -196,14 +196,19 @@ func (s *store) FoldVersion(_ context.Context, version domain.Version) error {
 	return nil
 }
 
-func (s *store) NameVersion(_ context.Context, id shared.ID, seq int, name string) error {
+func (s *store) NameVersion(_ context.Context, id shared.ID, seq int, mark repository.VersionMark) (string, error) {
 	for i := range s.versions[id] {
 		if s.versions[id][i].Seq == seq {
-			s.versions[id][i].Name = name
-			return nil
+			if mark.Name != nil {
+				s.versions[id][i].Name = *mark.Name
+			}
+			if mark.BeforeRestoreOf > 0 {
+				s.versions[id][i].BeforeRestoreOf = mark.BeforeRestoreOf
+			}
+			return s.versions[id][i].Name, nil
 		}
 	}
-	return shared.ErrNotFound.WithDetail("whiteboards.version_not_found")
+	return "", shared.ErrNotFound.WithDetail("whiteboards.version_not_found")
 }
 
 func (s *store) Versions(_ context.Context, id shared.ID, _, _ int) ([]repository.VersionRow, error) {
@@ -211,7 +216,7 @@ func (s *store) Versions(_ context.Context, id shared.ID, _, _ int) ([]repositor
 	list := s.versions[id]
 	for i := len(list) - 1; i >= 0; i-- {
 		v := list[i]
-		out = append(out, repository.VersionRow{Seq: v.Seq, Title: v.Title, AuthorID: v.AuthorID, Name: v.Name, CreatedAt: v.CreatedAt, Elements: len(v.Scene.Elements)})
+		out = append(out, repository.VersionRow{Seq: v.Seq, Title: v.Title, AuthorID: v.AuthorID, Name: v.Name, BeforeRestoreOf: v.BeforeRestoreOf, CreatedAt: v.CreatedAt, Elements: len(v.Scene.Elements)})
 	}
 	return out, nil
 }
@@ -551,6 +556,48 @@ func TestABoardKeepsItsHistory(t *testing.T) {
 	readOnly.Authorizer = gate{reader: true}
 	if _, err := (NameWhiteboardVersion{Studio: readOnly}).Descriptor().Handler.Invoke(context.Background(), actor(bert), usecase.Input{"whiteboard_id": id, "seq": 1, "name": "x"}); err == nil {
 		t.Fatal("a reader named a version")
+	}
+}
+
+// UC-CNV-06 check 3: the version kept before a restore is marked with the version brought back;
+// the mark leaves its name alone, is read in the history, and must name a version of the board.
+func TestTheVersionKeptBeforeARestoreIsMarked(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	at := start
+	s.Clock = movingClock{at: &at}
+	out, err := CreateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(context.Background(), actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Retro"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := out["id"].(string)
+	update := UpdateWhiteboard{Studio: s}.Descriptor().Handler
+	for _, elements := range [][]any{sent()[:1], sent()[:2]} {
+		if _, err := update.Invoke(context.Background(), actor(anna), usecase.Input{"whiteboard_id": id, "elements": elements}); err != nil {
+			t.Fatal(err)
+		}
+		at = at.Add(domain.SessionGap)
+	}
+	naming := NameWhiteboardVersion{Studio: s}.Descriptor()
+	if _, err := naming.Handler.Invoke(context.Background(), actor(anna), usecase.Input{"whiteboard_id": id, "seq": 1, "name": "Kickoff"}); err != nil {
+		t.Fatal(err)
+	}
+	marking := usecase.Input{"whiteboard_id": id, "seq": 1, "before_restore_of": 2}
+	if err := naming.ValidateInput(marking); err != nil {
+		t.Fatalf("the mark was refused as input: %v", err)
+	}
+	marked, err := naming.Handler.Invoke(context.Background(), actor(anna), marking)
+	kept := boards.versions[shared.MustParseID(id)][0]
+	if err != nil || kept.BeforeRestoreOf != 2 || kept.Name != "Kickoff" || marked["name"] != "Kickoff" {
+		t.Fatalf("marked %+v, %v; version %+v", marked, err, kept)
+	}
+	list, err := ListWhiteboardVersions{Studio: s}.Descriptor().Handler.Invoke(context.Background(), actor(anna), usecase.Input{"whiteboard_id": id})
+	rows, _ := list["data"].([]usecase.Output)
+	if err != nil || len(rows) != 2 || rows[1]["before_restore_of"] != 2 || rows[0]["before_restore_of"] != nil {
+		t.Fatalf("history %+v, %v", rows, err)
+	}
+	_, err = naming.Handler.Invoke(context.Background(), actor(anna), usecase.Input{"whiteboard_id": id, "seq": 1, "before_restore_of": 9})
+	if detail(err) != "whiteboards.version_not_found" {
+		t.Fatalf("a mark naming no version of the board: %v", err)
 	}
 }
 

@@ -7760,14 +7760,21 @@ class WhiteboardVersion(TypedDict, total=False):
     title: Required[str]
     author_id: Required[str | None]
     name: Required[str | None]
+    before_restore_of: int | None
     element_count: Required[int]
     created_at: Required[str]
+
+class WhiteboardVersionName(TypedDict, total=False):
+    """A version's name, and the mark of a version kept before a restore. Each is changed only when sent."""
+    name: str
+    before_restore_of: int
 
 class WhiteboardVersionRead(TypedDict, total=False):
     seq: Required[int]
     title: Required[str]
     author_id: Required[str | None]
     name: Required[str | None]
+    before_restore_of: int | None
     element_count: Required[int]
     created_at: Required[str]
     elements: Required[list["WhiteboardElement"]]

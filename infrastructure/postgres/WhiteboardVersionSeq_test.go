@@ -8,6 +8,7 @@ import (
 	"errors"
 	"testing"
 
+	repository "github.com/Jersyfi/hubtask/core/application/repository/whiteboard"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 )
 
@@ -16,7 +17,8 @@ import (
 func TestABoardVersionPlacePastTheColumnIsNoVersion(t *testing.T) {
 	board := shared.MustParseID("01936f2a-7c1e-7000-8000-00000000d101")
 	for _, seq := range []int{0, -1, 1<<32 + 1} {
-		err := WhiteboardRepository{}.NameVersion(context.Background(), board, seq, "Before the workshop")
+		name := "Before the workshop"
+		_, err := WhiteboardRepository{}.NameVersion(context.Background(), board, seq, repository.VersionMark{Name: &name})
 		var e *shared.Error
 		if !errors.As(err, &e) || e.DetailCode != "whiteboards.version_not_found" {
 			t.Errorf("naming %d answered %v", seq, err)

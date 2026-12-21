@@ -678,6 +678,11 @@ func TestTheManifestSaysTheSearchTakesAFilter(t *testing.T) {
 			if got, present := capabilities.Features["offline_moves"]; !present || !got {
 				t.Errorf("offline_moves = %v (present %v), want true", got, present)
 			}
+			// A board's version is marked as kept before a restore (UC-CNV-06 check 3): a client
+			// sends the mark only where this is true.
+			if got, present := capabilities.Features["whiteboard_restore_marker"]; !present || !got {
+				t.Errorf("whiteboard_restore_marker = %v (present %v), want true", got, present)
+			}
 		})
 	}
 }

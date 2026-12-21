@@ -16299,11 +16299,12 @@ type Capabilities struct {
 	EventTypes   *[]string          `json:"event_types,omitempty"`
 
 	// Features Which optional parts of this installation are configured - what it *can* do, not what the build implements. A client decides from this whether to offer an action at all: offering "send by email" where there is no SMTP server, or "summarise this" where no AI provider is configured, is a dead end the manifest can prevent.
-	// The keys are open, and a key that is absent is not a promise in either direction - it is a part of the product that has not been asked to describe itself yet. The ones answered today are `mail`, `storage`, `tracing`, `web_ui`, `backup_encryption`, `backup_targets`, `ai_suggestions`, `query_from_words`, `semantic_search`, `natural_ordering`, `sign_in_rules`, `search_filter`, `structure`, `structure_enforced`, `setup_open`, `offline_moves`, `mail_domain` (the operator's receiving domain is set, so a workspace's mail intake has an address there) and `encryption` (the installation holds an encryption key, so a secret a workspace keeps - a webhook's signing secret, a backup target's or a connector's credentials - can be stored; without one, a client does not offer the form that would be refused).
+	// The keys are open, and a key that is absent is not a promise in either direction - it is a part of the product that has not been asked to describe itself yet. The ones answered today are `mail`, `storage`, `tracing`, `web_ui`, `backup_encryption`, `backup_targets`, `ai_suggestions`, `query_from_words`, `semantic_search`, `natural_ordering`, `sign_in_rules`, `search_filter`, `structure`, `structure_enforced`, `setup_open`, `offline_moves`, `whiteboard_restore_marker`, `mail_domain` (the operator's receiving domain is set, so a workspace's mail intake has an address there) and `encryption` (the installation holds an encryption key, so a secret a workspace keeps - a webhook's signing secret, a backup target's or a connector's credentials - can be stored; without one, a client does not offer the form that would be refused).
 	// `setup_open` is `true` exactly while the installation has no workspace and nobody in its operator register: then `POST /auth/installation:set-up` is offered, and a client shows the setup in place of the sign-in.
 	// Two of them describe this version rather than its configuration, and every installation of it answers them `true`: `sign_in_rules` (`GET /auth/sign-in-rules` is served) and `search_filter` (`POST /search` takes a `filter`, and answers one without `words`). They are here for a client that also talks to an older server, which does not answer them: it can tell rather than probe.
 	// `structure`, a property of this version as well, says that `/presets` is served, that every container read answers its `structure` and `GET /tenant` the workspace's, and that both can be written (`PATCH /containers/{containerId}/structure`, `PATCH /tenant/structure`). It does not say that entries already obey `levels` and `fields`; a client offers only what they allow either way.
 	// `offline_moves`, a property of this version as well, says that `POST /sync:push` applies `PAGE_MOVE`, `WHITEBOARD_MOVE` and `CONTAINER_REORDER`; a client queues an offline move only where it is true.
+	// `whiteboard_restore_marker`, a property of this version as well, says that `PATCH /whiteboards/{whiteboardId}/versions/{seq}` takes `before_restore_of`; a client marks the version kept before a restore only where it is true, and names it elsewhere.
 	// `query_from_words` says that `POST /query:ask` can answer the caller: it follows `ai_suggestions`, and a client without it draws no question field beside the query.
 	// `ai_suggestions` and `semantic_search` are the same two names `degraded_features` uses in `/meta/health`, so a client reading either learns about one feature. Both are answered for the caller's workspace rather than for the installation, because an AI provider is configured per workspace; an anonymous caller, who can neither search nor ask, reads `false` for both, and so does a person who keeps their own content out of AI - no AI action is offered to them. `semantic_search` needs the store *and* a provider that embeds: a database carrying pgvector with nobody to produce vectors searches lexically, which is complete but is not the feature.
 	// `natural_ordering` says whether names sort under the ICU root collation here - the same order on every installation, `Ä` beside `A` - or under the database's own locale where PostgreSQL was built without ICU. Names sort either way; a client that orders a list itself with `Intl.Collator` reads here whether the server already ordered it the same way.
@@ -30396,12 +30397,15 @@ type WhiteboardTemplateReadSceneVersion int
 // WhiteboardVersion defines model for WhiteboardVersion.
 type WhiteboardVersion struct {
 	// AuthorId Who saved the version last.
-	AuthorId     *openapi_types.UUID `json:"author_id"`
-	CreatedAt    time.Time           `json:"created_at"`
-	ElementCount int                 `json:"element_count"`
-	Name         *string             `json:"name"`
-	Seq          int                 `json:"seq"`
-	Title        string              `json:"title"`
+	AuthorId *openapi_types.UUID `json:"author_id"`
+
+	// BeforeRestoreOf The version brought back right after this one was kept; null for every other version. A marked version is never folded into and never thinned.
+	BeforeRestoreOf *int      `json:"before_restore_of,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
+	ElementCount    int       `json:"element_count"`
+	Name            *string   `json:"name"`
+	Seq             int       `json:"seq"`
+	Title           string    `json:"title"`
 }
 
 // WhiteboardVersionList defines model for WhiteboardVersionList.
@@ -30409,16 +30413,28 @@ type WhiteboardVersionList struct {
 	Data []WhiteboardVersion `json:"data"`
 }
 
+// WhiteboardVersionName A version's name, and the mark of a version kept before a restore. Each is changed only when sent.
+type WhiteboardVersionName struct {
+	// BeforeRestoreOf The version of the same board brought back right after this one was kept.
+	BeforeRestoreOf *int `json:"before_restore_of,omitempty"`
+
+	// Name Empty takes the name away.
+	Name *string `json:"name,omitempty"`
+}
+
 // WhiteboardVersionRead defines model for WhiteboardVersionRead.
 type WhiteboardVersionRead struct {
 	// AuthorId Who saved the version last.
-	AuthorId     *openapi_types.UUID `json:"author_id"`
-	CreatedAt    time.Time           `json:"created_at"`
-	ElementCount int                 `json:"element_count"`
-	Elements     []WhiteboardElement `json:"elements"`
-	Name         *string             `json:"name"`
-	Seq          int                 `json:"seq"`
-	Title        string              `json:"title"`
+	AuthorId *openapi_types.UUID `json:"author_id"`
+
+	// BeforeRestoreOf The version brought back right after this one was kept; null for every other version. A marked version is never folded into and never thinned.
+	BeforeRestoreOf *int                `json:"before_restore_of,omitempty"`
+	CreatedAt       time.Time           `json:"created_at"`
+	ElementCount    int                 `json:"element_count"`
+	Elements        []WhiteboardElement `json:"elements"`
+	Name            *string             `json:"name"`
+	Seq             int                 `json:"seq"`
+	Title           string              `json:"title"`
 }
 
 // WopiFileInfo defines model for WopiFileInfo.
@@ -36162,7 +36178,7 @@ type AddWhiteboardCommentJSONRequestBody = WhiteboardCommentCreate
 type AttachWhiteboardMediaJSONRequestBody = WhiteboardMediaPlacement
 
 // NameWhiteboardVersionApplicationMergePatchPlusJSONRequestBody defines body for NameWhiteboardVersion for application/merge-patch+json ContentType.
-type NameWhiteboardVersionApplicationMergePatchPlusJSONRequestBody = PageVersionName
+type NameWhiteboardVersionApplicationMergePatchPlusJSONRequestBody = WhiteboardVersionName
 
 // CopyWhiteboardJSONRequestBody defines body for CopyWhiteboard for application/json ContentType.
 type CopyWhiteboardJSONRequestBody CopyWhiteboardJSONBody
@@ -49148,7 +49164,7 @@ type ClientInterface interface {
 
 	// NameWhiteboardVersionWithBody Name a version of a whiteboard
 	//
-	// Names the version, or takes its name away with an empty name. A named version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+	// Names the version, or takes its name away with an empty name; or marks it as the version kept right before a restore, by the version brought back. Each is changed only when sent. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -49157,7 +49173,7 @@ type ClientInterface interface {
 
 	// NameWhiteboardVersionWithApplicationMergePatchPlusJSONBody Name a version of a whiteboard
 	//
-	// Names the version, or takes its name away with an empty name. A named version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+	// Names the version, or takes its name away with an empty name; or marks it as the version kept right before a restore, by the version brought back. Each is changed only when sent. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
 	//
@@ -75510,7 +75526,7 @@ func (c *Client) ReadWhiteboardVersion(ctx context.Context, whiteboardId Whitebo
 
 // NameWhiteboardVersionWithBody Name a version of a whiteboard
 //
-// Names the version, or takes its name away with an empty name. A named version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+// Names the version, or takes its name away with an empty name; or marks it as the version kept right before a restore, by the version brought back. Each is changed only when sent. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -75529,7 +75545,7 @@ func (c *Client) NameWhiteboardVersionWithBody(ctx context.Context, whiteboardId
 
 // NameWhiteboardVersionWithApplicationMergePatchPlusJSONBody Name a version of a whiteboard
 //
-// Names the version, or takes its name away with an empty name. A named version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+// Names the version, or takes its name away with an empty name; or marks it as the version kept right before a restore, by the version brought back. Each is changed only when sent. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/merge-patch+json` content type.
 //
@@ -135045,7 +135061,7 @@ type ClientWithResponsesInterface interface {
 
 	// NameWhiteboardVersionWithBodyWithResponse Name a version of a whiteboard
 	//
-	// Names the version, or takes its name away with an empty name. A named version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+	// Names the version, or takes its name away with an empty name; or marks it as the version kept right before a restore, by the version brought back. Each is changed only when sent. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -135054,7 +135070,7 @@ type ClientWithResponsesInterface interface {
 
 	// NameWhiteboardVersionWithApplicationMergePatchPlusJSONBodyWithResponse Name a version of a whiteboard
 	//
-	// Names the version, or takes its name away with an empty name. A named version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+	// Names the version, or takes its name away with an empty name; or marks it as the version kept right before a restore, by the version brought back. Each is changed only when sent. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -203619,7 +203635,7 @@ func (c *ClientWithResponses) ReadWhiteboardVersionWithResponse(ctx context.Cont
 
 // NameWhiteboardVersionWithBodyWithResponse Name a version of a whiteboard
 //
-// Names the version, or takes its name away with an empty name. A named version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+// Names the version, or takes its name away with an empty name; or marks it as the version kept right before a restore, by the version brought back. Each is changed only when sent. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -203634,7 +203650,7 @@ func (c *ClientWithResponses) NameWhiteboardVersionWithBodyWithResponse(ctx cont
 
 // NameWhiteboardVersionWithApplicationMergePatchPlusJSONBodyWithResponse Name a version of a whiteboard
 //
-// Names the version, or takes its name away with an empty name. A named version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+// Names the version, or takes its name away with an empty name; or marks it as the version kept right before a restore, by the version brought back. Each is changed only when sent. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 //

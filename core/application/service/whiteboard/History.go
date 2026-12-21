@@ -6,6 +6,7 @@ package whiteboard
 import (
 	"context"
 
+	repository "github.com/Jersyfi/hubtask/core/application/repository/whiteboard"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -47,10 +48,16 @@ func (s Studio) snapshot(ctx context.Context, board domain.Board, author shared.
 
 // VersionOutput is a version as a history lists it (schema WhiteboardVersion); its objects only
 // when it is read on its own.
-func VersionOutput(seq int, title string, author shared.ID, name string, at any, elements int) usecase.Output {
-	out := usecase.Output{"seq": seq, "title": title, "author_id": nil, "name": nilIfEmpty(name), "created_at": at, "element_count": elements}
-	if !author.IsZero() {
-		out["author_id"] = author.String()
+func VersionOutput(row repository.VersionRow) usecase.Output {
+	out := usecase.Output{
+		"seq": row.Seq, "title": row.Title, "author_id": nil, "name": nilIfEmpty(row.Name), "before_restore_of": nil,
+		"created_at": row.CreatedAt, "element_count": row.Elements,
+	}
+	if !row.AuthorID.IsZero() {
+		out["author_id"] = row.AuthorID.String()
+	}
+	if row.BeforeRestoreOf > 0 {
+		out["before_restore_of"] = row.BeforeRestoreOf
 	}
 	return out
 }
@@ -71,7 +78,7 @@ func (h ListWhiteboardVersions) Execute(ctx context.Context, actor appshared.Act
 	err = h.Studio.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		rows, err := h.Studio.Boards.Versions(ctx, board.ID, before, limit)
 		for _, row := range rows {
-			out = append(out, VersionOutput(row.Seq, row.Title, row.AuthorID, row.Name, row.CreatedAt, row.Elements))
+			out = append(out, VersionOutput(row))
 		}
 		return err
 	})
@@ -148,19 +155,23 @@ func (h ReadWhiteboardVersion) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			out := VersionOutput(version.Seq, version.Title, version.AuthorID, version.Name, version.CreatedAt, len(version.Scene.Elements))
+			out := VersionOutput(repository.VersionRow{
+				Seq: version.Seq, Title: version.Title, AuthorID: version.AuthorID, Name: version.Name,
+				BeforeRestoreOf: version.BeforeRestoreOf, CreatedAt: version.CreatedAt, Elements: len(version.Scene.Elements),
+			})
 			out["elements"] = ElementsOutput(version.Scene)
 			return out, nil
 		}),
 	})
 }
 
-// NameWhiteboardVersion names a version ("Before the workshop"), or takes its name away. A named
-// version is never folded into by a later save of the same session.
+// NameWhiteboardVersion names a version ("Before the workshop"), or takes its name away, and marks
+// the version kept right before a restore with the version brought back (UC-CNV-06 check 3). A
+// named or marked version is never folded into by a later save of the same session.
 type NameWhiteboardVersion struct{ Studio Studio }
 
-// Execute names the version.
-func (h NameWhiteboardVersion) Execute(ctx context.Context, actor appshared.ActorContext, id shared.ID, seq int, raw string) (string, error) {
+// Execute names or marks the version, each only where given, and answers the name it holds then.
+func (h NameWhiteboardVersion) Execute(ctx context.Context, actor appshared.ActorContext, id shared.ID, seq int, raw *string, beforeRestoreOf *int) (string, error) {
 	place, err := h.Studio.placeOf(ctx, actor, id, false)
 	if err != nil {
 		return "", err
@@ -168,24 +179,46 @@ func (h NameWhiteboardVersion) Execute(ctx context.Context, actor appshared.Acto
 	if err := h.Studio.authorizeWrite(ctx, actor, place.HubID, place.ID, BoardVersionNamedAction); err != nil {
 		return "", err
 	}
-	name, err := domain.CheckVersionName(raw, h.Studio.Text)
-	if err != nil {
-		return "", err
+	mark := repository.VersionMark{}
+	if beforeRestoreOf != nil {
+		// Below one names no version: refused as a version that is not there.
+		if *beforeRestoreOf < 1 {
+			return "", shared.ErrNotFound.WithDetail("whiteboards.version_not_found")
+		}
+		mark.BeforeRestoreOf = *beforeRestoreOf
 	}
-	return name, h.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		if err := h.Studio.Boards.NameVersion(ctx, place.ID, seq, name); err != nil {
+	changes := []audit.Change{{Field: "seq", Classification: audit.Open, To: seq}}
+	if raw != nil {
+		name, err := domain.CheckVersionName(*raw, h.Studio.Text)
+		if err != nil {
+			return "", err
+		}
+		mark.Name = &name
+		changes = append(changes, audit.Change{Field: "name", Classification: audit.Sensitive, To: name})
+	}
+	if mark.BeforeRestoreOf > 0 {
+		changes = append(changes, audit.Change{Field: "before_restore_of", Classification: audit.Open, To: mark.BeforeRestoreOf})
+	}
+	var held string
+	return held, h.Studio.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		// The mark names a version of the same board, or it is refused as the version itself would be.
+		if mark.BeforeRestoreOf > 0 {
+			if _, err := h.Studio.Boards.Version(ctx, place.ID, mark.BeforeRestoreOf); err != nil {
+				return err
+			}
+		}
+		name, err := h.Studio.Boards.NameVersion(ctx, place.ID, seq, mark)
+		if err != nil {
 			return err
 		}
+		held = name
 		return h.Studio.Audit.Append(ctx, audit.Entry{
 			TenantID: actor.TenantID, OccurredAt: h.Studio.Clock.Now(), Action: BoardVersionNamedAction,
 			Outcome: audit.OutcomeSuccess, Severity: audit.SeverityInfo,
 			ActorKind: actor.Kind, ActorID: actor.AccountID, ActorLabel: actor.AccountName,
 			TargetType: boardTarget, TargetID: place.ID,
 			Context: audit.Context{RequestID: correlation.RequestIDFrom(ctx)},
-			Changes: audit.Changes(
-				audit.Change{Field: "seq", Classification: audit.Open, To: seq},
-				audit.Change{Field: "name", Classification: audit.Sensitive, To: name},
-			),
+			Changes: audit.Changes(changes...),
 		})
 	})
 }
@@ -194,14 +227,16 @@ func (h NameWhiteboardVersion) Execute(ctx context.Context, actor appshared.Acto
 func (h NameWhiteboardVersion) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: NameWhiteboardVersionName, Permission: service.PermissionWriteItems,
-		Summary: "Names a version of a whiteboard, or takes its name away with an empty name. A named " +
+		Summary: "Names a version of a whiteboard, or takes its name away with an empty name; or marks it " +
+			"as the version kept right before a restore. Each is changed only when sent. A named or marked " +
 			"version stays as it is when the drawing goes on.",
-		SideEffects: "Writes the version's name and an audit entry.",
+		SideEffects: "Writes the version's name or mark and an audit entry.",
 		TokenScope:  boardsWrite,
 		Input: []usecase.Field{
 			{Name: "whiteboard_id", Kind: usecase.KindID, Required: true, Description: "The board."},
 			{Name: "seq", Kind: usecase.KindInt, Required: true, Description: "The version's place in the history."},
 			{Name: "name", Kind: usecase.KindString, Description: "The name, one line of at most 120 characters; empty takes it away."},
+			{Name: "before_restore_of", Kind: usecase.KindInt, Description: "The version of the same board brought back right after this one was kept."},
 		},
 		Audit: usecase.AuditDeclaration{Action: BoardVersionNamedAction, TargetType: boardTarget, Severity: audit.SeverityInfo, Required: true},
 		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
@@ -210,7 +245,17 @@ func (h NameWhiteboardVersion) Descriptor() usecase.Descriptor {
 				return nil, err
 			}
 			seq := in.Int("seq")
-			name, err := h.Execute(ctx, actor, id, seq, in.String("name"))
+			var raw *string
+			if in.Present("name") {
+				given := in.String("name")
+				raw = &given
+			}
+			var marker *int
+			if in.Present("before_restore_of") {
+				given := in.Int("before_restore_of")
+				marker = &given
+			}
+			name, err := h.Execute(ctx, actor, id, seq, raw, marker)
 			if err != nil {
 				return nil, err
 			}

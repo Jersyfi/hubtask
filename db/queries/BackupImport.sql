@@ -2749,8 +2749,11 @@ SELECT EXISTS (SELECT 1 FROM whiteboard WHERE id = (sqlc.arg('payload')::jsonb->
 DELETE FROM whiteboard;
 
 -- name: ImportWhiteboardVersion :execrows
-INSERT INTO whiteboard_version (tenant_id, whiteboard_id, seq, title, scene, author_id, name, created_at)
-SELECT r.tenant_id, r.whiteboard_id, r.seq, r.title, r.scene, r.author_id, r.name, r.created_at
+-- An archive written before the mark of a version kept before a restore carries no key for it.
+INSERT INTO whiteboard_version (tenant_id, whiteboard_id, seq, title, scene, author_id, name,
+  created_at, before_restore_of)
+SELECT r.tenant_id, r.whiteboard_id, r.seq, r.title, r.scene, r.author_id, r.name, r.created_at,
+  coalesce(r.before_restore_of, 0)
 FROM jsonb_populate_record(
   NULL::whiteboard_version,
   sqlc.arg('payload')::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
@@ -2759,6 +2762,7 @@ ON CONFLICT (tenant_id, whiteboard_id, seq) DO UPDATE SET
   title = EXCLUDED.title,
   scene = EXCLUDED.scene,
   name = EXCLUDED.name,
+  before_restore_of = EXCLUDED.before_restore_of,
   created_at = EXCLUDED.created_at
 WHERE sqlc.arg('overwrite')::boolean;
 

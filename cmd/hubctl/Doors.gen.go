@@ -3861,6 +3861,7 @@ var generatedCommands = []door{
 			{Name: "seq", Kind: "integer", Help: "", Required: true},
 		},
 		Body: []doorParam{
+			{Name: "before_restore_of", Kind: "integer", Help: "The version of the same board brought back right after this one was kept", Required: false},
 			{Name: "name", Kind: "string", Help: "Empty takes the name away", Required: false},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"name"}},

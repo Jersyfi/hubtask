@@ -111,8 +111,8 @@ func postgresDocument(id shared.ID) lifecycle.TrashedDocument {
 // WHITEBOARD_HISTORY against the real statements (UC-CNV-06 check 5): another workspace's pass
 // removes nothing of this one's; this one's thins the unnamed versions past the cutoff to each
 // day's newest, alone without the workspace's rule, and under it takes a thread resolved before
-// the cutoff with its reply, while a named version, an open thread and a thread a held author
-// wrote in stay.
+// the cutoff with its reply, while a named version, the version kept before a restore (UC-CNV-06
+// check 3), an open thread and a thread a held author wrote in stay.
 func TestABoardsHistoryAgesOutInItsWorkspaceAndKeepsWhatItMust(t *testing.T) {
 	ctx := context.Background()
 	collection := collectionFor(ctx, t, tenantA, authorA)
@@ -129,13 +129,15 @@ func TestABoardsHistoryAgesOutInItsWorkspaceAndKeepsWhatItMust(t *testing.T) {
 		board.String(), tenantA.String(), hub, authorA.String(), long); err != nil {
 		t.Fatalf("writing a board: %v", err)
 	}
-	// Two days: the first's four versions, one named, and the next day's two (third answers 1).
+	// Two days: the first's four versions, one named, one kept before restoring the next, and the
+	// next day's two (third answers 1).
 	for seq, version := range []struct {
-		name string
-		at   time.Duration
-	}{{"", 0}, {"Agreed", time.Hour}, {"", 2 * time.Hour}, {"", 3 * time.Hour}, {"", 25 * time.Hour}, {"", 26 * time.Hour}} {
-		if _, err := pool.Exec(ctx, `INSERT INTO whiteboard_version (tenant_id, whiteboard_id, seq, title, scene, name, created_at)
-			VALUES ($1, $2, $3, 'B', '[]', $4, $5)`, tenantA.String(), board.String(), seq+1, version.name, long.Add(version.at)); err != nil {
+		name   string
+		before int
+		at     time.Duration
+	}{{"", 0, 0}, {"Agreed", 0, time.Hour}, {"", 4, 2 * time.Hour}, {"", 0, 3 * time.Hour}, {"", 0, 25 * time.Hour}, {"", 0, 26 * time.Hour}} {
+		if _, err := pool.Exec(ctx, `INSERT INTO whiteboard_version (tenant_id, whiteboard_id, seq, title, scene, name, created_at, before_restore_of)
+			VALUES ($1, $2, $3, 'B', '[]', $4, $5, $6)`, tenantA.String(), board.String(), seq+1, version.name, long.Add(version.at), version.before); err != nil {
 			t.Fatalf("writing a version: %v", err)
 		}
 	}
@@ -176,8 +178,8 @@ func TestABoardsHistoryAgesOutInItsWorkspaceAndKeepsWhatItMust(t *testing.T) {
 	// Without the workspace's rule only the versions are thinned; every thread stays.
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
 		n, err := history.DeleteAged(ctx, cutoff, nil, heldAccounts, false, 100)
-		if err != nil || n != 3 {
-			t.Errorf("thinning alone removed %d rows, want the 3 versions (%v)", n, err)
+		if err != nil || n != 2 {
+			t.Errorf("thinning alone removed %d rows, want the 2 versions (%v)", n, err)
 		}
 		return nil
 	}); err != nil {
@@ -220,8 +222,8 @@ func TestABoardsHistoryAgesOutInItsWorkspaceAndKeepsWhatItMust(t *testing.T) {
 		seqs = append(seqs, seq)
 	}
 	rows.Close()
-	if len(seqs) != 3 || seqs[0] != 2 || seqs[1] != 4 || seqs[2] != 6 {
-		t.Errorf("versions left %v, want the named 2 and each day's newest, 4 and 6", seqs)
+	if len(seqs) != 4 || seqs[0] != 2 || seqs[1] != 3 || seqs[2] != 4 || seqs[3] != 6 {
+		t.Errorf("versions left %v, want the named 2, the marked 3 and each day's newest, 4 and 6", seqs)
 	}
 	var left []string
 	rows, err = pool.Query(ctx, `SELECT id::text FROM whiteboard_comment WHERE tenant_id = $1 AND whiteboard_id = $2 AND parent_id IS NULL`,

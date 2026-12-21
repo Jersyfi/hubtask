@@ -2045,6 +2045,8 @@ CREATE TABLE whiteboard_version (
   author_id     uuid,
   name          text NOT NULL DEFAULT '' CHECK (char_length(name) <= 120),
   created_at    timestamptz NOT NULL,
+  before_restore_of integer NOT NULL DEFAULT 0
+                CONSTRAINT whiteboard_version_before_restore_check CHECK (before_restore_of >= 0),
   PRIMARY KEY (tenant_id, whiteboard_id, seq),
   CONSTRAINT whiteboard_version_board_fkey FOREIGN KEY (tenant_id, whiteboard_id)
     REFERENCES whiteboard (tenant_id, id) ON DELETE CASCADE,
