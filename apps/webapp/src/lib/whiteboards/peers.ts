@@ -131,7 +131,7 @@ export function followedView(person: Person): Peer | undefined {
 
 /**
  * Why following a person ends as the others change, or undefined while it goes on: they left the
- * board, or a follow begun while they presented outlived the presentation (point 42).
+ * board, or a follow begun while they presented outlived the presentation (UC-CNV-05 check 3).
  */
 export function followEnds(person: Pick<Person, 'views'> | undefined, begunPresenting: boolean): 'left' | 'presenting_ended' | undefined {
   if (!person) return 'left';
