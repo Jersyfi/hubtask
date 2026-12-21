@@ -10724,6 +10724,7 @@
   "app.live.reloaded": "Reloading everything: this tab was away too long to catch up.",
   "app.live.access_revoked": "You no longer have access to this. Somebody changed who may read it.",
   "app.live.access_revoked_short": "Access removed",
+  "app.live.too_large": "A change here is too large to send, so it is not saved. Make it smaller, then try again.",
   "app.sync.connected": "Connected",
   "app.sync.reconnecting": "Reconnecting…",
   "app.sync.paused": "Live updates paused",

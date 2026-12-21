@@ -23,7 +23,7 @@
   import { BlockHandle, BoxPopover, Button, FloatingToolbar, IconButton, InsertList, Menu, Toolbar, UploadField } from '@hubtask/design-system/components';
   import {
     Doc, LiveDocument, actOnLine, createPageEditor, lineAt, insertReference, insertWikiBlock, linkLineToEntry, markdownOf, mirrorCompletion, parseAddress, passageTops,
-    replaceFromMarkdown, revealBlock, seedFromMarkdown, setPassages, taskLineOf, type Editor, type LiveSocket, type LiveStatus, type Passage,
+    replaceFromMarkdown, revealBlock, seedFromMarkdown, setPassages, taskLineOf, type Editor, type LiveRefusal, type LiveSocket, type LiveStatus, type Passage,
     type ReferenceAttrs, type ReferenceDrawing, type SelectedBlock, type TaskLine, type WikiBlock,
   } from '@hubtask/editor';
   import type { PageRead, ReferenceTarget } from '@hubtask/sync-engine';
@@ -41,6 +41,7 @@
   import { page as frame } from '../frame/page.svelte.ts';
   import { live } from '../data/live.svelte.ts';
   import { isLiveUnreachable } from '../data/liveunreachable.ts';
+  import { pageStatus } from './pagestatus.ts';
   import MentionDialog from '../entries/MentionDialog.svelte';
   import LiveEmbed from './LiveEmbed.svelte';
   import { boardOfPaste } from './boardpaste.ts';
@@ -93,6 +94,9 @@
   // Local changes the server has not had yet, kept on the device meanwhile (unsentdocs.ts).
   let unsent = $state(0);
   let failedAttempts = $state(0);
+  let refusedFor = $state<LiveRefusal | undefined>(undefined);
+  /** The live document, for *Try again* after a change too large to send. */
+  let liveDoc = $state<LiveDocument | undefined>(undefined);
   let isLive = $state(false);
   let saving = $state<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   let saveRefusal = $state<string | undefined>(undefined);
@@ -701,6 +705,7 @@
         onStatus: (next) => {
           status = next;
           failedAttempts = connection.failedAttempts;
+          refusedFor = connection.refusedFor;
         },
         keep: liveKeeper('page', page.id),
         onUnsent: (count) => {
@@ -736,8 +741,10 @@
         if (!leaving) onpresent?.(writersHere(connection.awareness.getStates(), doc.clientID));
       });
       connection.awareness.on('change', present);
+      liveDoc = connection;
       return () => {
         leaving = true;
+        liveDoc = undefined;
         connection.awareness.off('change', present);
         clearTimeout(timer);
         // What was typed in the last moment is saved on the way out, read while the editor stands.
@@ -851,15 +858,10 @@
     changed(markdownOf(editor));
   }
 
-  const statusWords = $derived(
-    !page.writable ? t('app.pages.status_reading')
-    : status === 'connected' && isLive ? (saving === 'saving' ? t('app.pages.status_saving') : t('app.pages.status_live'))
-    : status === 'refused' ? t('app.pages.status_refused')
-    : unsent > 0 ? t('app.pages.status_unsent', { count: String(unsent) })
-    : isLiveUnreachable(status, failedAttempts, live.state) ? t('app.pages.status_unreachable')
-    : status === 'offline' ? t('app.pages.status_offline')
-    : t('app.pages.status_connecting'),
-  );
+  const lineState = $derived(pageStatus({
+    writable: page.writable, status, refusedFor, isLive, isSaving: saving === 'saving', unsent,
+    isUnreachable: isLiveUnreachable(status, failedAttempts, live.state),
+  }));
 </script>
 
 <!-- The handle follows the pointer; a hover only moves it, nothing is acted on. -->
@@ -1011,7 +1013,13 @@
 
 <div class="editor page-text" bind:this={host}></div>
 <!-- Under the text, never before its first sentence nor under the floating bar (M-2, §2.1). -->
-{#if page.writable && (isWriting || !isQuiet)}<p class="status" aria-live="polite">{statusWords}</p>{/if}
+{#if page.writable && (isWriting || !isQuiet)}
+  <!-- A change too large is said once, as the line changes to it; *Try again* follows it in Tab order. -->
+  <div class="status-line">
+    <p class="status" class:danger={lineState.isRetry} aria-live="polite">{t(lineState.code, lineState.params)}</p>
+    {#if lineState.isRetry}<Button size="sm" tone="subtle" icon="rotate-cw" onclick={() => liveDoc?.retry()}>{t('app.retry')}</Button>{/if}
+  </div>
+{/if}
 <div class="chooser"><UploadField bind:this={fileChooser} variant="icon" size="sm" label={t('app.pages.tool_file')} chooseLabel={t('app.pages.tool_file')} onChoose={(file) => void putFile(file)} /></div>
 </div>
 
@@ -1047,7 +1055,9 @@
     .tools :global([role='toolbar']) { display: flex; flex-wrap: nowrap; align-items: center; gap: 0; }
     .tools-end { margin-inline-start: auto; }
   }
+  .status-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); }
   .status { margin: 0; color: var(--text-subtle); font-size: var(--fs-075); }
+  .status.danger { color: var(--text-danger); }
   .refusal { margin: 0; color: var(--text-danger); }
   .choices {
     margin: 0;
