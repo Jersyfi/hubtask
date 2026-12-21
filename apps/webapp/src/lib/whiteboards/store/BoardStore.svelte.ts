@@ -63,7 +63,7 @@ import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse, opensOptions } from '../dock.ts';
 import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
 import { restoredVersion } from '../peers.ts';
-import { isMarkUnknown, keepThenReplace, versionWords } from '../restore.ts';
+import { isMarkUnknown, keepThenReplace, shownName, versionWords } from '../restore.ts';
 import type { RestoredVersion } from './presence.svelte.ts';
 import { backCode, besideCode, changedCode, isWordKind, offerState, putBackOf, unkeptCode, wordsLeft, type Offer, type OfferState } from '../editgone.ts';
 import { kindCode } from '../bars.ts';
@@ -1820,7 +1820,7 @@ export class BoardStore {
       const versions = await whiteboards.versions(this.board.id);
       this.versions = versions;
       const found = restoredVersion(restore, versions);
-      return found && { name: found.name, when: formatDateTimeAmong(found.created_at, versions.map((each) => each.created_at), messages.locale) };
+      return found && { name: shownName(found), when: formatDateTimeAmong(found.created_at, versions.map((each) => each.created_at), messages.locale) };
     } catch {
       return undefined;
     }
@@ -1887,7 +1887,7 @@ export class BoardStore {
   /** Whether the board shows a version's objects now: it says that nothing would change, and nothing is asked. */
   #isShown(version: WhiteboardVersion, elements: readonly Element[]): boolean {
     if (!isSameScene(this.model.scene(), elements)) return false;
-    this.#offer({ text: t(...versionWords(version.name, formatDateTime(version.created_at, messages.locale), 'app.whiteboards.version_already', 'app.whiteboards.version_already_named')), tone: 'info' });
+    this.#offer({ text: t(...versionWords(shownName(version), formatDateTime(version.created_at, messages.locale), 'app.whiteboards.version_already', 'app.whiteboards.version_already_named')), tone: 'info' });
     return true;
   }
 
@@ -1937,12 +1937,12 @@ export class BoardStore {
           this.#restoreStep = step;
           this.selected = [];
           // A version that names covers switches private mode on (§10.2): said as the switch says it.
-          const said = [t(...versionWords(version.name, when, 'app.whiteboards.version_back', 'app.whiteboards.version_back_named')), ...(startedPrivate ? [t('app.whiteboards.private_started')] : [])];
+          const said = [t(...versionWords(shownName(version), when, 'app.whiteboards.version_back', 'app.whiteboards.version_back_named')), ...(startedPrivate ? [t('app.whiteboards.private_started')] : [])];
           this.#offer({ text: said.join(' '), tone: 'success', ...this.#undoing(step) });
         },
-      }, seq, t(...versionWords(version.name, when, 'app.whiteboards.before_restore', 'app.whiteboards.before_restore_named')));
+      }, seq, t(...versionWords(shownName(version), when, 'app.whiteboards.before_restore', 'app.whiteboards.before_restore_named')));
       if (restored === 'already') {
-        this.#offer({ text: t(...versionWords(version.name, when, 'app.whiteboards.version_already', 'app.whiteboards.version_already_named')), tone: 'info' });
+        this.#offer({ text: t(...versionWords(shownName(version), when, 'app.whiteboards.version_already', 'app.whiteboards.version_already_named')), tone: 'info' });
         return;
       }
       if (restored === 'refused') return;

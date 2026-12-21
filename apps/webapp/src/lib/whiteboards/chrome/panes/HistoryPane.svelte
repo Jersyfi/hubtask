@@ -12,6 +12,7 @@
   import { formatDateTimeAmong } from '../../../i18n/datetime.ts';
   import { messages, t } from '../../../i18n/i18n.svelte.ts';
   import { firstName } from '../../peers.ts';
+  import { shownName } from '../../restore.ts';
   import type { BoardStore } from '../../store/BoardStore.svelte.ts';
   import type { Presence } from '../../store/presence.svelte.ts';
 
@@ -81,7 +82,7 @@
         {#if store.mayWrite && store.isLive && chosen !== version.seq}
           <Menu label={t('app.whiteboards.version_more')}
             items={[{ id: 'restore', label: t('app.whiteboards.version_restore'), icon: 'rotate-ccw' }, { id: 'name', label: t('app.whiteboards.version_name'), icon: 'tag' }]}
-            onselect={(id) => { if (id === 'restore') void store.askBringBack(version); else { store.namingSeq = version.seq; store.nameDraft = version.name ?? ''; } }}>
+            onselect={(id) => { if (id === 'restore') void store.askBringBack(version); else { store.namingSeq = version.seq; store.nameDraft = shownName(version) ?? ''; } }}>
             {#snippet trigger(props)}<IconButton {...props} size="sm" tone="subtle" icon="ellipsis" label={t('app.whiteboards.version_more')} />{/snippet}
           </Menu>
         {/if}

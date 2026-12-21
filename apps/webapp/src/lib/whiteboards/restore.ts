@@ -58,6 +58,15 @@ export function isMarkUnknown(error: { readonly fieldErrors?: readonly { readonl
 }
 
 /**
+ * The name a version is read by. A marked version has none: its name is the one the restorer's app
+ * sent beside the mark for an older server, in the restorer's words, and the app cannot tell it from
+ * one a person gave later (scene `live-history-pane` draws the mark alone).
+ */
+export function shownName(version: { readonly name?: string | null; readonly before_restore_of?: number | null }): string | undefined {
+  return version.before_restore_of ? undefined : (version.name ?? undefined);
+}
+
+/**
  * How the person who brings a version back reads it named: by its name where it has one, as the
  * others' message names it (D-28), with the sentence `named`; else by its time, with `byTime`.
  */

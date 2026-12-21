@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { isMarkUnknown, keepThenReplace, versionWords, type Listed, type RestoreSteps } from './restore.ts';
+import { isMarkUnknown, keepThenReplace, shownName, versionWords, type Listed, type RestoreSteps } from './restore.ts';
 
 function steps(listed: Listed[], isThere = false, marks?: boolean) {
   const done: string[] = [];
@@ -67,4 +67,12 @@ test('the restorer reads a version by its name where it has one, else by its tim
   assert.deepEqual(versionWords('Covered E', 'Dec 7, 2026, 11:14 PM', 'by time', 'by name'), ['by name', { version: 'Covered E' }]);
   assert.deepEqual(versionWords(null, 'Dec 7, 2026, 11:14 PM', 'by time', 'by name'), ['by time', { when: 'Dec 7, 2026, 11:14 PM' }]);
   assert.deepEqual(versionWords('  ', 'Dec 7', 'by time', 'by name'), ['by time', { when: 'Dec 7' }], 'a blank name names the version');
+});
+
+test('a marked version is read by its time, not by the name the restorer\'s app sent beside the mark (UC-CNV-06 check 3)', () => {
+  const marked = { name: 'Before bringing back Dec 7, 2026, 11:14 PM', before_restore_of: 3 };
+  assert.equal(shownName(marked), undefined, 'the app\'s own name of a marked version is shown');
+  assert.deepEqual(versionWords(shownName(marked), 'Dec 7', 'by time', 'by name'), ['by time', { when: 'Dec 7' }], 'a restore of a marked version says "Before bringing back Before bringing back"');
+  assert.equal(shownName({ name: 'Covered E', before_restore_of: null }), 'Covered E');
+  assert.equal(shownName({ name: null }), undefined);
 });
