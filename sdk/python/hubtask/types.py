@@ -2731,11 +2731,12 @@ class Reference(TypedDict, total=False):
     anchor: str
 
 class ReferenceTarget(TypedDict, total=False):
-    """What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present."""
+    """What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present, and `unavailable_reason` where it is in the trash."""
     kind: Required["ReferenceKind"]
     id: Required[str]
     anchor: Required[str | None]
     available: Required[bool]
+    unavailable_reason: Literal["TRASHED"]
     title: str
     key: str | None
     number: int | None

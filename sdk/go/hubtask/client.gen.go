@@ -9286,6 +9286,21 @@ func (e ReferenceTargetStatusCategory) Valid() bool {
 	}
 }
 
+// Defines values for ReferenceTargetUnavailableReason.
+const (
+	TRASHED ReferenceTargetUnavailableReason = "TRASHED"
+)
+
+// Valid indicates whether the value is a known member of the ReferenceTargetUnavailableReason enum.
+func (e ReferenceTargetUnavailableReason) Valid() bool {
+	switch e {
+	case TRASHED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReleaseState.
 const (
 	ReleaseStatePLANNED  ReleaseState = "PLANNED"
@@ -19847,7 +19862,7 @@ type EntryLinks struct {
 	Backlinks []struct {
 		Anchor *string `json:"anchor"`
 
-		// Entry What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present.
+		// Entry What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present, and `unavailable_reason` where it is in the trash.
 		Entry    ReferenceTarget    `json:"entry"`
 		SourceId openapi_types.UUID `json:"source_id"`
 
@@ -19869,7 +19884,7 @@ type EntryLinks struct {
 		// LagDays Working days between the two moments; negative is a lead.
 		LagDays *int `json:"lag_days,omitempty"`
 
-		// Other What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present.
+		// Other What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present, and `unavailable_reason` where it is in the trash.
 		Other ReferenceTarget `json:"other"`
 
 		// Outward Whether this entry is the link's source.
@@ -19886,7 +19901,7 @@ type EntryLinks struct {
 
 	// PageBacklinks The pages that point at the entry, from hubs whose pages the reader may read.
 	PageBacklinks []struct {
-		// Page What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present.
+		// Page What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present, and `unavailable_reason` where it is in the trash.
 		Page ReferenceTarget `json:"page"`
 
 		// Strength How a reference is drawn where it stands - inline, as a card, or as a live view.
@@ -19898,7 +19913,7 @@ type EntryLinks struct {
 		// Strength How a reference is drawn where it stands - inline, as a card, or as a live view.
 		Strength ReferenceStrength `json:"strength"`
 
-		// Whiteboard What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present.
+		// Whiteboard What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present, and `unavailable_reason` where it is in the trash.
 		Whiteboard ReferenceTarget `json:"whiteboard"`
 	} `json:"whiteboard_backlinks"`
 }
@@ -26356,7 +26371,7 @@ type ReferenceKind string
 // ReferenceStrength How a reference is drawn where it stands - inline, as a card, or as a live view.
 type ReferenceStrength string
 
-// ReferenceTarget What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present.
+// ReferenceTarget What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present, and `unavailable_reason` where it is in the trash.
 type ReferenceTarget struct {
 	Anchor   *string `json:"anchor"`
 	Archived *bool   `json:"archived,omitempty"`
@@ -26413,10 +26428,16 @@ type ReferenceTarget struct {
 
 	// Title The entry's, page's or goal's title, the container's, view's, dashboard's or object's name.
 	Title *string `json:"title,omitempty"`
+
+	// UnavailableReason Present where `available` is false and the reader may read the place the object was trashed from: it is in the trash. Absent for an object the reader may not see or that is not there.
+	UnavailableReason *ReferenceTargetUnavailableReason `json:"unavailable_reason,omitempty"`
 }
 
 // ReferenceTargetStatusCategory An entry's status's category; null where no workflow runs, where `completed` says done or to do.
 type ReferenceTargetStatusCategory string
+
+// ReferenceTargetUnavailableReason Present where `available` is false and the reader may read the place the object was trashed from: it is in the trash. Absent for an object the reader may not see or that is not there.
+type ReferenceTargetUnavailableReason string
 
 // Release defines model for Release.
 type Release struct {
@@ -46763,7 +46784,7 @@ type ClientInterface interface {
 
 	// ResolveReferencesWithBody Resolve references for the caller
 	//
-	// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
+	// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. One in the trash that the caller may read the place it was trashed from adds `unavailable_reason: TRASHED`, and nothing more. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -46772,7 +46793,7 @@ type ClientInterface interface {
 
 	// ResolveReferences Resolve references for the caller
 	//
-	// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
+	// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. One in the trash that the caller may read the place it was trashed from adds `unavailable_reason: TRASHED`, and nothing more. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -70495,7 +70516,7 @@ func (c *Client) ProbeRealtime(ctx context.Context, reqEditors ...RequestEditorF
 
 // ResolveReferencesWithBody Resolve references for the caller
 //
-// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
+// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. One in the trash that the caller may read the place it was trashed from adds `unavailable_reason: TRASHED`, and nothing more. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
 //
 // Takes any type of body and a specified content type.
 //
@@ -70514,7 +70535,7 @@ func (c *Client) ResolveReferencesWithBody(ctx context.Context, contentType stri
 
 // ResolveReferences Resolve references for the caller
 //
-// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
+// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. One in the trash that the caller may read the place it was trashed from adds `unavailable_reason: TRASHED`, and nothing more. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -132450,7 +132471,7 @@ type ClientWithResponsesInterface interface {
 
 	// ResolveReferencesWithBodyWithResponse Resolve references for the caller
 	//
-	// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
+	// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. One in the trash that the caller may read the place it was trashed from adds `unavailable_reason: TRASHED`, and nothing more. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -132459,7 +132480,7 @@ type ClientWithResponsesInterface interface {
 
 	// ResolveReferencesWithResponse Resolve references for the caller
 	//
-	// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
+	// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. One in the trash that the caller may read the place it was trashed from adds `unavailable_reason: TRASHED`, and nothing more. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -199446,7 +199467,7 @@ func (c *ClientWithResponses) ProbeRealtimeWithResponse(ctx context.Context, req
 
 // ResolveReferencesWithBodyWithResponse Resolve references for the caller
 //
-// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
+// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. One in the trash that the caller may read the place it was trashed from adds `unavailable_reason: TRASHED`, and nothing more. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -199461,7 +199482,7 @@ func (c *ClientWithResponses) ResolveReferencesWithBodyWithResponse(ctx context.
 
 // ResolveReferencesWithResponse Resolve references for the caller
 //
-// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
+// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. One in the trash that the caller may read the place it was trashed from adds `unavailable_reason: TRASHED`, and nothing more. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

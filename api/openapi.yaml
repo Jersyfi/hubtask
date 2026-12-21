@@ -20247,8 +20247,10 @@ paths:
         Resolves up to 100 references to what a mention, a card or a live view shows of each: the
         title, key and state the caller may see. One the caller may not see, one that is not there,
         and one of a module that does not exist yet all answer only their address and
-        `available: false` - never a title. Text writes a reference as a Markdown link to
-        `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
+        `available: false` - never a title. One in the trash that the caller may read the place
+        it was trashed from adds `unavailable_reason: TRASHED`, and nothing more. Text writes a
+        reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws
+        a card or a live view.
       requestBody:
         required: true
         content:
@@ -35817,13 +35819,21 @@ components:
       type: object
       description: >
         What a reference shows the reader. Where the reader may not see the object, or it is not
-        there, only `kind`, `id`, `anchor` and `available: false` are present.
+        there, only `kind`, `id`, `anchor` and `available: false` are present, and
+        `unavailable_reason` where it is in the trash.
       required: [kind, id, anchor, available]
       properties:
         kind: { $ref: "#/components/schemas/ReferenceKind" }
         id: { type: string, format: uuid }
         anchor: { type: [string, "null"] }
         available: { type: boolean }
+        unavailable_reason:
+          type: string
+          enum: [TRASHED]
+          description: >
+            Present where `available` is false and the reader may read the place the object was
+            trashed from: it is in the trash. Absent for an object the reader may not see or that is
+            not there.
         title: { type: string, description: "The entry's, page's or goal's title, the container's, view's, dashboard's or object's name." }
         key: { type: [string, "null"], description: "The entry's key (`INC-128`, as every screen draws it) or the container's handle, where it has one." }
         number: { type: [integer, "null"], format: int64 }
