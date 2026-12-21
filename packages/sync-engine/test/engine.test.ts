@@ -1446,6 +1446,23 @@ test('a write the server refused still reads again what it names', async () => {
   assert.equal(reads(), before + 1, 'a refused write left the entry unread');
 });
 
+// A write that never reached the server changed nothing there; read again offline, the screen
+// would lose what it shows, and with it the words the person typed (offline-sync.md §1).
+test('a write that did not reach the server reads nothing again', async () => {
+  const unreachableWrite = new TransportError('offline');
+  const transport = new FakeTransport().answer('/items/i-1', { title: 'one' }).fail('/items/i-1/title', unreachableWrite);
+  const engine = new SyncEngine({ transport });
+  const { seen } = record<{ title: string }>(engine, '/items/i-1');
+  await settle();
+  const reads = () => transport.calls.filter((call) => call.path === '/items/i-1').length;
+  const before = reads();
+
+  await assert.rejects(engine.mutate('PATCH', '/items/i-1/title', { title: 'two' }, { invalidates: ['/items/i-1$'] }));
+  await settle();
+  assert.equal(reads(), before, 'a write that never left read the entry again');
+  assert.equal(seen.at(-1)?.status, 'ready');
+});
+
 test('a throwing listener leaves the others served and reaches onListenerError', async () => {
   const transport = new FakeTransport().answer('/accounts/me', { id: 'a1' });
   const thrown: unknown[] = [];

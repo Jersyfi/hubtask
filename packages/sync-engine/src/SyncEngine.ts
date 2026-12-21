@@ -788,17 +788,17 @@ export class SyncEngine {
     } catch (cause) {
       this.#writing.delete(flight);
       if (session.aborted) throw cause;
-      // Stopped by its caller: nothing to queue - nobody wants it sent any more.
-      if (options.signal?.aborted || !(cause instanceof TransportError) || !unreachable(cause) || !queue || !this.#mutationFor) {
+      // Stopped by its caller: nothing to queue - nobody wants it sent any more. A write that did
+      // not reach the server reads nothing again: offline, the read fails, and the screen loses
+      // what it shows, the words the person typed with it.
+      if (options.signal?.aborted || !(cause instanceof TransportError) || !unreachable(cause)) {
         this.#invalidate(options.invalidates);
         throw cause;
       }
+      if (!queue || !this.#mutationFor) throw cause;
       const queued = await this.#enqueue(method, path, body, options);
-      if (!queued) {
-        this.#invalidate(options.invalidates);
-        // Not kept on the device: named so, where the person made it (offline-sync.md §1).
-        throw this.#needsConnection(cause);
-      }
+      // Not kept on the device: named so, where the person made it (offline-sync.md §1).
+      if (!queued) throw this.#needsConnection(cause);
       return queued.prediction as T;
     }
     this.#writing.delete(flight);
