@@ -643,3 +643,23 @@ test('Send again while the storage is still full is refused again, its bytes kep
   assert.equal(engine.queueState.rejected.length, 1);
   assert.equal(await engine.sendFileAgain(id), false, 'the first refusal can be sent again');
 });
+
+// (c), *Send again* pressed twice at once (a double click): the file is captured once, staged
+// once, attached once, and the workspace's storage charged once.
+test('Send again pressed twice at once captures, attaches and charges the file once', async () => {
+  const { transport, engine, storage, quota } = await refusedForQuota();
+  const id = (await storage.all<{ id: string }>(REJECTED))[0]!.id;
+  quota.limit = 100;
+  transport.down = true;
+  const answers = await Promise.all([engine.sendFileAgain(id), engine.sendFileAgain(id)]);
+  assert.deepEqual(answers.filter(Boolean).length, 1, 'both presses sent the file');
+  assert.equal((await storage.all(QUEUE)).length, 1);
+  assert.equal((await storage.all(FILES)).length, 1);
+  transport.down = false;
+  await engine.push();
+  await engine.push();
+  assert.equal(transport.pushes.flatMap((push) => push.mutations).filter((m) => m.kind === 'SET_ADD').length, 1);
+  assert.equal(quota.used, 10, 'the storage was charged twice');
+  assert.deepEqual(await storage.all(REJECTED), []);
+  assert.equal((await storage.all(FILES)).length, 0);
+});

@@ -55,6 +55,8 @@
     /** Present for a conflict the person may act on: opens the resolver. */
     readonly onResolve?: () => void;
     readonly resolveLabel?: string;
+    /** While the resolve is under way: its button shows that it works. */
+    readonly isResolving?: boolean;
     /** Offered *Dismiss* beside its resolve: a file kept for a full workspace is sent again or let go. */
     readonly dismissible?: boolean;
   }
@@ -159,7 +161,7 @@
               <span class="said"><b class="where">{change.where}</b> – {change.reason}</span>
               <span class="actions">
                 {#if change.onResolve && change.resolveLabel}
-                  <Button size="sm" tone="primary" onclick={change.onResolve}>{change.resolveLabel}</Button>
+                  <Button size="sm" tone="primary" isBusy={change.isResolving} onclick={change.onResolve}>{change.resolveLabel}</Button>
                 {:else if change.href && openLabel}
                   <a class="open" href={change.href}>{openLabel}</a>
                 {/if}

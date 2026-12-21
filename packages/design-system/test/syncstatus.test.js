@@ -18,3 +18,7 @@ test('a refused change that resolves and may be dismissed draws both acts', () =
   assert.match(markup, /\{#if onDismiss && dismissLabel && \(!change\.onResolve \|\| change\.dismissible\)\}/, 'Dismiss is drawn only without a resolve');
 });
 
+test('a resolve under way shows that it works, and keeps its place and its name', () => {
+  assert.match(source, /readonly isResolving\?: boolean;/);
+  assert.match(markup, /<Button size="sm" tone="primary" isBusy=\{change\.isResolving\} onclick=\{change\.onResolve\}>/);
+});

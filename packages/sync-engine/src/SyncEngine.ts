@@ -1249,7 +1249,16 @@ export class SyncEngine {
    * of the queue, staged under a new key, and the refusal taken off the list. False where the
    * refusal keeps no file.
    */
-  async sendFileAgain(id: string): Promise<boolean> {
+  sendFileAgain(id: string): Promise<boolean> {
+    // One at a time: a second press while the first captures finds the refusal gone (a double click).
+    const run = this.#sendingAgain.then(() => this.#sendFileAgain(id));
+    this.#sendingAgain = run.catch(() => false);
+    return run;
+  }
+
+  #sendingAgain: Promise<unknown> = Promise.resolve();
+
+  async #sendFileAgain(id: string): Promise<boolean> {
     const queue = this.#queue;
     if (!queue) return false;
     const pending = await queue.captureAgain(id, mintUuidV7(this.#clock), this.#clock.now());

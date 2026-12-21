@@ -58,6 +58,18 @@
   let drafting = $state<ListedRefusal | undefined>(undefined);
   let isDraftOpen = $state(false);
 
+  /** The kept files being sent again: each button shows that it works until the row leaves. */
+  let sending = $state<ReadonlySet<string>>(new Set());
+  const sendAgain = async (id: string): Promise<void> => {
+    if (sending.has(id)) return;
+    sending = new Set([...sending, id]);
+    try {
+      await queue.sendFileAgain(id);
+    } finally {
+      sending = new Set([...sending].filter((each) => each !== id));
+    }
+  };
+
   // The acts on a refused change (`refusalActs`): a file kept for a full workspace is sent again or
   // dismissed, a change that kept its mutation opens as a draft, any other is dismissed.
   const refused = $derived<readonly RefusedChange[]>(
@@ -70,7 +82,7 @@
         reason: change.reason,
         href: change.href,
         ...(resolve === 'send_again'
-          ? { resolveLabel: t('app.sync.send_again'), onResolve: () => void queue.sendFileAgain(change.id), dismissible: true }
+          ? { resolveLabel: t('app.sync.send_again'), onResolve: () => void sendAgain(change.id), isResolving: sending.has(change.id), dismissible: true }
           : resolve === 'open_as_draft'
           ? {
               resolveLabel: t('app.sync.open_as_draft'),
