@@ -30,7 +30,7 @@
 
   import { actor } from '../data/account.svelte.ts';
   import { manifest } from '../data/capabilities.svelte.ts';
-  import { referencesIn, resolveAll, targetLabel } from '../data/links.svelte.ts';
+  import { referencesIn, resolveAll, targetLabel, unavailableWords } from '../data/links.svelte.ts';
   import { items } from '../data/items.svelte.ts';
   import { media } from '../data/media.svelte.ts';
   import { caretOf, pages, placedMediaOf, writersHere, writtenBody } from '../data/pages.svelte.ts';
@@ -125,7 +125,7 @@
     label: (ref: ReferenceAttrs) => {
       const target = targets.get(keyOf(ref));
       if (!target) return undefined;
-      return targetLabel(target) ?? t('app.pages.reference_unavailable');
+      return targetLabel(target) ?? unavailableWords(target, 'app.pages.reference_unavailable', t).words;
     },
     open: (ref: ReferenceAttrs) => {
       const target = targets.get(keyOf(ref));

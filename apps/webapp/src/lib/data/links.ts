@@ -197,6 +197,20 @@ export function inserted(text: string, start: number, end: number, insertion: st
   return { text: `${before}${written}${after}`, caret: before.length + written.length };
 }
 
+/**
+ * What a reference the reader cannot open reads as: *In the trash* where the server said so - it
+ * tells only a reader of the place it was trashed from - else the place's own "not available to
+ * you". Never a title: the server answered none (UC-PLN-01 check 4).
+ */
+export function unavailableWords(
+  target: ReferenceTarget | undefined,
+  otherwise: string,
+  t: (code: string) => string,
+): { words: string; trashed: boolean } {
+  const trashed = target?.available === false && target.unavailable_reason === 'TRASHED';
+  return { words: t(trashed ? 'app.links.trashed' : otherwise), trashed };
+}
+
 /** What a resolved reference reads as: its key and title, or nothing where it is out of sight. */
 export function targetLabel(target: ReferenceTarget | undefined): string | undefined {
   if (!target?.available) return undefined;
