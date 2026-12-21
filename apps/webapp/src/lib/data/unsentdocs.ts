@@ -7,16 +7,41 @@
 // store is not encrypted, by decision (ADR-0033 §4). And while any open document holds such
 // changes, leaving the page asks first.
 
-import type { UpdateKeeper } from '@hubtask/editor';
+import type { KeptRecords, UpdateKeeper } from '@hubtask/editor';
 import { LIVE_UNSENT as COLLECTION, type Storage } from '@hubtask/sync-engine';
 
-// keeperIn keeps one document's unsent updates in the store; an empty list removes the record.
+interface Stored {
+  readonly id: string;
+  readonly owner?: number;
+  readonly updates: Uint8Array[];
+  readonly counts?: number[];
+}
+
+// keeperIn keeps one document's unsent updates in the store, each tab's under a key of its own
+// (`kind:id:owner`), so two tabs of one person never replace each other's records. A record the
+// release before kept sits under `kind:id`, with no owner and no counts: it is read, never dropped.
 export function keeperIn(storage: Storage, kind: string, id: string): UpdateKeeper {
   const key = `${kind}:${id}`;
+  const keyOf = (owner: number | undefined) => (owner === undefined ? key : `${key}:${owner}`);
   return {
-    load: async () => (await storage.get<{ updates: Uint8Array[] }>(COLLECTION, key))?.updates ?? [],
-    save: (updates) =>
-      updates.length === 0 ? storage.delete(COLLECTION, key) : storage.put(COLLECTION, key, { id: key, updates: [...updates] }),
+    load: async () => (await storage.all<Stored>(COLLECTION))
+      .filter((record) => record.id === key || record.id.startsWith(`${key}:`))
+      .map((record) => ({
+        ...(record.owner !== undefined ? { owner: record.owner } : {}),
+        updates: record.updates,
+        ...(record.counts ? { counts: record.counts } : {}),
+      })),
+    save: (owner, updates, counts) => (updates.length === 0
+      ? storage.delete(COLLECTION, keyOf(owner))
+      : storage.put(COLLECTION, keyOf(owner), { id: keyOf(owner), owner, updates: [...updates], counts: [...counts] })),
+    forget: async (seen: KeptRecords) => {
+      // A tab still open may have kept more since: then it is left to that tab.
+      const now = await storage.get<Stored>(COLLECTION, keyOf(seen.owner));
+      if (now && now.updates.length === seen.updates.length
+        && now.updates.every((update, at) => update.byteLength === seen.updates[at]?.byteLength)) {
+        await storage.delete(COLLECTION, keyOf(seen.owner));
+      }
+    },
   };
 }
 

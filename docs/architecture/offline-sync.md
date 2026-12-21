@@ -807,9 +807,14 @@ for one.
   (`realtime.update_too_large`, or `1009` past the read limit) and not retried: the editor stays
   `refused` until its *Try again* (`retry()`), and the page's status line and the board's title
   island say so, with *Try again* once the person made it smaller. Every hand-out ends with the server's `102`, a reader's too. The status line says how many
-  changes wait, and leaving the page while any wait asks first (`packages/editor` `UpdateKeeper`,
-  `apps/webapp/src/lib/data/unsentdocs.ts`). A tab never opened again on that device leaves them
-  there until the next sign-in or sign-out.
+  changes wait, each record keeping its count across a reload, and leaving the page while any wait
+  asks first (`packages/editor` `UpdateKeeper`, `apps/webapp/src/lib/data/unsentdocs.ts`). Each
+  tab keeps its records under its own merge client, so two tabs of one person on one document never
+  replace each other's: a tab opened takes in every other tab's records, a tab answered sends those
+  a closed tab left behind, and any tab forgets a record once a hand-out holds it. A record kept by
+  a release before this, which names no tab, is read and sent like any other. A record sent twice
+  is merged once. A document never opened again on that device leaves them there until the next
+  sign-in or sign-out.
 * **An entry's presence** (kind `entry`) is awareness alone: who has the entry open and who is
   writing a reply (UC-SVC-03 check 4). It is read with READ on the entry itself - a role reading
   only its own entries is judged on it - and never written: the service answers it read-only and

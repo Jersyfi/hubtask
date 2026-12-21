@@ -114,10 +114,25 @@ export interface LiveDocumentOptions {
 /** Why a document was refused: a change past the server's bound. */
 export type LiveRefusal = 'too_large';
 
-/** The device's store of a document's unsent updates; `save` replaces what it held. */
+/** One tab's kept records, by the merge client that wrote them; none for an older release's. */
+export interface KeptRecords {
+  readonly owner?: number;
+  readonly updates: readonly Uint8Array[];
+  /** How many changes each record holds; absent where an older release kept them (1 each). */
+  readonly counts?: readonly number[];
+}
+
+/**
+ * The device's store of a document's unsent updates, shared by every tab of the person on it:
+ * each tab replaces only its own records, so two tabs never overwrite each other's words.
+ */
 export interface UpdateKeeper {
-  load(): Promise<readonly Uint8Array[]>;
-  save(updates: readonly Uint8Array[]): Promise<void>;
+  /** Every tab's records for the document. */
+  load(): Promise<readonly KeptRecords[]>;
+  /** Replaces what tab `owner` keeps; an empty list removes it. */
+  save(owner: number, updates: readonly Uint8Array[], counts: readonly number[]): Promise<void>;
+  /** Removes another tab's records, unless they changed since `seen` was loaded. */
+  forget(seen: KeptRecords): Promise<void>;
 }
 
 const OPEN = 1;
@@ -186,18 +201,61 @@ export class LiveDocument {
 
   async #restore(): Promise<void> {
     if (!this.#options.keep || !this.#options.writable) return;
-    let kept: readonly Uint8Array[] = [];
+    let groups: readonly KeptRecords[] = [];
     try {
-      kept = await this.#options.keep.load();
+      groups = await this.#options.keep.load();
     } catch {
       return;
     }
-    if (kept.length === 0 || this.#destroyed) return;
-    // As the server's: not sent on its own, but part of what the answer to its vector carries.
-    for (const update of kept) Y.applyUpdate(this.doc, update, this);
-    this.#unsent = [...kept];
-    this.#counts = kept.map(() => 1);
-    this.#setUnsent(kept.length);
+    if (this.#destroyed || this.#adopt(groups).length === 0) return;
+    this.#setUnsent(this.#counts.reduce((sum, count) => sum + count, 0));
+    this.#keep();
+  }
+
+  /**
+   * Takes other tabs' kept records into this one, each once, unless `covered` says the server
+   * holds it: applied as the server's - not sent on their own, but part of what the answer to its
+   * vector carries - and kept under this tab until a hand-out covers them. Answers those taken.
+   */
+  #adopt(groups: readonly KeptRecords[], covered?: (record: Uint8Array) => boolean): Uint8Array[] {
+    const adopted: Uint8Array[] = [];
+    for (const group of groups) {
+      if (group.owner === this.doc.clientID) continue;
+      group.updates.forEach((update, at) => {
+        if (covered?.(update) || this.#unsent.some((held) => sameBytes(held, update))) return;
+        Y.applyUpdate(this.doc, update, this);
+        this.#unsent = [...this.#unsent, update];
+        this.#counts = [...this.#counts, group.counts?.[at] ?? 1];
+        adopted.push(update);
+      });
+    }
+    return adopted;
+  }
+
+  /**
+   * After an answer: records a tab closed before sending them are sent by this one, and a tab's
+   * records the server holds are forgotten, whoever kept them.
+   */
+  async #takeOver(covered: (record: Uint8Array) => boolean): Promise<void> {
+    const keep = this.#options.keep;
+    if (!keep) return;
+    let groups: readonly KeptRecords[] = [];
+    try {
+      groups = await keep.load();
+    } catch {
+      return;
+    }
+    if (this.#destroyed) return;
+    const others = groups.filter((group) => group.owner !== this.doc.clientID);
+    const adopted = this.#adopt(others, covered);
+    for (const group of others) {
+      if (group.updates.every(covered)) void keep.forget(group).catch(() => {});
+    }
+    if (adopted.length === 0) return;
+    this.#keep();
+    if (this.#answered && this.#socket?.readyState === OPEN) {
+      for (const update of adopted) this.#send(updateMessage(update));
+    }
   }
 
   #setUnsent(count: number): void {
@@ -206,7 +264,7 @@ export class LiveDocument {
   }
 
   #keep(): void {
-    void this.#options.keep?.save(this.#unsent).catch(() => {});
+    void this.#options.keep?.save(this.doc.clientID, this.#unsent, this.#counts).catch(() => {});
   }
 
   get status(): LiveStatus {
@@ -481,7 +539,7 @@ export class LiveDocument {
     this.#held = [];
     this.#answered = true;
     this.#answeredTo = vector;
-    this.#settle(vector, handed);
+    const covered = this.#settle(vector, handed);
     const parts = this.#parts(vector);
     if (parts === undefined) {
       // Nothing the server could apply fits: sent, it would be stored and never read. The page is
@@ -498,6 +556,7 @@ export class LiveDocument {
     // Sent is not stored: the records stay kept until a later hand-out covers them.
     if (this.#unsentCount > 0) this.#setUnsent(0);
     this.#syncedOnce();
+    void this.#takeOver(covered);
     return true;
   }
 
@@ -512,7 +571,7 @@ export class LiveDocument {
    * within what it handed out. A vector says nothing of deletions; a record whose words the
    * server stored by another update may hold a deletion it never received.
    */
-  #settle(vector: Uint8Array, handed: readonly Uint8Array[]): void {
+  #settle(vector: Uint8Array, handed: readonly Uint8Array[]): (record: Uint8Array) => boolean {
     const held = Y.decodeStateVector(vector);
     let shown: DeleteRanges | undefined;
     const shownIn = (record: Uint8Array) => {
@@ -523,10 +582,11 @@ export class LiveDocument {
       && shownIn(record);
     // What the connection carried was moved to `#unsent` when it dropped, before this answer.
     const left = this.#unsent.map((record) => !covered(record));
-    if (left.every(Boolean)) return;
+    if (left.every(Boolean)) return covered;
     this.#unsent = this.#unsent.filter((_, at) => left[at]);
     this.#counts = this.#counts.filter((_, at) => left[at]);
     this.#keep();
+    return covered;
   }
 
   /**
@@ -576,10 +636,7 @@ export class LiveDocument {
       this.#carryingBytes += update.byteLength;
       this.#carriedCount += 1;
     }
-    const encoder = encoding.createEncoder();
-    encoding.writeVarUint(encoder, MESSAGE_SYNC);
-    syncProtocol.writeUpdate(encoder, update);
-    this.#send(encoding.toUint8Array(encoder));
+    this.#send(updateMessage(update));
   };
 
   /** Merges the run being carried into one record of `#carried`. */
@@ -697,6 +754,17 @@ function vectorOf(vector: ReadonlyMap<number, number>): Uint8Array {
 }
 
 /** Whether an awareness update holds a state for this client - not its removal. */
+function updateMessage(update: Uint8Array): Uint8Array {
+  const encoder = encoding.createEncoder();
+  encoding.writeVarUint(encoder, MESSAGE_SYNC);
+  syncProtocol.writeUpdate(encoder, update);
+  return encoding.toUint8Array(encoder);
+}
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  return a.byteLength === b.byteLength && a.every((byte, at) => byte === b[at]);
+}
+
 function carries(update: Uint8Array, clientID: number): boolean {
   const decoder = decoding.createDecoder(update);
   const count = decoding.readVarUint(decoder);

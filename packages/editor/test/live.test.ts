@@ -9,7 +9,7 @@ import * as encoding from 'lib0/encoding';
 import * as awarenessProtocol from 'y-protocols/awareness';
 import * as Y from 'yjs';
 
-import { LiveDocument, type LiveSocket } from '../src/live.ts';
+import { LiveDocument, type KeptRecords, type LiveSocket } from '../src/live.ts';
 
 /** A socket the test plays the server for: what the client sends is kept, what it gets is pushed. */
 class FakeSocket implements LiveSocket {
@@ -232,13 +232,23 @@ test('a writer told it writes too fast reconnects no sooner than the server says
   live.destroy();
 });
 
-/** A keeper in memory, as the application's store would hold it across a reload. */
+/**
+ * A keeper in memory, as the application's store would hold it across a reload: each tab's
+ * records under its own owner (`unsentdocs.ts`, `keeperIn`). `kept` is every tab's records.
+ */
 function keeper() {
-  let kept: Uint8Array[] = [];
+  const groups = new Map<number | undefined, KeptRecords>();
   return {
-    get kept() { return kept; },
-    load: async () => kept,
-    save: async (updates: readonly Uint8Array[]) => { kept = [...updates]; },
+    groups,
+    get kept() { return [...groups.values()].flatMap((group) => group.updates); },
+    load: async () => [...groups.values()],
+    save: async (owner: number, updates: readonly Uint8Array[], counts: readonly number[]) => {
+      if (updates.length === 0) groups.delete(owner);
+      else groups.set(owner, { owner, updates: [...updates], counts: [...counts] });
+    },
+    forget: async (seen: KeptRecords) => {
+      if (groups.get(seen.owner)?.updates.length === seen.updates.length) groups.delete(seen.owner);
+    },
   };
 }
 
@@ -679,7 +689,8 @@ test('a merged record over the bound already kept is sent as one part, and its r
   const kept = keeper();
   const before = new Y.Doc();
   before.getText('t').insert(0, 'y'.repeat(3 << 20));
-  await kept.save([Y.encodeStateAsUpdate(before)]);
+  // As the release before kept it: one merged record, no tab and no count.
+  kept.groups.set(undefined, { updates: [Y.encodeStateAsUpdate(before)] });
   const { live, sockets, reconnect } = await offlineWriter({ keep: kept });
   t.after(() => live.destroy());
   await reconnect();
@@ -997,4 +1008,120 @@ test('5,000 live keystrokes lost with the connection are kept as a few records, 
   assert.ok(kept.kept.length <= 10, `kept as ${kept.kept.length} records`);
   assert.ok(kept.kept.every((update) => update.byteLength <= 64 * 1024), 'a record passed its run\'s size');
   assert.equal(reopened([], kept.kept), doc.getText('t').toString());
+});
+
+/** A tab of one person on a document that never connects: its words are offline words. */
+function offlineTab(store: ReturnType<typeof keeper>) {
+  const doc = new Y.Doc();
+  const live = new LiveDocument(doc, { open: () => new FakeSocket(), writable: true, keep: store, schedule: () => () => {}, deadline: () => () => {} });
+  return { doc, live };
+}
+
+// Two tabs of one person on one document keep one store: neither replaces the other's words.
+test('two tabs on one document keep both tabs\' words, and a third restores them all', async () => {
+  const store = keeper();
+  const a = offlineTab(store);
+  await flush();
+  appended(a.doc, 'AAA ');
+  await flush();
+  const b = offlineTab(store);
+  await flush();
+  assert.equal(b.doc.getText('t').toString(), 'AAA ', 'the second tab did not restore the first one\'s words');
+  appended(b.doc, 'BBB ');
+  await flush();
+  appended(a.doc, 'more A ');
+  await flush();
+  a.live.destroy();
+  b.live.destroy();
+  const c = offlineTab(store);
+  await flush();
+  const text = c.doc.getText('t').toString();
+  for (const words of ['AAA', 'BBB', 'more A']) assert.ok(text.includes(words), `"${words}" is lost: "${text}"`);
+  c.live.destroy();
+});
+
+// Both tabs answered, both drop: each tab's carried words are kept beside the other's.
+test('two answered tabs that drop keep both tabs\' carried words', async () => {
+  const store = keeper();
+  const tabs = [0, 1].map(() => {
+    const socket = new FakeSocket();
+    const doc = new Y.Doc();
+    const live = new LiveDocument(doc, { open: () => socket, writable: true, keep: store, schedule: () => () => {}, deadline: () => () => {} });
+    return { socket, doc, live };
+  });
+  await flush();
+  for (const tab of tabs) {
+    tab.socket.open();
+    tab.socket.push(serverStep1());
+  }
+  appended(tabs[0]!.doc, 'XXX live ');
+  appended(tabs[1]!.doc, 'YYY live ');
+  for (const tab of tabs) tab.socket.drop();
+  await flush();
+  const text = reopened([], store.kept);
+  for (const words of ['XXX live', 'YYY live']) assert.ok(text.includes(words), `"${words}" is lost: "${text}"`);
+  for (const tab of tabs) tab.live.destroy();
+});
+
+// The count a person reads is the same before and after a reload (path a8).
+test('the count of waiting changes is the same after a reload', async () => {
+  const store = keeper();
+  const first = offlineTab(store);
+  await flush();
+  for (let at = 0; at < 500; at += 1) appended(first.doc, String(at % 10));
+  await flush();
+  assert.equal(first.live.unsent, 500);
+  first.live.destroy();
+  const second = offlineTab(store);
+  await flush();
+  assert.equal(second.live.unsent, 500, 'the count changed across the reload');
+  second.live.destroy();
+});
+
+// A person who updates the app while holding unsent words: the record the release before kept
+// names no tab and no count. It is restored, sent, and forgotten once a hand-out holds it.
+test('a record the release before kept is restored, sent and forgotten once the server holds it', async () => {
+  const store = keeper();
+  const before = new Y.Doc();
+  before.getText('t').insert(0, 'kept before the update');
+  store.groups.set(undefined, { updates: [Y.encodeStateAsUpdate(before)] });
+  const sockets = [new FakeSocket(), new FakeSocket()];
+  const opened = [...sockets];
+  let retry: (() => void) | undefined;
+  const doc = new Y.Doc();
+  const live = new LiveDocument(doc, { open: () => opened.shift()!, writable: true, keep: store, schedule: (run) => { retry = run; return () => {}; }, deadline: () => () => {} });
+  await flush();
+  assert.equal(live.unsent, 1);
+  sockets[0]!.open();
+  sockets[0]!.push(serverStep1());
+  const log = updatesIn(sockets[0]!.sent);
+  assert.equal(serverAfter(sockets[0]!.sent).getText('t').toString(), 'kept before the update', 'the old record was not sent');
+  sockets[0]!.drop();
+  retry?.();
+  await flush();
+  sockets[1]!.open();
+  handOut(sockets[1]!, log);
+  await flush();
+  assert.deepEqual(store.kept, [], 'held by the server, the old record is still kept');
+  live.destroy();
+});
+
+// A tab closed offline while another stays open: the open tab sends its words at its next answer.
+test('words a closed tab left behind are sent by the tab that answers next', async () => {
+  const store = keeper();
+  const socket = new FakeSocket();
+  const doc = new Y.Doc();
+  const live = new LiveDocument(doc, { open: () => socket, writable: true, keep: store, schedule: () => () => {}, deadline: () => () => {} });
+  await flush();
+  const closed = offlineTab(store);
+  await flush();
+  appended(closed.doc, 'left behind');
+  await flush();
+  closed.live.destroy();
+  socket.open();
+  socket.push(serverStep1());
+  await flush();
+  await flush();
+  assert.equal(serverAfter(socket.sent).getText('t').toString(), 'left behind', 'the closed tab\'s words were not sent');
+  live.destroy();
 });
