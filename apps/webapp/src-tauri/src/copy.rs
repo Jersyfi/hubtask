@@ -134,6 +134,25 @@ impl Copies {
         })
     }
 
+    /// Deletes the record only where it still holds `value`, the text the page read and compared:
+    /// one statement, so a write by another process of the app in between is never deleted.
+    /// Answers whether it deleted.
+    pub fn delete_if(
+        &self,
+        name: &str,
+        collection: &str,
+        id: &str,
+        value: &str,
+    ) -> Result<bool, CopyError> {
+        self.with(name, |db| {
+            db.execute(
+                "DELETE FROM record WHERE collection = ?1 AND id = ?2 AND value = ?3",
+                params![collection, id, value],
+            )
+            .map(|deleted| deleted > 0)
+        })
+    }
+
     pub fn all(&self, name: &str, collection: &str) -> Result<Vec<String>, CopyError> {
         self.with(name, |db| {
             let mut rows =
@@ -496,6 +515,44 @@ mod tests {
             [r#"{"id":"b","title":"two"}"#]
         );
         copies.delete(NAME, "items", "never-there").unwrap();
+    }
+
+    // A second launch is a second process over the same file: its write lands between this
+    // process's read and its delete, and stays.
+    #[test]
+    fn delete_if_leaves_a_record_written_since_it_was_read() {
+        let scratch = Scratch::new("delete-if");
+        let keystore = MemoryKeystore::default();
+        let copies = scratch.copies(&keystore);
+        let another_process = scratch.copies(&keystore);
+        copies.put(NAME, "live_unsent", "page:p1:7", "one").unwrap();
+        let read = copies
+            .get(NAME, "live_unsent", "page:p1:7")
+            .unwrap()
+            .unwrap();
+
+        another_process
+            .put(NAME, "live_unsent", "page:p1:7", "two")
+            .unwrap();
+        assert!(!copies
+            .delete_if(NAME, "live_unsent", "page:p1:7", &read)
+            .unwrap());
+        assert_eq!(
+            copies
+                .get(NAME, "live_unsent", "page:p1:7")
+                .unwrap()
+                .as_deref(),
+            Some("two"),
+            "the newer write was deleted"
+        );
+
+        assert!(copies
+            .delete_if(NAME, "live_unsent", "page:p1:7", "two")
+            .unwrap());
+        assert_eq!(copies.get(NAME, "live_unsent", "page:p1:7").unwrap(), None);
+        assert!(!copies
+            .delete_if(NAME, "live_unsent", "never-there", "two")
+            .unwrap());
     }
 
     #[test]

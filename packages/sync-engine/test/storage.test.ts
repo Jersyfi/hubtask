@@ -191,6 +191,32 @@ test('SqliteStorage: two writes of one record land in the order they were made, 
   assert.deepEqual(await storage.get('live_unsent', 'page:p1:7'), { n: 2 }, 'the older save landed last');
 });
 
+// A second launch of the installed app on Windows or Linux is a second process over the same copy
+// file: its page holds a module of its own, so nothing ordered in one page orders the other.
+test('SqliteStorage: deleteIf in one process leaves a save another process made after its read', async () => {
+  const shell = new FakeShell();
+  const name = copyNameFor('https://hubtask.example', 'account-1');
+  // The other process's page: the same module loaded again, so its state is its own.
+  const elsewhere = '../src/storage/SqliteStorage.ts?another-process';
+  const { SqliteStorage: InAnotherProcess } = (await import(elsewhere)) as { SqliteStorage: typeof SqliteStorage };
+  // This process's commands each take a while to land; the other's land at once.
+  const slow: typeof shell.call = async (command, args) => {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    return shell.call(command, args);
+  };
+  const taker = new SqliteStorage(name, slow);
+  const other = new InAnotherProcess(name, shell.call);
+  await other.put('live_unsent', 'page:p1:7', { n: 1 });
+
+  let written: Promise<void> | undefined;
+  await taker.deleteIf<{ n: number }>('live_unsent', 'page:p1:7', (held) => {
+    written = other.put('live_unsent', 'page:p1:7', { n: 2 });
+    return held.n === 1;
+  });
+  await written;
+  assert.deepEqual(await other.get('live_unsent', 'page:p1:7'), { n: 2 }, 'the other process\'s newer save was deleted');
+});
+
 test('IndexedDbStorage: the database name is the origin and the account, so two accounts never share one', () => {
   assert.equal(databaseNameFor('https://hubtask.example', 'acc-1'), 'hubtask:https://hubtask.example:acc-1');
   assert.notEqual(databaseNameFor('https://hubtask.example', 'acc-1'), databaseNameFor('https://hubtask.example', 'acc-2'));
