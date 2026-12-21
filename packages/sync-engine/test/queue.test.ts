@@ -1050,3 +1050,27 @@ test('brief item 7.5: an older server answers sync.kind_unknown without a state;
   stop();
   assert.equal((await page(storage))?.document.parent_id, null, 'the row is back where the server keeps it');
 });
+
+test('two moves refused as an unknown kind in two pushes ask under one reason, asked again once taken', async () => {
+  const { transport, engine, storage } = await synced();
+  await withPage(storage);
+  transport.results = (mutation) => ({
+    op_id: mutation.op_id, result: 'REJECTED', entity_id: mutation.entity_id,
+    error: { code: 'validation_failed', message_code: 'sync.kind_unknown' },
+  });
+  transport.down = true;
+  await engine.mutate('POST', `/pages/${PAGE}:move`, { parent_id: PARENT });
+  transport.down = false;
+  await engine.push();
+  transport.snapshotSessions({ records: [...WORKSPACE], cursor: 'c-2' });
+  const stop = engine.listen({ pathsFor });
+  await settle();
+  stop();
+  assert.deepEqual(Object.values(await engine.resynchronisations()), ['done']);
+
+  transport.down = true;
+  await engine.mutate('POST', `/pages/${PAGE}:move`, { parent_id: null });
+  transport.down = false;
+  await engine.push();
+  assert.deepEqual(Object.values(await engine.resynchronisations()), ['pending'], 'one reason, asked again');
+});

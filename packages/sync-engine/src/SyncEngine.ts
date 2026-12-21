@@ -1104,7 +1104,7 @@ export class SyncEngine {
         // An older server in a rolling update never moved the place and names no state; no pull
         // brings it back, so the copy is read again whole.
         if (result.result === 'REJECTED' && placeOf(mutation.kind) && unknownKind(result)) {
-          await this.resynchronise(`place:${mutation.id}`);
+          await this.#askSnapshot('place', true);
         }
       }
       // After a release the store holds no copy: a cursor alone would make the next sign-in
@@ -1673,10 +1673,18 @@ export class SyncEngine {
    * moved offline that an older server refused as an unknown kind.
    */
   async resynchronise(reason: string): Promise<boolean> {
+    return this.#askSnapshot(reason, false);
+  }
+
+  /**
+   * Holds `reason` as pending and ends the running turns. `again` asks once more under a reason
+   * already taken: every refused move asks under the one reason `place`, so the keys stay one.
+   */
+  async #askSnapshot(reason: string, again: boolean): Promise<boolean> {
     const replica = this.#replica;
     if (!replica) return false;
     const held = await replica.resynchronisations();
-    if (held[reason] !== undefined) return false;
+    if (held[reason] === 'pending' || (held[reason] === 'done' && !again)) return false;
     await replica.holdResynchronisations({ ...held, [reason]: 'pending' });
     for (const end of this.#turns) end();
     return true;
