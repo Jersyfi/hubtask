@@ -949,9 +949,9 @@ test('chromium: Present shows the frames without the chrome, stepped by its keys
   people.relay(Y.encodeStateAsUpdate(adding));
   await counter.getByText('3 / 3').waitFor({ timeout: 5_000 });
   assert.equal(await counter.locator('strong').textContent(), 'Next time', 'the frame shown changed when another was added before it');
-  // The frame shown stands in the middle of the board.
+  // The frame shown stands in the middle of the board. A frame's group carries no element id.
   await presenter.waitForFunction(() => {
-    const frame = document.querySelector('[data-id=f2]')?.getBoundingClientRect();
+    const frame = [...document.querySelectorAll('g.frame')].find((each) => each.textContent.includes('Next time'))?.getBoundingClientRect();
     const stage = document.querySelector('[role=application]')?.getBoundingClientRect();
     return !!frame && !!stage && Math.abs(frame.x + frame.width / 2 - (stage.x + stage.width / 2)) < 4;
   }, null, { timeout: 5_000 });
