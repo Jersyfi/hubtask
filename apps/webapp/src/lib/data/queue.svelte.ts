@@ -10,7 +10,7 @@
 import type { ConflictRecord, QueuedKind, QueueState, RejectedMutation, StoredRecord, SyncMutation } from '@hubtask/sync-engine';
 
 import { engine } from './engine.ts';
-import { ENTITY_PLACES, PLACE_KINDS, fieldRefusals } from './queueplaces.ts';
+import { ENTITY_PLACES, PLACE_KINDS, fieldRefusals, placeRefusalCode } from './queueplaces.ts';
 import { messages, t } from '../i18n/i18n.svelte.ts';
 
 /** The message code for a mutation kind, and for a patch the field that moved. */
@@ -227,6 +227,8 @@ function reasonOf(record: RejectedMutation): string {
   if (code === 'sync.gone') return t('app.sync.refused.gone');
   if (code === 'access.forbidden' || record.code === 'forbidden') return t('app.sync.refused.forbidden');
   if (code === 'sync.device_revoked') return t('app.sync.refused.device_revoked');
+  const place = placeRefusalCode(record.kind, code);
+  if (place) return t(place);
   if (record.messageCode && messages.has(record.messageCode)) {
     return t('app.sync.refused.named', { reason: t(record.messageCode, record.params ?? {}) });
   }

@@ -8,7 +8,7 @@
  * until it has its place; its words are `app.sync.what.entity.<entity>.write` and `.delete`.
  */
 
-import type { RefusedField, VocabularyEntity } from '@hubtask/sync-engine';
+import type { RefusedField, RejectedMutation, VocabularyEntity } from '@hubtask/sync-engine';
 
 export interface EntityPlace {
   /** The replica's collection the entity's name is read from; none for one shown by its entry. */
@@ -46,6 +46,16 @@ export const PLACE_KINDS: Readonly<Record<'PAGE_MOVE' | 'WHITEBOARD_MOVE' | 'CON
     hrefOf: (id, row) => `/${row.type === 'HUB' ? 'hubs' : 'collections'}/${id}`,
   },
 };
+
+const isPlaceKind = (kind: string): boolean => Object.hasOwn(PLACE_KINDS, kind);
+
+/**
+ * The sentence for a move an older server refused as an unknown kind during a rolling update: the
+ * one the sidebar says for a server without offline moves, not the wire name of the kind.
+ */
+export function placeRefusalCode(kind: string, code: string): string | undefined {
+  return isPlaceKind(kind) && code === 'sync.kind_unknown' ? 'app.nav.move_offline' : undefined;
+}
 
 /** Every queueable entity, for the catalogue's test and nothing else. */
 export const QUEUEABLE_ENTITIES = Object.keys(ENTITY_PLACES) as VocabularyEntity[];

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { ENTITY_PLACES, PLACE_KINDS, QUEUEABLE_ENTITIES, draftFields, fieldRefusals } from './queueplaces.ts';
+import { ENTITY_PLACES, PLACE_KINDS, QUEUEABLE_ENTITIES, draftFields, fieldRefusals, placeRefusalCode } from './queueplaces.ts';
 
 const catalogue = (name: string): Record<string, string> =>
   JSON.parse(readFileSync(new URL(`../../../../../locales/${name}`, import.meta.url), 'utf8')) as Record<string, string>;
@@ -61,4 +61,12 @@ test('UC-WRK-38 check 8: a moved page, board or container says what changed in e
   assert.equal(PLACE_KINDS.CONTAINER_REORDER.nameOf({ name: 'Product Studio' }), 'Product Studio');
   assert.equal(PLACE_KINDS.CONTAINER_REORDER.hrefOf('h-1', { type: 'HUB' }), '/hubs/h-1');
   assert.equal(PLACE_KINDS.CONTAINER_REORDER.hrefOf('c-1', { type: 'COLLECTION' }), '/collections/c-1');
+});
+
+test('a move an older server does not know reads as the sentence the sidebar says for a server without offline moves', () => {
+  for (const kind of Object.keys(PLACE_KINDS)) {
+    assert.equal(placeRefusalCode(kind, 'sync.kind_unknown'), 'app.nav.move_offline', kind);
+  }
+  assert.equal(placeRefusalCode('PAGE_MOVE', 'pages.parent_cycle'), undefined);
+  assert.equal(placeRefusalCode('ITEM_PATCH', 'sync.kind_unknown'), undefined);
 });
