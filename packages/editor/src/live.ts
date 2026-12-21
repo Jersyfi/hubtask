@@ -102,6 +102,11 @@ export interface LiveDocumentOptions {
   readonly keep?: UpdateKeeper;
   /** Told how many local changes wait for the server, whenever that changes. */
   readonly onUnsent?: (count: number) => void;
+  /**
+   * Whether a local change, by its transaction's origin, is nobody's to keep: a saved scene seeded
+   * into an empty document, which the server holds already. It is sent, never kept or counted.
+   */
+  readonly unkept?: (origin: unknown) => boolean;
   /** Where the page's `pagehide` and `pageshow` arrive: the window, or a test's own target. */
   readonly page?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
 }
@@ -525,11 +530,13 @@ export class LiveDocument {
 
   #onUpdate = (update: Uint8Array, origin: unknown) => {
     if (origin === this || !this.#options.writable) return;
-    if (this.#socket?.readyState !== OPEN || !this.#answered) {
+    // Not the person's change: sent, and a drop leaves nothing of it waiting.
+    const mine = !this.#options.unkept?.(origin);
+    if (mine && (this.#socket?.readyState !== OPEN || !this.#answered)) {
       this.#unsent = recorded(this.#unsent, update);
       this.#setUnsent(this.#unsentCount + 1);
       this.#keep();
-    } else {
+    } else if (mine) {
       this.#carried = recorded(this.#carried, update);
       this.#carriedCount += 1;
     }

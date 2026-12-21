@@ -827,3 +827,27 @@ test('5,000 keystrokes typed offline are kept as a few records whose merge is ev
   Y.applyUpdate(device, Y.mergeUpdates(kept.kept));
   assert.equal(device.getText('t').toString(), doc.getText('t').toString());
 });
+
+// A change nobody made - a saved scene seeded into an empty document, which the server holds
+// already - is sent, and a dropped connection neither keeps nor counts it: only the person's wait.
+test('a change the application marks unkept is sent, and a dropped connection neither keeps nor counts it', async (t) => {
+  const seeded = Symbol('seeded');
+  const socket = new FakeSocket();
+  const doc = new Y.Doc();
+  const kept = keeper();
+  const live = new LiveDocument(doc, {
+    open: () => socket, writable: true, keep: kept, unkept: (origin) => origin === seeded, schedule: () => () => {},
+  });
+  t.after(() => live.destroy());
+  await flush();
+  socket.open();
+  socket.push(serverStep1());
+  const before = updatesIn(socket.sent).length;
+  doc.transact(() => appended(doc, 'the saved scene '), seeded);
+  assert.equal(updatesIn(socket.sent).length, before + 1, 'the seed was not sent');
+  appended(doc, 'mine');
+  socket.drop();
+  await flush();
+  assert.equal(live.unsent, 1, 'the seed is counted as a change that waits');
+  assert.equal(kept.kept.length, 1, 'the seed is kept on the device');
+});
