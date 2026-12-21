@@ -77,6 +77,7 @@
   import { preferences } from '../data/preferences.svelte.ts';
   import { queue } from '../data/queue.svelte.ts';
   import { watchPageReviews } from '../data/reviews.svelte.ts';
+  import { hubsReadAlone, pagesToReviewIn } from '../data/hubviewer.ts';
   import { sprintsPath } from '../data/sprints.svelte.ts';
   import { goalsPath } from '../data/goals.svelte.ts';
   import { healthPath } from '../data/cmdb.ts';
@@ -187,13 +188,19 @@
     }));
   });
   const reviewHubs = $derived(containers.hubs.map((each) => each.id).join(' '));
+  // The count comes with the hub list (`viewer`); a server without it is read per hub as before.
+  const hasViewers = $derived(containers.viewers !== undefined);
   $effect(() => {
     const ids = countsReviews && reviewHubs ? reviewHubs.split(' ') : [];
     const viewer = actor.account?.id;
-    if (ids.length === 0) return void (reviews = 0);
+    if (ids.length === 0 || hasViewers) return void (reviews = 0);
     return untrack(() => watchPageReviews(ids, viewer, (rows) => (reviews = rows.length)));
   });
-  const waitingCount = $derived(todayRowCountOf(waiting, heldActs, waitingHasMore, reviews));
+  const reviewCount = $derived.by(() => {
+    const viewers = containers.viewers;
+    return viewers && countsReviews ? pagesToReviewIn(viewers, reviewHubs.split(' ')) : reviews;
+  });
+  const waitingCount = $derived(todayRowCountOf(waiting, heldActs, waitingHasMore, reviewCount));
 
   // *Today*'s count: the reader's open entries due by the end of their day, overdue among them -
   // the read the Today page draws from. *Inbox*'s: the arrivals still undecided.
@@ -241,19 +248,32 @@
   });
   const tool = $derived(toolOf(route));
 
-  // Every hub's level is read, as the tree always did: a collection's hub is then known on a deep
-  // link, and a starred collection has its name.
+  // With the hub list's `viewer` only the hub shown reads its collections, and a starred collection
+  // its own row; a server without it is read as the tree always read it: every hub's level, so a
+  // collection's hub is known on a deep link and a starred collection has its name.
   const hubIds = $derived(containers.hubs.map((each) => each.id).join(','));
+  const starredCollections = $derived(stars.all.filter((each) => each.kind === 'COLLECTION').map((each) => each.id).join(','));
   $effect(() => {
     const ids = hubIds === '' ? [] : hubIds.split(',');
+    const shown = hubId;
+    const starred = starredCollections === '' ? [] : starredCollections.split(',');
+    if (!hasViewers) {
+      return untrack(() => {
+        const stops = ids.map((id) => containers.openLevel(id));
+        return () => stops.forEach((stop) => stop());
+      });
+    }
     return untrack(() => {
-      const stops = ids.map((id) => containers.openLevel(id));
+      const stops = [...(shown ? [containers.openLevel(shown)] : []), ...starred.map((id) => containers.openSingle(id))];
       return () => stops.forEach((stop) => stop());
     });
   });
+  // The reader's role at a hub comes with its `viewer`; a hub whose viewer names none, and every hub
+  // of a server without it, reads its memberships.
   $effect(() => {
     const ids = hubIds === '' ? [] : hubIds.split(',');
-    untrack(() => ids.forEach((id) => people.open({ hubId: id })));
+    void hasViewers;
+    untrack(() => hubsReadAlone(containers.viewers, ids).forEach((id) => people.open({ hubId: id })));
   });
 
   // The hub's own modules: the workspace's narrowed by the hub (UC-INS-21 check 11).

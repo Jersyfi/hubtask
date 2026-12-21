@@ -78,6 +78,7 @@
   import { accounts } from '../data/accounts.svelte.ts';
   import { containers } from '../data/containers.svelte.ts';
   import { optionsAnywhere } from '../data/optionsanywhere.svelte.ts';
+  import { hubsReadAlone } from '../data/hubviewer.ts';
   import { figures } from '../data/figures.svelte.ts';
   import { recents } from '../recents.svelte.ts';
   import { session } from '../session.svelte.ts';
@@ -457,16 +458,27 @@
     void route.query;
     untrack(() => tabs.seen(tab, location.pathname + location.search));
   });
-  // Every hub's level is read on the phone too, as the sidebar reads it wider: a collection's
-  // name and hub are then known on a deep link, without the sidebar drawn.
+  // On the phone, as the sidebar reads it wider: with the hub list's `viewer` nothing per hub; a
+  // server without it reads every hub's level and memberships, so a collection's name and hub are
+  // known on a deep link without the sidebar drawn.
   const phoneHubIds = $derived(isPhone ? containers.hubs.map((each) => each.id).join(',') : '');
+  const hasViewers = $derived(containers.viewers !== undefined);
   $effect(() => {
     const ids = phoneHubIds === '' ? [] : phoneHubIds.split(',');
+    const perHub = !hasViewers;
     return untrack(() => {
-      const stops = ids.map((id) => containers.openLevel(id));
-      ids.forEach((id) => people.open({ hubId: id }));
+      const stops = perHub ? ids.map((id) => containers.openLevel(id)) : [];
+      hubsReadAlone(containers.viewers, ids).forEach((id) => people.open({ hubId: id }));
       return () => stops.forEach((stop) => stop());
     });
+  });
+  // A deep link to a collection, or to what stands in one, reads that collection's own row where no
+  // level read holds it: its hub's level is then the one shown.
+  const placeShown = $derived(route.name?.startsWith('collection') ? route.params['id'] : (page.place ?? undefined));
+  $effect(() => {
+    const id = placeShown;
+    if (!id || !hasViewers || untrack(() => containers.find(id))) return;
+    return untrack(() => containers.openSingle(id));
   });
   const hubOfPlace = (id: string) => {
     const container = containers.find(id);
