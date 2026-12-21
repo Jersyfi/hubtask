@@ -110,6 +110,12 @@ const OUTGROWN = Symbol('outgrown');
  * has stopped rather than slowed - over a base for the round trip.
  */
 const CAPTURE_BASE_MS = 30_000;
+
+/**
+ * How many pushes a restaging refused for quota waits while a staging of the same file the server
+ * would not delete may hold that quota: a guess, since only the day's sweep frees it.
+ */
+const QUOTA_WAITS = 3;
 const CAPTURE_FLOOR_BYTES_PER_SECOND = 32 * 1000;
 /** The snapshot's silence between lines: the server writes rows as it reads them. */
 export const DEFAULT_SNAPSHOT_IDLE_MS = 60_000;
@@ -976,6 +982,8 @@ export class SyncEngine {
     let step = pending;
     const file = pending.file;
     const restaged = () => step.file?.stagedKey !== undefined;
+    // Whether a staging of this file the server would not delete may still hold the quota.
+    let left = (file?.quotaWaits ?? 0) > 0;
     const bytes = await queue.bytesOf(pending);
     // Each request asks the token anew, and after a release it is the next person's: the session
     // is checked inside each call, the renewed retry included, so nothing goes out under it.
@@ -1008,10 +1016,10 @@ export class SyncEngine {
         // A step repeated after a release is staged from its key's record, with the first address:
         // a file the server sealed then is confirmed under the same key, and an address past its
         // window is staged once more under a new key, kept on the step. A refusal of the new
-        // address is the server's (C-114).
+        // address is the server's (offline-sync.md §1).
         if (cause.detailCode !== 'media.already_confirmed') {
           // Left staged, the first object counts against the quota until the day's sweep.
-          await this.#unstage(staged.id, inSession, session);
+          if (await this.#unstage(staged.id, inSession, session)) left = true;
           key = mintUuidV7(this.#clock);
           step = await queue.restaged(step, key);
           staged = await stage(key);
@@ -1028,9 +1036,16 @@ export class SyncEngine {
     } catch (cause) {
       // An ended session is neither a failed attempt nor the server's refusal.
       if (session.aborted) return false;
-      // A restaging refused for quota may meet stagings of this file an earlier release left: not now.
-      if (cause instanceof TransportError && (notNow(cause) || (restaged() && cause.detailCode === 'media.quota_exceeded'))) {
+      if (cause instanceof TransportError && notNow(cause)) {
         await queue.failed([step]);
+        return false;
+      }
+      // A staging the server would not delete holds the quota until the day's sweep: a restaging
+      // refused for quota then waits a few pushes, and is the quota's word after them. Waiting
+      // longer would hold back everything made after the file.
+      if (cause instanceof TransportError && restaged() && left && cause.detailCode === 'media.quota_exceeded'
+        && (step.file?.quotaWaits ?? 0) < QUOTA_WAITS) {
+        await queue.waitedForQuota(step);
         return false;
       }
       const error = cause instanceof TransportError ? cause : undefined;
@@ -1041,14 +1056,17 @@ export class SyncEngine {
   }
 
   /**
-   * Deletes a staged object this step leaves behind. One already gone, or one the server will not
-   * delete, is left to the reconciliation job; one that cannot be reached now ends the attempt.
+   * Deletes a staged object this step leaves behind; true where the server will not delete it,
+   * which leaves it to the reconciliation job. One already gone is false; one that cannot be
+   * reached now ends the attempt.
    */
-  async #unstage(id: string, inSession: <T>(call: () => Promise<T>) => () => Promise<T>, session: AbortSignal): Promise<void> {
+  async #unstage(id: string, inSession: <T>(call: () => Promise<T>) => () => Promise<T>, session: AbortSignal): Promise<boolean> {
     try {
       await this.#attempt(inSession(() => this.#transport.send('DELETE', `/media/${id}`, undefined, this.#options({}))), session);
+      return false;
     } catch (cause) {
       if (!(cause instanceof TransportError) || notNow(cause)) throw cause;
+      return cause.status !== 404;
     }
   }
 

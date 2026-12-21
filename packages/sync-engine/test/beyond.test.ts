@@ -64,6 +64,8 @@ class Server extends FakeTransport {
   readonly lapsed = new Set<string>();
   /** A staging under a key not seen before, once one was staged, refused so. */
   refuseRestage: TransportError | undefined;
+  /** A deletion of a staged object refused so. */
+  refuseDelete: TransportError | undefined;
   /** A transfer refused so, by its address. */
   refuseTransfer: ((url: string) => TransportError | undefined) | undefined;
 
@@ -81,7 +83,10 @@ class Server extends FakeTransport {
       this.staged.set(key, object);
       return { status: 201, body: { id: object.id, upload: { url: object.url } } as T };
     }
-    if (method === 'DELETE' && /^\/media\/[^/:]+$/.test(path)) return { status: 204, body: undefined as T };
+    if (method === 'DELETE' && /^\/media\/[^/:]+$/.test(path)) {
+      if (this.refuseDelete) throw this.refuseDelete;
+      return { status: 204, body: undefined as T };
+    }
     const confirmed = /^\/media\/(.+):confirm$/.exec(path)?.[1];
     if (confirmed) {
       this.sealed.add(confirmed);
@@ -449,16 +454,53 @@ async function lapsedOnce() {
   return { transport, engine, storage };
 }
 
-// C-114: a restaging gives the first staging back first, so the file is never refused for quota
-// by its own orphan; and a quota refusal of the restaging is "not now", the bytes kept.
-test('a restaging deletes the first staged object, and a quota refusal of it keeps the file queued with its bytes', async () => {
+const quotaSpent = () => new TransportError('problem', { status: 422, code: 'quota_exceeded', detailCode: 'media.quota_exceeded' });
+
+// A restaging gives the first staging back first, so the file is never refused for quota by its
+// own orphan: with the first staging deleted, a quota refusal is the quota's word, and the rest of
+// the queue goes on (offline-sync.md §1).
+test('a restaging deletes the first staged object, and a quota refusal of it then refuses the file and lets the rest go on', async () => {
   const { transport, engine, storage } = await lapsedOnce();
-  transport.refuseRestage = new TransportError('problem', { status: 422, code: 'quota_exceeded', detailCode: 'media.quota_exceeded' });
+  transport.refuseRestage = quotaSpent();
+  await queue(engine, { kind: 'REMINDER_CREATE', itemId: ITEM, entityId: REMINDER, payload: { offset_spec: 'REL:-PT1H' } });
   await engine.push();
   assert.ok(transport.sent.includes(`DELETE /media/${MEDIA}`), 'the first staging was left behind');
-  assert.deepEqual(await storage.all(REJECTED), [], 'the file is recorded as refused');
-  assert.equal((await storage.all(FILES)).length, 1, 'the bytes were deleted');
-  assert.equal((await storage.all(QUEUE)).length, 1);
+  const rejected = await storage.all<{ messageCode?: string }>(REJECTED);
+  assert.deepEqual(rejected.map((each) => each.messageCode), ['media.quota_exceeded'], 'the full quota was not said on the change');
+  assert.deepEqual(transport.pushes.flatMap((push) => push.mutations).map((m) => m.kind), ['REMINDER_CREATE'], 'the change made after the file waits');
+  assert.equal((await storage.all(QUEUE)).length, 0);
+});
+
+// Where the server would not delete the first staging, it may hold the quota until the day's sweep:
+// a quota refusal is "not now" then, three pushes at most, and the file is refused after them.
+test('a quota refusal while the first staging was left waits three pushes, then refuses the file and lets the rest go on', async () => {
+  const { transport, engine, storage } = await lapsedOnce();
+  transport.refuseRestage = quotaSpent();
+  transport.refuseDelete = new TransportError('problem', { status: 409, code: 'conflict', detailCode: 'media.still_referenced' });
+  await queue(engine, { kind: 'REMINDER_CREATE', itemId: ITEM, entityId: REMINDER, payload: { offset_spec: 'REL:-PT1H' } });
+  for (let push = 0; push < 3; push += 1) {
+    await engine.push();
+    assert.deepEqual(await storage.all(REJECTED), [], `the file was refused at push ${push + 1}`);
+    assert.equal((await storage.all(FILES)).length, 1, 'the bytes were deleted while waiting');
+  }
+  await engine.push();
+  const rejected = await storage.all<{ messageCode?: string }>(REJECTED);
+  assert.deepEqual(rejected.map((each) => each.messageCode), ['media.quota_exceeded'], 'the file waits without end');
+  assert.deepEqual(transport.pushes.flatMap((push) => push.mutations).map((m) => m.kind), ['REMINDER_CREATE']);
+});
+
+// A delete of the first staging that cannot be reached now ends the attempt: nothing restaged.
+test('a busy delete of the first staging keeps the file queued with its bytes, nothing restaged', async () => {
+  const { transport, engine, storage } = await lapsedOnce();
+  transport.refuseDelete = new TransportError('problem', { status: 503, code: 'unavailable' });
+  await engine.push();
+  assert.deepEqual(await storage.all(REJECTED), []);
+  assert.equal((await storage.all(FILES)).length, 1);
+  assert.equal(transport.staged.size, 1, 'a second object was staged while the first was not deleted');
+  transport.refuseDelete = undefined;
+  await engine.push();
+  const attached = transport.pushes.flatMap((push) => push.mutations).filter((m) => m.kind === 'SET_ADD');
+  assert.deepEqual(attached.map((m) => m.element), [RESTAGED]);
 });
 
 // The restaging's key is the step's from then on: a repeat stages nothing more.
@@ -476,7 +518,7 @@ test('a step restaged under a new key repeats under that key, and stages no thir
   assert.equal((await storage.all(FILES)).length, 0);
 });
 
-// "A refusal of the new address is the server's word": a file every transfer refuses is
+// A refusal of the new address is the server's word: a file every transfer refuses is
 // recorded refused after one restaging, and staged no more.
 test('a file every transfer refuses as a type mismatch is refused after two stagings, and staged no third time', async () => {
   const { transport, engine, storage } = await synced(true);

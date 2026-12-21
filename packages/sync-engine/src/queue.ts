@@ -493,6 +493,12 @@ export class Queue {
     return step;
   }
 
+  /** A quota refusal of the new staging taken as "not now": one attempt older, one wait more. */
+  async waitedForQuota(pending: PendingMutation): Promise<void> {
+    const file = pending.file ? { file: { ...pending.file, quotaWaits: (pending.file.quotaWaits ?? 0) + 1 } } : {};
+    await this.#storage.put(QUEUE, pending.id, { ...pending, ...file, attempts: pending.attempts + 1 });
+  }
+
   /**
    * The bytes are up and the object is ready: the step becomes the `SET_ADD` it waited to be, in
    * its place in the order, and the bytes leave the store.

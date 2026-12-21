@@ -181,6 +181,8 @@ export interface CapturedFileRecord {
   readonly size: number;
   /** The key the file is staged under once staged anew; the step's own identifier before. */
   readonly stagedKey?: string;
+  /** How many pushes a quota refusal of the new staging was taken as "not now". */
+  readonly quotaWaits?: number;
 }
 
 /**
