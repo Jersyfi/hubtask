@@ -162,16 +162,18 @@ test('a staging the limiter refused is sent again by Try again under the same ke
   assert.notEqual(keys[2], keys[0]);
 });
 
-// A first attempt that timed out on the way while the server went on: its repeat under the same key
-// finds it still running, says so in its own words, and Try again gets the finished answer.
-test('a staging the server still works on says so with Try again, which asks again under the same key and gets its answer', async () => {
+// A first attempt that runs on past the deadline while the server goes on: it fails as a timeout,
+// its repeat under the same key finds it still running and says so in its own words, and Try
+// again gets the finished answer.
+test('a staging past the deadline fails, its repeat says the server still works on it, and Try again gets its answer under the same key', async () => {
   const keys: string[] = [];
-  let working = true;
+  const answers: (TransportError | 'READY')[] = [transport(undefined, 'timeout'), transport(409, 'problem', 'idempotency.in_progress'), 'READY'];
   const { host, asked } = hostOf({
     upload: async (f, key) => {
       asked.push(`upload ${f.name}`);
       keys.push(key);
-      if (working) { working = false; throw transport(409, 'problem', 'idempotency.in_progress'); }
+      const answer = answers.shift();
+      if (answer instanceof TransportError) throw answer;
       return { id: 'm1', status: 'READY' };
     },
     failure: (error) => ({ text: 'rendered', canRetry: passes(error) }),
@@ -180,12 +182,15 @@ test('a staging the server still works on says so with Try again, which asks aga
   flow.choose(file('flow.drawio'));
   await settled();
   assert.equal(flow.state.step, 'failed');
+  assert.deepEqual(flow.state.failure, { text: 'rendered', canRetry: true }, 'the deadline is a failure of its own');
+  flow.retry();
+  await settled();
   assert.deepEqual(flow.state.failure, { text: 'still working', canRetry: true, isWorking: true });
   flow.retry();
   await settled();
   assert.equal(flow.state.step, 'preview');
-  assert.deepEqual(asked, ['upload flow.drawio', 'upload flow.drawio', 'convert m1']);
-  assert.equal(keys[0], keys[1], 'Try again asked under a new key, which the finished answer is not stored under');
+  assert.deepEqual(asked, ['upload flow.drawio', 'upload flow.drawio', 'upload flow.drawio', 'convert m1']);
+  assert.deepEqual(new Set(keys).size, 1, 'Try again asked under a new key, which the finished answer is not stored under');
 });
 
 /**

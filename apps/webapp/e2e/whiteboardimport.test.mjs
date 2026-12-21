@@ -103,7 +103,8 @@ const PICTURED = {
  * key answers the first one, as the server's idempotency record does; `refusing` answers the first
  * confirmations with `refusal`, the limiter's for a second unless named; `keys` holds each
  * confirmation's idempotency key. Bytes sent to a confirmed object are refused as the server refuses
- * them (`media.already_confirmed`).
+ * them (`media.already_confirmed`). `working` stagings run on past the app's deadline: the first
+ * answer never arrives, and the repeat under its key meets the request still running.
  */
 function serverOf(convert = {}, { placing, copying, refusing = 0, refusal = limiterRefusal(1), working = 0 } = {}) {
   const sent = [];
@@ -111,6 +112,8 @@ function serverOf(convert = {}, { placing, copying, refusing = 0, refusal = limi
   const objects = new Map();
   /** The staging answered for each idempotency key. */
   const staged = new Map();
+  /** The keys whose first request still runs: their repeat is answered `idempotency.in_progress`. */
+  const running = new Set();
   let refused = 0;
   const confirmed = new Set();
   const served = new Map();
@@ -138,6 +141,10 @@ function serverOf(convert = {}, { placing, copying, refusing = 0, refusal = limi
       if (path === '/media' && method === 'POST') {
         const body = request.postDataJSON();
         const key = request.headers()['idempotency-key'];
+        if (running.delete(key)) {
+          sent.push(['still working', body.file_name]);
+          return route.fulfill({ status: 409, contentType: 'application/problem+json', body: JSON.stringify({ status: 409, code: 'conflict', detail_code: 'idempotency.in_progress' }) });
+        }
         if (staged.has(key)) { sent.push(['staged again', body.file_name]); return route.fulfill({ status: 201, json: staged.get(key) }); }
         next += 1;
         const id = `01a0e2e0-0000-7000-8000-${String(next).padStart(12, '0')}`;
@@ -145,12 +152,12 @@ function serverOf(convert = {}, { placing, copying, refusing = 0, refusal = limi
         sent.push(['stage', body.file_name, body.usage, ...(body.usage === 'IMPORT' ? [body.content_type] : [])]);
         const answer = { ...recordOf(id), status: 'PENDING', upload: { url: `${served.origin}/api/v1/media/${id}:content?token=up`, method: 'PUT', expires_at: later } };
         if (key) staged.set(key, answer);
-        // A first attempt the app stopped waiting for: the server staged it, and the repeat under
-        // the same key meets it still running.
-        if (working > 0) {
+        // A first attempt that runs on past the app's deadline: its answer never arrives, and the
+        // repeat under the same key meets it still running; the one after, its stored answer.
+        if (working > 0 && key) {
           working -= 1;
-          sent.push(['still working', body.file_name]);
-          return route.fulfill({ status: 409, contentType: 'application/problem+json', body: JSON.stringify({ status: 409, code: 'conflict', detail_code: 'idempotency.in_progress' }) });
+          running.add(key);
+          return route.abort('timedout');
         }
         return route.fulfill({ status: 201, json: answer });
       }
@@ -650,7 +657,7 @@ test('chromium: a busy server is said with Try again, which reads the upload aga
   assert.deepEqual(failures, []);
 });
 
-test('chromium: a staging the server still works on says so with Try again, which asks again under the same key and reads the finished staging', async (t) => {
+test('chromium: a staging that runs on past the deadline fails, its repeat says the server still works on it, and Try again reads the finished staging under the same key', async (t) => {
   const server = serverOf({ 'flow.drawio': [DRAWIO] }, { working: 1 });
   const { page, context, failures } = await open(await sharedChromium(t), { server });
   t.after(() => context.close());
@@ -658,6 +665,9 @@ test('chromium: a staging the server still works on says so with Try again, whic
   await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
   const failed = dialog.locator('[data-board-import="failed"]');
   await failed.waitFor({ timeout: 10_000 });
+  assert.doesNotMatch(await failed.innerText(), /still working/u, 'the first attempt failed on the way, not as still working');
+  await dialog.getByRole('button', { name: 'Try again' }).click();
+  await failed.getByText('The server is still working on this file.', { exact: false }).waitFor({ timeout: 10_000 });
   assert.match(await failed.innerText(), /The server is still working on this file\. Try again in a moment to get its answer\./u);
   assert.equal(await failed.getByRole('button', { name: 'Details for support' }).count(), 0, 'no refusal to report');
   await dialog.getByRole('button', { name: 'Try again' }).click();
