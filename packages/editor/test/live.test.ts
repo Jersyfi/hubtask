@@ -880,3 +880,27 @@ test('the local refusal syncs the writer once, and keeps its words', async (t) =
   assert.equal(synced, 1, 'the refused writer was never synced');
   assert.ok(kept.kept.length > 0);
 });
+
+// The paths of a kept change (stages/s5.md), a5: a live change the server refuses stays kept.
+test('a live paste past the bound is refused, and stays kept and counted on the device', async (t) => {
+  const { doc, live, kept, sockets } = await answeredWriter(1);
+  t.after(() => live.destroy());
+  appended(doc, 'p'.repeat(2 << 20));
+  tooLarge(sockets[0]!);
+  await flush();
+  assert.equal(live.refusedFor, 'too_large');
+  assert.equal(live.unsent, 1);
+  assert.equal(reopened([], kept.kept).length, 2 << 20, 'the refused paste is not kept on the device');
+});
+
+// a6: a writer whose right ends keeps what the connection carried.
+test('a writer whose right ends while connected keeps its live words on the device', async (t) => {
+  const { doc, live, kept, sockets } = await answeredWriter(1);
+  t.after(() => live.destroy());
+  appended(doc, 'last words');
+  sockets[0]!.drop(4403, 'realtime.access_ended');
+  await flush();
+  assert.equal(live.status, 'refused');
+  assert.equal(live.unsent, 1);
+  assert.equal(reopened([], kept.kept), 'last words');
+});
