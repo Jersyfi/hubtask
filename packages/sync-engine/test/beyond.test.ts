@@ -62,6 +62,10 @@ class Server extends FakeTransport {
   readonly sealed = new Set<string>();
   /** Upload addresses past their window: refused as the content route refuses an expired token. */
   readonly lapsed = new Set<string>();
+  /** A staging under a key not seen before, once one was staged, refused so. */
+  refuseRestage: TransportError | undefined;
+  /** A transfer refused so, by its address. */
+  refuseTransfer: ((url: string) => TransportError | undefined) | undefined;
 
   override async send<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body: unknown, options: RequestOptions): Promise<Response<T>> {
     if (this.down) throw new TransportError('offline');
@@ -71,11 +75,13 @@ class Server extends FakeTransport {
     if (path === '/media') {
       if (this.refuseMedia) throw this.refuseMedia;
       const key = options.idempotencyKey ?? '';
+      if (this.refuseRestage && this.staged.size > 0 && !this.staged.has(key)) throw this.refuseRestage;
       const object = this.staged.get(key)
         ?? (this.staged.size === 0 ? { id: MEDIA, url: 'https://store.example/put' } : { id: RESTAGED, url: 'https://store.example/put-again' });
       this.staged.set(key, object);
       return { status: 201, body: { id: object.id, upload: { url: object.url } } as T };
     }
+    if (method === 'DELETE' && /^\/media\/[^/:]+$/.test(path)) return { status: 204, body: undefined as T };
     const confirmed = /^\/media\/(.+):confirm$/.exec(path)?.[1];
     if (confirmed) {
       this.sealed.add(confirmed);
@@ -110,6 +116,11 @@ class Server extends FakeTransport {
     if (object && this.sealed.has(object.id)) {
       this.transfers.push(transfer);
       throw new TransportError('problem', { status: 409, code: 'conflict', detailCode: 'media.already_confirmed' });
+    }
+    const refused = this.refuseTransfer?.(transfer.url);
+    if (refused) {
+      this.transfers.push(transfer);
+      throw refused;
     }
     if (this.lapsed.has(transfer.url)) {
       this.transfers.push(transfer);
@@ -428,3 +439,39 @@ for (const refuse of [false, true]) {
     assert.equal(await storage.get('items', ITEM), undefined, 'a later revocation takes it');
   });
 }
+
+/** A file captured and pushed once, its first address past its window. */
+async function lapsedOnce() {
+  const { transport, engine, storage } = await synced(true);
+  await engine.capture({ itemId: ITEM, fileName: 'a.png', contentType: 'image/png', size: 2, bytes: new Uint8Array([4, 2]) });
+  transport.down = false;
+  transport.lapsed.add('https://store.example/put');
+  return { transport, engine, storage };
+}
+
+// C-114: a restaging gives the first staging back first, so the file is never refused for quota
+// by its own orphan; and a quota refusal of the restaging is "not now", the bytes kept.
+test('a restaging deletes the first staged object, and a quota refusal of it keeps the file queued with its bytes', async () => {
+  const { transport, engine, storage } = await lapsedOnce();
+  transport.refuseRestage = new TransportError('problem', { status: 422, code: 'quota_exceeded', detailCode: 'media.quota_exceeded' });
+  await engine.push();
+  assert.ok(transport.sent.includes(`DELETE /media/${MEDIA}`), 'the first staging was left behind');
+  assert.deepEqual(await storage.all(REJECTED), [], 'the file is recorded as refused');
+  assert.equal((await storage.all(FILES)).length, 1, 'the bytes were deleted');
+  assert.equal((await storage.all(QUEUE)).length, 1);
+});
+
+// The restaging's key is the step's from then on: a repeat stages nothing more.
+test('a step restaged under a new key repeats under that key, and stages no third object', async () => {
+  const { transport, engine, storage } = await lapsedOnce();
+  let busy = true;
+  transport.refuseTransfer = (url) => (busy && url === 'https://store.example/put-again' ? new TransportError('problem', { status: 503, code: 'unavailable' }) : undefined);
+  await engine.push();
+  assert.equal((await storage.all(FILES)).length, 1, 'a busy store deleted the bytes');
+  busy = false;
+  await engine.push();
+  assert.equal(transport.staged.size, 2, 'the repeat staged a third object');
+  const attached = transport.pushes.flatMap((push) => push.mutations).filter((m) => m.kind === 'SET_ADD');
+  assert.deepEqual(attached.map((m) => m.element), [RESTAGED]);
+  assert.equal((await storage.all(FILES)).length, 0);
+});

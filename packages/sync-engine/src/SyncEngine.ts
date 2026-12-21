@@ -973,7 +973,9 @@ export class SyncEngine {
    * push goes on.
    */
   async #upload(queue: Queue, pending: PendingMutation, session: AbortSignal): Promise<boolean> {
+    let step = pending;
     const file = pending.file;
+    const restaged = () => step.file?.stagedKey !== undefined;
     const bytes = await queue.bytesOf(pending);
     // Each request asks the token anew, and after a release it is the next person's: the session
     // is checked inside each call, the renewed retry included, so nothing goes out under it.
@@ -997,7 +999,7 @@ export class SyncEngine {
         timeoutMs: CAPTURE_BASE_MS + Math.ceil((file.size / CAPTURE_FLOOR_BYTES_PER_SECOND) * 1000),
         signal: session,
       }))();
-      let key = pending.id;
+      let key = file.stagedKey ?? pending.id;
       let staged = await stage(key);
       try {
         await put(staged.url);
@@ -1005,9 +1007,13 @@ export class SyncEngine {
         if (session.aborted || !(cause instanceof TransportError) || notNow(cause)) throw cause;
         // A step repeated after a release is staged from its key's record, with the first address:
         // a file the server sealed then is confirmed under the same key, and an address past its
-        // window is staged once more under a new key. A refusal of the new address is the server's.
+        // window is staged once more under a new key, kept on the step. A refusal of the new
+        // address is the server's (C-114).
         if (cause.detailCode !== 'media.already_confirmed') {
+          // Left staged, the first object counts against the quota until the day's sweep.
+          await this.#unstage(staged.id, inSession, session);
           key = mintUuidV7(this.#clock);
+          step = await queue.restaged(step, key);
           staged = await stage(key);
           await put(staged.url);
         }
@@ -1017,19 +1023,32 @@ export class SyncEngine {
       )), session)).body;
       // The step stays queued: the same account's next push repeats it under the same key.
       if (session.aborted) return false;
-      await queue.uploaded(pending, sealed.id, this.#stampNow());
+      await queue.uploaded(step, sealed.id, this.#stampNow());
       return true;
     } catch (cause) {
       // An ended session is neither a failed attempt nor the server's refusal.
       if (session.aborted) return false;
-      if (cause instanceof TransportError && notNow(cause)) {
-        await queue.failed([pending]);
+      // A restaging refused for quota may meet stagings of this file an earlier release left: not now.
+      if (cause instanceof TransportError && (notNow(cause) || (restaged() && cause.detailCode === 'media.quota_exceeded'))) {
+        await queue.failed([step]);
         return false;
       }
       const error = cause instanceof TransportError ? cause : undefined;
-      await queue.refusedUpload(pending, error?.code ?? error?.detailCode ?? 'rejected', error?.detailCode, this.#clock.now());
+      await queue.refusedUpload(step, error?.code ?? error?.detailCode ?? 'rejected', error?.detailCode, this.#clock.now());
       this.#invalidate(pending.invalidates);
       return true;
+    }
+  }
+
+  /**
+   * Deletes a staged object this step leaves behind. One already gone, or one the server will not
+   * delete, is left to the reconciliation job; one that cannot be reached now ends the attempt.
+   */
+  async #unstage(id: string, inSession: <T>(call: () => Promise<T>) => () => Promise<T>, session: AbortSignal): Promise<void> {
+    try {
+      await this.#attempt(inSession(() => this.#transport.send('DELETE', `/media/${id}`, undefined, this.#options({}))), session);
+    } catch (cause) {
+      if (!(cause instanceof TransportError) || notNow(cause)) throw cause;
     }
   }
 

@@ -486,6 +486,13 @@ export class Queue {
     return (await this.#storage.get<{ bytes: unknown }>(FILES, pending.id))?.bytes;
   }
 
+  /** The file is staged anew under `key`: a repeat of the step stages under it. */
+  async restaged(pending: PendingMutation, key: string): Promise<PendingMutation> {
+    const step: PendingMutation = { ...pending, ...(pending.file ? { file: { ...pending.file, stagedKey: key } } : {}) };
+    await this.#storage.put(QUEUE, pending.id, step);
+    return step;
+  }
+
   /**
    * The bytes are up and the object is ready: the step becomes the `SET_ADD` it waited to be, in
    * its place in the order, and the bytes leave the store.

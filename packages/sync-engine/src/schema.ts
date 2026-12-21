@@ -179,6 +179,8 @@ export interface CapturedFileRecord {
   readonly fileName: string | null;
   readonly contentType: string | null;
   readonly size: number;
+  /** The key the file is staged under once staged anew; the step's own identifier before. */
+  readonly stagedKey?: string;
 }
 
 /**
