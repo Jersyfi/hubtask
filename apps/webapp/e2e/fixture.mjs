@@ -1716,12 +1716,26 @@ export async function takeTheTour(page) {
 }
 
 /**
+ * Waits until `check`, run in the page, answers a truthy value, and throws once `timeout` ms have
+ * passed. For a check that has to await: Playwright's `waitForFunction` takes the promise an async
+ * function returns as its truthy answer and ends at once. Asked again one frame later.
+ */
+export async function untilAnswered(page, check, arg, { timeout = 5_000, what = 'the check' } = {}) {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    if (await page.evaluate(check, arg)) return;
+    if (Date.now() > deadline) throw new Error(`${what} did not answer within ${timeout} ms`);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
+  }
+}
+
+/**
  * Waits until the device's copy holds a record. A change offline is queued only for an entry the
  * copy holds (UC-SYN-01 check 3), so a walk that goes offline to change one waits for it first.
  * Asked of the engine's own store, the account's database in this origin.
  */
 export async function copyHolds(page, collection, id, account = ACCOUNT.id) {
-  await page.waitForFunction(async ([store, key, owner]) => {
+  await untilAnswered(page, async ([store, key, owner]) => {
     const name = `hubtask:${location.origin}:${owner}`;
     if (!(await indexedDB.databases()).some((each) => each.name === name)) return false;
     return new Promise((resolve) => {
@@ -1734,7 +1748,7 @@ export async function copyHolds(page, collection, id, account = ACCOUNT.id) {
         get.onerror = () => { db.close(); resolve(false); };
       };
     });
-  }, [collection, id, account], { timeout: 15_000 });
+  }, [collection, id, account], { timeout: 15_000, what: `the copy holding ${collection}/${id}` });
 }
 
 /** A workspace in which nobody wrote an entry yet: Today shows its first steps (user-experience.md §3.3). */

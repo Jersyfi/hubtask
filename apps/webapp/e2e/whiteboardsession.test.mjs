@@ -26,7 +26,7 @@ import { choose } from './choose.mjs';
 
 import { readEdges, scrollToShare } from './scrolledges.mjs';
 import { serve } from './serve.mjs';
-import { ACCOUNT, HUB, MANIFEST, OTHER, modulesAt, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, HUB, MANIFEST, OTHER, modulesAt, signedIn, stub, untilAnswered } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -532,7 +532,7 @@ test('chromium: private mode covers what the others put until Reveal, is said to
   assert.equal(await moderator.locator('.toast', { hasText: 'Covered notes of others were left out.' }).count(), 1, 'the copy\'s note stands twice');
   // Nothing was copied, so no count is said: the note that covered ones were left out speaks alone.
   assert.equal(await moderator.getByRole('status').filter({ hasText: 'copied. Paste' }).count(), 0, 'a copy of nothing announced a count');
-  await moderator.waitForFunction(async () => (await navigator.clipboard.readText()).includes('hubtask.whiteboard'), null, { timeout: 5_000 });
+  await untilAnswered(moderator, async () => (await navigator.clipboard.readText()).includes('hubtask.whiteboard'), null, { timeout: 5_000, what: 'the clipboard' });
   const clipped = await moderator.evaluate(() => navigator.clipboard.readText());
   assert.ok(!clipped.includes('Secret plan') && !clipped.includes('STICKY') && !clipped.includes('█'), `the clipboard carries a covered note: ${clipped}`);
   // Duplicated on the board, the copy keeps the words and stays covered for the same people.
@@ -794,7 +794,7 @@ test('chromium: before the live document arrives, a covered note shows its words
   assert.deepEqual(await objects.and(writer.locator('[data-id=c1]')).boundingBox(), at, 'the Alt-drag moved the note before the live document arrived');
   await writer.getByRole('application').focus();
   await writer.keyboard.press('ControlOrMeta+c');
-  await writer.waitForFunction(async () => (await navigator.clipboard.readText()).includes('hubtask.whiteboard'), null, { timeout: 5_000 });
+  await untilAnswered(writer, async () => (await navigator.clipboard.readText()).includes('hubtask.whiteboard'), null, { timeout: 5_000, what: 'the clipboard' });
   const clipped = await writer.evaluate(() => navigator.clipboard.readText());
   assert.ok(!clipped.includes('Secret plan') && !clipped.includes('█'), `the clipboard carries a covered note: ${clipped}`);
   assert.equal((await writer.content()).includes('Secret plan'), false, 'a covered word stands in the page before the live document');
@@ -881,7 +881,7 @@ test('chromium: a writer whose copy of a covered note was kept on the device off
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: served.origin });
   await chooseNote(writer, 's1');
   await writer.keyboard.press('ControlOrMeta+c');
-  await writer.waitForFunction(async () => { const text = await navigator.clipboard.readText(); return text.includes('hubtask.whiteboard') && text.includes('Pairing worked'); }, null, { timeout: 5_000 });
+  await untilAnswered(writer, async () => { const text = await navigator.clipboard.readText(); return text.includes('hubtask.whiteboard') && text.includes('Pairing worked'); }, null, { timeout: 5_000, what: 'the clipboard' });
   assert.deepEqual(thrown, [], 'the copy threw');
 
   const saving = writer.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID), { timeout: 20_000 });
@@ -950,7 +950,7 @@ test('chromium: Present shows the frames without the chrome, stepped by its keys
   await counter.getByText('3 / 3').waitFor({ timeout: 5_000 });
   assert.equal(await counter.locator('strong').textContent(), 'Next time', 'the frame shown changed when another was added before it');
   // The frame shown stands in the middle of the board.
-  await presenter.waitForFunction(async () => {
+  await presenter.waitForFunction(() => {
     const frame = document.querySelector('[data-id=f2]')?.getBoundingClientRect();
     const stage = document.querySelector('[role=application]')?.getBoundingClientRect();
     return !!frame && !!stage && Math.abs(frame.x + frame.width / 2 - (stage.x + stage.width / 2)) < 4;
