@@ -520,18 +520,46 @@ export class Queue {
 
   /**
    * The server refused the file - too large, a type it does not take, the quota spent: shown on
-   * the change with its code (§9.5), as any refusal is, and the bytes leave the store.
+   * the change with its code (§9.5), as any refusal is. The bytes leave the store, unless `keep`:
+   * a refusal the person can lift keeps them with the record until it is sent again or dismissed.
    */
-  async refusedUpload(pending: PendingMutation, code: string, messageCode: string | undefined, at: number): Promise<void> {
+  async refusedUpload(
+    pending: PendingMutation,
+    refusal: { code: string; messageCode?: string; params?: Readonly<Record<string, string>>; keep: boolean },
+    at: number,
+  ): Promise<void> {
     await this.#storage.delete(QUEUE, pending.id);
-    await this.#storage.delete(FILES, pending.id);
+    if (!refusal.keep) await this.#storage.delete(FILES, pending.id);
+    const kept = refusal.keep && pending.file
+      ? { file: { fileName: pending.file.fileName, contentType: pending.file.contentType, size: pending.file.size } }
+      : {};
     await this.#storage.put<RejectedMutation>(REJECTED, pending.id, {
-      id: pending.id, kind: pending.kind, itemId: pending.itemId, code,
-      ...(messageCode ? { messageCode } : {}),
+      id: pending.id, kind: pending.kind, itemId: pending.itemId, code: refusal.code,
+      ...(refusal.messageCode ? { messageCode: refusal.messageCode } : {}),
+      ...(refusal.params ? { params: refusal.params } : {}),
       local: { file_name: pending.file?.fileName ?? null, size: pending.file?.size ?? 0 },
+      ...kept,
+      ...(pending.invalidates ? { invalidates: pending.invalidates } : {}),
       at,
     });
     await this.#unmark('item', pending.itemId);
+  }
+
+  /**
+   * A file refused with its bytes kept, captured again as the person's new act: a new step at the
+   * end of the queue under `opId`, so it is staged under a new key, and the refusal gone. Undefined
+   * where the record keeps no file or its bytes are gone.
+   */
+  async captureAgain(rejectedId: string, opId: string, at: number): Promise<PendingMutation | undefined> {
+    const rejected = await this.#storage.get<RejectedMutation>(REJECTED, rejectedId);
+    const bytes = await this.#storage.get<{ bytes: unknown }>(FILES, rejectedId);
+    if (!rejected?.file || bytes === undefined) return undefined;
+    const pending = await this.capture({
+      itemId: rejected.itemId, fileName: rejected.file.fileName, contentType: rejected.file.contentType,
+      size: rejected.file.size, bytes: bytes.bytes, ...(rejected.invalidates ? { invalidates: rejected.invalidates } : {}),
+    }, opId, at);
+    await this.dismiss(rejectedId);
+    return pending;
   }
 
   /** A push that never reached the server: the mutations stay, one attempt older. */
@@ -541,8 +569,10 @@ export class Queue {
     }
   }
 
+  /** The refusal is seen: the record goes, and the bytes of a file it kept with it. */
   async dismiss(rejectedId: string): Promise<void> {
     await this.#storage.delete(REJECTED, rejectedId);
+    await this.#storage.delete(FILES, rejectedId);
   }
 
   async dismissConflict(conflictId: string): Promise<void> {

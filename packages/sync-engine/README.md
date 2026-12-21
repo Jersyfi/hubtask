@@ -193,9 +193,10 @@ attaches the object, and only then pushes what was made after it. A step repeate
 release is staged from its key's record with the first address: a file already sealed is
 confirmed under the same key, an address the content route refuses is staged once more under a new
 key. A refusal of the file itself is kept in `rejected` with its code, and the bytes leave the
-store; a busy server or a sign-in that lapsed keeps the step and its bytes for the next push. Until
-then the bytes are the
-device's own: emptying the copy keeps them. Without `holdsFiles` — the
+store; a refusal for the workspace's storage (`capacity.media_bytes`) keeps them with the record
+(`file`) until `sendFileAgain` captures the file anew under a new key or `dismissRejected` deletes
+them. A busy server or a sign-in that lapsed keeps the step and its bytes for the next push. Until
+then the bytes are the device's own: emptying the copy keeps them. Without `holdsFiles` — the
 browser, whose store is not encrypted — `capture` is refused with `sync.needs_connection`.
 
 ## The network primitives

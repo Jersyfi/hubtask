@@ -209,6 +209,12 @@ export interface RejectedMutation {
    */
   readonly mutation?: SyncMutation;
   readonly invalidates?: readonly string[];
+  /**
+   * A captured file refused for a reason the person can lift (the workspace's storage full): what
+   * it declares, its bytes kept in `FILES` under the record's id until it is sent again
+   * (`SyncEngine.sendFileAgain`) or dismissed. Absent where the bytes were deleted.
+   */
+  readonly file?: Pick<CapturedFileRecord, 'fileName' | 'contentType' | 'size'>;
 }
 
 /**

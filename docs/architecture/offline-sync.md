@@ -104,7 +104,9 @@ move to another hub, a column's place, a template's definition, views - is refus
 `sync.needs_connection`. A file captured offline stays refused in the browser, whose copy is not
 encrypted; the installed apps keep its bytes in their encrypted copy (the engine's `holdsFiles`)
 and, when the connection returns, upload them, then add the attachment, before anything made after
-it; a refusal at upload - size, type, quota - shows on the change like any refused mutation.
+it; a refusal at upload - size, type, quota - shows on the change like any refused mutation. A
+file refused for the workspace's storage keeps its bytes with the refusal, so the person can free
+space and send it again, as a new change at the end of the queue, or dismiss it.
 
 ---
 

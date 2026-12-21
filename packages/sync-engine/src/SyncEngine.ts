@@ -1054,7 +1054,13 @@ export class SyncEngine {
         return false;
       }
       const error = cause instanceof TransportError ? cause : undefined;
-      await queue.refusedUpload(step, error?.code ?? error?.detailCode ?? 'rejected', error?.detailCode, this.#clock.now());
+      await queue.refusedUpload(step, {
+        code: error?.code ?? error?.detailCode ?? 'rejected',
+        ...(error?.detailCode ? { messageCode: error.detailCode } : {}),
+        ...(error?.params ? { params: error.params } : {}),
+        // Space freed lets the file through: its bytes stay with the refusal (offline-sync.md §1).
+        keep: error?.detailCode === QUOTA_REFUSAL,
+      }, this.#clock.now());
       this.#invalidate(pending.invalidates);
       return true;
     }
@@ -1230,6 +1236,22 @@ export class SyncEngine {
     await queue.dismiss(id);
     await this.#publishQueue();
     this.#invalidate(write.invalidates);
+    if (this.#reachable) void this.push();
+    return true;
+  }
+
+  /**
+   * Sends a file refused for quota again, after the person freed space: captured anew at the end
+   * of the queue, staged under a new key, and the refusal taken off the list. False where the
+   * refusal keeps no file.
+   */
+  async sendFileAgain(id: string): Promise<boolean> {
+    const queue = this.#queue;
+    if (!queue) return false;
+    const pending = await queue.captureAgain(id, mintUuidV7(this.#clock), this.#clock.now());
+    if (!pending) return false;
+    await this.#publishQueue();
+    this.#invalidate(pending.invalidates);
     if (this.#reachable) void this.push();
     return true;
   }

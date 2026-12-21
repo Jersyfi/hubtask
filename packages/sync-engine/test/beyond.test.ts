@@ -299,17 +299,36 @@ test('a refused upload shows on the change with its code, and the rest of the qu
   await engine.capture({ itemId: ITEM, fileName: 'big.mov', contentType: 'video/quicktime', size: 10, bytes: new Uint8Array(10) });
   await queue(engine, { kind: 'ITEM_PATCH', itemId: ITEM, fields: { title: 'After' } });
   transport.down = false;
-  transport.mediaQuota = { limit: 5, used: 0 };
+  // `media.TooLarge`, the installation's upload limit: no later push can pass it.
+  transport.refuseMedia = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'media.too_large', params: { limit_bytes: '5' } });
   await engine.push();
   const rejected = engine.queueState.rejected;
   assert.equal(rejected.length, 1);
   assert.equal(rejected[0]!.kind, 'ATTACHMENT_CAPTURE');
   assert.equal(rejected[0]!.code, 'validation_failed');
-  assert.equal(rejected[0]!.messageCode, 'capacity.media_bytes');
+  assert.equal(rejected[0]!.messageCode, 'media.too_large');
   assert.deepEqual(rejected[0]!.local, { file_name: 'big.mov', size: 10 });
   assert.equal((await storage.all(FILES)).length, 0, 'a refused file does not stay in the copy');
   assert.deepEqual(transport.pushes[0]!.mutations.map((m) => m.kind), ['ITEM_PATCH']);
   assert.equal(engine.queueState.count, 0);
+});
+
+// A full workspace is a refusal the person can lift: the file is refused and the rest goes on, but
+// its bytes stay with the refusal until it is sent again or dismissed.
+test('a capture refused for quota keeps its bytes with the refusal, and dismissing it deletes them', async () => {
+  const { transport, engine, storage } = await synced(true);
+  await engine.capture({ itemId: ITEM, fileName: 'big.mov', contentType: 'video/quicktime', size: 10, bytes: new Uint8Array(10) });
+  await queue(engine, { kind: 'ITEM_PATCH', itemId: ITEM, fields: { title: 'After' } });
+  transport.down = false;
+  transport.mediaQuota = { limit: 5, used: 0 };
+  await engine.push();
+  const rejected = engine.queueState.rejected;
+  assert.deepEqual(rejected.map((each) => each.messageCode), ['capacity.media_bytes']);
+  assert.deepEqual(rejected[0]!.file, { fileName: 'big.mov', contentType: 'video/quicktime', size: 10 }, 'the refusal does not say the file is kept');
+  assert.equal((await storage.all(FILES)).length, 1, 'the bytes of a file refused for quota were deleted');
+  assert.deepEqual(transport.pushes[0]!.mutations.map((m) => m.kind), ['ITEM_PATCH'], 'the rest did not go on');
+  await engine.dismissRejected(rejected[0]!.id);
+  assert.equal((await storage.all(FILES)).length, 0, 'a dismissed refusal left its bytes');
 });
 
 // "Not now" is not "not ever": a busy server or a sign-in that lapsed keeps the file for the next push.
@@ -510,9 +529,22 @@ test('a quota refusal while the first staging was left waits three pushes, then 
     assert.equal((await storage.all(FILES)).length, 1, 'the bytes were deleted while waiting');
   }
   await engine.push();
-  const rejected = await storage.all<{ messageCode?: string }>(REJECTED);
+  const rejected = await storage.all<{ id: string; messageCode?: string }>(REJECTED);
   assert.deepEqual(rejected.map((each) => each.messageCode), ['capacity.media_bytes'], 'the file waits without end');
   assert.deepEqual(transport.pushes.flatMap((push) => push.mutations).map((m) => m.kind), ['REMINDER_CREATE']);
+  assert.equal((await storage.all(FILES)).length, 1, 'the bytes of a file refused for quota were deleted');
+
+  // The person frees space and sends the file again: a new step, staged under a new key.
+  const keys = transport.staged.size + transport.refusedStagings.size;
+  transport.mediaQuota!.limit = 10;
+  assert.equal(await engine.sendFileAgain(rejected[0]!.id), true);
+  await engine.push();
+  assert.deepEqual(await storage.all(REJECTED), [], 'the refusal stayed after the file was sent again');
+  assert.equal(transport.staged.size + transport.refusedStagings.size, keys + 1, 'the file was not staged under a new key');
+  const attached = transport.pushes.flatMap((push) => push.mutations).filter((m) => m.kind === 'SET_ADD');
+  assert.equal(attached.length, 1, 'the file sent again was not attached');
+  assert.equal((await storage.all(FILES)).length, 0, 'the bytes stayed after the file was attached');
+  assert.equal(await engine.sendFileAgain(rejected[0]!.id), false, 'a refusal sent once is sent again');
 });
 
 // The guard replays a stored refusal to every repeat of its key, so each wait asks under a new
