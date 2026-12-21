@@ -170,6 +170,8 @@ export class BoardStore {
   refusedFor = $state<LiveRefusal | undefined>(undefined);
   /** Local changes the server has not had yet, kept on the device meanwhile (unsentdocs.ts). */
   unsent = $state(0);
+  /** The device's store refused the words: they wait in this tab only. */
+  keepFailed = $state(false);
   /** The last save failed and none has succeeded since: the title island says so, with *Try again* (§3.5). */
   saveFailed = $state(false);
   /** Why the server refused the last save, where it said; empty where it failed for no reason given. */
@@ -761,6 +763,9 @@ export class BoardStore {
       onUnsent: (count) => {
         this.unsent = count;
         unsentDocuments.set(`whiteboard:${board.id}`, count);
+      },
+      onKeepFailed: (failed) => {
+        this.keepFailed = failed;
       },
       onSynced: () => {
         if (this.isLive) return;

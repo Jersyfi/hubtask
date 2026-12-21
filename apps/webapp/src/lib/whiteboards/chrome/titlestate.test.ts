@@ -8,7 +8,7 @@ import { titleState, type BoardSavingState } from './titlestate.ts';
 
 const saved: BoardSavingState = {
   status: 'connected', refusedFor: undefined, mayWrite: true, writable: true, unsent: 0, isUnreachable: false,
-  lookingWhen: undefined, isLive: true, saveFailed: false, heldByNewer: false, heldSaver: false,
+  lookingWhen: undefined, isLive: true, saveFailed: false, heldByNewer: false, heldSaver: false, keepFailed: false,
 };
 
 test('a change too large to send says "Not saved" in the danger tone, its sentence as the detail, with Try again, before the changes kept (UC-CNV-01 check 4)', () => {
@@ -37,4 +37,10 @@ test('the island says the first state that holds', () => {
   ];
   for (const [what, state, code] of cases) assert.equal(titleState({ ...saved, ...state }).word.code, code, what);
   assert.equal(titleState({ ...saved, saveFailed: true }).isRetry, undefined, 'a failed save offers its Try again in its note');
+});
+
+test('changes the device would not store say so in the danger tone, as the too-large change does', () => {
+  assert.deepEqual(titleState({ ...saved, status: 'offline', unsent: 2, keepFailed: true }), {
+    word: { code: 'app.whiteboards.status_unsent_short', params: { count: '2' } }, detail: { code: 'app.live.kept_in_tab' }, tone: 'danger', glyph: 'circle-alert',
+  });
 });

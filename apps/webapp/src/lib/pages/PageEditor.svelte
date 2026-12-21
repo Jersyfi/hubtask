@@ -94,6 +94,7 @@
   let status = $state<LiveStatus | 'reading'>('reading');
   // Local changes the server has not had yet, kept on the device meanwhile (unsentdocs.ts).
   let unsent = $state(0);
+  let keepFailed = $state(false);
   let failedAttempts = $state(0);
   let refusedFor = $state<LiveRefusal | undefined>(undefined);
   /** The live document, for *Try again* after a change too large to send. */
@@ -719,6 +720,9 @@
           unsent = count;
           unsentDocuments.set(`page:${page.id}`, count);
         },
+        onKeepFailed: (failed) => {
+          keepFailed = failed;
+        },
         onSynced: () => {
           if (isLive) return;
           current.destroy();
@@ -866,7 +870,7 @@
   }
 
   const lineState = $derived(pageStatus({
-    writable: page.writable, status, refusedFor, isLive, isSaving: saving === 'saving', unsent,
+    writable: page.writable, status, refusedFor, isLive, isSaving: saving === 'saving', unsent, keepFailed,
     isUnreachable: isLiveUnreachable(status, failedAttempts, live.state),
   }));
 </script>
@@ -1023,7 +1027,7 @@
 {#if page.writable && (isWriting || !isQuiet)}
   <!-- A change too large is said once, as the line changes to it; *Try again* follows it in Tab order. -->
   <div class="status-line">
-    <p class="status" class:danger={lineState.isRetry} aria-live="polite">{t(lineState.code, lineState.params)}</p>
+    <p class="status" class:danger={lineState.isRetry || lineState.isDanger} aria-live="polite">{t(lineState.code, lineState.params)}</p>
     {#if lineState.isRetry}<Button size="sm" tone="secondary" icon="rotate-cw" onclick={() => liveDoc?.retry()}>{t('app.retry')}</Button>{/if}
   </div>
 {/if}

@@ -22,6 +22,8 @@ export interface BoardSavingState {
   readonly saveFailed: boolean;
   readonly heldByNewer: boolean;
   readonly heldSaver: boolean;
+  /** The device's store refused the words: they wait in this tab only. */
+  readonly keepFailed: boolean;
 }
 
 interface Words {
@@ -45,6 +47,7 @@ export function titleState(state: BoardSavingState): TitleState {
   if (state.status === 'refused') return { word: { code: 'app.whiteboards.status_refused' } };
   if (state.mayWrite && state.unsent > 0) {
     const count = { count: String(state.unsent) };
+    if (state.keepFailed) return { word: { code: 'app.whiteboards.status_unsent_short', params: count }, detail: { code: 'app.live.kept_in_tab' }, tone: 'danger', glyph: 'circle-alert' };
     return { word: { code: 'app.whiteboards.status_unsent_short', params: count }, detail: { code: 'app.whiteboards.status_unsent', params: count }, tone: 'warning', glyph: 'cloud-off' };
   }
   if (state.isUnreachable) return { word: { code: 'app.whiteboards.status_unreachable' } };

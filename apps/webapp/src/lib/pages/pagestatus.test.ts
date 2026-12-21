@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { pageStatus, type PageLiveState } from './pagestatus.ts';
 
-const live: PageLiveState = { writable: true, status: 'connected', refusedFor: undefined, isLive: true, isSaving: false, unsent: 0, isUnreachable: false };
+const live: PageLiveState = { writable: true, status: 'connected', refusedFor: undefined, isLive: true, isSaving: false, unsent: 0, isUnreachable: false, keepFailed: false };
 
 test('a change too large to send says so with Try again, before the changes it keeps waiting (UC-CNV-01 check 4)', () => {
   const refused = pageStatus({ ...live, status: 'refused', refusedFor: 'too_large', unsent: 3 });
@@ -29,4 +29,10 @@ test('the line says one state of the live document, the first that holds', () =>
   ];
   for (const [what, state, code] of cases) assert.equal(pageStatus({ ...live, ...state }).code, code, what);
   assert.deepEqual(pageStatus({ ...live, status: 'offline', unsent: 3 }).params, { count: '3' });
+});
+
+test('words the device would not store are said in the danger tone while they wait, and a too-large change still comes first', () => {
+  assert.deepEqual(pageStatus({ ...live, status: 'offline', unsent: 2, keepFailed: true }), { code: 'app.live.kept_in_tab', isDanger: true });
+  assert.equal(pageStatus({ ...live, status: 'refused', refusedFor: 'too_large', unsent: 2, keepFailed: true }).code, 'app.live.too_large');
+  assert.equal(pageStatus({ ...live, status: 'offline', unsent: 0, keepFailed: true }).code, 'app.pages.status_offline');
 });

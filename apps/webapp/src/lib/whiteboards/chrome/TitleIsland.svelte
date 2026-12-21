@@ -46,7 +46,7 @@
     status: store.status, refusedFor: store.refusedFor, mayWrite: store.mayWrite, writable, unsent: store.unsent,
     isUnreachable: isLiveUnreachable(store.status, store.failedAttempts, live.state),
     lookingWhen: store.looking ? formatDay(store.looking.version.created_at, messages.locale) : undefined,
-    isLive: store.isLive, saveFailed: store.saveFailed, heldByNewer: store.heldByNewer !== undefined, heldSaver: Boolean(store.heldSaver),
+    isLive: store.isLive, saveFailed: store.saveFailed, heldByNewer: store.heldByNewer !== undefined, heldSaver: Boolean(store.heldSaver), keepFailed: store.keepFailed,
   }));
   const state = $derived({ ...said, word: t(said.word.code, said.word.params), detail: said.detail ? t(said.detail.code, said.detail.params) : undefined });
   const statusText = $derived(state.word);
