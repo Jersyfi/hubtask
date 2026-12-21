@@ -20,7 +20,7 @@ import { join, dirname } from 'node:path';
 import { sharedChromium } from './browser.mjs';
 import { ITEMS, stub } from './fixture.mjs';
 import { serve } from './serve.mjs';
-import { PAGE, distance, measureBar, tokenColour } from './scrollbarmeasure.mjs';
+import { PAGE, distance, measureBar, tokenColour, within } from './scrollbarmeasure.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const WORKBENCH = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'packages', 'design-system', 'dist', 'workbench');
@@ -86,9 +86,9 @@ async function whileScrolling(page, target, measure) {
  */
 async function thumbAcross(browser, page, gutter) {
   const png = await page.screenshot({ clip: { x: gutter.x, y: gutter.y, width: gutter.w, height: gutter.gutter } });
-  const reader = await browser.newPage();
+  const reader = await within('thumbAcross: browser.newPage', browser.newPage());
   try {
-    return await reader.evaluate(async (data) => {
+    return await within('thumbAcross: reader.evaluate', reader.evaluate(async (data) => {
       const image = new Image();
       image.src = `data:image/png;base64,${data}`;
       await image.decode();
@@ -102,14 +102,14 @@ async function thumbAcross(browser, page, gutter) {
       const run = [];
       for (let x = 0; x < image.width; x += 1) if (far(px(x, middle), px(x, image.height - 1)) > 6) run.push(x);
       return run.length === 0 ? null : px(run[Math.floor(run.length / 2)], middle);
-    }, png.toString('base64'));
+    }, png.toString('base64')));
   } finally {
-    await reader.close();
+    await within('thumbAcross: reader.close', reader.close());
   }
 }
 
 /** The hit zone the bar takes, from the token. */
-const hitZone = (page) => page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--layout-nav-scrollbar')));
+const hitZone = (page) => within('hitZone: evaluate', page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--layout-nav-scrollbar'))));
 
 /** The product's bar: in the hit zone, round, inset from both edges, its track transparent. */
 function assertDrawn(bar, zone, where) {
@@ -212,7 +212,7 @@ test('chromium: 1280 × 800, scrollbars, dark — a dock narrower than its tools
   await tools.waitFor();
   // The board places the dock in what room the window leaves; here the bar is given less than its tools.
   await tools.evaluate((node) => { node.closest('[data-dock]').style.maxInlineSize = '240px'; });
-  await page.mouse.move(0, 0);
+  await within('page.mouse.move', page.mouse.move(0, 0));
   const box = await tools.evaluate((node) => {
     const style = getComputedStyle(node);
     const rect = node.getBoundingClientRect();
