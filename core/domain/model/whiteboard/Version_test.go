@@ -12,8 +12,8 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 )
 
-// UC-CNV-06 check 1: the saves of one drawing session fold into one version, whoever saved; a
-// pause, or a name on the last version, starts the next.
+// UC-CNV-06 checks 1 and 3: the saves of one drawing session fold into one version, whoever saved;
+// a pause, a name on the last version or its mark as kept before a restore starts the next.
 func TestSavesOfOneSessionFoldIntoOneVersion(t *testing.T) {
 	now := time.Date(2026, 10, 29, 9, 0, 0, 0, time.UTC)
 	anna, bert := shared.ID("0190a000-0000-7000-8000-0000000000a1"), shared.ID("0190a000-0000-7000-8000-0000000000b1")
@@ -24,6 +24,8 @@ func TestSavesOfOneSessionFoldIntoOneVersion(t *testing.T) {
 	}
 	named := first
 	named.Name = "Before"
+	marked := first
+	marked.BeforeRestoreOf = 3
 	cases := []struct {
 		name    string
 		last    whiteboard.Version
@@ -35,6 +37,7 @@ func TestSavesOfOneSessionFoldIntoOneVersion(t *testing.T) {
 		{"another person in the same session", first, bert, now.Add(5 * time.Minute), true, 1},
 		{"after a rest", first, anna, now.Add(whiteboard.SessionGap), false, 2},
 		{"after a named version", named, anna, now.Add(time.Minute), false, 2},
+		{"after the version kept before a restore", marked, anna, now.Add(time.Minute), false, 2},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
