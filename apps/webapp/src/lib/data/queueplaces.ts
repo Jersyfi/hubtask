@@ -59,11 +59,11 @@ export function opensAsDraft(record: Pick<RejectedMutation, 'kind' | 'mutation'>
 }
 
 /**
- * The sentence for a move an older server refused as an unknown kind during a rolling update: the
- * one the sidebar says for a server without offline moves, not the wire name of the kind.
+ * The sentence for a move an older server refused as an unknown kind during a rolling update, not
+ * the wire name of the kind. Not `app.nav.move_offline`: the person is online when it arrives.
  */
 export function placeRefusalCode(kind: string, code: string): string | undefined {
-  return isPlaceKind(kind) && code === 'sync.kind_unknown' ? 'app.nav.move_offline' : undefined;
+  return isPlaceKind(kind) && code === 'sync.kind_unknown' ? 'app.nav.move_server_behind' : undefined;
 }
 
 /** Every queueable entity, for the catalogue's test and nothing else. */

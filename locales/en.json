@@ -2772,6 +2772,7 @@
   "app.nav.refused_other_part": "Pages stay in Contents",
   "app.nav.refused_too_deep": "No deeper than twelve levels",
   "app.nav.move_offline": "Moving needs a connection: this device keeps no move to send later. Nothing changed - try again once you are back online.",
+  "app.nav.move_server_behind": "This server cannot take a move made offline yet. Nothing changed - move it again.",
   "app.nav.archived": "“{title}” is archived.",
   "app.nav.waiting": "Waiting to be sent",
   "app.nav.cancelled": "Cancelled. Nothing changed.",

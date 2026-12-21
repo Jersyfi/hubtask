@@ -363,6 +363,10 @@ New, en and de:
   verfügbar"
 - `app.nav.moved_waiting` — en: "{moved} Waiting to be sent." — de: "{moved} Wartet auf das
   Senden." (the announcer's words after a move that was queued, below)
+- `app.nav.move_server_behind` — en: "This server cannot take a move made offline yet. Nothing
+  changed - move it again." — de: "Dieser Server kann eine offline gemachte Verschiebung noch nicht
+  annehmen. Nichts wurde geändert – verschiebe es erneut." (a move an older server refused as
+  `sync.kind_unknown` during a rolling update: the person is online then)
 
 First words for an existing code (binding words in `contract.md` §4):
 - `sync.capture_lost` — en: "The file waiting on this device to be uploaded is no longer here, so

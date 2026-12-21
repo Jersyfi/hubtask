@@ -73,9 +73,9 @@ test('a refused move opens no draft: it has no text to edit, and sent again it i
   assert.equal(opensAsDraft({ kind: 'ITEM_PATCH' }, '/items/x'), false, 'a refusal kept without its mutation');
 });
 
-test('a move an older server does not know reads as the sentence the sidebar says for a server without offline moves', () => {
+test('a move an older server does not know reads as a sentence of its own: the person is online, and moving again is the way', () => {
   for (const kind of Object.keys(PLACE_KINDS)) {
-    assert.equal(placeRefusalCode(kind, 'sync.kind_unknown'), 'app.nav.move_offline', kind);
+    assert.equal(placeRefusalCode(kind, 'sync.kind_unknown'), 'app.nav.move_server_behind', kind);
   }
   assert.equal(placeRefusalCode('PAGE_MOVE', 'pages.parent_cycle'), undefined);
   assert.equal(placeRefusalCode('ITEM_PATCH', 'sync.kind_unknown'), undefined);
