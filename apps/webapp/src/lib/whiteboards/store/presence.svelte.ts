@@ -15,7 +15,7 @@ import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { announcer } from '../../announce.svelte.ts';
 import { formatDateTime } from '../../i18n/datetime.ts';
 import { toast, type ToastHandle } from '../../frame/toasts.svelte.ts';
-import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, othersOf, peersOf, peopleOf, personKey, pointsOnTurn, presenterOf, presentingStarts, restorer, revealer, toldState, trailOf, trailedOf, viewCentre, type Peer, type Person, type TrailPoint } from '../peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followEnds, followedView, followedViewport, othersOf, peersOf, peopleOf, personKey, pointsOnTurn, presenterOf, presentingStarts, restorer, revealer, toldState, trailOf, trailedOf, viewCentre, type Peer, type Person, type TrailPoint } from '../peers.ts';
 
 /** The least time between two tellings of this device's view and cursor, in milliseconds. */
 const CURSOR_EVERY = 50;
@@ -42,6 +42,8 @@ export class Presence {
   presenter = $derived<Person | undefined>(presenterOf(this.people));
   /** The person followed, by `personKey`. */
   following = $state<string | undefined>(undefined);
+  #followBegunPresenting = false;
+  #followedName = '';
   /** How often another person brought this device to them: the follow bar takes the focus each time. */
   brought = $state(0);
   readonly #live: () => LiveDocument | undefined;
@@ -119,7 +121,7 @@ export class Presence {
       if (this.#moved.get(peer.id)?.view !== view) this.#moved.set(peer.id, { at: now, view });
     }
     this.views = all;
-    if (this.following !== undefined && !this.#followable.some((person) => person.key === this.following)) this.following = undefined;
+    this.#followGoesOn();
     // *Bring everyone to me* moves every view, one's own other ones too (D-22).
     const caller = broughtTo(all, this.#seen, !!this.#presenting);
     if (caller) this.#bringTo(caller);
@@ -157,16 +159,35 @@ export class Presence {
     if (centred) this.#at.view = { ...view, ...centred };
   };
 
+  /** Ends following once its person left, or a presentation the follow began in ended; says why once. */
+  #followGoesOn(): void {
+    if (this.following === undefined) return;
+    const person = this.#followable.find((each) => each.key === this.following);
+    const ended = followEnds(person, this.#followBegunPresenting);
+    if (person) this.#followedName = firstName(followedView(person)?.name ?? '') || t('app.people.unnamed');
+    if (!ended) return;
+    this.following = undefined;
+    toast.show({ text: t(ended === 'left' ? 'app.whiteboards.follow_left' : 'app.whiteboards.follow_presenting_ended', { name: this.#followedName }), tone: 'info' });
+  }
+
+  /** Starts following a person; whether they present now decides whether the presentation's end ends it. */
+  #startFollowing(key: string | undefined): void {
+    this.following = key;
+    const person = key === undefined ? undefined : this.#followable.find((each) => each.key === key);
+    this.#followBegunPresenting = !!person?.views.some((view) => view.presenting !== undefined);
+    if (person) this.#followedName = firstName(followedView(person)?.name ?? '') || t('app.people.unnamed');
+  }
+
   /** Follows a view that called this one; the follow bar takes the focus. */
   #bringTo(view: Peer): void {
-    this.following = personKey(view);
+    this.#startFollowing(personKey(view));
     this.brought += 1;
     announcer.say(this.followsOwn ? t('app.whiteboards.following_own_note') : t('app.whiteboards.following_note', { name: firstName(view.name) }));
   }
 
   /** Follows a person, or stops following them. */
   follow(key: string): void {
-    this.following = this.following === key ? undefined : key;
+    this.#startFollowing(this.following === key ? undefined : key);
     this.changed();
   }
 

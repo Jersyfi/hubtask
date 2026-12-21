@@ -129,6 +129,15 @@ export function followedView(person: Person): Peer | undefined {
   return person.views.find((view) => view.presenting !== undefined && view.view) ?? person.views.find((view) => view.view) ?? person.views[0];
 }
 
+/**
+ * Why following a person ends as the others change, or undefined while it goes on: they left the
+ * board, or a follow begun while they presented outlived the presentation (point 42).
+ */
+export function followEnds(person: Pick<Person, 'views'> | undefined, begunPresenting: boolean): 'left' | 'presenting_ended' | undefined {
+  if (!person) return 'left';
+  return begunPresenting && !person.views.some((view) => view.presenting !== undefined) ? 'presenting_ended' : undefined;
+}
+
 /** The person who presents (§10.3): the first whose view says which frame it shows (D-21). */
 export function presenterOf(people: readonly Person[]): Person | undefined {
   return people.find((person) => person.views.some((view) => view.presenting !== undefined));

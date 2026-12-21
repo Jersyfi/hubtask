@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, othersOf, toldState, peersOf, peopleOf, pointsOnTurn, presenterOf, presentingStarts, restoredVersion, restorer, revealer, startedPresenting, summoner, trailOf, trailedOf, viewCentre } from './peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, othersOf, toldState, peersOf, peopleOf, pointsOnTurn, presenterOf, presentingStarts, followEnds, restoredVersion, restorer, revealer, startedPresenting, summoner, trailOf, trailedOf, viewCentre } from './peers.ts';
 
 const states = new Map<number, unknown>([
   [1, { name: 'Me', cursor: { x: 0, y: 0 } }],
@@ -249,4 +249,12 @@ test('the others read the version brought back by the one the restorer names, an
   assert.equal(restoredVersion({ at: '2026-12-17T14:32:08Z', version: 3 }, versions)?.seq, 3, 'two versions of one moment are not told apart by the one named');
   assert.equal(restoredVersion({ at: '2026-12-17T14:32:08Z' }, versions)?.seq, 4, 'an older restorer\'s version is not found by its moment');
   assert.equal(restoredVersion({ at: '2026-12-17T14:32:08Z', version: 9 }, versions), undefined, 'a version no longer listed is guessed');
+});
+
+test('a follow ends when its person leaves, and a follow begun while they presented ends with the presentation (point 42)', () => {
+  const ana = (presenting?: string) => ({ key: 'ana', name: 'Ana', views: [{ id: 2, name: 'Ana', writes: true, ...(presenting ? { presenting } : {}) }] });
+  assert.equal(followEnds(undefined, false), 'left');
+  assert.equal(followEnds(ana('f1'), true), undefined, 'a follow ended while the presentation goes on');
+  assert.equal(followEnds(ana(), true), 'presenting_ended', 'a follow begun while presenting outlived the presentation');
+  assert.equal(followEnds(ana(), false), undefined, 'a follow begun without a presentation ended with none');
 });
