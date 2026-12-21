@@ -105,7 +105,7 @@ const PICTURED = {
  * confirmation's idempotency key. Bytes sent to a confirmed object are refused as the server refuses
  * them (`media.already_confirmed`).
  */
-function serverOf(convert = {}, { placing, copying, refusing = 0, refusal = limiterRefusal(1) } = {}) {
+function serverOf(convert = {}, { placing, copying, refusing = 0, refusal = limiterRefusal(1), working = 0 } = {}) {
   const sent = [];
   const keys = [];
   const objects = new Map();
@@ -145,6 +145,13 @@ function serverOf(convert = {}, { placing, copying, refusing = 0, refusal = limi
         sent.push(['stage', body.file_name, body.usage, ...(body.usage === 'IMPORT' ? [body.content_type] : [])]);
         const answer = { ...recordOf(id), status: 'PENDING', upload: { url: `${served.origin}/api/v1/media/${id}:content?token=up`, method: 'PUT', expires_at: later } };
         if (key) staged.set(key, answer);
+        // A first attempt the app stopped waiting for: the server staged it, and the repeat under
+        // the same key meets it still running.
+        if (working > 0) {
+          working -= 1;
+          sent.push(['still working', body.file_name]);
+          return route.fulfill({ status: 409, contentType: 'application/problem+json', body: JSON.stringify({ status: 409, code: 'conflict', detail_code: 'idempotency.in_progress' }) });
+        }
         return route.fulfill({ status: 201, json: answer });
       }
       const bytes = /^\/media\/([^/:]+):content$/.exec(path);
@@ -640,6 +647,23 @@ test('chromium: a busy server is said with Try again, which reads the upload aga
   await help.getByRole('button', { name: 'Copy details' }).click();
   await page.getByText('Details copied').first().waitFor({ timeout: 5_000 });
   assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^References: .*req-unsafe-1/mu);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a staging the server still works on says so with Try again, which asks again under the same key and reads the finished staging', async (t) => {
+  const server = serverOf({ 'flow.drawio': [DRAWIO] }, { working: 1 });
+  const { page, context, failures } = await open(await sharedChromium(t), { server });
+  t.after(() => context.close());
+  const dialog = await openImport(page);
+  await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
+  const failed = dialog.locator('[data-board-import="failed"]');
+  await failed.waitFor({ timeout: 10_000 });
+  assert.match(await failed.innerText(), /The server is still working on this file\. Try again in a moment to get its answer\./u);
+  assert.equal(await failed.getByRole('button', { name: 'Details for support' }).count(), 0, 'no refusal to report');
+  await dialog.getByRole('button', { name: 'Try again' }).click();
+  await dialog.locator('[data-board-import="preview"]').waitFor({ timeout: 10_000 });
+  assert.deepEqual(server.sent.filter(([what]) => what.startsWith('stage') || what === 'still working').map(([what]) => what), ['stage', 'still working', 'staged again']);
+  assert.equal(server.sent.filter(([what]) => what === 'bytes').length, 1, 'the bytes go once, after the finished staging');
   assert.deepEqual(failures, []);
 });
 

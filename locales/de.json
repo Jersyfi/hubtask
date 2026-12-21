@@ -18401,6 +18401,7 @@
   "app.whiteboards.import_as_notes": "Als eine Notiz je Zeile einlesen",
   "app.whiteboards.import_make_short": "Anlegen",
   "app.whiteboards.import_retry_short": "Wiederholen",
+  "app.whiteboards.import_still_working": "Der Server arbeitet noch an dieser Datei. Versuche es gleich noch einmal, um seine Antwort zu bekommen.",
   "app.whiteboards.import_as_notes_short": "Als Notizen",
   "app.whiteboards.import_leave_file": "{name} weglassen",
   "app.whiteboards.import_none_left": "Keines dieser Objekte ist mehr auf dem Whiteboard.",

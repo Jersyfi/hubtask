@@ -18401,6 +18401,7 @@
   "app.whiteboards.import_as_notes": "Read as one note per row",
   "app.whiteboards.import_make_short": "Make whiteboard",
   "app.whiteboards.import_retry_short": "Try again",
+  "app.whiteboards.import_still_working": "The server is still working on this file. Try again in a moment to get its answer.",
   "app.whiteboards.import_as_notes_short": "As notes",
   "app.whiteboards.import_leave_file": "Leave {name} out",
   "app.whiteboards.import_none_left": "None of these objects are on the whiteboard any more.",

@@ -29,7 +29,7 @@ function hostOf(over: Partial<FlowHost> = {}) {
     place: (files) => placed.push(...files.map((f) => f.name)),
     put: async (_c, target) => { asked.push(`put ${target}`); return true; },
     failure: (error) => ({ text: String((error as Error).message), canRetry: (error as Error).message === 'busy' }),
-    words: { empty: 'empty', tooLarge: (limit) => `over ${limit}`, held: 'held' },
+    words: { empty: 'empty', tooLarge: (limit) => `over ${limit}`, held: 'held', stillWorking: 'still working' },
     changed: () => {},
     ...over,
   };
@@ -121,12 +121,11 @@ test('a file the scanner holds is said held by its refusal; Try again converts i
 const transport = (status: number | undefined, kind: 'problem' | 'timeout' | 'offline' | 'malformed' = 'problem', detailCode?: string) =>
   new TransportError(kind, { status, detailCode });
 
-test('a failure passes when the engine says trying again can pass or the reading slot was busy or cut short; a key still in progress does not', () => {
-  for (const error of [transport(429), transport(503), transport(500), transport(undefined, 'offline'), transport(undefined, 'timeout'), { detailCode: 'whiteboards.convert_busy' }, { detailCode: 'whiteboards.convert_timeout' }]) {
+test('a failure passes when the engine says trying again can pass, the reading slot was busy or cut short, or the server still works on the key', () => {
+  for (const error of [transport(429), transport(503), transport(500), transport(undefined, 'offline'), transport(undefined, 'timeout'), { detailCode: 'whiteboards.convert_busy' }, { detailCode: 'whiteboards.convert_timeout' }, transport(409, 'problem', 'idempotency.in_progress')]) {
     assert.equal(passes(error), true, JSON.stringify(error) + String((error as Error).message));
   }
-  // The flow repeats a confirmation under a fresh key, so its own repeat never meets one in progress.
-  for (const error of [transport(422, 'problem', 'whiteboards.convert_file_unsafe'), transport(403), transport(409, 'problem', 'idempotency.in_progress'), transport(undefined, 'malformed'), new Error('thrown by the screen'), undefined]) {
+  for (const error of [transport(422, 'problem', 'whiteboards.convert_file_unsafe'), transport(403), transport(409, 'problem', 'idempotency.key_reused'), transport(undefined, 'malformed'), new Error('thrown by the screen'), undefined]) {
     assert.equal(passes(error), false, String((error as Error | undefined)?.message));
   }
 });
@@ -161,6 +160,32 @@ test('a staging the limiter refused is sent again by Try again under the same ke
   flow.choose(file('other.drawio'));
   await settled();
   assert.notEqual(keys[2], keys[0]);
+});
+
+// A first attempt that timed out on the way while the server went on: its repeat under the same key
+// finds it still running, says so in its own words, and Try again gets the finished answer.
+test('a staging the server still works on says so with Try again, which asks again under the same key and gets its answer', async () => {
+  const keys: string[] = [];
+  let working = true;
+  const { host, asked } = hostOf({
+    upload: async (f, key) => {
+      asked.push(`upload ${f.name}`);
+      keys.push(key);
+      if (working) { working = false; throw transport(409, 'problem', 'idempotency.in_progress'); }
+      return { id: 'm1', status: 'READY' };
+    },
+    failure: (error) => ({ text: 'rendered', canRetry: passes(error) }),
+  });
+  const flow = new ImportFlow(host);
+  flow.choose(file('flow.drawio'));
+  await settled();
+  assert.equal(flow.state.step, 'failed');
+  assert.deepEqual(flow.state.failure, { text: 'still working', canRetry: true, isWorking: true });
+  flow.retry();
+  await settled();
+  assert.equal(flow.state.step, 'preview');
+  assert.deepEqual(asked, ['upload flow.drawio', 'upload flow.drawio', 'convert m1']);
+  assert.equal(keys[0], keys[1], 'Try again asked under a new key, which the finished answer is not stored under');
 });
 
 /**

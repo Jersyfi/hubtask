@@ -65,6 +65,7 @@
         empty: t('app.whiteboards.upload_empty'),
         tooLarge: (most) => t('app.media.too_large', { limit_bytes: size(most) }),
         held: t('app.whiteboards.import_held'),
+        stillWorking: t('app.whiteboards.import_still_working'),
       },
       changed: () => {
         const was = shown;
@@ -211,7 +212,8 @@
       <p class="quiet">{t('app.whiteboards.import_too_big_hint')}</p>
     {:else if shown.step === 'failed' && shown.failure}
       <p class="name" dir="auto">{t('app.whiteboards.import_failed', { name: shown.file?.name ?? '' })}</p>
-      <FailureNote problem={shown.failure.problem ?? shown.failure.text} />
+      {#if shown.failure.isWorking}<Banner tone="info" icon="clock" title={shown.failure.text} />
+      {:else}<FailureNote problem={shown.failure.problem ?? shown.failure.text} />{/if}
     {/if}
     {#if shown.step !== 'source'}
       <!-- A full-screen dialog has no foot (below `medium`): the way back of the step stands here,
