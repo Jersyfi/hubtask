@@ -10,7 +10,7 @@
 import type { ConflictRecord, QueuedKind, QueueState, RejectedMutation, StoredRecord, SyncMutation } from '@hubtask/sync-engine';
 
 import { engine } from './engine.ts';
-import { ENTITY_PLACES, PLACE_KINDS, fieldRefusals, placeRefusalCode } from './queueplaces.ts';
+import { ENTITY_PLACES, PLACE_KINDS, fieldRefusals, placeRefusalCode, refusedMovesToSay } from './queueplaces.ts';
 import { announcer } from '../announce.svelte.ts';
 import { messages, t } from '../i18n/i18n.svelte.ts';
 
@@ -214,12 +214,9 @@ class QueueView {
    * moment after the start is not said again after a reload.
    */
   #sayRefusedMoves(refused: readonly ListedRefusal[]): void {
-    const since = this.#since ?? Number.POSITIVE_INFINITY;
-    for (const change of refused) {
-      if (this.#said.has(change.id) || !PLACE_KINDS[change.record.kind as keyof typeof PLACE_KINDS] || change.record.at < since) continue;
-      this.#said.add(change.id);
-      announcer.say(change.reason);
-    }
+    const { ids, sentence } = refusedMovesToSay(refused, this.#said, this.#since ?? Number.POSITIVE_INFINITY);
+    for (const id of ids) this.#said.add(id);
+    if (sentence !== '') announcer.say(sentence);
   }
 
   async dismiss(id: string): Promise<void> {

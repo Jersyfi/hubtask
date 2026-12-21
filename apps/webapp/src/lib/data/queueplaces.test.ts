@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { ENTITY_PLACES, PLACE_KINDS, QUEUEABLE_ENTITIES, draftFields, fieldRefusals, opensAsDraft, placeRefusalCode } from './queueplaces.ts';
+import { ENTITY_PLACES, PLACE_KINDS, QUEUEABLE_ENTITIES, draftFields, fieldRefusals, opensAsDraft, placeRefusalCode, refusedMovesToSay } from './queueplaces.ts';
 
 const catalogue = (name: string): Record<string, string> =>
   JSON.parse(readFileSync(new URL(`../../../../../locales/${name}`, import.meta.url), 'utf8')) as Record<string, string>;
@@ -79,4 +79,18 @@ test('a move an older server does not know reads as a sentence of its own: the p
   }
   assert.equal(placeRefusalCode('PAGE_MOVE', 'pages.parent_cycle'), undefined);
   assert.equal(placeRefusalCode('ITEM_PATCH', 'sync.kind_unknown'), undefined);
+});
+
+test('two moves refused in one answer are said in one sentence, each once, and only those refused since the start', () => {
+  const refusal = (id: string, kind: string, at: number, reason: string) => ({ id, reason, record: { kind, at } });
+  const refused = [
+    refusal('r-old', 'PAGE_MOVE', 5, 'Before this load.'),
+    refusal('r-1', 'PAGE_MOVE', 20, 'The page cannot go under itself.'),
+    refusal('r-edit', 'ITEM_PATCH', 20, 'Not a move.'),
+    refusal('r-2', 'CONTAINER_REORDER', 21, 'You may not change the order here.'),
+  ];
+  const said = refusedMovesToSay(refused, new Set(), 10);
+  assert.deepEqual(said.ids, ['r-1', 'r-2']);
+  assert.equal(said.sentence, 'The page cannot go under itself. You may not change the order here.');
+  assert.deepEqual(refusedMovesToSay(refused, new Set(['r-1', 'r-2']), 10), { ids: [], sentence: '' }, 'said once');
 });

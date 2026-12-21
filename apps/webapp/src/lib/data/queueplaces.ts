@@ -66,6 +66,27 @@ export function placeRefusalCode(kind: string, code: string): string | undefined
   return isPlaceKind(kind) && code === 'sync.kind_unknown' ? 'app.nav.move_server_behind' : undefined;
 }
 
+/** What `refusedMovesToSay` reads of a listed refusal. */
+interface SaidRefusal {
+  readonly id: string;
+  readonly reason: string;
+  readonly record: { readonly kind: string; readonly at: number };
+}
+
+/**
+ * The refused moves to say now and the one sentence that says them: each once, and only one
+ * refused at or after `since`. One sentence, since the announcer reads only the last of several
+ * said in one turn.
+ */
+export function refusedMovesToSay(
+  refused: readonly SaidRefusal[],
+  said: ReadonlySet<string>,
+  since: number,
+): { ids: string[]; sentence: string } {
+  const due = refused.filter((change) => !said.has(change.id) && isPlaceKind(change.record.kind) && change.record.at >= since);
+  return { ids: due.map((change) => change.id), sentence: due.map((change) => change.reason).join(' ') };
+}
+
 /** Every queueable entity, for the catalogue's test and nothing else. */
 export const QUEUEABLE_ENTITIES = Object.keys(ENTITY_PLACES) as VocabularyEntity[];
 
