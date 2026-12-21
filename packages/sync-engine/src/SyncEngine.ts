@@ -1118,7 +1118,11 @@ export class SyncEngine {
     for (;;) {
       if (session.aborted) return this.#pushEnded();
       const waiting = await queue.pending();
-      if (waiting.length === 0) break;
+      if (waiting.length === 0) {
+        // A refused file leaves the loop here when nothing followed it: it is shown now, not at the next change.
+        if (this.#queueState.pushing) await this.#publishQueue({ pushing: false }, session);
+        break;
+      }
       await this.#publishQueue({ pushing: true }, session);
       if (waiting[0]?.kind === 'ATTACHMENT_CAPTURE') {
         // A file first: its bytes go up before anything made after it is pushed.

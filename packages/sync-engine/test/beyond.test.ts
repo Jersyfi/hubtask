@@ -609,3 +609,37 @@ test('a file every transfer refuses as a type mismatch is refused after two stag
   await engine.push();
   assert.equal(transport.staged.size, 2, 'a refused file was staged again');
 });
+
+/** A file captured offline and refused once for the workspace's storage (limit 5, size 10): the lone change. */
+async function refusedForQuota() {
+  const { transport, engine, storage } = await synced(true);
+  await engine.capture({ itemId: ITEM, fileName: 'big.mov', contentType: 'video/quicktime', size: 10, bytes: new Uint8Array(10) });
+  transport.down = false;
+  transport.mediaQuota = { limit: 5, used: 0 };
+  await engine.push();
+  return { transport, engine, storage, quota: transport.mediaQuota };
+}
+
+// (c), the lone refused file: nothing else is queued behind it, and the panel learns of the
+// refusal from the push itself, not from a later change.
+test('a lone captured file refused for quota is shown refused at once, nothing left sending', async () => {
+  const { engine, storage } = await refusedForQuota();
+  assert.equal((await storage.all(REJECTED)).length, 1);
+  assert.equal(engine.queueState.rejected.length, 1, 'the refusal was not published');
+  assert.equal(engine.queueState.count, 0);
+  assert.equal(engine.queueState.pushing, false, 'the panel still says it is sending');
+});
+
+// (c), *Send again* while the storage is still full: refused again for quota, the bytes kept once.
+test('Send again while the storage is still full is refused again, its bytes kept once', async () => {
+  const { engine, storage } = await refusedForQuota();
+  const id = (await storage.all<{ id: string }>(REJECTED))[0]!.id;
+  assert.equal(await engine.sendFileAgain(id), true);
+  await engine.push();
+  const rejected = await storage.all<{ id: string; messageCode?: string; file?: unknown }>(REJECTED);
+  assert.deepEqual(rejected.map((each) => [each.messageCode, Boolean(each.file)]), [['capacity.media_bytes', true]]);
+  assert.notEqual(rejected[0]!.id, id, 'the refusal is the new capture\'s');
+  assert.equal((await storage.all(FILES)).length, 1);
+  assert.equal(engine.queueState.rejected.length, 1);
+  assert.equal(await engine.sendFileAgain(id), false, 'the first refusal can be sent again');
+});
