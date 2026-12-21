@@ -12,7 +12,7 @@
  */
 
 import type {
-  Whiteboard, WhiteboardChange, WhiteboardConversion, WhiteboardConvertRequest, WhiteboardCreate, WhiteboardExport, WhiteboardRead, WhiteboardVersionList, WhiteboardVersionRead,
+  Whiteboard, WhiteboardChange, WhiteboardConversion, WhiteboardConvertRequest, WhiteboardCreate, WhiteboardExport, WhiteboardRead, WhiteboardVersionList, WhiteboardVersionName, WhiteboardVersionRead,
   WhiteboardBacklinkList, WhiteboardComment, WhiteboardCommentCreate, WhiteboardMediaPlacement, WhiteboardMove,
 } from '@hubtask/sync-engine';
 import { SCENE_VERSION, type Element } from '@hubtask/whiteboard';
@@ -131,6 +131,12 @@ class Whiteboards {
 
   nameVersion(boardId: string, seq: number, name: string): Promise<{ seq: number; name: string | null }> {
     return engine.mutate('PATCH', `${boardPath(boardId)}/versions/${seq}`, { name }, { invalidates: [`${boardPath(boardId)}/versions`] });
+  }
+
+  /** Marks a version as kept right before `broughtBack` came back, and names it in the same request (UC-CNV-06 check 3). */
+  markVersion(boardId: string, seq: number, broughtBack: number, name: string): Promise<{ seq: number; name: string | null }> {
+    const change: WhiteboardVersionName = { name, before_restore_of: broughtBack };
+    return engine.mutate('PATCH', `${boardPath(boardId)}/versions/${seq}`, change, { invalidates: [`${boardPath(boardId)}/versions`] });
   }
 
   /** An upload made one of the board's files, so its readers read it (UC-CNV-08). */

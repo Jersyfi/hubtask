@@ -62,7 +62,7 @@ import { keyboardTool } from '../keys.ts';
 import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse, opensOptions } from '../dock.ts';
 import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
-import { keepThenReplace, versionWords } from '../restore.ts';
+import { isMarkUnknown, keepThenReplace, versionWords } from '../restore.ts';
 import { backCode, besideCode, changedCode, isWordKind, offerState, putBackOf, unkeptCode, wordsLeft, type Offer, type OfferState } from '../editgone.ts';
 import { kindCode } from '../bars.ts';
 import { AskedReferences, UnresolvedCards, CARD_SIZES, cardKind, cardPath, cardReferences, dependencyRowState, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
@@ -1907,6 +1907,14 @@ export class BoardStore {
         save: () => this.keep(),
         versions: () => whiteboards.versions(board.id),
         name: (kept, name) => whiteboards.nameVersion(board.id, kept, name),
+        // Only where the server announces the mark (UC-CNV-06 check 3); an older one in a rolling update
+        // refuses it as unknown, and the version is named alone.
+        ...(manifest.value?.features?.whiteboard_restore_marker === true
+          ? { mark: (kept: number, back: number, name: string) => whiteboards.markVersion(board.id, kept, back, name).then(() => true, (error: unknown) => {
+            if (isMarkUnknown(error as never)) return false;
+            throw error;
+          }) }
+          : {}),
         replace: () => {
           history.stopCapturing();
           const before = history.size;

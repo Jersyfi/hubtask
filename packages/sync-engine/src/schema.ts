@@ -457,6 +457,7 @@ export type WhiteboardTemplateCreate = components['schemas']['WhiteboardTemplate
 export type WhiteboardTemplateChange = components['schemas']['WhiteboardTemplateChange'];
 export type WhiteboardVersion = components['schemas']['WhiteboardVersion'];
 export type WhiteboardVersionRead = components['schemas']['WhiteboardVersionRead'];
+export type WhiteboardVersionName = components['schemas']['WhiteboardVersionName'];
 export type WhiteboardVersionList = components['schemas']['WhiteboardVersionList'];
 /** A person's stars and a hub's queues with their counts (the navigation concept). */
 export type Star = components['schemas']['Star'];

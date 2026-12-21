@@ -247,6 +247,7 @@ export type {
   WhiteboardTemplateChange,
   WhiteboardReportRow,
   WhiteboardVersion,
+  WhiteboardVersionName,
   WhiteboardVersionRead,
   WhiteboardVersionList,
   Star,
