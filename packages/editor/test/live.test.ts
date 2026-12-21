@@ -261,20 +261,42 @@ test('words typed offline are kept, survive a reload, and are sent on the next c
 
   // The tab closed and opened again: the kept words are back in the document and go out.
   const second = new FakeSocket();
+  const third = new FakeSocket();
+  const sockets = [second, third];
   const reopened = new Y.Doc();
-  const again = new LiveDocument(reopened, { open: () => second, writable: true, keep: store, schedule: () => () => {} });
+  let retry: (() => void) | undefined;
+  const again = new LiveDocument(reopened, { open: () => sockets.shift()!, writable: true, keep: store, schedule: (run) => { retry = run; return () => {}; } });
   await flush();
   assert.equal(reopened.getText('t').toString(), 'typed on the train');
   second.open();
   second.push(serverStep1());
+  const log = updatesIn(second.sent);
   const server = new Y.Doc();
-  for (const update of updatesIn(second.sent)) Y.applyUpdate(server, update);
+  for (const update of log) Y.applyUpdate(server, update);
   assert.equal(server.getText('t').toString(), 'typed on the train');
   await flush();
   assert.equal(again.unsent, 0);
-  assert.deepEqual(store.kept, [], 'sent, nothing is kept');
+  // Sent is not stored: the words stay kept until a hand-out says the server holds them.
+  assert.equal(store.kept.length > 0, true, 'sent, the words were no longer kept');
+  second.drop();
+  retry?.();
+  await flush();
+  third.open();
+  for (const update of log) third.push(step2(update));
+  third.push(serverStep1());
+  await flush();
+  assert.deepEqual(store.kept, [], 'held by the server, the words are still kept');
   again.destroy();
 });
+
+/** The server handing out one stored update (sync step two). */
+function step2(update: Uint8Array): Uint8Array {
+  const encoder = encoding.createEncoder();
+  encoding.writeVarUint(encoder, 0);
+  encoding.writeVarUint(encoder, 1);
+  encoding.writeVarUint8Array(encoder, update);
+  return encoding.toUint8Array(encoder);
+}
 
 test('connections that never open are counted, and one that opens clears the count', async () => {
   const sockets = [new FakeSocket(), new FakeSocket(), new FakeSocket(), new FakeSocket()];
@@ -718,4 +740,76 @@ test('a writer handed 102 before an empty state vector is synced after it, hande
   socket.push(new Uint8Array([102, 0]));
   socket.push(serverStep1());
   assert.deepEqual(seen, [true]);
+});
+
+/** A writer answered at once, with the reconnects in the test's hand; its sockets in order. */
+async function answeredWriter(count: number) {
+  const sockets = Array.from({ length: count }, () => new FakeSocket());
+  const opened = [...sockets];
+  const doc = new Y.Doc();
+  const kept = keeper();
+  let retry: (() => void) | undefined;
+  const live = new LiveDocument(doc, { open: () => opened.shift()!, writable: true, keep: kept, schedule: (run) => { retry = run; return () => {}; } });
+  await flush();
+  sockets[0]!.open();
+  sockets[0]!.push(serverStep1());
+  return { doc, live, kept, sockets, reconnect: async () => { retry?.(); await flush(); } };
+}
+
+/** The server's hand-out of its log, then its state vector, as presentation/realtime sends it. */
+function handOut(socket: FakeSocket, log: readonly Uint8Array[]): void {
+  for (const update of log) socket.push(step2(update));
+  socket.push(new Uint8Array([102, 0]));
+  socket.push(serverStep1());
+}
+
+const appended = (doc: Y.Doc, text: string) => doc.getText('t').insert(doc.getText('t').length, text);
+
+// A live change lost on a dropped connection lies before the words typed offline: the answer in
+// parts carries it first, and nothing the server cannot apply is stored.
+test('a live change lost on a dropped connection, then words typed offline past the bound: the server ends with the device\'s text, and the words stay kept meanwhile', async (t) => {
+  const { doc, live, kept, sockets, reconnect } = await answeredWriter(3);
+  t.after(() => live.destroy());
+  const log = updatesIn(sockets[0]!.sent);
+  appended(doc, 'LOST LIVE WORDS ');
+  sockets[0]!.drop();
+  for (let at = 0; at < 4; at += 1) appended(doc, String(at).repeat(300 * 1024));
+  await reconnect();
+  sockets[1]!.open();
+  handOut(sockets[1]!, log);
+  const sent = updatesIn(sockets[1]!.sent);
+  assert.ok(sent.every((update) => update.byteLength <= 1 << 20), `the largest part is ${Math.max(...sent.map((u) => u.byteLength))} bytes`);
+  const server = new Y.Doc();
+  for (const update of [...log, ...sent]) Y.applyUpdate(server, update);
+  assert.equal(server.store.pendingStructs === null, true, 'the server stored updates no client can apply');
+  assert.ok(server.getText('t').toString() === doc.getText('t').toString(), 'the server does not hold the device\'s text');
+  await flush();
+  const device = new Y.Doc();
+  for (const update of kept.kept) Y.applyUpdate(device, update);
+  assert.equal(device.getText('t').length, doc.getText('t').length, 'the words are not kept on the device until the server holds them');
+});
+
+// A drop in the middle of an answer in parts: the next answer sends what is left, in parts too.
+test('an answer of 10 parts dropped after the first is answered again in parts under the bound', async (t) => {
+  const { doc, live, sockets, reconnect } = await answeredWriter(3);
+  t.after(() => live.destroy());
+  const log = updatesIn(sockets[0]!.sent);
+  sockets[0]!.drop();
+  for (let at = 0; at < 10; at += 1) appended(doc, String(at).repeat(300 * 1024));
+  await reconnect();
+  sockets[1]!.open();
+  handOut(sockets[1]!, log);
+  const first = updatesIn(sockets[1]!.sent);
+  assert.ok(first.length >= 10, `answered in ${first.length} parts`);
+  log.push(first[0]!);
+  sockets[1]!.drop();
+  await reconnect();
+  sockets[2]!.open();
+  handOut(sockets[2]!, log);
+  const sent = updatesIn(sockets[2]!.sent);
+  assert.equal(live.status, 'connected');
+  assert.ok(sent.every((update) => update.byteLength <= 1 << 20), `the largest part is ${Math.max(...sent.map((u) => u.byteLength))} bytes`);
+  const server = new Y.Doc();
+  for (const update of [...log, ...sent]) Y.applyUpdate(server, update);
+  assert.ok(server.getText('t').toString() === doc.getText('t').toString(), 'the server does not hold the device\'s text');
 });

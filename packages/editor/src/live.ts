@@ -34,6 +34,7 @@ const MESSAGE_HANDED_OUT = 102;
 
 /** The most one update may hold: the server refuses a larger one (`realtime.update_too_large`). */
 export const UPDATE_MAX_BYTES = 1 << 20;
+
 /** The closes of a change past the bound: the server's refusal, and a message past its read limit. */
 const CLOSE_POLICY = 1008;
 const CLOSE_TOO_BIG = 1009;
@@ -135,9 +136,18 @@ export class LiveDocument {
   #refusedFor: LiveRefusal | undefined;
   /** The state vector the last answer was made against, to keep its words again if it is refused. */
   #answeredTo: Uint8Array | undefined;
-  /** Local changes made while no answered connection carried them, as they were recorded. */
+  /**
+   * Local changes the server is not known to hold, in the order they were made, in records: those
+   * made while no answered connection carried them, and those a connection carried before it
+   * dropped. Kept on the device until a hand-out's state vector covers them.
+   */
   #unsent: Uint8Array[] = [];
   #unsentCount = 0;
+  /** Changes of `#unsent` sent in the last answer: waiting again if its connection drops. */
+  #answeredCount = 0;
+  /** Live changes the answered connection carried, held in memory until a hand-out covers them. */
+  #carried: Uint8Array[] = [];
+  #carriedCount = 0;
 
   constructor(doc: Y.Doc, options: LiveDocumentOptions) {
     this.doc = doc;
@@ -312,21 +322,13 @@ export class LiveDocument {
       if (this.#socket !== socket) return;
       this.#cancelDeadline?.();
       this.#socket = undefined;
-      // Other people's cursors are gone with the connection.
-      const others = [...this.awareness.getStates().keys()].filter((id) => id !== this.doc.clientID);
-      awarenessProtocol.removeAwarenessStates(this.awareness, others, 'connection');
+      this.#dropped();
       if (event.code === CLOSE_ACCESS_ENDED) {
         this.#setStatus('refused');
         return;
       }
       if ((event.code === CLOSE_POLICY && event.reason === TOO_LARGE) || event.code === CLOSE_TOO_BIG) {
-        // Reconnecting would send the same change and be refused again. Its words stay in the
-        // document and are kept again on the device, until the person makes the change smaller.
-        if (this.#answeredTo) this.#unsent = [Y.encodeStateAsUpdate(this.doc, this.#answeredTo), ...this.#unsent];
-        this.#setUnsent(this.#unsent.length);
-        this.#keep();
-        this.#refusedFor = 'too_large';
-        this.#setStatus('refused');
+        this.#refuseTooLarge();
         return;
       }
       if (event.code === CLOSE_TOO_FAST) {
@@ -338,6 +340,37 @@ export class LiveDocument {
       this.#retry();
     };
     socket.onerror = () => {};
+  }
+
+  /**
+   * The connection ended: other people's cursors are gone with it, and what it carried or was
+   * answered with is not known to be stored, so it waits again and is kept on the device.
+   */
+  #dropped(): void {
+    const others = [...this.awareness.getStates().keys()].filter((id) => id !== this.doc.clientID);
+    awarenessProtocol.removeAwarenessStates(this.awareness, others, 'connection');
+    const waiting = this.#unsentCount + this.#answeredCount + this.#carriedCount;
+    const carried = this.#carried.length > 0;
+    this.#unsent = [...this.#unsent, ...this.#carried];
+    this.#carried = [];
+    this.#answeredCount = 0;
+    this.#carriedCount = 0;
+    this.#setUnsent(waiting);
+    if (carried) this.#keep();
+  }
+
+  /**
+   * A change past the bound: reconnecting would send it again and be refused again. Its words stay
+   * in the document and kept on the device, until the person makes the change smaller.
+   */
+  #refuseTooLarge(): void {
+    if (this.#unsent.length === 0 && this.#answeredTo) {
+      this.#unsent = [Y.encodeStateAsUpdate(this.doc, this.#answeredTo)];
+      this.#setUnsent(Math.max(1, this.#unsentCount));
+      this.#keep();
+    }
+    this.#refusedFor = 'too_large';
+    this.#setStatus('refused');
   }
 
   #retry(atLeast = 0): void {
@@ -423,12 +456,21 @@ export class LiveDocument {
     this.#held = [];
     this.#answered = true;
     this.#answeredTo = vector;
-    for (const part of this.#parts(vector)) this.#send(step2(part));
-    if (this.#unsentCount > 0) {
-      this.#unsent = [];
-      this.#setUnsent(0);
-      this.#keep();
+    this.#settle(vector);
+    const parts = this.#parts(vector);
+    if (parts === undefined) {
+      // Nothing the server could apply fits: sent, it would be stored and never read.
+      const socket = this.#socket;
+      this.#socket = undefined;
+      socket?.close(1000);
+      this.#dropped();
+      this.#refuseTooLarge();
+      return true;
     }
+    for (const part of parts) this.#send(step2(part));
+    // Sent is not stored: the records stay kept until a later hand-out covers them.
+    this.#answeredCount = this.#unsentCount;
+    if (this.#unsentCount > 0) this.#setUnsent(0);
     if (!this.#synced) {
       this.#synced = true;
       this.#options.onSynced?.();
@@ -437,26 +479,43 @@ export class LiveDocument {
   }
 
   /**
-   * The answer to the server's vector, in parts under the bound (contract.md §5.2): the whole
-   * difference where it fits; else the unsent updates as they were recorded, one by one, then
-   * what else the server lacks where that fits. Cut by writer, one person's offline words stay
-   * one part, and every part repeats the whole delete set (`stages/s5.md`, *Measurements*). A
-   * recorded update past the bound is sent and refused (`realtime.update_too_large`).
+   * Forgets the records the server's vector covers. A record of deletions alone is covered by any
+   * vector; the answer to it carries the document's whole delete set, as every answer does.
    */
-  #parts(vector: Uint8Array): Uint8Array[] {
+  #settle(vector: Uint8Array): void {
+    const held = Y.decodeStateVector(vector);
+    const covered = (record: Uint8Array) => [...Y.parseUpdateMeta(record).to].every(([client, clock]) => clock <= (held.get(client) ?? 0));
+    const unsent = this.#unsent.filter((record) => !covered(record));
+    this.#carried = this.#carried.filter((record) => !covered(record));
+    if (unsent.length === this.#unsent.length) return;
+    this.#unsent = unsent;
+    this.#keep();
+  }
+
+  /**
+   * The answer to the server's vector, in parts under the bound (contract.md §5.2): the whole
+   * difference where it fits; else the records that follow on what the server holds, in order,
+   * then what else it lacks. Cut by writer, one person's offline words stay in their records, and
+   * every part repeats the whole delete set (`stages/s5.md`, *Measurements*). A record past the
+   * bound is sent and refused (`realtime.update_too_large`). Undefined where what else it lacks
+   * passes the bound: no part would leave the server a document it can apply.
+   */
+  #parts(vector: Uint8Array): Uint8Array[] | undefined {
     const whole = Y.encodeStateAsUpdate(this.doc, vector);
     if (whole.byteLength <= UPDATE_MAX_BYTES || this.#unsent.length === 0) return [whole];
     const covered = Y.decodeStateVector(vector);
-    for (const part of this.#unsent) {
-      const { from, to } = Y.parseUpdateMeta(part);
-      for (const [client, clock] of to) {
-        if ((from.get(client) ?? 0) <= (covered.get(client) ?? 0)) covered.set(client, Math.max(clock, covered.get(client) ?? 0));
-      }
+    const parts: Uint8Array[] = [];
+    for (const record of this.#unsent) {
+      const { from, to } = Y.parseUpdateMeta(record);
+      // A record after a gap the server lacks would be stored and never applied.
+      if ([...from].some(([client, clock]) => clock > (covered.get(client) ?? 0))) continue;
+      parts.push(record);
+      for (const [client, clock] of to) covered.set(client, Math.max(clock, covered.get(client) ?? 0));
     }
     const rest = Y.encodeStateAsUpdate(this.doc, vectorOf(covered));
     // An empty update is two zero bytes: nothing left to send.
-    const lacking = rest.byteLength > 2 && rest.byteLength <= UPDATE_MAX_BYTES;
-    return lacking ? [...this.#unsent, rest] : [...this.#unsent];
+    if (rest.byteLength <= 2) return parts;
+    return rest.byteLength <= UPDATE_MAX_BYTES ? [...parts, rest] : undefined;
   }
 
   #onUpdate = (update: Uint8Array, origin: unknown) => {
@@ -465,6 +524,9 @@ export class LiveDocument {
       this.#unsent = [...this.#unsent, update];
       this.#setUnsent(this.#unsentCount + 1);
       this.#keep();
+    } else {
+      this.#carried = [...this.#carried, update];
+      this.#carriedCount += 1;
     }
     const encoder = encoding.createEncoder();
     encoding.writeVarUint(encoder, MESSAGE_SYNC);

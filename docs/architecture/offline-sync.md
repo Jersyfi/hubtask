@@ -782,13 +782,18 @@ for one.
   identifier is not unique, so two accounts claiming it on two processes replace each other's
   presence.
   Offline, an open board keeps being drawn on and merges when the connection is back.
-* **Unsent words are kept on the device.** A writer's local changes of a page or a board that no
-  answered connection carried yet are kept as they were recorded in the account's own store
+* **Unsent words are kept on the device.** A writer's local changes of a page or a board that the
+  server is not known to hold are kept as they were recorded in the account's own store
   (collection `live_unsent`, one of the device's own collections: emptying a stale copy keeps it,
-  sign-out deletes it with the store). A document opened again applies them before it connects and
-  sends them in its answer to the server's vector - whole where the difference fits in 1 MiB, else
-  one by one; a single change past the bound is refused (`realtime.update_too_large`, or `1009`
-  past the read limit), not retried, and said with *Try again* once the person made it smaller.
+  sign-out deletes it with the store): those made while no answered connection carried them, and,
+  once a connection drops, those it carried. A change sent is not yet a change stored, so they
+  stay kept until a hand-out's state vector covers them. A document opened again applies them
+  before it connects and sends them in its answer to the server's vector - whole where the
+  difference fits in 1 MiB, else the records that follow on what the server holds, in order, then
+  what else it lacks. Where what else it lacks passes the bound nothing is sent, since no part
+  would leave the server a document it can apply. A single change past the bound is refused
+  (`realtime.update_too_large`, or `1009` past the read limit) and not retried: the editor stays
+  `refused` until its *Try again* (`retry()`), which the web app does not offer yet.
   Every hand-out ends with the server's `102`, a reader's too. The status line says how many
   changes wait, and leaving the page while any wait asks first (`packages/editor` `UpdateKeeper`,
   `apps/webapp/src/lib/data/unsentdocs.ts`). A tab never opened again on that device leaves them
