@@ -50,6 +50,15 @@ export const PLACE_KINDS: Readonly<Record<'PAGE_MOVE' | 'WHITEBOARD_MOVE' | 'CON
 const isPlaceKind = (kind: string): boolean => Object.hasOwn(PLACE_KINDS, kind);
 
 /**
+ * Whether a refused change opens as a draft: one that kept its mutation and whose subject the copy
+ * holds (`href`), never a move - it carries no text to edit, and sent again it would be refused for
+ * the same reason (the scene `sync-queue-panel` offers only *Dismiss*).
+ */
+export function opensAsDraft(record: Pick<RejectedMutation, 'kind' | 'mutation'>, href: string): boolean {
+  return Boolean(record.mutation) && href !== '' && !isPlaceKind(record.kind);
+}
+
+/**
  * The sentence for a move an older server refused as an unknown kind during a rolling update: the
  * one the sidebar says for a server without offline moves, not the wire name of the kind.
  */
