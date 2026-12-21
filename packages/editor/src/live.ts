@@ -152,11 +152,20 @@ export class LiveDocument {
    * dropped. Kept on the device until a hand-out's state vector covers them.
    */
   #unsent: Uint8Array[] = [];
+  /** How many changes each record of `#unsent` holds, so the count follows what stays kept. */
+  #counts: number[] = [];
   #unsentCount = 0;
-  /** Changes of `#unsent` sent in the last answer: waiting again if its connection drops. */
-  #answeredCount = 0;
-  /** Live changes the answered connection carried, held in memory until a hand-out covers them. */
+  /**
+   * Live changes the answered connection carried, held in memory: the server sends no word that it
+   * stored one, so they are kept on the device only if the connection drops. Merged in runs of at
+   * most `RECORD_MAX_BYTES` as each run closes, not change by change; nothing trims them before
+   * the drop, so they hold what this connection carried, about what the person typed on it.
+   */
   #carried: Uint8Array[] = [];
+  #carriedCounts: number[] = [];
+  /** The run being carried, unmerged, and its size. */
+  #carrying: Uint8Array[] = [];
+  #carryingBytes = 0;
   #carriedCount = 0;
 
   constructor(doc: Y.Doc, options: LiveDocumentOptions) {
@@ -187,6 +196,7 @@ export class LiveDocument {
     // As the server's: not sent on its own, but part of what the answer to its vector carries.
     for (const update of kept) Y.applyUpdate(this.doc, update, this);
     this.#unsent = [...kept];
+    this.#counts = kept.map(() => 1);
     this.#setUnsent(kept.length);
   }
 
@@ -359,11 +369,14 @@ export class LiveDocument {
   #dropped(): void {
     const others = [...this.awareness.getStates().keys()].filter((id) => id !== this.doc.clientID);
     awarenessProtocol.removeAwarenessStates(this.awareness, others, 'connection');
-    const waiting = this.#unsentCount + this.#answeredCount + this.#carriedCount;
+    // The records answered on this connection wait again, beside what it carried.
+    const waiting = this.#counts.reduce((sum, count) => sum + count, 0) + this.#carriedCount;
+    this.#closeRun();
     const carried = this.#carried.length > 0;
     this.#unsent = [...this.#unsent, ...this.#carried];
+    this.#counts = [...this.#counts, ...this.#carriedCounts];
     this.#carried = [];
-    this.#answeredCount = 0;
+    this.#carriedCounts = [];
     this.#carriedCount = 0;
     this.#setUnsent(waiting);
     if (carried) this.#keep();
@@ -376,7 +389,8 @@ export class LiveDocument {
   #refuseTooLarge(): void {
     if (this.#unsent.length === 0 && this.#answeredTo) {
       this.#unsent = [Y.encodeStateAsUpdate(this.doc, this.#answeredTo)];
-      this.#setUnsent(Math.max(1, this.#unsentCount));
+      this.#counts = [Math.max(1, this.#unsentCount)];
+      this.#setUnsent(this.#counts[0] as number);
       this.#keep();
     }
     this.#refusedFor = 'too_large';
@@ -463,10 +477,11 @@ export class LiveDocument {
     }
     this.#handedEmpty = Y.decodeStateVector(vector).size === 0;
     this.#handedOut = true;
+    const handed = this.#held;
     this.#held = [];
     this.#answered = true;
     this.#answeredTo = vector;
-    this.#settle(vector);
+    this.#settle(vector, handed);
     const parts = this.#parts(vector);
     if (parts === undefined) {
       // Nothing the server could apply fits: sent, it would be stored and never read. The page is
@@ -481,7 +496,6 @@ export class LiveDocument {
     }
     for (const part of parts) this.#send(step2(part));
     // Sent is not stored: the records stay kept until a later hand-out covers them.
-    this.#answeredCount = this.#unsentCount;
     if (this.#unsentCount > 0) this.#setUnsent(0);
     this.#syncedOnce();
     return true;
@@ -494,16 +508,24 @@ export class LiveDocument {
   }
 
   /**
-   * Forgets the records the server's vector covers. A record of deletions alone is covered by any
-   * vector; the answer to it carries the document's whole delete set, as every answer does.
+   * Forgets the records the server holds: their words within its vector, and their deletions
+   * within what it handed out. A vector says nothing of deletions; a record whose words the
+   * server stored by another update may hold a deletion it never received.
    */
-  #settle(vector: Uint8Array): void {
+  #settle(vector: Uint8Array, handed: readonly Uint8Array[]): void {
     const held = Y.decodeStateVector(vector);
-    const covered = (record: Uint8Array) => [...Y.parseUpdateMeta(record).to].every(([client, clock]) => clock <= (held.get(client) ?? 0));
-    const unsent = this.#unsent.filter((record) => !covered(record));
-    this.#carried = this.#carried.filter((record) => !covered(record));
-    if (unsent.length === this.#unsent.length) return;
-    this.#unsent = unsent;
+    let shown: DeleteRanges | undefined;
+    const shownIn = (record: Uint8Array) => {
+      const own = deleteRangesOf([record]);
+      return own.size === 0 || within(own, (shown ??= deleteRangesOf(handed)));
+    };
+    const covered = (record: Uint8Array) => [...Y.parseUpdateMeta(record).to].every(([client, clock]) => clock <= (held.get(client) ?? 0))
+      && shownIn(record);
+    // What the connection carried was moved to `#unsent` when it dropped, before this answer.
+    const left = this.#unsent.map((record) => !covered(record));
+    if (left.every(Boolean)) return;
+    this.#unsent = this.#unsent.filter((_, at) => left[at]);
+    this.#counts = this.#counts.filter((_, at) => left[at]);
     this.#keep();
   }
 
@@ -538,11 +560,20 @@ export class LiveDocument {
     // Not the person's change: sent, and a drop leaves nothing of it waiting.
     const mine = !this.#options.unkept?.(origin);
     if (mine && (this.#socket?.readyState !== OPEN || !this.#answered)) {
-      this.#unsent = recorded(this.#unsent, update);
+      const last = this.#unsent.at(-1);
+      if (last === undefined || last.byteLength + update.byteLength > RECORD_MAX_BYTES) {
+        this.#unsent = [...this.#unsent, update];
+        this.#counts = [...this.#counts, 1];
+      } else {
+        this.#unsent = [...this.#unsent.slice(0, -1), Y.mergeUpdates([last, update])];
+        this.#counts = [...this.#counts.slice(0, -1), (this.#counts.at(-1) as number) + 1];
+      }
       this.#setUnsent(this.#unsentCount + 1);
       this.#keep();
     } else if (mine) {
-      this.#carried = recorded(this.#carried, update);
+      if (this.#carryingBytes + update.byteLength > RECORD_MAX_BYTES) this.#closeRun();
+      this.#carrying.push(update);
+      this.#carryingBytes += update.byteLength;
       this.#carriedCount += 1;
     }
     const encoder = encoding.createEncoder();
@@ -550,6 +581,15 @@ export class LiveDocument {
     syncProtocol.writeUpdate(encoder, update);
     this.#send(encoding.toUint8Array(encoder));
   };
+
+  /** Merges the run being carried into one record of `#carried`. */
+  #closeRun(): void {
+    if (this.#carrying.length === 0) return;
+    this.#carried.push(this.#carrying.length === 1 ? (this.#carrying[0] as Uint8Array) : Y.mergeUpdates(this.#carrying));
+    this.#carriedCounts.push(this.#carrying.length);
+    this.#carrying = [];
+    this.#carryingBytes = 0;
+  }
 
   /** Whether the awareness message being applied carries this device's own state: its sender knows it. */
   #knowsMe = false;
@@ -609,11 +649,40 @@ function step2(update: Uint8Array): Uint8Array {
   return encoding.toUint8Array(encoder);
 }
 
-/** The records with one more change: merged into the last while that stays under its size. */
-function recorded(records: readonly Uint8Array[], update: Uint8Array): Uint8Array[] {
-  const last = records.at(-1);
-  if (last === undefined || last.byteLength + update.byteLength > RECORD_MAX_BYTES) return [...records, update];
-  return [...records.slice(0, -1), Y.mergeUpdates([last, update])];
+/** Deleted ranges by client, each client's sorted and joined where they touch. */
+type DeleteRanges = Map<number, { clock: number; len: number }[]>;
+
+function deleteRangesOf(updates: readonly Uint8Array[]): DeleteRanges {
+  const ranges: DeleteRanges = new Map();
+  for (const update of updates) {
+    for (const [client, items] of Y.decodeUpdate(update).ds.clients) {
+      const list = ranges.get(client) ?? [];
+      for (const { clock, len } of items) list.push({ clock, len });
+      ranges.set(client, list);
+    }
+  }
+  for (const [client, list] of ranges) {
+    list.sort((a, b) => a.clock - b.clock);
+    const joined: { clock: number; len: number }[] = [];
+    for (const range of list) {
+      const last = joined.at(-1);
+      if (last && range.clock <= last.clock + last.len) last.len = Math.max(last.len, range.clock + range.len - last.clock);
+      else joined.push({ ...range });
+    }
+    ranges.set(client, joined);
+  }
+  return ranges;
+}
+
+/** Whether every deleted range of `inner` lies within one of `outer`. */
+function within(inner: DeleteRanges, outer: DeleteRanges): boolean {
+  for (const [client, list] of inner) {
+    const held = outer.get(client) ?? [];
+    for (const { clock, len } of list) {
+      if (!held.some((range) => range.clock <= clock && clock + len <= range.clock + range.len)) return false;
+    }
+  }
+  return true;
 }
 
 /** A state vector as the merge library writes one. */

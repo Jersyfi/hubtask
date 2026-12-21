@@ -904,3 +904,97 @@ test('a writer whose right ends while connected keeps its live words on the devi
   assert.equal(live.unsent, 1);
   assert.equal(reopened([], kept.kept), 'last words');
 });
+
+// a7: a deletion carried live beside stored words, lost with the connection, is kept until a
+// hand-out shows it; the stored words alone do not cover it.
+test('a deletion lost on a dropped connection stays kept until a hand-out shows it', async (t) => {
+  const { doc, live, kept, sockets, reconnect } = await answeredWriter(3);
+  t.after(() => live.destroy());
+  appended(doc, 'keep this. DELETE THIS. ');
+  const log = updatesIn(sockets[0]!.sent);
+  doc.getText('t').delete(11, 13);
+  sockets[0]!.drop();
+  await reconnect();
+  sockets[1]!.open();
+  handOut(sockets[1]!, log);
+  const answer = updatesIn(sockets[1]!.sent);
+  sockets[1]!.drop();
+  await flush();
+  assert.equal(reopened(log, kept.kept), 'keep this. ', 'the deletion is no longer kept on the device');
+  await reconnect();
+  sockets[2]!.open();
+  handOut(sockets[2]!, [...log, ...answer]);
+  await flush();
+  assert.deepEqual(kept.kept, [], 'a deletion the hand-out shows is still kept');
+});
+
+// a15 and a10: a deletion made offline, answered and not stored, stays kept and counted.
+test('a deletion typed offline stays kept and counted until a hand-out shows it', async (t) => {
+  const sockets = [new FakeSocket(), new FakeSocket(), new FakeSocket(), new FakeSocket()];
+  const opened = [...sockets];
+  const doc = new Y.Doc();
+  const kept = keeper();
+  let retry: (() => void) | undefined;
+  const live = new LiveDocument(doc, { open: () => opened.shift()!, writable: true, keep: kept, schedule: (run) => { retry = run; return () => {}; } });
+  t.after(() => live.destroy());
+  const reconnect = async () => { retry?.(); await flush(); };
+  await flush();
+  sockets[0]!.open();
+  sockets[0]!.push(serverStep1());
+  appended(doc, 'keep this. DELETE THIS PARAGRAPH.');
+  const log = updatesIn(sockets[0]!.sent);
+  sockets[0]!.drop();
+  doc.getText('t').delete(11, 22);
+  await reconnect();
+  sockets[1]!.open();
+  handOut(sockets[1]!, log);
+  const answer = updatesIn(sockets[1]!.sent);
+  await flush();
+  assert.equal(reopened(log, kept.kept), 'keep this. ', 'the deletion was forgotten at the answer');
+  sockets[1]!.drop();
+  await flush();
+  // Counted by the records kept: the deletion shares its record with the stored words before it.
+  assert.equal(live.unsent, 2, 'the deletion is not counted as waiting');
+  await reconnect();
+  sockets[2]!.open();
+  handOut(sockets[2]!, log);
+  sockets[2]!.drop();
+  await reconnect();
+  sockets[3]!.open();
+  // Handed out as a snapshot, whose deleted words the merge library has collected.
+  const server = new Y.Doc();
+  for (const update of [...log, ...answer]) Y.applyUpdate(server, update);
+  handOut(sockets[3]!, [Y.encodeStateAsUpdate(server)]);
+  await flush();
+  assert.deepEqual(kept.kept, [], 'a deletion the hand-out shows is still kept');
+  assert.equal(live.unsent, 0);
+});
+
+// a4 and a10: words the hand-out already holds are forgotten, and no longer counted after a drop.
+test('words a hand-out holds are neither kept nor counted after the next drop', async (t) => {
+  const { doc, live, kept, sockets, reconnect } = await answeredWriter(2);
+  t.after(() => live.destroy());
+  sockets[0]!.drop();
+  appended(doc, 'offline words');
+  await reconnect();
+  sockets[1]!.open();
+  handOut(sockets[1]!, [Y.encodeStateAsUpdate(doc)]);
+  sockets[1]!.drop();
+  await flush();
+  assert.deepEqual(kept.kept, []);
+  assert.equal(live.unsent, 0, 'words the server holds are counted as waiting');
+});
+
+// Live keystrokes are carried unmerged and merged in runs once: after a drop they are a few
+// records under the bound whose merge is every keystroke, each counted.
+test('5,000 live keystrokes lost with the connection are kept as a few records, each keystroke counted', async (t) => {
+  const { doc, live, kept, sockets } = await answeredWriter(1);
+  t.after(() => live.destroy());
+  for (let at = 0; at < 5_000; at += 1) appended(doc, String(at % 10));
+  sockets[0]!.drop();
+  await flush();
+  assert.equal(live.unsent, 5_000);
+  assert.ok(kept.kept.length <= 10, `kept as ${kept.kept.length} records`);
+  assert.ok(kept.kept.every((update) => update.byteLength <= 64 * 1024), 'a record passed its run\'s size');
+  assert.equal(reopened([], kept.kept), doc.getText('t').toString());
+});
