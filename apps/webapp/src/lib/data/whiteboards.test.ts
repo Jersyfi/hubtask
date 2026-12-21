@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import {
   BOARD_COLOURS,
   BoardVersions,
+  renameOnceMore,
   SWATCH_COLOURS,
   backlinkHref, chipLabel, linkAddress, placeCarried, boardFileName, boardInWords, chipEntries, clockOf, lengthOf, commentParts, entryOfNote, liveBoardPath, mentionOf, notesInFrame, peerColour, pictureColours, pinOf, readNative,
   mentionWord, mentionsBack, namesMe, openToYou, peopleNamed, rewritable, sceneChange, threadsOf, voterKey,
@@ -340,4 +341,25 @@ test('a write of the board names the newest version known: the one read, or a la
   versions.saw({ id: 'b1', version: 2 });
   assert.equal(versions.of(read), 4, 'an older answer does not take the version back');
   assert.equal(versions.of({ id: 'b1', version: 6 }), 6, 'a newer read wins');
+});
+
+test('a rename refused as changed meanwhile reads the board again and sends once more where its title is still the one read', async () => {
+  const conflict = Object.assign(new Error('version_conflict'), { isVersionConflict: true });
+  const sent: number[] = [];
+  const send = async (version: number) => {
+    sent.push(version);
+    if (sent.length === 1) throw conflict;
+    return { version: version + 1 };
+  };
+  assert.deepEqual(await renameOnceMore('Retro', 4, send, async () => ({ title: 'Retro', version: 9 })), { version: 10 });
+  assert.deepEqual(sent, [4, 9], 'not sent once more with the fresh version');
+
+  sent.length = 0;
+  await assert.rejects(renameOnceMore('Retro', 4, send, async () => ({ title: 'Retro 2027', version: 9 })), conflict, 'a title another changed meanwhile is overwritten');
+  assert.deepEqual(sent, [4]);
+
+  const refusedTwice = async (version: number) => { sent.push(version); throw conflict; };
+  sent.length = 0;
+  await assert.rejects(renameOnceMore('Retro', 4, refusedTwice, async () => ({ title: 'Retro', version: 9 })), conflict);
+  assert.deepEqual(sent, [4, 9], 'sent more than once more');
 });

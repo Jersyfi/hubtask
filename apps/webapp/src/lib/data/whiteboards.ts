@@ -52,6 +52,24 @@ export class BoardVersions {
   }
 }
 
+/**
+ * A rename sent with `version`, and once more where it is refused as changed meanwhile and the
+ * board read again still holds the title this screen read: another writer's save counts the
+ * version up without touching the title. A title changed meanwhile keeps the refusal.
+ */
+export async function renameOnceMore<R>(
+  title: string, version: number, send: (version: number) => Promise<R>, read: () => Promise<{ readonly title: string; readonly version: number }>,
+): Promise<R> {
+  try {
+    return await send(version);
+  } catch (error) {
+    if (!(error as { isVersionConflict?: boolean }).isVersionConflict) throw error;
+    const fresh = await read();
+    if (fresh.title !== title) throw error;
+    return send(fresh.version);
+  }
+}
+
 /** The ten label colours a sticky note or shape may take, in the design system's order. */
 export const BOARD_COLOURS = ['amber', 'lime', 'green', 'teal', 'blue', 'violet', 'magenta', 'red', 'orange', 'slate'] as const;
 

@@ -19,7 +19,7 @@ import { SCENE_VERSION, type Element } from '@hubtask/whiteboard';
 
 import { engine, INTENT } from './engine.ts';
 import { etagFor } from './etag.ts';
-import { BoardVersions, liveBoardPath, placeCarried, sceneChange } from './whiteboards.ts';
+import { BoardVersions, liveBoardPath, placeCarried, renameOnceMore, sceneChange } from './whiteboards.ts';
 
 export * from './whiteboards.ts';
 
@@ -47,10 +47,16 @@ class Whiteboards {
 
   rename(board: Whiteboard, title: string): Promise<WhiteboardRead> {
     const change: WhiteboardChange = { title };
-    return engine.mutate<WhiteboardRead>('PATCH', boardPath(board.id), change, {
-      ifMatch: `"${this.#versions.of(board)}"`,
+    const send = (version: number) => engine.mutate<WhiteboardRead>('PATCH', boardPath(board.id), change, {
+      ifMatch: `"${version}"`,
       invalidates: touched(board.hub_id, board.id),
-    }).then((read) => this.#saw(read));
+    });
+    const read = async () => {
+      const state = await engine.refresh<WhiteboardRead>({ path: boardPath(board.id) });
+      if (state.status !== 'ready') throw state.status === 'failed' ? state.error : new Error('board');
+      return state.data;
+    };
+    return renameOnceMore(board.title, this.#versions.of(board), send, read).then((answered) => this.#saw(answered));
   }
 
   /**
