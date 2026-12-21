@@ -1296,3 +1296,24 @@ test('a save the store refuses is said, and a later save that lands clears it', 
   assert.equal(live.keepFailed, false);
   assert.deepEqual(told, [true, false]);
 });
+
+// A reader's tab beside a writer's kept words: it neither applies, counts nor forgets them, so the
+// words stay for the writer's next opening.
+test('a reader beside a writer\'s kept words neither takes them in nor forgets them', async (t) => {
+  const store = keeper();
+  const writer = offlineTab(store);
+  t.after(() => writer.live.destroy());
+  await flush();
+  appended(writer.doc, 'kept words ');
+  await flush();
+  writer.live.destroy();
+  const before = store.kept.length;
+  const doc = new Y.Doc();
+  const reader = new LiveDocument(doc, { open: () => new FakeSocket(), writable: false, keep: store, schedule: () => () => {}, deadline: () => () => {} });
+  t.after(() => reader.destroy());
+  for (let i = 0; i < 4; i += 1) await flush();
+  assert.equal(doc.getText('t').toString(), '', 'a reader applied a writer\'s kept words');
+  assert.equal(reader.unsent, 0);
+  assert.equal(store.kept.length, before, 'a reader forgot a writer\'s kept words');
+  assert.equal(store.groups.size, 1);
+});
