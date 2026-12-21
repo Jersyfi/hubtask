@@ -3,8 +3,8 @@
 
 /**
  * A live document's connection: the editors' sync and awareness framing over the server's
- * WebSocket, and the server's own two messages (offline-sync.md §13) - `100`, a writer's snapshot,
- * sent when the server asks with `101`.
+ * WebSocket, and the server's own messages (offline-sync.md §13) - `100`, a writer's snapshot,
+ * sent when the server asks with `101`; `102`, the end of the server's hand-out.
  *
  * **The socket is the host's.** It is opened by a function the application hands over, which is
  * where the bearer goes in as the subprotocol (the sync engine's `liveSocket`); this package never
@@ -30,6 +30,14 @@ const MESSAGE_SYNC = 0;
 const MESSAGE_AWARENESS = 1;
 const MESSAGE_COMPACT = 100;
 const MESSAGE_COMPACTION_DUE = 101;
+const MESSAGE_HANDED_OUT = 102;
+
+/** The most one update may hold: the server refuses a larger one (`realtime.update_too_large`). */
+export const UPDATE_MAX_BYTES = 1 << 20;
+/** The closes of a change past the bound: the server's refusal, and a message past its read limit. */
+const CLOSE_POLICY = 1008;
+const CLOSE_TOO_BIG = 1009;
+const TOO_LARGE = 'realtime.update_too_large';
 
 const RECONNECT_BASE_MS = 1_000;
 const RECONNECT_MAX_MS = 30_000;
@@ -92,6 +100,9 @@ export interface LiveDocumentOptions {
   readonly page?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
 }
 
+/** Why a document was refused: a change past the server's bound. */
+export type LiveRefusal = 'too_large';
+
 /** The device's store of a document's unsent updates; `save` replaces what it held. */
 export interface UpdateKeeper {
   load(): Promise<readonly Uint8Array[]>;
@@ -121,7 +132,10 @@ export class LiveDocument {
   #answered = false;
   #handedEmpty = false;
   #handedOut = false;
-  /** Local changes made while no answered connection carried them, merged into one update. */
+  #refusedFor: LiveRefusal | undefined;
+  /** The state vector the last answer was made against, to keep its words again if it is refused. */
+  #answeredTo: Uint8Array | undefined;
+  /** Local changes made while no answered connection carried them, as they were recorded. */
   #unsent: Uint8Array[] = [];
   #unsentCount = 0;
 
@@ -152,7 +166,7 @@ export class LiveDocument {
     if (kept.length === 0 || this.#destroyed) return;
     // As the server's: not sent on its own, but part of what the answer to its vector carries.
     for (const update of kept) Y.applyUpdate(this.doc, update, this);
-    this.#unsent = [Y.mergeUpdates([...kept])];
+    this.#unsent = [...kept];
     this.#setUnsent(kept.length);
   }
 
@@ -184,6 +198,22 @@ export class LiveDocument {
    */
   get handedEmpty(): boolean {
     return this.#handedEmpty;
+  }
+
+  /** Why the document is `refused`, where the refusal is one *Try again* may get past. */
+  get refusedFor(): LiveRefusal | undefined {
+    return this.#refusedFor;
+  }
+
+  /**
+   * Connects again after a change past the bound was refused: what the person removed since is
+   * gone from the difference, which is then sent.
+   */
+  retry(): void {
+    if (this.#destroyed || this.#refusedFor === undefined || this.#socket) return;
+    this.#refusedFor = undefined;
+    this.#attempt = 0;
+    void this.#connect();
   }
 
   /** Whether the server's state has arrived on the current connection. */
@@ -289,6 +319,16 @@ export class LiveDocument {
         this.#setStatus('refused');
         return;
       }
+      if ((event.code === CLOSE_POLICY && event.reason === TOO_LARGE) || event.code === CLOSE_TOO_BIG) {
+        // Reconnecting would send the same change and be refused again. Its words stay in the
+        // document and are kept again on the device, until the person makes the change smaller.
+        if (this.#answeredTo) this.#unsent = [Y.encodeStateAsUpdate(this.doc, this.#answeredTo), ...this.#unsent];
+        this.#setUnsent(this.#unsent.length);
+        this.#keep();
+        this.#refusedFor = 'too_large';
+        this.#setStatus('refused');
+        return;
+      }
       if (event.code === CLOSE_TOO_FAST) {
         // Reconnecting sooner would be refused again; what was written meanwhile waits in the doc.
         const seconds = Number(event.reason?.split(':')[1]);
@@ -336,6 +376,15 @@ export class LiveDocument {
         }
         return;
       }
+      case MESSAGE_HANDED_OUT: {
+        // The server's hand-out ended: a reader's, which no state vector ends, is synced here.
+        this.#handedOut = true;
+        if (!this.#synced) {
+          this.#synced = true;
+          this.#options.onSynced?.();
+        }
+        return;
+      }
       case MESSAGE_COMPACTION_DUE: {
         if (!this.#options.writable) return;
         const head = decoding.readVarUint(decoder);
@@ -372,10 +421,8 @@ export class LiveDocument {
     this.#handedOut = true;
     this.#held = [];
     this.#answered = true;
-    const encoder = encoding.createEncoder();
-    encoding.writeVarUint(encoder, MESSAGE_SYNC);
-    syncProtocol.writeSyncStep2(encoder, this.doc, vector);
-    this.#send(encoding.toUint8Array(encoder));
+    this.#answeredTo = vector;
+    for (const part of this.#parts(vector)) this.#send(step2(part));
     if (this.#unsentCount > 0) {
       this.#unsent = [];
       this.#setUnsent(0);
@@ -388,10 +435,33 @@ export class LiveDocument {
     return true;
   }
 
+  /**
+   * The answer to the server's vector, in parts under the bound (contract.md §5.2): the whole
+   * difference where it fits; else the unsent updates as they were recorded, one by one, then
+   * what else the server lacks where that fits. Cut by writer, one person's offline words stay
+   * one part, and every part repeats the whole delete set (`stages/s5.md`, *Measurements*). A
+   * recorded update past the bound is sent and refused (`realtime.update_too_large`).
+   */
+  #parts(vector: Uint8Array): Uint8Array[] {
+    const whole = Y.encodeStateAsUpdate(this.doc, vector);
+    if (whole.byteLength <= UPDATE_MAX_BYTES || this.#unsent.length === 0) return [whole];
+    const covered = Y.decodeStateVector(vector);
+    for (const part of this.#unsent) {
+      const { from, to } = Y.parseUpdateMeta(part);
+      for (const [client, clock] of to) {
+        if ((from.get(client) ?? 0) <= (covered.get(client) ?? 0)) covered.set(client, Math.max(clock, covered.get(client) ?? 0));
+      }
+    }
+    const rest = Y.encodeStateAsUpdate(this.doc, vectorOf(covered));
+    // An empty update is two zero bytes: nothing left to send.
+    const lacking = rest.byteLength > 2 && rest.byteLength <= UPDATE_MAX_BYTES;
+    return lacking ? [...this.#unsent, rest] : [...this.#unsent];
+  }
+
   #onUpdate = (update: Uint8Array, origin: unknown) => {
     if (origin === this || !this.#options.writable) return;
     if (this.#socket?.readyState !== OPEN || !this.#answered) {
-      this.#unsent = [Y.mergeUpdates([...this.#unsent, update])];
+      this.#unsent = [...this.#unsent, update];
       this.#setUnsent(this.#unsentCount + 1);
       this.#keep();
     }
@@ -448,6 +518,26 @@ export class LiveDocument {
     this.#status = status;
     this.#options.onStatus?.(status);
   }
+}
+
+/** A sync step two carrying one update: what the server stores as it stores any update. */
+function step2(update: Uint8Array): Uint8Array {
+  const encoder = encoding.createEncoder();
+  encoding.writeVarUint(encoder, MESSAGE_SYNC);
+  encoding.writeVarUint(encoder, syncProtocol.messageYjsSyncStep2);
+  encoding.writeVarUint8Array(encoder, update);
+  return encoding.toUint8Array(encoder);
+}
+
+/** A state vector as the merge library writes one. */
+function vectorOf(vector: ReadonlyMap<number, number>): Uint8Array {
+  const encoder = encoding.createEncoder();
+  encoding.writeVarUint(encoder, vector.size);
+  for (const [client, clock] of vector) {
+    encoding.writeVarUint(encoder, client);
+    encoding.writeVarUint(encoder, clock);
+  }
+  return encoding.toUint8Array(encoder);
 }
 
 /** Whether an awareness update holds a state for this client - not its removal. */

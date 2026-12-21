@@ -591,3 +591,117 @@ test('trial: a difference cut by writer keeps one writer whole and repeats the d
   assert.equal(recorded.length, 11);
   assert.ok(recorded.every((update) => update.byteLength < BOUND), `the largest recorded update is ${Math.max(...recorded.map((u) => u.byteLength))} bytes`);
 });
+
+/** A writer that went offline at once, with the reconnect in the test's hand; its sockets in order. */
+async function offlineWriter(options: { keep?: ReturnType<typeof keeper> } = {}) {
+  const sockets = [new FakeSocket(), new FakeSocket(), new FakeSocket()];
+  const opened = [...sockets];
+  const doc = new Y.Doc();
+  const waits: number[] = [];
+  let retry: (() => void) | undefined;
+  const live = new LiveDocument(doc, {
+    open: () => opened.shift()!, writable: true, ...(options.keep ? { keep: options.keep } : {}),
+    schedule: (run, ms) => { waits.push(ms); retry = run; return () => {}; },
+  });
+  await flush();
+  sockets[0]!.open();
+  sockets[0]!.drop();
+  return { doc, live, sockets, waits, reconnect: async () => { retry?.(); await flush(); } };
+}
+
+/** What the server holds once it applied every update a socket sent. */
+function serverAfter(sent: readonly Uint8Array[]): Y.Doc {
+  const server = new Y.Doc();
+  for (const update of updatesIn(sent)) Y.applyUpdate(server, update);
+  return server;
+}
+
+/** The server's close of a change past its bound. */
+const tooLarge = (socket: FakeSocket) => socket.drop(1008, 'realtime.update_too_large');
+
+// Brief 7.6, contract.md §5.2: 3 MiB written offline in 300 KiB updates reaches the server in
+// parts under the bound, and nothing of it is lost.
+test('3 MiB kept offline in updates of 300 KiB is answered in parts under 1 MiB', async (t) => {
+  const { doc, live, sockets, reconnect } = await offlineWriter();
+  t.after(() => live.destroy());
+  for (let at = 0; at < 10; at += 1) doc.getText('t').insert(doc.getText('t').length, String(at).repeat(300 * 1024));
+  await reconnect();
+  sockets[1]!.open();
+  sockets[1]!.push(serverStep1());
+  const sent = updatesIn(sockets[1]!.sent);
+  assert.ok(sent.length > 1, `answered in ${sent.length} part`);
+  assert.ok(sent.every((update) => update.byteLength <= 1 << 20), `the largest part is ${Math.max(...sent.map((u) => u.byteLength))} bytes`);
+  assert.equal(serverAfter(sockets[1]!.sent).getText('t').toString(), doc.getText('t').toString());
+});
+
+for (const [close, refuse] of [['1008 realtime.update_too_large', tooLarge], ['1009', (socket: FakeSocket) => socket.drop(1009, '')]] as const) {
+  // Brief 7.7: a change past the bound is refused for good; reconnecting would send it again.
+  test(`a close ${close} is a final refusal: no reconnect, the status says too large`, async (t) => {
+    const { doc, live, sockets, waits, reconnect } = await offlineWriter();
+    t.after(() => live.destroy());
+    doc.getText('t').insert(0, 'x'.repeat(2 << 20));
+    await reconnect();
+    sockets[1]!.open();
+    sockets[1]!.push(serverStep1());
+    const before = waits.length;
+    refuse(sockets[1]!);
+    assert.equal(live.status, 'refused');
+    assert.equal(live.refusedFor, 'too_large');
+    assert.equal(waits.length, before, 'a reconnect was scheduled');
+  });
+}
+
+// Brief 7.6: a record merged by an earlier release and past the bound is sent as it is, and
+// refused; it is not cut.
+test('a merged record over the bound already kept is sent as one part, and its refusal is final', async (t) => {
+  const kept = keeper();
+  const before = new Y.Doc();
+  before.getText('t').insert(0, 'y'.repeat(3 << 20));
+  await kept.save([Y.encodeStateAsUpdate(before)]);
+  const { live, sockets, reconnect } = await offlineWriter({ keep: kept });
+  t.after(() => live.destroy());
+  await reconnect();
+  sockets[1]!.open();
+  sockets[1]!.push(serverStep1());
+  const sent = updatesIn(sockets[1]!.sent);
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0]!.byteLength > 1 << 20);
+  tooLarge(sockets[1]!);
+  assert.equal(live.refusedFor, 'too_large');
+  assert.equal(kept.kept.length > 0, true, 'the refused words are no longer kept on the device');
+});
+
+// Brief 7.7: the merge library collects a removed item's content, so *Make it smaller, then try
+// again* sends the rest.
+test('a change removed after the refusal is sent on Try again', async (t) => {
+  const { doc, live, sockets, reconnect } = await offlineWriter();
+  t.after(() => live.destroy());
+  doc.getText('t').insert(0, 'kept words ');
+  doc.getText('t').insert(11, 'z'.repeat(2 << 20));
+  await reconnect();
+  sockets[1]!.open();
+  sockets[1]!.push(serverStep1());
+  tooLarge(sockets[1]!);
+  doc.getText('t').delete(11, 2 << 20);
+  live.retry();
+  await flush();
+  sockets[2]!.open();
+  sockets[2]!.push(serverStep1());
+  const sent = updatesIn(sockets[2]!.sent);
+  assert.ok(sent.every((update) => update.byteLength <= 1 << 20), 'the removed change was sent again');
+  assert.equal(serverAfter(sockets[2]!.sent).getText('t').toString(), 'kept words ');
+  assert.equal(live.status, 'connected');
+});
+
+// UC-CNV-05 check 7: a reader's hand-out ends with the server's 102; after it, a change is news.
+test('a reader is synced and handed out on 102, even with nothing handed out before it', async (t) => {
+  const socket = new FakeSocket();
+  let synced = 0;
+  const live = new LiveDocument(new Y.Doc(), { open: () => socket, writable: false, onSynced: () => { synced += 1; } });
+  t.after(() => live.destroy());
+  await flush();
+  socket.open();
+  socket.push(new Uint8Array([102, 0]));
+  assert.equal(live.isHandedOut, true);
+  assert.equal(synced, 1);
+});
