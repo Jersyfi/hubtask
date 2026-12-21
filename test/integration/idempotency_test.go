@@ -9,10 +9,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/idempotency"
+	idempotencyservice "github.com/Jersyfi/hubtask/core/application/service/idempotency"
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/port/persistence"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres"
@@ -304,5 +307,46 @@ func TestTheSweepRemovesOnlyThisTenantsExpiredKeys(t *testing.T) {
 	}
 	if !present(oldB) {
 		t.Error("A's sweep reached B's expired key")
+	}
+}
+
+// Inside one workspace a second account that repeats another account's key and body is refused,
+// never answered the other account's stored answer; the same account's repeat is replayed. In
+// another workspace the same key, body and account are a fresh attempt.
+func TestAnotherAccountsKeyIsRefusedAndNeverReplayed(t *testing.T) {
+	ctx := context.Background()
+	store, uow := idempotencyStore(ctx, t)
+	guard := idempotencyservice.Guard{Store: store, UnitOfWork: uow}
+	key := keyFor("another-account")
+	hash := []byte("the same body")
+	alice := shared.ID("018f2a1b-0000-7000-8000-00000000a11c")
+	bob := shared.ID("018f2a1b-0000-7000-8000-00000000b0b0")
+	as := func(tenant, account shared.ID) appshared.ActorContext {
+		return appshared.ActorContext{Kind: appshared.ActorUser, TenantID: tenant, AccountID: account}
+	}
+
+	first, err := guard.Begin(ctx, as(tenantA, alice), key, hash)
+	if err != nil || first.IsReplay() {
+		t.Fatalf("alice's first attempt: %+v, %v", first, err)
+	}
+	completeAs(ctx, t, tenantA, key, 201, []byte(`{"owner":"alice"}`))
+
+	refused, err := guard.Begin(ctx, as(tenantA, bob), key, hash)
+	if refused.IsReplay() {
+		t.Fatalf("bob was answered alice's stored answer: %s", refused.Replay.Body)
+	}
+	var domainErr *shared.Error
+	if !errors.As(err, &domainErr) || domainErr.DetailCode != "idempotency.key_reused" {
+		t.Errorf("bob's repeat: %v, want idempotency.key_reused", err)
+	}
+
+	again, err := guard.Begin(ctx, as(tenantA, alice), key, hash)
+	if err != nil || !again.IsReplay() || again.Replay.Status != 201 {
+		t.Errorf("alice's repeat: %+v, %v; want her answer replayed", again, err)
+	}
+
+	elsewhere, err := guard.Begin(ctx, as(tenantB, alice), key, hash)
+	if err != nil || elsewhere.IsReplay() {
+		t.Errorf("the same key in another workspace: %+v, %v; want a fresh attempt", elsewhere, err)
 	}
 }

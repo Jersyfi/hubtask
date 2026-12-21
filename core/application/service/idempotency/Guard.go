@@ -48,6 +48,7 @@ func (g Guard) Begin(
 	requestHash []byte,
 ) (Attempt, error) {
 	var attempt Attempt
+	key.Account = actor.AccountID
 
 	err := g.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		existing, reserved, err := g.Store.Reserve(ctx, key, requestHash)
@@ -56,6 +57,12 @@ func (g Guard) Begin(
 		}
 		if reserved {
 			return nil
+		}
+		// Another account's key is refused before anything of its record is read: neither its
+		// answer nor whether it is still running belongs to this account. A record that names no
+		// account (an older server's) is served as before, for its day.
+		if !existing.Account.IsZero() && existing.Account != actor.AccountID {
+			return shared.ErrConflict.WithDetail("idempotency.key_reused")
 		}
 
 		// Constant time, because the comparison is against a value the client supplies. The
