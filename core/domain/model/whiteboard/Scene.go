@@ -500,6 +500,10 @@ func (s Scene) References(self shared.ID) []reference.Found {
 	return found
 }
 
+// LatestSceneVersion is the newest scene version this server reads and saves: a writer's awareness
+// may claim no more (the relay's stamp).
+const LatestSceneVersion = 2
+
 // Version is the version of the scene its objects need: 2 while one object holds a table, an
 // outline or a head of version 2, a card of anything but an entry or of a frame, or a member of
 // version 2 set to anything but its kind's default; 1 otherwise. It is derived from what the scene

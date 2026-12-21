@@ -6,6 +6,7 @@ package realtime
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -141,6 +142,40 @@ func next(t *testing.T, conn *websocket.Conn) []byte {
 		t.Fatalf("reading: %v", err)
 	}
 	return data
+}
+
+// cursorOf is one client's awareness state, named.
+func cursorOf(t testing.TB, name string) []byte {
+	return awarenessOf(t, state{client: 7, clock: 1, fields: map[string]any{"name": name}})
+}
+
+// nameIn is the name in a relayed awareness message's first state, empty for any other message.
+func nameIn(raw []byte) string {
+	message, err := Decode(raw)
+	if err != nil || message.Type != messageAwareness {
+		return ""
+	}
+	entries, err := decodeAwareness(message.Payload)
+	if err != nil {
+		return ""
+	}
+	var fields struct{ Name string }
+	_ = json.Unmarshal(entries[0].state, &fields)
+	return fields.Name
+}
+
+// handedOut reads a connection's opening up to the end of its hand-out, and a writer's step one
+// after it.
+func handedOut(t *testing.T, conn *websocket.Conn, writer bool) {
+	t.Helper()
+	for {
+		if message := next(t, conn); len(message) > 0 && message[0] == messageHandedOut {
+			break
+		}
+	}
+	if writer {
+		next(t, conn)
+	}
 }
 
 func send(t *testing.T, conn *websocket.Conn, message []byte) {
@@ -290,9 +325,9 @@ func TestAwarenessIsRelayedToTheOtherReaders(t *testing.T) {
 		next(t, conn)
 	}
 
-	send(t, first, Awareness([]byte("cursor")))
+	send(t, first, Awareness(cursorOf(t, "cursor")))
 
-	if got := next(t, second); !bytes.Equal(got, Awareness([]byte("cursor"))) {
+	if got := next(t, second); nameIn(got) != "cursor" {
 		t.Errorf("the other reader got %v, want the awareness", got)
 	}
 }
@@ -308,12 +343,12 @@ func TestAReadOnlyReadersAwarenessIsRelayedBothWays(t *testing.T) {
 		next(t, conn) // the hand-out's end
 	}
 
-	send(t, first, Awareness([]byte("reader")))
-	if got := next(t, second); !bytes.Equal(got, Awareness([]byte("reader"))) {
+	send(t, first, Awareness(cursorOf(t, "reader")))
+	if got := next(t, second); nameIn(got) != "reader" {
 		t.Errorf("the other reader got %v, want the read-only reader's awareness", got)
 	}
-	send(t, second, Awareness([]byte("other")))
-	if got := next(t, first); !bytes.Equal(got, Awareness([]byte("other"))) {
+	send(t, second, Awareness(cursorOf(t, "other")))
+	if got := next(t, first); nameIn(got) != "other" {
 		t.Errorf("the read-only reader got %v, want the other's awareness", got)
 	}
 }
@@ -403,14 +438,14 @@ func TestAwarenessCrossesToAnotherProcess(t *testing.T) {
 		return conn
 	}
 	here, there := open(first), open(second)
-	send(t, here, Awareness([]byte("cursor-1")))
-	send(t, here, Awareness([]byte("cursor-2")))
+	send(t, here, Awareness(cursorOf(t, "cursor-1")))
+	send(t, here, Awareness(cursorOf(t, "cursor-2")))
 	got := next(t, there)
-	if !bytes.Equal(got, Awareness([]byte("cursor-1"))) && !bytes.Equal(got, Awareness([]byte("cursor-2"))) {
+	if nameIn(got) != "cursor-1" && nameIn(got) != "cursor-2" {
 		t.Fatalf("the reader on the other process got %v", got)
 	}
-	if !bytes.Equal(got, Awareness([]byte("cursor-2"))) {
-		if latest := next(t, there); !bytes.Equal(latest, Awareness([]byte("cursor-2"))) {
+	if nameIn(got) != "cursor-2" {
+		if latest := next(t, there); nameIn(latest) != "cursor-2" {
 			t.Errorf("the latest cursor did not follow: %v", latest)
 		}
 	}
@@ -652,10 +687,10 @@ func TestAPingDoesNotStallABusyConnection(t *testing.T) {
 
 	deadline := time.Now().Add(time.Second)
 	for time.Now().Before(deadline) {
-		send(t, writer, Awareness([]byte("cursor")))
+		send(t, writer, Awareness(cursorOf(t, "cursor")))
 		time.Sleep(2 * time.Millisecond)
 	}
-	send(t, writer, Awareness([]byte("last")))
+	send(t, writer, Awareness(cursorOf(t, "last")))
 
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
@@ -664,7 +699,7 @@ func TestAPingDoesNotStallABusyConnection(t *testing.T) {
 		if err != nil {
 			t.Fatalf("the last cursor did not arrive: %v (writer closed: %v)", err, writing.Err())
 		}
-		if bytes.Equal(data, Awareness([]byte("last"))) {
+		if nameIn(data) == "last" {
 			return
 		}
 	}

@@ -21,6 +21,9 @@ type Relay struct {
 	mu     sync.Mutex
 	next   int64
 	joined map[relayKey]map[int64]chan []byte
+	// owners is each document's owner table: which connection owns an awareness client
+	// identifier, with the account and the right its states are stamped with (Stamp).
+	owners map[relayKey]map[uint64]owner
 	// Bus carries awareness to the other processes; nil keeps it in this one.
 	Bus AwarenessBus
 }
@@ -68,6 +71,7 @@ func (r *Relay) Join(tenant shared.ID, ref domain.Ref) (id int64, messages <-cha
 			if len(r.joined[key]) == 0 {
 				delete(r.joined, key)
 			}
+			r.release(key, id)
 		})
 	}
 }

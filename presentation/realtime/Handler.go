@@ -457,7 +457,11 @@ func (c *connection) receive(ctx context.Context, raw []byte, relayID int64) err
 		if err := c.h.Documents.Relayable(message.Payload); err != nil {
 			return err
 		}
-		relayed := Awareness(message.Payload)
+		stamped, err := c.h.Relay.Stamp(c.actor.TenantID, c.ref, relayID, c.actor.AccountID, c.writable, message.Payload)
+		if err != nil || stamped == nil {
+			return err
+		}
+		relayed := Awareness(stamped)
 		c.h.Relay.Publish(c.actor.TenantID, c.ref, relayID, relayed)
 		if c.h.Relay.Bus != nil {
 			c.h.Relay.Bus.Publish(c.actor.TenantID, string(c.ref.Kind), c.ref.ID, relayID, relayed)
