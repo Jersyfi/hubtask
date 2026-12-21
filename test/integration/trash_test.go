@@ -12,6 +12,7 @@ import (
 	"time"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
+	"github.com/Jersyfi/hubtask/core/domain/model/reference"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres"
@@ -1052,5 +1053,84 @@ func TestAPurgeTakesTheFieldClocksOfWhatGoesByCascade(t *testing.T) {
 			tenantB.String(), id.String()); n != 1 {
 			t.Errorf("another workspace's clock under the %s's identifier went", entity)
 		}
+	}
+}
+
+// A reference to something in the trash is found by what holds it there: its own mark, its hub's
+// for a page or a board, which carry none of their own, and its collection's for an entry; another
+// workspace never sees it (the cross-tenant negative of TrashedReferenceTargets, SG-3).
+func TestTrashedReferenceTargetsFindsWhatTheTrashHoldsWithinItsWorkspace(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	hubID, collectionID := hubWithCollection(ctx, t, tenantA, authorA)
+	liveHub, _ := hubWithCollection(ctx, t, tenantA, authorA)
+	task, _, _ := trashableSubtree(ctx, t, tenantA, authorA, collectionID)
+	pool := adminPool(ctx, t)
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	page, board, livePage := freshID(t), freshID(t), freshID(t)
+	for _, p := range []struct{ id, hub shared.ID }{{page, hubID}, {livePage, liveHub}} {
+		if _, err := pool.Exec(ctx, `INSERT INTO page (id, tenant_id, hub_id, title, order_key, created_by,
+			created_at, updated_by, updated_at) VALUES ($1, $2, $3, 'P', 'a', $4, $5, $4, $5)`,
+			p.id.String(), tenantA.String(), p.hub.String(), authorA.String(), now); err != nil {
+			t.Fatalf("writing a page: %v", err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO whiteboard (id, tenant_id, hub_id, title, created_by, created_at,
+		updated_by, updated_at) VALUES ($1, $2, $3, 'B', $4, $5, $4, $5)`,
+		board.String(), tenantA.String(), hubID.String(), authorA.String(), now); err != nil {
+		t.Fatalf("writing a board: %v", err)
+	}
+	ids := []shared.ID{task.ID, page, board, livePage, hubID, collectionID, liveHub}
+	trashed := func(tenant shared.ID) map[shared.ID]repository.TrashedTarget {
+		t.Helper()
+		found := map[shared.ID]repository.TrashedTarget{}
+		if err := read(ctx, t, tenant, func(ctx context.Context) error {
+			rows, err := postgres.NewEntryLinkRepository().Trashed(ctx, ids)
+			for _, row := range rows {
+				found[row.ID] = row
+			}
+			return err
+		}); err != nil {
+			t.Fatalf("reading the trashed targets: %v", err)
+		}
+		return found
+	}
+	if found := trashed(tenantA); len(found) != 0 {
+		t.Fatalf("nothing is in the trash yet, and %v is", found)
+	}
+
+	hub := findContainer(ctx, t, tenantA, hubID)
+	batch := freshID(t)
+	stamped, _, err := hub.Trashed(deletedAt, batch, deletedByUser)
+	if err != nil {
+		t.Fatalf("the transition was refused: %v", err)
+	}
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		_, err := containerRepo().TrashSubtree(ctx, repository.ContainerTrash{
+			Container: stamped, BatchID: batch, ExpectedVersion: hub.Version,
+		})
+		return err
+	}); err != nil {
+		t.Fatalf("trashing the hub: %v", err)
+	}
+
+	found := trashed(tenantA)
+	want := map[shared.ID]repository.TrashedTarget{
+		task.ID:      {Kind: reference.KindEntry, ID: task.ID, HubID: hubID, CollectionID: collectionID},
+		page:         {Kind: reference.KindPage, ID: page, HubID: hubID},
+		board:        {Kind: reference.KindWhiteboard, ID: board, HubID: hubID},
+		hubID:        {Kind: reference.KindHub, ID: hubID},
+		collectionID: {Kind: reference.KindCollection, ID: collectionID, HubID: hubID},
+	}
+	if len(found) != len(want) {
+		t.Errorf("found %d in the trash, want %d: %+v", len(found), len(want), found)
+	}
+	for id, w := range want {
+		if found[id] != w {
+			t.Errorf("%s is found as %+v, want %+v", w.Kind, found[id], w)
+		}
+	}
+	if other := trashed(tenantB); len(other) != 0 {
+		t.Errorf("another workspace sees this one's trash: %+v", other)
 	}
 }

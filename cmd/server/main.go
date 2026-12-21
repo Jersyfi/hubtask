@@ -2129,6 +2129,7 @@ func run() error {
 		Workflow: workflowGate, Authorizer: authorizer, Reader: authorizer,
 		Permits: authorizer, Events: outbox, Audit: auditSink, UnitOfWork: unitOfWork,
 		Clock: clockadapter.System{}, IDs: ids, Changes: changes, HLC: hybrid, Activity: journal,
+		PageReaders: postgres.NewPageRepository(),
 	}
 	// The Knowledge context's pages (M3): a hub's notes, judged at the hub.
 	// A verified page's review clock (UC-DOC-12 check 4): a durable timer, its firing told to the

@@ -64,6 +64,7 @@ type linkStore struct {
 	links     []domain.EntryLink
 	items     *items
 	backlinks []repository.Backlink
+	trashed   []repository.TrashedTarget
 	locked    int
 }
 
@@ -161,6 +162,15 @@ func (s *linkStore) Containers(context.Context, []shared.ID) ([]repository.Conta
 }
 func (s *linkStore) Backlinks(context.Context, reference.Reference, int) ([]repository.Backlink, error) {
 	return s.backlinks, nil
+}
+func (s *linkStore) Trashed(_ context.Context, ids []shared.ID) ([]repository.TrashedTarget, error) {
+	var out []repository.TrashedTarget
+	for _, t := range s.trashed {
+		if slices.Contains(ids, t.ID) {
+			out = append(out, t)
+		}
+	}
+	return out, nil
 }
 
 // linkReader answers what the reader may see and write: everything but the hidden entries, and
@@ -673,6 +683,113 @@ func TestARestrictedPageReferenceResolvesForThePeopleItNames(t *testing.T) {
 	resolved, err = ResolveReferences{Linking: linking}.Execute(ctx, linkActor(), []reference.Reference{{Kind: reference.KindPage, ID: page}})
 	if err != nil || resolved[0]["available"] != true {
 		t.Errorf("a page restricted to the reader resolves to %+v, %v", resolved[0], err)
+	}
+}
+
+// A reference to something in the trash says so to a reader of the place it was trashed from, and
+// to nobody else; it tells nothing more than the address (UC-PLN-01 check 4).
+func TestATrashedTargetSaysSoOnlyToAReaderOfItsPlace(t *testing.T) {
+	ctx := context.Background()
+	h := newLinkHarness()
+	open := shared.MustParseID("0192f000-0000-7000-8000-000000000ba1")
+	closed := shared.MustParseID("0192f000-0000-7000-8000-000000000ba2")
+	collection := shared.MustParseID("0192f000-0000-7000-8000-000000000ba3")
+	entry := shared.MustParseID("0192f000-0000-7000-8000-000000000bb1")
+	page := shared.MustParseID("0192f000-0000-7000-8000-000000000bb2")
+	board := shared.MustParseID("0192f000-0000-7000-8000-000000000bb3")
+	hiddenBoard := shared.MustParseID("0192f000-0000-7000-8000-000000000bb4")
+	hub := shared.MustParseID("0192f000-0000-7000-8000-000000000bb5")
+	ownPage := shared.MustParseID("0192f000-0000-7000-8000-000000000bb6")
+	othersPage := shared.MustParseID("0192f000-0000-7000-8000-000000000bb7")
+	someoneElse := shared.MustParseID("0192f000-0000-7000-8000-000000000bc1")
+	h.reader.hidden[closed] = true
+	h.links.trashed = []repository.TrashedTarget{
+		{Kind: reference.KindEntry, ID: entry, HubID: open, CollectionID: collection},
+		{Kind: reference.KindPage, ID: page, HubID: open},
+		{Kind: reference.KindWhiteboard, ID: board, HubID: open},
+		{Kind: reference.KindWhiteboard, ID: hiddenBoard, HubID: closed},
+		{Kind: reference.KindHub, ID: hub},
+		{Kind: reference.KindCollection, ID: collection, HubID: open},
+		{Kind: reference.KindPage, ID: ownPage, HubID: open},
+		{Kind: reference.KindPage, ID: othersPage, HubID: open},
+	}
+	linking := h.linking()
+	linking.PageReaders = pageReaders{
+		ownPage:    {Restricted: true, Accounts: []shared.ID{linkActor().AccountID}},
+		othersPage: {Restricted: true, Accounts: []shared.ID{someoneElse}},
+	}
+	refs := []reference.Reference{
+		{Kind: reference.KindEntry, ID: entry, Anchor: "a"},
+		{Kind: reference.KindPage, ID: page},
+		{Kind: reference.KindWhiteboard, ID: board},
+		{Kind: reference.KindWhiteboard, ID: hiddenBoard},
+		{Kind: reference.KindHub, ID: hub},
+		{Kind: reference.KindCollection, ID: collection},
+		// The identifier of a trashed collection asked as a hub: not what was asked for.
+		{Kind: reference.KindHub, ID: collection},
+		{Kind: reference.KindPage, ID: ownPage},
+		{Kind: reference.KindPage, ID: othersPage},
+	}
+	resolved, err := ResolveReferences{Linking: linking}.Execute(ctx, linkActor(), refs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []bool{true, true, true, false, true, true, false, true, false}
+	for i, trashed := range want {
+		got := resolved[i]
+		if got["available"] != false || got["title"] != nil {
+			t.Errorf("%s %d resolves to %+v", refs[i].Kind, i, got)
+			continue
+		}
+		if trashed && (got["unavailable_reason"] != "TRASHED" || len(got) != 5) {
+			t.Errorf("%s %d in the trash, read by the reader, resolves to %+v", refs[i].Kind, i, got)
+		}
+		if !trashed && len(got) != 4 {
+			t.Errorf("%s %d out of the reader's reach resolves to %+v", refs[i].Kind, i, got)
+		}
+	}
+	if resolved[0]["anchor"] != "a" {
+		t.Errorf("the anchor was lost: %+v", resolved[0])
+	}
+
+	// Without the page readers wired, no trashed page is said to be in the trash.
+	linking.PageReaders = nil
+	resolved, err = ResolveReferences{Linking: linking}.Execute(ctx, linkActor(), []reference.Reference{{Kind: reference.KindPage, ID: page}})
+	if err != nil || len(resolved[0]) != 4 {
+		t.Errorf("a trashed page without its readers resolves to %+v, %v", resolved, err)
+	}
+}
+
+// The links list's far end in the trash says so where the reader reads its collection, and only
+// its address otherwise.
+func TestALinksTrashedFarEndSaysSoOnlyToAReaderOfItsPlace(t *testing.T) {
+	ctx := context.Background()
+	h := newLinkHarness()
+	closed := shared.MustParseID("0192f000-0000-7000-8000-000000000bd1")
+	gone := shared.MustParseID("0192f000-0000-7000-8000-000000000bd2")
+	hidden := shared.MustParseID("0192f000-0000-7000-8000-000000000bd3")
+	h.reader.hidden[closed] = true
+	h.links.links = []domain.EntryLink{
+		{ID: shared.MustParseID("0192f000-0000-7000-8000-000000000be1"), Type: "relates_to", SourceID: h.one.ID, TargetID: gone},
+		{ID: shared.MustParseID("0192f000-0000-7000-8000-000000000be2"), Type: "relates_to", SourceID: h.one.ID, TargetID: hidden},
+	}
+	h.links.trashed = []repository.TrashedTarget{
+		{Kind: reference.KindEntry, ID: gone, HubID: hubID, CollectionID: collectionID},
+		{Kind: reference.KindEntry, ID: hidden, HubID: hubID, CollectionID: closed},
+	}
+	links, err := ListEntryLinks{Linking: h.linking()}.Execute(ctx, linkActor(), h.one.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := links.Output(h.one.ID)["links"].([]usecase.Output)
+	if len(out) != 2 {
+		t.Fatalf("links %+v", out)
+	}
+	if other := out[0]["other"].(usecase.Output); other["unavailable_reason"] != "TRASHED" || len(other) != 5 {
+		t.Errorf("a far end in the trash answers %+v", other)
+	}
+	if other := out[1]["other"].(usecase.Output); len(other) != 4 {
+		t.Errorf("a far end in the trash out of reach answers %+v", other)
 	}
 }
 
