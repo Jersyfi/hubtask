@@ -66,7 +66,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | 2 Files, erasure and privacy | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959) | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: the single mode's words, the read across gone workspaces, a guest as owner | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | built (2026-12-21): steps 1 to 9, P-S4-21, the interim review, checkpoint 4's review and its re-review answered; CI run 50706611598 failed three walks: `treerank` and `meanwhile` fixed, `scrollbar` made to name its hang (cause unknown); CI run 50728015873 failed two tests, both fixed (C-125, C-126), and the local run found a third (C-127); one CI run by hand next | `stages/s4.md` |
-| 5 Live documents and the sync engine | in progress (2026-12-21): cut; 5a built and its review answered; 5b steps 4 to 7 built and their review answered; step 8 next | `stages/s5.md` |
+| 5 Live documents and the sync engine | in progress (2026-12-21): cut; 5a built and its review answered; 5b steps 4 to 7 built, their review and its second review answered, the paths of a kept change held by tests; step 8 next | `stages/s5.md` |
 | 5p1 Page restore, Part 1 | open | `stages/s5.md` |
 | 5p2 Page restore, Part 2, after its own review | open | `stages/s5.md` |
 | 6 Design system, accessibility, phone, messages, tour | open | `stages/s6.md` |
@@ -82,12 +82,17 @@ State on 2026-12-21:
   defect found and fixed: an upload refused by a busy server or a lapsed sign-in lost its file);
   5b's steps 4 to 7 built — the trial (second outcome), the contract's description, `102` and
   the relay's stamp, the editor's parts and final refusal; the review of 5b answered, nine
-  findings, each fixed (`s5.md`, *Reviews*, C-120 to C-124). Next, exactly: step 8, the web app
+  findings, each fixed (`s5.md`, *Reviews*, C-120 to C-124). The second review of 5b answered after
+  the paths of a kept change were written and held by tests (`s5.md`): eight findings fixed, C-128
+  to C-133 - a removal only from its live owner, a deletion kept until a hand-out holds it, a
+  quota refusal after a restaging bounded, the local refusal synced, live changes carried in runs,
+  a leave's sweep in order. Next, exactly: step 8, the web app
   (`s5.md`, *Not done*), with the walk `whiteboardsession`; then 5c. Open under *Not done*: the
   focus and the glyph on the import's *Try again* (stage 6), a reservation whose process died, the
   store rewritten per offline keystroke, the server storing an update it cannot apply. For the
-  owner (`s5.md`): an awareness identifier is unique per process only, and a refused claim is not
-  told to its client.
+  owner (`s5.md`): an awareness identifier is unique per process only, a refused claim is not
+  told to its client, live words a tab closes on, sign-out deleting kept words unasked, and a
+  file that cannot be uploaded losing its bytes or holding back what follows it.
 
 - Stage 4 (`stages/s4.md`): steps 1 to 9 built, P-S4-21 fixed, the interim review of steps 1 to 7
   and checkpoint 4's review of steps 8 and 9 answered, and the re-review of its fixes (*Reviews*).
