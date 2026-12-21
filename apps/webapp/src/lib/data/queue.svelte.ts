@@ -10,7 +10,7 @@
 import type { ConflictRecord, QueuedKind, QueueState, RejectedMutation, StoredRecord, SyncMutation } from '@hubtask/sync-engine';
 
 import { engine } from './engine.ts';
-import { ENTITY_PLACES, PLACE_KINDS, fieldRefusals, placeRefusalCode, refusedMovesToSay } from './queueplaces.ts';
+import { ENTITY_PLACES, PLACE_KINDS, fieldRefusals, fileRefusalWords, placeRefusalCode, refusedMovesToSay } from './queueplaces.ts';
 import { announcer } from '../announce.svelte.ts';
 import { messages, t } from '../i18n/i18n.svelte.ts';
 
@@ -223,6 +223,11 @@ class QueueView {
     await engine.dismissRejected(id);
   }
 
+  /** Sends a file refused for the workspace's storage again, its bytes kept on this device. */
+  async sendFileAgain(id: string): Promise<boolean> {
+    return engine.sendFileAgain(id);
+  }
+
   /** Sends a refused change again with what its draft now says. */
   async resend(id: string, values: Readonly<Record<string, unknown>>): Promise<boolean> {
     return engine.resendRejected(id, values);
@@ -246,6 +251,8 @@ function reasonOf(record: RejectedMutation): string {
   if (code === 'sync.device_revoked') return t('app.sync.refused.device_revoked');
   const place = placeRefusalCode(record.kind, code);
   if (place) return t(place);
+  const file = fileRefusalWords(record, (each) => messages.has(each));
+  if (file) return t(file.code, file.reason ? { reason: t(file.reason, record.params ?? {}) } : {});
   if (record.messageCode && messages.has(record.messageCode)) {
     return t('app.sync.refused.named', { reason: t(record.messageCode, record.params ?? {}) });
   }

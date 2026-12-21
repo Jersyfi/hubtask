@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { ENTITY_PLACES, PLACE_KINDS, QUEUEABLE_ENTITIES, draftFields, fieldRefusals, opensAsDraft, placeRefusalCode, refusedMovesToSay } from './queueplaces.ts';
+import { ENTITY_PLACES, PLACE_KINDS, QUEUEABLE_ENTITIES, draftFields, fieldRefusals, fileRefusalWords, opensAsDraft, placeRefusalCode, refusedMovesToSay, sendsFileAgain } from './queueplaces.ts';
 
 const catalogue = (name: string): Record<string, string> =>
   JSON.parse(readFileSync(new URL(`../../../../../locales/${name}`, import.meta.url), 'utf8')) as Record<string, string>;
@@ -93,4 +93,41 @@ test('two moves refused in one answer are said in one sentence, each once, and o
   assert.deepEqual(said.ids, ['r-1', 'r-2']);
   assert.equal(said.sentence, 'The page cannot go under itself. You may not change the order here.');
   assert.deepEqual(refusedMovesToSay(refused, new Set(['r-1', 'r-2']), 10), { ids: [], sentence: '' }, 'said once');
+});
+
+// A refused file says whether it is still on this device: only one refused for the workspace's
+// storage keeps its bytes (the sync engine's `RejectedMutation.file`), and only that one is sent
+// again. Every other refused file is gone, and its words must not say "kept".
+test('a refused file says whether it is still on this device, and only a kept one is sent again', () => {
+  const capture = { kind: 'ATTACHMENT_CAPTURE' } as const;
+  const file = { fileName: 'big.mov', contentType: 'video/quicktime', size: 10 };
+  const known = (code: string) => code === 'media.too_large';
+  const cases = [
+    [{ ...capture, messageCode: 'capacity.media_bytes', file }, 'app.sync.refused.media_bytes', true],
+    [{ ...capture, messageCode: 'capacity.media_bytes' }, 'app.sync.refused.media_bytes_lost', false],
+    [{ ...capture, messageCode: 'media.too_large' }, 'app.sync.refused.file_named', false],
+    [{ ...capture, messageCode: 'media.infected' }, 'app.sync.refused.file_other', false],
+    [{ ...capture }, 'app.sync.refused.file_other', false],
+  ] as const;
+  for (const [record, code, again] of cases) {
+    assert.equal(fileRefusalWords(record, known)?.code, code, JSON.stringify(record));
+    assert.equal(sendsFileAgain(record), again, JSON.stringify(record));
+    for (const name of ['en.json', 'de.json']) {
+      const words = catalogue(name)[code];
+      assert.ok(words, `${name} has no ${code}`);
+      if (!again) assert.doesNotMatch(words, /kept|bleibt/, `${name}'s ${code} says a deleted file is kept`);
+    }
+  }
+  assert.equal(fileRefusalWords({ kind: 'ITEM_PATCH', messageCode: 'capacity.media_bytes' }, known), undefined, 'not a file');
+  assert.deepEqual(fileRefusalWords({ ...capture, messageCode: 'media.too_large' }, known)?.reason, 'media.too_large');
+});
+
+// A push meets one more quota than the file's: an entry created offline past the workspace's
+// entries (`CreateWorkItem`, `InstantiateTemplate`). Its words exist in both catalogues.
+test('every quota a push can meet has its words', () => {
+  for (const name of ['en.json', 'de.json']) {
+    for (const code of ['capacity.items', 'capacity.media_bytes', 'app.sync.send_again']) {
+      assert.ok(catalogue(name)[code], `${name} has no ${code}`);
+    }
+  }
 });

@@ -22,7 +22,7 @@
   import { live } from '../data/live.svelte.ts';
   import { queue, type ListedRefusal } from '../data/queue.svelte.ts';
   import RefusedDraft from './RefusedDraft.svelte';
-  import { opensAsDraft } from '../data/queueplaces.ts';
+  import { opensAsDraft, sendsFileAgain } from '../data/queueplaces.ts';
   import { formatDateTime, formatRelative } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { session } from '../session.svelte.ts';
@@ -58,8 +58,9 @@
   let drafting = $state<ListedRefusal | undefined>(undefined);
   let isDraftOpen = $state(false);
 
-  // A refused change that kept its mutation opens as a draft (`opensAsDraft`); one kept before
-  // that, a device's revoked queue and a refused move are only dismissed.
+  // A refused change that kept its mutation opens as a draft (`opensAsDraft`), and a file kept for
+  // a full workspace is sent again; one kept before that, a device's revoked queue and a refused
+  // move are only dismissed.
   const refused = $derived<readonly RefusedChange[]>(
     queue.refused.map((change) => ({
       id: change.id,
@@ -67,7 +68,9 @@
       where: change.where,
       reason: change.reason,
       href: change.href,
-      ...(opensAsDraft(change.record, change.href)
+      ...(sendsFileAgain(change.record)
+        ? { resolveLabel: t('app.sync.send_again'), onResolve: () => void queue.sendFileAgain(change.id) }
+        : opensAsDraft(change.record, change.href)
         ? {
             resolveLabel: t('app.sync.open_as_draft'),
             onResolve: () => {

@@ -58,6 +58,29 @@ export function opensAsDraft(record: Pick<RejectedMutation, 'kind' | 'mutation'>
   return Boolean(record.mutation) && href !== '' && !isPlaceKind(record.kind);
 }
 
+/** A captured file refused with its bytes kept (the workspace's storage full): sent again, not drafted. */
+export function sendsFileAgain(record: Pick<RejectedMutation, 'kind' | 'file'>): boolean {
+  return record.kind === 'ATTACHMENT_CAPTURE' && record.file !== undefined;
+}
+
+/**
+ * The words of a refused file, which say whether it is still on this device: only a refusal for
+ * the workspace's storage keeps the bytes, and one recorded before that kept nothing. Any other
+ * refused file is gone, so its words never say "kept". `reason` is the server's own code where the
+ * catalogue words it (`known`). Undefined for a change that is not a file.
+ */
+export function fileRefusalWords(
+  record: Pick<RejectedMutation, 'kind' | 'messageCode' | 'file'>,
+  known: (code: string) => boolean,
+): { code: string; reason?: string } | undefined {
+  if (record.kind !== 'ATTACHMENT_CAPTURE') return undefined;
+  if (record.messageCode === 'capacity.media_bytes') {
+    return { code: record.file ? 'app.sync.refused.media_bytes' : 'app.sync.refused.media_bytes_lost' };
+  }
+  if (record.messageCode && known(record.messageCode)) return { code: 'app.sync.refused.file_named', reason: record.messageCode };
+  return { code: 'app.sync.refused.file_other' };
+}
+
 /**
  * The sentence for a move an older server refused as an unknown kind during a rolling update, not
  * the wire name of the kind. Not `app.nav.move_offline`: the person is online when it arrives.
