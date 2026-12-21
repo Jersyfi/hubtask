@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { ENTITY_PLACES, PLACE_KINDS, QUEUEABLE_ENTITIES, draftFields, fieldRefusals, fileRefusalWords, opensAsDraft, placeRefusalCode, refusalActs, refusedMovesToSay, sendsFileAgain } from './queueplaces.ts';
+import { ENTITY_PLACES, PLACE_KINDS, QUEUEABLE_ENTITIES, draftFields, fieldRefusals, fileRefusalWords, opensAsDraft, placeRefusalCode, refusalActs, refusedRowActs, refusedMovesToSay, sendsFileAgain } from './queueplaces.ts';
 
 const catalogue = (name: string): Record<string, string> =>
   JSON.parse(readFileSync(new URL(`../../../../../locales/${name}`, import.meta.url), 'utf8')) as Record<string, string>;
@@ -147,4 +147,27 @@ test('a file kept for a full workspace offers Send again and Dismiss, a draft op
   assert.deepEqual(refusalActs({ kind: 'ATTACHMENT_CAPTURE' }, ''), { dismiss: true });
   assert.deepEqual(refusalActs({ kind: 'ITEM_PATCH', mutation: { kind: 'ITEM_PATCH' } as never }, '/items/1'), { resolve: 'open_as_draft', dismiss: false });
   assert.deepEqual(refusalActs({ kind: 'ITEM_PATCH' }, '/items/1'), { dismiss: true });
+});
+
+// What the panel's row of a refused change is given (`SyncLine`), from `refusalActs`.
+const words = { sendAgain: 'Send again', openAsDraft: 'Open as draft', dismissWhileSending: 'Being sent again' };
+const noop = { sendAgain: () => {}, openAsDraft: () => {} };
+
+test('the panel\'s row of a kept file offers both acts, a draft only its own, any other only Dismiss', () => {
+  const file = { fileName: 'big.mov', contentType: 'video/quicktime', size: 10 };
+  const kept = refusedRowActs(refusalActs({ kind: 'ATTACHMENT_CAPTURE', file }, ''), false, words, noop);
+  assert.equal(kept.resolveLabel, 'Send again');
+  assert.equal(kept.dismissible, true, 'a kept file offers no Dismiss beside Send again');
+  assert.equal(kept.dismissDisabledReason, undefined);
+  const draft = refusedRowActs(refusalActs({ kind: 'ITEM_PATCH', mutation: { kind: 'ITEM_PATCH' } as never }, '/items/1'), false, words, noop);
+  assert.equal(draft.resolveLabel, 'Open as draft');
+  assert.equal(draft.dismissible, false);
+  assert.deepEqual(refusedRowActs(refusalActs({ kind: 'ITEM_PATCH' }, '/items/1'), false, words, noop), {});
+});
+
+test('a kept file being sent again cannot be dismissed meanwhile, and says why', () => {
+  const file = { fileName: 'big.mov', contentType: 'video/quicktime', size: 10 };
+  const row = refusedRowActs(refusalActs({ kind: 'ATTACHMENT_CAPTURE', file }, ''), true, words, noop);
+  assert.equal(row.isResolving, true);
+  assert.equal(row.dismissDisabledReason, 'Being sent again');
 });

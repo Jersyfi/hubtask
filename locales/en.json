@@ -10809,6 +10809,7 @@
   "app.sync.refused.file_named": "{reason} The file is no longer on this device; attach it again from where you keep it.",
   "app.sync.refused.file_other": "The server did not accept this file. It is no longer on this device; attach it again from where you keep it.",
   "app.sync.send_again": "Send again",
+  "app.sync.dismiss_while_sending": "The file is being sent again. Wait until that is done.",
   "app.sync.conflict.title": "Two versions of the notes",
   "app.sync.conflict.field": "Somebody else changed the notes while you were away. Theirs is in place; yours was kept as a comment on the entry.",
   "app.sync.conflict.theirs": "Theirs, in place",

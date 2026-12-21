@@ -22,7 +22,7 @@
   import { live } from '../data/live.svelte.ts';
   import { queue, type ListedRefusal } from '../data/queue.svelte.ts';
   import RefusedDraft from './RefusedDraft.svelte';
-  import { refusalActs } from '../data/queueplaces.ts';
+  import { refusalActs, refusedRowActs } from '../data/queueplaces.ts';
   import { formatDateTime, formatRelative } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { session } from '../session.svelte.ts';
@@ -74,24 +74,21 @@
   // dismissed, a change that kept its mutation opens as a draft, any other is dismissed.
   const refused = $derived<readonly RefusedChange[]>(
     queue.refused.map((change) => {
-      const { resolve } = refusalActs(change.record, change.href);
       return {
         id: change.id,
         what: change.what,
         where: change.where,
         reason: change.reason,
         href: change.href,
-        ...(resolve === 'send_again'
-          ? { resolveLabel: t('app.sync.send_again'), onResolve: () => void sendAgain(change.id), isResolving: sending.has(change.id), dismissible: true }
-          : resolve === 'open_as_draft'
-          ? {
-              resolveLabel: t('app.sync.open_as_draft'),
-              onResolve: () => {
-                drafting = change;
-                isDraftOpen = true;
-              },
-            }
-          : {}),
+        ...refusedRowActs(refusalActs(change.record, change.href), sending.has(change.id), {
+          sendAgain: t('app.sync.send_again'), openAsDraft: t('app.sync.open_as_draft'), dismissWhileSending: t('app.sync.dismiss_while_sending'),
+        }, {
+          sendAgain: () => void sendAgain(change.id),
+          openAsDraft: () => {
+            drafting = change;
+            isDraftOpen = true;
+          },
+        }),
       };
     }),
   );

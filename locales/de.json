@@ -10809,6 +10809,7 @@
   "app.sync.refused.file_named": "{reason} Die Datei liegt nicht mehr auf diesem Gerät; hänge sie erneut an, von dort, wo du sie aufbewahrst.",
   "app.sync.refused.file_other": "Der Server hat diese Datei nicht angenommen. Sie liegt nicht mehr auf diesem Gerät; hänge sie erneut an, von dort, wo du sie aufbewahrst.",
   "app.sync.send_again": "Erneut senden",
+  "app.sync.dismiss_while_sending": "Die Datei wird gerade erneut gesendet. Warte, bis das fertig ist.",
   "app.sync.conflict.title": "Zwei Fassungen der Notizen",
   "app.sync.conflict.field": "Jemand anderes hat die Notizen geändert, während du weg warst. Die andere Fassung gilt; deine wurde als Kommentar am Eintrag aufbewahrt.",
   "app.sync.conflict.theirs": "Die andere, geltende Fassung",

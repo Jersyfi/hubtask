@@ -77,6 +77,35 @@ export function refusalActs(
   return { dismiss: true };
 }
 
+/** What the panel's row of a refused change is given: its resolve, and whether *Dismiss* stands beside it. */
+export interface RefusedRowActs {
+  readonly resolveLabel?: string;
+  readonly onResolve?: () => void;
+  readonly isResolving?: boolean;
+  readonly dismissible?: boolean;
+  readonly dismissDisabledReason?: string;
+}
+
+/**
+ * The row's acts from `refusalActs`: a kept file being sent again cannot be dismissed meanwhile,
+ * as its capture is already under way.
+ */
+export function refusedRowActs(
+  acts: ReturnType<typeof refusalActs>,
+  isSending: boolean,
+  words: { readonly sendAgain: string; readonly openAsDraft: string; readonly dismissWhileSending: string },
+  on: { readonly sendAgain: () => void; readonly openAsDraft: () => void },
+): RefusedRowActs {
+  if (acts.resolve === 'send_again') {
+    return {
+      resolveLabel: words.sendAgain, onResolve: on.sendAgain, isResolving: isSending, dismissible: acts.dismiss,
+      ...(isSending ? { dismissDisabledReason: words.dismissWhileSending } : {}),
+    };
+  }
+  if (acts.resolve === 'open_as_draft') return { resolveLabel: words.openAsDraft, onResolve: on.openAsDraft, dismissible: acts.dismiss };
+  return {};
+}
+
 /**
  * The words of a refused file, which say whether it is still on this device: only a refusal for
  * the workspace's storage keeps the bytes, and one recorded before that kept nothing. Any other
