@@ -65,7 +65,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | 1 Supply chain and CI | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: alert 153 | `stages/s1.md` |
 | 2 Files, erasure and privacy | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959) | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: the single mode's words, the read across gone workspaces, a guest as owner | `stages/s3.md` |
-| 4 The copy on the device and the offline queue | built (2026-12-21): steps 1 to 9, P-S4-21, the interim review, checkpoint 4's review and its re-review answered; CI run 50706611598 failed three walks: `treerank` and `meanwhile` fixed, `scrollbar` made to name its hang (cause unknown); CI run 50728015873 failed two tests, both fixed (C-125, C-126), and the local run found a third (C-127); one CI run by hand next | `stages/s4.md` |
+| 4 The copy on the device and the offline queue | built (2026-12-21): steps 1 to 9, P-S4-21, the interim review, checkpoint 4's review and its re-review answered; CI run 50706611598 failed three walks: `treerank` and `meanwhile` fixed, `scrollbar` made to name its hang (cause unknown); CI run 50728015873 failed two tests, both fixed (C-125, C-126), and the local run found a third (C-127); CI run 50742134224 failed three jobs: a walk's stand-in outside the contract (C-135) and the image's smoke reading a script as binary (C-134) fixed, the webview's apt timeout the runner's; one CI run by hand next | `stages/s4.md` |
 | 5 Live documents and the sync engine | in progress (2026-12-21): cut; 5a built and its review answered; 5b steps 4 to 7 built, their review and its second review answered, the paths of a kept change held by tests; step 8 next | `stages/s5.md` |
 | 5p1 Page restore, Part 1 | open | `stages/s5.md` |
 | 5p2 Page restore, Part 2, after its own review | open | `stages/s5.md` |
@@ -105,7 +105,10 @@ State on 2026-12-21:
   gate-upgrade` could not run here, Docker having no address pool left. Next, exactly: one CI run
   by hand. Open under *Not done*: `meanwhile`'s "a description edited again" walk, the
   waiting mark against the scene (a design-system change, for stage 6), the toast while a move
-  waits (for the demo), the filing sweep after a snapshot that skipped a kind (left unbuilt). For
+  waits (for the demo), the filing sweep after a snapshot that skipped a kind (left unbuilt).
+  CI run 50742134224 failed three jobs: the stand-in of the navigation walks answered a figure
+  without `today` (C-135), the image's smoke read a shipped script as binary (C-134, `s1.md`),
+  and the webview's apt install timed out on the runner; the first two are fixed. For
   the owner: `:reorder` of a collection now asks `STRUCTURE` at its hub; queued edits win over a
   replace from a backup (named, not built).
 
