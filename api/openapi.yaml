@@ -24902,6 +24902,13 @@ paths:
         snapshot the server asks a writer for a new one, and the history behind a snapshot is
         removed after the workspace's `DOCUMENT_HISTORY` period.
 
+        Beyond the editors' protocol the server speaks a message of its own, `102`, a
+        variable-length unsigned integer naming it, then the last place handed out: it goes to
+        every connection after the snapshot, the log and the catch-up, and marks the end of the
+        hand-out. The server owns each connection's awareness client identifiers, at most 32 a
+        connection: it stamps `account` on every awareness state, and keeps `writes` only from a
+        connection that may write, capped at the scene version it saves.
+
         Who may read and write a document is decided by what it belongs to, at the moment the
         connection opens and again before every update is handed out: access ended while
         connected closes the connection with code 4403. A reader who may not write is handed
