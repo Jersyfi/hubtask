@@ -721,7 +721,12 @@ export class BoardStore {
    * Connects the live document; answers the disconnection, which saves what is unsaved and frees
    * the document. `awareness` is this device's first state.
    */
-  connect(options: { awareness: Record<string, unknown>; onPeers: () => void }): () => void {
+  connect(options: {
+    awareness: Record<string, unknown>;
+    onPeers: () => void;
+    /** Every awareness message, renewals included. */
+    onHeard?: (change: { added: number[]; updated: number[]; removed: number[] }, origin: unknown) => void;
+  }): () => void {
     const { board, mayWrite: writable, model, history } = this;
     const stop = model.observe((ids, _structural, own) => {
       if (own) this.#ownAt = Date.now();
@@ -791,6 +796,7 @@ export class BoardStore {
     if (writable) this.#waitSign.start();
     live.awareness.setLocalState(writable ? { ...options.awareness, [WRITES_FIELD]: WRITES } : options.awareness);
     live.awareness.on('change', options.onPeers);
+    if (options.onHeard) live.awareness.on('update', options.onHeard);
     const peersChanged = () => this.#recheck(false);
     live.awareness.on('change', peersChanged);
     return () => {
@@ -803,6 +809,7 @@ export class BoardStore {
       stopHistory();
       stopBackground();
       live.awareness.off('change', options.onPeers);
+      if (options.onHeard) live.awareness.off('update', options.onHeard);
       live.awareness.off('change', peersChanged);
       live.destroy();
       this.uploads.leave();

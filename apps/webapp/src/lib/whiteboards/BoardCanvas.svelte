@@ -179,6 +179,7 @@
         // The account lists one person once however many tabs they have (D-22); it may come later.
         awareness: { ...(actor.account ? { account: actor.account.id } : {}), name: actor.account?.display_name ?? '', view: viewCentre(store.view) },
         onPeers: presence.changed,
+        onHeard: presence.heard,
       });
       return () => {
         stopSession();

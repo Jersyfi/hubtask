@@ -15,7 +15,7 @@ import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { announcer } from '../../announce.svelte.ts';
 import { formatDateTime } from '../../i18n/datetime.ts';
 import { toast, type ToastHandle } from '../../frame/toasts.svelte.ts';
-import { TRAIL_MS, broughtTo, firstName, followEnds, followedView, followedViewport, othersOf, peersOf, peopleOf, personKey, pointsOnTurn, presenterOf, presentingStarts, restorer, revealer, toldState, trailOf, trailedOf, viewCentre, type Peer, type Person, type TrailPoint } from '../peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followEnds, followedView, followedViewport, othersOf, peersOf, peopleOf, personKey, pointsOnTurn, presenterOf, presentingStarts, restorer, revealer, timedOutUnheard, toldState, trailOf, trailedOf, viewCentre, type Peer, type Person, type TrailPoint } from '../peers.ts';
 
 /** The least time between two tellings of this device's view and cursor, in milliseconds. */
 const CURSOR_EVERY = 50;
@@ -51,6 +51,9 @@ export class Presence {
   #heard = true;
   #wasConnected = false;
   #hearing: ReturnType<typeof setTimeout> | undefined;
+  /** When, on the monotonic clock, this device last had a message, and from each view. */
+  #lastMessage = performance.now();
+  readonly #lastOf = new Map<number, number>();
   /** How often another person brought this device to them: the follow bar takes the focus each time. */
   brought = $state(0);
   readonly #live: () => LiveDocument | undefined;
@@ -129,11 +132,24 @@ export class Presence {
     }
     this.#wasConnected = true;
     if (this.#heard) return;
+    this.#awaitHearing();
+  }
+
+  #awaitHearing(): void {
+    clearTimeout(this.#hearing);
     this.#hearing = setTimeout(() => {
       this.#heard = true;
       this.#followGoesOn();
     }, AWARENESS_TIMEOUT_MS);
   }
+
+  /** Every awareness message, renewals included: what was heard, and when, on the monotonic clock. */
+  heard = (change: { added: number[]; updated: number[]; removed: number[] }, origin: unknown): void => {
+    if (typeof origin === 'string') return;
+    const now = performance.now();
+    this.#lastMessage = now;
+    for (const id of [...change.added, ...change.updated]) this.#lastOf.set(id, now);
+  };
 
   /** Stops the wait for the board after a reconnect. */
   destroy(): void {
@@ -144,8 +160,13 @@ export class Presence {
    * Reads the others again; the view follows the one followed. A removal of origin `connection` is
    * this device's own drop, which removes everyone before the status says so.
    */
-  changed = (_change?: unknown, origin?: unknown): void => {
+  changed = (change?: { removed?: number[] }, origin?: unknown): void => {
     if (origin === 'connection') this.#heard = false;
+    // A removal by the wall clock after a sleep or a clock set forward: decided again once heard.
+    if (origin === 'timeout' && timedOutUnheard(performance.now(), this.#lastMessage, (change?.removed ?? []).map((id) => this.#lastOf.get(id)), AWARENESS_TIMEOUT_MS)) {
+      this.#heard = false;
+      this.#awaitHearing();
+    }
     const live = this.#live();
     if (!live) return;
     const all = peersOf(live.awareness.getStates(), this.#self, t('app.whiteboards.someone'));

@@ -140,6 +140,15 @@ export function followEnds(person: Pick<Person, 'views'> | undefined, begunPrese
   return begunPresenting && !person.views.some((view) => view.presenting !== undefined) ? 'presenting_ended' : undefined;
 }
 
+/**
+ * Whether a removal by the awareness timeout says nothing of the person: the library judges by the
+ * wall clock, so after a sleep or a clock set forward it removes everyone. On the monotonic clock,
+ * this device then heard no message for the timeout, or heard a removed view within it.
+ */
+export function timedOutUnheard(now: number, lastMessage: number, lastOfRemoved: readonly (number | undefined)[], timeout: number): boolean {
+  return now - lastMessage >= timeout || lastOfRemoved.some((at) => at !== undefined && now - at < timeout);
+}
+
 /** The person who presents (§10.3): the first whose view says which frame it shows (D-21). */
 export function presenterOf(people: readonly Person[]): Person | undefined {
   return people.find((person) => person.views.some((view) => view.presenting !== undefined));

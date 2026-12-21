@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, othersOf, toldState, peersOf, peopleOf, pointsOnTurn, presenterOf, presentingStarts, followEnds, restoredVersion, restorer, revealer, startedPresenting, summoner, trailOf, trailedOf, viewCentre } from './peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, othersOf, toldState, peersOf, peopleOf, pointsOnTurn, presenterOf, presentingStarts, followEnds, restoredVersion, restorer, timedOutUnheard, revealer, startedPresenting, summoner, trailOf, trailedOf, viewCentre } from './peers.ts';
 
 const states = new Map<number, unknown>([
   [1, { name: 'Me', cursor: { x: 0, y: 0 } }],
@@ -268,4 +268,19 @@ test('a follow is held while this device has not heard from the board since its 
   assert.equal(followEnds(undefined, true, false), undefined);
   assert.equal(followEnds(ana, false, false), undefined);
   assert.equal(followEnds(undefined, false, true), 'left', 'heard from everyone, the person is gone');
+});
+
+// The awareness library removes a state by the wall clock (origin `timeout`). Waking from sleep, or
+// a clock set forward, removes everyone though nobody left: measured on the monotonic clock, this
+// device heard nothing for the timeout, or heard the removed person within it.
+test('a removal by the timeout is held as unheard where this device slept or its clock jumped', () => {
+  const timeout = 30_000;
+  // Messages arrived until a moment ago, the person's last renewal 31 s ago: they dropped.
+  assert.equal(timedOutUnheard(100_000, 99_000, [69_000], timeout), false);
+  // Nothing heard from anyone for 60 s: this device was asleep or cut off.
+  assert.equal(timedOutUnheard(100_000, 40_000, [40_000], timeout), true);
+  // The person was heard 2 s ago: the wall clock jumped, the monotonic one did not.
+  assert.equal(timedOutUnheard(100_000, 98_000, [98_000], timeout), true);
+  // A person never heard on this clock is judged by this device's own hearing alone.
+  assert.equal(timedOutUnheard(100_000, 99_000, [undefined], timeout), false);
 });
