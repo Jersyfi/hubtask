@@ -1358,10 +1358,13 @@ name still blocks the fold. An old pod refuses a request body member it does not
 `presentation/rest/ContainerController.go:36-45`), so a new client sends `before_restore_of` only
 where `Capabilities.features.whiteboard_restore_marker` is true (`contract.md` §5.4). A request
 that still reaches an old pod in the window is answered 422, and the client names the kept version
-as today instead. A new pod marks instead of naming. An old pod's retention thins only unnamed
-versions, and it does not read the marker, so during the window an old pod's pass could thin a
-marked, unnamed version that is not the newest of its day. Owner-visible only as a lost "before
-the restore" version on a board restored during the update window; named, not prevented.
+as today instead. A new client sends the restorer's name together with the marker: an old pod
+does not read the marker, so a marked, unnamed version would be folded into by the restore's own
+save if that save reached an old pod within ten minutes, and the restored scene would overwrite
+the version kept before it; the name blocks that fold on either pod, and the history pane shows
+the marker's words in place of the name. A version marked through another door without a name has
+no such guard in the window, and an old pod's retention, which does not read the marker, could
+thin it where it is not the newest of its day; named, not prevented.
 
 **Queries:**
 - `db/queries/Whiteboard.sql`: `ListWhiteboardVersions` (`:121-126`), `FindWhiteboardVersion`

@@ -66,7 +66,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | 2 Files, erasure and privacy | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959) | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: the single mode's words, the read across gone workspaces, a guest as owner | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | closed (2026-12-21): CI by hand green on `0e09aa482` (run 50759855037, the Android shell job on its second attempt: the package server had refused a download); open with the owner: `:reorder` of a collection asks at its hub, queued edits after a restore that replaces a workspace | `stages/s4.md` |
-| 5 Live documents and the sync engine | in progress (2026-12-21): cut; 5a built and its review answered; 5b steps 4 to 7 built, their review and its second review answered, the paths of a kept change held by tests; step 8 built; step 9's server half built (`1c63aeff5`); next the walks with `RECORD=1`, then step 9's web app | `stages/s5.md` |
+| 5 Live documents and the sync engine | in progress (2026-12-21): cut; 5a built and its review answered; 5b steps 4 to 7 built, their review and its second review answered, the paths of a kept change held by tests; steps 8 and 9 built; step 11 built but for its walks; the review of step 8 and 9 answered in part; next step 10, then the review's findings 1, 2, 4, 8 | `stages/s5.md` |
 | 5p1 Page restore, Part 1 | open | `stages/s5.md` |
 | 5p2 Page restore, Part 2, after its own review | open | `stages/s5.md` |
 | 6 Design system, accessibility, phone, messages, tour | open | `stages/s6.md` |
@@ -88,10 +88,13 @@ State on 2026-12-21:
   quota refusal after a restaging bounded, the local refusal synced, live changes carried in runs,
   a leave's sweep in order. Step 8 built (the too-large state with *Try again* on the page and
   the board, a reader told of private mode); step 9's server half built (migration 0490, the mark,
-  retention, the feature key; C-136, C-137). Next, exactly: `make e2e SUITES="pageopen
-  whiteboardsession" RECORD=1`, the `pnpm -r` lanes, `make verify`, `make gate-integration`,
-  `make gate-data` (none ran on `1c63aeff5`); then step 9's web app (`s5.md`, *Not done*); then
-  steps 10 and 11. Open under *Not done*: the
+  retention, the feature key; C-136). The sixth worker: the naming body without `name` takes the
+  name away again (C-138), two scene differences fixed, step 9's web app (the mark sent with the
+  name, C-139; seconds and the mark's words), step 11's four changes with unit tests (its walks
+  open), the review of step 8 and 9's findings 3, 5, 6, 7, 9 answered (`s5.md`, *Reviews*).
+  Next, exactly: `make gate-data`; step 10 (#1964: contract, `TrashedReferenceTargets`, the
+  readers of a trashed restricted page, the four client places, scene `live-trashed-card`); the
+  review's findings 1, 2, 4 and 8; step 11's walks (`s5.md`, *Not done*); then 5d. Open under *Not done*: the
   focus and the glyph on the import's *Try again* (stage 6), a reservation whose process died, the
   store rewritten per offline keystroke, the server storing an update it cannot apply. For the
   owner (`s5.md`): an awareness identifier is unique per process only, a refused claim is not
