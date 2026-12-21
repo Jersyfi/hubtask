@@ -770,16 +770,21 @@ for one.
   document's, else the one last read. A board's awareness
   carries, beside the cursor and the selection, `account`, `name`, `writes`, `saves`, the view's
   centre (`view`), *Bring everyone to me* (`summon`), a *Reveal* (`reveal`), a version brought back
-  (`restore`), the frame presented (`presenting`) and the presenter's `trail`. The server relays
-  awareness as it arrives and judges none of it, so what a board reads from it - who saves, who
-  calls everyone, who revealed - is the clients' word.
+  (`restore`), the frame presented (`presenting`) and the presenter's `trail`. The server owns
+  each connection's client identifiers, at most 32 a connection, and stamps every state from its
+  owner: `account`, and `writes` only for an owner that may write, capped at the scene version it
+  saves; the rest of a state is the clients' word, so who calls everyone or who revealed is
+  theirs, while who saves rests on the stamp.
   Offline, an open board keeps being drawn on and merges when the connection is back.
 * **Unsent words are kept on the device.** A writer's local changes of a page or a board that no
-  answered connection carried yet are merged into one update and kept in the account's own store
+  answered connection carried yet are kept as they were recorded in the account's own store
   (collection `live_unsent`, one of the device's own collections: emptying a stale copy keeps it,
   sign-out deletes it with the store). A document opened again applies them before it connects and
-  sends them in its answer to the server's vector; the status line says how many changes wait, and
-  leaving the page while any wait asks first (`packages/editor` `UpdateKeeper`,
+  sends them in its answer to the server's vector - whole where the difference fits in 1 MiB, else
+  one by one; a single change past the bound is refused (`realtime.update_too_large`, or `1009`
+  past the read limit), not retried, and said with *Try again* once the person made it smaller.
+  Every hand-out ends with the server's `102`, a reader's too. The status line says how many
+  changes wait, and leaving the page while any wait asks first (`packages/editor` `UpdateKeeper`,
   `apps/webapp/src/lib/data/unsentdocs.ts`). A tab never opened again on that device leaves them
   there until the next sign-in or sign-out.
 * **An entry's presence** (kind `entry`) is awareness alone: who has the entry open and who is
