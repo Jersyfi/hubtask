@@ -66,7 +66,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | 2 Files, erasure and privacy | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959) | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: the single mode's words, the read across gone workspaces, a guest as owner | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | closed (2026-12-21): CI by hand green on `0e09aa482` (run 50759855037, the Android shell job on its second attempt: the package server had refused a download); open with the owner: `:reorder` of a collection asks at its hub, queued edits after a restore that replaces a workspace | `stages/s4.md` |
-| 5 Live documents and the sync engine | in progress (2026-12-21): cut; 5a built and its review answered; 5b steps 4 to 7 built, their review and its second review answered, the paths of a kept change held by tests; steps 8 and 9 built; step 11 built but for its walks; the review of step 8 and 9 answered in part; next step 10, then the review's findings 1, 2, 4, 8 | `stages/s5.md` |
+| 5 Live documents and the sync engine | in progress (2026-12-21): cut; 5a built and its review answered; 5b steps 4 to 7 built, their review and its second review answered, the paths of a kept change held by tests; steps 8 and 9 built; step 11 built but for its walks; the review of step 8 and 9 answered whole; next step 10, then step 11's walks | `stages/s5.md` |
 | 5p1 Page restore, Part 1 | open | `stages/s5.md` |
 | 5p2 Page restore, Part 2, after its own review | open | `stages/s5.md` |
 | 6 Design system, accessibility, phone, messages, tour | open | `stages/s6.md` |
@@ -92,14 +92,17 @@ State on 2026-12-21:
   name away again (C-138), two scene differences fixed, step 9's web app (the mark sent with the
   name, C-139; seconds and the mark's words), step 11's four changes with unit tests (its walks
   open), the review of step 8 and 9's findings 3, 5, 6, 7, 9 answered (`s5.md`, *Reviews*).
-  Next, exactly: `make gate-data`; step 10 (#1964: contract, `TrashedReferenceTargets`, the
-  readers of a trashed restricted page, the four client places, scene `live-trashed-card`); the
-  review's findings 1, 2, 4 and 8; step 11's walks (`s5.md`, *Not done*); then 5d. Open under *Not done*: the
+  The seventh worker: the review's findings 1, 2, 4 and 8 answered (C-141: a quota refusal is
+  the server's `capacity.media_bytes`, each wait under a new key, a file refused for quota keeps
+  its bytes until sent again or dismissed, every refused file says whether it is on the device;
+  two tabs keep their live records apart, and each record its count). Next, exactly: step 10
+  (#1964: contract, `TrashedReferenceTargets`, the readers of a trashed restricted page, the four
+  client places, scene `live-trashed-card`); step 11's walks (`s5.md`, *Not done*); then 5d. Open under *Not done*: the
   focus and the glyph on the import's *Try again* (stage 6), a reservation whose process died, the
   store rewritten per offline keystroke, the server storing an update it cannot apply. For the
   owner (`s5.md`): an awareness identifier is unique per process only, a refused claim is not
   told to its client, live words a tab closes on, sign-out deleting kept words unasked, and a
-  file that cannot be uploaded losing its bytes or holding back what follows it.
+  file whose staging the server would not delete holding back what follows it.
 
 - Stage 4 (`stages/s4.md`): steps 1 to 9 built, P-S4-21 fixed, the interim review of steps 1 to 7
   and checkpoint 4's review of steps 8 and 9 answered, and the re-review of its fixes (*Reviews*).
