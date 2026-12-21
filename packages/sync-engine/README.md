@@ -189,8 +189,12 @@ with the next pull.
 `holdsFiles` keeps its bytes in the store's `files` under the operation's identifier and queues a
 step in order. The push uploads it first (`POST /media`, the bytes through `transfer`,
 `:confirm`, all under the operation as `Idempotency-Key`), turns the step into the `SET_ADD` that
-attaches the object, and only then pushes what was made after it; a refusal at upload is kept in
-`rejected` with its code, and the bytes leave the store either way. Until then the bytes are the
+attaches the object, and only then pushes what was made after it. A step repeated after a
+release is staged from its key's record with the first address: a file already sealed is
+confirmed under the same key, an address the content route refuses is staged once more under a new
+key. A refusal of the file itself is kept in `rejected` with its code, and the bytes leave the
+store; a busy server or a sign-in that lapsed keeps the step and its bytes for the next push. Until
+then the bytes are the
 device's own: emptying the copy keeps them. Without `holdsFiles` — the
 browser, whose store is not encrypted — `capture` is refused with `sync.needs_connection`.
 

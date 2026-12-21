@@ -968,7 +968,8 @@ export class SyncEngine {
   /**
    * A captured file's upload: staged, its bytes put where the server says, confirmed, and the
    * step turned into the `SET_ADD` that attaches it. False when the server could not be reached,
-   * which leaves the step where it was; a refusal is recorded on the change and the push goes on.
+   * which leaves the step where it was; a refusal of the file is recorded on the change and the
+   * push goes on.
    */
   async #upload(queue: Queue, pending: PendingMutation, session: AbortSignal): Promise<boolean> {
     const file = pending.file;
@@ -981,19 +982,37 @@ export class SyncEngine {
     };
     try {
       if (!file || bytes === undefined) throw new TransportError('problem', { detailCode: 'sync.capture_lost' });
-      const staged = (await this.#attempt(inSession(() => this.#transport.send<{ id: string; upload?: { url?: string } }>('POST', '/media', {
-        file_name: file.fileName, content_type: file.contentType, size: file.size, usage: 'ATTACHMENT',
-      }, this.#options({ idempotencyKey: pending.id }))), session)).body;
-      const url = staged.upload?.url;
-      if (!url) throw new TransportError('problem', { detailCode: 'media.upload_target_missing' });
-      await inSession(() => this.#transport.transfer({
+      const stage = async (key: string) => {
+        const staged = (await this.#attempt(inSession(() => this.#transport.send<{ id: string; upload?: { url?: string } }>('POST', '/media', {
+          file_name: file.fileName, content_type: file.contentType, size: file.size, usage: 'ATTACHMENT',
+        }, this.#options({ idempotencyKey: key }))), session)).body;
+        const url = staged.upload?.url;
+        if (!url) throw new TransportError('problem', { detailCode: 'media.upload_target_missing' });
+        return { id: staged.id, url };
+      };
+      const put = (url: string) => inSession(() => this.#transport.transfer({
         url, method: 'PUT', body: bytes as Blob | ArrayBuffer | Uint8Array,
         ...(file.contentType ? { contentType: file.contentType } : {}),
         timeoutMs: CAPTURE_BASE_MS + Math.ceil((file.size / CAPTURE_FLOOR_BYTES_PER_SECOND) * 1000),
         signal: session,
       }))();
+      let key = pending.id;
+      let staged = await stage(key);
+      try {
+        await put(staged.url);
+      } catch (cause) {
+        if (session.aborted || !(cause instanceof TransportError) || notNow(cause)) throw cause;
+        // A step repeated after a release is staged from its key's record, with the first address:
+        // a file the server sealed then is confirmed under the same key, and an address past its
+        // window is staged once more under a new key. A refusal of the new address is the server's.
+        if (cause.detailCode !== 'media.already_confirmed') {
+          key = mintUuidV7(this.#clock);
+          staged = await stage(key);
+          await put(staged.url);
+        }
+      }
       const sealed = (await this.#attempt(inSession(() => this.#transport.send<{ id: string }>(
-        'POST', `/media/${staged.id}:confirm`, undefined, this.#options({ idempotencyKey: pending.id }),
+        'POST', `/media/${staged.id}:confirm`, undefined, this.#options({ idempotencyKey: key }),
       )), session)).body;
       // The step stays queued: the same account's next push repeats it under the same key.
       if (session.aborted) return false;
@@ -1002,7 +1021,7 @@ export class SyncEngine {
     } catch (cause) {
       // An ended session is neither a failed attempt nor the server's refusal.
       if (session.aborted) return false;
-      if (cause instanceof TransportError && unreachable(cause)) {
+      if (cause instanceof TransportError && notNow(cause)) {
         await queue.failed([pending]);
         return false;
       }
@@ -2225,6 +2244,15 @@ function settledBefore(waiting: readonly PendingMutation[], limit: number): numb
 /** A failure that never reached the server: no answer at all, or none in time. */
 function unreachable(error: TransportError): boolean {
   return error.kind === 'offline' || error.kind === 'timeout';
+}
+
+/**
+ * An answer that refuses an upload for now and not for good: unreachable, a busy server, a
+ * sign-in that could not be renewed. The file stays queued with its bytes; only a refusal of
+ * the file itself lets them go.
+ */
+function notNow(error: TransportError): boolean {
+  return error.isRetryable || isRefusal(error);
 }
 
 /** What `:pull` answers, narrowed to what the engine reads of it. */

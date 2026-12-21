@@ -17,7 +17,7 @@ import { SqliteStorage, copyNameFor } from '../src/storage/SqliteStorage.ts';
 import { FILES, QUEUE, REJECTED } from '../src/queue.ts';
 import { Replica } from '../src/replica.ts';
 import type { ChangeRecord, QueuedWrite, StoredRecord, SyncMutation, SyncMutationResult } from '../src/schema.ts';
-import type { RequestOptions, Response, Storage } from '../src/ports.ts';
+import type { ByteTransfer, RequestOptions, Response, Storage } from '../src/ports.ts';
 import { FakeTransport, FixedClock } from './fakes.ts';
 import { FakeShell } from './fakeShell.ts';
 
@@ -26,6 +26,7 @@ const ITEM = '0192f000-0000-7000-8000-000000000001';
 const REMINDER = '0192f000-0000-7000-8000-0000000000a1';
 const LABEL = '0192f000-0000-7000-8000-0000000000e1';
 const MEDIA = '0192f000-0000-7000-8000-0000000000d1';
+const RESTAGED = '0192f000-0000-7000-8000-0000000000d2';
 
 const WORKSPACE: readonly ChangeRecord[] = [
   { op: 'UPSERT', entity: 'container', entity_id: COLLECTION, container_id: null, payload: { id: COLLECTION, type: 'COLLECTION', name: 'Inbox', parent_id: null, version: 1 } } as ChangeRecord,
@@ -55,6 +56,12 @@ class Server extends FakeTransport {
   readonly bearers: (readonly [string, string | undefined])[] = [];
   /** What happens on the device once a request arrived, before it is answered. */
   onSend: ((path: string) => Promise<void>) | undefined;
+  /** Each staging's key, and the object it staged: a repeated key is answered from its record. */
+  readonly staged = new Map<string, { id: string; url: string }>();
+  /** The objects confirmed: the content route refuses their bytes (`media.already_confirmed`). */
+  readonly sealed = new Set<string>();
+  /** Upload addresses past their window: refused as the content route refuses an expired token. */
+  readonly lapsed = new Set<string>();
 
   override async send<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body: unknown, options: RequestOptions): Promise<Response<T>> {
     if (this.down) throw new TransportError('offline');
@@ -63,9 +70,17 @@ class Server extends FakeTransport {
     await this.onSend?.(path);
     if (path === '/media') {
       if (this.refuseMedia) throw this.refuseMedia;
-      return { status: 201, body: { id: MEDIA, upload: { url: 'https://store.example/put' } } as T };
+      const key = options.idempotencyKey ?? '';
+      const object = this.staged.get(key)
+        ?? (this.staged.size === 0 ? { id: MEDIA, url: 'https://store.example/put' } : { id: RESTAGED, url: 'https://store.example/put-again' });
+      this.staged.set(key, object);
+      return { status: 201, body: { id: object.id, upload: { url: object.url } } as T };
     }
-    if (path === `/media/${MEDIA}:confirm`) return { status: 200, body: { id: MEDIA, status: 'READY' } as T };
+    const confirmed = /^\/media\/(.+):confirm$/.exec(path)?.[1];
+    if (confirmed) {
+      this.sealed.add(confirmed);
+      return { status: 200, body: { id: confirmed, status: 'READY' } as T };
+    }
     if (path !== '/sync:push') return super.send<T>(method, path, body, options);
     const request = body as { mutations: SyncMutation[] };
     this.pushes.push(request);
@@ -88,6 +103,19 @@ class Server extends FakeTransport {
       } as SyncMutationResult;
     });
     return { status: 200, body: { results, cursor: 'c-after-push' } as T };
+  }
+
+  override async transfer(transfer: ByteTransfer): Promise<void> {
+    const object = [...this.staged.values()].find((each) => each.url === transfer.url);
+    if (object && this.sealed.has(object.id)) {
+      this.transfers.push(transfer);
+      throw new TransportError('problem', { status: 409, code: 'conflict', detailCode: 'media.already_confirmed' });
+    }
+    if (this.lapsed.has(transfer.url)) {
+      this.transfers.push(transfer);
+      throw new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'media.upload_expired' });
+    }
+    return super.transfer(transfer);
   }
 }
 
@@ -245,6 +273,20 @@ test('a refused upload shows on the change with its code, and the rest of the qu
   assert.equal(engine.queueState.count, 0);
 });
 
+// "Not now" is not "not ever": a busy server or a sign-in that lapsed keeps the file for the next push.
+for (const [what, status] of [['a busy server', 503], ['a lapsed sign-in', 401]] as const) {
+  test(`an upload refused by ${what} keeps the file queued with its bytes`, async () => {
+    const { transport, engine, storage } = await synced(true);
+    await engine.capture({ itemId: ITEM, fileName: 'a.png', contentType: 'image/png', size: 1, bytes: new Uint8Array([9]) });
+    transport.down = false;
+    transport.refuseMedia = new TransportError('problem', { status, code: status === 401 ? 'unauthenticated' : 'unavailable' });
+    await engine.push();
+    assert.deepEqual(await storage.all(REJECTED), [], 'the file is not recorded as refused');
+    assert.equal((await storage.all(FILES)).length, 1, 'the bytes wait for the next push');
+    assert.equal((await storage.all<{ attempts: number }>(QUEUE))[0]?.attempts, 1);
+  });
+}
+
 // A shared device: the next person signs in while the last one's file is on its way. Nothing of
 // the upload goes out under the next bearer, and the step waits, untouched, for the same account.
 for (const [step, path] of [['staged', '/media'], ['confirmed', `/media/${MEDIA}:confirm`]] as const) {
@@ -267,6 +309,36 @@ for (const [step, path] of [['staged', '/media'], ['confirmed', `/media/${MEDIA}
     assert.equal(waiting.length, 1);
     assert.equal(waiting[0]!.attempts, 0, 'an ended session is no failed attempt');
     assert.equal((await storage.all(FILES)).length, 1, 'the bytes wait for the same account');
+  });
+}
+
+// The same account signs in again after a release that landed while its upload was on its way:
+// the staging is answered from its key's record, with the first address. A file the server
+// already sealed is confirmed under the same key; an address past its window is staged anew.
+for (const [moment, path] of [['once confirmed', '/media/' + MEDIA + ':confirm'], ['once staged and the address lapsed', '/media']] as const) {
+  test(`the same account's push after a release that landed ${moment} attaches the file`, async () => {
+    const account = { token: 'alice' };
+    const { transport, engine, storage } = await synced(true, new MemoryStorage(), () => account.token);
+    await engine.capture({ itemId: ITEM, fileName: 'a.png', contentType: 'image/png', size: 2, bytes: new Uint8Array([4, 2]) });
+    transport.down = false;
+    transport.onSend = async (sent) => {
+      if (sent !== path) return;
+      transport.onSend = undefined;
+      await engine.release();
+    };
+    await engine.push();
+    await settle();
+    if (path === '/media') transport.lapsed.add('https://store.example/put');
+    await engine.attach(storage, { platform: 'linux', displayName: 'test' });
+    await settle();
+    await engine.push();
+    assert.deepEqual(await storage.all(REJECTED), [], 'the file is not recorded as refused');
+    assert.equal((await storage.all(FILES)).length, 0, 'the bytes left the store once attached');
+    assert.equal((await storage.all(QUEUE)).length, 0);
+    const attached = transport.pushes.flatMap((push) => push.mutations).filter((m) => m.kind === 'SET_ADD');
+    assert.deepEqual(attached.map((m) => m.element), [path === '/media' ? RESTAGED : MEDIA]);
+    if (path === '/media') assert.equal(transport.staged.size, 2, 'a lapsed address is staged anew under a new key');
+    else assert.equal(transport.staged.size, 1, 'a sealed file is not staged again');
   });
 }
 
