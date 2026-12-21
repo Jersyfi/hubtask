@@ -29,3 +29,9 @@ test('a failed head says so in words beside a mark, in the danger text, and show
 test('Try again is a button with its words and a mark, shown only with its action', () => {
   assert.match(markup, /\{#if retryLabel && onretry\}[\s\S]*<Button[^>]*icon="rotate-cw"[^>]*onclick=\{onretry\}[^>]*>\{retryLabel\}<\/Button>/);
 });
+
+// A failed head shows no name, only "…" while unread: the region is named by the failure's words,
+// so a screen reader hears it (scene `live-embed-failed`, its accessibility note).
+test('a failed head names its region by the failure', () => {
+  assert.match(markup, /<section class="live" aria-label=\{failedLabel \?\? title\}/);
+});

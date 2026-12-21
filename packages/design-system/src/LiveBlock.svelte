@@ -24,7 +24,7 @@
     /** The way to the original, in words ("Open in tasks"); absent where the reader may not open it. */
     openLabel?: string;
     onopen?: () => void;
-    /** Where the original could not be read: what the head says in place of its title, and no "Live". */
+    /** Where the original could not be read: the head's words and the region's name; no "Live". */
     failedLabel?: string;
     /** "Try again", in the reader's words; shown with `onretry` on a failed head. */
     retryLabel?: string;
@@ -35,7 +35,7 @@
   const { title, icon, product, color = 'brand', liveLabel, openLabel, onopen, failedLabel, retryLabel, onretry, children }: Props = $props();
 </script>
 
-<section class="live" aria-label={title} data-live-block>
+<section class="live" aria-label={failedLabel ?? title} data-live-block>
   <div class="head">
     <ProductTile {icon} {product} {color} size="sm" />
     {#if failedLabel}
