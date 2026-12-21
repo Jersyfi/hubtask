@@ -397,7 +397,8 @@ stamped in the transaction of the log entry naming the field — a server readin
 the device's for a push. A push's reading is compared per field: the later wins, a tie is broken by
 device identifier as `HLC.Compare` does, and a winning field is applied through the use case that
 owns it, as the pushing person, under the device's reading. A field with no row loses to any
-reading; rows are not backfilled.
+reading; rows are not backfilled. After a restore that replaces the workspace, which takes every
+row, a queued edit wins over the restored value ([backup-restore.md](./backup-restore.md) §8.3).
 
 The write side distinguishes an absent field from an empty one all the way down from the merge
 patch ([api-guidelines.md](./api-guidelines.md) §5).

@@ -346,6 +346,13 @@ still asked because the archive is read through the caller's own workspace's tar
    the transaction recording its success, so devices resynchronise
    ([offline-sync.md](./offline-sync.md) §3.1); a dry run and a `NEW_TENANT` restore advance nothing.
 
+**A queued offline edit wins over the restored value.** A `REPLACE_TENANT` restore takes every
+field clock with it (`field_clock`), and a device answered `sync.cursor_too_old` keeps its queue.
+A field the server never stamped loses to any reading ([offline-sync.md](./offline-sync.md) §4.2),
+so each edit a device queued before the restore and pushes after it lands over the restored value,
+however old its reading. Refusing such an edit or showing it as a conflict would be a new merge
+rule; none is built.
+
 **Every column comes back or is left out by name.** The export writes the whole row; each import
 statement names the columns it writes (`db/queries/BackupImport.sql`), and a column it does not
 name would be dropped without a word. `TestARestoreWritesBackEveryColumnTheSchemaHolds` compares
