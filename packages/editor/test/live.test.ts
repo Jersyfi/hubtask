@@ -548,3 +548,46 @@ test('newcomers whose states together pass the server\'s bound are answered in s
   }));
   for (const each of others) assert.ok(carried.has(each.clientID), 'a newcomer was not carried');
 });
+
+/** A state vector as the protocol writes it: each writer's identifier and its clock. */
+function vectorOf(vector: ReadonlyMap<number, number>): Uint8Array {
+  const encoder = encoding.createEncoder();
+  encoding.writeVarUint(encoder, vector.size);
+  for (const [client, clock] of vector) {
+    encoding.writeVarUint(encoder, client);
+    encoding.writeVarUint(encoder, clock);
+  }
+  return encoding.toUint8Array(encoder);
+}
+
+// Tried first (contract.md §5.2, P-S5-5): whether the merge library can cut a writer's difference
+// into parts under the server's bound. Its numbers stand in stages/s5.md, *Measurements*. Cut by
+// writer, one person's offline words stay one part past the bound, and every part repeats the
+// whole delete set; the updates as they were recorded are each under it. So the client sends the
+// recorded updates one by one (the second outcome).
+test('trial: a difference cut by writer keeps one writer whole and repeats the delete set; the recorded updates stay under the bound', () => {
+  const BOUND = 1 << 20;
+  const other = new Y.Doc();
+  other.clientID = 1;
+  other.getText('t').insert(0, 'x'.repeat(200 * 1024));
+  const device = new Y.Doc();
+  device.clientID = 2;
+  Y.applyUpdate(device, Y.encodeStateAsUpdate(other));
+  const server = Y.decodeStateVector(Y.encodeStateVector(device));
+  const recorded: Uint8Array[] = [];
+  device.on('update', (update: Uint8Array) => recorded.push(update));
+  // Ten thousand scattered deletions of the other writer's words, then 3 MiB typed offline in
+  // updates of 300 KiB, as a person makes them.
+  const text = device.getText('t');
+  device.transact(() => { for (let at = 0; at < 10_000; at += 1) text.delete(at * 10, 1); });
+  for (let at = 0; at < 10; at += 1) text.insert(text.length, String(at).repeat(300 * 1024));
+
+  const current = Y.decodeStateVector(Y.encodeStateVector(device));
+  const part = (writer: number) => Y.encodeStateAsUpdate(device, vectorOf(new Map([...current].map(([client, clock]) => [client, client === writer ? server.get(client) ?? 0 : clock])))).byteLength;
+  const deleteSet = Y.encodeStateAsUpdate(device, Y.encodeStateVector(device)).byteLength;
+  assert.ok(part(2) > 3 * BOUND - 100_000, `the person's own part is ${part(2)} bytes`);
+  assert.equal(part(1), deleteSet, 'a writer with nothing new still carries the whole delete set');
+  assert.ok(deleteSet > 30_000, `the delete set is ${deleteSet} bytes`);
+  assert.equal(recorded.length, 11);
+  assert.ok(recorded.every((update) => update.byteLength < BOUND), `the largest recorded update is ${Math.max(...recorded.map((u) => u.byteLength))} bytes`);
+});
