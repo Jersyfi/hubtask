@@ -1100,3 +1100,57 @@ test('two moves refused as an unknown kind in two pushes ask under one reason, a
   await engine.push();
   assert.deepEqual(Object.values(await engine.resynchronisations()), ['pending'], 'one reason, asked again');
 });
+
+/**
+ * An entry's read on a store that answers it offline, the transport refusing reads while down, and
+ * what the screen was shown, in order, as `source:title`.
+ */
+async function pushedWhileRead() {
+  const { transport, engine } = await synced(new MemoryStorage(), new FixedClock(1_700_000_000_000), {
+    storeFor: async (request, storage) => (await storage.get<{ document: unknown }>('items', request.path.split('/').at(-1) as string))?.document,
+  });
+  const get = transport.get.bind(transport);
+  (transport as { get: typeof transport.get }).get = async (path, options) => {
+    if (transport.down) throw new TransportError('offline');
+    return get(path, options);
+  };
+  const shown: string[] = [];
+  engine.subscribe<{ title: string }>({ path: `/items/${ITEM}` }, (state) => {
+    if (state.status === 'ready') shown.push(`${state.source}:${state.data.title}`);
+  });
+  await settle();
+  transport.down = true;
+  await engine.mutate('PATCH', `/items/${ITEM}`, { title: 'Offline edit' }, { invalidates: [`/items/${ITEM}`] });
+  await settle();
+  transport.down = false;
+  let release!: () => void;
+  transport.held = new Promise<void>((resolve) => { release = resolve; });
+  const pushing = engine.push();
+  await settle();
+  // A stream record or a screen opening asks the entry while the push is on its way.
+  await engine.refresh({ path: `/items/${ITEM}` });
+  await settle();
+  const since = shown.length;
+  return { transport, pushing, release, shown, since };
+}
+
+test('a read answered while a queued push is on its way is held until the push lands', async () => {
+  const { transport, pushing, release, shown, since } = await pushedWhileRead();
+  transport.answer(`/items/${ITEM}`, { id: ITEM, title: 'Offline edit', version: 4 });
+  release();
+  await pushing;
+  await settle();
+  assert.ok(shown.slice(0, since).some((each) => each.endsWith(':Offline edit')), 'the prediction was never shown');
+  assert.deepEqual(shown.slice(shown.findIndex((each) => each.endsWith(':Offline edit'))).filter((each) => each.endsWith(':Buy milk')), [], 'the older value was shown over the person\'s edit while it was pushed');
+  assert.equal(shown.at(-1), 'server:Offline edit');
+});
+
+test('a read held behind a push that does not reach the server leaves the prediction shown', async () => {
+  const { transport, pushing, release, shown } = await pushedWhileRead();
+  transport.dropNextAnswer = true;
+  release();
+  await pushing;
+  await settle();
+  assert.deepEqual(shown.slice(shown.findIndex((each) => each.endsWith(':Offline edit'))).filter((each) => each.endsWith(':Buy milk')), [], 'the older value was shown over the queued edit');
+  assert.ok(shown.at(-1)?.endsWith(':Offline edit'));
+});

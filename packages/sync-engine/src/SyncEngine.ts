@@ -1165,6 +1165,10 @@ export class SyncEngine {
       }
       const capture = waiting.findIndex((each) => each.kind === 'ATTACHMENT_CAPTURE');
       const pending = waiting.slice(0, settledBefore(waiting, capture < 0 ? PUSH_BATCH : Math.min(capture, PUSH_BATCH)));
+      // Held as a direct write's reads are, by what the push's own invalidation below reads again.
+      const named = pending.flatMap((mutation) => mutation.invalidates ?? []);
+      const flight = { invalidates: named.length > 0 ? named : undefined };
+      this.#hold(flight);
       let answer: { results?: readonly SyncMutationResult[]; cursor?: string | null };
       try {
         answer = (await this.#attempt(() => {
@@ -1174,6 +1178,7 @@ export class SyncEngine {
           );
         }, session)).body;
       } catch (cause) {
+        this.#unhold(flight, 'kept');
         if (session.aborted) return this.#pushEnded();
         const error = cause instanceof TransportError ? cause : undefined;
         if (error?.detailCode === 'sync.device_revoked') {
@@ -1193,6 +1198,7 @@ export class SyncEngine {
         await this.#publishQueue({ pushing: false }, session);
         return;
       }
+      this.#writing.delete(flight);
       const results = new Map((answer.results ?? []).map((result) => [String(result.op_id), result]));
       const at = this.#clock.now();
       const stale: string[] = [];
