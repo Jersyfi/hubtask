@@ -807,13 +807,17 @@ for one.
   (`realtime.update_too_large`, or `1009` past the read limit) and not retried: the editor stays
   `refused` until its *Try again* (`retry()`), and the page's status line and the board's title
   island say so, with *Try again* once the person made it smaller. Every hand-out ends with the server's `102`, a reader's too. The status line says how many
-  changes wait, each change counted once across a reload and across tabs, and leaving the page
-  while any wait asks first (`packages/editor` `UpdateKeeper`,
+  changes wait, each change counted once across a reload and by a tab that takes the others'
+  over. A tab still open whose records another tab took in still counts them too, and where it
+  types on after that opening merged them with others its count can read high; the words are
+  whole. Leaving the page while any wait asks first (`packages/editor` `UpdateKeeper`,
   `apps/webapp/src/lib/data/unsentdocs.ts`). Each tab keeps its records under its own merge client,
   so two tabs of one person on one document never replace each other's. A tab opened takes every
   other tab's records over: it keeps them under its own key, then forgets each key it took whole
-  that still holds what it read; a tab still open whose key was forgotten writes it again at its
-  next save. A tab answered sends what the other tabs keep and the server lacks, in parts under the
+  that still holds what it read, comparing and deleting in one step of the store
+  (`Storage.deleteIf`), so a save of that key in between is never deleted. A tab still open whose
+  key was forgotten holds its records in memory, and they are under the taker's key too; it
+  writes its own key again at its next save. A tab answered sends what the other tabs keep and the server lacks, in parts under the
   bound, and leaves a record past the bound to the tab that holds it. A record another record holds
   whole is counted once, and any tab forgets a record once a hand-out holds it. A record kept by a
   release before this, which names no tab, is taken over like any other. A record sent twice is
