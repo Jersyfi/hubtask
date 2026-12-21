@@ -16,6 +16,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	"github.com/Jersyfi/hubtask/core/application/service/knowledge"
 	syncservice "github.com/Jersyfi/hubtask/core/application/service/sync"
+	whiteboardservice "github.com/Jersyfi/hubtask/core/application/service/whiteboard"
 	"github.com/Jersyfi/hubtask/core/application/service/work"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
@@ -27,10 +28,11 @@ import (
 	textadapter "github.com/Jersyfi/hubtask/infrastructure/text"
 )
 
-// A page and a hub moved offline against a real database (UC-WRK-38 check 8, offline-sync.md §4.2): the push
-// calls the online move, which stamps the place's clock; a move older than that clock is MERGED
-// with the place as it stands, the online move's refusal REJECTED with the place, another
-// workspace's subject REJECTED without one, and no title or name reaches a log (rule 10).
+// A page, a board and a hub moved offline against a real database (UC-WRK-38 check 8,
+// offline-sync.md §4.2): the push calls the online move, which stamps the place's clock; a move
+// older than that clock is MERGED with the place as it stands, the online move's refusal REJECTED
+// with the place, another workspace's subject or destination REJECTED without its state, and no
+// title or name reaches a log (rule 10).
 
 func placesCatalogue(ctx context.Context, t *testing.T) *usecase.Registry {
 	t.Helper()
@@ -53,6 +55,12 @@ func placesCatalogue(ctx context.Context, t *testing.T) *usecase.Registry {
 		Audit: sink, UnitOfWork: unitOfWork, Clock: fixed, IDs: ids, Text: textadapter.Forms{},
 		Changes: changes, HLC: hybrid,
 	}
+	boards := postgres.NewWhiteboardRepository()
+	studio := whiteboardservice.Studio{
+		Boards: boards, Contents: boards, Containers: containers, Authorizer: authorizer, Reader: authorizer,
+		Audit: sink, UnitOfWork: unitOfWork, Clock: fixed, IDs: ids, Text: textadapter.Forms{},
+		Texts: space.Pages, Changes: changes, HLC: hybrid, Sizer: postgres.WhiteboardSceneSizer{},
+	}
 	writer := work.ContainerWriter{
 		Containers: containers, Authorizer: authorizer, Events: outbox, Changes: changes, Audit: sink,
 		UnitOfWork: unitOfWork, Clock: fixed, IDs: ids, HLC: hybrid, Text: textadapter.Forms{},
@@ -70,6 +78,9 @@ func placesCatalogue(ctx context.Context, t *testing.T) *usecase.Registry {
 		knowledge.CreatePage{Space: space}.Descriptor(),
 		knowledge.ReadPage{Space: space}.Descriptor(),
 		knowledge.MovePage{Space: space}.Descriptor(),
+		whiteboardservice.CreateWhiteboard{Studio: studio}.Descriptor(),
+		whiteboardservice.ReadWhiteboard{Studio: studio}.Descriptor(),
+		whiteboardservice.MoveWhiteboard{Studio: studio}.Descriptor(),
 	)
 	if err != nil {
 		t.Fatalf("building the catalogue: %v", err)
@@ -192,6 +203,70 @@ func TestAPlaceMovedOfflineLandsOnThePlacesClock(t *testing.T) {
 		Payload: map[string]any{}})
 	if result.Result != syncdomain.Rejected || result.ServerState != nil || before() != 1 {
 		t.Errorf("another workspace's hub rank answered %+v", result)
+	}
+
+	// A board moved offline, a stale move merged, another workspace's refused.
+	out, err := registry.Invoke(ctx, "CreateWhiteboard", actor, usecase.Input{"hub_id": hub.String(), "title": marker + " board"})
+	if err != nil {
+		t.Fatalf("creating a board: %v", err)
+	}
+	board := shared.ID(out.String("id"))
+	boardUnder := func(page shared.ID) int {
+		return countIn(ctx, t, `SELECT count(*) FROM whiteboard WHERE id = $1 AND parent_page_id = $2`, board.String(), page.String())
+	}
+	result = pushOne(actor, syncservice.Mutation{Kind: syncdomain.WhiteboardMove, EntityID: board, HLC: readingAt(t, 6),
+		Payload: map[string]any{"parent_page_id": parent.String()}})
+	if result.Result != syncdomain.Applied || result.ServerState["parent_page_id"] != parent.String() || boardUnder(parent) != 1 {
+		t.Fatalf("a board moved offline answered %+v", result)
+	}
+	if rows := countIn(ctx, t, `SELECT count(*) FROM field_clock WHERE entity = 'whiteboard' AND entity_id = $1 AND field = 'parent_page_id' AND hlc = $2`,
+		board.String(), readingAt(t, 6)); rows != 1 {
+		t.Errorf("the board's place was stamped %d times under the device's reading, want once", rows)
+	}
+	result = pushOne(actor, syncservice.Mutation{Kind: syncdomain.WhiteboardMove, EntityID: board, HLC: readingAt(t, -5),
+		Payload: map[string]any{"parent_page_id": nil}})
+	if result.Result != syncdomain.Merged || result.ServerState["parent_page_id"] != parent.String() || boardUnder(parent) != 1 {
+		t.Errorf("a board's move older than its place answered %+v", result)
+	}
+	result = pushOne(stranger, syncservice.Mutation{Kind: syncdomain.WhiteboardMove, EntityID: board, HLC: readingAt(t, 7),
+		Payload: map[string]any{"parent_page_id": nil}})
+	if result.Result != syncdomain.Rejected || result.ServerState != nil || boardUnder(parent) != 1 {
+		t.Errorf("another workspace's board move answered %+v", result)
+	}
+
+	// A destination in another workspace: refused, nothing moved, nothing of it told.
+	out, err = registry.Invoke(ctx, "CreateContainer", stranger, usecase.Input{"type": "HUB", "name": marker + " theirs"})
+	if err != nil {
+		t.Fatalf("creating the other workspace's hub: %v", err)
+	}
+	theirHub := shared.ID(out.String("id"))
+	out, err = registry.Invoke(ctx, "CreatePage", stranger, usecase.Input{"hub_id": theirHub.String(), "title": marker + " their page"})
+	if err != nil {
+		t.Fatalf("creating the other workspace's page: %v", err)
+	}
+	theirPage := shared.ID(out.String("id"))
+	tells := func(result syncservice.Result) bool {
+		for _, value := range result.ServerState {
+			if text, ok := value.(string); ok && (text == theirPage.String() || text == theirHub.String() || strings.Contains(text, "theirs") || strings.Contains(text, "their page")) {
+				return true
+			}
+		}
+		return false
+	}
+	result = pushOne(actor, syncservice.Mutation{Kind: syncdomain.PageMove, EntityID: moved, HLC: readingAt(t, 8),
+		Payload: map[string]any{"parent_id": theirPage.String()}})
+	if result.Result != syncdomain.Rejected || tells(result) || parentOf(moved) != 1 {
+		t.Errorf("a page moved under another workspace's page answered %+v", result)
+	}
+	result = pushOne(actor, syncservice.Mutation{Kind: syncdomain.WhiteboardMove, EntityID: board, HLC: readingAt(t, 9),
+		Payload: map[string]any{"parent_page_id": theirPage.String()}})
+	if result.Result != syncdomain.Rejected || tells(result) || boardUnder(parent) != 1 {
+		t.Errorf("a board moved under another workspace's page answered %+v", result)
+	}
+	result = pushOne(actor, syncservice.Mutation{Kind: syncdomain.ContainerReorder, EntityID: hub, HLC: readingAt(t, 10),
+		Payload: map[string]any{"before_container_id": theirHub.String()}})
+	if result.Result != syncdomain.Rejected || tells(result) || before() != 1 {
+		t.Errorf("a hub ranked before another workspace's hub answered %+v", result)
 	}
 
 	if strings.Contains(captured.String(), "Kept secret") {
