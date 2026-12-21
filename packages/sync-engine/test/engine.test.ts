@@ -1463,6 +1463,57 @@ test('a write that did not reach the server reads nothing again', async () => {
   assert.equal(seen.at(-1)?.status, 'ready');
 });
 
+// A write that ends without the server having it changed nothing there, so the read it held back is
+// the truth as far as anyone knows; one that timed out may have been applied, so it is asked once
+// more when the server answers again.
+test('a first read held behind a write that never left is shown, and nothing is read again', async () => {
+  const transport = new FakeTransport().answer('/items/i-1', { title: 'one' }).fail('/items/i-1/title', new TransportError('offline'));
+  const engine = new SyncEngine({ transport });
+  transport.hold('/items/i-1');
+  const { seen } = record<{ title: string }>(engine, '/items/i-1');
+  await settle();
+
+  await assert.rejects(engine.mutate('PATCH', '/items/i-1/title', { title: 'two' }, { invalidates: ['/items/i-1$'] }));
+  transport.release('/items/i-1');
+  await settle(20);
+  const last = seen.at(-1);
+  assert.equal(last?.status === 'ready' && last.data.title, 'one', 'the screen was left at loading');
+  assert.equal(transport.calls.filter((call) => call.path === '/items/i-1').length, 1, 'a write that never left read the entry again');
+});
+
+test('a first read held behind a write that timed out is shown, and asked again once the server answers', async () => {
+  const transport = new FakeTransport().answer('/items/i-1', { title: 'one' }).fail('/items/i-1/title', new TransportError('timeout'));
+  const engine = new SyncEngine({ transport });
+  transport.hold('/items/i-1');
+  const { seen } = record<{ title: string }>(engine, '/items/i-1');
+  await settle();
+
+  await assert.rejects(engine.mutate('PATCH', '/items/i-1/title', { title: 'two' }, { invalidates: ['/items/i-1$'] }));
+  transport.release('/items/i-1');
+  await settle(20);
+  assert.ok(seen.some((state) => state.status === 'ready' && state.data.title === 'one'), 'the screen was left at loading');
+  assert.equal(transport.calls.filter((call) => call.path === '/items/i-1').length, 2, 'the entry was not asked again, once');
+  assert.equal(seen.at(-1)?.status, 'ready');
+});
+
+test('data held behind a write that timed out is replaced by the answer held back', async () => {
+  const transport = new FakeTransport().answer('/items/i-1', { title: 'one' }).fail('/items/i-1/title', new TransportError('timeout'));
+  const engine = new SyncEngine({ transport });
+  const { seen } = record<{ title: string }>(engine, '/items/i-1');
+  await settle();
+
+  transport.hold('/items/i-1');
+  transport.answer('/items/i-1', { title: 'renamed by somebody else' });
+  const read = engine.refresh({ path: '/items/i-1' });
+  await settle();
+  await assert.rejects(engine.mutate('PATCH', '/items/i-1/title', { title: 'two' }, { invalidates: ['/items/i-1$'] }));
+  transport.release('/items/i-1');
+  await read;
+  await settle(20);
+  const last = seen.at(-1);
+  assert.equal(last?.status === 'ready' && last.data.title, 'renamed by somebody else', 'the screen kept the older data');
+});
+
 test('a throwing listener leaves the others served and reaches onListenerError', async () => {
   const transport = new FakeTransport().answer('/accounts/me', { id: 'a1' });
   const thrown: unknown[] = [];

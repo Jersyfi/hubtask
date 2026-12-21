@@ -484,8 +484,10 @@ export class SyncEngine {
   #dueTimer: ReturnType<typeof setTimeout> | undefined;
   readonly #onUnauthorized: () => void;
   readonly #onListenerError: (error: unknown) => void;
-  /** The direct writes on their way, by what they invalidate: `undefined` covers everything. */
+  /** The writes on their way, direct or pushed, by what they invalidate: `undefined` covers everything. */
   readonly #writing = new Set<{ readonly invalidates: readonly string[] | undefined }>();
+  /** The resources a write that timed out covered: it may have been applied, so they are read again once a call is answered. */
+  readonly #owed = new Set<string>();
   readonly #onRefresh: () => Promise<boolean>;
   readonly #storeFor: ((request: ResourceRequest, storage: Storage) => Promise<unknown>) | undefined;
   readonly #mutationFor: SyncEngineOptions['mutationFor'];
@@ -589,6 +591,7 @@ export class SyncEngine {
     try {
       const answer = await call();
       this.#reachable = true;
+      this.#askOwed();
       return answer;
     } catch (cause) {
       // A call its caller stopped says nothing about the server: it was not the server that did
@@ -780,8 +783,7 @@ export class SyncEngine {
     // A read of what the write names, answered while it is on its way, may predate it: it is not
     // published, and the write's own invalidation reads again once it ended, either way.
     const flight = { invalidates: options.invalidates };
-    this.#writing.add(flight);
-    for (const entry of this.#resources.values()) if (entry.loading && covers(flight.invalidates, entry.path)) entry.overtaken = true;
+    this.#hold(flight);
     let answer: Response<T>;
     try {
       answer = await this.#write<T>(method, path, body, options, session);
@@ -795,11 +797,13 @@ export class SyncEngine {
         this.#invalidate(options.invalidates);
         throw cause;
       }
-      if (!queue || !this.#mutationFor) throw cause;
-      const queued = await this.#enqueue(method, path, body, options);
+      const queued = queue && this.#mutationFor ? await this.#enqueue(method, path, body, options) : undefined;
+      if (queued) return queued.prediction as T;
+      // Neither sent nor queued: the reads it held back are the truth as far as anyone knows, and
+      // one that timed out may have been applied, so what it names is asked once more.
+      this.#unhold(flight, cause.kind === 'timeout' ? 'owed' : 'shown');
       // Not kept on the device: named so, where the person made it (offline-sync.md §1).
-      if (!queued) throw this.#needsConnection(cause);
-      return queued.prediction as T;
+      throw queue && this.#mutationFor ? this.#needsConnection(cause) : cause;
     }
     this.#writing.delete(flight);
     this.#invalidate(options.invalidates);
@@ -1672,6 +1676,7 @@ export class SyncEngine {
     this.#session.abort();
     this.#session = new AbortController();
     this.#chain = undefined;
+    this.#owed.clear();
   }
 
   /**
@@ -2037,6 +2042,7 @@ export class SyncEngine {
     // a reload is invisible until it lands, and lands as `ready` like the first.
     if (refusals === 0) entry.unasked = false;
     entry.overtaken = [...this.#writing].some((write) => covers(write.invalidates, entry.path));
+    entry.held = undefined;
     if (entry.state.status !== 'ready' && refusals === 0) this.#publish(entry, { status: 'loading' });
     const held = request.revalidate && entry.state.status === 'ready' && entry.state.source === 'server' &&
       entry.state.etag !== undefined && (entry.pages ?? 1) === 1
@@ -2054,19 +2060,17 @@ export class SyncEngine {
           ? this.#transport.get<T>(request.path, options)
           : this.#transport.send<T>('POST', request.path, request.body, options);
       }, session);
-      // Answered from before a write it covers: that write's invalidation reads it again.
-      if (entry.overtaken) return;
+      // Answered from before a write it covers: held until that write ends (`#unhold`).
       if (answer.status === 304) {
         if (!held) throw new TransportError('malformed', { status: 304 });
         const etag = answer.etag ?? held.etag;
         entry.etag = etag;
-        this.#publish(entry, { status: 'ready', data: held.data, at: this.#clock.now(), source: 'server', etag });
+        this.#answer(entry, { status: 'ready', data: held.data, at: this.#clock.now(), source: 'server', etag });
         return;
       }
       entry.etag = answer.etag;
       const data = (entry.pages ?? 1) > 1 ? await this.#pagesAfter(request, entry, answer.body, session) : answer.body;
-      if (entry.overtaken) return;
-      this.#publish(entry, {
+      this.#answer(entry, {
         status: 'ready',
         data,
         at: this.#clock.now(),
@@ -2220,6 +2224,46 @@ export class SyncEngine {
   /** A refused credential, told once to whoever asked to be told. */
   #noticeRefusal(cause: unknown): void {
     if (isRefusal(cause)) this.#onUnauthorized();
+  }
+
+  /** A server's answer to a read: published, or held while a write it covers is on its way. */
+  #answer<T>(entry: ResourceEntry<T>, state: ResourceState<T>): void {
+    if (entry.overtaken) entry.held = state;
+    else this.#publish(entry, state);
+  }
+
+  /** A write on its way: the reads of what it names in flight now, and those asked meanwhile, are held. */
+  #hold(flight: { readonly invalidates: readonly string[] | undefined }): void {
+    this.#writing.add(flight);
+    for (const entry of this.#resources.values()) if (entry.loading && covers(flight.invalidates, entry.path)) entry.overtaken = true;
+  }
+
+  /**
+   * A write that ended without the server having it: each read it held, no other write still
+   * holding it, is `shown`; `owed` also reads it again once a call is answered; `kept` shows it only
+   * where the screen has nothing yet, since a queued write's prediction stands over it.
+   */
+  #unhold(flight: { readonly invalidates: readonly string[] | undefined }, then: 'shown' | 'owed' | 'kept'): void {
+    this.#writing.delete(flight);
+    for (const [key, entry] of this.#resources) {
+      if (!covers(flight.invalidates, entry.path) || [...this.#writing].some((write) => covers(write.invalidates, entry.path))) continue;
+      entry.overtaken = false;
+      const held = entry.held;
+      entry.held = undefined;
+      if (held && (then !== 'kept' || entry.state.status !== 'ready')) this.#publish(entry, held);
+      if (then === 'owed') this.#owed.add(key);
+    }
+    if (this.#reachable) this.#askOwed();
+  }
+
+  #askOwed(): void {
+    if (this.#owed.size === 0) return;
+    const owed = [...this.#owed];
+    this.#owed.clear();
+    this.#reload(owed.flatMap((key) => {
+      const entry = this.#resources.get(key);
+      return entry ? [[key, entry] as [string, ResourceEntry<unknown>]] : [];
+    }));
   }
 
   #publish<T>(entry: ResourceEntry<T>, state: ResourceState<T>): void {
@@ -2493,6 +2537,8 @@ interface ResourceEntry<T> {
   awaited?: number;
   /** Whether a write covering the entry was on its way while the read in flight was: its answer is not published. */
   overtaken?: boolean;
+  /** The answer held back while such a write is on its way, shown if the write ends without the server having it. */
+  held?: ResourceState<T>;
 }
 
 /** Whether a push's refusal says the server does not know the mutation's kind. */
