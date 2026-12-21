@@ -65,7 +65,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | 1 Supply chain and CI | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: alert 153 | `stages/s1.md` |
 | 2 Files, erasure and privacy | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959) | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: the single mode's words, the read across gone workspaces, a guest as owner | `stages/s3.md` |
-| 4 The copy on the device and the offline queue | built (2026-12-21): steps 1 to 9, P-S4-21, the interim review and checkpoint 4's review answered; waiting for a re-review of the fixes and one CI run | `stages/s4.md` |
+| 4 The copy on the device and the offline queue | built (2026-12-21): steps 1 to 9, P-S4-21, the interim review, checkpoint 4's review and its re-review answered; CI run 50706611598 failed three walks, `treerank` fixed, `scrollbar` and `meanwhile` open | `stages/s4.md` |
 | 5 Live documents and the sync engine | in progress (2026-12-21): cut; 5a steps 1 to 3 built; checkpoint 5a next | `stages/s5.md` |
 | 5p1 Page restore, Part 1 | open | `stages/s5.md` |
 | 5p2 Page restore, Part 2, after its own review | open | `stages/s5.md` |
@@ -85,11 +85,13 @@ State on 2026-12-21:
   and the glyph on the import's *Try again* (stage 6). Nothing for the owner.
 
 - Stage 4 (`stages/s4.md`): steps 1 to 9 built, P-S4-21 fixed, the interim review of steps 1 to 7
-  and checkpoint 4's review of steps 8 and 9 answered (*Reviews*). Next, exactly: a re-review of
-  the checkpoint's fixes by a fresh agent, then one CI run by hand. Open under *Not done*: the
+  and checkpoint 4's review of steps 8 and 9 answered, and the re-review of its fixes (*Reviews*).
+  CI run 50706611598 failed `treerank` (fixed, C-113), `scrollbar` and `meanwhile`. Next, exactly:
+  the two open walks of that run, then one CI run by hand. Open under *Not done*: the
   waiting mark against the scene (a design-system change, for stage 6), the toast while a move
   waits (for the demo), the filing sweep after a snapshot that skipped a kind (left unbuilt). For
-  the owner: `:reorder` of a collection now asks `STRUCTURE` at its hub.
+  the owner: `:reorder` of a collection now asks `STRUCTURE` at its hub; queued edits win over a
+  replace from a backup (named, not built).
 
 - Stage 3 is built (`stages/s3.md`, *Record*). Steps 1 to 12 are built or measured; #1584
   builds no index and no rewrite in this run (C-76). Step 13 is built: #1407 in the web app
