@@ -96,8 +96,9 @@ completed, moved, sorted and trashed; labels, members and attachments added or r
 uploaded online first, §4.2); comments added; reminders and an entry's series set, changed and
 removed; a template applied; hubs, collections, label definitions and columns created, renamed and
 deleted; and, where the server answers `features.offline_moves`, a page or a board moved in its hub
-and a hub or a collection ranked among its siblings. A change to an entry, page, board or container
-the copy does not hold is refused offline, so the copy never predicts a partial record. What stays
+and a hub or a collection ranked among its siblings. A change to an entry, and a move of a page, a
+board or a container, that the copy does not hold is refused offline, so the copy never predicts a
+partial record. What stays
 online although it is structure - a container's structure, policies and privacy, a collection's
 move to another hub, a column's place, a template's definition, views - is refused offline with
 `sync.needs_connection`. A file captured offline stays refused in the browser, whose copy is not
