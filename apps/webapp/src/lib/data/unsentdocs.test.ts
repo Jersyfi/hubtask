@@ -41,6 +41,20 @@ test('two tabs keep their records side by side, and a record the release before 
   assert.deepEqual((await page.load()).map((group) => group.owner).sort(), [1, 2]);
 });
 
+// A tab still open replaced its record with another of the same size since it was read (a
+// keystroke typed over another): the record is that tab's newest, and is not forgotten.
+test('a tab\'s record is forgotten only while it holds the bytes that were read', async () => {
+  const storage = new MemoryStorage();
+  const page = keeperIn(storage, 'page', 'p1');
+  await page.save(1, [new Uint8Array([1, 2])], [1]);
+  const seen = (await page.load())[0]!;
+  await page.save(1, [new Uint8Array([3, 4])], [1]);
+  await page.forget(seen);
+  assert.deepEqual((await page.load()).map((group) => group.updates), [[new Uint8Array([3, 4])]], 'a newer record of the same size was forgotten');
+  await page.forget((await page.load())[0]!);
+  assert.deepEqual(await page.load(), []);
+});
+
 test('leaving asks while any open document holds unsent changes', () => {
   const unsent = new UnsentDocuments();
   assert.equal(unsent.waiting, 0);
