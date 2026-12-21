@@ -26,7 +26,7 @@
     replaceFromMarkdown, revealBlock, seedFromMarkdown, setPassages, taskLineOf, type Editor, type LiveRefusal, type LiveSocket, type LiveStatus, type Passage,
     type ReferenceAttrs, type ReferenceDrawing, type SelectedBlock, type TaskLine, type WikiBlock,
   } from '@hubtask/editor';
-  import type { PageRead, ReferenceTarget } from '@hubtask/sync-engine';
+  import type { PageRead, Reference } from '@hubtask/sync-engine';
 
   import { actor } from '../data/account.svelte.ts';
   import { manifest } from '../data/capabilities.svelte.ts';
@@ -44,6 +44,7 @@
   import { pageStatus } from './pagestatus.ts';
   import MentionDialog from '../entries/MentionDialog.svelte';
   import LiveEmbed from './LiveEmbed.svelte';
+  import { Resolved } from './resolved.ts';
   import { boardOfPaste } from './boardpaste.ts';
   import BoardEmbedDialog from './BoardEmbedDialog.svelte';
   import PagePicture from './PagePicture.svelte';
@@ -117,18 +118,16 @@
 
   // --- References, resolved for the reader ------------------------------------------------------
 
-  const targets = new Map<string, ReferenceTarget>();
-  const listeners = new Set<() => void>();
-  const keyOf = (ref: { kind: string; id: string }) => `${ref.kind.toUpperCase()}/${ref.id.toLowerCase()}`;
+  const resolved = new Resolved<Reference>();
 
   const drawing: ReferenceDrawing = {
     label: (ref: ReferenceAttrs) => {
-      const target = targets.get(keyOf(ref));
+      const target = resolved.get(ref);
       if (!target) return undefined;
       return targetLabel(target) ?? unavailableWords(target, 'app.pages.reference_unavailable', t).words;
     },
     open: (ref: ReferenceAttrs) => {
-      const target = targets.get(keyOf(ref));
+      const target = resolved.get(ref);
       if (!target?.available) return;
       const kind = ref.kind.toUpperCase();
       if (kind === 'ENTRY') onnavigate(`/items/${ref.id}`);
@@ -139,8 +138,7 @@
       else if (kind === 'VIEW' && target.collection_id) onnavigate(`/collections/${target.collection_id}?view=${ref.id}`);
     },
     subscribe: (listener: () => void) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+      return resolved.subscribe(listener);
     },
     // A whiteboard, or one frame of it, is drawn live where the page embeds it (research §4.5).
     // A picture or a file the page holds is drawn as itself (UC-DOC-14).
@@ -156,7 +154,7 @@
       }
       // A view and a whiteboard live in the page under one head (S-4).
       if (kind !== 'WHITEBOARD' && kind !== 'VIEW') return undefined;
-      const view = mount(LiveEmbed, { target: into, props: { ref, drawing, canOpen: () => targets.get(keyOf(ref))?.available === true, onnavigate } });
+      const view = mount(LiveEmbed, { target: into, props: { ref, drawing, canOpen: () => resolved.get(ref)?.available === true, isFailed: () => resolved.isFailed(ref), onretry: retryResolve, onnavigate } });
       return () => void unmount(view);
     },
     // A child-pages block lists the pages under this one in the space, as the tree holds them.
@@ -191,16 +189,25 @@
     const found = referencesIn(markdown).map((each) => each.reference);
     if (found.length === 0) return;
     const mine = (resolving += 1);
+    await resolveSome(found, () => mine !== resolving);
+  }
+
+  /** *Try again* on an embed whose read failed: the failed references only. */
+  function retryResolve() {
+    const failed = resolved.failedReferences();
+    if (failed.length > 0) void resolveSome(failed, () => false);
+  }
+
+  async function resolveSome(found: readonly Reference[], isStale: () => boolean) {
     await resolveAll(found, (answered) => {
-      for (const target of answered) targets.set(keyOf(target), target);
-      for (const listener of listeners) listener();
+      resolved.answered(answered);
       // A line made a task is ticked as its entry stands (UC-DOC-03).
       const completed = new Map<string, boolean>();
       for (const target of answered) {
         if (target.kind === 'ENTRY' && target.available && target.completed !== undefined) completed.set(target.id.toLowerCase(), target.completed);
       }
       if (editor && completed.size > 0) mirrorCompletion(editor, completed);
-    }, () => mine !== resolving);
+    }, isStale, (chunk) => resolved.failedChunk(chunk));
   }
 
   // --- A checklist line made a task (UC-DOC-03) --------------------------------------------------

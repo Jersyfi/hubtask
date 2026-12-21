@@ -12,11 +12,11 @@
   // use, so a screen that never opens an entry carries none of it.
   import { flushSync, onMount, untrack } from 'svelte';
   import type { Editor, ReferenceAttrs, ReferenceDrawing } from '@hubtask/editor';
-  import type { ReferenceTarget } from '@hubtask/sync-engine';
 
   import { Skeleton } from '@hubtask/design-system/components';
 
   import { referencesIn, resolveAll, targetLabel } from '../data/links.svelte.ts';
+  import { Resolved } from '../pages/resolved.ts';
   import { t } from '../i18n/i18n.svelte.ts';
   import { catchUpOnBlur } from './richtext.ts';
   import '../pages/task-list.css';
@@ -52,13 +52,12 @@
   /** The editor has drawn the text. Before, a text that is there is a skeleton - never a blank box. */
   let isReady = $state(false);
 
-  const targets = new Map<string, ReferenceTarget>();
-  const listeners = new Set<() => void>();
-  const keyOf = (ref: { kind: string; id: string }) => `${ref.kind.toUpperCase()}/${ref.id.toLowerCase()}`;
+  const resolved = new Resolved();
   const drawing = {
     label: (ref: ReferenceAttrs) => {
-      const target = targets.get(keyOf(ref));
-      return target ? (targetLabel(target) ?? t('app.pages.reference_unavailable')) : undefined;
+      const target = resolved.get(ref);
+      if (!target) return resolved.isFailed(ref) ? t('app.pages.reference_failed') : undefined;
+      return targetLabel(target) ?? t('app.pages.reference_unavailable');
     },
     open: (ref: ReferenceAttrs) => {
       const kind = ref.kind.toUpperCase();
@@ -66,19 +65,13 @@
       else if (kind === 'PAGE') onnavigate?.(`/pages/${ref.id}`);
       else if (kind === 'CI') onnavigate?.(`/cis/${ref.id}`);
     },
-    subscribe: (listener: () => void) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    subscribe: (listener: () => void) => resolved.subscribe(listener),
   } as ReferenceDrawing;
 
   async function resolve(markdown: string) {
     const found = referencesIn(markdown).map((each) => each.reference);
     if (found.length === 0) return;
-    await resolveAll(found, (answered) => {
-      for (const target of answered) targets.set(keyOf(target), target);
-      for (const listener of listeners) listener();
-    });
+    await resolveAll(found, (answered) => resolved.answered(answered), undefined, (chunk) => resolved.failedChunk(chunk));
   }
 
   onMount(() => {

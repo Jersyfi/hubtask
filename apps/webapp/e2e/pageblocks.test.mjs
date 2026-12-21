@@ -114,7 +114,7 @@ test('390 px: a page\'s task list gives each box a 44 px press and stays inside 
 });
 
 /** A page holding one embedded view at `width`, its rows titled `titles`. */
-async function openLive(width, titles) {
+async function openLive(width, titles, { refusedResolves = 0 } = {}) {
   const browser = await chromium.launch();
   {
     const { page, failures, context } = await signedIn(browser, width, 900, { isMobile: width < 600 });
@@ -134,6 +134,13 @@ async function openLive(width, titles) {
       if (/^\/pages\/[^/]+\/(comments|versions|backlinks)$/.test(path)) return route.fulfill({ json: empty });
       if (/^\/pages\/[^/]+\/language-variants$/.test(path)) return route.fulfill({ json: { page_id: PAGE_ID, source_page_id: null, language: null, variants: [] } });
       if (/^\/pages\/[^/]+\/labels$/.test(path)) return route.fulfill({ json: { page_id: PAGE_ID, labels: [] } });
+      if (path === '/references:resolve') {
+        // A refusal as the server answers a bearer without the read's scope.
+        if ((refusedResolves -= 1) >= 0) {
+          return route.fulfill({ status: 403, contentType: 'application/problem+json', body: JSON.stringify({ status: 403, code: 'forbidden', detail_code: 'access.insufficient_scope' }) });
+        }
+        return route.fulfill({ json: { data: [{ kind: 'VIEW', id: view, anchor: null, available: true, title: 'Open, labelled app', collection_id: collection }] } });
+      }
       if (path === `/views/${view}`) {
         return route.fulfill({ json: { id: view, name: 'Open, labelled app', query: { scope_container_id: collection, include_descendants: false, filter: { field: 'status', op: 'eq', value: 'todo' } }, version: 1 } });
       }
@@ -162,6 +169,24 @@ test('a view embedded in a page lives under its head: tile, Live in words, its r
     const read = asked.find((body) => body.scope);
     assert.deepEqual(read.scope, { container_id: collection, include_descendants: false }, 'the view is read at its own scope');
     assert.deepEqual(read.filter, { field: 'status', op: 'eq', value: 'todo' }, 'with its own question');
+    assert.deepEqual(failures, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('an embed whose reference could not be read says so in its head and reads it again on Try again (scene live-embed-failed)', async () => {
+  const { browser, failures, context, live } = await openLive(1280, ['Sign in with a passkey'], { refusedResolves: 1 });
+  try {
+    const failed = live.locator('[data-live-failed]');
+    await failed.waitFor({ timeout: 10_000 });
+    assert.equal(await failed.innerText(), 'Could not be read');
+    assert.doesNotMatch(await live.locator('.head').innerText(), /Live/u, 'a head that could not be read says Live');
+    await live.getByRole('button', { name: 'Try again' }).click();
+    await live.locator('.title', { hasText: 'Open, labelled app' }).waitFor({ timeout: 10_000 });
+    assert.equal(await failed.count(), 0);
+    assert.match(await live.locator('.head').innerText(), /Live/u);
     assert.deepEqual(failures, []);
     await context.close();
   } finally {
