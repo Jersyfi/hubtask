@@ -77,7 +77,8 @@ With `RECORD=1` each suite writes its answers to one file, in a directory of thi
 `apps/webapp/.walk-record/`, and `make gate-walks` runs afterwards. The gate judges the suites of
 the newest run only, so it works for one suite and for one of CI's three shards. The directories
 of earlier runs stay until somebody removes them. `ENGINES=firefox,webkit` walks the other
-engines.
+engines. A worker who changes a walk, or what a walk's stand-in server answers, walks its suites
+with `RECORD=1`, so that the gate judges the answers before CI does.
 
 ## How to check a change
 
