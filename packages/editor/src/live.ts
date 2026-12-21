@@ -35,6 +35,11 @@ const MESSAGE_HANDED_OUT = 102;
 /** The most one update may hold: the server refuses a larger one (`realtime.update_too_large`). */
 export const UPDATE_MAX_BYTES = 1 << 20;
 
+/**
+ * The most a record of local changes grows to by merging the next change into it: keystrokes are
+ * kept as a few records, each well under the server's bound, so an answer in parts stays in parts.
+ */
+export const RECORD_MAX_BYTES = 64 * 1024;
 /** The closes of a change past the bound: the server's refusal, and a message past its read limit. */
 const CLOSE_POLICY = 1008;
 const CLOSE_TOO_BIG = 1009;
@@ -521,11 +526,11 @@ export class LiveDocument {
   #onUpdate = (update: Uint8Array, origin: unknown) => {
     if (origin === this || !this.#options.writable) return;
     if (this.#socket?.readyState !== OPEN || !this.#answered) {
-      this.#unsent = [...this.#unsent, update];
+      this.#unsent = recorded(this.#unsent, update);
       this.#setUnsent(this.#unsentCount + 1);
       this.#keep();
     } else {
-      this.#carried = [...this.#carried, update];
+      this.#carried = recorded(this.#carried, update);
       this.#carriedCount += 1;
     }
     const encoder = encoding.createEncoder();
@@ -590,6 +595,13 @@ function step2(update: Uint8Array): Uint8Array {
   encoding.writeVarUint(encoder, syncProtocol.messageYjsSyncStep2);
   encoding.writeVarUint8Array(encoder, update);
   return encoding.toUint8Array(encoder);
+}
+
+/** The records with one more change: merged into the last while that stays under its size. */
+function recorded(records: readonly Uint8Array[], update: Uint8Array): Uint8Array[] {
+  const last = records.at(-1);
+  if (last === undefined || last.byteLength + update.byteLength > RECORD_MAX_BYTES) return [...records, update];
+  return [...records.slice(0, -1), Y.mergeUpdates([last, update])];
 }
 
 /** A state vector as the merge library writes one. */

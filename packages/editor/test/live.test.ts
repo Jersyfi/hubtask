@@ -813,3 +813,17 @@ test('an answer of 10 parts dropped after the first is answered again in parts u
   for (const update of [...log, ...sent]) Y.applyUpdate(server, update);
   assert.ok(server.getText('t').toString() === doc.getText('t').toString(), 'the server does not hold the device\'s text');
 });
+
+// Keystrokes are recorded in runs: few records, under the bound, whose merge is the whole.
+test('5,000 keystrokes typed offline are kept as a few records whose merge is every keystroke', async (t) => {
+  const { doc, live, kept, sockets } = await answeredWriter(1);
+  t.after(() => live.destroy());
+  sockets[0]!.drop();
+  for (let at = 0; at < 5_000; at += 1) appended(doc, String(at % 10));
+  await flush();
+  assert.ok(kept.kept.length <= 10, `kept as ${kept.kept.length} records`);
+  assert.ok(kept.kept.every((update) => update.byteLength <= 64 * 1024), 'a record passed its run\'s size');
+  const device = new Y.Doc();
+  Y.applyUpdate(device, Y.mergeUpdates(kept.kept));
+  assert.equal(device.getText('t').toString(), doc.getText('t').toString());
+});

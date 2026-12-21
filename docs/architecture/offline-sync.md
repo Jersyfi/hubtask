@@ -786,7 +786,8 @@ for one.
   server is not known to hold are kept as they were recorded in the account's own store
   (collection `live_unsent`, one of the device's own collections: emptying a stale copy keeps it,
   sign-out deletes it with the store): those made while no answered connection carried them, and,
-  once a connection drops, those it carried. A change sent is not yet a change stored, so they
+  once a connection drops, those it carried; consecutive changes are merged into records of at
+  most 64 KiB. A change sent is not yet a change stored, so they
   stay kept until a hand-out's state vector covers them. A document opened again applies them
   before it connects and sends them in its answer to the server's vector - whole where the
   difference fits in 1 MiB, else the records that follow on what the server holds, in order, then
