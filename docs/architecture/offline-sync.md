@@ -815,7 +815,9 @@ for one.
   so two tabs of one person on one document never replace each other's. A tab opened takes every
   other tab's records over: it keeps them under its own key, then forgets each key it took whole
   that still holds what it read, comparing and deleting in one step of the store
-  (`Storage.deleteIf`), so a save of that key in between is never deleted. A tab still open whose
+  (`Storage.deleteIf`; in the installed apps one statement of the shell), so a save of that key in
+  between is never deleted, whether another tab, another window or a second process of the
+  installed app made it. A tab still open whose
   key was forgotten holds its records in memory, and they are under the taker's key too; it
   writes its own key again at its next save. A tab answered sends what the other tabs keep and the server lacks, in parts under the
   bound, and leaves a record past the bound to the tab that holds it. A record another record holds
