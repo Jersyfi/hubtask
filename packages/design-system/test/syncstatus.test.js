@@ -22,3 +22,8 @@ test('a resolve under way shows that it works, and keeps its place and its name'
   assert.match(source, /readonly isResolving\?: boolean;/);
   assert.match(markup, /<Button size="sm" tone="primary" isBusy=\{change\.isResolving\} onclick=\{change\.onResolve\}>/);
 });
+
+test('Dismiss beside a resolve under way says why it cannot be pressed', () => {
+  assert.match(source, /readonly dismissDisabledReason\?: string;/);
+  assert.match(markup, /<Button size="sm" tone="secondary" disabledReason=\{change\.dismissDisabledReason\} onclick=\{\(\) => onDismiss\(change\.id\)\}>/);
+});

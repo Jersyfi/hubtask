@@ -59,6 +59,8 @@
     readonly isResolving?: boolean;
     /** Offered *Dismiss* beside its resolve: a file kept for a full workspace is sent again or let go. */
     readonly dismissible?: boolean;
+    /** Why *Dismiss* cannot be pressed now: a kept file is being sent again. */
+    readonly dismissDisabledReason?: string;
   }
 
   interface Props {
@@ -166,7 +168,7 @@
                   <a class="open" href={change.href}>{openLabel}</a>
                 {/if}
                 {#if onDismiss && dismissLabel && (!change.onResolve || change.dismissible)}
-                  <Button size="sm" tone="secondary" onclick={() => onDismiss(change.id)}>{dismissLabel}</Button>
+                  <Button size="sm" tone="secondary" disabledReason={change.dismissDisabledReason} onclick={() => onDismiss(change.id)}>{dismissLabel}</Button>
                 {/if}
               </span>
             </li>
