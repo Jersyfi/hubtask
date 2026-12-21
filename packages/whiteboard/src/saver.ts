@@ -22,12 +22,17 @@ export const LEAVE_SAVE_MS = 10_000;
 /** A saver whose saves fail this many times in a row says it saves no more, so the next writer saves. */
 export const FAILURES_BEFORE_SILENCE = 2;
 
+/** The scene version a state writes, whether or not it says it saves no more. */
+function writes(state: unknown): number | undefined {
+  if (typeof state !== 'object' || state === null) return undefined;
+  const version = (state as Record<string, unknown>)[WRITES_FIELD];
+  return Number.isInteger(version) && (version as number) >= WRITES ? (version as number) : undefined;
+}
+
 /** The scene version a state saves where it takes part in saving: it writes, and does not say it saves no more. */
 function saves(state: unknown): number | undefined {
-  if (typeof state !== 'object' || state === null) return undefined;
-  const fields = state as Record<string, unknown>;
-  const version = fields[WRITES_FIELD];
-  return Number.isInteger(version) && (version as number) >= WRITES && fields[SAVES_FIELD] !== false ? (version as number) : undefined;
+  const version = writes(state);
+  return version !== undefined && (state as Record<string, unknown>)[SAVES_FIELD] !== false ? version : undefined;
 }
 
 /**
@@ -35,12 +40,19 @@ function saves(state: unknown): number | undefined {
  * version or the same with a lower identifier. A newer writer saves first because only it can
  * save the kinds an older one is refused for (D-29); the older one cannot learn this later, so the
  * rule ships before any newer release. A writer `silenced` by failed saves says it saves no more,
- * and still saves while no other writer takes part - or nobody would.
+ * and still saves while no other writer takes part - or nobody would; among several silenced ones
+ * only the first by the same rule, so two never save over each other.
  */
 export function isSaver(states: ReadonlyMap<number, unknown>, self: number, silenced = false): boolean {
   if (silenced) {
     for (const [id, state] of states) if (id !== self && saves(state) !== undefined) return false;
-    return states.has(self);
+    if (!states.has(self)) return false;
+    const own = writes(states.get(self)) ?? WRITES;
+    for (const [id, state] of states) {
+      const version = writes(state);
+      if (version !== undefined && id !== self && (version > own || (version === own && id < self))) return false;
+    }
+    return true;
   }
   const own = saves(states.get(self));
   if (own === undefined) return false;
