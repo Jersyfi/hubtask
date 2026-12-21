@@ -622,8 +622,9 @@ Zurückholen von {when}", `locales/en.json:16705`). *Try again* reuses `app.retr
 - **The history pane.** Two versions of one minute are told apart in their accessible names by the
   seconds as well; the marker before a restore is part of the row's name. The row order and the
   keys stay today's.
-- **The import dialog.** "The server is still working" is said once through the announcer; *Try
-  again* keeps the focus where it stood, and the finished answer is announced once.
+- **The import dialog.** "The server is still working" is said once through the announcer and the
+  focus moves to *Try again*, as scene `live-import-working` draws; the finished answer is
+  announced once.
 - **Reopening and the draft**, with point 73: `page-restore.md` §6 and §14, "Focus and
   announcing".
 
