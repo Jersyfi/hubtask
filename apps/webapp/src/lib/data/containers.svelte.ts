@@ -27,8 +27,15 @@ import { etagFor } from './etag.ts';
 import { anchorFor } from './rank.ts';
 import { ANY_ENTRY_DOCUMENT, ENTRY_LISTS } from './touches.ts';
 
-/** The hub level: the one anchored to nothing. */
-const HUBS = '/containers?type=HUB&page_size=200';
+/**
+ * The hub level: the one anchored to nothing, each hub with the reader's own view of it
+ * (`viewer`: their role, its modules, their pages to review) - so a page load reads no hub on its
+ * own for them, and reads the same at 10 hubs as at 60.
+ */
+export const HUBS = '/containers?type=HUB&page_size=200&expand=viewer';
+
+/** The reader's view of a hub, as the hub list answers it with `expand=viewer`. */
+export type HubViewer = NonNullable<Container['viewer']>;
 
 /** One hub's collections. */
 const collectionsPath = (hubId: string) => `/containers?parent_id=${hubId}&page_size=200`;
@@ -73,6 +80,20 @@ class Containers {
 
   get hubs(): readonly Container[] {
     return rowsOf(this.#hubs);
+  }
+
+  /**
+   * Every hub's `viewer` by its id, or `undefined` while the hub list is not read or where a server
+   * of the release before answered without it: its readers then read each hub as before.
+   */
+  get viewers(): ReadonlyMap<string, HubViewer> | undefined {
+    if (this.#hubs.status !== 'ready') return undefined;
+    const found = new Map<string, HubViewer>();
+    for (const hub of this.hubs) {
+      if (!hub.viewer) return undefined;
+      found.set(hub.id, hub.viewer);
+    }
+    return found;
   }
 
   /** Whether the workspace has no hubs — which is not the same as none matching a filter. */
