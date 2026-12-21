@@ -486,8 +486,11 @@ export class SyncEngine {
   #chain: WriteChain | undefined;
   /** Stopped at `reset` and `release`: what the session that ended still waits to send ends with it. */
   #session = new AbortController();
-  /** The push in flight, so that a second trigger joins it rather than racing it. */
-  #pushing: Promise<void> | undefined;
+  /**
+   * The push in flight with its session, so that a second trigger of the same session joins it
+   * rather than racing it, and the next session's never joins the last one's.
+   */
+  #pushing: { readonly session: AbortSignal; readonly done: Promise<void> } | undefined;
   /** What the queue's subscribers were last told, and who they are. */
   #queueState: QueueState = { count: 0, pushing: false, rejected: [], conflicts: [] };
   readonly #queueListeners = new Set<(state: QueueState) => void>();
@@ -967,26 +970,38 @@ export class SyncEngine {
    * step turned into the `SET_ADD` that attaches it. False when the server could not be reached,
    * which leaves the step where it was; a refusal is recorded on the change and the push goes on.
    */
-  async #upload(queue: Queue, pending: PendingMutation): Promise<boolean> {
+  async #upload(queue: Queue, pending: PendingMutation, session: AbortSignal): Promise<boolean> {
     const file = pending.file;
     const bytes = await queue.bytesOf(pending);
+    // Each request asks the token anew, and after a release it is the next person's: the session
+    // is checked inside each call, the renewed retry included, so nothing goes out under it.
+    const inSession = <T>(call: () => Promise<T>) => () => {
+      if (session.aborted) throw sessionEnded(session);
+      return call();
+    };
     try {
       if (!file || bytes === undefined) throw new TransportError('problem', { detailCode: 'sync.capture_lost' });
-      const staged = (await this.#attempt(() => this.#transport.send<{ id: string; upload?: { url?: string } }>('POST', '/media', {
+      const staged = (await this.#attempt(inSession(() => this.#transport.send<{ id: string; upload?: { url?: string } }>('POST', '/media', {
         file_name: file.fileName, content_type: file.contentType, size: file.size, usage: 'ATTACHMENT',
-      }, this.#options({ idempotencyKey: pending.id })))).body;
-      if (!staged.upload?.url) throw new TransportError('problem', { detailCode: 'media.upload_target_missing' });
-      await this.#transport.transfer({
-        url: staged.upload.url, method: 'PUT', body: bytes as Blob | ArrayBuffer | Uint8Array,
+      }, this.#options({ idempotencyKey: pending.id }))), session)).body;
+      const url = staged.upload?.url;
+      if (!url) throw new TransportError('problem', { detailCode: 'media.upload_target_missing' });
+      await inSession(() => this.#transport.transfer({
+        url, method: 'PUT', body: bytes as Blob | ArrayBuffer | Uint8Array,
         ...(file.contentType ? { contentType: file.contentType } : {}),
         timeoutMs: CAPTURE_BASE_MS + Math.ceil((file.size / CAPTURE_FLOOR_BYTES_PER_SECOND) * 1000),
-      });
-      const sealed = (await this.#attempt(() => this.#transport.send<{ id: string }>(
+        signal: session,
+      }))();
+      const sealed = (await this.#attempt(inSession(() => this.#transport.send<{ id: string }>(
         'POST', `/media/${staged.id}:confirm`, undefined, this.#options({ idempotencyKey: pending.id }),
-      ))).body;
+      )), session)).body;
+      // The step stays queued: the same account's next push repeats it under the same key.
+      if (session.aborted) return false;
       await queue.uploaded(pending, sealed.id, this.#stampNow());
       return true;
     } catch (cause) {
+      // An ended session is neither a failed attempt nor the server's refusal.
+      if (session.aborted) return false;
       if (cause instanceof TransportError && unreachable(cause)) {
         await queue.failed([pending]);
         return false;
@@ -1014,27 +1029,34 @@ export class SyncEngine {
    * the server leaves the queue as it was.
    */
   push(): Promise<void> {
-    this.#pushing ??= this.#push().finally(() => {
-      this.#pushing = undefined;
-    });
-    return this.#pushing;
+    const session = this.#session.signal;
+    if (this.#pushing?.session !== session) {
+      const run = {
+        session,
+        done: this.#push(session).finally(() => {
+          if (this.#pushing === run) this.#pushing = undefined;
+        }),
+      };
+      this.#pushing = run;
+    }
+    return this.#pushing.done;
   }
 
-  async #push(): Promise<void> {
+  async #push(session: AbortSignal): Promise<void> {
     const queue = this.#queue;
     const replica = this.#replica;
     // The queue and the replica are the session's; the token is asked per batch and may be the next one's.
-    const session = this.#session.signal;
     if (!queue || !replica) return;
     for (;;) {
       if (session.aborted) return this.#pushEnded();
       const waiting = await queue.pending();
       if (waiting.length === 0) break;
-      await this.#publishQueue({ pushing: true });
+      await this.#publishQueue({ pushing: true }, session);
       if (waiting[0]?.kind === 'ATTACHMENT_CAPTURE') {
         // A file first: its bytes go up before anything made after it is pushed.
-        if (!(await this.#upload(queue, waiting[0]))) {
-          await this.#publishQueue({ pushing: false });
+        if (!(await this.#upload(queue, waiting[0], session))) {
+          if (session.aborted) return this.#pushEnded();
+          await this.#publishQueue({ pushing: false }, session);
           return;
         }
         continue;
@@ -1066,7 +1088,7 @@ export class SyncEngine {
         } else {
           await queue.failed(pending);
         }
-        await this.#publishQueue({ pushing: false });
+        await this.#publishQueue({ pushing: false }, session);
         return;
       }
       const results = new Map((answer.results ?? []).map((result) => [String(result.op_id), result]));
@@ -1088,7 +1110,9 @@ export class SyncEngine {
       // After a release the store holds no copy: a cursor alone would make the next sign-in
       // pull only a delta.
       if (answer.cursor && !session.aborted) await replica.hold({ ...(await replica.position()), cursor: answer.cursor });
-      await this.#publishQueue({ pushing: false });
+      // The answer is the ended session's: its resources and its queue are no longer the ones shown.
+      if (session.aborted) return this.#pushEnded();
+      await this.#publishQueue({ pushing: false }, session);
       this.#invalidate(stale.length > 0 ? [...new Set(stale)] : undefined);
     }
   }
@@ -1098,6 +1122,8 @@ export class SyncEngine {
    * pushing, and that state would otherwise outlive the session and carry into the next attach.
    */
   async #pushEnded(): Promise<void> {
+    // The next session's own push says for itself whether it pushes.
+    if (this.#pushing && !this.#pushing.session.aborted) return;
     await this.#publishQueue({ pushing: false });
   }
 
@@ -1151,7 +1177,9 @@ export class SyncEngine {
     await this.#publishQueue();
   }
 
-  async #publishQueue(override: { pushing?: boolean } = {}): Promise<void> {
+  /** Publishes the queue; with a `session`, only while that session lasts. */
+  async #publishQueue(override: { pushing?: boolean } = {}, session?: AbortSignal): Promise<void> {
+    if (session?.aborted) return;
     const queue = this.#queue;
     const pending = queue ? await queue.pending() : [];
     const state: QueueState = {
@@ -1161,6 +1189,7 @@ export class SyncEngine {
       rejected: queue ? await queue.rejected() : [],
       conflicts: queue ? await queue.conflicts() : [],
     };
+    if (session?.aborted) return;
     this.#queueState = state;
     for (const listener of this.#queueListeners) listener(state);
   }

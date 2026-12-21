@@ -14,7 +14,7 @@ import { SyncEngine } from '../src/SyncEngine.ts';
 import { TransportError } from '../src/errors.ts';
 import { MemoryStorage } from '../src/storage/MemoryStorage.ts';
 import { SqliteStorage, copyNameFor } from '../src/storage/SqliteStorage.ts';
-import { FILES, QUEUE } from '../src/queue.ts';
+import { FILES, QUEUE, REJECTED } from '../src/queue.ts';
 import { Replica } from '../src/replica.ts';
 import type { ChangeRecord, QueuedWrite, StoredRecord, SyncMutation, SyncMutationResult } from '../src/schema.ts';
 import type { RequestOptions, Response, Storage } from '../src/ports.ts';
@@ -51,10 +51,16 @@ class Server extends FakeTransport {
   deletionState: Record<string, unknown> | undefined;
   /** Every mutation answered `REJECTED`, with the state the server holds. */
   refuse = false;
+  /** Each request with the bearer it carried. */
+  readonly bearers: (readonly [string, string | undefined])[] = [];
+  /** What happens on the device once a request arrived, before it is answered. */
+  onSend: ((path: string) => Promise<void>) | undefined;
 
   override async send<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body: unknown, options: RequestOptions): Promise<Response<T>> {
     if (this.down) throw new TransportError('offline');
     this.sent.push(`${method} ${path}`);
+    this.bearers.push([path, options.token]);
+    await this.onSend?.(path);
     if (path === '/media') {
       if (this.refuseMedia) throw this.refuseMedia;
       return { status: 201, body: { id: MEDIA, upload: { url: 'https://store.example/put' } } as T };
@@ -95,10 +101,10 @@ const STORES: readonly (readonly [string, () => Storage])[] = [
   ['the shells\' SQLite', () => new SqliteStorage(copyNameFor('https://hubtask.example', 'account-1'), new FakeShell().call)],
 ];
 
-async function synced(holdsFiles = true, storage: Storage = new MemoryStorage()) {
+async function synced(holdsFiles = true, storage: Storage = new MemoryStorage(), token?: () => string | undefined) {
   const transport = new Server().snapshotSessions({ records: WORKSPACE, cursor: 'c-1' }).streamSessions({ open: true });
   transport.answer('/sync:pull', { changes: [], cursor: 'c-1', has_more: false });
-  const engine = new SyncEngine({ transport, clock: new FixedClock(1_700_000_000_000), mutationFor, holdsFiles });
+  const engine = new SyncEngine({ transport, clock: new FixedClock(1_700_000_000_000), mutationFor, holdsFiles, ...(token ? { token } : {}) });
   await engine.attach(storage, { platform: 'linux', displayName: 'test' });
   const stop = engine.listen({ pathsFor: () => [] });
   await settle();
@@ -236,6 +242,62 @@ test('a refused upload shows on the change with its code, and the rest of the qu
   assert.deepEqual(rejected[0]!.local, { file_name: 'big.mov', size: 10 });
   assert.equal((await storage.all(FILES)).length, 0, 'a refused file does not stay in the copy');
   assert.deepEqual(transport.pushes[0]!.mutations.map((m) => m.kind), ['ITEM_PATCH']);
+  assert.equal(engine.queueState.count, 0);
+});
+
+// A shared device: the next person signs in while the last one's file is on its way. Nothing of
+// the upload goes out under the next bearer, and the step waits, untouched, for the same account.
+for (const [step, path] of [['staged', '/media'], ['confirmed', `/media/${MEDIA}:confirm`]] as const) {
+  test(`an upload whose session ends once the file is ${step} sends nothing more and leaves the step as it was`, async () => {
+    const account = { token: 'alice' };
+    const { transport, engine, storage } = await synced(true, new MemoryStorage(), () => account.token);
+    await engine.capture({ itemId: ITEM, fileName: 'a.png', contentType: 'image/png', size: 2, bytes: new Uint8Array([4, 2]) });
+    transport.down = false;
+    transport.onSend = async (sent) => {
+      if (sent !== path) return;
+      await engine.release();
+      account.token = 'bob';
+    };
+    await engine.push();
+    await settle();
+    assert.deepEqual(transport.bearers.filter(([, bearer]) => bearer === 'bob'), [], 'nothing under the next bearer');
+    assert.equal(transport.transfers.length, step === 'staged' ? 0 : 1, 'no bytes leave after the session ended');
+    assert.deepEqual(await storage.all(REJECTED), [], 'the file is not recorded as refused');
+    const waiting = await storage.all<{ attempts: number }>(QUEUE);
+    assert.equal(waiting.length, 1);
+    assert.equal(waiting[0]!.attempts, 0, 'an ended session is no failed attempt');
+    assert.equal((await storage.all(FILES)).length, 1, 'the bytes wait for the same account');
+  });
+}
+
+// The next session's push never joins the last one's, which may still wait for its answer.
+test('a push of the next session is its own, though the last session\'s push still waits', async () => {
+  const account = { token: 'alice' };
+  const { transport, engine } = await synced(true, new MemoryStorage(), () => account.token);
+  await queue(engine, { kind: 'ITEM_PATCH', itemId: ITEM, fields: { title: 'alice' } });
+  transport.down = false;
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  transport.beforeAnswer = async () => {
+    transport.beforeAnswer = undefined;
+    await held;
+  };
+  const alices = engine.push();
+  await settle();
+  assert.equal(await engine.release(), 1);
+  account.token = 'bob';
+  await engine.attach(new MemoryStorage(), { platform: 'linux', displayName: 'test' });
+  await settle();
+  await queue(engine, { kind: 'ITEM_PATCH', itemId: ITEM, fields: { title: 'bob' } });
+  const bobs = await Promise.race([engine.push().then(() => true), settle(40).then(() => false)]);
+  assert.equal(bobs, true, 'the next session\'s push did not wait for the last one\'s');
+  const titles = transport.pushes.map((push) => push.mutations.map((m) => (m.fields as Record<string, { value: unknown }>)?.title?.value));
+  assert.deepEqual(titles.at(-1), ['bob']);
+  assert.equal(engine.queueState.count, 0);
+  answer();
+  await alices;
+  await settle();
+  assert.equal(engine.queueState.pushing, false, 'the last session\'s end publishes nothing into the next');
   assert.equal(engine.queueState.count, 0);
 });
 
