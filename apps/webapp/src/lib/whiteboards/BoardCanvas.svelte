@@ -191,7 +191,14 @@
   // --- Who else is here (research §4.1: cursors, presence, follow) ---------------------------------
 
   // The act of the message that another person brought a version back: the history, opened.
-  const presence = new Presence(() => store.connection, doc.clientID, store, () => { if (store.pane !== 'history') void store.togglePane('history'); }, (restore) => store.restoredVersion(restore), () => sessionState.othersRevealed());
+  const presence = new Presence(() => store.connection, doc.clientID, store, (version) => void showVersion(version), (restore) => store.restoredVersion(restore), () => sessionState.othersRevealed());
+  /** The history, opened from the message that another person brought a version back, the focus on that version. */
+  async function showVersion(version: number | undefined): Promise<void> {
+    if (store.pane !== 'history') await store.togglePane('history');
+    await store.historyRead;
+    await tick();
+    if (version !== undefined) document.querySelector<HTMLElement>(`[data-board-versions] [data-board-version="${version}"]`)?.focus();
+  }
   store.onRestored = (at, version) => presence.restored(at, version);
   // One's own drop holds a follow until the board is heard again (path d1).
   $effect(() => {

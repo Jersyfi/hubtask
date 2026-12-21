@@ -46,6 +46,23 @@
     back?.focus({ preventScroll: true });
   }
 
+  // A follow that ends by itself takes the bar away; the focus the bar held goes back where it
+  // was, else to the board (scene live-follow-ends). A focus elsewhere is left alone.
+  let wasFollowing = false;
+  $effect(() => {
+    const following = presence.followed !== undefined;
+    if (wasFollowing && !following) {
+      const back = before;
+      before = undefined;
+      void tick().then(() => {
+        if (document.activeElement && document.activeElement !== document.body) return;
+        const board = document.querySelector<HTMLElement>('[data-board] [role=application]');
+        (back?.isConnected ? back : board)?.focus({ preventScroll: true });
+      });
+    }
+    wasFollowing = following;
+  });
+
   /** Whether the focus stands where taking it would end what the person does: a field, a dialog, a menu. */
   function isHeld(active: Element | null): boolean {
     if (!(active instanceof HTMLElement)) return false;

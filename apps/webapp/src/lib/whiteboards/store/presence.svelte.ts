@@ -80,7 +80,7 @@ export class Presence {
   /** This device's own trail while it presents, drawn as the others draw it. */
   ownTrail = $state<number[]>([]);
 
-  readonly #onHistory: () => void;
+  readonly #onHistory: (version?: number) => void;
   readonly #versionOf: (restore: { at: string; version?: number }) => Promise<RestoredVersion | undefined>;
   readonly #onRevealed: () => void;
 
@@ -90,7 +90,7 @@ export class Presence {
    * as the history writes it - where it is still listed;
    * `onRevealed` says that another person revealed (§10.2).
    */
-  constructor(live: () => LiveDocument | undefined, self: number, at: ViewHolder, onHistory: () => void, versionOf: (restore: { at: string; version?: number }) => Promise<RestoredVersion | undefined>, onRevealed: () => void) {
+  constructor(live: () => LiveDocument | undefined, self: number, at: ViewHolder, onHistory: (version?: number) => void, versionOf: (restore: { at: string; version?: number }) => Promise<RestoredVersion | undefined>, onRevealed: () => void) {
     this.#live = live;
     this.#self = self;
     this.#at = at;
@@ -181,7 +181,7 @@ export class Presence {
           // The version the restorer names, by its name or its moment with seconds where two share
           // a minute; one no longer listed by the moment the restorer sent.
           text: version?.name ? t('app.whiteboards.version_back_by_named', { name, version: version.name }) : t('app.whiteboards.version_back_by', { name, when: version?.when ?? formatDateTime(at, messages.locale) }),
-          action: { label: t('app.whiteboards.history'), run: this.#onHistory },
+          action: { label: t('app.whiteboards.history'), run: () => this.#onHistory(restore.version) },
         }));
       });
     }

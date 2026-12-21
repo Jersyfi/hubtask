@@ -1584,7 +1584,7 @@ export class BoardStore {
       this.#paneClosed(was);
       return;
     }
-    if (this.pane === 'history' && !this.versions) void this.openHistory();
+    if (this.pane === 'history' && !this.versions) this.historyRead = this.openHistory();
     if (this.pane === 'links' && !this.backlinks) void this.openBacklinks();
     await tick();
     document.getElementById('board-sheet-title')?.focus();
@@ -1799,6 +1799,9 @@ export class BoardStore {
   }
 
   // --- The history (UC-CNV-06) and what points here (UC-CNV-07) -----------------------------------
+
+  /** The read of the history the pane's opening started, while it may still be on its way. */
+  historyRead: Promise<void> | undefined;
 
   async openHistory(): Promise<void> {
     try {

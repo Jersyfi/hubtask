@@ -417,11 +417,15 @@ test('chromium: a follow begun while the person presents ends with the presentat
   const bar = page.locator('[data-board-following]');
   await bar.getByText('You follow Ada').waitFor({ timeout: 5_000 });
   await page.keyboard.press('Escape');
+  // The person stands on *Stop* when the follow ends by itself.
+  await bar.getByRole('button', { name: 'Stop' }).focus();
 
-  // Ada stops presenting and stays: the follow begun in her presentation ends, said once.
+  // Ada stops presenting and stays: the follow begun in her presentation ends, said once, and the
+  // focus the bar held goes to the board (scene live-follow-ends).
   socket.send(awareness(2, ada, ADA));
   await bar.waitFor({ state: 'detached', timeout: 5_000 });
   await page.locator('.toast', { hasText: 'Ada stopped presenting, so you no longer follow.' }).waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'application', null, { timeout: 5_000 });
 
   // Followed again while she does not present: her presentation's start and end leave the follow on.
   await here.click();
@@ -482,5 +486,7 @@ test('chromium: another person\'s restore names the version they brought back, w
   assert.doesNotMatch(words, /14:45|:45:00/u, `the message names the moment of the restore: ${words}`);
   await told.getByRole('button', { name: 'History' }).click();
   await page.getByRole('group', { name: 'History' }).getByRole('radio').first().waitFor({ timeout: 5_000 });
+  // The focus stands on the version named (scene live-restore-message).
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-board-version') === '2', null, { timeout: 5_000 });
   assert.deepEqual(failures, []);
 });
