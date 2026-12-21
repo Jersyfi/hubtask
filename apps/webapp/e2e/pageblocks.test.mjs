@@ -182,6 +182,7 @@ test('an embed whose reference could not be read says so in its head and reads i
     const failed = live.locator('[data-live-failed]');
     await failed.waitFor({ timeout: 10_000 });
     assert.equal(await failed.innerText(), 'Could not be read');
+    assert.equal(await live.getAttribute('aria-label'), 'Could not be read', 'a screen reader hears the region as "…"');
     assert.doesNotMatch(await live.locator('.head').innerText(), /Live/u, 'a head that could not be read says Live');
     await live.getByRole('button', { name: 'Try again' }).click();
     await live.locator('.title', { hasText: 'Open, labelled app' }).waitFor({ timeout: 10_000 });
