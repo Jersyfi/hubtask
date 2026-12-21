@@ -318,7 +318,7 @@ export class LiveDocument {
    * After an answer: the records other tabs keep that the server lacks are sent by this one, in
    * parts under the bound, and kept under it until a hand-out covers them. A key holding a record
    * past the bound is left to its tab, or to the next opening, which holds its text and is
-   * refused at its answer (path a30).
+   * refused at its answer, where the person can make it smaller (offline-sync.md §13).
    */
   async #takeOver(covered: (record: Uint8Array) => boolean): Promise<void> {
     const keep = this.#options.keep;

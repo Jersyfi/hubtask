@@ -201,7 +201,7 @@
     if (version !== undefined) document.querySelector<HTMLElement>(`[data-board-versions] [data-board-version="${version}"]`)?.focus();
   }
   store.onRestored = (at, version) => presence.restored(at, version);
-  // One's own drop holds a follow until the board is heard again (path d1).
+  // One's own drop holds a follow until the board is heard again (UC-CNV-05 check 3).
   $effect(() => {
     const status = store.status;
     untrack(() => presence.connection(status));

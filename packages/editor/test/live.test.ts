@@ -1067,7 +1067,7 @@ test('two answered tabs that drop keep both tabs\' carried words', async () => {
   for (const tab of tabs) tab.live.destroy();
 });
 
-// The count a person reads is the same before and after a reload (path a8).
+// The count a person reads is the same before and after a reload (offline-sync.md §13).
 test('the count of waiting changes is the same after a reload', async () => {
   const store = keeper();
   const first = offlineTab(store);
