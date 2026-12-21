@@ -140,24 +140,41 @@ func ownedBy(table map[uint64]owner, conn int64) int {
 	return n
 }
 
+// releasedRow names an owner row released until its hold ends.
+type releasedRow struct {
+	key    relayKey
+	client uint64
+	until  time.Time
+}
+
 // release keeps the identifiers a connection owned as its account's until the read deadline,
-// and forgets every released row past it; the caller holds r.mu.
+// and forgets the released rows past it, oldest first; the caller holds r.mu.
 func (r *Relay) release(key relayKey, conn int64) {
 	now := r.now()
+	until := now.Add(idleTimeout)
 	for client, row := range r.owners[key] {
 		if row.conn == conn {
-			r.owners[key][client] = owner{account: row.account, until: now.Add(idleTimeout)}
+			r.owners[key][client] = owner{account: row.account, until: until}
+			r.released = append(r.released, releasedRow{key: key, client: client, until: until})
 		}
 	}
-	for k, table := range r.owners {
-		for client, row := range table {
-			if row.conn == 0 && !now.Before(row.until) {
-				delete(table, client)
-			}
+	ended := 0
+	for _, gone := range r.released {
+		if now.Before(gone.until) {
+			break
 		}
-		if len(table) == 0 {
-			delete(r.owners, k)
+		ended++
+		// A row taken over or released again since is not this one.
+		if row, ok := r.owners[gone.key][gone.client]; ok && row.conn == 0 && row.until.Equal(gone.until) {
+			delete(r.owners[gone.key], gone.client)
 		}
+		if len(r.owners[gone.key]) == 0 {
+			delete(r.owners, gone.key)
+		}
+	}
+	r.released = r.released[ended:]
+	if len(r.owners[key]) == 0 {
+		delete(r.owners, key)
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -369,5 +370,49 @@ func BenchmarkTheRelaysStamp(b *testing.B) {
 		if _, err := relay.Stamp(tenant, doc, 1, alice, true, payload); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+// A leave among many documents' owners costs its own document's rows and the released rows past
+// their hold, not every row of the process: a drain of N connections is not O(N²) under the
+// relay's lock.
+func BenchmarkALeaveAmongManyDocuments(b *testing.B) {
+	relay := NewRelay()
+	claim := awarenessOf(b, state{client: 1, clock: 1, fields: map[string]any{"name": "N"}})
+	for i := range 10_000 {
+		ref := doc
+		ref.ID = shared.MustParseID(fmt.Sprintf("01936f2a-7c1e-7000-8000-%012d", i))
+		conn, _, _ := relay.Join(tenant, ref)
+		if _, err := relay.Stamp(tenant, ref, conn, alice, true, claim); err != nil {
+			b.Fatal(err)
+		}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		conn, _, leave := relay.Join(tenant, doc)
+		if _, err := relay.Stamp(tenant, doc, conn, alice, true, claim); err != nil {
+			b.Fatal(err)
+		}
+		leave()
+	}
+}
+
+// A released row is forgotten past its hold by any later leave, whatever document it was of.
+func TestReleasedRowsAreForgottenPastTheirHold(t *testing.T) {
+	now := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	relay := NewRelay()
+	relay.clock = func() time.Time { return now }
+	a, _, leaveA := relay.Join(tenant, doc)
+	if _, err := relay.Stamp(tenant, doc, a, alice, true, awarenessOf(t, state{client: 7, clock: 1, fields: map[string]any{}})); err != nil {
+		t.Fatal(err)
+	}
+	leaveA()
+	now = now.Add(idleTimeout)
+	other := doc
+	other.ID = elsewhere
+	_, _, leave := relay.Join(tenant, other)
+	leave()
+	if len(relay.owners) != 0 || len(relay.released) != 0 {
+		t.Errorf("released rows outlived their hold: %d tables, %d released", len(relay.owners), len(relay.released))
 	}
 }
