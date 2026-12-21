@@ -307,8 +307,10 @@ export class LiveDocument {
   }
 
   /**
-   * After an answer: the records other tabs keep that the server lacks are sent by this one and
-   * kept under it until a hand-out covers them.
+   * After an answer: the records other tabs keep that the server lacks are sent by this one, in
+   * parts under the bound, and kept under it until a hand-out covers them. A key holding a record
+   * past the bound is left to its tab, or to the next opening, which holds its text and is
+   * refused at its answer (path a30).
    */
   async #takeOver(covered: (record: Uint8Array) => boolean): Promise<void> {
     const keep = this.#options.keep;
@@ -320,10 +322,13 @@ export class LiveDocument {
       return;
     }
     if (this.#destroyed) return;
-    const others = groups.filter((group) => group.owner !== this.doc.clientID);
+    const others = groups.filter((group) => group.owner !== this.doc.clientID
+      && !group.updates.some((update) => update.byteLength > UPDATE_MAX_BYTES && !covered(update)));
+    const before = Y.encodeStateVector(this.doc);
     const adopted = this.#adopt(others, covered);
     if (adopted.length > 0 && this.#answered && this.#socket?.readyState === OPEN) {
-      for (const update of adopted) this.#send(updateMessage(update));
+      // The rest of what they hold waits for the next answer's difference.
+      for (const part of this.#parts(before, adopted) ?? []) this.#send(step2(part));
     }
     await this.#forgetTaken(others, covered);
   }
@@ -667,12 +672,12 @@ export class LiveDocument {
    * bound is sent and refused (`realtime.update_too_large`). Undefined where what else it lacks
    * passes the bound: no part would leave the server a document it can apply.
    */
-  #parts(vector: Uint8Array): Uint8Array[] | undefined {
+  #parts(vector: Uint8Array, records: readonly Uint8Array[] = this.#unsent): Uint8Array[] | undefined {
     const whole = Y.encodeStateAsUpdate(this.doc, vector);
-    if (whole.byteLength <= UPDATE_MAX_BYTES || this.#unsent.length === 0) return [whole];
+    if (whole.byteLength <= UPDATE_MAX_BYTES || records.length === 0) return [whole];
     const covered = Y.decodeStateVector(vector);
     const parts: Uint8Array[] = [];
-    for (const record of this.#unsent) {
+    for (const record of records) {
       const { from, to } = Y.parseUpdateMeta(record);
       // A record after a gap the server lacks would be stored and never applied.
       if ([...from].some(([client, clock]) => clock > (covered.get(client) ?? 0))) continue;

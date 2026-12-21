@@ -9,7 +9,7 @@ import * as encoding from 'lib0/encoding';
 import * as awarenessProtocol from 'y-protocols/awareness';
 import * as Y from 'yjs';
 
-import { LiveDocument, type KeptRecords, type LiveSocket } from '../src/live.ts';
+import { LiveDocument, UPDATE_MAX_BYTES, type KeptRecords, type LiveSocket } from '../src/live.ts';
 
 /** A socket the test plays the server for: what the client sends is kept, what it gets is pushed. */
 class FakeSocket implements LiveSocket {
@@ -1249,3 +1249,25 @@ test('a record the release before kept is taken under the opening tab, and its o
   tab.live.destroy();
 });
 
+// Another tab pasted past the bound offline and closed; a live tab answers. The record is that
+// tab's: the live tab sends nothing past the bound and is not refused for it, and the record stays
+// kept for the tab that opens it, which holds the text and can make it smaller.
+test('a live tab answering beside another tab\'s paste past the bound sends nothing past it, and leaves it kept', async () => {
+  const store = keeper();
+  const live = connectedTab(store);
+  await flush();
+  const other = offlineTab(store);
+  await flush();
+  appended(other.doc, 'z'.repeat(2 << 20));
+  await flush();
+  other.live.destroy();
+  live.sockets[0]!.open();
+  live.sockets[0]!.push(serverStep1());
+  await flush();
+  await flush();
+  const sizes = updatesIn(live.sockets[0]!.sent).map((update) => update.byteLength);
+  assert.ok(sizes.every((size) => size <= UPDATE_MAX_BYTES), `sent ${Math.max(...sizes)} bytes in one message`);
+  assert.equal(live.live.status, 'connected');
+  assert.equal(reopened([], store.kept).length, 2 << 20, 'the pasted words are no longer kept');
+  live.live.destroy();
+});
