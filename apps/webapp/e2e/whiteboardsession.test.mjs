@@ -970,6 +970,7 @@ test('chromium: a change the server refuses as too large says "Not saved" with i
     }
     const retry = (width > 600 ? page.locator('[data-board-island=title]') : page.locator('[data-board-too-large]')).getByRole('button', { name: 'Try again' });
     await retry.waitFor({ timeout: 5_000 });
+    if (width < 600) assert.ok((await retry.boundingBox()).height >= 44, `${width}: Try again is smaller than the target a finger needs`);
     assert.equal(connections, 1, `${width}: the board connected again after the final refusal`);
     if (width > 600) assert.equal((await heard.said()).filter((said) => said === sentence).length, 1, `${width}: the refusal is not said once`);
     await retry.click();
