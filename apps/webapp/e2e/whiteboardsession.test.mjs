@@ -476,6 +476,8 @@ test('chromium: private mode covers what the others put until Reveal, is said to
   const started = 'Private mode is on: new notes are covered for others until someone reveals them.';
   for (const page of [participant, reader]) await page.locator('.toast', { hasText: started }).waitFor({ timeout: 10_000 });
   assert.equal(await reader.locator('.toast', { hasText: started }).count(), 1, 'a reader is told more than once');
+  // Scene live-reader-private draws it as information, not as a success.
+  for (const page of [participant, reader]) assert.equal(await page.locator('.toast', { hasText: started }).getAttribute('data-tone'), 'info', 'the message is not in the info tone');
   assert.equal(await moderator.locator('.toast', { hasText: started }).count(), 0, 'the one who switched it on is told by a message');
   // The reader, who never opens the pane, reads the honest sentence behind the bar's info mark.
   await sessionBar(reader).getByRole('button', { name: 'What covering means' }).click();

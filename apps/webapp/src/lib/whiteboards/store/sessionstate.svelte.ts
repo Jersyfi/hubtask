@@ -136,7 +136,7 @@ export class SessionState {
     if (wasPrivate || this.privacy === undefined) return;
     this.#revealedMessage?.dismiss();
     this.#revealedMessage = undefined;
-    if (!isOwn && this.#board.isHandedOut()) toast.show({ text: t('app.whiteboards.private_started') });
+    if (!isOwn && this.#board.isHandedOut()) toast.show({ text: t('app.whiteboards.private_started'), tone: 'info' });
   };
 
   /** Says that another person revealed (§10.2), as this person's own *Reveal* is said. */
