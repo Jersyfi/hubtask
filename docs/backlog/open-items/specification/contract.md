@@ -724,9 +724,10 @@ under the 1 MiB bound (`core/domain/model/realtime/Document.go:57`). An older se
 as it stores updates (`Handler.go:427`). A single change past the bound is refused by the close
 `1008` with `realtime.update_too_large`, as today (`Handler.go:567-568`), and a new client stops
 reconnecting on it. How the merge library (`yjs` `^13.6.33`, `packages/editor/package.json:37`)
-can cut a difference into parts was not read: the package is not installed in the tree this file
-was written from. It is tried before it is built (build.md §5, the editor's step), with the design
-for each outcome:
+can cut a difference into parts is tried: the package is installed; `encodeStateAsUpdate` filters
+the structs by the target vector and writes the whole delete set into every part
+(`stages/s5.md` P-S5-5). It is tried before it is built (build.md §5, the editor's step), with
+the design for each outcome:
 - *The library encodes the difference for one writer's identifier at a time* (a target vector that
   names every other identifier at its current clock): each part is one identifier's changes, and a
   part over the bound falls to the next outcome.

@@ -405,10 +405,10 @@ left out whole, as the owner decides point 73; 5e waits for 5p1.
    passes with its own words.
 
 **5b. The live-document protocol** (brief first): #1958, #1950, #1972
-4. **Tried first: the merge library's split of an update** (`yjs` 13.6, not installed in the tree
-   the specification was written from). A trial in `packages/editor/test/live.test.ts` encodes a
-   difference against a target vector that names every other writer's identifier at its current
-   clock. The design for each outcome (`contract.md` §5.2): it yields one identifier's changes at a
+4. **Tried first: the merge library's split of an update** (`yjs` 13.6.33, installed; its
+   `encodeStateAsUpdate` writes the whole delete set into every part, `stages/s5.md` P-S5-5). A
+   trial in `packages/editor/test/live.test.ts` encodes a difference against a target vector
+   that names every other writer's identifier at its current clock. The design for each outcome (`contract.md` §5.2): it yields one identifier's changes at a
    time — each part is one identifier's changes, and a part over the bound falls to the next
    outcome; it cannot cut one identifier's changes — the client sends the person's unsent updates
    as they were recorded, one by one, without merging them first.
@@ -421,8 +421,8 @@ left out whole, as the owner decides point 73; 5e waits for 5p1.
 7. The editor: `102`; step 2 in parts by step 4's outcome; the stop on a final refusal (#1958).
    Red: `packages/editor/test/live.test.ts` — 3 MiB kept offline in 300 KiB updates answers in
    parts under 1 MiB; a close `realtime.update_too_large` schedules no reconnect.
-8. The web app: the status lines' `too_large` and *Try again*. Red: the page's and the board's
-   status tests.
+8. The web app: the status lines' `too_large` and *Try again*. Red: new status tests of the page
+   and the board (none exists, `stages/s5.md` P-S5-6).
 
 **5c. Sessions and versions**
 9. #1965: migration 0490, its retention and backup queries; the contract's field, body and

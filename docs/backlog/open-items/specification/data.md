@@ -1295,8 +1295,8 @@ statement is unchanged.
 reads it. A key is a day's memory of requests already answered, and a restore must not answer a
 request again from an archive's memory. The new column changes nothing there.
 
-**Data catalogue, retention, erasure.** The row `data-catalog.md:233` names the account's
-identifier.
+**Data catalogue, retention, erasure.** The row `docs/privacy/data-catalog.md:235` names the
+account's identifier.
 Retention stays 24 hours (`IDEMPOTENCY_KEY`). No foreign key, so an erased account's identifier
 stays on its keys until the next sweep, at most a day; it names nobody once the account is erased.
 
@@ -1380,8 +1380,8 @@ the restore" version on a board restored during the update window; named, not pr
 **Indexes.** Reads by primary key; the retention filter adds a column to rows the statement already
 reads.
 
-**Data catalogue.** The row `data-catalog.md:127` covers versions; the marker is a sequence number,
-nothing personal.
+**Data catalogue.** The row `docs/privacy/data-catalog.md:128` covers versions; the marker is a
+sequence number, nothing personal.
 
 ### 5.4 `page` — the hub list's review count (#1974), no migration
 
