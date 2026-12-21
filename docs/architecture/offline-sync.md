@@ -788,7 +788,8 @@ for one.
   sign-out deletes it with the store): those made while no answered connection carried them, and,
   once a connection drops, those it carried; consecutive changes are merged into records of at
   most 64 KiB. A change sent is not yet a change stored, so they
-  stay kept until a hand-out's state vector covers them. A document opened again applies them
+  stay kept until a hand-out's state vector covers them. A board's seed of its saved scene is no
+  writer's change: it is sent, never kept or counted, since the server holds that scene. A document opened again applies them
   before it connects and sends them in its answer to the server's vector - whole where the
   difference fits in 1 MiB, else the records that follow on what the server holds, in order, then
   what else it lacks. Where what else it lacks passes the bound nothing is sent, since no part

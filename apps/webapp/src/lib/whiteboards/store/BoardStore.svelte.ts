@@ -20,7 +20,7 @@ import type {
 } from '@hubtask/sync-engine';
 import {
   CLIPBOARD_FORMAT, zoomAt, ends, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, SAVES_FIELD, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, FIT_MARGIN, fit, isKnownKind, nestedFrameZ,
-  isSaver, newerSaver, normalTurn, owesSave, seedLeft, paste, tidyGrid, tidyTree, treeSides, turnOf, waitFor, template, withGroups,
+  isSaver, isSeed, newerSaver, normalTurn, owesSave, seedLeft, paste, tidyGrid, tidyTree, treeSides, turnOf, waitFor, template, withGroups,
   MAX_TEXT_RUNES, SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, runeCount, storedText, textOfDoc, wholeSize,
   CONNECTOR_REACH, CONNECTOR_REACH_COARSE, placeOfEnds,
   MAX_COLS, MAX_ROWS, WIDTH_STEP, cellLayout, columnWidth, filled, gridOf, insertCol, insertRow, newTable, nextCell, tableInBox, rangeOf, removeCol, removeRow, stepCell, tableLayout, tableShape, valuesAs,
@@ -747,6 +747,7 @@ export class BoardStore {
         this.#recheck(reconnected);
       },
       keep: writable ? liveKeeper('whiteboard', board.id) : undefined,
+      unkept: isSeed,
       onUnsent: (count) => {
         this.unsent = count;
         unsentDocuments.set(`whiteboard:${board.id}`, count);
