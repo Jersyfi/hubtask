@@ -518,12 +518,13 @@ test('a write behind a queued one is queued too, and pushed at once while the se
   assert.equal(engine.queueState.count, 0);
 });
 
-test('a write the application cannot queue fails in front of the person, as before', async () => {
+test('a write the application cannot queue fails in front of the person, named as one that needs a connection', async () => {
   const { transport, engine } = await synced();
   transport.down = true;
+  // Not the bare outage: the frame says changes are kept on the device, and this one is not.
   await assert.rejects(
     () => engine.mutate('POST', `/items/${ITEM}:archive`, undefined),
-    (error: unknown) => error instanceof TransportError && error.kind === 'offline',
+    (error: unknown) => error instanceof TransportError && error.kind === 'offline' && error.detailCode === 'sync.needs_connection',
   );
   assert.equal(engine.queueState.count, 0);
 });

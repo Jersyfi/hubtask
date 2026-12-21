@@ -764,7 +764,8 @@ export class SyncEngine {
       if (options.signal?.aborted || session.aborted) throw cause;
       if (!(cause instanceof TransportError) || !unreachable(cause) || !queue || !this.#mutationFor) throw cause;
       const queued = await this.#enqueue(method, path, body, options);
-      if (!queued) throw cause;
+      // Not kept on the device: named so, where the person made it (offline-sync.md §1).
+      if (!queued) throw this.#needsConnection(cause);
       return queued.prediction as T;
     }
   }
