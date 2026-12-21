@@ -482,6 +482,8 @@ test('UC-WRK-38 check 8: a move refused on its return goes back where the server
   assert.equal(server.pushes.length, 1);
   await row(page, 'Onboarding').locator('.waiting').waitFor({ state: 'detached', timeout: 10_000 });
   assert.equal(await row(page, 'Onboarding').getAttribute('aria-level'), '1', 'the row is not back where the server keeps it');
+  // The scene draws no toast once refused: an *Undo* would move the row again.
+  assert.equal(await page.getByRole('button', { name: 'Undo' }).count(), 0, 'the move\'s Undo outlived its refusal');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/sync-move-offline-refused.png` });
   await trigger(page).click();
   await page.getByText('1 change not accepted').first().waitFor({ timeout: 10_000 });
@@ -505,7 +507,12 @@ test('UC-WRK-38 check 8: without the feature key, offline a move is not kept to 
   await page.context().setOffline(true);
   await row(page, 'Onboarding').focus();
   await page.keyboard.press('Alt+ArrowRight');
-  await side(page).locator('.failure', { hasText: 'Moving needs a connection' }).waitFor({ timeout: 10_000 });
+  const failure = side(page).locator('.failure', { hasText: 'Moving needs a connection' });
+  await failure.waitFor({ timeout: 10_000 });
+  // Under the tree of the row that was moved, as the scene draws it.
+  const handle = await failure.elementHandle();
+  assert.ok(await row(page, 'Onboarding').evaluate((moved, sentence) => (moved.compareDocumentPosition(sentence) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0, handle),
+    'the sentence stands before the tree of the moved row');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/sync-move-offline-old.png` });
   // It springs back: still at the top, nothing sent.
   assert.equal(await row(page, 'Onboarding').getAttribute('aria-level'), '1');

@@ -380,7 +380,10 @@ Reused: `app.nav.waiting`, `app.nav.move_offline`, `sync.needs_connection`,
 
 ### Tokens
 
-`--text-subtle` for *Waiting to be sent*; the status warning tokens for a refusal. No new token.
+`--status-info-text` on `--status-info-surface` for *Waiting to be sent*, as the scene
+`sync-move-offline` draws the row; `--text-danger` for the older server's sentence, which stands
+under the tree of the row that was moved. It resolves to the scene's `--status-danger-text`, which
+`lint-status.js` allows only over the danger surface. No new token.
 
 ### Walks
 

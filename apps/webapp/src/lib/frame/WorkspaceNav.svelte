@@ -38,7 +38,7 @@
   import type { AgentRequestList, ApprovalList, Container, GoalList, HubQueueList, CmdbHealth, ItemQueryResult, PageList, Post, PostList, ReleaseList, SprintList, Star, WhiteboardList } from '@hubtask/sync-engine';
 
   import PlacePicker, { type PickedPlace } from './PlacePicker.svelte';
-  import { toast } from './toasts.svelte.ts';
+  import { toast, type ToastHandle } from './toasts.svelte.ts';
   import { millisecondsOf } from './toasts.ts';
   import { carried, entryTarget } from './entryDrop.svelte.ts';
   import CollectionMoveDialog from '../workspace/CollectionMoveDialog.svelte';
@@ -496,7 +496,7 @@
       else if (pageRow) await pagesStore.move(pageRow, pageMoveBody(placement));
     } catch (error) {
       pendingContent = undefined;
-      failed(error);
+      failed(error, 'contents');
       return false;
     }
     const after = applyPlacement(contentTree, id, placement);
@@ -507,7 +507,7 @@
       ? t('app.nav.moved', { position: at.position, count: at.of, parent: at.parent.label })
       : t('app.nav.moved_top', { position: at?.position ?? 1, count: at?.of ?? 1 });
     if (isUndo) announcer.say(said);
-    else offerMoved(said, () => placeContent(id, before, true));
+    else movedToast = offerMoved(said, () => placeContent(id, before, true));
     return true;
   }
   const contentKey = (id: string, key: MoveKey) => {
@@ -564,7 +564,7 @@
         offerMoved(t('app.whiteboards.trashed', { title: board.title }), () => whiteboards.restore(board).then(() => true, () => false));
       }
     } catch (error) {
-      failed(error);
+      failed(error, 'contents');
     }
   }
   const contentRowMenu = (id: string): RowAction | undefined =>
@@ -605,7 +605,10 @@
       for (const change of refused) {
         if (refusalsSaid.has(change.id)) continue;
         refusalsSaid.add(change.id);
-        if (refusalsSeen && ['PAGE_MOVE', 'WHITEBOARD_MOVE', 'CONTAINER_REORDER'].includes(change.record.kind)) announcer.say(change.reason);
+        if (!refusalsSeen || !['PAGE_MOVE', 'WHITEBOARD_MOVE', 'CONTAINER_REORDER'].includes(change.record.kind)) continue;
+        // The row is back where the server keeps it: an *Undo* of the move would move it again.
+        movedToast?.dismiss();
+        announcer.say(change.reason);
       }
       refusalsSeen = true;
     });
@@ -655,7 +658,11 @@
     };
   }
 
-  let rankFailure = $state<string | undefined>(undefined);
+  /** Where a refused move's sentence stands: under the tree of the row that was moved. */
+  type MovePart = 'contents' | 'collections' | 'workspace';
+  let rankFailure = $state<{ text: string; part: MovePart } | undefined>(undefined);
+  /** The last move's *Undo*, taken away when the server refuses a move made offline. */
+  let movedToast: ToastHandle | undefined;
 
   // ---- Moving (§5.4): the landing, Undo for 8 s and Cmd/Ctrl+Z, the position said -------------
   let landed = $state<string | undefined>(undefined);
@@ -669,19 +676,20 @@
     landTimer = setTimeout(() => (landed = undefined), ms);
   }
   /** Says where the row stands now and offers the way back; the way back offers none. */
-  function offerMoved(text: string, back: () => Promise<boolean>) {
-    toast.show({
+  function offerMoved(text: string, back: () => Promise<boolean>): ToastHandle {
+    return toast.show({
       text,
       undo: async () => {
         if (await back()) toast.show({ text: t('app.undo.done'), tone: 'success' });
       },
     });
   }
-  const failed = (error: unknown) => {
+  const failed = (error: unknown, part: MovePart = 'workspace') => {
     // Offline a move is queued where the server applies moves from the queue and the copy holds the
     // place; otherwise it is refused, and the sidebar says that, not only that the server is away.
-    rankFailure = needsConnection(error as never) ? t('app.nav.move_offline') : renderProblem(error as never, messages).message;
-    announcer.say(rankFailure);
+    const text = needsConnection(error as never) ? t('app.nav.move_offline') : renderProblem(error as never, messages).message;
+    rankFailure = { text, part };
+    announcer.say(text);
   };
 
   /** `Alt+↑/↓` or a drag among hubs or a hub's collections: the writes the page menu sends. */
@@ -695,7 +703,7 @@
       // (C-97); a collection's `:move` is the change of hub, which stays online.
       if (container.type === 'HUB' || container.parent_id) await containers.reorder(id, siblings, to, crypto.randomUUID());
     } catch (error) {
-      failed(error);
+      failed(error, container.parent_id ? 'collections' : 'workspace');
       return false;
     }
     land(id);
@@ -703,7 +711,7 @@
     if (isUndo || from < 0) announcer.say(said);
     else {
       const parent = container.parent_id;
-      offerMoved(said, () => rank(id, parent ? containers.collectionsOf(parent) : containers.hubs.filter((each) => !live.hasLost(each.id)), from, true));
+      movedToast = offerMoved(said, () => rank(id, parent ? containers.collectionsOf(parent) : containers.hubs.filter((each) => !live.hasLost(each.id)), from, true));
     }
     return true;
   }
@@ -1795,7 +1803,7 @@
           <NavItem label={t('app.nav.create_first_collection')} icon="plus" tone="link" onnavigate={() => { collectionHubId = hub.id; isCreatingCollection = true; }} />
         </NavGroup>
       {/if}
-      {#if rankFailure}<p class="failure">{rankFailure}</p>{/if}
+      {#if rankFailure?.part === 'collections'}<p class="failure">{rankFailure.text}</p>{/if}
 
       {#if contentTree.length > 0}
         <NavGroup
@@ -1834,6 +1842,7 @@
           {@render firstOne('md', t(isWiki ? 'app.nav.create_first_page' : 'app.nav.create_first_note'), () => hubId && onnavigate(createPath(hubId, 'page')))}
         </NavGroup>
       {/if}
+      {#if rankFailure?.part === 'contents'}<p class="failure">{rankFailure.text}</p>{/if}
       {#if postRows.length > 0}
         <NavGroup
           label={t('app.posts.nav_section')}
@@ -1941,7 +1950,7 @@
           {/if}
         {/if}
       </NavGroup>
-      {#if rankFailure}<p class="failure">{rankFailure}</p>{/if}
+      {#if rankFailure?.part === 'workspace'}<p class="failure">{rankFailure.text}</p>{/if}
     </NavLevel>
   {/if}
 
@@ -2020,7 +2029,7 @@
   .pad { padding: var(--sp-150); }
   .flyout { list-style: none; }
   .quiet { list-style: none; padding: var(--sp-050) var(--sp-100); color: var(--text-subtle); font-size: var(--fs-075); }
-  .failure { margin: 0; padding-inline: var(--sp-100); color: var(--text-danger); font-size: var(--fs-075); }
+  .failure { margin: var(--sp-050) var(--sp-100); color: var(--text-danger); font-size: var(--fs-075); }
 
   /* ---- The phone's Browse steps (§9): cards of 44 px rows, as the mockup's phone screens. ---- */
   .phone { display: flex; flex-direction: column; padding-block-end: calc(var(--density-control-md-min) + var(--sp-200)); }
