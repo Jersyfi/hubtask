@@ -379,7 +379,8 @@ test('chromium: each refusal of Save as template is said in words, and the dialo
     [problem(422, 'validation_failed', 'whiteboards.scene_too_large', { maximum: '4194304', size: '5000000' }), 'objects may take at most 4'],
     [problem(404, 'not_found', 'whiteboards.not_found'), 'The whiteboard was not found.'],
     [problem(403, 'forbidden'), 'You do not have permission for this action.'],
-    ['offline', 'Hubtask cannot reach the server.'],
+    // A template's definition is written online only: not kept, and said so (offline-sync.md §1).
+    ['offline', 'This needs a connection. It is not kept on this device, and the server cannot be reached right now.'],
   ];
   let at = 0;
   const answer = (route, body, own) => {
