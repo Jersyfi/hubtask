@@ -8,8 +8,10 @@ import (
 	"testing"
 
 	"github.com/Jersyfi/hubtask/core/domain/event"
+	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
+	"github.com/Jersyfi/hubtask/core/domain/service"
 )
 
 // ranking wires a harness with two hubs and a collection in the first - the same shape the move
@@ -183,6 +185,35 @@ func TestRankingAsksThePermissionOfOneLevelOnly(t *testing.T) {
 	// reached into.
 	if len(h.authorizer.requests) != 1 {
 		t.Fatalf("%d permission questions, want one: %+v", len(h.authorizer.requests), h.authorizer.requests)
+	}
+}
+
+// UC-WRK-38 check 7: a collection is ranked by STRUCTURE at its hub. An administrator of the
+// collection alone holds STRUCTURE there and must not rank it among the hub's collections.
+func TestACollectionIsRankedByStructureAtItsHub(t *testing.T) {
+	h := ranking(t)
+	h.sibling(booksID, hubID, "Books", "a5")
+
+	if _, err := (ReorderContainer{Writer: h.writer}).Execute(
+		t.Context(), actor(), ReorderContainerCommand{ContainerID: shoppingID, BeforeContainerID: booksID},
+	); err != nil {
+		t.Fatalf("ranking was refused: %v", err)
+	}
+	if len(h.authorizer.requests) != 1 {
+		t.Fatalf("%d permission questions, want one", len(h.authorizer.requests))
+	}
+	asked := h.authorizer.requests[0]
+	ofTheCollection := []identity.Membership{
+		{AccountID: accountID, Scope: identity.CollectionScope(shoppingID), Role: identity.RoleAdmin},
+	}
+	if service.Allows(ofTheCollection, asked.Path, service.SharedPath, asked.Permission) {
+		t.Errorf("an administrator of the collection alone may rank it among the hub's: %+v", asked.Path)
+	}
+	ofTheHub := []identity.Membership{
+		{AccountID: accountID, Scope: identity.HubScope(hubID), Role: identity.RoleAdmin},
+	}
+	if !service.Allows(ofTheHub, asked.Path, service.SharedPath, asked.Permission) {
+		t.Errorf("an administrator of the hub may not rank its collection: %+v", asked.Path)
 	}
 }
 

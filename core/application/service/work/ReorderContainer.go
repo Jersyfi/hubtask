@@ -197,9 +197,15 @@ func (h ReorderContainer) read(
 func (h ReorderContainer) authorize(
 	ctx context.Context, actor appshared.ActorContext, on domain.Container,
 ) error {
+	path := containerPath(on)
+	if on.Type != domain.ContainerHub {
+		// A collection's rank is its hub's order, asked at the hub as a move into it is
+		// (UC-WRK-38/7): STRUCTURE held at the collection alone does not reorder its siblings.
+		path = path[:len(path)-1]
+	}
 	return h.Writer.Authorizer.Authorize(ctx, actor, access.Request{
 		Permission: service.PermissionStructure,
-		Path:       containerPath(on),
+		Path:       path,
 		Action:     ContainerMovedAction,
 		TokenScope: containersWrite,
 		TargetType: containerTarget,
