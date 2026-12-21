@@ -493,9 +493,12 @@ export class Queue {
     return step;
   }
 
-  /** A quota refusal of the new staging taken as "not now": one attempt older, one wait more. */
-  async waitedForQuota(pending: PendingMutation): Promise<void> {
-    const file = pending.file ? { file: { ...pending.file, quotaWaits: (pending.file.quotaWaits ?? 0) + 1 } } : {};
+  /**
+   * A quota refusal of the new staging taken as "not now": one attempt older, one wait more, and
+   * the next staging under `key`, since the refused key's answer is replayed.
+   */
+  async waitedForQuota(pending: PendingMutation, key: string): Promise<void> {
+    const file = pending.file ? { file: { ...pending.file, stagedKey: key, quotaWaits: (pending.file.quotaWaits ?? 0) + 1 } } : {};
     await this.#storage.put(QUEUE, pending.id, { ...pending, ...file, attempts: pending.attempts + 1 });
   }
 

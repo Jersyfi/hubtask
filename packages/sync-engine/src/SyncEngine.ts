@@ -116,6 +116,10 @@ const CAPTURE_BASE_MS = 30_000;
  * would not delete may hold that quota: a guess, since only the day's sweep frees it.
  */
 const QUOTA_WAITS = 3;
+
+/** The server's refusal of a staging past the workspace's storage (`quota.Exceeded`). */
+const QUOTA_REFUSAL = 'capacity.media_bytes';
+
 const CAPTURE_FLOOR_BYTES_PER_SECOND = 32 * 1000;
 /** The snapshot's silence between lines: the server writes rows as it reads them. */
 export const DEFAULT_SNAPSHOT_IDLE_MS = 60_000;
@@ -1042,10 +1046,11 @@ export class SyncEngine {
       }
       // A staging the server would not delete holds the quota until the day's sweep: a restaging
       // refused for quota then waits a few pushes, and is the quota's word after them. Waiting
-      // longer would hold back everything made after the file.
-      if (cause instanceof TransportError && restaged() && left && cause.detailCode === 'media.quota_exceeded'
+      // longer would hold back everything made after the file. The guard replays a refusal to
+      // its key, so the next push asks under a new one.
+      if (cause instanceof TransportError && restaged() && left && cause.detailCode === QUOTA_REFUSAL
         && (step.file?.quotaWaits ?? 0) < QUOTA_WAITS) {
-        await queue.waitedForQuota(step);
+        await queue.waitedForQuota(step, mintUuidV7(this.#clock));
         return false;
       }
       const error = cause instanceof TransportError ? cause : undefined;

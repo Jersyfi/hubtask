@@ -57,13 +57,22 @@ class Server extends FakeTransport {
   /** What happens on the device once a request arrived, before it is answered. */
   onSend: ((path: string) => Promise<void>) | undefined;
   /** Each staging's key, and the object it staged: a repeated key is answered from its record. */
-  readonly staged = new Map<string, { id: string; url: string }>();
+  readonly staged = new Map<string, { id: string; url: string; size: number }>();
+  /**
+   * A staging refused below 500, by its key: the idempotency guard stores such an answer and
+   * replays it to every repeat of the key (`idempotency.Guard.Begin`, `Answer.Replayable`).
+   */
+  readonly refusedStagings = new Map<string, TransportError>();
+  /**
+   * The workspace's media quota, in bytes: a staging past it is refused as
+   * `RequestMediaUpload` refuses it through `quota.Guard.MediaBytes` and `quota.Exceeded` - `422`,
+   * `validation_failed`, `capacity.media_bytes` - and a deleted staging gives its bytes back.
+   */
+  mediaQuota: { limit: number; used: number } | undefined;
   /** The objects confirmed: the content route refuses their bytes (`media.already_confirmed`). */
   readonly sealed = new Set<string>();
   /** Upload addresses past their window: refused as the content route refuses an expired token. */
   readonly lapsed = new Set<string>();
-  /** A staging under a key not seen before, once one was staged, refused so. */
-  refuseRestage: TransportError | undefined;
   /** A deletion of a staged object refused so. */
   refuseDelete: TransportError | undefined;
   /** A transfer refused so, by its address. */
@@ -77,14 +86,28 @@ class Server extends FakeTransport {
     if (path === '/media') {
       if (this.refuseMedia) throw this.refuseMedia;
       const key = options.idempotencyKey ?? '';
-      if (this.refuseRestage && this.staged.size > 0 && !this.staged.has(key)) throw this.refuseRestage;
+      const replayed = this.refusedStagings.get(key);
+      if (replayed) throw replayed;
+      const size = Number((body as { size?: number }).size ?? 0);
+      const quota = this.mediaQuota;
+      if (!this.staged.has(key) && quota && quota.used + size > quota.limit) {
+        const refused = new TransportError('problem', {
+          status: 422, code: 'validation_failed', detailCode: 'capacity.media_bytes',
+          params: { quota: 'media_bytes', limit: String(quota.limit), used: String(quota.used) },
+        });
+        this.refusedStagings.set(key, refused);
+        throw refused;
+      }
       const object = this.staged.get(key)
-        ?? (this.staged.size === 0 ? { id: MEDIA, url: 'https://store.example/put' } : { id: RESTAGED, url: 'https://store.example/put-again' });
+        ?? (this.staged.size === 0 ? { id: MEDIA, url: 'https://store.example/put', size } : { id: RESTAGED, url: 'https://store.example/put-again', size });
+      if (!this.staged.has(key) && quota) quota.used += size;
       this.staged.set(key, object);
       return { status: 201, body: { id: object.id, upload: { url: object.url } } as T };
     }
     if (method === 'DELETE' && /^\/media\/[^/:]+$/.test(path)) {
       if (this.refuseDelete) throw this.refuseDelete;
+      const gone = [...this.staged.values()].find((each) => path === `/media/${each.id}`);
+      if (gone && this.mediaQuota) this.mediaQuota.used -= gone.size;
       return { status: 204, body: undefined as T };
     }
     const confirmed = /^\/media\/(.+):confirm$/.exec(path)?.[1];
@@ -276,13 +299,13 @@ test('a refused upload shows on the change with its code, and the rest of the qu
   await engine.capture({ itemId: ITEM, fileName: 'big.mov', contentType: 'video/quicktime', size: 10, bytes: new Uint8Array(10) });
   await queue(engine, { kind: 'ITEM_PATCH', itemId: ITEM, fields: { title: 'After' } });
   transport.down = false;
-  transport.refuseMedia = new TransportError('problem', { status: 422, code: 'quota_exceeded', detailCode: 'media.quota_exceeded' });
+  transport.mediaQuota = { limit: 5, used: 0 };
   await engine.push();
   const rejected = engine.queueState.rejected;
   assert.equal(rejected.length, 1);
   assert.equal(rejected[0]!.kind, 'ATTACHMENT_CAPTURE');
-  assert.equal(rejected[0]!.code, 'quota_exceeded');
-  assert.equal(rejected[0]!.messageCode, 'media.quota_exceeded');
+  assert.equal(rejected[0]!.code, 'validation_failed');
+  assert.equal(rejected[0]!.messageCode, 'capacity.media_bytes');
   assert.deepEqual(rejected[0]!.local, { file_name: 'big.mov', size: 10 });
   assert.equal((await storage.all(FILES)).length, 0, 'a refused file does not stay in the copy');
   assert.deepEqual(transport.pushes[0]!.mutations.map((m) => m.kind), ['ITEM_PATCH']);
@@ -454,19 +477,22 @@ async function lapsedOnce() {
   return { transport, engine, storage };
 }
 
-const quotaSpent = () => new TransportError('problem', { status: 422, code: 'quota_exceeded', detailCode: 'media.quota_exceeded' });
-
 // A restaging gives the first staging back first, so the file is never refused for quota by its
 // own orphan: with the first staging deleted, a quota refusal is the quota's word, and the rest of
 // the queue goes on (offline-sync.md §1).
 test('a restaging deletes the first staged object, and a quota refusal of it then refuses the file and lets the rest go on', async () => {
   const { transport, engine, storage } = await lapsedOnce();
-  transport.refuseRestage = quotaSpent();
+  const quota = { limit: 3, used: 0 };
+  transport.mediaQuota = quota;
+  // Somebody else's upload takes the room the deletion gave back.
+  transport.onSend = async (path) => {
+    if (path === `/media/${MEDIA}`) quota.used += quota.limit;
+  };
   await queue(engine, { kind: 'REMINDER_CREATE', itemId: ITEM, entityId: REMINDER, payload: { offset_spec: 'REL:-PT1H' } });
   await engine.push();
   assert.ok(transport.sent.includes(`DELETE /media/${MEDIA}`), 'the first staging was left behind');
   const rejected = await storage.all<{ messageCode?: string }>(REJECTED);
-  assert.deepEqual(rejected.map((each) => each.messageCode), ['media.quota_exceeded'], 'the full quota was not said on the change');
+  assert.deepEqual(rejected.map((each) => each.messageCode), ['capacity.media_bytes'], 'the full quota was not said on the change');
   assert.deepEqual(transport.pushes.flatMap((push) => push.mutations).map((m) => m.kind), ['REMINDER_CREATE'], 'the change made after the file waits');
   assert.equal((await storage.all(QUEUE)).length, 0);
 });
@@ -475,7 +501,7 @@ test('a restaging deletes the first staged object, and a quota refusal of it the
 // a quota refusal is "not now" then, three pushes at most, and the file is refused after them.
 test('a quota refusal while the first staging was left waits three pushes, then refuses the file and lets the rest go on', async () => {
   const { transport, engine, storage } = await lapsedOnce();
-  transport.refuseRestage = quotaSpent();
+  transport.mediaQuota = { limit: 3, used: 0 };
   transport.refuseDelete = new TransportError('problem', { status: 409, code: 'conflict', detailCode: 'media.still_referenced' });
   await queue(engine, { kind: 'REMINDER_CREATE', itemId: ITEM, entityId: REMINDER, payload: { offset_spec: 'REL:-PT1H' } });
   for (let push = 0; push < 3; push += 1) {
@@ -485,8 +511,25 @@ test('a quota refusal while the first staging was left waits three pushes, then 
   }
   await engine.push();
   const rejected = await storage.all<{ messageCode?: string }>(REJECTED);
-  assert.deepEqual(rejected.map((each) => each.messageCode), ['media.quota_exceeded'], 'the file waits without end');
+  assert.deepEqual(rejected.map((each) => each.messageCode), ['capacity.media_bytes'], 'the file waits without end');
   assert.deepEqual(transport.pushes.flatMap((push) => push.mutations).map((m) => m.kind), ['REMINDER_CREATE']);
+});
+
+// The guard replays a stored refusal to every repeat of its key, so each wait asks under a new
+// key: once the room is there, the next push attaches the file.
+test('a quota refusal while the first staging was left asks under a new key each wait, and attaches the file once there is room', async () => {
+  const { transport, engine, storage } = await lapsedOnce();
+  const quota = { limit: 3, used: 0 };
+  transport.mediaQuota = quota;
+  transport.refuseDelete = new TransportError('problem', { status: 409, code: 'conflict', detailCode: 'media.still_referenced' });
+  await engine.push();
+  assert.deepEqual(await storage.all(REJECTED), [], 'the file was refused at the first push');
+  quota.limit = 10;
+  await engine.push();
+  assert.deepEqual(await storage.all(REJECTED), [], 'the file was refused once there was room');
+  const attached = transport.pushes.flatMap((push) => push.mutations).filter((m) => m.kind === 'SET_ADD');
+  assert.equal(attached.length, 1, 'the file was not attached once there was room');
+  assert.equal((await storage.all(FILES)).length, 0);
 });
 
 // A delete of the first staging that cannot be reached now ends the attempt: nothing restaged.
