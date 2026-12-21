@@ -635,6 +635,28 @@ func (s Service) RoleAlong(
 	return s.RoleOf(ctx, actor, actor.AccountID, path)
 }
 
+// RolesAlong is RoleAlong for several paths in one read: the hub list's `viewer` (a person's own
+// role at each hub they may read). held[i] is false where the actor holds no role of their own
+// along paths[i].
+//
+// Nothing is audited, for RoleAlong's reason.
+func (s Service) RolesAlong(
+	ctx context.Context, actor appshared.ActorContext, paths [][]identity.Scope,
+) (roles []identity.Role, held []bool, err error) {
+	roles, held = make([]identity.Role, len(paths)), make([]bool, len(paths))
+	if !actor.IsAuthenticated() || actor.AccountID.IsZero() || len(paths) == 0 {
+		return roles, held, nil
+	}
+	memberships, answers, err := s.held(ctx, actor.PersistenceScope(), actor.AccountID, paths, opensFor(actor, actor.AccountID))
+	if err != nil {
+		return nil, nil, err
+	}
+	for i, at := range answers {
+		roles[i], held[i] = service.EffectiveRole(memberships, at.path, at.privacy)
+	}
+	return roles, held, nil
+}
+
 // RoleOf is RoleAlong about another account, read in the actor's tenant: the role an automation
 // rule's `run_as` holds where the rule acts, which its writer may not exceed (automation.md
 // §2.1). Here rather than in the automation service so that a private hub on the path is judged

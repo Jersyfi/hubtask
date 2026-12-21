@@ -6,10 +6,12 @@ package setting
 import (
 	"context"
 
+	settingrepo "github.com/Jersyfi/hubtask/core/application/repository/setting"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
+	settingdomain "github.com/Jersyfi/hubtask/core/domain/model/setting"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -78,6 +80,34 @@ func (h ListContainerModules) Here(
 		return nil
 	})
 	return on, options, err
+}
+
+// HubsOn answers the modules on at each hub named, as Here answers one hub's, in one read of the
+// settings: the hub list's `viewer`. It authorises nothing: the caller has asked READ on each hub.
+func (m Modules) HubsOn(ctx context.Context, actor appshared.ActorContext, hubs []shared.ID) (map[shared.ID]module.Set, error) {
+	found := make(map[shared.ID]module.Set, len(hubs))
+	if m.Settings == nil || actor.TenantID.IsZero() || len(hubs) == 0 {
+		for _, hub := range hubs {
+			found[hub] = module.Set{}
+		}
+		return found, nil
+	}
+	walk := []settingrepo.Place{{Level: settingdomain.LevelWorkspace, ScopeID: actor.TenantID}}
+	for _, hub := range hubs {
+		walk = append(walk, settingrepo.Place{Level: settingdomain.LevelHub, ScopeID: hub})
+	}
+	err := m.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		layers, err := m.layers(ctx, walk)
+		if err != nil {
+			return err
+		}
+		// The installation's, the plan's and the workspace's layers, then one per hub.
+		for i, hub := range hubs {
+			found[hub] = module.SetOf(module.Resolve(layers[0], layers[1], layers[2], layers[3+i]))
+		}
+		return nil
+	})
+	return found, err
 }
 
 // Descriptor is ListContainerModules' catalogue entry.

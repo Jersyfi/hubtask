@@ -92,3 +92,33 @@ func TestThePlaceNamesTheOptionsInUseThere(t *testing.T) {
 		t.Errorf("a hub with Workflows off names %v in use", got)
 	}
 }
+
+// The hub list's viewer reads the modules of every hub at once and answers each as the hub's own
+// read does: a hub that narrowed one off lists it off, a hub that stores nothing the workspace's.
+func TestTheHubsModulesReadTogetherAreEachHubsOwn(t *testing.T) {
+	ctx := context.Background()
+	modules, _, _ := fixture()
+	second := shared.MustParseID("018f0000-0000-7000-8000-0000000000ef")
+	set := settingservice.SetModule{Modules: modules}
+	if _, err := set.Execute(ctx, actor(), settingservice.SetModuleCommand{Module: module.Planning, Switch: settingservice.SwitchOn}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := set.Execute(ctx, actor(), settingservice.SetModuleCommand{Module: module.Planning, Switch: settingservice.SwitchOff, HubID: hub}); err != nil {
+		t.Fatal(err)
+	}
+	read := settingservice.ListContainerModules{Modules: modules}
+	alone, err := read.Execute(ctx, actor(), hub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	together, err := modules.HubsOn(ctx, actor(), []shared.ID{hub, second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(together[hub], alone) {
+		t.Errorf("the hub read together lists %v, alone %v", together[hub], alone)
+	}
+	if slices.Contains(together[hub], module.Planning) || !slices.Contains(together[second], module.Planning) {
+		t.Errorf("PLANNING: %v at the hub that narrowed it off, %v at the other", together[hub], together[second])
+	}
+}

@@ -179,3 +179,26 @@ func TestPermittedReportsAFailedReadRatherThanRefusing(t *testing.T) {
 		t.Error("a failed read was recorded as a refusal")
 	}
 }
+
+// The hub list's viewer: each hub answers the strongest role the actor holds along it, read in
+// one transaction; a hub the actor holds nothing along answers none.
+func TestRolesAlongAnswersEachHubsOwnRoleInOneRead(t *testing.T) {
+	third := shared.MustParseID("0192f000-0000-7000-8000-00000000000d")
+	held := []identity.Membership{
+		{AccountID: accountID, Scope: identity.HubScope(hubID), Role: identity.RoleAdmin},
+		{AccountID: accountID, Scope: identity.HubScope(otherHubID), Role: identity.RoleViewer},
+	}
+	guard, _, _ := readService(held)
+	uow := guard.UnitOfWork.(*unitOfWork)
+
+	roles, found, err := guard.RolesAlong(t.Context(), actorWithScopes("containers:read"), hubPaths(hubID, otherHubID, third))
+	if err != nil {
+		t.Fatalf("asking: %v", err)
+	}
+	if roles[0] != identity.RoleAdmin || !found[0] || roles[1] != identity.RoleViewer || !found[1] || found[2] {
+		t.Errorf("roles %v held %v, want ADMIN, VIEWER and none", roles, found)
+	}
+	if uow.reads != 1 {
+		t.Errorf("read in %d transactions, want 1", uow.reads)
+	}
+}

@@ -3816,6 +3816,10 @@ func run() error {
 			Containers: containers, Authorizer: authorizer, Reader: authorizer,
 			UnitOfWork: unitOfWork, Structure: structures, Figures: figures, HubFigures: hubFigures,
 			Milestones: milestones,
+			Viewer: work.HubViewer{
+				Roles: authorizer, Modules: modules, Reviews: postgres.NewReviewCountRepository(),
+				UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+			},
 		}.Descriptor(),
 		work.ListPresets{
 			Profiles: profiles, Presets: presets, Installation: installationPresets, Authorizer: authorizer,
