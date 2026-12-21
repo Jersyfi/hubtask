@@ -5,6 +5,7 @@ package realtime
 
 import (
 	"encoding/json"
+	"time"
 
 	domain "github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -16,11 +17,17 @@ import (
 const MaxOwnedClients = 32
 
 // owner is the connection an awareness client identifier belongs to, with the account and the
-// right its state is stamped with: the right is the service's answer at opening (rule 2).
+// right its state is stamped with: the right is the service's answer at opening (rule 2). It
+// holds the owner's last own state, stamped, which is what a relay of the identifier carries.
+// A released row (conn 0) stays the account's until `until`, so nobody else takes the
+// identifier in the gap before the same client reconnects with it.
 type owner struct {
 	conn     int64
 	account  shared.ID
 	writable bool
+	clock    uint64
+	state    []byte
+	until    time.Time
 }
 
 // awarenessEntry is one client's state in an awareness message: its identifier, its clock and its
@@ -35,47 +42,47 @@ func awarenessInvalid() error {
 	return shared.ErrValidation.WithDetail("realtime.awareness_invalid")
 }
 
+func isRemoval(state []byte) bool { return string(state) == "null" }
+
 // Stamp reads an awareness message a connection sent and answers it as the others receive it:
 // every state stamped with its owner's account, `writes` kept only for an owner that may write
-// and capped at the scene version this server saves. Clients relay each other's states, so an
-// entry is stamped from its identifier's owner, never from the connection that relays it (C-108).
-// The first entry is the sender's own: unowned, it is claimed for the sender while it owns fewer
-// than MaxOwnedClients; owned by another connection of the same account - a reconnect - it is
-// taken over; owned by another account, it is dropped. Any later entry without an owner is
-// dropped. A removal is kept as a removal. Nil answers that nothing is left to relay.
+// and capped at the scene version this server saves. The first entry is the sender's own:
+// unowned, it is claimed for the sender while it owns fewer than MaxOwnedClients; owned by the
+// same account - a reconnect - it is taken over; owned by another account, live or released
+// within its read deadline, it is dropped. Clients relay each other's states (C-108), but a later
+// entry owned by another connection carries that owner's last own state and clock, never the
+// relayed bytes, and its removal is dropped (C-120). A later entry without an owner is dropped, a
+// removal of it kept. Nil answers that nothing is left to relay.
 func (r *Relay) Stamp(tenant shared.ID, ref domain.Ref, from int64, account shared.ID, writable bool, payload []byte) ([]byte, error) {
 	entries, err := decodeAwareness(payload)
 	if err != nil {
 		return nil, err
 	}
-	owners := r.ownersOf(tenant, ref, from, account, writable, entries)
-	kept := uint64(0)
-	var body []byte
-	for i, entry := range entries {
-		state := entry.state
-		if string(state) != "null" {
-			o, ok := owners[i]
-			if !ok {
-				continue
-			}
-			if state, err = stampState(state, o); err != nil {
+	// Stamped as the sender's before the lock; an entry another connection owns is replaced.
+	sender := owner{account: account, writable: writable}
+	for i := range entries {
+		if !isRemoval(entries[i].state) {
+			if entries[i].state, err = stampState(entries[i].state, sender); err != nil {
 				return nil, err
 			}
 		}
-		kept++
-		body = appendUvarint(body, entry.client)
-		body = appendUvarint(body, entry.clock)
-		body = appendBytes(body, state)
 	}
-	if kept == 0 {
+	kept := r.resolve(tenant, ref, from, account, writable, entries)
+	if len(kept) == 0 {
 		return nil, nil
 	}
-	return append(appendUvarint(make([]byte, 0, len(body)+4), kept), body...), nil
+	body := appendUvarint(nil, uint64(len(kept)))
+	for _, entry := range kept {
+		body = appendBytes(appendUvarint(appendUvarint(body, entry.client), entry.clock), entry.state)
+	}
+	return body, nil
 }
 
-// ownersOf answers the owner of each entry that has one, claiming and taking over as Stamp says.
-func (r *Relay) ownersOf(tenant shared.ID, ref domain.Ref, from int64, account shared.ID, writable bool, entries []awarenessEntry) map[int]owner {
+// resolve answers the entries as they are relayed, claiming, taking over and keeping the
+// sender's own states as Stamp says.
+func (r *Relay) resolve(tenant shared.ID, ref domain.Ref, from int64, account shared.ID, writable bool, entries []awarenessEntry) []awarenessEntry {
 	key := relayKey{tenant: tenant, ref: ref}
+	now := r.now()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.owners == nil {
@@ -86,25 +93,39 @@ func (r *Relay) ownersOf(tenant shared.ID, ref domain.Ref, from int64, account s
 		table = map[uint64]owner{}
 		r.owners[key] = table
 	}
-	found := map[int]owner{}
+	kept := make([]awarenessEntry, 0, len(entries))
 	for i, entry := range entries {
 		row, ok := table[entry.client]
-		if i == 0 && ok && row.conn != from && row.account != account {
-			// Another person's identifier claimed as one's own: refused.
-			continue
+		if ok && row.conn == 0 && !now.Before(row.until) {
+			delete(table, entry.client)
+			row, ok = owner{}, false
 		}
 		if i == 0 && (!ok || row.conn != from) {
+			if ok && row.account != account {
+				// Another person's identifier claimed as one's own: refused.
+				continue
+			}
 			if ownedBy(table, from) >= MaxOwnedClients {
 				continue
 			}
 			row, ok = owner{conn: from, account: account, writable: writable}, true
-			table[entry.client] = row
 		}
-		if ok {
-			found[i] = row
+		switch {
+		case ok && row.conn == from:
+			row.clock, row.state = entry.clock, entry.state
+			table[entry.client] = row
+			kept = append(kept, entry)
+		case ok && row.conn != 0:
+			// Another connection's identifier: its own last state, whoever relays it; only its
+			// owner removes it.
+			if row.state != nil && !isRemoval(entry.state) {
+				kept = append(kept, awarenessEntry{client: entry.client, clock: row.clock, state: row.state})
+			}
+		case isRemoval(entry.state):
+			kept = append(kept, entry)
 		}
 	}
-	return found
+	return kept
 }
 
 func ownedBy(table map[uint64]owner, conn int64) int {
@@ -117,16 +138,24 @@ func ownedBy(table map[uint64]owner, conn int64) int {
 	return n
 }
 
-// release drops the identifiers a connection owned; the caller holds r.mu.
+// release keeps the identifiers a connection owned as its account's until the read deadline,
+// and forgets every released row past it; the caller holds r.mu.
 func (r *Relay) release(key relayKey, conn int64) {
-	table := r.owners[key]
-	for client, row := range table {
+	now := r.now()
+	for client, row := range r.owners[key] {
 		if row.conn == conn {
-			delete(table, client)
+			r.owners[key][client] = owner{account: row.account, until: now.Add(idleTimeout)}
 		}
 	}
-	if len(table) == 0 {
-		delete(r.owners, key)
+	for k, table := range r.owners {
+		for client, row := range table {
+			if row.conn == 0 && !now.Before(row.until) {
+				delete(table, client)
+			}
+		}
+		if len(table) == 0 {
+			delete(r.owners, k)
+		}
 	}
 }
 

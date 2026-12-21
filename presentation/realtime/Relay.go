@@ -5,6 +5,7 @@ package realtime
 
 import (
 	"sync"
+	"time"
 
 	domain "github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -26,6 +27,15 @@ type Relay struct {
 	owners map[relayKey]map[uint64]owner
 	// Bus carries awareness to the other processes; nil keeps it in this one.
 	Bus AwarenessBus
+	// clock is the time a released identifier is held by; nil is the wall clock.
+	clock func() time.Time
+}
+
+func (r *Relay) now() time.Time {
+	if r.clock != nil {
+		return r.clock()
+	}
+	return time.Now()
 }
 
 // AwarenessBus relays a document's awareness to its connections on the other processes, best

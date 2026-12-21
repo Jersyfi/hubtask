@@ -152,21 +152,27 @@ func TestOwnersOfTwoWorkspacesNeverMeet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := statesIn(t, here)[7]; got["account"] != alice.String() || got["writes"] != float64(2) {
-		t.Errorf("alice's identifier was stamped %v in her own workspace", got)
+	if got := statesIn(t, here)[7]; got["account"] != alice.String() || got["writes"] != nil {
+		t.Errorf("alice's identifier was relayed as %v in her own workspace, want her own state", got)
 	}
 }
 
-// Clients relay each other's states (brief 7.4): an entry is stamped from its owner's row, an
-// unowned one is dropped, a removal is kept.
-func TestARelayedStateIsStampedFromItsOwner(t *testing.T) {
+// Clients relay each other's states (brief 7.4): an entry another connection owns carries its
+// owner's own last state and clock, whatever the relaying connection wrote (C-120); an unowned
+// one is dropped, a removal of it kept.
+func TestARelayedStateIsTheOwnersOwn(t *testing.T) {
 	relay := NewRelay()
-	if _, err := relay.Stamp(tenant, doc, 1, alice, true, awarenessOf(t, state{client: 7, clock: 1, fields: map[string]any{"writes": 2}})); err != nil {
+	if _, err := relay.Stamp(tenant, doc, 1, alice, true, awarenessOf(t, state{client: 7, clock: 5, fields: map[string]any{
+		"name": "Alice", "writes": 2, "summon": map[string]any{"seq": 1},
+	}})); err != nil {
 		t.Fatal(err)
 	}
 	relayed, err := relay.Stamp(tenant, doc, 2, bob, false, awarenessOf(t,
-		state{client: 8, clock: 1, fields: map[string]any{"writes": 2}},
-		state{client: 7, clock: 1, fields: map[string]any{"writes": 2}},
+		state{client: 8, clock: 1, fields: map[string]any{"name": "Bob", "writes": 2}},
+		state{client: 7, clock: 999, fields: map[string]any{
+			"name": "Alice", "writes": 2, "summon": map[string]any{"seq": 2},
+			"view": map[string]any{"x": 1e6, "y": 1e6, "zoom": 4},
+		}},
 		state{client: 5, clock: 1, fields: map[string]any{"writes": 2}},
 		state{client: 4, clock: 3},
 	))
@@ -177,15 +183,80 @@ func TestARelayedStateIsStampedFromItsOwner(t *testing.T) {
 	if own := got[8]; own["account"] != bob.String() || own["writes"] != nil {
 		t.Errorf("the sender's own state was stamped %v", own)
 	}
-	if theirs := got[7]; theirs["account"] != alice.String() || theirs["writes"] != float64(2) {
-		t.Errorf("alice's state relayed by bob was stamped %v", theirs)
+	theirs := got[7]
+	if theirs["account"] != alice.String() || theirs["view"] != nil || theirs["summon"].(map[string]any)["seq"] != float64(1) {
+		t.Errorf("bob relayed alice's identifier as %v, want her own last state", theirs)
+	}
+	if clock := clockIn(t, relayed, 7); clock != 5 {
+		t.Errorf("alice's state was relayed at clock %d, want her own 5", clock)
 	}
 	if _, ok := got[5]; ok {
 		t.Errorf("an unowned state was relayed: %v", got[5])
 	}
 	if removal, ok := got[4]; !ok || removal != nil {
-		t.Errorf("the removal was not kept as a removal: %v", got)
+		t.Errorf("the removal of an unowned identifier was not kept: %v", got)
 	}
+}
+
+// A removal of an identifier another connection owns is not relayed: only its owner removes it.
+func TestAnotherConnectionsIdentifierIsNotRemovedByARelay(t *testing.T) {
+	relay := NewRelay()
+	if _, err := relay.Stamp(tenant, doc, 1, alice, true, awarenessOf(t, state{client: 7, clock: 5, fields: map[string]any{"name": "Alice"}})); err != nil {
+		t.Fatal(err)
+	}
+	relayed, err := relay.Stamp(tenant, doc, 2, bob, false, awarenessOf(t, state{client: 8, clock: 2, fields: map[string]any{}}, state{client: 7, clock: 5000}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if removal, ok := statesIn(t, relayed)[7]; ok {
+		t.Errorf("bob's removal of alice's identifier was relayed: %v", removal)
+	}
+	if relayed, _ := relay.Stamp(tenant, doc, 1, alice, true, awarenessOf(t, state{client: 7, clock: 6})); relayed == nil {
+		t.Error("alice's own removal was not relayed")
+	}
+}
+
+// A newcomer learns who is present: each one present answers with its own state first and the
+// newcomer's beside it, so the newcomer reads that it is known and answers nothing back.
+func TestANewcomerLearnsWhoIsPresent(t *testing.T) {
+	relay := NewRelay()
+	present, err := relay.Stamp(tenant, doc, 1, alice, true, awarenessOf(t, state{client: 7, clock: 3, fields: map[string]any{"name": "Alice"}}))
+	if err != nil || present == nil {
+		t.Fatalf("alice's state was not relayed: %v", err)
+	}
+	if _, err := relay.Stamp(tenant, doc, 2, bob, false, awarenessOf(t, state{client: 8, clock: 1, fields: map[string]any{"name": "Bob"}})); err != nil {
+		t.Fatal(err)
+	}
+	answer, err := relay.Stamp(tenant, doc, 1, alice, true, awarenessOf(t,
+		state{client: 7, clock: 3, fields: map[string]any{"name": "Alice"}},
+		state{client: 8, clock: 1, fields: map[string]any{"name": "Bob"}},
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := statesIn(t, answer)
+	if got[7]["name"] != "Alice" || got[7]["account"] != alice.String() {
+		t.Errorf("the newcomer did not learn alice is present: %v", got)
+	}
+	if got[8]["name"] != "Bob" || got[8]["account"] != bob.String() || clockIn(t, answer, 8) != 1 {
+		t.Errorf("the newcomer's own state did not come back as its own: %v", got)
+	}
+}
+
+// clockIn reads one client's clock from a relayed message.
+func clockIn(t *testing.T, payload []byte, client uint64) uint64 {
+	t.Helper()
+	entries, err := decodeAwareness(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if entry.client == client {
+			return entry.clock
+		}
+	}
+	t.Fatalf("no entry for %d", client)
+	return 0
 }
 
 // Brief 7.5: a client keeps its identifier across a reconnect; the same account's new connection
@@ -206,14 +277,36 @@ func TestTheSameAccountsReconnectTakesItsIdentifierOver(t *testing.T) {
 	if relayed := claim(3, bob, true); relayed != nil {
 		t.Errorf("another account's claim was relayed: %v", statesIn(t, relayed))
 	}
-	// An identifier whose connection left is free again.
-	left, _, leave := relay.Join(tenant, doc)
-	if relayed, _ := relay.Stamp(tenant, doc, left, bob, true, awarenessOf(t, state{client: 11, clock: 1, fields: map[string]any{}})); relayed == nil {
-		t.Fatal("a fresh identifier was not claimed")
+}
+
+// The identifier of a connection that left stays its account's for the read deadline, so another
+// account cannot take it before the same client reconnects with it; past the deadline it is free.
+func TestALeftIdentifierWaitsForItsOwnersReconnect(t *testing.T) {
+	now := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	relay := NewRelay()
+	relay.clock = func() time.Time { return now }
+	claim := func(conn int64, account shared.ID, clock uint64) []byte {
+		relayed, err := relay.Stamp(tenant, doc, conn, account, true, awarenessOf(t, state{client: 7, clock: clock, fields: map[string]any{"name": "N"}}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return relayed
 	}
-	leave()
-	if relayed, _ := relay.Stamp(tenant, doc, 9, alice, true, awarenessOf(t, state{client: 11, clock: 2, fields: map[string]any{}})); relayed == nil || statesIn(t, relayed)[11]["account"] != alice.String() {
-		t.Errorf("the identifier of a connection that left was not free: %v", relayed)
+	a, _, leaveA := relay.Join(tenant, doc)
+	claim(a, alice, 1)
+	m, _, _ := relay.Join(tenant, doc)
+	leaveA()
+	if relayed := claim(m, bob, 2); relayed != nil {
+		t.Errorf("bob took alice's identifier in the gap: %v", statesIn(t, relayed))
+	}
+	a2, _, leaveA2 := relay.Join(tenant, doc)
+	if relayed := claim(a2, alice, 3); relayed == nil || statesIn(t, relayed)[7]["account"] != alice.String() {
+		t.Errorf("alice's reconnect was not relayed as hers: %v", relayed)
+	}
+	leaveA2()
+	now = now.Add(idleTimeout)
+	if relayed := claim(m, bob, 4); relayed == nil || statesIn(t, relayed)[7]["account"] != bob.String() {
+		t.Errorf("the identifier was not free past the read deadline: %v", relayed)
 	}
 }
 

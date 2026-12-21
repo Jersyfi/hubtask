@@ -773,8 +773,14 @@ for one.
   (`restore`), the frame presented (`presenting`) and the presenter's `trail`. The server owns
   each connection's client identifiers, at most 32 a connection, and stamps every state from its
   owner: `account`, and `writes` only for an owner that may write, capped at the scene version it
-  saves; the rest of a state is the clients' word, so who calls everyone or who revealed is
-  theirs, while who saves rests on the stamp.
+  saves. A state relayed by another connection is replaced by its owner's own last state, and only
+  its owner removes it, so what a state says - who calls everyone, who revealed, who saves - is its
+  owner's word. An identifier whose connection ended stays its account's for ninety seconds, the
+  read deadline, so the same client's reconnect finds it free; another account's claim of it is
+  dropped and that client is not told. The owner table is per process: across processes the
+  stamp holds - a state carries the account of the connection that sent it as its own - but one
+  identifier is not unique, so two accounts claiming it on two processes replace each other's
+  presence.
   Offline, an open board keeps being drawn on and merges when the connection is back.
 * **Unsent words are kept on the device.** A writer's local changes of a page or a board that no
   answered connection carried yet are kept as they were recorded in the account's own store
