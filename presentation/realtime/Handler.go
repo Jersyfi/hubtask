@@ -351,7 +351,8 @@ func (c *connection) run(ctx context.Context, opened realtimeservice.Opened, clo
 	}
 }
 
-// start hands out the snapshot and the log after it, then asks a writer for what it holds.
+// start hands out the snapshot and the log after it, ends the hand-out with 102, then asks a
+// writer for what it holds.
 func (c *connection) start(ctx context.Context, opened realtimeservice.Opened) error {
 	if opened.Snapshot != nil {
 		if err := c.write(ctx, SyncStep2(opened.Snapshot.State)); err != nil {
@@ -366,6 +367,9 @@ func (c *connection) start(ctx context.Context, opened realtimeservice.Opened) e
 		if err := c.catchUp(ctx); err != nil {
 			return err
 		}
+	}
+	if err := c.write(ctx, HandedOut(c.last)); err != nil {
+		return err
 	}
 	if !c.writable {
 		return nil

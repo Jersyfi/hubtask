@@ -40,6 +40,7 @@ func TestAnUpdatePastTheByteBudgetIsRefusedAndNotStored(t *testing.T) {
 			t.Cleanup(server.Close)
 			conn := dial(t, server)
 			next(t, conn) // the snapshot
+			next(t, conn) // the hand-out's end
 			next(t, conn) // step one
 
 			send(t, conn, SyncUpdate([]byte("eight by")))

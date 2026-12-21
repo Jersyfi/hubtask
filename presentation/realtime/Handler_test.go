@@ -163,8 +163,25 @@ func TestAConnectionStartsFromTheSnapshotAndTheLogAfterIt(t *testing.T) {
 	if got := next(t, conn); !bytes.Equal(got, SyncUpdate([]byte("u2"))) {
 		t.Fatalf("second message %v, want the update after the snapshot", got)
 	}
+	if got := next(t, conn); !bytes.Equal(got, HandedOut(2)) {
+		t.Fatalf("third message %v, want the hand-out's end at 2", got)
+	}
 	if got := next(t, conn); !bytes.Equal(got, SyncStep1()) {
-		t.Fatalf("third message %v, want the server asking a writer for its state", got)
+		t.Fatalf("fourth message %v, want the server asking a writer for its state", got)
+	}
+}
+
+// UC-CNV-05 check 7: a reader is handed the snapshot, the log, and then the end of the hand-out,
+// which names the last place handed out: after it, a change is news.
+func TestAReaderIsHandedTheSnapshotTheLogAndTheEndOfTheHandOut(t *testing.T) {
+	docs := &documents{writable: false, updates: []domain.Update{{Seq: 2, Data: []byte("u2")}}}
+	server, _ := serving(t, docs)
+	conn := dial(t, server)
+
+	for i, want := range [][]byte{SyncStep2([]byte("snap")), SyncUpdate([]byte("u2")), {102, 2}} {
+		if got := next(t, conn); !bytes.Equal(got, want) {
+			t.Fatalf("message %d is %v, want %v", i+1, got, want)
+		}
 	}
 }
 
@@ -174,6 +191,7 @@ func TestAWritersUpdateIsStoredAndReachesTheOtherReaderNotItself(t *testing.T) {
 	writer, reader := dial(t, server), dial(t, server)
 	for _, conn := range []*websocket.Conn{writer, reader} {
 		next(t, conn) // the snapshot
+		next(t, conn) // the hand-out's end
 		next(t, conn) // step one
 	}
 
@@ -204,6 +222,7 @@ func TestAReaderWhoMayNotWriteIsClosedOnAnUpdate(t *testing.T) {
 	server, _ := serving(t, docs)
 	conn := dial(t, server)
 	next(t, conn) // the snapshot; no step one for a reader
+	next(t, conn) // the hand-out's end
 
 	send(t, conn, SyncUpdate([]byte("typed")))
 
@@ -222,6 +241,7 @@ func TestAccessEndedWhileConnectedClosesTheConnection(t *testing.T) {
 	docs := &documents{writable: true}
 	server, _ := serving(t, docs)
 	conn := dial(t, server)
+	next(t, conn)
 	next(t, conn)
 	next(t, conn)
 
@@ -245,6 +265,7 @@ func TestAModuleSwitchedOffClosesWith4403(t *testing.T) {
 	conn := dial(t, server)
 	next(t, conn)
 	next(t, conn)
+	next(t, conn)
 
 	docs.mu.Lock()
 	docs.off = true
@@ -266,6 +287,7 @@ func TestAwarenessIsRelayedToTheOtherReaders(t *testing.T) {
 	for _, conn := range []*websocket.Conn{first, second} {
 		next(t, conn)
 		next(t, conn)
+		next(t, conn)
 	}
 
 	send(t, first, Awareness([]byte("cursor")))
@@ -283,6 +305,7 @@ func TestAReadOnlyReadersAwarenessIsRelayedBothWays(t *testing.T) {
 	first, second := dial(t, server), dial(t, server)
 	for _, conn := range []*websocket.Conn{first, second} {
 		next(t, conn) // the drawing so far; a reader is asked for no state of its own
+		next(t, conn) // the hand-out's end
 	}
 
 	send(t, first, Awareness([]byte("reader")))
@@ -338,6 +361,7 @@ func TestAWorkspacesChangesDoNotReaskAccessEachTime(t *testing.T) {
 	conn := dial(t, server)
 	next(t, conn)
 	next(t, conn)
+	next(t, conn)
 	for range 20 {
 		workspace.ring <- struct{}{}
 	}
@@ -373,6 +397,7 @@ func TestAwarenessCrossesToAnotherProcess(t *testing.T) {
 		}))
 		t.Cleanup(server.Close)
 		conn := dial(t, server)
+		next(t, conn)
 		next(t, conn)
 		next(t, conn)
 		return conn
@@ -415,6 +440,7 @@ func TestARefusedUpdateAsksTheWriterForItsSnapshot(t *testing.T) {
 	writer := dial(t, server)
 	next(t, writer) // the snapshot
 	next(t, writer) // the update after it
+	next(t, writer) // the hand-out's end
 	next(t, writer) // step one
 
 	for range 2 {
@@ -458,6 +484,7 @@ func TestARevokedCredentialClosesTheConnection(t *testing.T) {
 			conn := dial(t, server)
 			next(t, conn)
 			next(t, conn)
+			next(t, conn)
 			revoked.Store(true)
 
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -495,6 +522,7 @@ func TestARevocationClosesTheConnectionAtOnce(t *testing.T) {
 	conn := dial(t, server)
 	next(t, conn)
 	next(t, conn)
+	next(t, conn)
 	revoked.Store(true)
 	ring <- struct{}{}
 
@@ -524,6 +552,7 @@ func TestASnapshotIsAskedOnlyForWhatTheWriterWasHanded(t *testing.T) {
 	server, _ := serving(t, docs)
 	writer := dial(t, server)
 	next(t, writer) // the snapshot at 1
+	next(t, writer) // the hand-out's end
 	next(t, writer) // step one
 
 	// Another process's writer lands at 2; this connection has not caught up with it yet.
@@ -558,6 +587,7 @@ func TestASnapshotBeyondWhatWasAskedIsNotStored(t *testing.T) {
 	server, _ := serving(t, docs)
 	writer := dial(t, server)
 	next(t, writer) // the snapshot at 1
+	next(t, writer) // the hand-out's end
 	next(t, writer) // step one
 
 	send(t, writer, compactMessage(7, []byte("state")))
@@ -581,6 +611,7 @@ func TestASnapshotLackingPartOfTheLogKeepsTheConnection(t *testing.T) {
 	t.Cleanup(server.Close)
 	writer := dial(t, server)
 	next(t, writer) // the snapshot at 1
+	next(t, writer) // the hand-out's end
 	next(t, writer) // step one
 
 	send(t, writer, SyncUpdate([]byte("mine"))) // stored at 2, compaction due
@@ -612,6 +643,7 @@ func TestAPingDoesNotStallABusyConnection(t *testing.T) {
 	t.Cleanup(server.Close)
 	writer, reader := dial(t, server), dial(t, server)
 	for _, conn := range []*websocket.Conn{writer, reader} {
+		next(t, conn)
 		next(t, conn)
 		next(t, conn)
 	}

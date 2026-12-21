@@ -23,6 +23,8 @@ const (
 	messageCompact = 100
 	// messageCompactionDue asks a writer for a snapshot: the head the snapshot may cover.
 	messageCompactionDue = 101
+	// messageHandedOut ends the hand-out: the last place handed out.
+	messageHandedOut = 102
 )
 
 // The sync message's own types.
@@ -88,6 +90,12 @@ func SyncUpdate(update []byte) []byte {
 // Awareness carries one awareness message as a reader sent it.
 func Awareness(payload []byte) []byte {
 	return appendBytes(appendUvarint(nil, messageAwareness), payload)
+}
+
+// HandedOut ends a connection's hand-out - the snapshot, the log and the catch-up - naming the last
+// place handed out. A reader is asked for no state vector, so this is the only end it sees.
+func HandedOut(last int64) []byte {
+	return appendUvarint(appendUvarint(nil, messageHandedOut), uint64(last)) //nolint:gosec // a place is never negative
 }
 
 // CompactionDue asks a writer for a snapshot up to the head.
