@@ -5,10 +5,10 @@
   // in a glyph and a word, and the board's menu, which also switches between surface and list. On a
   // phone the frame's bar holds them all (scene board, L-11): the island hands the menu and the
   // saving state to the bar and keeps only the heading, which is read there, not drawn.
-  import type { Snippet } from 'svelte';
-  import { BarSeam, CanvasIsland, Icon, IconButton, Menu, Tooltip, VisuallyHidden, type MenuItem } from '@hubtask/design-system/components';
-  import type { IconName } from '@hubtask/design-system/icons';
+  import { untrack, type Snippet } from 'svelte';
+  import { BarSeam, Button, CanvasIsland, Icon, IconButton, Menu, Tooltip, VisuallyHidden, type MenuItem } from '@hubtask/design-system/components';
 
+  import { announcer } from '../../announce.svelte.ts';
   import { holdsHere } from '../../data/capability.svelte.ts';
   import { live } from '../../data/live.svelte.ts';
   import { help } from '../../frame/help.svelte.ts';
@@ -27,6 +27,7 @@
   import { drawnKeysOf } from '../../shortcuts.ts';
   import { boardRows, command, menuActs } from '../commands.ts';
   import { keys } from '../objectacts.ts';
+  import { titleState } from './titlestate.ts';
 
   interface Props {
     store: BoardStore;
@@ -40,26 +41,25 @@
   const { store, focus, heading, back, onnavigate, boardMenu }: Props = $props();
   const writable = $derived(store.writable);
 
-  /**
-   * The saving state in a few words, its sentence in the bubble (scene states): unsent changes and a
-   * failed save in their status surface with a glyph, so the words never rest on a colour alone.
-   */
-  const state = $derived.by<{ word: string; detail?: string; tone?: 'warning' | 'danger'; glyph?: IconName }>(() => {
-    if (store.status === 'refused') return { word: t('app.whiteboards.status_refused') };
-    if (store.mayWrite && store.unsent > 0) return { word: t('app.whiteboards.status_unsent_short', { count: String(store.unsent) }), detail: t('app.whiteboards.status_unsent', { count: String(store.unsent) }), tone: 'warning', glyph: 'cloud-off' };
-    if (isLiveUnreachable(store.status, store.failedAttempts, live.state)) return { word: t('app.whiteboards.status_unreachable') };
-    if (store.status === 'offline') return { word: t('app.whiteboards.status_offline') };
-    // A version looked at is said after what concerns the board now: unsent changes, the connection, a failed save.
-    if (store.looking && !(store.mayWrite && store.saveFailed)) return { word: t('app.whiteboards.looking_when', { when: formatDay(store.looking.version.created_at, messages.locale) }), detail: t('app.whiteboards.looking_note'), glyph: 'rotate-ccw-clock' };
-    if (store.looking) return { word: t('app.whiteboards.status_failed'), detail: t('app.whiteboards.save_failed_detail'), tone: 'danger', glyph: 'circle-alert' };
-    if (!store.isLive) return { word: t('app.whiteboards.status_connecting') };
-    if (!writable) return { word: t('app.whiteboards.status_read_only'), detail: t('app.whiteboards.status_reading'), glyph: 'eye' };
-    if (store.saveFailed) return { word: t('app.whiteboards.status_failed'), detail: t('app.whiteboards.save_failed_detail'), tone: 'danger', glyph: 'circle-alert' };
-    // Held by a newer object: not a failure of this device, said quietly; saved where a newer writer saves (D-29).
-    if (store.heldByNewer && !store.heldSaver) return { word: t('app.whiteboards.status_failed'), detail: t('app.whiteboards.held_by_newer'), glyph: 'info' };
-    return { word: t('app.whiteboards.status_saved'), glyph: 'cloud-check' };
-  });
+  /** The saving state in a few words, its sentence in the bubble (scene states; titlestate.ts). */
+  const said = $derived(titleState({
+    status: store.status, refusedFor: store.refusedFor, mayWrite: store.mayWrite, writable, unsent: store.unsent,
+    isUnreachable: isLiveUnreachable(store.status, store.failedAttempts, live.state),
+    lookingWhen: store.looking ? formatDay(store.looking.version.created_at, messages.locale) : undefined,
+    isLive: store.isLive, saveFailed: store.saveFailed, heldByNewer: store.heldByNewer !== undefined, heldSaver: Boolean(store.heldSaver),
+  }));
+  const state = $derived({ ...said, word: t(said.word.code, said.word.params), detail: said.detail ? t(said.detail.code, said.detail.params) : undefined });
   const statusText = $derived(state.word);
+  // A change too large is said once as it is refused, not on each reading of the word; on a phone
+  // its note under the bar says it (BoardNotes).
+  let wasRetry = false;
+  $effect(() => {
+    const isRetry = said.isRetry === true;
+    untrack(() => {
+      if (isRetry && !wasRetry && !viewport.isCompact) announcer.say(t('app.live.too_large'));
+      wasRetry = isRetry;
+    });
+  });
   /** Everything is saved and the board is live: the cloud and the word, never a colour alone (rule 3). */
   const isSaved = $derived(writable && store.isLive && store.unsent === 0 && store.status !== 'offline' && store.status !== 'refused' && !store.saveFailed && !(store.heldByNewer && !store.heldSaver));
   const glyph = $derived(state.glyph);
@@ -183,6 +183,8 @@
     {:else}
       {@render status()}
     {/if}
+    <!-- Only on a change too large to send: the sentence is the word's detail, said once by the status. -->
+    {#if state.isRetry}<Button size="sm" tone="subtle" icon="rotate-cw" onclick={() => store.retryLive()}>{t('app.retry')}</Button>{/if}
     <BarSeam />
     <Menu label={t('app.whiteboards.board_menu')} items={menuItems} onselect={menuChose} placement={{ side: 'block-end', align: 'end' }}>
       {#snippet trigger(props)}

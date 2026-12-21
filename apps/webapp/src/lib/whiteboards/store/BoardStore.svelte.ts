@@ -14,7 +14,7 @@
 
 import { tick, untrack } from 'svelte';
 import { tokenLength } from '@hubtask/design-system/components';
-import { AWARENESS_TIMEOUT_MS, LiveDocument, type LiveSocket, type LiveStatus } from '@hubtask/editor';
+import { AWARENESS_TIMEOUT_MS, LiveDocument, type LiveRefusal, type LiveSocket, type LiveStatus } from '@hubtask/editor';
 import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
 } from '@hubtask/sync-engine';
@@ -164,6 +164,8 @@ export class BoardStore {
   selected = $state<string[]>([]);
   status = $state<LiveStatus | 'reading'>('connecting');
   failedAttempts = $state(0);
+  /** Why the live document is `refused`, where *Try again* may get past it: a change too large to send. */
+  refusedFor = $state<LiveRefusal | undefined>(undefined);
   /** Local changes the server has not had yet, kept on the device meanwhile (unsentdocs.ts). */
   unsent = $state(0);
   /** The last save failed and none has succeeded since: the title island says so, with *Try again* (§3.5). */
@@ -207,6 +209,11 @@ export class BoardStore {
   /** A changing act a person reached by press, key, paste or drop, refused while connecting: the note says why. */
   refuseConnecting(): void {
     if (this.isConnecting) this.#waitSign.refused();
+  }
+
+  /** *Try again* after a change too large to send: sends what is left once the person made it smaller. */
+  retryLive(): void {
+    this.connection?.retry();
   }
 
   canUndo = $state(false);
@@ -744,6 +751,7 @@ export class BoardStore {
         if (next === 'connected' && !this.isLive) this.scene.handingOut();
         this.status = next;
         this.failedAttempts = this.connection?.failedAttempts ?? 0;
+        this.refusedFor = this.connection?.refusedFor;
         this.#recheck(reconnected);
       },
       keep: writable ? liveKeeper('whiteboard', board.id) : undefined,

@@ -803,8 +803,8 @@ for one.
   what else it lacks. Where what else it lacks passes the bound nothing is sent, since no part
   would leave the server a document it can apply. A single change past the bound is refused
   (`realtime.update_too_large`, or `1009` past the read limit) and not retried: the editor stays
-  `refused` until its *Try again* (`retry()`), which the web app does not offer yet.
-  Every hand-out ends with the server's `102`, a reader's too. The status line says how many
+  `refused` until its *Try again* (`retry()`), and the page's status line and the board's title
+  island say so, with *Try again* once the person made it smaller. Every hand-out ends with the server's `102`, a reader's too. The status line says how many
   changes wait, and leaving the page while any wait asks first (`packages/editor` `UpdateKeeper`,
   `apps/webapp/src/lib/data/unsentdocs.ts`). A tab never opened again on that device leaves them
   there until the next sign-in or sign-out.

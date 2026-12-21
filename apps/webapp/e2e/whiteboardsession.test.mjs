@@ -146,6 +146,8 @@ async function session(browser, people, { clock = false, saved = ELEMENTS, drawi
   opened.relay = (update) => { for (const socket of sockets) socket?.send(Buffer.from([0, 2, ...varUint(update.length), ...update])); };
   /** Closes a person's socket, as the network drops it. */
   opened.drop = (index) => sockets[index]?.close();
+  /** Closes a person's socket as the server refuses a change too large to send. */
+  opened.refuseTooLarge = (index) => sockets[index]?.close({ code: 1008, reason: 'realtime.update_too_large' });
   return opened;
 }
 
@@ -927,6 +929,43 @@ test('chromium: the first writer of a board with a saved scene and an empty live
   assert.deepEqual(ELEMENTS.map((e) => e.id).filter((id) => !sent.some((e) => e.id === id)), [], 'the save left out objects of the saved scene');
   for (const id of ['s1', 's2', 's3']) await objects.and(page.locator(`[data-id="${id}"]`)).waitFor({ timeout: 5_000 });
   assert.deepEqual(failures, []);
+});
+
+// contract.md §5.2: a change the server still refuses as too large stops the reconnecting; the
+// title island says so, and on a phone the note under the bar (scene live-too-large-board).
+test('chromium: a change the server refuses as too large says "Not saved" with its sentence and Try again, said once, at 1440 and on a phone; Try again connects again (UC-CNV-01 check 4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const sentence = 'A change here is too large to send, so it is not saved. Make it smaller, then try again.';
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    let connections = 0;
+    const people = await session(browser, [{ account: ACCOUNT, writable: true, width, height }], { held: () => { connections += 1; } });
+    const [{ page, context, failures }] = people;
+    t.after(() => context.close());
+    await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+    const heard = await hearing(page);
+    people.refuseTooLarge(0);
+    if (width > 600) {
+      const island = page.locator('[data-board-island=title]');
+      await island.locator('[data-board-status]', { hasText: 'Not saved' }).waitFor({ timeout: 5_000 });
+      assert.equal(await island.locator('[data-board-status]').getAttribute('data-glyph'), 'circle-alert', `${width}: not the alert glyph`);
+      assert.equal(await island.locator('[data-board-status]').getAttribute('data-tone'), 'danger', `${width}: not the danger tone`);
+      await heard.waitFor(sentence);
+      await island.locator('[data-board-status]').hover();
+      await island.getByText(sentence).waitFor({ timeout: 5_000 });
+    } else {
+      await page.locator('[data-board-too-large]').getByText(sentence).waitFor({ timeout: 5_000 });
+      assert.deepEqual(await heard.said(), [], `${width}: the announcer said it beside the note's own alert`);
+    }
+    const retry = (width > 600 ? page.locator('[data-board-island=title]') : page.locator('[data-board-too-large]')).getByRole('button', { name: 'Try again' });
+    await retry.waitFor({ timeout: 5_000 });
+    assert.equal(connections, 1, `${width}: the board connected again after the final refusal`);
+    if (width > 600) assert.equal((await heard.said()).filter((said) => said === sentence).length, 1, `${width}: the refusal is not said once`);
+    await retry.click();
+    await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+    assert.equal(connections, 2, `${width}: Try again did not connect again`);
+    assert.equal(await retry.count(), 0, `${width}: Try again stays`);
+    assert.deepEqual(failures, []);
+  }
 });
 
 test('chromium: Present shows the frames without the chrome, stepped by its keys with a counter, the pointer\'s trail reaching the others, and Esc ends it (UC-CNV-05 check 8)', async (t) => {
