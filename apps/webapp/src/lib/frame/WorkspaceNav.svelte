@@ -595,7 +595,7 @@
   function waitingOf(id: string): { waitingLabel?: string } {
     return queue.isPending(id) ? { waitingLabel: t('app.nav.waiting') } : {};
   }
-  // A move refused on its return puts the row back from the copy; the queue says why (C-101), and
+  // A move refused on its return puts the row back from the copy; the queue's view says why, and
   // the focus stays where it is (clients.md §4). The row is back where the server keeps it, so an
   // *Undo* of the move would move it again: it goes.
   const refusalsSeen = new Set<string>();
