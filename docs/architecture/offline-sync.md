@@ -318,7 +318,9 @@ move wins on the place's own clock — `parent_id`, `parent_page_id` or `order_k
 the online move stamps (§4.2); an older move is `merged` with the place as it stands. A refused
 move is `rejected` with the place as the person still reads it, or with none. A server answers
 these kinds where `Capabilities.features.offline_moves` is true; moving a collection to another
-hub has no kind and stays online.
+hub has no kind and stays online. An older server in a rolling update refuses such a move as
+`sync.kind_unknown` and names no state; the client's engine then asks for a fresh snapshot itself,
+since no pull brings back a place the server never moved.
 
 * **The client assigns IDs** (UUIDv7): a repeated push is idempotent, and an item created offline has its final identity at once. An identifier already held — in this workspace or another, since every primary key is global — refuses the creation as `<area>.id_taken` (a `REJECTED` result, not a failure pushed again); it never reaches the row that holds it.
 * **An `op_id` per mutation** is kept server-side for the offline window (`HUBTASK_TOMBSTONE_WINDOW`, 90 days by default — the one period the change log, the operation log and the tombstones share, retention kind `SYNC_LOG`); a duplicate push takes effect exactly once.

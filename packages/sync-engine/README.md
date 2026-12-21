@@ -117,7 +117,10 @@ device and synchronises again (§9.4); `sync.cursor_invalid` forgets the cursor 
 `reset()` deletes the store, which is what sign-out means (§9.6). `resynchronise(reason)` asks for a
 fresh snapshot over the copy, once per device and reason: the next catch-up walks the delta from
 the held cursor and then reads the snapshot whole, an open stream reconnects to do it now, and
-offline the request waits in the store. When one is due is the application's to say (§4.2).
+offline the request waits in the store. When one is due is the application's to say (§4.2), with
+one exception the engine takes itself: a move offline that the server refuses as
+`sync.kind_unknown` (an older server in a rolling update) asks for one under the reason `place`,
+asked again whenever a refusal comes after the last snapshot under it was taken.
 
 **A bound** (`bound: ReplicaBound`, the browser's alone, offline-sync.md §1) stops an initial
 synchronisation once more records than `records` that `counts` accepts have arrived, empties the
