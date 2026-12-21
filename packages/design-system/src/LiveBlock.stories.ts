@@ -22,3 +22,9 @@ export const board: Story = {
   about: 'A whiteboard or one frame of it under the same head.',
   args: { mode: 'board' },
 };
+
+export const failed: Story = {
+  name: 'A head that could not be read',
+  about: 'The original could not be read: the words in the danger text beside a mark in place of the title, no "Live", and Try again.',
+  args: { mode: 'failed' },
+};

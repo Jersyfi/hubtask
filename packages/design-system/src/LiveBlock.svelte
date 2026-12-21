@@ -7,6 +7,7 @@
 
   import type { Snippet } from 'svelte';
 
+  import Button from './Button.svelte';
   import Icon from './Icon.svelte';
   import ProductTile, { type ProductId } from './ProductTile.svelte';
   import type { IconName } from './icons/index.ts';
@@ -23,17 +24,27 @@
     /** The way to the original, in words ("Open in tasks"); absent where the reader may not open it. */
     openLabel?: string;
     onopen?: () => void;
+    /** Where the original could not be read: what the head says in place of its title, and no "Live". */
+    failedLabel?: string;
+    /** "Try again", in the reader's words; shown with `onretry` on a failed head. */
+    retryLabel?: string;
+    onretry?: () => void;
     children?: Snippet;
   }
 
-  const { title, icon, product, color = 'brand', liveLabel, openLabel, onopen, children }: Props = $props();
+  const { title, icon, product, color = 'brand', liveLabel, openLabel, onopen, failedLabel, retryLabel, onretry, children }: Props = $props();
 </script>
 
 <section class="live" aria-label={title} data-live-block>
   <div class="head">
     <ProductTile {icon} {product} {color} size="sm" />
-    <span class="title">{title}</span>
-    {#if liveLabel}<span class="state"><span class="dot" aria-hidden="true"></span>{liveLabel}</span>{/if}
+    {#if failedLabel}
+      <span class="failed" data-live-failed><Icon name="triangle-alert" size="sm" />{failedLabel}</span>
+      {#if retryLabel && onretry}<Button size="sm" tone="secondary" icon="rotate-cw" onclick={onretry}>{retryLabel}</Button>{/if}
+    {:else}
+      <span class="title">{title}</span>
+      {#if liveLabel}<span class="state"><span class="dot" aria-hidden="true"></span>{liveLabel}</span>{/if}
+    {/if}
     {#if openLabel && onopen}
       <button type="button" class="open" onclick={onopen} data-live-open>{openLabel}<Icon name="chevron-right" size="sm" /></button>
     {/if}
@@ -59,6 +70,7 @@
     font-size: var(--fs-100);
   }
   .title { font-weight: var(--fw-semibold); color: var(--text-primary); }
+  .failed { display: inline-flex; flex: 1; gap: var(--sp-050); align-items: center; color: var(--text-danger); font-weight: var(--fw-medium); }
   .state { display: inline-flex; gap: var(--sp-050); align-items: center; color: var(--text-success); font-size: var(--fs-075); font-weight: var(--fw-medium); }
   .dot { inline-size: var(--sp-100); block-size: var(--sp-100); border-radius: var(--r-full); background: var(--status-success-accent); }
   .open {
