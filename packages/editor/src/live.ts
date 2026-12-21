@@ -857,7 +857,7 @@ function vectorOf(vector: ReadonlyMap<number, number>): Uint8Array {
   return encoding.toUint8Array(encoder);
 }
 
-/** Whether an awareness update holds a state for this client - not its removal. */
+/** A sync update carrying one change, as the merge library's providers send it. */
 function updateMessage(update: Uint8Array): Uint8Array {
   const encoder = encoding.createEncoder();
   encoding.writeVarUint(encoder, MESSAGE_SYNC);
@@ -865,6 +865,7 @@ function updateMessage(update: Uint8Array): Uint8Array {
   return encoding.toUint8Array(encoder);
 }
 
+/** Whether an awareness update holds a state for this client - not its removal. */
 function carries(update: Uint8Array, clientID: number): boolean {
   const decoder = decoding.createDecoder(update);
   const count = decoding.readVarUint(decoder);
