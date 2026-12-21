@@ -7,6 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { Doc, LiveDocument, type LiveSocket } from '@hubtask/editor';
 import { LIVE_UNSENT, MemoryStorage } from '@hubtask/sync-engine';
 
 import { UnsentDocuments, keeperIn } from './unsentdocs.ts';
@@ -53,6 +54,100 @@ test('a tab\'s record is forgotten only while it holds the bytes that were read'
   assert.deepEqual((await page.load()).map((group) => group.updates), [[new Uint8Array([3, 4])]], 'a newer record of the same size was forgotten');
   await page.forget((await page.load())[0]!);
   assert.deepEqual(await page.load(), []);
+});
+
+/** A socket that never opens: every tab here is offline. */
+class Never implements LiveSocket {
+  binaryType = '';
+  readyState = 0;
+  onopen = null;
+  onmessage = null;
+  onclose = null;
+  onerror = null;
+  send(): void {}
+  close(): void {
+    this.readyState = 3;
+  }
+}
+
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+function tabOn(storage: MemoryStorage) {
+  const doc = new Doc();
+  const live = new LiveDocument(doc, { open: () => new Never(), writable: true, keep: keeperIn(storage, 'page', 'p1'), schedule: () => () => {}, deadline: () => () => {} });
+  return { doc, live, type: (words: string) => doc.getText('t').insert(doc.getText('t').length, words) };
+}
+
+/**
+ * The memory store with a moment between a taking tab's read of another tab's record and the
+ * delete that follows it: `between` runs there once. Where the read and the delete are one step
+ * (`deleteIf`), the other tab's write lands after that step, as in the durable stores, which run
+ * no other write of the record inside it.
+ */
+class Interleaving extends MemoryStorage {
+  between: (() => Promise<void>) | undefined;
+  failDelete = false;
+
+  override async get<T>(collection: string, id: string): Promise<T | undefined> {
+    const held = await super.get<T>(collection, id);
+    await this.#between();
+    return held;
+  }
+
+  override async delete(collection: string, id: string): Promise<void> {
+    if (this.failDelete) throw new Error('the tab ended');
+    return super.delete(collection, id);
+  }
+
+  override async deleteIf<T>(collection: string, id: string, same: (held: T) => boolean): Promise<boolean> {
+    const deleted = await super.deleteIf<T>(collection, id, (held) => {
+      void this.#between();
+      return same(held) && !this.failDelete;
+    });
+    if (this.failDelete) throw new Error('the tab ended');
+    return deleted;
+  }
+
+  async #between(): Promise<void> {
+    const run = this.between;
+    this.between = undefined;
+    await run?.();
+  }
+}
+
+async function takenWhileSaving(failDelete: boolean): Promise<string> {
+  const storage = new Interleaving();
+  const b = tabOn(storage);
+  await flush();
+  b.type('B1 ');
+  await flush();
+  storage.between = async () => {
+    b.type('B2 ');
+    await flush();
+  };
+  storage.failDelete = failDelete;
+  const a = tabOn(storage);
+  for (let i = 0; i < 6; i += 1) await flush();
+  storage.failDelete = false;
+  b.live.destroy();
+  a.live.destroy();
+  const c = tabOn(storage);
+  for (let i = 0; i < 6; i += 1) await flush();
+  const words = c.doc.getText('t').toString();
+  c.live.destroy();
+  return words;
+}
+
+// Tab B saves its newest change while tab A opens, between A's read of B's record and A's forget
+// of it; then both close before B types again (offline-sync.md §13).
+test('a save between a taking tab\'s read and its forget stays kept, so the next opening holds it', async () => {
+  const words = await takenWhileSaving(false);
+  assert.ok(words.includes('B1') && words.includes('B2'), `the next opening restores ${JSON.stringify(words)}`);
+});
+
+test('a save between a taking tab\'s read and its forget stays kept, and the taker ending before its forget loses nothing', async () => {
+  const words = await takenWhileSaving(true);
+  assert.ok(words.includes('B1') && words.includes('B2'), `the next opening restores ${JSON.stringify(words)}`);
 });
 
 test('leaving asks while any open document holds unsent changes', () => {

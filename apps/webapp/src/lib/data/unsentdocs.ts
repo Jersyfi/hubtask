@@ -34,13 +34,11 @@ export function keeperIn(storage: Storage, kind: string, id: string): UpdateKeep
     save: (owner, updates, counts) => (updates.length === 0
       ? storage.delete(COLLECTION, keyOf(owner))
       : storage.put(COLLECTION, keyOf(owner), { id: keyOf(owner), owner, updates: [...updates], counts: [...counts] })),
+    // A tab still open may have kept more since it was read: then the key is left to that tab. The
+    // compare and the delete are one step, so a save between them is never deleted (§13).
     forget: async (seen: KeptRecords) => {
-      // A tab still open may have kept more since: then it is left to that tab. The store offers no
-      // transaction, so a write between this read and the delete is not seen (path a27).
-      const now = await storage.get<Stored>(COLLECTION, keyOf(seen.owner));
-      if (now && now.updates.length === seen.updates.length && now.updates.every((update, at) => sameBytes(update, seen.updates[at]))) {
-        await storage.delete(COLLECTION, keyOf(seen.owner));
-      }
+      await storage.deleteIf<Stored>(COLLECTION, keyOf(seen.owner), (now) => now.updates.length === seen.updates.length
+        && now.updates.every((update, at) => sameBytes(update, seen.updates[at])));
     },
   };
 }
