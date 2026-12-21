@@ -1056,7 +1056,8 @@
     .tools-end { margin-inline-start: auto; }
   }
   .status-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); }
-  .status { margin: 0; color: var(--text-subtle); font-size: var(--fs-075); }
+  /* A status, not running text: it takes the line, not the paragraph's measure (live-too-large-page). */
+  .status { margin: 0; max-width: none; color: var(--text-subtle); font-size: var(--fs-075); }
   .status.danger { color: var(--text-danger); }
   .refusal { margin: 0; color: var(--text-danger); }
   .choices {
