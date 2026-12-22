@@ -407,6 +407,12 @@
   // calls them pages and nests them.
   let pageRows = $state<PageList['data']>([]);
   let boardRows = $state<WhiteboardList['data']>([]);
+  // Whether each read has been answered, with rows or a failure: until then a section without rows
+  // waits, and never says the hub holds none.
+  let isPagesRead = $state(false);
+  let isBoardsRead = $state(false);
+  let isPostsRead = $state(false);
+  const isSettled = (state: { status: string }) => state.status === 'ready' || state.status === 'failed';
   const isWiki = $derived(isOn('KNOWLEDGE'));
   const pagesWord = $derived(isWiki ? 'app.nav.kind_pages' : 'app.nav.kind_notes');
   // A hub of notes alone heads them *Notes*, as #s12 *Before* draws it; with the Wiki or boards the
@@ -415,17 +421,21 @@
   $effect(() => {
     const at = hubId;
     pageRows = [];
+    isPagesRead = false;
     if (!at) return;
     return untrack(() => engine.subscribe<PageList>({ path: pagesPath(at) }, (next) => {
       if (next.status === 'ready') pageRows = next.data.data;
+      if (isSettled(next)) isPagesRead = true;
     }));
   });
   $effect(() => {
     const at = isOn('WHITEBOARD') ? hubId : undefined;
     boardRows = [];
+    isBoardsRead = !at;
     if (!at) return;
     return untrack(() => engine.subscribe<WhiteboardList>({ path: `${boardsPath(at)}?order=TREE` }, (next) => {
       if (next.status === 'ready') boardRows = next.data.data;
+      if (isSettled(next)) isBoardsRead = true;
     }));
   });
   // *Posts* at the foot of the hub column (B-2), drawn as *Contents* is at every width: the newest
@@ -435,9 +445,11 @@
   $effect(() => {
     const at = isOn('POSTS') ? hubId : undefined;
     postList = undefined;
+    isPostsRead = !at;
     if (!at) return;
     return untrack(() => engine.subscribe<PostList>({ path: hubPostsPath(at) }, (next) => {
       if (next.status === 'ready') postList = next.data;
+      if (isSettled(next)) isPostsRead = true;
     }));
   });
   const postDay = (post: Post) => formatShortDay(postMoment(post).slice(0, 10), messages.locale);
@@ -1428,6 +1440,12 @@
   <NavItem label={t('app.nav.more_count', { count: hidden })} icon="ellipsis" size="touch" isDrillDown onnavigate={onselect} />
 {/snippet}
 
+{#snippet waitingPart(size: 'md' | 'touch', label: string)}
+  <!-- A part whose read is still on its way, asked again after a refusal included: three quiet
+       rows, never the offer to make the first one (scene live-sidebar-loading). -->
+  <NavGroup {label} {size}><li class="waiting" aria-busy="true"><Skeleton lines={3} shape="text" /></li></NavGroup>
+{/snippet}
+
 {#snippet firstOne(size: 'md' | 'touch', label: string, onselect: () => void)}
   <!-- An empty part for whoever may fill it: *Create the first page*, *Write the first post*. -->
   <NavItem {label} icon="plus" tone="link" {size} onnavigate={onselect} />
@@ -1537,6 +1555,8 @@
         {/each}
       </NavGroup>
       </div>
+    {:else if containers.isLevelLoading(hub.id) && !reordering}
+      {@render waitingPart('touch', t('app.nav.collections'))}
     {:else if mayStructure && !reordering}
       <NavGroup label={t('app.nav.collections')} size="touch">
         <NavItem label={t('app.nav.create_first_collection')} icon="plus" tone="link" size="touch" onnavigate={() => { collectionHubId = hub.id; isCreatingCollection = true; }} />
@@ -1559,6 +1579,8 @@
         {/if}
       </NavGroup>
       </div>
+    {:else if !(isPagesRead && isBoardsRead) && !reordering}
+      {@render waitingPart('touch', t(contentsWord))}
     {:else if contentsAdd && !reordering}
       <NavGroup label={t(contentsWord)} size="touch">
         {@render firstOne('touch', t(isWiki ? 'app.nav.create_first_page' : 'app.nav.create_first_note'), () => hubId && onnavigate(createPath(hubId, 'page')))}
@@ -1572,6 +1594,8 @@
         {/each}
         {#if postNodes.length > POSTS_SHOWN}{@render phoneMore(postNodes.length - POSTS_SHOWN, allPosts)}{/if}
       </NavGroup>
+    {:else if !isPostsRead && !reordering}
+      {@render waitingPart('touch', t('app.posts.nav_section'))}
     {:else if mayWritePosts && !reordering}
       <NavGroup label={t('app.posts.nav_section')} size="touch">
         {@render firstOne('touch', t('app.posts.create_first'), () => void writePost())}
@@ -1822,6 +1846,8 @@
           bind:filter={collectionFilter}
         />
         </div>
+      {:else if containers.isLevelLoading(hub.id)}
+        {@render waitingPart('md', t('app.nav.collections'))}
       {:else if mayStructure}
         <NavGroup label={t('app.nav.collections')} add={{ label: t('app.nav.new_collection_short'), onselect: () => { collectionHubId = hub.id; isCreatingCollection = true; } }}>
           <NavItem label={t('app.nav.create_first_collection')} icon="plus" tone="link" onnavigate={() => { collectionHubId = hub.id; isCreatingCollection = true; }} />
@@ -1861,6 +1887,8 @@
           bind:kind={contentsKind}
           kindLabel={t('app.nav.kind_label')}
         />
+      {:else if !(isPagesRead && isBoardsRead)}
+        {@render waitingPart('md', t(contentsWord))}
       {:else if contentsAdd}
         <NavGroup label={t(contentsWord)} add={contentsAdd}>
           {@render firstOne('md', t(isWiki ? 'app.nav.create_first_page' : 'app.nav.create_first_note'), () => hubId && onnavigate(createPath(hubId, 'page')))}
@@ -1882,6 +1910,8 @@
           limit={POSTS_SHOWN}
           moreLabel={(hidden) => t('app.nav.more_count', { count: hidden })}
         />
+      {:else if !isPostsRead}
+        {@render waitingPart('md', t('app.posts.nav_section'))}
       {:else if postsAdd}
         <NavGroup label={t('app.posts.nav_section')} add={postsAdd}>
           {@render firstOne('md', t('app.posts.create_first'), () => void writePost())}
@@ -2051,6 +2081,7 @@
   .foot { border-block-start: var(--bw-hairline) solid var(--border-subtle); }
   .grow { flex: 1; min-block-size: 0; overflow-y: auto; }
   .pad { padding: var(--sp-150); }
+  .waiting { list-style: none; padding: var(--sp-100) var(--sp-150); }
   .flyout { list-style: none; }
   .quiet { list-style: none; padding: var(--sp-050) var(--sp-100); color: var(--text-subtle); font-size: var(--fs-075); }
   .failure { margin: var(--sp-050) var(--sp-100); color: var(--text-danger); font-size: var(--fs-075); }

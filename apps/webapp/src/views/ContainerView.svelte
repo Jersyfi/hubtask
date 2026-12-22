@@ -1835,7 +1835,9 @@
     {#if container.type === 'HUB'}
       <!-- One line per product on here (user-experience.md §7.9), above the collections it is about. -->
       <HubProductLines hubId={container.id} {modulesOn} optionsOn={placeOptions} collectionIds={collections.map((each) => each.id)} />
-      {#if collections.length === 0}
+      {#if collections.length === 0 && containers.isLevelLoading(id)}
+        <div aria-busy="true"><Skeleton lines={3} shape="block" /></div>
+      {:else if collections.length === 0}
         <!-- §4.1: say what this place is for, and offer the one action. An archived hub keeps it in
              its place with the page's reason as a bubble, as the head's own actions do
              (design-system.md §4, case 2), so the page does not change shape with the archive. -->

@@ -4,7 +4,9 @@
 // The person's sidebar (UC-WRK-36 checks 19-21; the owner's review R-3, R-4, R-12): a product or a
 // hub hidden from its ⋯ - or its long press on a phone - and shown again from *More*, written to
 // the account; a product whose module is off nowhere; hubs moved while ordered by name; every
-// section that folds remembered on the device, and none that does not draws a chevron.
+// section that folds remembered on the device, and none that does not draws a chevron. And a hub
+// whose sections' reads the limiter refuses (scene live-sidebar-loading): three quiet rows until
+// they are answered, never the offer to make the first one.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -200,3 +202,59 @@ test('UC-WRK-36 checks 19-20 on a phone: a long press hides a product or a hub, 
   assert.deepEqual(written.preferences.at(-1), { nav_hubs_hidden: [IT.id] });
   assert.deepEqual(failures, []);
 });
+
+/** The hub's sections, each with the offer it makes when the hub holds none. */
+const SECTIONS = [['Collections', 'Create the first collection'], ['Contents', 'Create the first page'], ['Posts', 'Write the first post']];
+
+/**
+ * Refuses the reads the hub's sections are drawn from, as the server's limiter does, until `answer`
+ * is called: the engine asks each again after its wait.
+ */
+function refusedSections() {
+  let isRefusing = true;
+  const refused = new Set();
+  const read = new RegExp(`/api/v1/hubs/${PD.id}/(pages|whiteboards|posts)$`);
+  return {
+    refused,
+    answer: () => (isRefusing = false),
+    extra: async (route, request, url) => {
+      const section = url.searchParams.get('parent_id') === PD.id ? 'collections' : read.exec(url.pathname)?.[1];
+      if (!section || request.method() !== 'GET') return false;
+      if (!isRefusing) {
+        if (section !== 'posts') return false;
+        await route.fulfill({ json: { data: [], may_write: true, workspace_wide: true } });
+        return true;
+      }
+      refused.add(section);
+      await route.fulfill({
+        status: 429, contentType: 'application/problem+json', headers: { 'Retry-After': '1' },
+        json: { type: 'about:blank', title: 'rate_limited', status: 429, code: 'rate_limited', detail_code: 'access.rate_limit_exceeded', params: { level: 'credential' }, request_id: 'e2e-limited' },
+      });
+      return true;
+    },
+  };
+}
+
+for (const at of [
+  { name: 'beside the hub', options: { path: `/hubs/${PD.id}` }, within: side },
+  { name: 'on a phone', options: { path: `/browse/hubs/${PD.id}`, width: 390, height: 844, hasTouch: true, ready: (p) => p.locator('[data-phone-bar]') }, within: (page) => page.locator('[data-browse-step]') },
+]) {
+  test(`a hub's sections wait while their refused reads are asked again, ${at.name}: nothing says the hub holds none`, async (t) => {
+    const browser = await sharedChromium(t);
+    const { refused, answer, extra } = refusedSections();
+    const { page, failures, close } = await open(browser, { modulesOn: [...ALL, 'POSTS'], owner: true, extra, ...at.options });
+    t.after(close);
+    const waiting = (name) => at.within(page).locator('section', { has: page.getByRole('heading', { name }) }).locator('[aria-busy="true"]');
+    for (const [name, offer] of SECTIONS) {
+      await waiting(name).waitFor({ timeout: 10_000 });
+      assert.equal(await at.within(page).getByText(offer).count(), 0, `${name} offers "${offer}" before its read is answered`);
+    }
+    assert.equal(await page.getByText('No collections in this hub yet').count(), 0, 'the hub\'s page says it has no collections');
+    assert.deepEqual([...refused].sort(), ['collections', 'pages', 'posts', 'whiteboards']);
+    answer();
+    await at.within(page).getByText('Web app').first().waitFor({ timeout: 10_000 });
+    await at.within(page).getByText('Write the first post').waitFor({ timeout: 10_000 });
+    for (const [name] of SECTIONS) await waiting(name).waitFor({ state: 'detached', timeout: 10_000 });
+    assert.deepEqual(failures, []);
+  });
+}
