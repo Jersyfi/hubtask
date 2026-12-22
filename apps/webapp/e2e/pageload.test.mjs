@@ -25,8 +25,8 @@ test.after(() => served.close());
 /** The token's depth in multi mode: a third of 600 a minute. */
 const TOKEN_DEPTH = 200;
 
-/** The navigation workspace's hubs and as many more, to `count`. */
-const hubsOf = (count) => [...HUBS, ...Array.from({ length: count - HUBS.length }, (_, i) => hub(150 + i, `Team ${i + 1}`, 'blue'))];
+/** The navigation workspace's hubs and as many more, to `count`, their ids past every other the stand-in gives: one that is a collection's too hides that collection. */
+const hubsOf = (count) => [...HUBS, ...Array.from({ length: count - HUBS.length }, (_, i) => hub(10_000 + i, `Team ${i + 1}`, 'blue'))];
 
 /**
  * The server's limiter for one token: `TOKEN_DEPTH` at once, refilled at 600 a minute; past it a
