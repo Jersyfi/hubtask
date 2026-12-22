@@ -791,7 +791,12 @@ own step wherever it stands; Ctrl+Z takes the newest.
 | `presenting` | `{ frame: id }` while presenting | 64 characters | at each frame |
 | `trail` | `number[]`, x and y pairs, the pointer's last 24 positions in the last 600 ms, while presenting | 48 numbers | with the cursor, every 50 ms at most |
 | `summon` | `{ seq: number }` — *Bring everyone to me* asked for the seq-th time | — | on the act |
-| `restore` | `{ seq: number; at: string }` — a version brought back for the seq-th time, `at` its time | at most 40 characters for `at` | on the act |
+| `restore` | `{ seq: number; at: string; version?: number }` — a version brought back for the seq-th time, `at` its time, `version` its number in the history | at most 40 characters for `at` | on the act |
+
+The server's relay stamps `account` and `writes` on every state it passes on, from the connection
+that owns the client identifier: `writes` is absent for whoever may not write the board, and never
+higher than the scene version the server saves. What a client puts there itself counts for nothing
+(D-20; `offline-sync.md` §13).
 
 A state stays under 2 KiB, inside the server's enforced bound of 16 KiB per awareness message
 (`core/domain/model/realtime/Document.go:59`, §1.3); the client trims `name` and drops `trail`
@@ -818,7 +823,8 @@ every view is another person's, as the island draws it.
 name, when it arrives after the live document, is sent with the account. A version brought back
 (UC-CNV-06 check 3) is told to the others once, as a *Reveal* is (§10.6): the restorer raises
 `restore.seq`, and each device that saw that writer before says "{name} brought back the version of
-{when}; what stood before is kept in the history." with *History*; a device that opens the board
+{when}; what stood before is kept in the history." with *History*, naming the
+version `restore.version` counts by its own name where it has one; a device that opens the board
 later says nothing (D-28, `restorer` in `peers.ts`).
 
 **As Z1 built it** (`build-plan.md` §10): an undo on the restorer's device that takes its restore
@@ -1997,7 +2003,7 @@ The votes are in the live document every participant holds; the pane says so in 
   embed and every export of a person who is not the maker cover them too. On the maker's own
   screen, a covered object's foot says *Covered for others* with the mark `eye-off` (D-25).
 * **Who:** whoever may write the board switches it on and off; the people who may only read see it
-  covered like everyone else.
+  covered like everyone else, and are told when it starts as a writer is.
 * **Reveal:** one command removes `covered` from every object and deletes `private`, in one
   transaction everyone sees at once.
 * **New joiners** see covered objects covered; their own new notes are covered while it is on.
@@ -2023,13 +2029,18 @@ The votes are in the live document every participant holds; the pane says so in 
 * **The others** see the presenter first in the island of who is here, ringed in their colour with
   the presentation glyph, and "presents" with *Follow* in its list; each device says "{name}
   presents." once (D-21).
+* **A follow begun while somebody presents** ends when the presentation ends, and says "{name}
+  stopped presenting, so you no longer follow."; one begun otherwise goes on. A follow of a person
+  who left ends with "{name} left the whiteboard, so you no longer follow." While this device's own
+  connection is away the follow is held and nothing is said (UC-CNV-05 check 3).
 
 ### 10.4 Bring everyone to me
 
 The act sets `summon: { seq: seq + 1 }` in the caller's awareness. Every other client that sees a
 writer's `summon.seq` rise starts following that writer (today's following, `WB/peers.ts:39-46`)
 and says "You follow Ada" with *Stop*. A participant leaves by moving their board or pressing *Stop*
-(today's rule, `CANVAS:449, 629`). A reader can be brought; only a writer brings.
+(today's rule, `CANVAS:449, 629`). A reader can be brought; only a writer brings: the relay's stamp
+of `writes` decides who is one (§3.7).
 
 ### 10.5 The trail
 

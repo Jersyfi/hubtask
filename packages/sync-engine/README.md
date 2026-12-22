@@ -77,6 +77,15 @@ const stop = engine.subscribe<Account>({ path: '/accounts/me' }, (state) => {
   loaded with; an unwatched one is forgotten. An invalidation that arrives while the same entry is
   being read shares one follow-up read with everything else that arrives meanwhile, and the
   follow-up is never skipped, because the read in flight may predate the change.
+* **A read answered while a write is on its way** is not published where the write names its path:
+  it may predate the change. The answer is held. Once the write is answered or refused, or its caller
+  stops it, the path is read again and the held answer dropped. A write that did not reach the
+  server and was not queued shows the held answer and reads nothing again; one that timed out may
+  have been applied, so what it names is read once more when a call is answered. A push of queued
+  writes holds reads the same way; a byte transfer holds none.
+* **A listener that throws** harms nobody else: each is called in its own guard, the other
+  listeners and the write that published are untouched, and the throw reaches
+  `SyncEngineOptions.onListenerError`, by default thrown again in a microtask.
 
 ## The replica
 
@@ -85,8 +94,10 @@ opened by the platform seam — and mints the device (a UUIDv7 held in the store
 hybrid logical clock (`hlc.ts`: the server's textual form, physical time from the `Clock`, a
 counter, the device; the physical part never moves backwards). `IndexedDbStorage`,
 `SqliteStorage` and `MemoryStorage` are held to one contract by `test/storage.test.ts`; nothing
-under `apps/` touches IndexedDB. There is no encryption in the browser store: what must not sit
-unencrypted on a shared machine does not go there at all (ADR-0033 §4), and `clear()` deletes the
+under `apps/` touches IndexedDB. `Storage.deleteIf(collection, id, same)` deletes a record only
+where `same` accepts what is held then, in one step no other write of that record comes between:
+the web app's kept live words use it, so a tab never deletes what another tab saved since.
+There is no encryption in the browser store: what must not sit unencrypted on a shared machine does not go there at all (ADR-0033 §4), and `clear()` deletes the
 database rather than emptying it (§9.6). `SqliteStorage` is the installed apps' copy: the shell
 keeps it in SQLite encrypted under a key in the platform's keystore (`apps/webapp/src-tauri/src/copy.rs`),
 called through a function the platform seam hands in, so this package needs no shell's library;

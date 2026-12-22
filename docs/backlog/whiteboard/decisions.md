@@ -390,6 +390,11 @@ method, a contract change to an existing operation, rows of three bounded contex
 brief stands in its draft pull request first. Until then every unavailable card says "Not available
 to you".
 
+**Built** in the concept "Open items", stage 5: `ReferenceTarget.unavailable_reason: TRASHED`, answered
+to a reader who holds READ on the trashed place and, for a restricted page, is among its readers;
+the card, the chip, the links list and the page say *In the trash*. The title, key and person of
+the trashed object are not answered.
+
 **Plan.**
 
 1. Contract, `api/openapi.yaml`, schema `ReferenceTarget`: add
@@ -474,6 +479,12 @@ door prints.
 for it when the concept's pull request is opened. It is structural (a migration on an existing
 table, a contract change to an existing operation), so its design brief stands in its draft pull
 request first. Until then the kept version is named in the restoring person's language.
+
+**Built** in the concept "Open items", stage 5: `WhiteboardVersion.before_restore_of` (migration
+0490), set through `nameWhiteboardVersion` where the server announces
+`features.whiteboard_restore_marker`; a marked version is neither folded into nor thinned. The web
+app still sends the restorer's words as the name beside the mark, because a server of the release
+before folds an unnamed version; every reader's app words the mark itself.
 
 **Plan.**
 
@@ -1461,6 +1472,11 @@ newcomer's state at its own clock still passes.
 **Where.** Recorded in this concept's documents; nothing to build now. The server's relay rule is a
 follow-up task of its own. Nothing of it is built in this concept; an issue is opened for it when
 the concept's pull request is opened.
+
+**Built** in the concept "Open items", stage 5: the relay owns each client identifier for the
+account whose connection first sent it and stamps `account` and `writes`
+([offline-sync.md](../../architecture/offline-sync.md) §13, *Awareness* of a whiteboard). The owner
+table is each process's own, so one identifier is not unique across processes.
 
 **Plan.**
 
@@ -3568,6 +3584,11 @@ A trial in the running app (production limits, 13 hubs; the deeper bucket tried 
 A misused token stays held: ten reads in flight in a loop for 70 s were served 759 at a depth of 60 and 899 at 200; 600 a minute holds in both. At 30 hubs a screen sends 142–180 signed-in requests (about 26 fixed, four per hub, and the screen's own), so a depth of 200 holds one load up to about 35 hubs; past that the retry carries it and the follow-up stops the growth. `make dev` on production limits started in 65 s and its seed passed (`scripts/seed-demo.py` asks a 429 again itself).
 
 **Where.** The token's depth, `make dev` and the walk on production limits: step J1 (server, files and limits). The sync engine's retry and the message: step J2 (patterns across the product). Fewer reads per hub (plan step 8): a follow-up task of its own; nothing of it is built in this concept, and an issue is opened for it when the concept's pull request is opened.
+
+**The follow-up is built** in the concept "Open items", stage 5: `listContainers` with
+`expand=viewer` answers each hub's role, modules and pages to review, so a load no longer reads a
+hub's memberships and pages, nor, on any screen but home, its collections. One read a hub is left
+on every screen - its options in use - and two more on home.
 
 **Plan.** No contract change, no migration, no new setting.
 

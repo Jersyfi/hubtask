@@ -690,8 +690,9 @@ for one.
   derives the server's vector from the snapshot and updates it just received and answers with the
   difference: its offline edits and its delete set, not its whole state (SY-F). An update appended
   by another writer meanwhile only lowers that vector, so a writer may send more, never less;
-  duplicates are harmless to the editors and compaction bounds the log. Two messages are the server's own: `100` a writer's snapshot (the place
-  it covers, then the state) and `101` the server asking for one, after 500 updates past the last.
+  duplicates are harmless to the editors and compaction bounds the log. Three messages are this framing's own: `100` a writer's snapshot (the place
+  it covers, then the state), `101` the server asking for one, after 500 updates past the last, and
+  `102` the server's end of a hand-out, to a reader and a writer alike, with the last place given.
   The place asked for is what the connection holds: every update up to it handed out on that
   connection or written by its writer, so another writer's update still on its way stays after the
   snapshot instead of being hidden by one that never held it. A snapshot for a place the
