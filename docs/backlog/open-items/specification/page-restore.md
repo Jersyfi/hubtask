@@ -52,8 +52,9 @@ to this file in its last round, most of them in Part 2, have not been reviewed a
   `Since(c.last)` (`:495-512`). A deleted head rings nothing.
 - Kept words: changes made while no answered connection carried them are kept in the account's own
   store and applied **before** connecting (`live.ts:144-157`; `apps/webapp/src/lib/data/
-  unsentdocs.ts:13-21`); a change made while connected is sent and recorded nowhere
-  (`live.ts:391-402`).
+  unsentdocs.ts:13-21`). Since stage 5 each tab keeps its own records under a key of its own, and a
+  change made while connected is carried in memory and kept once the connection drops (`stages/
+  s5.md`, P-S5-22 and P-S5-23).
 - The page editor seeds an empty document from the body it read at mount (`apps/webapp/src/lib/
   pages/PageEditor.svelte:684,710-729`; `packages/editor/src/editor.ts:611-616`, which seeds
   nothing for a blank body). Two writers opening an empty document at once both seed, and a page's
@@ -494,7 +495,8 @@ upgrade and passes `stated` to `Open`. A client offering none of them is `Unanno
 5. Nothing of a message's content is logged; closes are counted by code, seeds by outcome
    (`stored`, `refused`, `too_large`), resets by cause (rule 10). Every write uses `writeTimeout`.
 
-**The client** (`packages/editor/src/live.ts`):
+**The client** (`packages/editor/src/live.ts`; the subprotocols are offered by the sync engine's
+`liveSocket`, for four callers, P-S5-27):
 
 1. **Before connecting** it loads what the device keeps of the document:
    - a **kept whole state** (`live_state`, the concept's kept live documents, #1796 and #1973): it
@@ -522,7 +524,7 @@ upgrade and passes `stated` to `Open`. A client offering none of them is `Unanno
 5. **A seed is never carried across a connection.** On any close before `105` or the arrived seed —
    a `4409`, a refusal, a dropped network — the client discards the document it seeded and its next
    opening states `none`, silently, with no announcement: the document held only the server's text
-   or kept words, which stay in their record until an answer carries them.
+   or kept words, which stay in their record until a hand-out holds them (P-S5-24).
 6. It never sends an empty answer to `SyncStep1`.
 7. A body save and a board's scene save name its generation (`live_generation`). A board whose
    generation moved does not save on its teardown.
@@ -551,7 +553,7 @@ before anything is stored. Two seeds can therefore never both be in the log.
 | *Use a start*, a post's start | gate open: offered only while the editor is live; the start's body goes only into the editor (`replaceWith`), whose own save names the generation; the title and the mark go through `pages.change` without a body. Gate closed: as today |
 | A body save of the page editor | names the generation; refused when it moved |
 | A board's scene save (`saveScene`, the saver, a version brought back in the app) | names the generation; refused when it moved. A board whose generation moved does not save on its teardown |
-| A script's, MCP's or `hubctl`'s write of a body or a board's objects | written as today. It is not a restore and starts no generation, else every scripted edit would end every writer's session; it cannot undo a restore, because while a page's seed is owed the seed is read from the body at opening, so a text written in that window is the text the document starts from |
+| A script's, MCP's or `hubctl`'s write of a body or a board's objects | written as today. It is not a restore and starts no generation, else every scripted edit would end every writer's session; it cannot undo a restore, because while a page's seed is owed the seed is read from the body at opening, so a text written before the opening is the text the document starts from. One written after the text was handed out and before the seed is stored is overwritten by the writer's next save (P-S5-29) |
 | A board's copy, a template's use, a read file | each makes a new board, with no live document yet |
 | The personal-data erasure (case and `REQUESTER` expiry) | `stripPage`: lock, write the stripped texts, reset with cause `erasure`, delete the earlier generations' rows |
 | Archive, `REPLACE_TENANT` and `NEW_TENANT` | every live document comes from the archive whole: the rows are emptied (`Apply.go:657-681`) or new, and each imported head gets a drawn generation. A connection that held an emptied row finds no row or another generation: closed `4409` cause `import` |
@@ -566,8 +568,9 @@ comes back through the page's and the board's own rows (O-6).
 
 ### 3.7 Rolling update
 
-- **Gate closed** — from this release's rollout until the next release's first migration raises the
-  floor to 0489: no `103`, no reset, no generation drawn, `OpenRealtimeDocument` as today, `stated`
+- **Gate closed** — on an upgraded installation, from this release's rollout until the next
+  release's first migration raises the floor to 0489 (a new installation of this release starts at
+  its newest migration, so its gate is open from its first start, P-S5-28): no `103`, no reset, no generation drawn, `OpenRealtimeDocument` as today, `stated`
   unread, the older-client rules off, no whole state kept. Clients run today's path and never send
   `live_generation`. What changes already: a restore job this release's pods run writes no
   live-document rows under `MERGE` or `SELECTIVE`; the client's opening offers its subprotocol,
@@ -803,7 +806,9 @@ nearly every page or board edited since; when a generation moves under it, it is
 its saves on such documents are refused; and its unsaved words are lost when it leaves, because its
 kept-words count is 0 after the refusal and leaving asks nothing (`live.ts:391-401`,
 `apps/webapp/src/lib/data/unsentdocs.ts:43-49`). Such a tab is one left open, without a navigation,
-from before this release's rollout until after the next release's rollout opened the gate.
+from before this release's rollout until after the next release's rollout opened the gate. An
+installed app ships its web app in its binary, so it is such a client until it is updated
+(P-S5-30).
 - (1) *Accept.* The tab says `app.pages.status_refused` in its own words and loads the newer release
   at its next navigation (`apps/webapp/src/lib/frame/release.ts`).
 - (2) *Keep the gate closed one more release.* Such a tab becomes rarer still; the fix and R-3's
@@ -942,7 +947,8 @@ from a writer's screen, and it keeps that hand-back from holding erased or forei
   the device's own collections (`:300-330`). Kept unsent words of a page whose record goes stay.
 - A restricted page is in no copy: the walk leaves it out and its records are deletions
   (`docs/architecture/offline-sync.md` §13; `core/application/service/knowledge/Locator.go:28-31`).
-- **R-4 — Two tabs overwrite each other's kept words.** Kept unsent words are one record per
+- **R-4 — Two tabs overwrite each other's kept words** (closed by stage 5, P-S5-22; read on `main`
+  before it). Kept unsent words are one record per
   document, `<kind>:<id>` (`apps/webapp/src/lib/data/unsentdocs.ts:13-21`), and each save replaces
   it with the saving tab's own words. Two tabs of one account with words kept for the same page —
   offline, or closed before they were answered — leave only the last tab's words; the other's are
