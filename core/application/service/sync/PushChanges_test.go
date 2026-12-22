@@ -34,11 +34,14 @@ func (s *opStore) Find(_ context.Context, opID shared.ID) (repository.OpRecord, 
 	return record, found, nil
 }
 
-func (s *opStore) Record(_ context.Context, record repository.OpRecord) error {
-	if _, seen := s.records[record.OpID]; !seen {
-		s.records[record.OpID] = record
+func (s *opStore) Reserve(context.Context, shared.ID) error { return nil }
+
+func (s *opStore) Record(_ context.Context, record repository.OpRecord) (bool, error) {
+	if _, seen := s.records[record.OpID]; seen {
+		return false, nil
 	}
-	return nil
+	s.records[record.OpID] = record
+	return true, nil
 }
 
 type tombstoneStore struct{ held map[shared.ID]bool }

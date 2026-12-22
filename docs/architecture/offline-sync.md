@@ -299,7 +299,7 @@ resulting object), `rejected` (with a stable code, its `params` and the `field_e
 document would carry) or `conflict` (with both values, §5).
 
 * **The client assigns IDs** (UUIDv7): a repeated push is idempotent, and an item created offline has its final identity at once. An identifier already held — in this workspace or another, since every primary key is global — refuses the creation as `<area>.id_taken` (a `REJECTED` result, not a failure pushed again); it never reaches the row that holds it.
-* **An `op_id` per mutation** is kept server-side for the offline window (`HUBTASK_TOMBSTONE_WINDOW`, 90 days by default — the one period the change log, the operation log and the tombstones share, retention kind `SYNC_LOG`); a duplicate push takes effect exactly once.
+* **An `op_id` per mutation** is kept server-side for the offline window (`HUBTASK_TOMBSTONE_WINDOW`, 90 days by default — the one period the change log, the operation log and the tombstones share, retention kind `SYNC_LOG`); a duplicate push takes effect exactly once. So does one that arrives at the same moment, as when two tabs send the queue they share: the second waits for the first and answers what it was told, or applies the operation itself where the first rolled back.
 * **A mutation's effect and its `sync_op_log` record commit in one transaction.**
 * **Ordering within one device is preserved**; between devices the HLC decides (§4.1).
 * **Partial success is normal.** A rejected mutation does not block the others; the client keeps it in a conflict state.
@@ -610,7 +610,7 @@ to QS-27 of [arc42.md](./arc42.md) §10) is filed under `docs/evidence/SY-<date>
 | SY-4 | 1,000 concurrent reorderings produce a stable, convergent order with no renumbering |
 | SY-5 | 90 days offline: `cursor_too_old` → full sync; deleted objects do not come back |
 | SY-6 | Access revoked during an offline phase: mutations rejected, `ACCESS_REVOKED` delivered |
-| SY-7 | A duplicate push of the same mutations takes effect exactly once |
+| SY-7 | A duplicate push of the same mutations takes effect exactly once, also when both arrive at the same moment |
 | SY-8 | A recurrence completed offline produces exactly one follow-up instance, even on double completion |
 | SY-9 | 400 offline changes produce bundled deliveries, not 400 individual webhook calls |
 | SY-10 | A displaced free text version is findable again after the merge |
