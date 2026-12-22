@@ -576,7 +576,7 @@ func (q *Queries) RecordChange(ctx context.Context, arg RecordChangeParams) erro
 	return err
 }
 
-const recordSyncOp = `-- name: RecordSyncOp :exec
+const recordSyncOp = `-- name: RecordSyncOp :execrows
 INSERT INTO sync_op_log (tenant_id, op_id, device_id, result, entity_id, applied_at, response)
 VALUES (current_tenant_id(), $1, $2, $3,
         $4, $5, $6)
@@ -592,10 +592,10 @@ type RecordSyncOpParams struct {
 	Response  []byte
 }
 
-// Written in the transaction that applied the mutation. A conflict is a repeat that raced this
-// one and is left standing: the first answer is the answer.
-func (q *Queries) RecordSyncOp(ctx context.Context, arg RecordSyncOpParams) error {
-	_, err := q.db.Exec(ctx, recordSyncOp,
+// Written in the transaction that applied the mutation. No row written means another push recorded
+// the operation first: the first answer is the answer, and the caller undoes what it applied.
+func (q *Queries) RecordSyncOp(ctx context.Context, arg RecordSyncOpParams) (int64, error) {
+	result, err := q.db.Exec(ctx, recordSyncOp,
 		arg.OpID,
 		arg.DeviceID,
 		arg.Result,
@@ -603,6 +603,24 @@ func (q *Queries) RecordSyncOp(ctx context.Context, arg RecordSyncOpParams) erro
 		arg.AppliedAt,
 		arg.Response,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const reserveSyncOp = `-- name: ReserveSyncOp :exec
+SELECT pg_advisory_xact_lock(hashtextextended(
+  'sync_op/' || current_tenant_id()::text || '/' || $1::uuid::text, 0))
+`
+
+// One push at a time per operation, until the transaction ends. The same operation arrives in two
+// pushes at once when two tabs of one person send their shared queue: the second waits here and
+// then finds what the first recorded, or applies the operation itself where the first rolled back.
+// The reservation is the first lock of its transaction and the only one in it, so no two wait for each
+// other.
+func (q *Queries) ReserveSyncOp(ctx context.Context, opID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, reserveSyncOp, opID)
 	return err
 }
 

@@ -23,6 +23,16 @@ import (
 
 func opLog() postgres.SyncOpLog { return postgres.NewSyncOpLog() }
 
+// recorded writes a record and asserts whether it was the operation's first.
+func recorded(ctx context.Context, t *testing.T, record repository.OpRecord, first bool) error {
+	t.Helper()
+	written, err := opLog().Record(ctx, record)
+	if err == nil && written != first {
+		t.Errorf("recording answered written=%v, want %v", written, first)
+	}
+	return err
+}
+
 func tombstones() postgres.TombstoneRepository { return postgres.NewTombstoneRepository() }
 
 func TestAnOperationRecordRoundTripsAndTheFirstAnswerStands(t *testing.T) {
@@ -35,13 +45,13 @@ func TestAnOperationRecordRoundTripsAndTheFirstAnswerStands(t *testing.T) {
 		AppliedAt: created, Response: map[string]any{"op_id": opID.String(), "result": "APPLIED"},
 	}
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		return opLog().Record(ctx, first)
+		return recorded(ctx, t, first, true)
 	}); err != nil {
 		t.Fatalf("recording: %v", err)
 	}
 	// A repeat with a different answer changes nothing: the first answer is the answer.
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		return opLog().Record(ctx, repository.OpRecord{OpID: opID, Result: syncdomain.Rejected, AppliedAt: created})
+		return recorded(ctx, t, repository.OpRecord{OpID: opID, Result: syncdomain.Rejected, AppliedAt: created}, false)
 	}); err != nil {
 		t.Fatalf("recording again: %v", err)
 	}
@@ -104,7 +114,7 @@ func TestTheOperationLogAndTheTombstonesAreInvisibleFromAnotherTenant(t *testing
 	seedContainerTenants(ctx, t)
 	opID, purged := freshID(t), freshID(t)
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		if err := opLog().Record(ctx, repository.OpRecord{OpID: opID, Result: syncdomain.Applied, AppliedAt: created}); err != nil {
+		if err := recorded(ctx, t, repository.OpRecord{OpID: opID, Result: syncdomain.Applied, AppliedAt: created}, true); err != nil {
 			return err
 		}
 		return lifecycleRepo().Record(ctx, []lifecycle.Removal{
@@ -128,7 +138,7 @@ func TestTheOperationLogAndTheTombstonesAreInvisibleFromAnotherTenant(t *testing
 	t.Run("record", func(t *testing.T) {
 		// The same op_id in tenant B is tenant B's own row, not a repeat of tenant A's.
 		if err := write(ctx, t, tenantB, func(ctx context.Context) error {
-			return opLog().Record(ctx, repository.OpRecord{OpID: opID, Result: syncdomain.Rejected, AppliedAt: created})
+			return recorded(ctx, t, repository.OpRecord{OpID: opID, Result: syncdomain.Rejected, AppliedAt: created}, true)
 		}); err != nil {
 			t.Fatalf("recording in tenant B: %v", err)
 		}
@@ -139,6 +149,20 @@ func TestTheOperationLogAndTheTombstonesAreInvisibleFromAnotherTenant(t *testing
 			return err
 		}); err != nil || stored.Result != syncdomain.Applied {
 			t.Errorf("tenant B's record reached tenant A: %+v (%v)", stored, err)
+		}
+	})
+	t.Run("reserve", func(t *testing.T) {
+		// Tenant A holding the operation keeps nobody in tenant B waiting: the reservation inside this
+		// one would otherwise wait for its own caller, until the deadline.
+		bounded, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		if err := write(bounded, t, tenantA, func(held context.Context) error {
+			if err := opLog().Reserve(held, opID); err != nil {
+				return err
+			}
+			return write(bounded, t, tenantB, func(ctx context.Context) error { return opLog().Reserve(ctx, opID) })
+		}); err != nil {
+			t.Errorf("tenant B waited for tenant A's operation: %v", err)
 		}
 	})
 	t.Run("holds", func(t *testing.T) {

@@ -304,9 +304,18 @@ SELECT op_id, device_id, result, entity_id, applied_at, response
 FROM sync_op_log
 WHERE tenant_id = current_tenant_id() AND op_id = sqlc.arg('op_id');
 
--- name: RecordSyncOp :exec
--- Written in the transaction that applied the mutation. A conflict is a repeat that raced this
--- one and is left standing: the first answer is the answer.
+-- name: ReserveSyncOp :exec
+-- One push at a time per operation, until the transaction ends. The same operation arrives in two
+-- pushes at once when two tabs of one person send their shared queue: the second waits here and
+-- then finds what the first recorded, or applies the operation itself where the first rolled back.
+-- The reservation is the first lock of its transaction and the only one in it, so no two wait for each
+-- other.
+SELECT pg_advisory_xact_lock(hashtextextended(
+  'sync_op/' || current_tenant_id()::text || '/' || sqlc.arg('op_id')::uuid::text, 0));
+
+-- name: RecordSyncOp :execrows
+-- Written in the transaction that applied the mutation. No row written means another push recorded
+-- the operation first: the first answer is the answer, and the caller undoes what it applied.
 INSERT INTO sync_op_log (tenant_id, op_id, device_id, result, entity_id, applied_at, response)
 VALUES (current_tenant_id(), sqlc.arg('op_id'), sqlc.narg('device_id'), sqlc.arg('result'),
         sqlc.narg('entity_id'), sqlc.arg('applied_at'), sqlc.narg('response'))

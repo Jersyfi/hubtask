@@ -17,8 +17,8 @@ import (
 	"github.com/Jersyfi/hubtask/infrastructure/postgres/sqlc"
 )
 
-// SyncOpLog is the operation log's two statements: what a push did with each op_id, kept
-// for the offline window. Both run inside the caller's transaction (rule 3).
+// SyncOpLog is the operation log's statements: what a push did with each op_id, kept
+// for the offline window. All run inside the caller's transaction (rule 3).
 type SyncOpLog struct{}
 
 func NewSyncOpLog() SyncOpLog { return SyncOpLog{} }
@@ -66,41 +66,61 @@ func (SyncOpLog) Find(ctx context.Context, opID shared.ID) (repository.OpRecord,
 	return record, true, nil
 }
 
-// Record writes one processed operation; a repeat that raced this one is left standing.
-func (SyncOpLog) Record(ctx context.Context, record repository.OpRecord) error {
+// Reserve holds the operation for the caller's transaction. A wait longer than the session's
+// lock_timeout is a dependency that could not answer, and the client pushes again.
+func (SyncOpLog) Reserve(ctx context.Context, opID shared.ID) error {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
 		return err
 	}
-	opID, err := uuidOf(record.OpID)
+	key, err := uuidOf(opID)
 	if err != nil {
 		return err
+	}
+	if err := queries.ReserveSyncOp(ctx, key); err != nil {
+		return shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("reserving the operation: %w", err))
+	}
+	return nil
+}
+
+// Record writes one processed operation, and answers false where one is on record already.
+func (SyncOpLog) Record(ctx context.Context, record repository.OpRecord) (bool, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	opID, err := uuidOf(record.OpID)
+	if err != nil {
+		return false, err
 	}
 	deviceID, err := optionalUUID(record.DeviceID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	entityID, err := optionalUUID(record.EntityID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	var response []byte
 	if record.Response != nil {
 		if response, err = json.Marshal(record.Response); err != nil {
-			return shared.ErrInternal.
+			return false, shared.ErrInternal.
 				WithDetail("sync.payload_unserialisable").
 				WithCause(fmt.Errorf("serialising a push result: %w", err))
 		}
 	}
-	if err := queries.RecordSyncOp(ctx, sqlc.RecordSyncOpParams{
+	written, err := queries.RecordSyncOp(ctx, sqlc.RecordSyncOpParams{
 		OpID: opID, DeviceID: deviceID, Result: string(record.Result), EntityID: entityID,
 		AppliedAt: timestampOf(record.AppliedAt), Response: response,
-	}); err != nil {
-		return shared.ErrUnavailable.
+	})
+	if err != nil {
+		return false, shared.ErrUnavailable.
 			WithDetail("postgres.query_failed").
 			WithCause(fmt.Errorf("recording the operation: %w", err))
 	}
-	return nil
+	return written == 1, nil
 }
 
 // TombstoneRepository answers whether an entity has been purged (offline-sync.md §7).
