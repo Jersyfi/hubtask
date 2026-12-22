@@ -285,13 +285,13 @@ thing), **unreproduced** (no cause found yet). A "P-" number points to the corre
 | 2012 | hubctl prints raw bytes | valid | 7 | built |
 | 2013 | Split list mark not escaped | valid | 7 | built |
 | 2014 | Undo rule's gap | valid, known | 6 | closed, point 59 |
-| 2015 | No pending state on refused reads | valid, P-40 | 5 | not built until measured |
+| 2015 | No pending state on refused reads | valid, P-40 | 5 | built after its measurement |
 | 2016 | Import refused on Try again | valid, P-41 | 5 | built |
 | 2017 | Two held writers both save | valid | 5 | built |
 | 2018 | Open mark and a screen reader | valid, untried | 6 | not built until a run shows it |
 | 2019 | Lozenge gap on a card | valid | 6 | built |
 | 2020 | Unnamed avatar shows initials | valid | 6 | built |
-| 2021 | Comment pins took 8 s | valid, unmeasured | 5 | not built until measured |
+| 2021 | Comment pins took 8 s | measured, not found | 5 | nothing to build |
 | 2022 | Pins under the title island | valid | 6 | built |
 | 2023 | Board search page reads all words | valid | 7 | built |
 | 2024 | Templates row with many templates | valid | 6 | built |

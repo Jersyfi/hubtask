@@ -66,7 +66,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | 2 Files, erasure and privacy | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959) | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: the single mode's words, the read across gone workspaces, a guest as owner | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | closed (2026-12-21): CI by hand green on `0e09aa482` (run 50759855037, the Android shell job on its second attempt: the package server had refused a download); open with the owner: `:reorder` of a collection asks at its hub, queued edits after a restore that replaces a workspace | `stages/s4.md` |
-| 5 Live documents and the sync engine | in progress (2026-12-21): cut; 5a built and its review answered; 5b steps 4 to 7 built, their review and its second review answered, the paths of a kept change held by tests; steps 8 to 11 built with their walks; the review of step 8 and 9 answered whole; the fifth review answered; steps 12 and 13 (part 5d) built; the sixth review answered; step 14 built (reads still owed per hub for the owner); the seventh review answered; next step 15 | `stages/s5.md` |
+| 5 Live documents and the sync engine | in progress (2026-12-21): cut; 5a built and its review answered; 5b steps 4 to 7 built, their review and its second review answered, the paths of a kept change held by tests; steps 8 to 11 built with their walks; the review of step 8 and 9 answered whole; the fifth review answered; steps 12 and 13 (part 5d) built; the sixth review answered; step 14 built (reads still owed per hub for the owner); the seventh review answered; steps 15, 16 and 17 done; next checkpoint 5a-5d | `stages/s5.md` |
 | 5p1 Page restore, Part 1 | open | `stages/s5.md` |
 | 5p2 Page restore, Part 2, after its own review | open | `stages/s5.md` |
 | 6 Design system, accessibility, phone, messages, tour | open | `stages/s6.md` |
@@ -76,7 +76,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 
 ## 5. Next step
 
-State on 2026-12-21:
+State on 2026-12-22:
 
 - Stage 5 (`stages/s5.md`): the cut, 5a's steps 1 to 3 and the review of 5a answered (one more
   defect found and fixed: an upload refused by a busy server or a lapsed sign-in lost its file);
@@ -120,8 +120,13 @@ State on 2026-12-21:
   push is held, a failed embed's region is named by its failure, a queue listener's throw fails no
   write; `make gate-upgrade` and `make gate-compose` ran green. For the owner: a second launch of
   the installed app on Windows and Linux is a second process over the same copy.
-  Next, exactly: step 15 (#2015, #2021 measured on `make dev`), then the rest of step 16 (`s5.md`,
-  *Not done*). Open under *Not done*: the
+  The fourteenth worker: step 15 (#2015 measured and its waiting state built, C-153; #2021
+  measured, nothing to build), the hub list's `viewer` reaching the client at last (C-152: step 14
+  had no effect on a real server), the 80-hub observation explained as the walk's own (C-154), the
+  rest of step 16, step 17's budget (the proposed bound stands, C-155), and page restore Part 1
+  prepared (`s5.md`, "Page restore Part 1: before the build").
+  Next, exactly: checkpoint 5a-5d (the independent review and one CI run by hand), then page
+  restore Part 1 from its step p1. Open under *Not done*: the
   focus and the glyph on the import's *Try again* (stage 6), a reservation whose process died, the
   store rewritten per offline keystroke, the server storing an update it cannot apply. For the
   owner (`s5.md`): an awareness identifier is unique per process only, a refused claim is not
