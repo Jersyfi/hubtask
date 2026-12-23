@@ -9,7 +9,7 @@ import * as encoding from 'lib0/encoding';
 import * as awarenessProtocol from 'y-protocols/awareness';
 import * as Y from 'yjs';
 
-import { LiveDocument, UPDATE_MAX_BYTES, type KeptRecords, type LiveSocket } from '../src/live.ts';
+import { LiveDocument, SEED_MAX_BYTES, UPDATE_MAX_BYTES, type KeptRecords, type LiveDocumentOptions, type LiveMoved, type LiveSocket } from '../src/live.ts';
 
 /** A socket the test plays the server for: what the client sends is kept, what it gets is pushed. */
 class FakeSocket implements LiveSocket {
@@ -244,14 +244,15 @@ function keeper() {
     groups,
     get kept() { return [...groups.values()].flatMap((group) => group.updates); },
     load: async () => [...groups.values()],
-    save: async (owner: number, updates: readonly Uint8Array[], counts: readonly number[]) => {
+    save: async (owner: number, updates: readonly Uint8Array[], counts: readonly number[], generation?: number) => {
       if (updates.length === 0) groups.delete(owner);
-      else groups.set(owner, { owner, updates: [...updates], counts: [...counts] });
+      else groups.set(owner, { owner, updates: [...updates], counts: [...counts], ...(generation === undefined ? {} : { generation }) });
     },
     // As the web app's keeper: a tab's key is forgotten only while it holds what was read.
     forget: async (seen: KeptRecords) => {
-      const now = groups.get(seen.owner)?.updates;
-      if (now && now.length === seen.updates.length && now.every((update, at) => sameBytes(update, seen.updates[at]!))) groups.delete(seen.owner);
+      const held = groups.get(seen.owner);
+      const now = held?.updates;
+      if (now && held?.generation === seen.generation && now.length === seen.updates.length && now.every((update, at) => sameBytes(update, seen.updates[at]!))) groups.delete(seen.owner);
     },
   };
 }
@@ -1316,4 +1317,576 @@ test('a reader beside a writer\'s kept words neither takes them in nor forgets t
   assert.equal(reader.unsent, 0);
   assert.equal(store.kept.length, before, 'a reader forgot a writer\'s kept words');
   assert.equal(store.groups.size, 1);
+});
+
+/** The bytes of a message: its type and fields, a number a varuint, bytes and text length-prefixed. */
+function message(...fields: (number | string | Uint8Array)[]): Uint8Array {
+  const encoder = encoding.createEncoder();
+  for (const field of fields) {
+    if (typeof field === 'number') encoding.writeVarUint(encoder, field);
+    else if (typeof field === 'string') encoding.writeVarString(encoder, field);
+    else encoding.writeVarUint8Array(encoder, field);
+  }
+  return encoding.toUint8Array(encoder);
+}
+
+/**
+ * A page's document on a server that keeps generations, answering what presentation/realtime does
+ * (`Handler.go`, `Protocol.go`; the domain's `Head.Admits`): `103` first, `4409` to a document of
+ * another generation before anything else, the seed asked of a writer, stored once and told `105`.
+ */
+class PageServer {
+  generation: number | undefined;
+  owed = false;
+  text = '';
+  cause = '';
+  /** A row that never held anything and was never reset. */
+  fresh = false;
+  log: Uint8Array[] = [];
+  readonly stated: string[] = [];
+  readonly seeds: Uint8Array[] = [];
+  readonly tooLarge: number[] = [];
+  readonly appended: Uint8Array[] = [];
+  readonly #open = new Map<FakeSocket, { held: number; writable: boolean }>();
+  constructor(generation?: number) { this.generation = generation; }
+
+  reset(generation: number, text: string, cause = 'restore'): void {
+    Object.assign(this, { generation, text, cause, owed: true, fresh: false, log: [] });
+    for (const socket of [...this.#open.keys()]) this.#end(socket);
+  }
+
+  #end(socket: FakeSocket): void {
+    this.#open.delete(socket);
+    socket.drop(4409, `realtime.generation_moved:${this.cause}`);
+  }
+
+  drop(code = 1006, reason = ''): void {
+    for (const socket of [...this.#open.keys()]) {
+      this.#open.delete(socket);
+      socket.drop(code, reason);
+    }
+  }
+
+  #admits(stated: string): boolean {
+    if (stated === 'none') return true;
+    if (stated === 'legacy') return this.generation === 0 || (this.fresh && this.text.trim() === '');
+    return Number(stated) === this.generation && !this.owed;
+  }
+
+  /** The socket of one opening; the server's side of it runs once the client has it. */
+  connect(stated: string, writable = true): FakeSocket {
+    this.stated.push(stated);
+    const socket = new FakeSocket();
+    const send = socket.send.bind(socket);
+    socket.send = (data) => { send(data); this.#receive(socket, data); };
+    setImmediate(() => {
+      socket.open();
+      if (this.generation === undefined) {
+        this.#open.set(socket, { held: 0, writable });
+      } else {
+        // Only a writer it goes on with is asked for the seed (`Documents.Open`).
+        const asked = this.owed && writable && this.#admits(stated);
+        socket.push(message(103, this.generation, (this.owed ? 1 : 0) + (asked ? 2 : 0), ...(asked ? [this.text] : [])));
+        if (!this.#admits(stated)) return this.#end(socket);
+        this.#open.set(socket, { held: this.generation, writable });
+      }
+      for (const update of this.log) socket.push(message(0, 2, update));
+      socket.push(message(102, this.log.length));
+      if (writable) socket.push(serverStep1());
+      return undefined;
+    });
+    return socket;
+  }
+
+  #receive(from: FakeSocket, data: Uint8Array): void {
+    const decoder = decoding.createDecoder(data);
+    const type = decoding.readVarUint(decoder);
+    const connection = this.#open.get(from);
+    if (type === 106) { this.tooLarge.push(decoding.readVarUint(decoder)); return; }
+    if (type === 0 && decoding.readVarUint(decoder) === 0) return;
+    if (type !== 0 && type !== 104) return;
+    assert.ok(connection?.writable, 'an update from no writer of this document');
+    if (type === 104) {
+      const state = decoding.readVarUint8Array(decoder);
+      if (!this.owed) return this.#end(from);
+      this.seeds.push(state);
+      Object.assign(this, { owed: false, fresh: false });
+      this.#store(from, state, 1);
+      from.push(message(105));
+      return;
+    }
+    assert.equal(this.owed, false, 'an update before the seed is stored');
+    const update = decoding.readVarUint8Array(decoder);
+    this.appended.push(update);
+    this.#store(from, update, 2);
+  }
+
+  #store(from: FakeSocket, update: Uint8Array, kind: number): void {
+    this.log.push(update);
+    for (const socket of this.#open.keys()) if (socket !== from) socket.push(message(0, kind, update));
+  }
+
+  get words(): string {
+    const doc = new Y.Doc();
+    for (const update of this.log) Y.applyUpdate(doc, update);
+    return doc.getText('t').toString();
+  }
+}
+
+/**
+ * A tab's page as its host drives it: a document that is over is replaced by a fresh one with
+ * `after`, a seed is asked of the text handed over. Timers run at once and are written down.
+ */
+function tab(server: PageServer, options: Partial<LiveDocumentOptions> = {}) {
+  const at = {
+    live: undefined as unknown as LiveDocument,
+    moved: [] as LiveMoved[],
+    lost: [] as number[],
+    waits: [] as number[],
+    sizes: [] as number[],
+    synced: 0,
+    type: (words: string) => { const text = at.live.doc.getText('t'); text.insert(text.length, words); },
+    get words() { return at.live.doc.getText('t').toString(); },
+  };
+  const start = (after?: LiveMoved) => {
+    const doc = new Y.Doc();
+    at.live = new LiveDocument(doc, {
+      open: (stated) => server.connect(stated, options.writable ?? true),
+      writable: true,
+      random: () => 0.5,
+      schedule: (run, ms) => { at.waits.push(ms); const timer = setImmediate(run); return () => clearImmediate(timer); },
+      onSynced: () => { at.synced += 1; },
+      onLost: (changes) => at.lost.push(changes),
+      onSeed: (text) => { at.live.seed(() => doc.getText('t').insert(0, text)); },
+      onSeedTooLarge: (bytes) => at.sizes.push(bytes),
+      onMoved: (moved) => { at.moved.push(moved); at.live.destroy(); start(moved); },
+      ...(after ? { after } : {}),
+      ...options,
+    });
+  };
+  start();
+  return at;
+}
+
+const settled = async () => { for (let i = 0; i < 12; i += 1) await flush(); };
+
+/** The records of words typed at `generation` by a tab since closed. */
+function keptWords(words: string, generation?: number): KeptRecords {
+  const doc = new Y.Doc();
+  doc.getText('t').insert(0, words);
+  return { owner: doc.clientID, updates: [Y.encodeStateAsUpdate(doc)], counts: [3], ...(generation === undefined ? {} : { generation }) };
+}
+
+const keeping = (...groups: KeptRecords[]) => {
+  const store = keeper();
+  for (const group of groups) store.groups.set(group.owner, group);
+  return store;
+};
+
+test('a document says with every opening what it holds, and offline words of a standing generation are sent', async () => {
+  const server = new PageServer(7);
+  const page = tab(server);
+  await settled();
+  assert.equal(page.live.generation, 7);
+  page.type('one ');
+  server.drop();
+  page.type('two');
+  await settled();
+  assert.deepEqual(server.stated, ['none', '7']);
+  assert.equal(server.words, 'one two');
+  page.live.destroy();
+
+  const before = new PageServer();
+  const old = tab(before);
+  await settled();
+  old.type('no generation told');
+  before.drop();
+  await settled();
+  assert.deepEqual(before.stated, ['none', 'legacy']);
+  assert.deepEqual(old.moved, []);
+  old.live.destroy();
+});
+
+test('kept words that follow on what only the server holds state their generation, though nothing of them shows yet', async () => {
+  const doc = new Y.Doc();
+  doc.getText('t').insert(0, 'one ');
+  const first = Y.encodeStateAsUpdate(doc);
+  const vector = Y.encodeStateVector(doc);
+  doc.getText('t').insert(4, 'two');
+  const server = new PageServer(7);
+  server.log = [first];
+  const page = tab(server, { keep: keeping({ owner: 5, updates: [Y.encodeStateAsUpdate(doc, vector)], counts: [1], generation: 7 }) });
+  await settled();
+  assert.deepEqual(server.stated, ['7']);
+  assert.equal(server.words, 'one two');
+  page.live.destroy();
+});
+
+test('a moved document keeps and sends nothing more, and a fresh one starts from the seed', async () => {
+  const server = new PageServer(7);
+  const store = keeper();
+  const page = tab(server, { keep: store });
+  await settled();
+  page.type('typed since the last save');
+  const over = page.live;
+  server.reset(8, 'the restored text');
+  over.doc.getText('t').insert(0, 'typed into the old one');
+  assert.deepEqual(store.kept, [], 'words of the generation that ended were kept anew');
+  await settled();
+  assert.deepEqual(page.moved, [{ cause: 'restore', silent: false, lost: 0, wait: 0, times: 0 }]);
+  assert.deepEqual(server.stated, ['none', 'none']);
+  assert.deepEqual(page.waits, [200], 'the move was waited out as a failure, or the seed was not waited for');
+  assert.equal(page.words, 'the restored text');
+  assert.equal(server.words, 'the restored text');
+  assert.equal(page.live.generation, 8);
+  page.live.destroy();
+
+  // A tab whose device keeps nothing says how many changes went with it.
+  const bare = tab(server);
+  await settled();
+  server.drop();
+  bare.type('offline');
+  server.reset(9, '');
+  await settled();
+  assert.deepEqual(bare.moved.map(({ lost }) => lost), [1]);
+  bare.live.destroy();
+});
+
+test('a document moved again within ten seconds of its start waits, doubling; later it does not', async () => {
+  const server = new PageServer(1);
+  let now = 0;
+  const page = tab(server, { now: () => now });
+  await settled();
+  for (let generation = 2; generation <= 4; generation += 1) {
+    server.reset(generation, 'again');
+    await settled();
+  }
+  now = 60_000;
+  server.reset(5, 'later');
+  await settled();
+  assert.deepEqual(page.moved.map(({ wait }) => wait), [0, 1_000, 2_000, 0]);
+  assert.deepEqual(page.waits.filter((wait) => wait >= 1_000), [1_000, 2_000]);
+  page.live.destroy();
+});
+
+test('a move with no cause is told as one', async () => {
+  const server = new PageServer(0);
+  const page = tab(server, { writable: false });
+  await settled();
+  server.log = [Y.encodeStateAsUpdate(new Y.Doc())];
+  server.cause = '';
+  server.generation = 9;
+  server.drop(4409, 'realtime.generation_moved:');
+  await settled();
+  assert.deepEqual(page.moved.map(({ cause }) => cause), ['']);
+  page.live.destroy();
+});
+
+test('an owed seed is sent once: nothing before it, writable at 105, and a second writer takes it', async () => {
+  const server = new PageServer();
+  server.reset(3, 'from the page');
+  const first = tab(server);
+  const second = tab(server, { random: () => 0.9 });
+  await settled();
+  assert.equal(server.seeds.length, 1);
+  assert.deepEqual(server.appended, [], 'more than the seed was sent');
+  assert.deepEqual([first.words, second.words], ['from the page', 'from the page']);
+  assert.deepEqual([first.synced, second.synced], [1, 1]);
+  assert.deepEqual([first.live.handedEmpty, second.live.handedEmpty], [false, false]);
+  assert.deepEqual([first.live.isHandedOut, second.live.isHandedOut], [true, true]);
+  first.type(', and on');
+  assert.equal(second.words, 'from the page, and on');
+  first.live.destroy();
+  second.live.destroy();
+});
+
+test('a writer waiting for the seed is not synced, and takes the one that arrives', async () => {
+  const server = new PageServer();
+  server.reset(3, 'from the page');
+  const waiting = tab(server, { schedule: () => () => {} });
+  await settled();
+  assert.equal(waiting.synced, 0);
+  assert.equal(waiting.live.isHandedOut, false);
+  const reader = tab(server, { writable: false });
+  await settled();
+  assert.equal(reader.synced, 0, 'a reader was synced with a document that has no text yet');
+  const seeder = tab(server);
+  await settled();
+  assert.equal(server.seeds.length, 1);
+  assert.deepEqual([waiting.words, waiting.synced, waiting.live.isHandedOut], ['from the page', 1, true]);
+  assert.deepEqual([reader.words, reader.synced, reader.live.isHandedOut], ['from the page', 1, true]);
+  for (const each of [waiting, reader, seeder]) each.live.destroy();
+});
+
+test('an empty text seeds the empty document, whose state is two bytes', async () => {
+  const server = new PageServer();
+  server.reset(3, '');
+  const page = tab(server);
+  await settled();
+  assert.deepEqual(server.seeds.map((seed) => [...seed]), [[0, 0]]);
+  assert.equal(page.synced, 1);
+  page.live.destroy();
+});
+
+test('a seed is never carried across a connection: the document is over, and the next one starts empty', async () => {
+  for (const [code, reason, wait] of [[1006, '', 1_000], [4409, 'realtime.generation_moved:restore', 0], [4429, 'realtime.too_fast:45', 45_000]] as const) {
+    const server = new PageServer();
+    server.reset(3, 'the text');
+    const page = tab(server, { keep: keeper() });
+    const connect = server.connect.bind(server);
+    // The first seed is lost with its connection.
+    server.connect = (stated) => {
+      const socket = connect(stated);
+      const send = socket.send;
+      socket.send = (data) => {
+        if (data[0] !== 104) return send(data);
+        server.connect = connect;
+        return server.drop(code, reason);
+      };
+      return socket;
+    };
+    await settled();
+    assert.deepEqual(page.moved, [{ cause: code === 4409 ? 'restore' : '', silent: true, lost: 0, wait, times: 0 }], String(code));
+    assert.deepEqual(server.stated, ['none', 'none']);
+    assert.deepEqual([server.seeds.length, server.words, page.words], [1, 'the text', 'the text']);
+    page.live.destroy();
+  }
+});
+
+test('another writer\'s seed reaching a document that holds one of its own ends that document', async () => {
+  const server = new PageServer();
+  server.reset(3, 'the text');
+  let isFirst = true;
+  const page = tab(server);
+  const connect = server.connect.bind(server);
+  server.connect = (stated) => {
+    const socket = connect(stated);
+    const send = socket.send;
+    socket.send = (data) => {
+      if (data[0] !== 104 || !isFirst) return send(data);
+      isFirst = false;
+      const other = new Y.Doc();
+      other.getText('t').insert(0, 'the text');
+      server.owed = false;
+      server.log = [Y.encodeStateAsUpdate(other)];
+      return socket.push(message(0, 1, server.log[0]!));
+    };
+    return socket;
+  };
+  await settled();
+  assert.deepEqual(page.moved.map(({ silent }) => silent), [true]);
+  assert.equal(page.words, 'the text', 'the text stands twice');
+  assert.deepEqual(server.seeds, []);
+  page.live.destroy();
+});
+
+test('a seed past the bound is not sent, its size is; one the server refuses to read is not retried', async () => {
+  const server = new PageServer();
+  server.reset(3, 'x');
+  const page = tab(server, { keep: keeper() });
+  page.live.doc.getText('t');
+  const large = 'y'.repeat(SEED_MAX_BYTES);
+  server.text = large;
+  await settled();
+  assert.equal(server.tooLarge.length, 1);
+  assert.ok(server.tooLarge[0]! > SEED_MAX_BYTES);
+  assert.deepEqual([page.sizes, page.synced, server.seeds.length], [server.tooLarge, 0, 0]);
+  page.live.destroy();
+
+  const strict = new PageServer();
+  strict.reset(3, 'the text');
+  const store = keeper();
+  const refused = tab(strict, { keep: store });
+  const connect = strict.connect.bind(strict);
+  strict.connect = (stated) => {
+    const socket = connect(stated);
+    const send = socket.send;
+    socket.send = (data) => (data[0] === 104 ? strict.drop(1009) : send(data));
+    return socket;
+  };
+  await settled();
+  assert.deepEqual([refused.live.status, refused.sizes.length, refused.moved.length], ['refused', 1, 0]);
+  assert.deepEqual(store.kept, [], 'the page\'s own text was kept as the person\'s words');
+  assert.equal(strict.stated.length, 1);
+  refused.live.destroy();
+});
+
+test('a change made before the seed is confirmed is kept, and sent after it', async () => {
+  const server = new PageServer();
+  server.reset(3, 'the text');
+  const page = tab(server, { onSeed: (text) => { page.live.seed(() => page.live.doc.getText('t').insert(0, text)); } });
+  const connect = server.connect.bind(server);
+  server.connect = (stated) => {
+    const socket = connect(stated);
+    const send = socket.send;
+    socket.send = (data) => { if (data[0] === 104) page.type(' and mine'); send(data); };
+    return socket;
+  };
+  await settled();
+  assert.equal(server.seeds.length, 1);
+  assert.equal(server.appended.length, 1);
+  assert.equal(server.words, 'the text and mine');
+  assert.deepEqual([page.live.unsent, page.moved.length], [0, 0]);
+  page.live.destroy();
+});
+
+test('words kept under a generation that ended are never sent; they are forgotten once the new one is handed out, and told once', async () => {
+  for (const generation of [7, undefined]) {
+    const server = new PageServer();
+    server.reset(8, 'the restored text', 'erasure');
+    const store = keeping(keptWords('an address', generation));
+    const page = tab(server, { keep: store });
+    await settled();
+    assert.deepEqual(server.stated, [generation === undefined ? 'legacy' : '7', 'none']);
+    assert.deepEqual(page.moved.map(({ cause, silent }) => [cause, silent]), [['erasure', false]]);
+    assert.equal(server.words, 'the restored text');
+    assert.deepEqual(server.appended, []);
+    assert.equal(page.words, 'the restored text');
+    assert.deepEqual(page.lost, [3]);
+    assert.deepEqual(store.kept, []);
+    page.live.destroy();
+  }
+});
+
+test('words kept without a generation join generation 0, and their record says it from then on', async () => {
+  const server = new PageServer(0);
+  const store = keeping(keptWords('from before'));
+  const page = tab(server, { keep: store });
+  await settled();
+  assert.deepEqual(server.stated, ['legacy']);
+  assert.equal(server.words, 'from before');
+  assert.deepEqual([...store.groups.values()].map((group) => group.generation), [0]);
+  assert.deepEqual([page.moved, page.lost], [[], []]);
+  page.live.destroy();
+});
+
+test('kept words of a page nobody wrote are its seed, seeded again after a drop, and what is typed since is sent after a reload', async () => {
+  const server = new PageServer();
+  server.reset(3, '', '');
+  server.fresh = true;
+  const store = keeping(keptWords('on the train'));
+  const connect = server.connect.bind(server);
+  server.connect = (stated) => {
+    const socket = connect(stated);
+    const send = socket.send;
+    socket.send = (data) => {
+      if (data[0] !== 104) return send(data);
+      server.connect = connect;
+      return server.drop();
+    };
+    return socket;
+  };
+  const page = tab(server, { keep: store });
+  await settled();
+  assert.deepEqual(server.stated, ['legacy', 'legacy']);
+  assert.deepEqual([server.seeds.length, server.words, page.lost], [1, 'on the train', []]);
+  assert.deepEqual(store.kept, [], 'the seed is stored, its words still kept');
+  page.type(', and home');
+  // Lost on the way: the server never stored it.
+  server.log = server.log.slice(0, 1);
+  server.drop();
+  await flush();
+  page.live.destroy();
+  assert.deepEqual([...store.groups.values()].map((group) => group.generation), [3]);
+  const reloaded = tab(server, { keep: store });
+  await settled();
+  assert.equal(server.stated.at(-1), '3');
+  assert.equal(server.words, 'on the train, and home');
+  reloaded.live.destroy();
+});
+
+test('a seed stored whose confirmation was lost: its kept words are forgotten from the hand-out, and nobody is told of a loss', async () => {
+  const server = new PageServer();
+  server.reset(3, '', '');
+  server.fresh = true;
+  const store = keeping(keptWords('on the train'));
+  const connect = server.connect.bind(server);
+  server.connect = (stated) => {
+    const socket = connect(stated);
+    const push = socket.push.bind(socket);
+    socket.push = (data) => {
+      if (data[0] !== 105) return push(data);
+      server.connect = connect;
+      return server.drop();
+    };
+    return socket;
+  };
+  const page = tab(server, { keep: store });
+  await settled();
+  assert.deepEqual(server.stated, ['legacy', 'legacy', 'none']);
+  assert.deepEqual([server.words, page.words, page.lost, store.kept], ['on the train', 'on the train', [], []]);
+  assert.equal(server.seeds.length, 1);
+  assert.deepEqual(page.moved.map(({ cause }) => cause), ['', '']);
+  page.live.destroy();
+});
+
+test('keys of two generations at one opening: the standing one\'s words are sent, the ended one\'s are not', async () => {
+  const server = new PageServer(8);
+  const store = keeping(keptWords('old', 7), keptWords('new', 8));
+  const page = tab(server, { keep: store });
+  await settled();
+  assert.deepEqual(server.stated, ['none']);
+  assert.equal(server.words, 'new');
+  assert.deepEqual(page.lost, [3]);
+  assert.deepEqual([...store.groups.values()].map((group) => group.generation), [8]);
+  page.live.destroy();
+});
+
+test('a tab at the new generation answers beside a key of the old one and one without: nothing of either is sent', async () => {
+  const server = new PageServer(8);
+  const store = keeper();
+  const page = tab(server, { keep: store });
+  await settled();
+  for (const group of [keptWords('old', 7), keptWords('older')]) store.groups.set(group.owner, group);
+  server.drop();
+  await settled();
+  assert.deepEqual([server.words, server.appended, page.lost], ['', [], [6]]);
+  assert.deepEqual(store.kept, []);
+  page.live.destroy();
+});
+
+test('a server that tells no generation leaves a key with one untouched', async () => {
+  const server = new PageServer();
+  const store = keeper();
+  const page = tab(server, { keep: store });
+  await settled();
+  const kept = keptWords('of generation 8', 8);
+  store.groups.set(kept.owner, kept);
+  server.drop();
+  await settled();
+  assert.deepEqual([server.words, page.lost, store.kept.length], ['', [], 1]);
+  page.live.destroy();
+});
+
+test('a reader moves too, and leaves a writer\'s kept key alone', async () => {
+  const server = new PageServer(7);
+  server.log = [Y.encodeStateAsUpdate(new Y.Doc())];
+  const store = keeping(keptWords('a writer\'s', 7));
+  const page = tab(server, { keep: store, writable: false });
+  await settled();
+  server.reset(8, 'the text');
+  await settled();
+  assert.deepEqual(page.moved.map(({ cause, lost }) => [cause, lost]), [['restore', 0]]);
+  assert.deepEqual([page.lost, store.kept.length], [[], 1]);
+  page.live.destroy();
+});
+
+test('no answer is sent where nothing differs, after a deletion too', async () => {
+  const server = new PageServer(7);
+  const page = tab(server);
+  await settled();
+  assert.deepEqual(server.appended, [], 'an empty document answered');
+  page.type('words');
+  page.live.doc.getText('t').delete(0, 2);
+  const stored = server.appended.length;
+  server.drop();
+  await settled();
+  assert.equal(server.appended.length, stored, 'an answer of deletions the server handed out was sent');
+  // A deletion the server lacks is an answer.
+  server.log = server.log.slice(0, 1);
+  server.drop();
+  await settled();
+  assert.equal(server.appended.length, stored + 1);
+  assert.equal(server.words, 'rds');
+  page.live.destroy();
 });

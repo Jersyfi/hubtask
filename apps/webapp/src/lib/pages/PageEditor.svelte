@@ -708,7 +708,7 @@
       const doc = new Doc();
       const account = actor.account;
       const connection: LiveDocument = new LiveDocument(doc, {
-        open: () => pages.liveSocket(page.id) as unknown as LiveSocket,
+        open: (stated) => pages.liveSocket(page.id, stated) as unknown as LiveSocket,
         writable: true,
         onStatus: (next) => {
           status = next;

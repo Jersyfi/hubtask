@@ -190,8 +190,8 @@ class Whiteboards {
   }
 
   /** The board's live document socket; the connection asks for a new one on every reconnect. */
-  liveSocket(boardId: string): WebSocket {
-    return engine.liveSocket<WebSocket>(liveBoardPath(boardId));
+  liveSocket(boardId: string, stated: string): WebSocket {
+    return engine.liveSocket<WebSocket>(liveBoardPath(boardId), stated);
   }
 }
 

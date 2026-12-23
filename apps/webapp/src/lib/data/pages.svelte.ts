@@ -314,8 +314,8 @@ class Pages {
   }
 
   /** The page's live document socket; the editor asks for a new one on every reconnect. */
-  liveSocket(pageId: string): WebSocket {
-    return engine.liveSocket<WebSocket>(livePath(pageId));
+  liveSocket(pageId: string, stated: string): WebSocket {
+    return engine.liveSocket<WebSocket>(livePath(pageId), stated);
   }
 }
 

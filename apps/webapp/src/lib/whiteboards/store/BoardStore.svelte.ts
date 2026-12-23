@@ -752,7 +752,7 @@ export class BoardStore {
       if (this.mayWrite && this.isLive && this.model.seeder === undefined && this.#isSaver()) this.#schedule();
     });
     const live = new LiveDocument(this.doc, {
-      open: () => whiteboards.liveSocket(board.id) as unknown as LiveSocket,
+      open: (stated) => whiteboards.liveSocket(board.id, stated) as unknown as LiveSocket,
       writable,
       onStatus: (next) => {
         const reconnected = next === 'connected' && this.status !== 'connected';

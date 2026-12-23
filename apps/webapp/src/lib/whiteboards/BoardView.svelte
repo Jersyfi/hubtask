@@ -75,7 +75,7 @@
         liveColour = backgroundColorIn(doc);
       });
       const connection = new LiveDocument(doc, {
-        open: () => whiteboards.liveSocket(id) as unknown as LiveSocket,
+        open: (stated) => whiteboards.liveSocket(id, stated) as unknown as LiveSocket,
         writable: false,
         onSynced: () => (live = model.size > 0 ? model.elements() : undefined),
       });

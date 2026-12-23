@@ -13,6 +13,7 @@ import { LIVE_UNSENT as COLLECTION, type Storage } from '@hubtask/sync-engine';
 interface Stored {
   readonly id: string;
   readonly owner?: number;
+  readonly generation?: number;
   readonly updates: Uint8Array[];
   readonly counts?: number[];
 }
@@ -28,16 +29,19 @@ export function keeperIn(storage: Storage, kind: string, id: string): UpdateKeep
       .filter((record) => record.id === key || record.id.startsWith(`${key}:`))
       .map((record) => ({
         ...(record.owner !== undefined ? { owner: record.owner } : {}),
+        ...(record.generation !== undefined ? { generation: record.generation } : {}),
         updates: record.updates,
         ...(record.counts ? { counts: record.counts } : {}),
       })),
-    save: (owner, updates, counts) => (updates.length === 0
+    save: (owner, updates, counts, generation) => (updates.length === 0
       ? storage.delete(COLLECTION, keyOf(owner))
-      : storage.put(COLLECTION, keyOf(owner), { id: keyOf(owner), owner, updates: [...updates], counts: [...counts] })),
+      : storage.put(COLLECTION, keyOf(owner), { id: keyOf(owner), owner, updates: [...updates], counts: [...counts], ...(generation === undefined ? {} : { generation }) })),
     // A tab still open may have kept more since it was read: then the key is left to that tab. The
-    // compare and the delete are one step, so a save between them is never deleted (§13).
+    // compare and the delete are one step, so a save between them is never deleted (§13), and a
+    // record stamped with its generation since is another one, though its bytes are the same.
     forget: async (seen: KeptRecords) => {
-      await storage.deleteIf<Stored>(COLLECTION, keyOf(seen.owner), (now) => now.updates.length === seen.updates.length
+      await storage.deleteIf<Stored>(COLLECTION, keyOf(seen.owner), (now) => now.generation === seen.generation
+        && now.updates.length === seen.updates.length
         && now.updates.every((update, at) => sameBytes(update, seen.updates[at])));
     },
   };
