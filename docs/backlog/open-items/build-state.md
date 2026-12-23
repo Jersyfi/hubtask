@@ -168,13 +168,11 @@ State on 2026-12-23:
   `after`, `onLost`, `onSeed`, `onSeedTooLarge` and `generation` as the last entry of `s5.md`,
   *Record*, lists; then the gate, wired in a commit of its own.
   Its sixth builder: the third interim review's findings 3 and 5 to 11 (C-185, C-186); p18 was read
-  for and not begun (`s5.md`, "Page restore Part 1: p18, before the build"). Next, exactly,
-  in the order of `s5.md`, *Reviews*, "The fourth interim review of 5p1": finding 1 (`#takeOver`
-  takes `#told` before it loads); 2 and 3 (`forget` says whether it deleted, only that is told); 4
-  (nothing taken in again after a told move); 6 (tests for the unheld cells); 5 (decide and
-  record); then p18 with findings 7 and 8, each with a red test; 9 to 15 where touched; the
-  stand-in server made to answer as `Handler.go` does. Only after 1 to 4 and p18 the gate, in its
-  own commit, then p21. Beside it, the orchestrator's: the
+  for and not begun (`s5.md`, "Page restore Part 1: p18, before the build").
+  Its seventh builder: "The fourth interim review of 5p1" (`s5.md`, *Reviews*), points 1 to 5
+  (C-187, C-188, path rows a55 to a60). Next, exactly: p18 whole, with that review's findings 7 and
+  8, each with a red test, and its seventh builder's two points for p18 under *Not done*; then the
+  gate, in its own commit, then p21. Beside it, the orchestrator's: the
   two pull requests to `main`, #2046 and #2047, each merged once its CI is green:
   `fix/sync-operation-applied-once` (`d41224501`, `aabdc3659`, `334f279f5`) and
   `fix/webapp-account-sheet-asks-once` (`a4569e118`, then `324b00428`); `main` merged into this
