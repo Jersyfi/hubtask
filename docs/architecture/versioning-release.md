@@ -112,13 +112,17 @@ column (`bucket_id` null), and `dropItemOnColumn` refuses it with `board.no_colu
 reachable only once a ladder marks another level as the board's (a changed semantics). It also says what waits for the following release: a new
 installation has the release gate open (§4), an existing one opens it with the following release,
 and until then the template gallery offers the reworked templates' previous versions with *The new
-version arrives with the next update*. Its rollback paragraph names what a pod of the release
-before does while the rollout runs and after a rollback: it lists and edits a goal, sprint, release
-or dashboard trashed on a new pod, and counts a trashed time record in its timesheets and budgets,
-because it reads no `deleted_at` on those five kinds (0461); a restore it runs drops this release's
-columns (backup-restore.md §8.4), so administrators restore only once every pod runs the new
-release; and a new installation of this release cannot run the release before it at all, because
-its floor starts at its newest migration (§4).
+version arrives with the next update*. This release is no rolling update: by the owner's decision
+of 2026-12-20 every pod of the release before stops before the first new pod serves, and once
+boards are in use the only way back is the backup taken before the upgrade. Its notes' paragraph
+on a pod of the release before names what such a pod does beside a new one or after a rollback: it
+lists and edits a goal, sprint, release or dashboard trashed on a new pod, and counts a trashed
+time record in its timesheets and budgets, because it reads no `deleted_at` on those five kinds
+(0461); it answers a whiteboard without what this release added; its file clean-up deletes files
+it does not know; a restore it runs drops this release's columns (backup-restore.md §8.4), so
+administrators restore only once every pod runs the new release; and a new installation of this
+release cannot run the release before it at all, because its floor starts at its newest migration
+(§4).
 
 The release notes are the changelog; there is no `CHANGELOG.md`. There is no version field in the
 code: the version is burned in through `-ldflags` and reported by `/meta/health`.

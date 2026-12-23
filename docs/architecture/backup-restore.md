@@ -397,10 +397,16 @@ read `restore_run` for the result instead.
   trash columns of goals, dashboards, sprints, releases and time records (0461, 0464: a trashed goal
   comes back live), a jumble entry's `target_page_id`, the workspace's pictures
   (`workspace_picture`, 0449) and the acknowledged emergency-access notices
-  (`private_hub_access_acknowledgement`, 0448), so members are asked again; an entry's `level` and `part_of_id` and
-  the `level` rows only once the gate has opened. Nothing refuses such a restore, and the operator
-  has no switch to hold one: the release notes ask administrators not to restore until every pod
-  runs the new release.
+  (`private_hub_access_acknowledgement`, 0448), so members are asked again; an entry's `level` and
+  `part_of_id` and the `level` rows only once the gate has opened, and a board's `background` and
+  `background_color` (0474, 0475). Such a pod does not touch the workspace's whiteboard templates
+  (`whiteboard_template`, 0468): they keep their state from before the restore, and the archive's
+  are not brought in. A replace's `DELETE FROM media_object` cascades into
+  `whiteboard_template_media` and empties the templates' file links, so nothing holds those files
+  and the media reconciliation later removes them. Nothing refuses such a
+  restore, and the operator has no switch to hold one. The levels' release is no rolling update
+  (`docs/releases/v0.11.0.md`, *Upgrading*): every pod of the release before stops first, and
+  administrators restore only once every pod runs the new release.
 
 ### 8.5 The operator procedure: point-in-time recovery
 
