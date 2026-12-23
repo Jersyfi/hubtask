@@ -17,6 +17,7 @@ import (
 	repository "github.com/Jersyfi/hubtask/core/application/repository/realtime"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/realtime"
@@ -451,6 +452,26 @@ func (d Documents) Reset(ctx context.Context, ref domain.Ref, cause domain.Cause
 // that use case's unit of work.
 func (d Documents) Generation(ctx context.Context, ref domain.Ref) (domain.Head, error) {
 	return d.Store.Head(ctx, ref)
+}
+
+// SaveOf reads what a save of an owner's text says of its live document: `live_generation`, and
+// `client_build`, which a first-party client alone names.
+func SaveOf(in usecase.Input) domain.Save {
+	save := domain.Save{FirstParty: in.String("client_build") != ""}
+	if in.Present("live_generation") {
+		generation := int64(in.Int("live_generation"))
+		save.Generation = &generation
+	}
+	return save
+}
+
+// CheckSave refuses a save of an owner's text whose generation is not the document's
+// (realtime.generation_moved): it would write back what a reset replaced.
+func CheckSave(head domain.Head, save domain.Save) error {
+	if head.AdmitsSave(save) {
+		return nil
+	}
+	return generationMoved(head)
 }
 
 // moved is the refusal of a write whose generation ended while it was stored.

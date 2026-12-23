@@ -10,10 +10,12 @@ import (
 	"sort"
 	"time"
 
+	realtimeservice "github.com/Jersyfi/hubtask/core/application/service/realtime"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
+	"github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -567,6 +569,8 @@ type UpdatePageCommand struct {
 	PageID          shared.ID
 	Change          domain.Change
 	ExpectedVersion int
+	// Save is what the write says of the page's live document; a body is held to it.
+	Save realtime.Save
 }
 
 // UpdatePage writes a page's title, body, icon, template mark, language or archive state. A write
@@ -610,6 +614,15 @@ func (h UpdatePage) write(ctx context.Context, actor appshared.ActorContext, cmd
 		}
 		if cmd.ExpectedVersion != 0 && cmd.ExpectedVersion != current.Version {
 			return shared.ErrVersionConflict.WithDetail("pages.version_conflict")
+		}
+		if cmd.Change.Body != nil && h.Space.Live != nil {
+			head, err := h.Space.Live.Generation(ctx, realtime.Ref{Kind: domain.DocumentKind, ID: current.ID})
+			if err != nil {
+				return err
+			}
+			if err := realtimeservice.CheckSave(head, cmd.Save); err != nil {
+				return err
+			}
 		}
 		if file := coverImage(current, cmd.Change); file != judged {
 			// The cover changed since it was judged: the file was not.
@@ -708,7 +721,7 @@ func (h UpdatePage) Descriptor() usecase.Descriptor {
 				return nil, err
 			}
 			written, err := h.write(ctx, actor, UpdatePageCommand{
-				PageID: id, ExpectedVersion: in.Int("expected_version"),
+				PageID: id, ExpectedVersion: in.Int("expected_version"), Save: realtimeservice.SaveOf(in),
 				Change: domain.Change{
 					Title: in.OptionalString("title"), Body: rawText(in, "body"), Icon: in.OptionalString("icon"),
 					Template: optionalBool(in, "template"), ContentLanguage: in.OptionalString("content_language"),

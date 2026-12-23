@@ -8,8 +8,10 @@ import (
 	"slices"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/whiteboard"
+	realtimeservice "github.com/Jersyfi/hubtask/core/application/service/realtime"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -392,6 +394,8 @@ type UpdateWhiteboardCommand struct {
 	// objects that does not know version 2 is refused while the stored scene holds any of it: it
 	// would drop what it does not know (D-10).
 	SceneVersion int
+	// Save is what the write says of the board's live document; its objects are held to it.
+	Save realtime.Save
 }
 
 // UpdateWhiteboard renames a board or saves its objects - the scene the live document's editors
@@ -423,6 +427,15 @@ func (h UpdateWhiteboard) Execute(ctx context.Context, actor appshared.ActorCont
 		}
 		if cmd.Change.Scene != nil && cmd.SceneVersion < 2 && current.Scene.Version() == 2 {
 			return shared.ErrConflict.WithDetail("whiteboards.scene_version_old").WithParams(map[string]string{"version": "2"})
+		}
+		if cmd.Change.Scene != nil && h.Studio.Live != nil {
+			head, err := h.Studio.Live.Generation(ctx, realtime.Ref{Kind: domain.DocumentKind, ID: current.ID})
+			if err != nil {
+				return err
+			}
+			if err := realtimeservice.CheckSave(head, cmd.Save); err != nil {
+				return err
+			}
 		}
 		if cmd.Change.Scene != nil {
 			if saved.Unplaced, err = h.Studio.placeNamed(ctx, actor, current, *cmd.Change.Scene); err != nil {
@@ -523,7 +536,7 @@ func (h UpdateWhiteboard) Descriptor() usecase.Descriptor {
 				colour = &parsed
 			}
 			board, saved, err := h.Execute(ctx, actor, UpdateWhiteboardCommand{
-				ID: id, ExpectedVersion: in.Int("expected_version"), SceneVersion: version,
+				ID: id, ExpectedVersion: in.Int("expected_version"), SceneVersion: version, Save: realtimeservice.SaveOf(in),
 				Change: domain.Change{Title: in.OptionalString("title"), Scene: scene, Background: background, BackgroundColor: colour},
 			})
 			if err != nil {

@@ -218,6 +218,24 @@ func (h Head) Admits(stated Stated, blank bool) bool {
 	}
 }
 
+// Save is what a write of the owner's text says of the live document it was written in: the
+// generation, where it names one, and whether a first-party client sent it. The zero value is a
+// script's write.
+type Save struct {
+	Generation *int64
+	FirstParty bool
+}
+
+// AdmitsSave reports whether a write of the owner's text may be stored: one that names a generation
+// only while that generation stands and holds its text, a first-party client's that names none only
+// at generation 0. A script's always is: it says what the text is, not what an editor still holds.
+func (h Head) AdmitsSave(save Save) bool {
+	if save.Generation != nil {
+		return h.Exists && h.Generation == *save.Generation && !h.SeedOwed
+	}
+	return !save.FirstParty || h.Generation == 0
+}
+
 // Covered is the place up to which nothing of the log is handed out: the snapshot's, or the base
 // of the generation where it has no snapshot yet.
 func (h Head) Covered() int64 { return max(h.SnapshotSeq, h.BaseSeq) }

@@ -19,6 +19,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
+	"github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/reference"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
@@ -939,5 +940,54 @@ func TestABackgroundColorChangeMakesNoVersion(t *testing.T) {
 	}
 	if got := len(boards.versions[shared.MustParseID(id)]); got != len(before)+1 {
 		t.Fatalf("a rename with a colour made %d versions, want %d", got, len(before)+1)
+	}
+}
+
+// liveBoard is a board's live document as it stands.
+type liveBoard struct{ head realtime.Head }
+
+func (l *liveBoard) Generation(context.Context, realtime.Ref) (realtime.Head, error) {
+	return l.head, nil
+}
+
+// The objects are saved under the generation the drawing holds: a save of one that has ended, or of
+// none from a client that would name one, writes nothing. A script's objects, a title and a
+// background are held to nothing.
+func TestASceneSaveIsHeldToItsGeneration(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	s.Live = &liveBoard{head: realtime.Head{Exists: true, Generation: 7, Seq: 9, BaseSeq: 8, Cause: realtime.CauseImport}}
+	ctx := context.Background()
+	out, err := CreateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Retro"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := out["id"].(string)
+	for _, step := range []struct {
+		name    string
+		in      usecase.Input
+		refused bool
+		objects int
+	}{
+		{"the generation before", usecase.Input{"elements": sent(), "live_generation": 6, "client_build": "b1"}, true, 0},
+		{"no generation from a first-party client", usecase.Input{"elements": sent(), "client_build": "b1"}, true, 0},
+		{"a title from a first-party client", usecase.Input{"title": "Review", "client_build": "b1"}, false, 0},
+		{"a background from a first-party client", usecase.Input{"background": "LINES", "client_build": "b1"}, false, 0},
+		{"its own generation", usecase.Input{"elements": sent(), "live_generation": 7, "client_build": "b1"}, false, len(sent())},
+		{"a script", usecase.Input{"elements": sent()[:2], "client_build": ""}, false, 2},
+	} {
+		step.in["whiteboard_id"] = id
+		_, err := UpdateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), step.in)
+		if step.refused != (detail(err) == "realtime.generation_moved") || (!step.refused && err != nil) {
+			t.Errorf("%s: %v", step.name, err)
+		}
+		if step.refused {
+			var refusal *shared.Error
+			if !errors.As(err, &refusal) || refusal.Params["cause"] != "import" {
+				t.Errorf("%s: the refusal says %+v, want its cause", step.name, refusal)
+			}
+		}
+		if got := len(boards.boards[shared.MustParseID(id)].Scene.Elements); got != step.objects {
+			t.Errorf("%s: the board holds %d objects, want %d", step.name, got, step.objects)
+		}
 	}
 }

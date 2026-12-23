@@ -26,6 +26,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
+	"github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -139,10 +140,22 @@ type Space struct {
 	Drafting Drafting
 	// Boards are the whiteboards standing among the pages (UC-CNV-10); nil is a space without.
 	Boards BoardPlaces
+	// Live are the pages' live documents, which a replaced text starts anew; nil is a space whose
+	// pages have none.
+	Live LiveDocuments
 	// Covers offers an image library as a cover's fourth source where the workspace chooses one
 	// (UC-DOC-16 check 5); its zero value offers none.
 	Covers  CoverLibrary // Posting keeps a hub's posts (UC-DOC-17, UC-DOC-18); its zero value offers none.
 	Posting Posting
+}
+
+// LiveDocuments is what the pages' own writes ask of their live documents, each in the write's unit
+// of work, after it was authorised and holds the page (offline-sync.md §13).
+type LiveDocuments interface {
+	// Reset starts a new generation of a document whose page's text was replaced.
+	Reset(ctx context.Context, ref realtime.Ref, cause realtime.Cause) error
+	// Generation answers the head a save is held to.
+	Generation(ctx context.Context, ref realtime.Ref) (realtime.Head, error)
 }
 
 // Drafting is what a space with drafts needs beside the pages.

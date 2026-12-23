@@ -2015,26 +2015,6 @@ func run() error {
 	// The first start's codes, hashed under their own purpose label (security.md, T-24).
 	setupCodes := postgres.NewSetupCodeRepository(security.NewSetupCodeHasher(cfg.SecretKey))
 
-	// Data subject requests: the erasure that serves every storage location - the job's, and the
-	// operator's re-run after a point-in-time recovery.
-	privacyEraser := privacyservice.Eraser{
-		Requests: privacyStore, Erasure: privacyStore, Pseudonyms: privacyStore,
-		Holds: postgres.NewLifecycleRepository(), Kept: privacyStore, Subjects: privacyStore,
-		Statuses: privacyStore, Removals: postgres.NewLifecycleRepository(), Objects: mediaStore,
-		Audit:      auditSink,
-		UnitOfWork: unitOfWork, Clock: clockadapter.System{},
-		Embeddings:      postgres.NewEmbeddingRepository(),
-		TombstoneWindow: cfg.Retention.TombstoneWindow, LastMember: lastMember,
-		Owners: grants,
-		// A case by address erases a requester without an account (accepted.md B).
-		Addresses: postgres.RequesterRepository{IDs: ids},
-		// And the intake's "From:" line on what was filed for them (third answers 2).
-		IntakeLines: privacyservice.StripIntakeLines{
-			Lines: postgres.RequesterRepository{IDs: ids}, Entries: ruleCatalogue,
-			// A page's line too, from its draft and versions, its live document rebuilt (sixth answers 11).
-			Pages: postgres.IntakePageRepository{}, Documents: postgres.NewRealtimeRepository(),
-		},
-	}
 	// What a plan leaves out is refused on the registry, inside the observer (multi-tenancy.md §4.2).
 	entitlementGate := adminservice.EntitlementGate{Plans: postgres.NewPlanRepository(), UnitOfWork: unitOfWork}
 	// The installation's subscriptions for a purchase platform (UC-INS-14): the instance writer for
@@ -2068,6 +2048,34 @@ func run() error {
 		Bundles: configservice.TakenTemplates{Store: postgres.NewConfigRepository()},
 		// A collection leaves out Types and forms beside the desk unless a type reaches its portal.
 		PortalTypes: servicedeskservice.PortalOffer{EntryTypes: entryTypes, Gate: entryGate},
+	}
+	// Live documents (F-8, offline-sync.md §13): the connections write them, and the use cases that
+	// replace a page's or a board's text start one anew. Each kind names where its documents sit, as
+	// its service is made below; a kind not registered answers not found.
+	documentKinds := map[realtimedomain.Kind]realtimeservice.Locator{}
+	liveDocuments := realtimeservice.Documents{
+		Store: postgres.NewRealtimeRepository(), Kinds: documentKinds, Authorizer: authorizer,
+		Modules: modules, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+	}
+	// Data subject requests: the erasure that serves every storage location - the job's, and the
+	// operator's re-run after a point-in-time recovery.
+	privacyEraser := privacyservice.Eraser{
+		Requests: privacyStore, Erasure: privacyStore, Pseudonyms: privacyStore,
+		Holds: postgres.NewLifecycleRepository(), Kept: privacyStore, Subjects: privacyStore,
+		Statuses: privacyStore, Removals: postgres.NewLifecycleRepository(), Objects: mediaStore,
+		Audit:      auditSink,
+		UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+		Embeddings:      postgres.NewEmbeddingRepository(),
+		TombstoneWindow: cfg.Retention.TombstoneWindow, LastMember: lastMember,
+		Owners: grants,
+		// A case by address erases a requester without an account (accepted.md B).
+		Addresses: postgres.RequesterRepository{IDs: ids},
+		// And the intake's "From:" line on what was filed for them (third answers 2).
+		IntakeLines: privacyservice.StripIntakeLines{
+			Lines: postgres.RequesterRepository{IDs: ids}, Entries: ruleCatalogue,
+			// A page's line too, from its draft and versions, its live document rebuilt (sixth answers 11).
+			Pages: postgres.IntakePageRepository{}, Documents: postgres.NewRealtimeRepository(),
+		},
 	}
 	// A change of the workspace's name or look reaches the other devices as the same record
 	// (ADR-0112).
@@ -2185,6 +2193,7 @@ func run() error {
 		UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids,
 	}
 	pageSpace.Copier = officeCopies
+	pageSpace.Live = liveDocuments
 	// The whiteboard module's boards (M4): a hub's boards, judged at the hub as its pages are.
 	boardStudio := whiteboardservice.Studio{
 		Boards: postgres.NewWhiteboardRepository(), Contents: postgres.NewWhiteboardRepository(),
@@ -2201,6 +2210,7 @@ func run() error {
 		Products: modules,
 		// Whom a move to another hub's preview asks whether they read the board there.
 		Reaching: postgres.NewPostRepository(),
+		Live:     liveDocuments,
 		Mentions: notification.RecordWhiteboardMention{
 			Notifications: notifications, Accounts: accounts, Preferences: notificationPreferences,
 			Jobs: jobs, IDs: ids, Signals: metrics,
@@ -2208,6 +2218,9 @@ func run() error {
 	}
 	// The boards stand among the pages in one content tree (UC-CNV-10).
 	pageSpace.Boards = whiteboardservice.PageSide{Studio: boardStudio}
+	documentKinds[knowledgedomain.DocumentKind] = knowledgeservice.Locator{Space: pageSpace}
+	documentKinds[whiteboarddomain.DocumentKind] = whiteboardservice.Locator{Studio: boardStudio}
+	documentKinds[domainwork.PresenceKind] = work.PresenceLocator{Items: items, Containers: containers}
 	// A workspace's own templates (UC-CNV-12), removed as an entry template is (data-retention.md §4).
 	boardTemplates := whiteboardservice.Templates{
 		Studio: boardStudio, Holds: lifecycleStore, Removals: lifecycleStore,
@@ -4576,18 +4589,9 @@ func run() error {
 			Wakeups:  changeListener,
 			Signals:  metrics,
 		}
-		// Live documents (F-8, offline-sync.md §13). Each kind names where its documents sit; a
-		// kind not registered answers not found.
 		controller.Realtime = &rest.RealtimeController{
 			Handler: realtimeadapter.Handler{
-				Documents: realtimeservice.Documents{
-					Store: postgres.NewRealtimeRepository(), Kinds: map[realtimedomain.Kind]realtimeservice.Locator{
-						knowledgedomain.DocumentKind:  knowledgeservice.Locator{Space: pageSpace},
-						whiteboarddomain.DocumentKind: whiteboardservice.Locator{Studio: boardStudio},
-						domainwork.PresenceKind:       work.PresenceLocator{Items: items, Containers: containers},
-					},
-					Authorizer: authorizer, Modules: modules, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
-				},
+				Documents:       liveDocuments,
 				Wakeups:         changeListener,
 				DocumentWakeups: changeListener,
 				Relay:           liveRelay,

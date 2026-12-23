@@ -240,3 +240,34 @@ func TestALogNobodyCompactsIsBounded(t *testing.T) {
 		t.Errorf("backlog %d", c.Backlog())
 	}
 }
+
+// A save of the owner's text is held to the generation it was written under; a first-party client
+// that names none is one of before generations were kept, and a script writes as it always did.
+func TestASaveIsHeldToItsGeneration(t *testing.T) {
+	named := func(generation int64) Save { return Save{Generation: &generation, FirstParty: true} }
+	seven := Head{Exists: true, Generation: 7}
+	owed := Head{Exists: true, Generation: 7, SeedOwed: true}
+	old := Head{Exists: true}
+	for name, c := range map[string]struct {
+		head Head
+		save Save
+		want bool
+	}{
+		"its own generation":                  {seven, named(7), true},
+		"the generation before":               {seven, named(6), false},
+		"generation 0 after a reset":          {seven, named(0), false},
+		"a generation that owes its seed":     {owed, named(7), false},
+		"a document that is gone":             {Head{}, named(0), false},
+		"generation 0 while it stands":        {old, named(0), true},
+		"a first party naming none, reset":    {seven, Save{FirstParty: true}, false},
+		"a first party naming none, before":   {old, Save{FirstParty: true}, true},
+		"a first party naming none, no row":   {Head{}, Save{FirstParty: true}, true},
+		"a script on a reset document":        {seven, Save{}, true},
+		"a script while the seed is owed":     {owed, Save{}, true},
+		"a script naming a generation before": {seven, Save{Generation: named(6).Generation}, false},
+	} {
+		if got := c.head.AdmitsSave(c.save); got != c.want {
+			t.Errorf("%s: %t, want %t", name, got, c.want)
+		}
+	}
+}

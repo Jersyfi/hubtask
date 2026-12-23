@@ -22,6 +22,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
+	"github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/reference"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
@@ -108,6 +109,14 @@ type Studio struct {
 	// Reaching answers the people who may reach a hub, whom a move's preview asks whether they
 	// read the board at the target; nil names nobody.
 	Reaching Reaching
+	// Live are the boards' live documents a save of the objects is held to; nil is a studio whose
+	// boards have none.
+	Live LiveDocuments
+}
+
+// LiveDocuments answers the head of a board's live document, in the save's unit of work.
+type LiveDocuments interface {
+	Generation(ctx context.Context, ref realtime.Ref) (realtime.Head, error)
 }
 
 // FileCopier copies the ready office files among some uploads as the actor's own and answers each
