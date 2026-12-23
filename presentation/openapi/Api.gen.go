@@ -24067,10 +24067,13 @@ type PageChange struct {
 	ContentLanguage *string `json:"content_language,omitempty"`
 
 	// Cover The picture over the page's content; null takes it away. An image cover places its file on the page, as attaching a picture does: a file the caller may not use, one of another workspace or one deleted is refused `media.not_found` at `/cover/key`.
-	Cover    *PageCover `json:"cover,omitempty"`
-	Icon     *string    `json:"icon,omitempty"`
-	Template *bool      `json:"template,omitempty"`
-	Title    *string    `json:"title,omitempty"`
+	Cover *PageCover `json:"cover,omitempty"`
+	Icon  *string    `json:"icon,omitempty"`
+
+	// LiveGeneration The generation of the page's live document this save was written under, as the live document's connection named it (message `103` of `/realtime/documents/{kind}/{documentId}`). A write of the body is refused with `realtime.generation_moved` (409) where the document no longer has that generation. Sent only by a client that received one.
+	LiveGeneration *int64  `json:"live_generation,omitempty"`
+	Template       *bool   `json:"template,omitempty"`
+	Title          *string `json:"title,omitempty"`
 }
 
 // PageComment defines model for PageComment.
@@ -29914,6 +29917,9 @@ type WhiteboardChange struct {
 
 	// Elements The board's objects, sent whole in drawing order, the last on top.
 	Elements *[]WhiteboardElement `json:"elements,omitempty"`
+
+	// LiveGeneration The generation of the board's live document this save was written under, as the live document's connection named it (message `103` of `/realtime/documents/{kind}/{documentId}`). A save of the objects is refused with `realtime.generation_moved` (409) where the document no longer has that generation. Sent only by a client that received one.
+	LiveGeneration *int64 `json:"live_generation,omitempty"`
 
 	// SceneVersion The version of the scene the client writes; 1 when not sent. A save of objects that does not name version 2 is refused with whiteboards.scene_version_old while the board's saved objects hold tables, the new outlines, heads, lines, rotation, text sizes or page and board cards, since it would drop what it does not know.
 	SceneVersion *WhiteboardChangeSceneVersion `json:"scene_version,omitempty"`

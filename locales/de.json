@@ -16904,6 +16904,7 @@
   "realtime.compaction_overdue": "Auf dieser Seite warten {max} Änderungen darauf, zusammengeführt zu werden. Warte kurz und versuche es erneut.",
   "realtime.document_not_found": "Dieses Dokument gibt es nicht.",
   "realtime.document_required": "Nenne das Dokument, das geöffnet werden soll.",
+  "realtime.generation_moved": "{cause, select, restore {Diese Seite wurde inzwischen auf eine frühere Version zurückgesetzt. Sie öffnet sich neu, wie sie jetzt ist.} discard {Der Entwurf dieser Seite wurde inzwischen verworfen. Sie öffnet sich neu, wie sie veröffentlicht ist.} import {Diese Seite wurde inzwischen aus einer Sicherung wiederhergestellt. Sie öffnet sich neu, wie sie jetzt ist.} erasure {Diese Seite wurde inzwischen geändert, um personenbezogene Daten zu entfernen. Sie öffnet sich neu, wie sie jetzt ist.} other {Diese Seite hat sich inzwischen geändert. Sie öffnet sich neu, wie sie jetzt ist.}}",
   "realtime.kind_invalid": "Diese Art Dokument lässt sich nicht gemeinsam bearbeiten.",
   "realtime.read_only": "Du kannst diese Seite lesen, aber nicht ändern.",
   "realtime.snapshot_beyond_head": "Der gespeicherte Stand nennt eine Änderung, die die Seite noch nicht hat (die neueste ist {head}). Lade die Seite neu.",

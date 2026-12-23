@@ -489,6 +489,8 @@ func (h UpdateWhiteboard) Descriptor() usecase.Descriptor {
 			elementsField,
 			sceneVersionField,
 			{Name: "expected_version", Kind: usecase.KindInt, CallerOnly: true, Description: "The version last read; a board changed since is refused."},
+			{Name: "live_generation", Kind: usecase.KindInt, CallerOnly: true, Description: "The generation of the live document the write was made under, as its connection named it."},
+			{Name: "client_build", Kind: usecase.KindString, CallerOnly: true, Description: "The build a first-party client names; empty for every other caller."},
 		},
 		Audit: usecase.AuditDeclaration{Action: BoardChangedAction, TargetType: boardTarget, Severity: audit.SeverityInfo, Required: true},
 		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {

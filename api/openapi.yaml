@@ -24918,6 +24918,37 @@ paths:
         connection: it stamps `account` on every awareness state, and keeps `writes` only from a
         connection that may write, capped at the scene version it saves.
 
+        A document has generations. A page brought back to an earlier version, its draft thrown
+        away, restored from a backup or stripped of personal data starts a new one, and so does a
+        whiteboard restored from a backup: nothing of an earlier generation is handed out again,
+        and nothing written under it is stored. A client says what its document holds with one more
+        offered subprotocol: `hubtask.generation.none` for an empty document,
+        `hubtask.generation.<n>` (decimal) for one the server handed out at generation n,
+        `hubtask.generation.legacy` for one filled while no generation was told. A client that
+        offers none of them reads every document and writes only documents of generation 0.
+
+        Four more messages of the server's own, each beginning with the variable-length unsigned
+        integer that names it:
+
+        - `103`, server to client, the first message of a connection to a server that keeps
+          generations: the generation (0 to 9007199254740991), then flags, both variable-length
+          unsigned integers. Bit 0: the generation owes its seed. Bit 1: a text follows,
+          length-prefixed UTF-8 of at most 1 MiB, the page's saved Markdown. Further fields may
+          follow; a client ignores what it does not know. A server that sends no `103` keeps no
+          generations and takes no `live_generation`.
+        - `104`, client to server: the seed, length-prefixed, the whole state of a document filled
+          from that text, at most 32 MiB. A writer sends it once, where the seed is owed; the first
+          one stored is the generation's snapshot.
+        - `105`, server to client: this client's seed was stored.
+        - `106`, client to server: the size in bytes of a seed the client did not send because it
+          is larger than that.
+
+        A connection whose generation is not the document's, at its opening or later, is closed
+        with code 4409 and the reason `realtime.generation_moved:<cause>`, the cause being
+        `restore`, `discard`, `import` or `erasure`; the client opens again with an empty
+        document. A connection that offered no generation is closed with code 4403 and the same
+        reason when the document's generation moves under it.
+
         Who may read and write a document is decided by what it belongs to, at the moment the
         connection opens and again before every update is handed out: access ended while
         connected closes the connection with code 4403. A reader who may not write is handed
@@ -25355,6 +25386,7 @@ paths:
       tags: [pages]
       operationId: updatePage
       x-hubtask-rest: generated
+      x-hubtask-rest-request: [client_build]
       x-hubtask-cli: "page set"
       summary: Change a page
       description: >
@@ -25363,7 +25395,12 @@ paths:
         page's history: one person's writes within ten minutes are one version. Without `If-Match`
         the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub.
         The template mark and the cover are the Wiki's, refused `module.off` at their path where
-        the Wiki is off at the page's hub.
+        the Wiki is off at the page's hub. A page brought back to an earlier version, its draft
+        thrown away, restored from a backup or stripped of personal data starts a new generation of
+        its live document: a write of the body that names an earlier `live_generation` is refused
+        with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or
+        `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none
+        where the page has one. Any other caller's write without it lands on what stands.
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -25379,6 +25416,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Page"
+        "409":
+          $ref: "#/components/responses/Problem"
         "4XX":
           $ref: "#/components/responses/Problem"
     delete:
@@ -27403,6 +27442,7 @@ paths:
       tags: [whiteboards]
       operationId: updateWhiteboard
       x-hubtask-rest: generated
+      x-hubtask-rest-request: [client_build]
       x-hubtask-cli: "whiteboard set"
       summary: Rename a whiteboard or save its objects
       description: >
@@ -27418,7 +27458,11 @@ paths:
         (409, param `version`) while the board's saved objects hold anything of version 2, and
         nothing is stored; a rename is not refused. The caller's own uploads staged as attachments
         that the objects name are placed on the board; any other file they name is answered in
-        `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+        `unplaced_media`, not refused. A board restored from a backup starts a new generation of its
+        live document: a save of objects that names an earlier `live_generation` is refused with
+        `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client
+        (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save
+        without it lands on what stands. Needs WRITE_ITEMS on the hub.
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -27434,6 +27478,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WhiteboardRead"
+        "409":
+          $ref: "#/components/responses/Problem"
         "4XX":
           $ref: "#/components/responses/Problem"
     delete:
@@ -46934,6 +46980,17 @@ components:
           oneOf:
             - $ref: "#/components/schemas/PageCover"
             - type: "null"
+        live_generation:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+          writeOnly: true
+          description: >
+            The generation of the page's live document this save was written under, as the live
+            document's connection named it (message `103` of `/realtime/documents/{kind}/{documentId}`).
+            A write of the body is refused with `realtime.generation_moved` (409) where the
+            document no longer has that generation. Sent only by a client that received one.
 
     PageCover:
       type: object
@@ -49357,6 +49414,17 @@ components:
           description: The board's objects, sent whole in drawing order, the last on top.
           items: { $ref: "#/components/schemas/WhiteboardElement" }
         scene_version: { type: integer, enum: [1, 2], description: "The version of the scene the client writes; 1 when not sent. A save of objects that does not name version 2 is refused with whiteboards.scene_version_old while the board's saved objects hold tables, the new outlines, heads, lines, rotation, text sizes or page and board cards, since it would drop what it does not know." }
+        live_generation:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+          writeOnly: true
+          description: >
+            The generation of the board's live document this save was written under, as the live
+            document's connection named it (message `103` of `/realtime/documents/{kind}/{documentId}`).
+            A save of the objects is refused with `realtime.generation_moved` (409) where the
+            document no longer has that generation. Sent only by a client that received one.
 
     WhiteboardVersion:
       type: object

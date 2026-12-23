@@ -429,6 +429,27 @@ func TestAGeneratedOperationReadsTheRequestAndCanAnswerWithoutABody(t *testing.T
 	}
 }
 
+// A save beside a live document reaches its use case with the generation it was written under and
+// with the build a first-party client names; another caller's names none.
+func TestASaveBesideALiveDocumentNamesItsGenerationAndItsClient(t *testing.T) {
+	const id = "018f0000-0000-7000-8000-000000000001"
+	for path, name := range map[string]string{"/pages/" + id: "UpdatePage", "/whiteboards/" + id: "UpdateWhiteboard"} {
+		registry := &catalogue{out: usecase.Output{}}
+		callDoor(t, registry, http.MethodPatch, path, `{"live_generation":9007199254740991}`,
+			map[string]string{"Content-Type": "application/merge-patch+json", ClientBuildHeader: "index-1.js"})
+		if registry.name != name || registry.in["live_generation"] != 1<<53-1 ||
+			registry.in["client_build"] != "index-1.js" {
+			t.Errorf("%s: %s %v", path, registry.name, registry.in)
+		}
+
+		callDoor(t, registry, http.MethodPatch, path, `{"title":"A title"}`,
+			map[string]string{"Content-Type": "application/merge-patch+json"})
+		if _, named := registry.in["live_generation"]; named || registry.in["client_build"] != "" {
+			t.Errorf("%s: a script's write arrived as %v", path, registry.in)
+		}
+	}
+}
+
 // A sign-in answers its session, or - when the output says a second step is owed - the contract's
 // other successful answer, the challenge.
 func TestAGeneratedSignInAnswersTheChallengeItStillOwes(t *testing.T) {

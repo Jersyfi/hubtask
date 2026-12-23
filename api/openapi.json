@@ -35821,7 +35821,7 @@
         "x-hubtask-rest": "delegated",
         "x-hubtask-rest-to": "Realtime",
         "summary": "A live document, as a WebSocket",
-        "description": "Several people editing one document at once - a page, a whiteboard. The connection is a\nWebSocket (RFC 6455) carrying binary messages in the framing of the editors' shared-editing\nprotocol (synchronisation steps one and two, update, awareness): the server hands out the document's newest snapshot and every\nupdate after it, stores each update a writer sends and relays it to the other readers,\nand relays awareness - a cursor, a selection, a name - without storing it.\n\nThe server never reads an update; merging is the editors'. Updates are kept in the order\nthe server gave them, each at most 1 MiB. When the log has grown 500 updates past its\nsnapshot the server asks a writer for a new one, and the history behind a snapshot is\nremoved after the workspace's `DOCUMENT_HISTORY` period.\n\nBeyond the editors' protocol the server speaks a message of its own, `102`, a\nvariable-length unsigned integer naming it, then the last place handed out: it goes to\nevery connection after the snapshot, the log and the catch-up, and marks the end of the\nhand-out. The server owns each connection's awareness client identifiers, at most 32 a\nconnection: it stamps `account` on every awareness state, and keeps `writes` only from a\nconnection that may write, capped at the scene version it saves.\n\nWho may read and write a document is decided by what it belongs to, at the moment the\nconnection opens and again before every update is handed out: access ended while\nconnected closes the connection with code 4403. A reader who may not write is handed\neverything and its updates are refused (code 4403).\n\nA browser cannot set a header on a WebSocket, so a bearer may also arrive as the\nsubprotocol `hubtask.bearer.<token>` beside `hubtask.v1`; the server answers `hubtask.v1`.\nThe connections are capped per tenant and per credential like the change stream; over the\ncap the answer is `503` with `Retry-After`.\n",
+        "description": "Several people editing one document at once - a page, a whiteboard. The connection is a\nWebSocket (RFC 6455) carrying binary messages in the framing of the editors' shared-editing\nprotocol (synchronisation steps one and two, update, awareness): the server hands out the document's newest snapshot and every\nupdate after it, stores each update a writer sends and relays it to the other readers,\nand relays awareness - a cursor, a selection, a name - without storing it.\n\nThe server never reads an update; merging is the editors'. Updates are kept in the order\nthe server gave them, each at most 1 MiB. When the log has grown 500 updates past its\nsnapshot the server asks a writer for a new one, and the history behind a snapshot is\nremoved after the workspace's `DOCUMENT_HISTORY` period.\n\nBeyond the editors' protocol the server speaks a message of its own, `102`, a\nvariable-length unsigned integer naming it, then the last place handed out: it goes to\nevery connection after the snapshot, the log and the catch-up, and marks the end of the\nhand-out. The server owns each connection's awareness client identifiers, at most 32 a\nconnection: it stamps `account` on every awareness state, and keeps `writes` only from a\nconnection that may write, capped at the scene version it saves.\n\nA document has generations. A page brought back to an earlier version, its draft thrown\naway, restored from a backup or stripped of personal data starts a new one, and so does a\nwhiteboard restored from a backup: nothing of an earlier generation is handed out again,\nand nothing written under it is stored. A client says what its document holds with one more\noffered subprotocol: `hubtask.generation.none` for an empty document,\n`hubtask.generation.<n>` (decimal) for one the server handed out at generation n,\n`hubtask.generation.legacy` for one filled while no generation was told. A client that\noffers none of them reads every document and writes only documents of generation 0.\n\nFour more messages of the server's own, each beginning with the variable-length unsigned\ninteger that names it:\n\n- `103`, server to client, the first message of a connection to a server that keeps\n  generations: the generation (0 to 9007199254740991), then flags, both variable-length\n  unsigned integers. Bit 0: the generation owes its seed. Bit 1: a text follows,\n  length-prefixed UTF-8 of at most 1 MiB, the page's saved Markdown. Further fields may\n  follow; a client ignores what it does not know. A server that sends no `103` keeps no\n  generations and takes no `live_generation`.\n- `104`, client to server: the seed, length-prefixed, the whole state of a document filled\n  from that text, at most 32 MiB. A writer sends it once, where the seed is owed; the first\n  one stored is the generation's snapshot.\n- `105`, server to client: this client's seed was stored.\n- `106`, client to server: the size in bytes of a seed the client did not send because it\n  is larger than that.\n\nA connection whose generation is not the document's, at its opening or later, is closed\nwith code 4409 and the reason `realtime.generation_moved:<cause>`, the cause being\n`restore`, `discard`, `import` or `erasure`; the client opens again with an empty\ndocument. A connection that offered no generation is closed with code 4403 and the same\nreason when the document's generation moves under it.\n\nWho may read and write a document is decided by what it belongs to, at the moment the\nconnection opens and again before every update is handed out: access ended while\nconnected closes the connection with code 4403. A reader who may not write is handed\neverything and its updates are refused (code 4403).\n\nA browser cannot set a header on a WebSocket, so a bearer may also arrive as the\nsubprotocol `hubtask.bearer.<token>` beside `hubtask.v1`; the server answers `hubtask.v1`.\nThe connections are capped per tenant and per credential like the change stream; over the\ncap the answer is `503` with `Retry-After`.\n",
         "parameters": [
           {
             "name": "kind",
@@ -36504,9 +36504,12 @@
         ],
         "operationId": "updatePage",
         "x-hubtask-rest": "generated",
+        "x-hubtask-rest-request": [
+          "client_build"
+        ],
         "x-hubtask-cli": "page set",
         "summary": "Change a page",
-        "description": "Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.\n",
+        "description": "Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub. A page brought back to an earlier version, its draft thrown away, restored from a backup or stripped of personal data starts a new generation of its live document: a write of the body that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the page has one. Any other caller's write without it lands on what stands.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -36532,6 +36535,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
           },
           "4XX": {
             "$ref": "#/components/responses/Problem"
@@ -39405,9 +39411,12 @@
         ],
         "operationId": "updateWhiteboard",
         "x-hubtask-rest": "generated",
+        "x-hubtask-rest-request": [
+          "client_build"
+        ],
         "x-hubtask-cli": "whiteboard set",
         "summary": "Rename a whiteboard or save its objects",
-        "description": "Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.\n",
+        "description": "Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. A board restored from a backup starts a new generation of its live document: a save of objects that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save without it lands on what stands. Needs WRITE_ITEMS on the hub.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/IfMatch"
@@ -39433,6 +39442,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
           },
           "4XX": {
             "$ref": "#/components/responses/Problem"
@@ -75931,6 +75943,14 @@
                 "type": "null"
               }
             ]
+          },
+          "live_generation": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "writeOnly": true,
+            "description": "The generation of the page's live document this save was written under, as the live document's connection named it (message `103` of `/realtime/documents/{kind}/{documentId}`). A write of the body is refused with `realtime.generation_moved` (409) where the document no longer has that generation. Sent only by a client that received one.\n"
           }
         }
       },
@@ -83323,6 +83343,14 @@
               2
             ],
             "description": "The version of the scene the client writes; 1 when not sent. A save of objects that does not name version 2 is refused with whiteboards.scene_version_old while the board's saved objects hold tables, the new outlines, heads, lines, rotation, text sizes or page and board cards, since it would drop what it does not know."
+          },
+          "live_generation": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "writeOnly": true,
+            "description": "The generation of the board's live document this save was written under, as the live document's connection named it (message `103` of `/realtime/documents/{kind}/{documentId}`). A save of the objects is refused with `realtime.generation_moved` (409) where the document no longer has that generation. Sent only by a client that received one.\n"
           }
         }
       },

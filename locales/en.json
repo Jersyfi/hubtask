@@ -16904,6 +16904,7 @@
   "realtime.compaction_overdue": "This page has {max} changes waiting to be combined. Wait a moment and try again.",
   "realtime.document_not_found": "That document does not exist.",
   "realtime.document_required": "Name the document to open.",
+  "realtime.generation_moved": "{cause, select, restore {This page was brought back to an earlier version meanwhile. It opens again as it now stands.} discard {The draft of this page was thrown away meanwhile. It opens again as published.} import {This page was restored from a backup meanwhile. It opens again as it now stands.} erasure {This page was changed meanwhile to remove personal data. It opens again as it now stands.} other {This page changed meanwhile. It opens again as it now stands.}}",
   "realtime.kind_invalid": "This kind of document cannot be edited together.",
   "realtime.read_only": "You can read this page but not change it.",
   "realtime.snapshot_beyond_head": "The saved state names a change the page does not have yet (the latest is {head}). Reload the page.",

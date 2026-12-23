@@ -6425,6 +6425,7 @@ class PageChange(TypedDict, total=False):
     content_language: str
     archived: bool
     cover: "PageCover" | Any
+    live_generation: int
 
 class PageCover(TypedDict, total=False):
     """A page's cover: one of the gradients or gallery pictures the clients draw by their key, or an image of the media context by its id. A key a client does not know draws as no cover there."""
@@ -7756,6 +7757,7 @@ class WhiteboardChange(TypedDict, total=False):
     background_color: Literal["DEFAULT", "AMBER", "BLUE", "GREEN", "VIOLET"]
     elements: list["WhiteboardElement"]
     scene_version: int
+    live_generation: int
 
 class WhiteboardVersion(TypedDict, total=False):
     seq: Required[int]

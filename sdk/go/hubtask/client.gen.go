@@ -24073,10 +24073,13 @@ type PageChange struct {
 	ContentLanguage *string `json:"content_language,omitempty"`
 
 	// Cover The picture over the page's content; null takes it away. An image cover places its file on the page, as attaching a picture does: a file the caller may not use, one of another workspace or one deleted is refused `media.not_found` at `/cover/key`.
-	Cover    *PageCover `json:"cover,omitempty"`
-	Icon     *string    `json:"icon,omitempty"`
-	Template *bool      `json:"template,omitempty"`
-	Title    *string    `json:"title,omitempty"`
+	Cover *PageCover `json:"cover,omitempty"`
+	Icon  *string    `json:"icon,omitempty"`
+
+	// LiveGeneration The generation of the page's live document this save was written under, as the live document's connection named it (message `103` of `/realtime/documents/{kind}/{documentId}`). A write of the body is refused with `realtime.generation_moved` (409) where the document no longer has that generation. Sent only by a client that received one.
+	LiveGeneration *int64  `json:"live_generation,omitempty"`
+	Template       *bool   `json:"template,omitempty"`
+	Title          *string `json:"title,omitempty"`
 }
 
 // PageComment defines model for PageComment.
@@ -29920,6 +29923,9 @@ type WhiteboardChange struct {
 
 	// Elements The board's objects, sent whole in drawing order, the last on top.
 	Elements *[]WhiteboardElement `json:"elements,omitempty"`
+
+	// LiveGeneration The generation of the board's live document this save was written under, as the live document's connection named it (message `103` of `/realtime/documents/{kind}/{documentId}`). A save of the objects is refused with `realtime.generation_moved` (409) where the document no longer has that generation. Sent only by a client that received one.
+	LiveGeneration *int64 `json:"live_generation,omitempty"`
 
 	// SceneVersion The version of the scene the client writes; 1 when not sent. A save of objects that does not name version 2 is refused with whiteboards.scene_version_old while the board's saved objects hold tables, the new outlines, heads, lines, rotation, text sizes or page and board cards, since it would drop what it does not know.
 	SceneVersion *WhiteboardChangeSceneVersion `json:"scene_version,omitempty"`
@@ -45358,7 +45364,7 @@ type ClientInterface interface {
 
 	// UpdatePageWithBody Change a page
 	//
-	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
+	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub. A page brought back to an earlier version, its draft thrown away, restored from a backup or stripped of personal data starts a new generation of its live document: a write of the body that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the page has one. Any other caller's write without it lands on what stands.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -45367,7 +45373,7 @@ type ClientInterface interface {
 
 	// UpdatePageWithApplicationMergePatchPlusJSONBody Change a page
 	//
-	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
+	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub. A page brought back to an earlier version, its draft thrown away, restored from a backup or stripped of personal data starts a new generation of its live document: a write of the body that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the page has one. Any other caller's write without it lands on what stands.
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
 	//
@@ -46773,6 +46779,37 @@ type ClientInterface interface {
 	// hand-out. The server owns each connection's awareness client identifiers, at most 32 a
 	// connection: it stamps `account` on every awareness state, and keeps `writes` only from a
 	// connection that may write, capped at the scene version it saves.
+	//
+	// A document has generations. A page brought back to an earlier version, its draft thrown
+	// away, restored from a backup or stripped of personal data starts a new one, and so does a
+	// whiteboard restored from a backup: nothing of an earlier generation is handed out again,
+	// and nothing written under it is stored. A client says what its document holds with one more
+	// offered subprotocol: `hubtask.generation.none` for an empty document,
+	// `hubtask.generation.<n>` (decimal) for one the server handed out at generation n,
+	// `hubtask.generation.legacy` for one filled while no generation was told. A client that
+	// offers none of them reads every document and writes only documents of generation 0.
+	//
+	// Four more messages of the server's own, each beginning with the variable-length unsigned
+	// integer that names it:
+	//
+	// - `103`, server to client, the first message of a connection to a server that keeps
+	//   generations: the generation (0 to 9007199254740991), then flags, both variable-length
+	//   unsigned integers. Bit 0: the generation owes its seed. Bit 1: a text follows,
+	//   length-prefixed UTF-8 of at most 1 MiB, the page's saved Markdown. Further fields may
+	//   follow; a client ignores what it does not know. A server that sends no `103` keeps no
+	//   generations and takes no `live_generation`.
+	// - `104`, client to server: the seed, length-prefixed, the whole state of a document filled
+	//   from that text, at most 32 MiB. A writer sends it once, where the seed is owed; the first
+	//   one stored is the generation's snapshot.
+	// - `105`, server to client: this client's seed was stored.
+	// - `106`, client to server: the size in bytes of a seed the client did not send because it
+	//   is larger than that.
+	//
+	// A connection whose generation is not the document's, at its opening or later, is closed
+	// with code 4409 and the reason `realtime.generation_moved:<cause>`, the cause being
+	// `restore`, `discard`, `import` or `erasure`; the client opens again with an empty
+	// document. A connection that offered no generation is closed with code 4403 and the same
+	// reason when the document's generation moves under it.
 	//
 	// Who may read and write a document is decided by what it belongs to, at the moment the
 	// connection opens and again before every update is handed out: access ended while
@@ -49112,7 +49149,7 @@ type ClientInterface interface {
 
 	// UpdateWhiteboardWithBody Rename a whiteboard or save its objects
 	//
-	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. A board restored from a backup starts a new generation of its live document: a save of objects that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save without it lands on what stands. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -49121,7 +49158,7 @@ type ClientInterface interface {
 
 	// UpdateWhiteboardWithApplicationMergePatchPlusJSONBody Rename a whiteboard or save its objects
 	//
-	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. A board restored from a backup starts a new generation of its live document: a save of objects that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save without it lands on what stands. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
 	//
@@ -67482,7 +67519,7 @@ func (c *Client) ReadPage(ctx context.Context, pageId PageId, reqEditors ...Requ
 
 // UpdatePageWithBody Change a page
 //
-// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
+// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub. A page brought back to an earlier version, its draft thrown away, restored from a backup or stripped of personal data starts a new generation of its live document: a write of the body that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the page has one. Any other caller's write without it lands on what stands.
 //
 // Takes any type of body and a specified content type.
 //
@@ -67501,7 +67538,7 @@ func (c *Client) UpdatePageWithBody(ctx context.Context, pageId PageId, params *
 
 // UpdatePageWithApplicationMergePatchPlusJSONBody Change a page
 //
-// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
+// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub. A page brought back to an earlier version, its draft thrown away, restored from a backup or stripped of personal data starts a new generation of its live document: a write of the body that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the page has one. Any other caller's write without it lands on what stands.
 //
 // Takes a body of the `application/merge-patch+json` content type.
 //
@@ -70487,6 +70524,37 @@ func (c *Client) ReadQuotas(ctx context.Context, reqEditors ...RequestEditorFn) 
 // hand-out. The server owns each connection's awareness client identifiers, at most 32 a
 // connection: it stamps `account` on every awareness state, and keeps `writes` only from a
 // connection that may write, capped at the scene version it saves.
+//
+// A document has generations. A page brought back to an earlier version, its draft thrown
+// away, restored from a backup or stripped of personal data starts a new one, and so does a
+// whiteboard restored from a backup: nothing of an earlier generation is handed out again,
+// and nothing written under it is stored. A client says what its document holds with one more
+// offered subprotocol: `hubtask.generation.none` for an empty document,
+// `hubtask.generation.<n>` (decimal) for one the server handed out at generation n,
+// `hubtask.generation.legacy` for one filled while no generation was told. A client that
+// offers none of them reads every document and writes only documents of generation 0.
+//
+// Four more messages of the server's own, each beginning with the variable-length unsigned
+// integer that names it:
+//
+//   - `103`, server to client, the first message of a connection to a server that keeps
+//     generations: the generation (0 to 9007199254740991), then flags, both variable-length
+//     unsigned integers. Bit 0: the generation owes its seed. Bit 1: a text follows,
+//     length-prefixed UTF-8 of at most 1 MiB, the page's saved Markdown. Further fields may
+//     follow; a client ignores what it does not know. A server that sends no `103` keeps no
+//     generations and takes no `live_generation`.
+//   - `104`, client to server: the seed, length-prefixed, the whole state of a document filled
+//     from that text, at most 32 MiB. A writer sends it once, where the seed is owed; the first
+//     one stored is the generation's snapshot.
+//   - `105`, server to client: this client's seed was stored.
+//   - `106`, client to server: the size in bytes of a seed the client did not send because it
+//     is larger than that.
+//
+// A connection whose generation is not the document's, at its opening or later, is closed
+// with code 4409 and the reason `realtime.generation_moved:<cause>`, the cause being
+// `restore`, `discard`, `import` or `erasure`; the client opens again with an empty
+// document. A connection that offered no generation is closed with code 4403 and the same
+// reason when the document's generation moves under it.
 //
 // Who may read and write a document is decided by what it belongs to, at the moment the
 // connection opens and again before every update is handed out: access ended while
@@ -75366,7 +75434,7 @@ func (c *Client) ReadWhiteboard(ctx context.Context, whiteboardId WhiteboardId, 
 
 // UpdateWhiteboardWithBody Rename a whiteboard or save its objects
 //
-// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. A board restored from a backup starts a new generation of its live document: a save of objects that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save without it lands on what stands. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -75385,7 +75453,7 @@ func (c *Client) UpdateWhiteboardWithBody(ctx context.Context, whiteboardId Whit
 
 // UpdateWhiteboardWithApplicationMergePatchPlusJSONBody Rename a whiteboard or save its objects
 //
-// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. A board restored from a backup starts a new generation of its live document: a save of objects that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save without it lands on what stands. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/merge-patch+json` content type.
 //
@@ -130919,7 +130987,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdatePageWithBodyWithResponse Change a page
 	//
-	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
+	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub. A page brought back to an earlier version, its draft thrown away, restored from a backup or stripped of personal data starts a new generation of its live document: a write of the body that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the page has one. Any other caller's write without it lands on what stands.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -130928,7 +130996,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdatePageWithApplicationMergePatchPlusJSONBodyWithResponse Change a page
 	//
-	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
+	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub. A page brought back to an earlier version, its draft thrown away, restored from a backup or stripped of personal data starts a new generation of its live document: a write of the body that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the page has one. Any other caller's write without it lands on what stands.
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -132472,6 +132540,37 @@ type ClientWithResponsesInterface interface {
 	// hand-out. The server owns each connection's awareness client identifiers, at most 32 a
 	// connection: it stamps `account` on every awareness state, and keeps `writes` only from a
 	// connection that may write, capped at the scene version it saves.
+	//
+	// A document has generations. A page brought back to an earlier version, its draft thrown
+	// away, restored from a backup or stripped of personal data starts a new one, and so does a
+	// whiteboard restored from a backup: nothing of an earlier generation is handed out again,
+	// and nothing written under it is stored. A client says what its document holds with one more
+	// offered subprotocol: `hubtask.generation.none` for an empty document,
+	// `hubtask.generation.<n>` (decimal) for one the server handed out at generation n,
+	// `hubtask.generation.legacy` for one filled while no generation was told. A client that
+	// offers none of them reads every document and writes only documents of generation 0.
+	//
+	// Four more messages of the server's own, each beginning with the variable-length unsigned
+	// integer that names it:
+	//
+	// - `103`, server to client, the first message of a connection to a server that keeps
+	//   generations: the generation (0 to 9007199254740991), then flags, both variable-length
+	//   unsigned integers. Bit 0: the generation owes its seed. Bit 1: a text follows,
+	//   length-prefixed UTF-8 of at most 1 MiB, the page's saved Markdown. Further fields may
+	//   follow; a client ignores what it does not know. A server that sends no `103` keeps no
+	//   generations and takes no `live_generation`.
+	// - `104`, client to server: the seed, length-prefixed, the whole state of a document filled
+	//   from that text, at most 32 MiB. A writer sends it once, where the seed is owed; the first
+	//   one stored is the generation's snapshot.
+	// - `105`, server to client: this client's seed was stored.
+	// - `106`, client to server: the size in bytes of a seed the client did not send because it
+	//   is larger than that.
+	//
+	// A connection whose generation is not the document's, at its opening or later, is closed
+	// with code 4409 and the reason `realtime.generation_moved:<cause>`, the cause being
+	// `restore`, `discard`, `import` or `erasure`; the client opens again with an empty
+	// document. A connection that offered no generation is closed with code 4403 and the same
+	// reason when the document's generation moves under it.
 	//
 	// Who may read and write a document is decided by what it belongs to, at the moment the
 	// connection opens and again before every update is handed out: access ended while
@@ -135015,7 +135114,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWhiteboardWithBodyWithResponse Rename a whiteboard or save its objects
 	//
-	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. A board restored from a backup starts a new generation of its live document: a save of objects that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save without it lands on what stands. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -135024,7 +135123,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWhiteboardWithApplicationMergePatchPlusJSONBodyWithResponse Rename a whiteboard or save its objects
 	//
-	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. A board restored from a backup starts a new generation of its live document: a save of objects that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save without it lands on what stands. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -166906,6 +167005,8 @@ type UpdatePageResult struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Page
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
 	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
 	ApplicationproblemJSON4XX *Problem
 }
@@ -166913,6 +167014,11 @@ type UpdatePageResult struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r UpdatePageResult) GetJSON200() *Page {
 	return r.JSON200
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r UpdatePageResult) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
@@ -180607,6 +180713,8 @@ type UpdateWhiteboardResult struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *WhiteboardRead
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
 	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
 	ApplicationproblemJSON4XX *Problem
 }
@@ -180614,6 +180722,11 @@ type UpdateWhiteboardResult struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r UpdateWhiteboardResult) GetJSON200() *WhiteboardRead {
 	return r.JSON200
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r UpdateWhiteboardResult) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
@@ -196951,7 +197064,7 @@ func (c *ClientWithResponses) ReadPageWithResponse(ctx context.Context, pageId P
 
 // UpdatePageWithBodyWithResponse Change a page
 //
-// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
+// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub. A page brought back to an earlier version, its draft thrown away, restored from a backup or stripped of personal data starts a new generation of its live document: a write of the body that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the page has one. Any other caller's write without it lands on what stands.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -196966,7 +197079,7 @@ func (c *ClientWithResponses) UpdatePageWithBodyWithResponse(ctx context.Context
 
 // UpdatePageWithApplicationMergePatchPlusJSONBodyWithResponse Change a page
 //
-// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
+// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub. A page brought back to an earlier version, its draft thrown away, restored from a backup or stripped of personal data starts a new generation of its live document: a write of the body that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the page has one. Any other caller's write without it lands on what stands.
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -199458,6 +199571,37 @@ func (c *ClientWithResponses) ReadQuotasWithResponse(ctx context.Context, reqEdi
 // hand-out. The server owns each connection's awareness client identifiers, at most 32 a
 // connection: it stamps `account` on every awareness state, and keeps `writes` only from a
 // connection that may write, capped at the scene version it saves.
+//
+// A document has generations. A page brought back to an earlier version, its draft thrown
+// away, restored from a backup or stripped of personal data starts a new one, and so does a
+// whiteboard restored from a backup: nothing of an earlier generation is handed out again,
+// and nothing written under it is stored. A client says what its document holds with one more
+// offered subprotocol: `hubtask.generation.none` for an empty document,
+// `hubtask.generation.<n>` (decimal) for one the server handed out at generation n,
+// `hubtask.generation.legacy` for one filled while no generation was told. A client that
+// offers none of them reads every document and writes only documents of generation 0.
+//
+// Four more messages of the server's own, each beginning with the variable-length unsigned
+// integer that names it:
+//
+//   - `103`, server to client, the first message of a connection to a server that keeps
+//     generations: the generation (0 to 9007199254740991), then flags, both variable-length
+//     unsigned integers. Bit 0: the generation owes its seed. Bit 1: a text follows,
+//     length-prefixed UTF-8 of at most 1 MiB, the page's saved Markdown. Further fields may
+//     follow; a client ignores what it does not know. A server that sends no `103` keeps no
+//     generations and takes no `live_generation`.
+//   - `104`, client to server: the seed, length-prefixed, the whole state of a document filled
+//     from that text, at most 32 MiB. A writer sends it once, where the seed is owed; the first
+//     one stored is the generation's snapshot.
+//   - `105`, server to client: this client's seed was stored.
+//   - `106`, client to server: the size in bytes of a seed the client did not send because it
+//     is larger than that.
+//
+// A connection whose generation is not the document's, at its opening or later, is closed
+// with code 4409 and the reason `realtime.generation_moved:<cause>`, the cause being
+// `restore`, `discard`, `import` or `erasure`; the client opens again with an empty
+// document. A connection that offered no generation is closed with code 4403 and the same
+// reason when the document's generation moves under it.
 //
 // Who may read and write a document is decided by what it belongs to, at the moment the
 // connection opens and again before every update is handed out: access ended while
@@ -203525,7 +203669,7 @@ func (c *ClientWithResponses) ReadWhiteboardWithResponse(ctx context.Context, wh
 
 // UpdateWhiteboardWithBodyWithResponse Rename a whiteboard or save its objects
 //
-// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. A board restored from a backup starts a new generation of its live document: a save of objects that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save without it lands on what stands. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -203540,7 +203684,7 @@ func (c *ClientWithResponses) UpdateWhiteboardWithBodyWithResponse(ctx context.C
 
 // UpdateWhiteboardWithApplicationMergePatchPlusJSONBodyWithResponse Rename a whiteboard or save its objects
 //
-// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. A board restored from a backup starts a new generation of its live document: a save of objects that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save without it lands on what stands. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -226657,6 +226801,13 @@ func ParseUpdatePageResult(rsp *http.Response) (*UpdatePageResult, error) {
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
 		var dest Problem
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -236254,6 +236405,13 @@ func ParseUpdateWhiteboardResult(rsp *http.Response) (*UpdateWhiteboardResult, e
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
 		var dest Problem
