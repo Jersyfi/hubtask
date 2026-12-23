@@ -297,11 +297,11 @@ RETURNING base_seq;
 -- followed by SupersedeRealtimeSnapshots (up_to_seq = base_seq + 1): every snapshot of the earlier
 -- generations is superseded at the reset.
 
--- name: EraseRealtimeHistory :exec               (new: the erasure's reset only)
+-- name: EraseRealtimeUpdates :exec               (new: the erasure's reset only)
 DELETE FROM realtime_update
 WHERE tenant_id = current_tenant_id() AND kind = sqlc.arg('kind')
   AND document_id = sqlc.arg('document_id') AND seq <= sqlc.arg('base');
--- and the same for realtime_snapshot with up_to_seq <= base.
+-- and EraseRealtimeSnapshots, the same for realtime_snapshot with up_to_seq <= base.
 
 -- name: AdvanceRealtimeSnapshot :execrows        (changed: the held generation)
 UPDATE realtime_document SET snapshot_seq = sqlc.arg('up_to_seq'), updated_at = sqlc.arg('at')
@@ -312,8 +312,7 @@ WHERE tenant_id = current_tenant_id() AND kind = sqlc.arg('kind')
 ```
 
 `OpenRealtimeDocument` and `AdvanceRealtimeHead` are removed: the guarded statements at generation 0
-serve the gate's closed side (C-165). `EraseRealtimeHistory` is built as `EraseRealtimeUpdates` and
-`EraseRealtimeSnapshots`.
+serve the gate's closed side (C-165).
 
 **Retention.** `CountExpiredRealtimeUpdates` and `DeleteExpiredRealtimeUpdates` (`Realtime.sql:
 60-91`) count a document's rows as covered up to the greater of its newest snapshot older than the
@@ -374,7 +373,7 @@ these rows at all is §3.6.
 | `AppendHeld(ctx, ref, held, data, author, at) (seq, stored, err)` | new | `AdvanceHeldRealtimeHead`, `InsertRealtimeUpdate` |
 | `Seed(ctx, ref, held, state, at) (seq, stored, err)` | new | `SeedRealtimeDocument`, `InsertRealtimeSnapshot`, `SupersedeRealtimeSnapshots` |
 | `Reset(ctx, ref, generation, owed, cause, at) (base, reset, err)` | new | `ResetRealtimeDocument`, `SupersedeRealtimeSnapshots` |
-| `EraseHistory(ctx, ref, base)` | new | `EraseRealtimeHistory` |
+| `EraseHistory(ctx, ref, base)` | new | `EraseRealtimeUpdates`, `EraseRealtimeSnapshots` |
 | `StoreSnapshotHeld(ctx, ref, held, snapshot)` | new | `AdvanceRealtimeSnapshot` (changed) |
 
 `AppendHeld` and `StoreSnapshotHeld` at generation 0 serve the gate's closed side, so `Append` and
@@ -395,18 +394,21 @@ answers the page's written text: the draft's body where a draft waits and `Pendi
   authorises as today. For a writer that announced itself, on a document with no row, it first
   runs `Materialize` in a write unit of work (generation drawn, `owed` = the kind has a seeder).
   Then, in the read-only unit of work, it reads the head; if `!head.Admits(stated)` it answers
-  `Opened{Moved: cause}` and hands out nothing. An `Unannounced` client of a document whose
+  `Opened` with `Moved` true, the cause in `Head.Cause`, and hands out nothing. An `Unannounced` client of a document whose
   generation is not 0, or with no row, is answered `Writable: false` and handed the document, never
   `Moved` (P-S5-38). Otherwise it reads the generation's snapshot (`up_to_seq > base_seq`) and the
-  updates
-  after `max(snapshot, base)`, and answers `Held` (the generation), `Base`, and, for a writer of a
-  generation that owes its seed, `SeedOwed` with `SeedText` from the seeder, read in the same
-  read-only unit of work after the read was authorised. The read-only decision for an older client
+  updates after `max(snapshot, base)`, and answers `Head` (the generation is `Head.Generation`, the
+  base `Head.BaseSeq`), `Generations` true, and, for a writer of a generation that owes its seed,
+  `SeedOwed` with `SeedText` from the seeder, read in the same read-only unit of work after the read
+  was authorised. It reads the head once more at the end and starts over where the generation moved
+  or was seeded meanwhile: each statement of the unit of work sees what is committed when it runs
+  (C-170). The read-only decision for an older client
   is here, not in the adapter (rule 2).
-- **`Since(ctx, actor, ref, after) ([]Update, Head, error)`** reads the head in the same unit of
-  work, so a catch-up sees a new generation before it sends anything.
+- **`Since(ctx, actor, ref, after) ([]Update, Head, error)`** reads the head after the updates, in
+  the same unit of work: while it answers the generation the connection holds, every update is of
+  it, and a catch-up sees a new generation before it sends anything (C-170).
 - **`Append(ctx, actor, ref, held, data)`**: as today, plus an empty update is answered as stored
-  and writes nothing; gate open, it calls `AppendHeld`, and `stored` false is
+  and writes nothing; it calls `AppendHeld` on both sides of the gate, and `stored` false is
   `ErrConflict.WithDetail("realtime.generation_moved")` with the head's cause as a parameter.
 - **`Seed(ctx, actor, ref, held, state)`**: authorises write, `CheckSeed`, `ReadCoverage` (an
   unreadable state is refused as today), then `Seed` in one unit of work; not stored is
@@ -417,14 +419,14 @@ answers the page's written text: the draft's body where a draft waits and `Pendi
 - **`Reset(ctx, ref, cause)`** — for another use case, in that use case's unit of work, after it
   authorised a write of the same page or board and locked its row. Gate closed: nothing, but for
   `erasure`, which erases the document whole (C-167). Gate open:
-  it draws a generation, `owed` = the kind has a seeder, calls the store's `Reset` (draws once more
-  if it answered "not reset"); for `erasure` it then calls `EraseHistory` with the answered base.
+  it draws a generation, `owed` = the kind has a seeder, calls the store's `Reset` (with the
+  next number if it answered "not reset", C-167); for `erasure` it then calls `EraseHistory` with the answered base.
   It authorises nothing itself.
 - **`Generation(ctx, ref) (Head, error)`** — the head, for a save, in the caller's unit of work.
 
 **Knowledge** (`core/application/service/knowledge`) gets a port on `Space`, `LiveDocuments{
-Reset(ctx, pageID, cause); Generation(ctx, pageID) }`, wired in `cmd/server/main.go` to the realtime
-service.
+Reset(ctx, ref, cause); Generation(ctx, ref) }`, which the realtime service answers itself; one
+service is wired in `cmd/server/main.go` for the connections and for every use case (C-171).
 
 - `RestorePageVersion.restore` calls `Reset(page, restore)` after it wrote the page or the draft, in
   both paths (`History.go:244-283`), under the lock it already takes (`:231`).
@@ -584,7 +586,8 @@ comes back through the page's and the board's own rows (O-6).
 
 - **Gate closed** — on an upgraded installation, from this release's rollout until the next
   release's first migration raises the floor to 0489 (a new installation of this release starts at
-  its newest migration, so its gate is open from its first start, P-S5-28): no `103`, no reset, no generation drawn, `OpenRealtimeDocument` as today, `stated`
+  its newest migration, so its gate is open from its first start, P-S5-28): no `103`, no reset, no
+  generation drawn, a document's row made at generation 0 by its first update (C-165), `stated`
   unread, the older-client rules off, no whole state kept. Clients run today's path and never send
   `live_generation`. What changes already: a restore job this release's pods run writes no
   live-document rows under `MERGE` or `SELECTIVE`; the client's opening offers its subprotocol,
@@ -1313,7 +1316,8 @@ nothing here is named D-.
 - In the next release: the floor raised to at least 0489 (scheduled contract step).
 
 **Queries:** new `MaterializeRealtimeDocument`, `AdvanceHeldRealtimeHead`, `SeedRealtimeDocument`,
-`ResetRealtimeDocument`, `EraseRealtimeHistory`; changed `RealtimeHead`, `LatestRealtimeSnapshot`,
+`ResetRealtimeDocument`, `EraseRealtimeUpdates`, `EraseRealtimeSnapshots`; changed `RealtimeHead`,
+`LatestRealtimeSnapshot`,
 `AdvanceRealtimeSnapshot`, `CountExpiredRealtimeUpdates`, `DeleteExpiredRealtimeUpdates`,
 `ImportRealtimeDocument`.
 

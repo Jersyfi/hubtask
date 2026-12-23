@@ -304,7 +304,8 @@ a code for `position` on a view that is not shared, if #1811's brief refuses one
   realtime.Documents` — new: `Materialize`, `AppendHeld`, `Seed`, `Reset` (answers the base),
   `EraseHistory`, `StoreSnapshotHeld`; changed: `Head`, `Snapshot`.
 - With Part 1, queries — new: `MaterializeRealtimeDocument`, `AdvanceHeldRealtimeHead`,
-  `SeedRealtimeDocument`, `ResetRealtimeDocument`, `EraseRealtimeHistory`; changed:
+  `SeedRealtimeDocument`, `ResetRealtimeDocument`, `EraseRealtimeUpdates`,
+  `EraseRealtimeSnapshots`; removed: `OpenRealtimeDocument`, `AdvanceRealtimeHead`; changed:
   `RealtimeHead`, `LatestRealtimeSnapshot`, `AdvanceRealtimeSnapshot`,
   `CountExpiredRealtimeUpdates`, `DeleteExpiredRealtimeUpdates`, `ImportRealtimeDocument`.
 - With Part 1, the service `core/application/service/realtime.Documents`: `Open(…, stated)`,
