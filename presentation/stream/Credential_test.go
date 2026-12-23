@@ -17,7 +17,7 @@ func TestABrowserSocketIsCountedUnderItsBearer(t *testing.T) {
 	header.Header.Set("Authorization", "Bearer hbt_pat_abc")
 	socket := httptest.NewRequestWithContext(t.Context(), "GET", "/api/v1/realtime/documents", nil)
 	socket.Header.Set("Upgrade", "websocket")
-	socket.Header.Set("Sec-WebSocket-Protocol", "hubtask.v1, "+realtime.BearerPrefix+"hbt_pat_abc")
+	socket.Header.Set("Sec-WebSocket-Protocol", "hubtask.v1, hubtask.generation.9007199254740991, "+realtime.BearerPrefix+"hbt_pat_abc")
 
 	key := Credential(socket)
 	if key == "" || key != Credential(header) {
