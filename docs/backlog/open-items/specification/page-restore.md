@@ -531,11 +531,12 @@ upgrade and passes `stated` to `Open`. A client offering none of them is `Unanno
    Without either it states its document's generation — only one the server handed out — `legacy`
    for a filled document without one, `none` for an empty one.
 2. **`103`** comes first; the client sets its generation.
-3. **`4409`** calls `onMoved(cause)` and counts no failure. The client deletes the kept whole state
-   of the earlier generation — it holds other people's words of a text that no longer stands and is
-   never offered — and the kept unsent words of that generation (Part 1 tells the person,
-   `app.pages.live_moved_lost`; Part 2 hands their text back). The host builds a fresh document,
-   which states `none`. A second `4409` within 10 seconds waits the doubling delay.
+3. **`4409`** calls `onMoved` with the cause and counts no failure. The host builds a fresh document,
+   which states `none`. A second `4409` within 10 seconds waits the doubling delay. The client
+   deletes the kept whole state of the earlier generation — it holds other people's words of a text
+   that no longer stands and is never offered. The kept unsent words of that generation are never
+   sent: at the fresh document's hand-out they are deleted, and what it does not hold of them is told
+   (`onLost`, C-180; Part 1 says `app.pages.live_moved_lost`, Part 2 hands their text back).
 4. **A seed owed.** The client stays read-only and waits a moment drawn between 0 and 400 ms (the
    injected `schedule`). If the seed arrives meanwhile as a step 2, it takes it and seeds nothing.
    Otherwise, a document that already holds kept words of a page never written is sent whole as the
