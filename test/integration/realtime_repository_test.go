@@ -86,7 +86,7 @@ func TestADocumentLogIsOrderedCompactedAndPrunedByRetention(t *testing.T) {
 		if err != nil || removed != 2 {
 			t.Errorf("removed %d, %v; want 2", removed, err)
 		}
-		snapshot, found, err := repo.Snapshot(ctx, ref)
+		snapshot, found, err := repo.Snapshot(ctx, ref, 0)
 		if err != nil || !found || string(snapshot.State) != "ab" {
 			t.Errorf("the snapshot went with the history: %+v, %v", snapshot, err)
 		}
@@ -119,7 +119,7 @@ func TestADocumentIsInvisibleToTheWorkspaceNextDoor(t *testing.T) {
 		if err != nil || head.Seq != 0 {
 			t.Errorf("the workspace next door read head %+v, %v", head, err)
 		}
-		if _, found, _ := repo.Snapshot(ctx, ref); found {
+		if _, found, _ := repo.Snapshot(ctx, ref, 0); found {
 			t.Error("the workspace next door read the snapshot")
 		}
 		if updates, _ := repo.Since(ctx, ref, 0, 10); len(updates) != 0 {

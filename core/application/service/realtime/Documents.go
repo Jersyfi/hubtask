@@ -124,7 +124,7 @@ func (d Documents) Open(ctx context.Context, actor appshared.ActorContext, ref d
 		if out.Head, err = d.Store.Head(ctx, ref); err != nil {
 			return err
 		}
-		snapshot, found, err := d.Store.Snapshot(ctx, ref)
+		snapshot, found, err := d.Store.Snapshot(ctx, ref, 0)
 		if err != nil {
 			return err
 		}
@@ -258,7 +258,7 @@ func (d Documents) Compact(
 func (d Documents) logUpTo(ctx context.Context, ref domain.Ref, snapshotSeq, upTo int64) (Coverage, error) {
 	var log Coverage
 	if snapshotSeq > 0 {
-		held, found, err := d.Store.Snapshot(ctx, ref)
+		held, found, err := d.Store.Snapshot(ctx, ref, 0)
 		if err != nil {
 			return log, err
 		}

@@ -120,10 +120,32 @@ func CheckSnapshot(snapshot Snapshot, head, current int64) error {
 	return nil
 }
 
-// Head is where a document's log stands: the last update, and the one its snapshot covers.
+// Cause is what started a document's generation.
+type Cause string
+
+// The doors that replace what a document holds.
+const (
+	CauseRestore Cause = "restore"
+	CauseDiscard Cause = "discard"
+	CauseImport  Cause = "import"
+	CauseErasure Cause = "erasure"
+)
+
+// Head is where a document's log stands: the last update, the one its snapshot covers, and the
+// generation both belong to (offline-sync.md §13). The zero Head is a document never written.
 type Head struct {
 	Seq         int64
 	SnapshotSeq int64
+	// Exists is false where the store holds no row of the document.
+	Exists bool
+	// Generation is 0 for every document made before generations were kept; every other is drawn.
+	Generation int64
+	// BaseSeq is the last place of the generations before: nothing at or below it is handed out.
+	BaseSeq int64
+	// SeedOwed is a generation whose text no writer has brought into the document yet.
+	SeedOwed bool
+	// Cause is what started the generation; empty for a document's first.
+	Cause Cause
 }
 
 // CompactionDue reports whether the log has grown far enough past its snapshot that a writer

@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -42,32 +43,80 @@ type fixedClock struct{}
 
 func (fixedClock) Now() time.Time { return now }
 
-// memory is the store in memory: one document's log and its snapshots.
+// memory is the store in memory: one document's head, its log and its snapshots, moved as the
+// database's statements move them.
 type memory struct {
+	head      domain.Head
 	updates   []domain.Update
 	snapshots []domain.Snapshot
 	compacted map[int64]bool
 }
 
+func (m *memory) put(data []byte, author shared.ID, at time.Time) int64 {
+	m.head.Exists = true
+	m.head.Seq++
+	m.updates = append(m.updates, domain.Update{Seq: m.head.Seq, Data: data, AuthorID: author, At: at})
+	return m.head.Seq
+}
+
+func (m *memory) holds(held int64) bool { return m.head.Exists && m.head.Generation == held }
+
 func (m *memory) Append(_ context.Context, _ domain.Ref, data []byte, author shared.ID, at time.Time) (int64, error) {
-	seq := int64(len(m.updates) + 1)
-	m.updates = append(m.updates, domain.Update{Seq: seq, Data: data, AuthorID: author, At: at})
-	return seq, nil
+	return m.put(data, author, at), nil
 }
 
-func (m *memory) Head(context.Context, domain.Ref) (domain.Head, error) {
-	head := domain.Head{Seq: int64(len(m.updates))}
-	if n := len(m.snapshots); n > 0 {
-		head.SnapshotSeq = m.snapshots[n-1].UpToSeq
+func (m *memory) Head(context.Context, domain.Ref) (domain.Head, error) { return m.head, nil }
+
+func (m *memory) Materialize(_ context.Context, _ domain.Ref, generation int64, owed bool, _ time.Time) error {
+	if !m.head.Exists {
+		m.head = domain.Head{Exists: true, Generation: generation, SeedOwed: owed}
 	}
-	return head, nil
+	return nil
 }
 
-func (m *memory) Snapshot(context.Context, domain.Ref) (domain.Snapshot, bool, error) {
-	if len(m.snapshots) == 0 {
-		return domain.Snapshot{}, false, nil
+func (m *memory) AppendHeld(
+	_ context.Context, _ domain.Ref, held int64, data []byte, author shared.ID, at time.Time,
+) (int64, bool, error) {
+	if !m.holds(held) || m.head.SeedOwed {
+		return 0, false, nil
 	}
-	return m.snapshots[len(m.snapshots)-1], true, nil
+	return m.put(data, author, at), true, nil
+}
+
+func (m *memory) Seed(_ context.Context, _ domain.Ref, held int64, state []byte, at time.Time) (int64, bool, error) {
+	if !m.holds(held) || !m.head.SeedOwed {
+		return 0, false, nil
+	}
+	m.head.Seq++
+	m.head.SnapshotSeq, m.head.SeedOwed = m.head.Seq, false
+	m.snapshots = append(m.snapshots, domain.Snapshot{UpToSeq: m.head.Seq, State: state, At: at})
+	return m.head.Seq, true, nil
+}
+
+func (m *memory) Reset(
+	_ context.Context, _ domain.Ref, generation int64, owed bool, cause domain.Cause, _ time.Time,
+) (int64, bool, error) {
+	if m.holds(generation) {
+		return 0, false, nil
+	}
+	m.head = domain.Head{
+		Exists: true, Seq: m.head.Seq, SnapshotSeq: m.head.SnapshotSeq, BaseSeq: m.head.Seq,
+		Generation: generation, SeedOwed: owed, Cause: cause,
+	}
+	return m.head.BaseSeq, true, nil
+}
+
+func (m *memory) EraseHistory(_ context.Context, _ domain.Ref, base int64) error {
+	m.updates = slices.DeleteFunc(m.updates, func(u domain.Update) bool { return u.Seq <= base })
+	m.snapshots = slices.DeleteFunc(m.snapshots, func(s domain.Snapshot) bool { return s.UpToSeq <= base })
+	return nil
+}
+
+func (m *memory) Snapshot(_ context.Context, _ domain.Ref, base int64) (domain.Snapshot, bool, error) {
+	if n := len(m.snapshots); n > 0 && m.snapshots[n-1].UpToSeq > base {
+		return m.snapshots[n-1], true, nil
+	}
+	return domain.Snapshot{}, false, nil
 }
 
 func (m *memory) Since(_ context.Context, _ domain.Ref, after int64, limit int) ([]domain.Update, error) {
@@ -80,7 +129,15 @@ func (m *memory) Since(_ context.Context, _ domain.Ref, after int64, limit int) 
 	return out, nil
 }
 
-func (m *memory) StoreSnapshot(_ context.Context, _ domain.Ref, snapshot domain.Snapshot) (bool, error) {
+func (m *memory) StoreSnapshot(ctx context.Context, ref domain.Ref, snapshot domain.Snapshot) (bool, error) {
+	return m.StoreSnapshotHeld(ctx, ref, 0, snapshot)
+}
+
+func (m *memory) StoreSnapshotHeld(_ context.Context, _ domain.Ref, held int64, snapshot domain.Snapshot) (bool, error) {
+	if !m.holds(held) || snapshot.UpToSeq <= max(m.head.SnapshotSeq, m.head.BaseSeq) || snapshot.UpToSeq > m.head.Seq {
+		return false, nil
+	}
+	m.head.SnapshotSeq = snapshot.UpToSeq
 	m.snapshots = append(m.snapshots, snapshot)
 	if m.compacted == nil {
 		m.compacted = map[int64]bool{}
@@ -92,7 +149,7 @@ func (m *memory) StoreSnapshot(_ context.Context, _ domain.Ref, snapshot domain.
 }
 
 func (m *memory) Erase(context.Context, domain.Ref) error {
-	m.updates, m.snapshots = nil, nil
+	*m = memory{}
 	return nil
 }
 
@@ -344,7 +401,7 @@ func TestAPresenceOnlyDocumentIsOpenedButNeverWritten(t *testing.T) {
 func TestALogNobodyCompactsRefusesUpdatesUntilASnapshot(t *testing.T) {
 	docs, store, _ := documents(service.PermissionRead, service.PermissionWriteItems)
 	for seq := 1; seq <= domain.MaxUncompacted; seq++ {
-		store.updates = append(store.updates, domain.Update{Seq: int64(seq), Data: edit(seq - 1)})
+		store.put(edit(seq-1), account, now)
 	}
 	_, err := docs.Append(t.Context(), reader(), page, edit(0))
 	if !errors.Is(err, shared.ErrConflict) || len(store.updates) != domain.MaxUncompacted {
@@ -360,7 +417,7 @@ func TestALogNobodyCompactsRefusesUpdatesUntilASnapshot(t *testing.T) {
 
 	docs, store, _ = documents(service.PermissionRead, service.PermissionWriteItems)
 	for seq := 1; seq < domain.BacklogAlarm; seq++ {
-		store.updates = append(store.updates, domain.Update{Seq: int64(seq), Data: edit(seq - 1)})
+		store.put(edit(seq-1), account, now)
 	}
 	if appended, err := docs.Append(t.Context(), reader(), page, edit(0)); err != nil || !appended.Overdue || !appended.CompactionDue {
 		t.Fatalf("past the alarm: %+v %v", appended, err)
@@ -416,7 +473,7 @@ func TestAnUpdateTheEditorsCouldNotReadIsNotStored(t *testing.T) {
 		t.Fatalf("%d updates stored", len(store.updates))
 	}
 	// A row stored before updates were read holds nothing an editor applied.
-	store.updates = append(store.updates, domain.Update{Seq: 1, Data: []byte{1}})
+	store.put([]byte{1}, account, now)
 	if err := docs.Compact(t.Context(), reader(), page, 1, state(0)); err != nil {
 		t.Fatalf("an unreadable row asked something of the snapshot: %v", err)
 	}

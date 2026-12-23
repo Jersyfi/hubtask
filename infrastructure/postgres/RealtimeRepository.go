@@ -45,14 +45,8 @@ func (RealtimeRepository) Append(
 	if err != nil {
 		return 0, realtimeFailed("taking the next place", err)
 	}
-	authorID, err := optionalUUID(author)
-	if err != nil {
+	if err := insertUpdate(ctx, queries, ref, id, realtime.Update{Seq: seq, Data: data, AuthorID: author, At: at}); err != nil {
 		return 0, err
-	}
-	if err := queries.InsertRealtimeUpdate(ctx, sqlc.InsertRealtimeUpdateParams{
-		Kind: string(ref.Kind), DocumentID: id, Seq: seq, Data: data, AuthorID: authorID, At: stamp,
-	}); err != nil {
-		return 0, realtimeFailed("writing the update", err)
 	}
 	return seq, nil
 }
@@ -70,16 +64,130 @@ func (RealtimeRepository) Head(ctx context.Context, ref realtime.Ref) (realtime.
 	case err != nil:
 		return realtime.Head{}, realtimeFailed("reading the head", err)
 	}
-	return realtime.Head{Seq: row.HeadSeq, SnapshotSeq: row.SnapshotSeq}, nil
+	head := realtime.Head{
+		Seq: row.HeadSeq, SnapshotSeq: row.SnapshotSeq, Exists: true,
+		Generation: row.Generation, BaseSeq: row.BaseSeq, SeedOwed: row.SeedOwed,
+	}
+	if row.GenerationCause != nil {
+		head.Cause = realtime.Cause(*row.GenerationCause)
+	}
+	return head, nil
 }
 
-// Snapshot answers the latest snapshot.
-func (RealtimeRepository) Snapshot(ctx context.Context, ref realtime.Ref) (realtime.Snapshot, bool, error) {
+// Materialize writes the head of a document that has none.
+func (RealtimeRepository) Materialize(ctx context.Context, ref realtime.Ref, generation int64, owed bool, at time.Time) error {
+	queries, id, err := realtimeOpen(ctx, ref)
+	if err != nil {
+		return err
+	}
+	if err := queries.MaterializeRealtimeDocument(ctx, sqlc.MaterializeRealtimeDocumentParams{
+		Kind: string(ref.Kind), DocumentID: id, Generation: generation, Owed: owed,
+		At: pgtype.Timestamptz{Time: at, Valid: true},
+	}); err != nil {
+		return realtimeFailed("starting the document", err)
+	}
+	return nil
+}
+
+// AppendHeld takes the next place for a writer of the document's generation.
+func (RealtimeRepository) AppendHeld(
+	ctx context.Context, ref realtime.Ref, held int64, data []byte, author shared.ID, at time.Time,
+) (int64, bool, error) {
+	queries, id, err := realtimeOpen(ctx, ref)
+	if err != nil {
+		return 0, false, err
+	}
+	stamp := pgtype.Timestamptz{Time: at, Valid: true}
+	seq, err := queries.AdvanceHeldRealtimeHead(ctx, sqlc.AdvanceHeldRealtimeHeadParams{
+		At: stamp, Kind: string(ref.Kind), DocumentID: id, Held: held,
+	})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return 0, false, nil
+	case err != nil:
+		return 0, false, realtimeFailed("taking the next place", err)
+	}
+	if err := insertUpdate(ctx, queries, ref, id, realtime.Update{Seq: seq, Data: data, AuthorID: author, At: at}); err != nil {
+		return 0, false, err
+	}
+	return seq, true, nil
+}
+
+// Seed stores the generation's first state as its snapshot; no update row is written for it.
+func (RealtimeRepository) Seed(
+	ctx context.Context, ref realtime.Ref, held int64, state []byte, at time.Time,
+) (int64, bool, error) {
+	queries, id, err := realtimeOpen(ctx, ref)
+	if err != nil {
+		return 0, false, err
+	}
+	seq, err := queries.SeedRealtimeDocument(ctx, sqlc.SeedRealtimeDocumentParams{
+		At: pgtype.Timestamptz{Time: at, Valid: true}, Kind: string(ref.Kind), DocumentID: id, Held: held,
+	})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return 0, false, nil
+	case err != nil:
+		return 0, false, realtimeFailed("taking the seed's place", err)
+	}
+	if err := insertSnapshot(ctx, queries, ref, id, realtime.Snapshot{UpToSeq: seq, State: state, At: at}); err != nil {
+		return 0, false, err
+	}
+	return seq, true, nil
+}
+
+// Reset starts a new generation and supersedes the snapshots of those before it.
+func (RealtimeRepository) Reset(
+	ctx context.Context, ref realtime.Ref, generation int64, owed bool, cause realtime.Cause, at time.Time,
+) (int64, bool, error) {
+	queries, id, err := realtimeOpen(ctx, ref)
+	if err != nil {
+		return 0, false, err
+	}
+	stamp := pgtype.Timestamptz{Time: at, Valid: true}
+	base, err := queries.ResetRealtimeDocument(ctx, sqlc.ResetRealtimeDocumentParams{
+		Kind: string(ref.Kind), DocumentID: id, Generation: generation, Owed: owed, At: stamp, Cause: string(cause),
+	})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return 0, false, nil
+	case err != nil:
+		return 0, false, realtimeFailed("starting a generation", err)
+	}
+	if err := supersedeSnapshots(ctx, queries, ref, id, base+1, stamp); err != nil {
+		return 0, false, err
+	}
+	return base, true, nil
+}
+
+// EraseHistory removes the updates and snapshots up to a base.
+func (RealtimeRepository) EraseHistory(ctx context.Context, ref realtime.Ref, base int64) error {
+	queries, id, err := realtimeOpen(ctx, ref)
+	if err != nil {
+		return err
+	}
+	if err := queries.EraseRealtimeUpdates(ctx, sqlc.EraseRealtimeUpdatesParams{
+		Kind: string(ref.Kind), DocumentID: id, Base: base,
+	}); err != nil {
+		return realtimeFailed("erasing the earlier updates", err)
+	}
+	if err := queries.EraseRealtimeSnapshots(ctx, sqlc.EraseRealtimeSnapshotsParams{
+		Kind: string(ref.Kind), DocumentID: id, Base: base,
+	}); err != nil {
+		return realtimeFailed("erasing the earlier snapshots", err)
+	}
+	return nil
+}
+
+// Snapshot answers the latest snapshot past a base.
+func (RealtimeRepository) Snapshot(ctx context.Context, ref realtime.Ref, base int64) (realtime.Snapshot, bool, error) {
 	queries, id, err := realtimeOpen(ctx, ref)
 	if err != nil {
 		return realtime.Snapshot{}, false, err
 	}
-	row, err := queries.LatestRealtimeSnapshot(ctx, sqlc.LatestRealtimeSnapshotParams{Kind: string(ref.Kind), DocumentID: id})
+	row, err := queries.LatestRealtimeSnapshot(ctx, sqlc.LatestRealtimeSnapshotParams{
+		Kind: string(ref.Kind), DocumentID: id, Base: base,
+	})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return realtime.Snapshot{}, false, nil
@@ -111,16 +219,24 @@ func (RealtimeRepository) Since(ctx context.Context, ref realtime.Ref, after int
 	})
 }
 
-// StoreSnapshot writes the snapshot and marks the one it replaces. The updates it covers are not
-// touched: an update at or below a snapshot's place is compacted by that (migration 0361).
-func (RealtimeRepository) StoreSnapshot(ctx context.Context, ref realtime.Ref, snapshot realtime.Snapshot) (bool, error) {
+// StoreSnapshot writes the snapshot of a document of generation 0 and marks the one it replaces.
+// The updates it covers are not touched: an update at or below a snapshot's place is compacted by
+// that (migration 0361).
+func (r RealtimeRepository) StoreSnapshot(ctx context.Context, ref realtime.Ref, snapshot realtime.Snapshot) (bool, error) {
+	return r.StoreSnapshotHeld(ctx, ref, 0, snapshot)
+}
+
+// StoreSnapshotHeld is StoreSnapshot for a writer of one generation.
+func (RealtimeRepository) StoreSnapshotHeld(
+	ctx context.Context, ref realtime.Ref, held int64, snapshot realtime.Snapshot,
+) (bool, error) {
 	queries, id, err := realtimeOpen(ctx, ref)
 	if err != nil {
 		return false, err
 	}
-	stamp := pgtype.Timestamptz{Time: snapshot.At, Valid: true}
 	moved, err := queries.AdvanceRealtimeSnapshot(ctx, sqlc.AdvanceRealtimeSnapshotParams{
-		UpToSeq: snapshot.UpToSeq, At: stamp, Kind: string(ref.Kind), DocumentID: id,
+		UpToSeq: snapshot.UpToSeq, At: pgtype.Timestamptz{Time: snapshot.At, Valid: true},
+		Kind: string(ref.Kind), DocumentID: id, Held: held,
 	})
 	if err != nil {
 		return false, realtimeFailed("moving the snapshot mark", err)
@@ -128,17 +244,46 @@ func (RealtimeRepository) StoreSnapshot(ctx context.Context, ref realtime.Ref, s
 	if moved == 0 {
 		return false, nil
 	}
+	return true, insertSnapshot(ctx, queries, ref, id, snapshot)
+}
+
+func insertUpdate(
+	ctx context.Context, queries *sqlc.Queries, ref realtime.Ref, id pgtype.UUID, update realtime.Update,
+) error {
+	authorID, err := optionalUUID(update.AuthorID)
+	if err != nil {
+		return err
+	}
+	if err := queries.InsertRealtimeUpdate(ctx, sqlc.InsertRealtimeUpdateParams{
+		Kind: string(ref.Kind), DocumentID: id, Seq: update.Seq, Data: update.Data, AuthorID: authorID,
+		At: pgtype.Timestamptz{Time: update.At, Valid: true},
+	}); err != nil {
+		return realtimeFailed("writing the update", err)
+	}
+	return nil
+}
+
+func insertSnapshot(
+	ctx context.Context, queries *sqlc.Queries, ref realtime.Ref, id pgtype.UUID, snapshot realtime.Snapshot,
+) error {
+	stamp := pgtype.Timestamptz{Time: snapshot.At, Valid: true}
 	if err := queries.InsertRealtimeSnapshot(ctx, sqlc.InsertRealtimeSnapshotParams{
 		Kind: string(ref.Kind), DocumentID: id, UpToSeq: snapshot.UpToSeq, State: snapshot.State, At: stamp,
 	}); err != nil {
-		return false, realtimeFailed("writing the snapshot", err)
+		return realtimeFailed("writing the snapshot", err)
 	}
+	return supersedeSnapshots(ctx, queries, ref, id, snapshot.UpToSeq, stamp)
+}
+
+func supersedeSnapshots(
+	ctx context.Context, queries *sqlc.Queries, ref realtime.Ref, id pgtype.UUID, before int64, at pgtype.Timestamptz,
+) error {
 	if err := queries.SupersedeRealtimeSnapshots(ctx, sqlc.SupersedeRealtimeSnapshotsParams{
-		At: stamp, Kind: string(ref.Kind), DocumentID: id, UpToSeq: snapshot.UpToSeq,
+		At: at, Kind: string(ref.Kind), DocumentID: id, UpToSeq: before,
 	}); err != nil {
-		return false, realtimeFailed("superseding the older snapshot", err)
+		return realtimeFailed("superseding the older snapshots", err)
 	}
-	return true, nil
+	return nil
 }
 
 // Erase removes the document whole.
@@ -153,8 +298,8 @@ func (RealtimeRepository) Erase(ctx context.Context, ref realtime.Ref) error {
 	return nil
 }
 
-// CountExpired counts the updates a snapshot older than the cutoff covers, and the snapshots
-// superseded before it.
+// CountExpired counts the updates a snapshot older than the cutoff covers, those of a generation
+// ended before it, and the snapshots superseded before it.
 func (RealtimeRepository) CountExpired(ctx context.Context, cutoff time.Time, ceiling int) (int, error) {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
