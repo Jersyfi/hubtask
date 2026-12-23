@@ -170,9 +170,10 @@
   );
   $effect(() => {
     const ids = askedHubs === '' ? [] : askedHubs.split(',');
+    // A hub's modules come with the hub list (`viewer`), followed while the palette is open; a server
+    // without it is asked per hub.
+    const viewers = ids.length === 0 ? undefined : containers.viewers;
     return untrack(() => {
-      // A hub's modules come with the hub list (`viewer`); a server without it is asked per hub.
-      const viewers = containers.viewers;
       const known = ids.filter((hubId) => viewers?.has(hubId));
       if (known.length > 0) hubModules = { ...hubModules, ...Object.fromEntries(known.map((hubId) => [hubId, viewers?.get(hubId)?.modules_on ?? []])) };
       const stops = ids.filter((hubId) => !known.includes(hubId)).map((hubId) => modules.here(hubId, (next) => {
