@@ -24,7 +24,7 @@ func TestAnEndedGenerationGoesThirtyDaysAfterItsReset(t *testing.T) {
 	type document struct {
 		name   string
 		resets []int // days ago
-		typed  bool  // written on after the last reset
+		typed  bool  // seeded and written on right after the first reset
 		left   int   // rows after the pass
 	}
 	documents := []document{
@@ -32,6 +32,8 @@ func TestAnEndedGenerationGoesThirtyDaysAfterItsReset(t *testing.T) {
 		{"reset inside the period", []int{29}, false, 2},
 		{"reset again and again, nothing written between", []int{70, 45, 20, 1}, false, 0},
 		{"reset past the period and written on", []int{40}, true, 2},
+		// The first text is behind a snapshot that old; what the last reset ended has ended yesterday.
+		{"reset past the period, written on, and reset yesterday", []int{40, 1}, true, 2},
 		{"never reset", nil, false, 2},
 	}
 	for _, held := range []bool{false, true} {
@@ -51,22 +53,22 @@ func TestAnEndedGenerationGoesThirtyDaysAfterItsReset(t *testing.T) {
 						return err
 					}
 				}
-				generation := int64(1)
-				for _, ago := range d.resets {
-					generation++
-					if _, _, err := repo.Reset(ctx, ref, generation, true, realtime.CauseRestore, now.AddDate(0, 0, -ago)); err != nil {
+				for i, ago := range d.resets {
+					generation, at := int64(i)+2, now.AddDate(0, 0, -ago)
+					if _, _, err := repo.Reset(ctx, ref, generation, true, realtime.CauseRestore, at); err != nil {
+						return err
+					}
+					if i > 0 || !d.typed {
+						continue
+					}
+					if _, _, err := repo.Seed(ctx, ref, generation, []byte{0, 0}, at); err != nil {
+						return err
+					}
+					if _, _, err := repo.AppendHeld(ctx, ref, generation, []byte{2}, s.author, at); err != nil {
 						return err
 					}
 				}
-				if !d.typed {
-					return nil
-				}
-				at := now.AddDate(0, 0, -d.resets[0])
-				if _, _, err := repo.Seed(ctx, ref, generation, []byte{0, 0}, at); err != nil {
-					return err
-				}
-				_, _, err := repo.AppendHeld(ctx, ref, generation, []byte{2}, s.author, at)
-				return err
+				return nil
 			}); err != nil {
 				t.Fatalf("%s: %v", d.name, err)
 			}
