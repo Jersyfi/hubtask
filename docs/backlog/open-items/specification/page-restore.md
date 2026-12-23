@@ -406,9 +406,11 @@ answers the page's written text: the draft's body where a draft waits and `Pendi
   starts over where the generation moved or was seeded meanwhile: each statement of the unit of work
   sees what is committed when it runs (C-170). The read-only decision for an older client is here,
   not in the adapter (rule 2).
-- **`Since(ctx, actor, ref, after) ([]Update, Head, error)`** reads the head after the updates, in
-  the same unit of work: while it answers the generation the connection holds, every update is of
-  it, and a catch-up sees a new generation before it sends anything (C-170).
+- **`Since(ctx, actor, ref, held, after) (Caught, error)`** reads the head after the updates, in the
+  same unit of work: while it answers the generation the connection holds, every update is of it;
+  any other is refused as moved, so a catch-up sees a new generation before it sends anything
+  (C-170, C-178). At or below the base it answers the generation's newest snapshot, where there is
+  one, and the updates after it.
 - **`Append(ctx, actor, ref, held, data)`**: as today, plus an empty update is answered as stored
   and writes nothing; it calls `AppendHeld` on both sides of the gate, and `stored` false is
   `ErrConflict.WithDetail("realtime.generation_moved")` with the head's cause as a parameter.
@@ -498,18 +500,21 @@ upgrade and passes `stated` to `Open`. A client offering none of them is `Unanno
 1. `Serve`: `Open(…, stated)`; accept; where the gate is open write `103`; if `opened.Moved`, close
    at once with `4409` — nothing else is handed out.
 2. `start`: the snapshot and the log as today, with **`c.last` starting at `max(base,
-   snapshot.up_to)`**; then `SyncStep1` to a writer. `c.held` is `opened.Held`.
+   snapshot.up_to)`**; then `SyncStep1` to a writer. `c.held` is the head's generation, or
+   `Unwritten` where the document has no row (C-176).
 3. `receive`: a step 2 or update goes to `Append(held)`; `104` to `Seed(held)` — stored: its place
    is marked own and `105` is written; `100` to `Compact(held)`; `106` is counted
    (`hubtask_realtime_seeds_total{outcome="too_large"}`) once per connection and generation, and
    nothing else happens. `realtime.generation_moved` from any of them ends the connection: `4409`,
    or `4403` for an unannounced client.
-4. `catchUp`: `Since` answers the head first; a head whose generation is not `c.held` ends the
-   connection before anything is sent. Whenever `c.last` is at or below the base and the head's
-   snapshot is past it (`snapshot_seq > base`) — the seed, or a compaction after it — the catch-up
-   first sends the generation's newest snapshot as a step 2, moves `c.last` to its place, then sends
-   the updates after it. A stored seed rings (`realtime_document_notify_seed`), so a waiting writer
-   and a reader receive it within the ring's delay, on every process.
+4. `catchUp`: `Since` refuses a generation that is not `c.held`, which ends the connection before
+   anything is sent; a reader of a document without a row takes its first generation up (C-177).
+   The connection listens for the document's ring before it reads the document. Whenever `c.last` is
+   at or below the base and the head's snapshot is past it (`snapshot_seq > base`) — the seed, or a
+   compaction after it — the catch-up first sends the generation's newest snapshot as a step 2,
+   moves `c.last` to its place, then sends the updates after it. A stored seed rings
+   (`realtime_document_notify_seed`), so a waiting writer and a reader receive it within the ring's
+   delay, on every process.
 5. Nothing of a message's content is logged; closes are counted by code, seeds by outcome
    (`stored`, `refused`, `too_large`), resets by cause (rule 10). Every write uses `writeTimeout`.
 
