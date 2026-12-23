@@ -46,7 +46,7 @@ test('fifty restarts leave no listener, socket, awareness state or object, and t
   assert.deepEqual(failures, []);
 });
 
-test('fifty pages opened one after another in the web app leave one socket and no growing tree', async (t) => {
+test('fifty pages opened one after another in the web app leave one socket, no growing tree and no listener', async (t) => {
   const { page, failures, close } = await open(await sharedChromium(t), { modulesOn: ALL, owner: true });
   t.after(close);
   const live = await liveServer();
@@ -76,5 +76,6 @@ test('fifty pages opened one after another in the web app leave one socket and n
   assert.equal(live.opened, 1 + RESTARTS);
   assert.equal(live.open.size, 1, 'a page left behind keeps its socket');
   assert.ok(late.nodes < early.nodes + 100, `the tree grew from ${early.nodes} to ${late.nodes} nodes`);
+  assert.equal(late.jsEventListeners, early.jsEventListeners, 'listeners grew with the pages opened');
   assert.deepEqual(failures, []);
 });

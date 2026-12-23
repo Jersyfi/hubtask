@@ -103,6 +103,17 @@ const workspaces: DeviceWorkspaces = {
     location.replace(`${addressOf(host, location)}${path}${handoverFragment(list.all().map((each) => each.entry))}`),
 };
 
+// One store, and with it one connection, for each account while the page is open: a store asked for
+// anew opens a connection nothing would close, and every live document asks for its account's.
+const stores = new Map<string, IndexedDbStorage>();
+
+function storeOf(accountId: string): IndexedDbStorage {
+  const name = databaseNameFor(window.location.origin, accountId);
+  const store = stores.get(name) ?? new IndexedDbStorage(name);
+  stores.set(name, store);
+  return store;
+}
+
 export const platform: Platform = {
   target: 'browser',
 
@@ -137,7 +148,7 @@ export const platform: Platform = {
   // and the engine then runs online-only.
   storageFor: (accountId) => {
     try {
-      return new IndexedDbStorage(databaseNameFor(window.location.origin, accountId));
+      return storeOf(accountId);
     } catch {
       return undefined;
     }
@@ -154,7 +165,7 @@ export const platform: Platform = {
     if (previous && previous !== id) {
       // Somebody else signs in on this browser: the changes the last one left unsent are theirs,
       // and they go with their store rather than waiting in it for a sign-in that is not coming.
-      void new IndexedDbStorage(databaseNameFor(window.location.origin, previous)).clear().catch(() => {});
+      void storeOf(previous).clear().catch(() => {});
     }
     store.rememberAccount(id);
   },
