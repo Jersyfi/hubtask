@@ -461,6 +461,7 @@ export interface SyncEngineOptions {
 /** The subprotocol the server answers a live document with, and the prefix that carries a bearer. */
 export const LIVE_SUBPROTOCOL = 'hubtask.v1';
 export const LIVE_BEARER_PREFIX = 'hubtask.bearer.';
+const LIVE_GENERATION_PREFIX = 'hubtask.generation.';
 
 /** The close code the server ends a live connection with once its credential no longer holds. */
 export const LIVE_CLOSE_UNAUTHENTICATED = 4401;
@@ -560,11 +561,15 @@ export class SyncEngine {
    * is then renewed, as a refused call's is, so the editor's reconnect carries a fresh bearer -
    * and a pair that cannot be renewed ends the session rather than leaving a page retrying a
    * dead token unseen.
+   *
+   * `stated` is what the document holds - `none`, `legacy` or its generation's digits - offered as
+   * a further subprotocol. A caller that leaves it out is an older client to the server and may
+   * only read a document of a drawn generation (page-restore.md §3.5).
    */
-  liveSocket<T>(path: string): T {
+  liveSocket<T>(path: string, stated?: string): T {
     if (!this.#socket) throw new TransportError('offline', { code: 'sync.needs_connection' });
     const token = this.#token();
-    const protocols = [LIVE_SUBPROTOCOL, ...(token ? [LIVE_BEARER_PREFIX + token] : [])];
+    const protocols = [LIVE_SUBPROTOCOL, ...(token ? [LIVE_BEARER_PREFIX + token] : []), ...(stated ? [LIVE_GENERATION_PREFIX + stated] : [])];
     const socket = this.#socket(path, protocols);
     const events = socket as { addEventListener?: (type: string, listener: (event: { code?: number }) => void) => void };
     events.addEventListener?.('close', (event) => {

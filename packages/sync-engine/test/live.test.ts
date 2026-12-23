@@ -27,6 +27,14 @@ test('a live document socket carries the bearer as its subprotocol, never in the
   ]);
 });
 
+test('a live socket offers what the document holds beside its bearer', () => {
+  const offered: (readonly string[])[] = [];
+  const engine = new SyncEngine({ transport: new FakeTransport(), token: () => 'first', socket: (_path, protocols) => { offered.push(protocols); return {}; } });
+  for (const stated of ['none', 'legacy', '9007199254740991']) engine.liveSocket('/realtime/documents/page/p1', stated);
+  assert.deepEqual(offered.map((names) => names.slice(2)), [['hubtask.generation.none'], ['hubtask.generation.legacy'], ['hubtask.generation.9007199254740991']]);
+  assert.deepEqual(offered[0]!.slice(0, 2), ['hubtask.v1', 'hubtask.bearer.first']);
+});
+
 test('without a way to open one, a live socket is refused as needing a connection', () => {
   const engine = new SyncEngine({ transport: new FakeTransport() });
   assert.throws(() => engine.liveSocket('/realtime/documents/page/p1'), (error: unknown) => error instanceof TransportError && error.code === 'sync.needs_connection');
