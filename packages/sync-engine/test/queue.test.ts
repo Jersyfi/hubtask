@@ -1176,6 +1176,29 @@ test('a first read answered behind a push that does not reach the server is show
   assert.equal(seen.at(-1), 'Buy milk', 'the screen was left at loading');
 });
 
+test('a first read awaited behind a push that is not answered is answered once the push ends', async () => {
+  const { transport, engine } = await synced();
+  transport.down = true;
+  await engine.mutate('PATCH', `/items/${ITEM}`, { title: 'Offline edit' }, { invalidates: [`/items/${ITEM}`] });
+  transport.down = false;
+  let release!: () => void;
+  transport.held = new Promise<void>((resolve) => { release = resolve; });
+  const pushing = engine.push();
+  await settle();
+  let answered: string | undefined;
+  void engine.refresh<{ title: string }>({ path: `/items/${ITEM}` }).then((state) => {
+    answered = state.status === 'ready' ? state.data.title : state.status;
+  });
+  await settle(20);
+  assert.equal(answered, undefined, 'the caller was answered before the push ended');
+
+  transport.dropNextAnswer = true;
+  release();
+  await pushing;
+  await settle(20);
+  assert.equal(answered, 'Buy milk', 'the caller was left waiting');
+});
+
 test('a queue listener that throws fails no write that was queued, and reaches onListenerError', async () => {
   const thrown: unknown[] = [];
   const { transport, engine } = await synced(new MemoryStorage(), new FixedClock(1_700_000_000_000), { onListenerError: (error) => thrown.push(error) });

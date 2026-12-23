@@ -1411,6 +1411,24 @@ for (const [how, invalidates] of [['every read', undefined], ['the read', ['/med
   });
 }
 
+for (const kind of ['offline', 'timeout'] as const) {
+  test(`a first read awaited behind a write is answered with what it held when that write ends: ${kind}`, async () => {
+    const transport = new FakeTransport().answer('/media/m-1', { id: 'one' }).hold('/checks').fail('/checks', new TransportError(kind));
+    const engine = new SyncEngine({ transport });
+    const written = assert.rejects(engine.mutate('POST', '/checks', {}));
+    let answered: string | undefined;
+    void engine.refresh<{ id: string }>({ path: '/media/m-1' }).then((state) => {
+      answered = state.status === 'ready' ? state.data.id : state.status;
+    });
+    await settle();
+    assert.equal(answered, undefined, 'the caller was answered before the write ended');
+    transport.release('/checks');
+    await written;
+    await settle();
+    assert.equal(answered, 'one', 'the caller was left waiting');
+  });
+}
+
 test('a first read awaited behind a write is answered as ended when the session ends', async () => {
   const transport = new FakeTransport().answer('/media/m-1', { id: 'old' }).answer('/checks', {});
   const engine = new SyncEngine({ transport });
