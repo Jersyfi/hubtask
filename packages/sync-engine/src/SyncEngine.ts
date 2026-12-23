@@ -486,6 +486,8 @@ export class SyncEngine {
   readonly #onListenerError: (error: unknown) => void;
   /** The writes on their way, direct or pushed, by what they invalidate: `undefined` covers everything. */
   readonly #writing = new Set<{ readonly invalidates: readonly string[] | undefined }>();
+  /** The `refresh` calls awaiting a first read held behind a write. */
+  readonly #heldBack = new Set<() => void>();
   /** The resources a write that timed out covered: it may have been applied, so they are read again once a call is answered. */
   readonly #owed = new Set<string>();
   readonly #onRefresh: () => Promise<boolean>;
@@ -705,18 +707,38 @@ export class SyncEngine {
   /**
    * Reads the resource again, whatever state it is in. What a "retry" button calls. Its caller
    * awaits the answer, so it listens as a screen does: a read the limiter refused is asked again
-   * until it is answered, unless the caller paces itself.
+   * until it is answered, unless the caller paces itself. A first read held behind a write is
+   * answered once the write has ended, never as `loading`, which a caller would take for no answer.
    */
   async refresh<T>(request: ResourceRequest, options: RefreshOptions = {}): Promise<ResourceState<T>> {
+    const session = this.#session.signal;
     const entry = this.#entryFor<T>(request);
     const awaits = options.paced ? 0 : 1;
     entry.awaited = (entry.awaited ?? 0) + awaits;
     try {
       await this.#load(request, entry);
+      while (this.#isHeldBack(entry)) {
+        if (session.aborted) return { status: 'failed', error: sessionEnded(session) };
+        // Nobody showed it, so the write's invalidation forgot it: asked anew.
+        if (this.#resources.get(entry.key) !== entry) return await this.refresh(request, options);
+        await (entry.loading ?? new Promise<void>((wake) => this.#heldBack.add(wake)));
+      }
     } finally {
       entry.awaited -= awaits;
     }
     return entry.state as ResourceState<T>;
+  }
+
+  /** Whether a first read has nothing to show yet: its answer is held behind a write, or it is read again. */
+  #isHeldBack<T>(entry: ResourceEntry<T>): boolean {
+    return entry.state.status === 'loading' && (entry.held !== undefined || entry.loading !== undefined);
+  }
+
+  /** Tells the callers awaiting a held read that a write or the session ended. */
+  #wakeHeldBack(): void {
+    const waiting = [...this.#heldBack];
+    this.#heldBack.clear();
+    for (const wake of waiting) wake();
   }
 
   /**
@@ -1698,6 +1720,7 @@ export class SyncEngine {
     this.#session = new AbortController();
     this.#chain = undefined;
     this.#owed.clear();
+    this.#wakeHeldBack();
   }
 
   /**
@@ -2275,6 +2298,7 @@ export class SyncEngine {
       if (then === 'owed') this.#owed.add(key);
     }
     if (this.#reachable) this.#askOwed();
+    this.#wakeHeldBack();
   }
 
   #askOwed(): void {
@@ -2374,6 +2398,7 @@ export class SyncEngine {
       // a query keeps its document and a page keeps its cursor.
       void this.#load(entry.request, entry);
     }
+    this.#wakeHeldBack();
   }
 }
 

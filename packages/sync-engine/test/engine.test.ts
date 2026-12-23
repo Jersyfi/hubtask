@@ -1393,6 +1393,37 @@ test('a read answered while a covering write is on its way is not published; the
   assert.equal(last?.status === 'ready' && last.data.title, 'two', 'the read after the save was not published');
 });
 
+// A caller that awaits a first read takes `loading` for no answer: the workspace's symbol was given
+// up for the session because a write naming every read was on its way as its record came in.
+for (const [how, invalidates] of [['every read', undefined], ['the read', ['/media/m-1$']]] as const) {
+  test(`a first read awaited while a write that names ${how} is on its way answers once the write has ended`, async () => {
+    const transport = new FakeTransport().answer('/media/m-1', { id: 'old' }).answer('/checks', {});
+    const engine = new SyncEngine({ transport });
+    transport.hold('/checks');
+    const written = engine.mutate('POST', '/checks', {}, { invalidates });
+    const read = engine.refresh<{ id: string }>({ path: '/media/m-1' });
+    await settle();
+    transport.answer('/media/m-1', { id: 'new' });
+    transport.release('/checks');
+    await written;
+    const state = await read;
+    assert.equal(state.status === 'ready' && state.data.id, 'new', `the caller was answered ${state.status}`);
+  });
+}
+
+test('a first read awaited behind a write is answered as ended when the session ends', async () => {
+  const transport = new FakeTransport().answer('/media/m-1', { id: 'old' }).answer('/checks', {});
+  const engine = new SyncEngine({ transport });
+  transport.hold('/checks');
+  const written = engine.mutate('POST', '/checks', {}).catch(() => {});
+  const read = engine.refresh({ path: '/media/m-1' });
+  await settle();
+  await engine.reset();
+  assert.equal((await read).status, 'failed');
+  transport.release('/checks');
+  await written;
+});
+
 test('a read begun before a covering write and answered after its start is not published', async () => {
   const transport = new FakeTransport().answer('/items/i-1', { title: 'one' }).answer('/items/i-1/title', {});
   const engine = new SyncEngine({ transport });
