@@ -57,7 +57,8 @@ type restDoor struct {
 	// QueryAs renames a query parameter to the input the use case reads.
 	QueryAs map[string]string
 	// Request is what the request itself carries that the use case reads: the host and the
-	// workspace header a sign-in is resolved by, the user agent and address a session records.
+	// workspace header a sign-in is resolved by, the user agent and address a session records, the
+	// build a first-party client names.
 	Request []string
 	// Empty answers the status without a body: the contract declares none (an accepted request
 	// that has nothing to say that would be true for one caller and not another).
@@ -225,6 +226,8 @@ func (c *RestController) door(w http.ResponseWriter, r *http.Request, d restDoor
 			in[name] = r.UserAgent()
 		case "remote_addr":
 			in[name] = ClientAddress(r)
+		case "client_build":
+			in[name] = r.Header.Get(ClientBuildHeader)
 		}
 	}
 	if d.StepUp {
