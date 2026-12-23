@@ -6712,7 +6712,7 @@
   "app.restore.report_media": "Attachments moved back: {count}.",
   "app.restore.report_nothing": "Nothing would change.",
   "app.restore.withheld_deletion_journal": "Deliberately not brought back, because they were deleted after the archive was written: {count}.",
-  "app.restore.withheld_excluded_entity": "Deliberately not brought back, because a restore never brings them: {count}.",
+  "app.restore.withheld_excluded_entity": "This kind of restore leaves out {count, plural, one {# record} other {# records}} of calendar subscriptions or of the editing history behind pages and whiteboards. What the pages and whiteboards hold is not among them.",
   "app.restore.replace_held_title": "A legal hold is in force",
   "app.restore.replace_held": "While a legal hold is in force in this workspace, it cannot be reset to a backup. You can still rehearse the replace to see what it would do; it runs once every hold is released.",
   "app.restore.withheld_legal_hold_kept": "{count, plural, one {# legal hold of the archive was} other {# legal holds of the archive were}} not taken over: the workspace keeps its own holds as they are.",

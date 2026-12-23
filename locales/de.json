@@ -5653,7 +5653,7 @@
   "app.restore.report_media": "Zurückgeholte Anhänge: {count}.",
   "app.restore.report_nothing": "Nichts würde sich ändern.",
   "app.restore.withheld_deletion_journal": "Absichtlich nicht zurückgeholt, weil sie nach dem Schreiben des Archivs gelöscht wurden: {count}.",
-  "app.restore.withheld_excluded_entity": "Absichtlich nicht zurückgeholt, weil eine Wiederherstellung sie nie zurückholt: {count}.",
+  "app.restore.withheld_excluded_entity": "Diese Art der Wiederherstellung lässt {count, plural, one {# Datensatz} other {# Datensätze}} von Kalenderabonnements oder aus dem Bearbeitungsverlauf hinter Seiten und Whiteboards aus. Was auf den Seiten und Whiteboards steht, gehört nicht dazu.",
   "app.restore.replace_held_title": "Eine rechtliche Sperre besteht",
   "app.restore.replace_held": "Solange in diesem Workspace eine rechtliche Sperre besteht, kann er nicht auf eine Sicherung zurückgesetzt werden. Das Ersetzen lässt sich trotzdem proben, um zu sehen, was es täte; es läuft, sobald jede Sperre aufgehoben ist.",
   "app.restore.withheld_legal_hold_kept": "{count, plural, one {# rechtliche Sperre des Archivs wurde} other {# rechtliche Sperren des Archivs wurden}} nicht übernommen: Der Workspace behält seine eigenen Sperren, wie sie sind.",

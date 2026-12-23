@@ -253,8 +253,9 @@ const (
 	// WithheldDeleted is the deletion journal doing its work: the object was deleted after the
 	// archive was taken, and a restore that brought it back would undo an erasure (§7).
 	WithheldDeleted = "deletion_journal"
-	// WithheldExcluded is an entity an archive carries that a restore deliberately does not
-	// import - the tokens and the outbox of §8.4.
+	// WithheldExcluded is an entity this mode deliberately does not import: a calendar feed into a
+	// copy, whose token would read two workspaces, and a live document's log into a workspace that
+	// lives on, where each page and board written starts a log of its own.
 	WithheldExcluded = "excluded_entity"
 	// WithheldNotSelected is an object outside a SELECTIVE restore's selection.
 	WithheldNotSelected = "not_selected"
@@ -263,7 +264,8 @@ const (
 	// a whole restore over one missing file would be the wrong trade on the day it is being used.
 	WithheldMediaMissing = "media_missing"
 	// WithheldOrphaned is a row whose parent in its own table is in neither the archive nor the
-	// target (backup-restore.md §8.3): a child the restore cannot point at anything.
+	// target (backup-restore.md §8.3): a child the restore cannot point at anything. A live
+	// document's row without its page or board is one too.
 	WithheldOrphaned = "orphaned"
 	// WithheldLegalHoldKept is a legal hold the archive carries and a restore into a living
 	// workspace does not take: the workspace's own holds stay as they are, so none is dropped or
