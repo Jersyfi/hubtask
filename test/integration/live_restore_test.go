@@ -432,13 +432,14 @@ func liveService(
 ) (realtimeservice.Documents, *postgres.UnitOfWork, appshared.ActorContext) {
 	t.Helper()
 	work := postgres.NewUnitOfWork(appPool(ctx, t))
-	return realtimeservice.Documents{
-			Store: store, Kinds: map[realtime.Kind]realtimeservice.Locator{"page": textLocator(text)},
-			Authorizer: everythingPermitted{}, UnitOfWork: work, Clock: clockadapter.System{}, Random: clockadapter.CryptoRandom{},
-			Floor: postgres.SchemaLedger{UnitOfWork: work}, GateMigration: 489,
-		}, work, appshared.ActorContext{
-			TenantID: tenantA, AccountID: authorA, Kind: shared.ActorUser, Scopes: []string{"items:read", "items:write"},
-		}
+	docs := realtimeservice.Documents{
+		Store: store, Kinds: map[realtime.Kind]realtimeservice.Locator{"page": textLocator(text)},
+		Authorizer: everythingPermitted{}, UnitOfWork: work, Clock: clockadapter.System{}, Random: clockadapter.CryptoRandom{},
+		Floor: postgres.SchemaLedger{UnitOfWork: work}, GateMigration: 489,
+	}
+	return docs, work, appshared.ActorContext{
+		TenantID: tenantA, AccountID: authorA, Kind: shared.ActorUser, Scopes: []string{"items:read", "items:write"},
+	}
 }
 
 type textLocator string
