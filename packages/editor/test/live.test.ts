@@ -1334,12 +1334,16 @@ function message(...fields: (number | string | Uint8Array)[]): Uint8Array {
  * A page's document on a server that keeps generations, answering what presentation/realtime does
  * (`Handler.go`, `Protocol.go`; the domain's `Head.Admits`): `103` first, `4409` to a document of
  * another generation before anything else, the seed asked of a writer, stored once and told `105`.
+ * An open connection of a generation that ended closes at the next ring, or at its own next message.
+ * Not played: `101`, awareness, the byte budget, a missing row and `import`.
  */
 class PageServer {
   generation: number | undefined;
   owed = false;
   text = '';
   cause = '';
+  /** The most a seed may hold before it is refused `realtime.update_too_large`. */
+  seedMax = Infinity;
   /** A row that never held anything and was never reset. */
   fresh = false;
   log: Uint8Array[] = [];
@@ -1352,19 +1356,20 @@ class PageServer {
 
   reset(generation: number, text: string, cause = 'restore'): void {
     Object.assign(this, { generation, text, cause, owed: true, fresh: false, log: [] });
-    for (const socket of [...this.#open.keys()]) this.#end(socket);
+    setImmediate(() => { for (const [socket, { held }] of [...this.#open]) if (held !== this.generation) this.#end(socket); });
   }
 
   #end(socket: FakeSocket): void {
+    this.#close(socket, 4409, `realtime.generation_moved:${this.cause}`);
+  }
+
+  #close(socket: FakeSocket, code: number, reason: string): void {
     this.#open.delete(socket);
-    socket.drop(4409, `realtime.generation_moved:${this.cause}`);
+    socket.drop(code, reason);
   }
 
   drop(code = 1006, reason = ''): void {
-    for (const socket of [...this.#open.keys()]) {
-      this.#open.delete(socket);
-      socket.drop(code, reason);
-    }
+    for (const socket of [...this.#open.keys()]) this.#close(socket, code, reason);
   }
 
   #admits(stated: string): boolean {
@@ -1390,7 +1395,7 @@ class PageServer {
         if (!this.#admits(stated)) return this.#end(socket);
         this.#open.set(socket, { held: this.generation, writable });
       }
-      for (const update of this.log) socket.push(message(0, 2, update));
+      for (const update of this.log) socket.push(message(0, this.seeds.includes(update) ? 1 : 2, update));
       socket.push(message(102, this.log.length));
       if (writable) socket.push(serverStep1());
       return undefined;
@@ -1406,8 +1411,10 @@ class PageServer {
     if (type === 0 && decoding.readVarUint(decoder) === 0) return;
     if (type !== 0 && type !== 104) return;
     assert.ok(connection?.writable, 'an update from no writer of this document');
+    if (connection.held !== (this.generation ?? 0)) return this.#end(from);
     if (type === 104) {
       const state = decoding.readVarUint8Array(decoder);
+      if (state.byteLength > this.seedMax) return this.#close(from, 1008, 'realtime.update_too_large');
       if (!this.owed) return this.#end(from);
       this.seeds.push(state);
       Object.assign(this, { owed: false, fresh: false });
@@ -1415,7 +1422,7 @@ class PageServer {
       from.push(message(105));
       return;
     }
-    assert.equal(this.owed, false, 'an update before the seed is stored');
+    if (this.owed) return this.#end(from);
     const update = decoding.readVarUint8Array(decoder);
     this.appended.push(update);
     this.#store(from, update, 2);
