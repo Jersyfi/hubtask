@@ -1634,6 +1634,16 @@ test('an empty text seeds the empty document, whose state is two bytes', async (
   assert.deepEqual(server.seeds.map((seed) => [...seed]), [[0, 0]]);
   assert.equal(page.synced, 1);
   page.live.destroy();
+
+  // The application seeds a document handed empty by itself: neither writer of a seed may be one.
+  const fresh = new PageServer();
+  fresh.reset(4, '');
+  const tabs = [tab(fresh), tab(fresh, { random: () => 0.9 })];
+  await settled();
+  assert.equal(fresh.seeds.length, 1);
+  assert.deepEqual(tabs.map(({ synced }) => synced), [1, 1]);
+  assert.deepEqual(tabs.map(({ live }) => live.handedEmpty), [false, false]);
+  for (const { live } of tabs) live.destroy();
 });
 
 test('a seed is never carried across a connection: the document is over, and the next one starts empty', async () => {
@@ -1701,22 +1711,21 @@ test('a seed past the bound is not sent, its size is; one the server refuses to 
   assert.deepEqual([page.sizes, page.synced, server.seeds.length], [server.tooLarge, 0, 0]);
   page.live.destroy();
 
-  const strict = new PageServer();
-  strict.reset(3, 'the text');
-  const store = keeper();
-  const refused = tab(strict, { keep: store });
-  const connect = strict.connect.bind(strict);
-  strict.connect = (stated) => {
-    const socket = connect(stated);
-    const send = socket.send;
-    socket.send = (data) => (data[0] === 104 ? strict.drop(1009) : send(data));
-    return socket;
-  };
-  await settled();
-  assert.deepEqual([refused.live.status, refused.sizes.length, refused.moved.length], ['refused', 1, 0]);
-  assert.deepEqual(store.kept, [], 'the page\'s own text was kept as the person\'s words');
-  assert.equal(strict.stated.length, 1);
-  refused.live.destroy();
+  // Past the domain's bound, and past the most the connection reads.
+  for (const refuse of [(strict: PageServer) => { strict.seedMax = 1; }, (strict: PageServer) => atSeed(strict, () => strict.drop(1009))]) {
+    const strict = new PageServer();
+    strict.reset(3, 'the text');
+    refuse(strict);
+    const store = keeper();
+    const refused = tab(strict, { keep: store });
+    await settled();
+    assert.deepEqual([refused.live.status, refused.sizes.length, refused.moved.length], ['refused', 1, 0]);
+    refused.type('into a document that is over');
+    await settled();
+    assert.deepEqual(store.kept, [], 'the page\'s own text was kept as the person\'s words');
+    assert.equal(strict.stated.length, 1);
+    refused.live.destroy();
+  }
 });
 
 test('a change made before the seed is confirmed is kept, and sent after it', async () => {
@@ -2017,4 +2026,78 @@ test('a move is told once, however often the seed after it is lost', async () =>
   assert.deepEqual(page.moved.map(({ cause, silent }) => [cause, silent]), [['restore', false], ['', true], ['', true]]);
   assert.deepEqual([page.lost, store.kept, page.words, server.words], [[3], [], 'the restored text', 'the restored text']);
   page.live.destroy();
+});
+
+test('kept words with a deletion are the seed as they are, without the page\'s text, and forgotten at its confirmation', async () => {
+  const doc = new Y.Doc();
+  doc.getText('t').insert(0, 'on the late train');
+  doc.getText('t').delete(7, 5);
+  const server = new PageServer();
+  server.reset(3, '', '');
+  server.fresh = true;
+  const store = keeping({ owner: doc.clientID, updates: [Y.encodeStateAsUpdate(doc)], counts: [2] });
+  let asked = 0;
+  const page = tab(server, { keep: store, onSeed: () => { asked += 1; } });
+  await settled();
+  assert.equal(asked, 0, 'the page\'s text was asked for beside the kept words');
+  assert.deepEqual([server.words, server.seeds.length], ['on the train', 1]);
+  assert.deepEqual([store.kept, page.live.unsent, page.lost], [[], 0, []]);
+  page.live.destroy();
+});
+
+test('access that ends before the seed is confirmed ends the document, and its text is not kept as words', async () => {
+  const server = new PageServer();
+  server.reset(3, 'the text');
+  atSeed(server, () => server.drop(4403, 'realtime.access_ended'));
+  const store = keeper();
+  const page = tab(server, { keep: store });
+  await settled();
+  assert.deepEqual([page.live.status, page.moved.length, server.stated.length], ['refused', 0, 1]);
+  assert.deepEqual([store.kept, page.live.unsent], [[], 0]);
+  page.live.destroy();
+});
+
+test('words a full store refused are told with the move; those it still holds under another key are not, where the move is silent', async () => {
+  const refusing = async (_: number, updates: readonly Uint8Array[]) => { if (updates.length > 0) throw new Error('full'); };
+  const server = new PageServer(7);
+  const page = tab(server, { keep: { ...keeper(), save: refusing } });
+  await settled();
+  server.drop();
+  page.type('offline');
+  server.reset(8, 'the text');
+  await settled();
+  assert.deepEqual(page.moved.map(({ silent, lost }) => [silent, lost]), [[false, 1]]);
+  page.live.destroy();
+
+  const unwritten = new PageServer();
+  unwritten.reset(3, '', '');
+  unwritten.fresh = true;
+  atSeed(unwritten, () => unwritten.drop());
+  const seeding = tab(unwritten, { keep: { ...keeping(keptWords('on the train')), save: refusing } });
+  await settled();
+  assert.deepEqual(seeding.moved.map(({ silent, lost }) => [silent, lost]), [[true, 0]]);
+  assert.equal(unwritten.words, 'on the train');
+  seeding.live.destroy();
+});
+
+test('the wait of a document moved again and again ends at thirty seconds', async () => {
+  const server = new PageServer(1);
+  const page = tab(server, { now: () => 0 });
+  await settled();
+  for (let generation = 2; generation <= 9; generation += 1) {
+    server.reset(generation, 'again');
+    await settled();
+  }
+  assert.deepEqual(page.moved.map(({ wait }) => wait), [0, 1_000, 2_000, 4_000, 8_000, 16_000, 30_000, 30_000]);
+  page.live.destroy();
+});
+
+test('a document moved under a host that makes no next one is refused, and counts nothing', async () => {
+  const server = new PageServer(8);
+  const live = new LiveDocument(new Y.Doc(), { open: (stated) => server.connect(stated), writable: true, keep: keeping(keptWords('old', 7)) });
+  await flush();
+  assert.equal(live.unsent, 3);
+  await settled();
+  assert.deepEqual([live.status, live.unsent, server.stated], ['refused', 0, ['7']]);
+  live.destroy();
 });
