@@ -56,22 +56,26 @@ func (d *documents) Open(context.Context, appshared.ActorContext, domain.Ref, do
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return realtimeservice.Opened{
-		Head:     domain.Head{Seq: int64(len(d.updates)) + 1, SnapshotSeq: 1},
+		Head:     d.head(),
 		Snapshot: &domain.Snapshot{UpToSeq: 1, State: []byte("snap")},
 		Updates:  append([]domain.Update(nil), d.updates...),
 		Writable: d.writable,
 	}, nil
 }
 
-func (d *documents) Since(_ context.Context, _ appshared.ActorContext, _ domain.Ref, after int64) ([]domain.Update, domain.Head, error) {
+func (d *documents) head() domain.Head {
+	return domain.Head{Exists: true, Seq: int64(len(d.updates)) + 1, SnapshotSeq: 1}
+}
+
+func (d *documents) Since(_ context.Context, _ appshared.ActorContext, _ domain.Ref, _, after int64) (realtimeservice.Caught, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.asked++
 	if d.ended {
-		return nil, domain.Head{}, shared.ErrForbidden.WithDetail("realtime.access_ended")
+		return realtimeservice.Caught{}, shared.ErrForbidden.WithDetail("realtime.access_ended")
 	}
 	if d.off {
-		return nil, domain.Head{}, module.Set{}.Require(module.Whiteboard)
+		return realtimeservice.Caught{}, module.Set{}.Require(module.Whiteboard)
 	}
 	var out []domain.Update
 	for _, u := range d.updates {
@@ -79,7 +83,7 @@ func (d *documents) Since(_ context.Context, _ appshared.ActorContext, _ domain.
 			out = append(out, u)
 		}
 	}
-	return out, domain.Head{}, nil
+	return realtimeservice.Caught{Head: d.head(), Updates: out}, nil
 }
 
 func (d *documents) Append(_ context.Context, _ appshared.ActorContext, _ domain.Ref, _ int64, data []byte) (realtimeservice.Appended, error) {
@@ -101,6 +105,11 @@ func (d *documents) Compact(_ context.Context, _ appshared.ActorContext, _ domai
 	}
 	d.compacted = append(d.compacted, upTo)
 	return nil
+}
+
+// Seed answers as the service does where no seed is owed.
+func (d *documents) Seed(context.Context, appshared.ActorContext, domain.Ref, int64, []byte) (int64, error) {
+	return 0, realtimeservice.GenerationMoved(d.head())
 }
 
 func (d *documents) Relayable(data []byte) error { return domain.CheckAwareness(data) }
@@ -479,6 +488,10 @@ func (b *backlogSignals) DocumentBacklog(_ context.Context, outcome string) {
 	defer b.mu.Unlock()
 	b.outcomes = append(b.outcomes, outcome)
 }
+
+func (b *backlogSignals) DocumentSeed(context.Context, string) {}
+
+func (b *backlogSignals) DocumentClosed(context.Context, int) {}
 
 // A log at its ceiling refuses the writer's update without ending the connection: the writer is
 // asked for its snapshot at once, every time, and each refusal is counted (A-24).

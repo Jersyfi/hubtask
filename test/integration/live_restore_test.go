@@ -402,9 +402,10 @@ func TestAReadOvertakenByAResetMixesNoGenerations(t *testing.T) {
 	}
 
 	store.then = next
-	updates, head, err := docs.Since(ctx, actor, ref, 1)
-	if err != nil || (head.Generation == held && len(updates) != 0) {
-		t.Errorf("a catch-up answered %d updates of the next generation as %+v, %v", len(updates), head, err)
+	caught, err := docs.Since(ctx, actor, ref, held, 1)
+	if coded := shared.AsError(err); (coded != nil && coded.DetailCode != "realtime.generation_moved") ||
+		len(caught.Updates) != 0 || caught.Snapshot != nil {
+		t.Errorf("a catch-up answered %+v, %v; want nothing of the next generation", caught, err)
 	}
 
 	held = now

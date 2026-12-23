@@ -536,3 +536,19 @@ func TestADocumentBacklogIsCountedByOutcome(t *testing.T) {
 		t.Errorf("the refusal was not counted:\n%s", body)
 	}
 }
+
+// A live document's connections are counted by what became of a seed and by the code they ended
+// with, never naming the document (rule 10).
+func TestSeedsAndClosesAreCounted(t *testing.T) {
+	m := newTestMetrics(t, env.Config{})
+
+	m.DocumentSeed(context.Background(), "too_large")
+	m.DocumentClosed(context.Background(), 4409)
+
+	body := scrape(t, m)
+	for _, line := range []string{`hubtask_realtime_seeds_total{outcome="too_large"} 1`, `hubtask_realtime_closes_total{code="4409"} 1`} {
+		if !strings.Contains(body, line) {
+			t.Errorf("%s was not counted:\n%s", line, body)
+		}
+	}
+}

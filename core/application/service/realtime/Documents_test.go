@@ -274,13 +274,13 @@ func TestAccessEndedWhileConnectedEndsTheCatchUp(t *testing.T) {
 	if _, err := docs.Append(t.Context(), reader(), page, 0, edit(0)); err != nil {
 		t.Fatal(err)
 	}
-	updates, _, err := docs.Since(t.Context(), reader(), page, 0)
-	if err != nil || len(updates) != 1 {
-		t.Fatalf("catching up answered %v, %v", updates, err)
+	caught, err := docs.Since(t.Context(), reader(), page, 0, 0)
+	if err != nil || len(caught.Updates) != 1 {
+		t.Fatalf("catching up answered %+v, %v", caught, err)
 	}
 
 	delete(g.held, service.PermissionRead)
-	if _, _, err := docs.Since(t.Context(), reader(), page, 0); !errors.Is(err, shared.ErrForbidden) {
+	if _, err := docs.Since(t.Context(), reader(), page, 0, 0); !errors.Is(err, shared.ErrForbidden) {
 		t.Errorf("catching up after access ended answered %v, want forbidden", err)
 	}
 }
@@ -559,18 +559,18 @@ func TestAnOpenBoardStopsOnceWhiteboardsGoesOff(t *testing.T) {
 	if _, err := docs.Append(t.Context(), reader(), ref, 0, edit(0)); err != nil {
 		t.Fatal(err)
 	}
-	if updates, _, err := docs.Since(t.Context(), reader(), ref, 0); err != nil || len(updates) != 1 {
-		t.Fatalf("with Whiteboards on the catch-up answered %d updates (%v), want 1", len(updates), err)
+	if caught, err := docs.Since(t.Context(), reader(), ref, 0, 0); err != nil || len(caught.Updates) != 1 {
+		t.Fatalf("with Whiteboards on the catch-up answered %+v (%v), want 1 update", caught, err)
 	}
 
 	products.off = true
 	var refusal *shared.Error
-	updates, _, err := docs.Since(t.Context(), reader(), ref, 0)
+	caught, err := docs.Since(t.Context(), reader(), ref, 0, 0)
 	if !errors.As(err, &refusal) || refusal.DetailCode != module.OffCode || refusal.Params["module"] != string(module.Whiteboard) {
 		t.Fatalf("with Whiteboards off the catch-up answered %v, want module.off for WHITEBOARD", err)
 	}
-	if len(updates) != 0 {
-		t.Errorf("a refused catch-up handed out %d updates", len(updates))
+	if len(caught.Updates) != 0 {
+		t.Errorf("a refused catch-up handed out %d updates", len(caught.Updates))
 	}
 }
 
@@ -756,9 +756,9 @@ func TestAnOpeningAfterAResetStartsFromItsBase(t *testing.T) {
 	if opened.Moved || !opened.SeedOwed || opened.SeedText != "# Restored" || opened.Snapshot != nil || len(opened.Updates) != 0 {
 		t.Errorf("a fresh opening after the reset was answered %+v", opened)
 	}
-	updates, head, err := g.Since(t.Context(), reader(), page, 0)
-	if err != nil || head.Generation != 9 || len(updates) != 0 {
-		t.Errorf("a catch-up from the start answered %d updates at %+v, %v", len(updates), head, err)
+	caught, err := g.Since(t.Context(), reader(), page, opened.Head.Generation, 0)
+	if err != nil || caught.Head.Generation != 9 || len(caught.Updates) != 0 {
+		t.Errorf("a catch-up from the start answered %+v, %v", caught, err)
 	}
 }
 
@@ -873,7 +873,11 @@ func TestTheGateOpeningUnderAConnectionLosesNothing(t *testing.T) {
 	}
 	g := writer(t)
 	for want := int64(1); want <= 2; want++ {
-		if appended, err := g.Append(t.Context(), reader(), page, 0, edit(int(want-1))); err != nil || appended.Seq != want {
+		held := domain.Unwritten
+		if want > 1 {
+			held = 0
+		}
+		if appended, err := g.Append(t.Context(), reader(), page, held, edit(int(want-1))); err != nil || appended.Seq != want {
 			t.Errorf("an update after the gate opened answered %+v, %v; want place %d", appended, err, want)
 		}
 	}
@@ -883,6 +887,66 @@ func TestTheGateOpeningUnderAConnectionLosesNothing(t *testing.T) {
 	g.reset(t, domain.CauseImport)
 	if cause, ok := moved(second(g.Append(t.Context(), reader(), page, 0, edit(2)))); !ok || cause != "import" {
 		t.Error("an update of generation 0 entered a drawn one")
+	}
+}
+
+// A catch-up is of the generation the connection holds or of none. Below the base it goes on from
+// the base, however long the log before; at the base it starts from the generation's snapshot.
+func TestACatchUpIsOfTheGenerationHeld(t *testing.T) {
+	g := writer(t)
+	g.store.head = domain.Head{Exists: true, Generation: 7, Seq: 2101, BaseSeq: 2100, Cause: domain.CauseImport}
+	for seq := range int64(2101) {
+		g.store.updates = append(g.store.updates, domain.Update{Seq: seq + 1, Data: edit(0)})
+	}
+	since := func(held, after int64) (Caught, error) { return g.Since(t.Context(), reader(), page, held, after) }
+	for _, after := range []int64{0, 2100} {
+		if caught, err := since(7, after); err != nil || caught.Snapshot != nil || len(caught.Updates) != 1 || caught.Updates[0].Seq != 2101 {
+			t.Errorf("after %d: %d updates, %v; want the generation's one", after, len(caught.Updates), err)
+		}
+	}
+	g.store.snapshots = []domain.Snapshot{{UpToSeq: 2101, State: state(1)}}
+	g.store.head.SnapshotSeq = 2101
+	if caught, err := since(7, 2100); err != nil || caught.Snapshot == nil || len(caught.Updates) != 0 {
+		t.Errorf("at the base: %+v, %v; want the snapshot alone", caught, err)
+	}
+	if caught, err := since(7, 2101); err != nil || caught.Snapshot != nil || len(caught.Updates) != 0 {
+		t.Errorf("past the snapshot: %+v, %v; want nothing", caught, err)
+	}
+	for _, held := range []int64{0, 9, domain.Unwritten} {
+		if caught, err := since(held, 0); len(caught.Updates) != 0 || caught.Snapshot != nil {
+			t.Errorf("held %d was handed %+v", held, caught)
+		} else if cause, ok := moved(err); !ok || cause != "import" {
+			t.Errorf("held %d was answered %v", held, err)
+		}
+	}
+	g.store.head.Cause = ""
+	if caught, err := since(domain.Unwritten, 0); err != nil || caught.Head.Generation != 7 || caught.Snapshot == nil {
+		t.Errorf("a document's first generation reached a waiting reader as %+v, %v", caught, err)
+	}
+}
+
+// A row that is gone ends whoever was handed it, once generations are kept: nothing is written into
+// a new one, and the cause is the replace that removed it. Before, a writer writes on.
+func TestARowGoneRefusesWhoeverWasHandedIt(t *testing.T) {
+	g := writer(t)
+	for _, held := range []int64{0, 7} {
+		_, appended := g.Append(t.Context(), reader(), page, held, edit(0))
+		_, caught := g.Since(t.Context(), reader(), page, held, 0)
+		for name, err := range map[string]error{"an update": appended, "a catch-up": caught} {
+			if cause, ok := moved(err); !ok || cause != "import" {
+				t.Errorf("%s of generation %d was answered %v", name, held, err)
+			}
+		}
+	}
+	if g.store.head.Exists {
+		t.Error("an update started a document whose row was gone")
+	}
+	g.Floor = reached(false)
+	if _, err := g.Since(t.Context(), reader(), page, 0, 0); err != nil {
+		t.Errorf("a catch-up while none are kept was answered %v", err)
+	}
+	if appended, err := g.Append(t.Context(), reader(), page, 0, edit(0)); err != nil || appended.Seq != 1 {
+		t.Errorf("an update while none are kept was answered %+v, %v", appended, err)
 	}
 }
 

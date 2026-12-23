@@ -6,9 +6,11 @@ package realtime
 import (
 	"context"
 	"errors"
+	"maps"
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/coder/websocket"
@@ -47,6 +49,9 @@ const (
 	closeUnauthenticated websocket.StatusCode = 4401
 	closeForbidden       websocket.StatusCode = 4403
 	closeNotFound        websocket.StatusCode = 4404
+	// closeMoved is a client whose document is not of the store's generation: it opens again with an
+	// empty one. A client that states no generation is told closeForbidden, where it stops.
+	closeMoved websocket.StatusCode = 4409
 	// closeTooFast is a writer past its byte budget; the client reconnects no sooner than the
 	// seconds its reason names.
 	closeTooFast websocket.StatusCode = 4429
@@ -54,6 +59,9 @@ const (
 
 // tooFastCode is the reason closeTooFast carries, with the seconds to wait after a colon.
 const tooFastCode = "realtime.too_fast"
+
+// movedCode is the reason closeMoved carries, with what started the generation after a colon.
+const movedCode = "realtime.generation_moved"
 
 // ProbeReason is the reason the probe's connection closes with, so its opener can tell this server
 // answered and not something in front of it.
@@ -72,8 +80,9 @@ func Probe(w http.ResponseWriter, r *http.Request, origins []string) {
 // Documents is the whole of what the adapter may do with a document: the realtime service.
 type Documents interface {
 	Open(ctx context.Context, actor appshared.ActorContext, ref domain.Ref, stated domain.Stated) (realtimeservice.Opened, error)
-	Since(ctx context.Context, actor appshared.ActorContext, ref domain.Ref, after int64) ([]domain.Update, domain.Head, error)
+	Since(ctx context.Context, actor appshared.ActorContext, ref domain.Ref, held, after int64) (realtimeservice.Caught, error)
 	Append(ctx context.Context, actor appshared.ActorContext, ref domain.Ref, held int64, data []byte) (realtimeservice.Appended, error)
+	Seed(ctx context.Context, actor appshared.ActorContext, ref domain.Ref, held int64, state []byte) (int64, error)
 	Compact(ctx context.Context, actor appshared.ActorContext, ref domain.Ref, held, upTo int64, state []byte) error
 	Relayable(data []byte) error
 }
@@ -131,10 +140,14 @@ type Credential struct {
 	Recheck <-chan struct{}
 }
 
-// Signals counts a log nobody compacts (A-24): an update landing past domain.BacklogAlarm
+// Signals counts what a document's connections meet. A log nobody compacts (A-24): an update landing past domain.BacklogAlarm
 // ("overdue") and one refused at domain.MaxUncompacted ("refused").
 type Signals interface {
 	DocumentBacklog(ctx context.Context, outcome string)
+	// DocumentSeed counts a generation's seed: stored, refused, or too_large to be sent.
+	DocumentSeed(ctx context.Context, outcome string)
+	// DocumentClosed counts a connection's end by its close code.
+	DocumentClosed(ctx context.Context, code int)
 }
 
 // Serve opens the document and holds the connection until the client leaves, the process asks it
@@ -144,7 +157,8 @@ func (h Handler) Serve(
 	w http.ResponseWriter, r *http.Request, actor appshared.ActorContext, ref domain.Ref, closing <-chan struct{},
 	credential Credential,
 ) error {
-	opened, err := h.Documents.Open(r.Context(), actor, ref, domain.Stated{})
+	stated := statedIn(r)
+	opened, err := h.Documents.Open(r.Context(), actor, ref, stated)
 	if err != nil {
 		return err
 	}
@@ -163,11 +177,51 @@ func (h Handler) Serve(
 	}
 	c := &connection{
 		h: h, conn: conn, actor: actor, ref: ref, writable: opened.Writable, own: map[int64]bool{},
-		credential: credential, budget: NewBudget(rate),
+		credential: credential, budget: NewBudget(rate), announced: !stated.Unannounced(), generations: opened.Generations,
+		held: opened.Head.Generation, last: opened.Head.BaseSeq,
+	}
+	if !opened.Head.Exists {
+		c.held = domain.Unwritten
 	}
 	status, reason := c.run(ctx, opened, closing)
 	_ = conn.Close(status, reason)
+	if h.Signals != nil {
+		h.Signals.DocumentClosed(r.Context(), int(status))
+	}
 	return nil
+}
+
+// statedPrefix begins the subprotocol a client states with what its document holds.
+const statedPrefix = "hubtask.generation."
+
+// statedIn reads what a client says its document holds from the subprotocols it offers. A name this
+// server cannot read counts as none offered, like every other subprotocol it does not serve, and so
+// do two that differ: such a client reads, and writes no drawn generation.
+func statedIn(r *http.Request) domain.Stated {
+	var found string
+	for _, offered := range r.Header.Values("Sec-WebSocket-Protocol") {
+		for protocol := range strings.SplitSeq(offered, ",") {
+			value, stated := strings.CutPrefix(strings.TrimSpace(protocol), statedPrefix)
+			if !stated || value == found {
+				continue
+			}
+			if found != "" || value == "" {
+				return domain.Stated{}
+			}
+			found = value
+		}
+	}
+	switch found {
+	case "none":
+		return domain.StatedNone()
+	case "legacy":
+		return domain.StatedLegacy()
+	}
+	generation, err := strconv.ParseInt(found, 10, 64)
+	if err != nil || generation < 0 || generation > domain.MaxGeneration || strconv.FormatInt(generation, 10) != found {
+		return domain.Stated{}
+	}
+	return domain.StatedKnown(generation)
 }
 
 type connection struct {
@@ -177,6 +231,13 @@ type connection struct {
 	credential Credential
 	ref        domain.Ref
 	writable   bool
+	// announced is a client that said what its document holds; generations, that this connection was
+	// told the document's. held is the generation it was handed, or domain.Unwritten.
+	announced   bool
+	generations bool
+	held        int64
+	// tooLarge is a seed too large, counted once a connection.
+	tooLarge bool
 	// last is the newest update this connection has handed out or sent; own are the places of
 	// its own updates, which the catch-up does not echo.
 	last int64
@@ -189,6 +250,8 @@ type connection struct {
 	recheck <-chan time.Time
 	// budget bounds the bytes this connection writes; h.Workspaces, its workspace's.
 	budget *Budget
+	// rung rings when this document's log moved; nil where no such wake-up is wired.
+	rung <-chan struct{}
 }
 
 // errTooFast is a writer past a byte budget; wait is how long until it may write again.
@@ -212,6 +275,14 @@ func (c *connection) spend(n int) error {
 }
 
 func (c *connection) run(ctx context.Context, opened realtimeservice.Opened, closing <-chan struct{}) (websocket.StatusCode, string) {
+	if opened.Generations {
+		if err := c.write(ctx, Generation(opened.Head.Generation, opened.Head.SeedOwed, opened.SeedOwed, opened.SeedText)); err != nil {
+			return c.ending(err)
+		}
+	}
+	if opened.Moved {
+		return c.ending(realtimeservice.GenerationMoved(opened.Head))
+	}
 	woken, unsubscribe := c.subscribe()
 	defer unsubscribe()
 	relayID, awareness, leave := c.h.Relay.Join(c.actor.TenantID, c.ref)
@@ -244,10 +315,11 @@ func (c *connection) run(ctx context.Context, opened realtimeservice.Opened, clo
 		defer ticker.Stop()
 		poll = ticker.C
 	}
-	own, unsubscribeOwn := c.subscribeDocument()
+	rung, unsubscribeOwn := c.h.subscribeDocument(c.actor, c.ref)
 	defer unsubscribeOwn()
+	c.rung = rung
 	var refresh <-chan time.Time
-	if own != nil {
+	if c.rung != nil {
 		ticker := time.NewTicker(refreshInterval)
 		defer ticker.Stop()
 		refresh = ticker.C
@@ -299,7 +371,7 @@ func (c *connection) run(ctx context.Context, opened realtimeservice.Opened, clo
 				return c.ending(err)
 			}
 		case <-woken:
-			if own != nil {
+			if c.rung != nil {
 				// Another change of the workspace: it may have taken the reader's access.
 				if wait := accessRecheck - time.Since(c.checked); wait > 0 {
 					if c.recheck == nil {
@@ -311,7 +383,7 @@ func (c *connection) run(ctx context.Context, opened realtimeservice.Opened, clo
 			if err := c.catchUp(ctx); err != nil {
 				return c.ending(err)
 			}
-		case <-own:
+		case <-c.rung:
 			if err := c.catchUp(ctx); err != nil {
 				return c.ending(err)
 			}
@@ -351,7 +423,7 @@ func (c *connection) run(ctx context.Context, opened realtimeservice.Opened, clo
 	}
 }
 
-// start hands out the snapshot and the log after it, ends the hand-out with 102, then asks a
+// start goes on from the generation's base: it hands out the snapshot and the log after it, ends the hand-out with 102, then asks a
 // writer for what it holds.
 func (c *connection) start(ctx context.Context, opened realtimeservice.Opened) error {
 	if opened.Snapshot != nil {
@@ -435,7 +507,7 @@ func (c *connection) receive(ctx context.Context, raw []byte, relayID int64) err
 		if err := c.spend(len(message.Payload)); err != nil {
 			return err
 		}
-		appended, err := c.h.Documents.Append(ctx, c.actor, c.ref, 0, message.Payload)
+		appended, err := c.h.Documents.Append(ctx, c.actor, c.ref, c.held, message.Payload)
 		if coded := (*shared.Error)(nil); errors.As(err, &coded) && coded.DetailCode == "realtime.compaction_overdue" {
 			// Not the connection's end: the writer's snapshot is its whole state, these words
 			// included, and it lifts the refusal.
@@ -448,9 +520,17 @@ func (c *connection) receive(ctx context.Context, raw []byte, relayID int64) err
 		if appended.Overdue {
 			c.signal(ctx, "overdue")
 		}
-		c.own[appended.Seq] = true
+		c.wrote(appended.Seq)
 		if appended.CompactionDue {
 			return c.askSnapshot(ctx)
+		}
+		return nil
+	case message.Type == messageSeed && c.generations:
+		return c.seed(ctx, message.Payload)
+	case message.Type == messageSeedTooLarge && c.generations:
+		if c.writable && !c.tooLarge {
+			c.tooLarge = true
+			c.signalSeed(ctx, "too_large")
 		}
 		return nil
 	case message.Type == messageAwareness:
@@ -475,7 +555,7 @@ func (c *connection) receive(ctx context.Context, raw []byte, relayID int64) err
 			// Not asked for on this connection: it may name updates the writer never held.
 			return nil
 		}
-		err := c.h.Documents.Compact(ctx, c.actor, c.ref, 0, int64(message.Seq), message.Payload) //nolint:gosec // bounded by the head
+		err := c.h.Documents.Compact(ctx, c.actor, c.ref, c.held, int64(message.Seq), message.Payload) //nolint:gosec // bounded by the head
 		if errors.Is(err, shared.ErrVersionConflict) {
 			// Another writer's snapshot came first; this one is not needed.
 			return nil
@@ -492,6 +572,46 @@ func (c *connection) receive(ctx context.Context, raw []byte, relayID int64) err
 	return nil
 }
 
+// seed stores a writer's seed of the generation and tells it so.
+func (c *connection) seed(ctx context.Context, state []byte) error {
+	if !c.writable {
+		return shared.ErrForbidden.WithDetail("realtime.read_only")
+	}
+	if err := c.spend(len(state)); err != nil {
+		return err
+	}
+	seq, err := c.h.Documents.Seed(ctx, c.actor, c.ref, c.held, state)
+	if err != nil {
+		if errors.Is(err, shared.ErrConflict) || errors.Is(err, shared.ErrValidation) {
+			c.signalSeed(ctx, "refused")
+		}
+		return err
+	}
+	c.signalSeed(ctx, "stored")
+	c.wrote(seq)
+	return c.write(ctx, Seeded())
+}
+
+// wrote marks a place as this connection's own. Where nothing of another writer's lies between, it
+// is also the newest place the client holds. An update of nothing has no place.
+func (c *connection) wrote(seq int64) {
+	if seq == 0 {
+		return
+	}
+	c.held = max(c.held, 0)
+	c.own[seq] = true
+	for c.own[c.last+1] {
+		c.last++
+		delete(c.own, c.last)
+	}
+}
+
+func (c *connection) signalSeed(ctx context.Context, outcome string) {
+	if c.h.Signals != nil {
+		c.h.Signals.DocumentSeed(ctx, outcome)
+	}
+}
+
 func (c *connection) signal(ctx context.Context, outcome string) {
 	if c.h.Signals != nil {
 		c.h.Signals.DocumentBacklog(ctx, outcome)
@@ -503,20 +623,41 @@ func (c *connection) signal(ctx context.Context, outcome string) {
 func (c *connection) catchUp(ctx context.Context) error {
 	c.checked = time.Now()
 	for {
-		updates, _, err := c.h.Documents.Since(ctx, c.actor, c.ref, c.last)
+		caught, err := c.h.Documents.Since(ctx, c.actor, c.ref, c.held, c.last)
 		if err != nil {
 			return err
 		}
-		if len(updates) == 0 {
-			return nil
-		}
-		if err := c.send(ctx, updates); err != nil {
+		if err := c.takeUp(caught.Head); err != nil {
 			return err
 		}
-		if len(updates) < domain.MaxOpenUpdates {
+		if caught.Snapshot != nil {
+			if err := c.write(ctx, SyncStep2(caught.Snapshot.State)); err != nil {
+				return err
+			}
+			c.last = caught.Snapshot.UpToSeq
+			maps.DeleteFunc(c.own, func(seq int64, _ bool) bool { return seq <= c.last })
+		}
+		if err := c.send(ctx, caught.Updates); err != nil {
+			return err
+		}
+		if len(caught.Updates) < domain.MaxOpenUpdates {
 			return nil
 		}
 	}
+}
+
+// takeUp notes the generation of a document that had no row when the connection opened. A drawn one
+// reaches here only as the document's first, so a reader, who was handed nothing yet, goes on under
+// it. A writer does not: words of its own document may be on their way, and are of no generation.
+func (c *connection) takeUp(head domain.Head) error {
+	if c.held != domain.Unwritten || !head.Exists {
+		return nil
+	}
+	if head.Generation != 0 && c.writable {
+		return realtimeservice.GenerationMoved(head)
+	}
+	c.held = head.Generation
+	return nil
 }
 
 func (c *connection) send(ctx context.Context, updates []domain.Update) error {
@@ -539,11 +680,11 @@ func (c *connection) write(ctx context.Context, message []byte) error {
 	return c.conn.Write(writeCtx, websocket.MessageBinary, message)
 }
 
-func (c *connection) subscribeDocument() (<-chan struct{}, func()) {
-	if c.h.DocumentWakeups == nil {
+func (h Handler) subscribeDocument(actor appshared.ActorContext, ref domain.Ref) (<-chan struct{}, func()) {
+	if h.DocumentWakeups == nil {
 		return nil, func() {}
 	}
-	return c.h.DocumentWakeups.SubscribeDocument(c.actor.TenantID, string(c.ref.Kind), c.ref.ID)
+	return h.DocumentWakeups.SubscribeDocument(actor.TenantID, string(ref.Kind), ref.ID)
 }
 
 func (c *connection) subscribe() (<-chan struct{}, func()) {
@@ -568,6 +709,12 @@ func (c *connection) ending(err error) (websocket.StatusCode, string) {
 		return websocket.StatusGoingAway, ""
 	case errors.Is(err, context.DeadlineExceeded):
 		return websocket.StatusPolicyViolation, "realtime.idle"
+	case errors.As(err, &coded) && coded.DetailCode == movedCode:
+		reason := movedCode + ":" + coded.Params["cause"]
+		if !c.announced {
+			return closeForbidden, reason
+		}
+		return closeMoved, reason
 	case errors.Is(err, shared.ErrForbidden):
 		return closeForbidden, detailOf(err)
 	case errors.Is(err, shared.ErrNotFound):

@@ -170,6 +170,10 @@ type Head struct {
 // MaxGeneration is the largest generation drawn: the largest integer a client holds exactly.
 const MaxGeneration int64 = 1<<53 - 1
 
+// Unwritten is what a connection holds of a document the store had no row of when it opened, and
+// that it has not written since. Every other connection holds a generation, 0 where none was told.
+const Unwritten int64 = -1
+
 // Stated is what a client says its document holds when it opens a connection. The zero value is a
 // client that says nothing: one built before generations were kept.
 type Stated struct {

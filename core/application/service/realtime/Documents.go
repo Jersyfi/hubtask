@@ -268,44 +268,110 @@ func (d Documents) KeepsGenerations(ctx context.Context) (bool, error) {
 	return d.Floor.Reached(ctx, d.GateMigration)
 }
 
-// Since answers the updates after a place, for a connection woken by a write or catching up. The
+// Caught is what a connection has missed: the generation's snapshot where it was handed nothing of
+// the generation yet and there is one, then the updates after that or after the place it stands at.
+type Caught struct {
+	Head     domain.Head
+	Snapshot *domain.Snapshot
+	Updates  []domain.Update
+}
+
+// Since answers what a connection has missed after a place, woken by a write or catching up. The
 // product and the reader are asked again, the reader without a record: a product switched off or
 // access ended while connected ends the connection on the next update rather than at the next
-// opening. The head is read after the updates: while it answers the generation the connection holds,
-// they are all of it, and under any other none of them is the connection's document's.
+// opening. A connection whose document is no longer the store's is answered
+// realtime.generation_moved, and nothing else; held is as Append takes it. One that was handed
+// nothing of a document without a row takes the document's first generation up: nothing was
+// replaced, and Head names it.
 func (d Documents) Since(
-	ctx context.Context, actor appshared.ActorContext, ref domain.Ref, after int64,
-) ([]domain.Update, domain.Head, error) {
+	ctx context.Context, actor appshared.ActorContext, ref domain.Ref, held, after int64,
+) (Caught, error) {
 	place, err := d.locate(ctx, actor, ref)
 	if err != nil {
-		return nil, domain.Head{}, err
+		return Caught{}, err
 	}
 	if err := d.productOn(ctx, actor, place); err != nil {
-		return nil, domain.Head{}, err
+		return Caught{}, err
 	}
 	may, err := d.Authorizer.Permits(ctx, actor, d.request(ref, place, place.Read, DocumentReadAction, documentsRead))
 	if err != nil {
-		return nil, domain.Head{}, err
+		return Caught{}, err
 	}
 	if !may {
-		return nil, domain.Head{}, shared.ErrForbidden.WithDetail("realtime.access_ended")
+		return Caught{}, shared.ErrForbidden.WithDetail("realtime.access_ended")
 	}
-	var updates []domain.Update
-	var head domain.Head
+	var out Caught
 	err = d.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		var err error
-		if updates, err = d.Store.Since(ctx, ref, after, domain.MaxOpenUpdates); err != nil {
-			return err
-		}
-		if head, err = d.Store.Head(ctx, ref); err != nil {
-			return err
-		}
-		for len(updates) > 0 && updates[0].Seq <= head.BaseSeq {
-			updates = updates[1:]
-		}
-		return nil
+		out, err = d.missed(ctx, ref, held, after)
+		return err
 	})
-	return updates, head, err
+	if err != nil {
+		return Caught{}, err
+	}
+	return out, nil
+}
+
+// missed reads the updates and then the head: while the head answers the generation the connection
+// holds, every row read before it is of that generation. A place at or below the base is before the
+// generation's own rows; the snapshot, or else the base, is where it goes on, and the rows are read
+// again from there.
+func (d Documents) missed(ctx context.Context, ref domain.Ref, held, after int64) (Caught, error) {
+	var out Caught
+	for {
+		var err error
+		if out.Updates, err = d.Store.Since(ctx, ref, after, domain.MaxOpenUpdates); err != nil {
+			return out, err
+		}
+		if out.Head, err = d.Store.Head(ctx, ref); err != nil {
+			return out, err
+		}
+		if held != domain.Unwritten || out.Head.Cause != "" {
+			if err := d.stands(ctx, out.Head, held); err != nil {
+				return out, err
+			}
+		}
+		base := out.Head.BaseSeq
+		if after > base {
+			return out, nil
+		}
+		snapshot, found := domain.Snapshot{}, false
+		if out.Head.SnapshotSeq > base {
+			if snapshot, found, err = d.Store.Snapshot(ctx, ref, base); err != nil {
+				return out, err
+			}
+		}
+		switch {
+		case found:
+			out.Snapshot, after = &snapshot, snapshot.UpToSeq
+		case after < base:
+			after = base
+		default:
+			return out, nil
+		}
+	}
+}
+
+// stands refuses a connection that holds another document than the store's. Where generations are
+// kept, a row goes only with its page or board, or with a workspace replaced from a backup: a
+// connection that was handed one and finds none is told the import.
+func (d Documents) stands(ctx context.Context, head domain.Head, held int64) error {
+	if head.Exists {
+		if head.Generation == max(held, 0) {
+			return nil
+		}
+		return GenerationMoved(head)
+	}
+	if held == domain.Unwritten {
+		return nil
+	}
+	if held == 0 {
+		if kept, err := d.KeepsGenerations(ctx); err != nil || !kept {
+			return err
+		}
+	}
+	head.Cause = domain.CauseImport
+	return GenerationMoved(head)
 }
 
 // Appended is where an update landed, and whether the writer should send a snapshot.
@@ -317,8 +383,8 @@ type Appended struct {
 	Overdue bool
 }
 
-// Append stores one update from a writer of the generation it was handed, 0 where it was told none,
-// unless the editors could not read it (realtime.update_unreadable), the document is of another
+// Append stores one update from a writer of the generation it was handed, 0 where it was told none
+// and domain.Unwritten where the store held no row of the document, unless the editors could not read it (realtime.update_unreadable), the document is of another
 // generation or owes its seed (realtime.generation_moved), or the log has reached
 // domain.MaxUncompacted without a snapshot (realtime.compaction_overdue): then nothing is stored. An
 // update of nothing is answered as stored and takes no place.
@@ -343,20 +409,20 @@ func (d Documents) Append(
 		if err != nil {
 			return err
 		}
-		if head.Generation != held {
-			return generationMoved(head)
+		if err := d.stands(ctx, head, held); err != nil {
+			return err
 		}
 		if err := head.CheckAppend(); err != nil {
 			return err
 		}
 		now := d.Clock.Now()
 		if !head.Exists {
-			// Generation 0: the gate is closed, or opened under this connection.
+			// Generation 0: the gate is closed, or opened under a connection that was handed no row.
 			if err := d.Store.Materialize(ctx, ref, 0, false, now); err != nil {
 				return err
 			}
 		}
-		seq, stored, err := d.Store.AppendHeld(ctx, ref, held, data, actor.AccountID, now)
+		seq, stored, err := d.Store.AppendHeld(ctx, ref, max(held, 0), data, actor.AccountID, now)
 		if err != nil {
 			return err
 		}
@@ -415,7 +481,7 @@ func (d Documents) Compact(
 			return err
 		}
 		if head.Generation != held {
-			return generationMoved(head)
+			return GenerationMoved(head)
 		}
 		if err := domain.CheckSnapshot(snapshot, head.Seq, head.Covered()); err != nil {
 			return err
@@ -435,7 +501,7 @@ func (d Documents) Compact(
 			return err
 		}
 		if head.Generation != held {
-			return generationMoved(head)
+			return GenerationMoved(head)
 		}
 		return shared.ErrVersionConflict.WithDetail("realtime.snapshot_superseded")
 	})
@@ -498,7 +564,7 @@ func CheckSave(head domain.Head, save domain.Save) error {
 	if head.AdmitsSave(save) {
 		return nil
 	}
-	return generationMoved(head)
+	return GenerationMoved(head)
 }
 
 // moved is the refusal of a write whose generation ended while it was stored.
@@ -507,10 +573,12 @@ func (d Documents) moved(ctx context.Context, ref domain.Ref) error {
 	if err != nil {
 		return err
 	}
-	return generationMoved(head)
+	return GenerationMoved(head)
 }
 
-func generationMoved(head domain.Head) error {
+// GenerationMoved is the refusal of a client whose document is not the store's, naming what started
+// the one that stands.
+func GenerationMoved(head domain.Head) error {
 	return shared.ErrConflict.WithDetail("realtime.generation_moved").
 		WithParams(map[string]string{"cause": string(head.Cause)})
 }
