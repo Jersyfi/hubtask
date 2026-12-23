@@ -77,7 +77,7 @@
   import { preferences } from '../data/preferences.svelte.ts';
   import { queue } from '../data/queue.svelte.ts';
   import { watchPageReviews } from '../data/reviews.svelte.ts';
-  import { hubsReadAlone, pagesToReviewIn } from '../data/hubviewer.ts';
+  import { hubsReadAlone, pagesToReviewIn, roleFromViewer } from '../data/hubviewer.ts';
   import { sprintsPath } from '../data/sprints.svelte.ts';
   import { goalsPath } from '../data/goals.svelte.ts';
   import { healthPath } from '../data/cmdb.ts';
@@ -274,6 +274,15 @@
     const ids = hubIds === '' ? [] : hubIds.split(',');
     void hasViewers;
     untrack(() => hubsReadAlone(containers.viewers, ids).forEach((id) => people.open({ hubId: id })));
+  });
+
+  // *Make private* and *Share again* are the hub's own owner's, by a membership at the hub, and a
+  // `viewer` that says OWNER may mean the workspace's. So where it does, the shown hub's memberships
+  // are read: one hub's, whatever the hub list holds.
+  $effect(() => {
+    const at = hubId;
+    if (!at || roleFromViewer(containers.viewers, at) !== 'OWNER') return;
+    return untrack(() => people.open({ hubId: at }));
   });
 
   // The hub's own modules: the workspace's narrowed by the hub (UC-INS-21 check 11).

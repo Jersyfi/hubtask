@@ -6,13 +6,15 @@
 // the account; a product whose module is off nowhere; hubs moved while ordered by name; every
 // section that folds remembered on the device, and none that does not draws a chevron. And a hub
 // whose sections' reads the limiter refuses (scene live-sidebar-loading): three quiet rows until
-// they are answered, never the offer to make the first one.
+// they are answered, never the offer to make the first one. And *Make private* in the ⋯ of the
+// hub's head (UC-ID-16), offered to the hub's owner on every screen.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { sharedChromium } from './browser.mjs';
 
+import { WORKSPACE } from './fixture.mjs';
 import { ALL, HOME, HUBS, IT, PD, open, served, side, texts } from './kompassstub.mjs';
 
 test.after(() => served.close());
@@ -234,6 +236,28 @@ function refusedSections() {
     },
   };
 }
+
+test('UC-ID-16: the owner of a hub makes it private from its head in the sidebar, on a screen that reads no memberships', async (t) => {
+  const browser = await sharedChromium(t);
+  const memberships = [];
+  const { page, failures, close } = await open(browser, {
+    modulesOn: [...ALL, 'POSTS'], owner: true, path: `/hubs/${PD.id}/posts`,
+    extra: async (route, _request, url) => {
+      if (url.pathname.endsWith('/api/v1/tenant')) {
+        await route.fulfill({ json: WORKSPACE });
+        return true;
+      }
+      if (url.pathname.endsWith('/api/v1/memberships')) memberships.push(url.searchParams.get('scope_id'));
+      return false;
+    },
+  });
+  t.after(close);
+  await side(page).getByRole('region', { name: PD.name }).getByRole('button', { name: `Manage ${PD.name}` }).click();
+  await page.getByRole('menuitem', { name: 'Make private' }).waitFor({ timeout: 10_000 });
+  // The shown hub's memberships and the workspace's, once each, and no other hub's.
+  assert.deepEqual(memberships.filter(Boolean), [PD.id]);
+  assert.deepEqual(failures, []);
+});
 
 for (const at of [
   { name: 'beside the hub', options: { path: `/hubs/${PD.id}` }, within: side },
