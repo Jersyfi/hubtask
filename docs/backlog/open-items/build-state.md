@@ -67,7 +67,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | 3 Audit trail, managed database, restore, recovery doors | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: the single mode's words, the read across gone workspaces, a guest as owner | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | closed (2026-12-21): CI by hand green on `0e09aa482` (run 50759855037, the Android shell job on its second attempt: the package server had refused a download); open with the owner: `:reorder` of a collection asks at its hub, queued edits after a restore that replaces a workspace | `stages/s4.md` |
 | 5 Live documents and the sync engine | in progress (2026-12-21): cut; 5a built and its review answered; 5b steps 4 to 7 built, their review and its second review answered, the paths of a kept change held by tests; steps 8 to 11 built with their walks; the review of step 8 and 9 answered whole; the fifth review answered; steps 12 and 13 (part 5d) built; the sixth review answered; step 14 built (reads still owed per hub for the owner); the seventh review answered; steps 15, 16 and 17 done; the eighth, the ninth and the tenth review answered; next the checkpoint's CI result | `stages/s5.md` |
-| 5p1 Page restore, Part 1 | in progress (2026-12-23): p1 to p7, the trials, done; p8 to p11 built (contract, 0489 and 0495, domain, service), the release gate not wired yet (C-169); next p12 | `stages/s5.md` |
+| 5p1 Page restore, Part 1 | in progress (2026-12-23): p1 to p7, the trials, done; p8 to p15 built (contract, 0489 and 0495, domain, service, doors, erasure, archive, retention), the release gate not wired yet (C-169); next the package's long runs, then p16 | `stages/s5.md` |
 | 5p2 Page restore, Part 2, after its own review | open | `stages/s5.md` |
 | 6 Design system, accessibility, phone, messages, tour | open | `stages/s6.md` |
 | 7 Search, import, the inventory's speed | open | `stages/s7.md` |
@@ -148,16 +148,19 @@ State on 2026-12-23:
   Its second builder: the web app's one store for an account (P-S5-37 fixed, held by walk
   `pagerestart`), then p8 to p11: the contract, migrations 0489 and 0495 with the guarded
   statements, the domain, the service (P-S5-38 to 40, C-164 to C-169). Nothing of it acts yet: the
-  service's gate is not wired, the connection passes generation 0 and states nothing. Next,
-  exactly: p12, the doors - knowledge's port `LiveDocuments{Reset, Generation}`, wired to
-  `realtime.Documents`; `RestorePageVersion`, `DiscardPageDraft` with its lock, `UpdatePage` and
-  `UpdateWhiteboard` refusing by `live_generation` and `client_build`, which both already declare
-  and do not read. p14 hands `gate_open` to `ImportRealtimeDocument` (C-168); p16 wires `Random`,
-  `Floor` and `GateMigration` 489 with the announcement (C-169). p15's queries are built with p9.
+  service's gate is not wired, the connection passes generation 0 and states nothing.
+  Its third builder: `main` merged in, p12 to p15, and findings 1, 3, 6, 7 and 8 of the interim
+  review (`s5.md`, *Record*, P-S5-41 to 45, C-170 to C-174). No step and none of these findings is
+  left open. Next, exactly: `make verify`, `make gate-integration`, `make gate-data`, `make
+  gate-upgrade`, the pnpm lanes and `make e2e SUITES="pagerestart pageseed pageopen livechanges
+  meanwhile devicelist" RECORD=1`, none of which ran on this package; then p16, the adapter, which
+  wires `Random`, `Floor` and `GateMigration` 489 on the one `liveDocuments` of `cmd/server/main.go`
+  together with the announcement (C-169, C-171), and decides findings 4 and 5 (`s5.md`, *Not done*).
+  Finding 2, the browser's store that never recovers, comes before p17.
   Beside it, the orchestrator's: the two pull requests to `main`, #2046 and #2047, each merged once
   its CI is green: `fix/sync-operation-applied-once` (`d41224501`, `aabdc3659`, `334f279f5`) and
   `fix/webapp-account-sheet-asks-once` (`a4569e118`, then `324b00428`); `main` merged into this
-  branch afterwards. Open under *Not done*:
+  branch since (`8dc18802c`). Open under *Not done*:
   the focus and the glyph on the import's *Try again* (stage 6), a reservation whose process died,
   the store rewritten per offline keystroke, the server storing an update it cannot apply. For the
   owner (`s5.md`): an awareness identifier is unique per process only, a refused claim is not told
