@@ -54,8 +54,8 @@ test('each entity names what it is actually drawn on', () => {
 test('a page or a board makes its hub\'s tree and the trash stale, its own document only when it is gone', () => {
   // The record of a body save is the writer's own too: re-reading the open page or board on it
   // would draw the saved body over the one being typed (pages.saveBody, whiteboards.saveScene).
-  assert.deepEqual(pathsFor(record({ entity: 'page', entity_id: 'p-1', container_id: 'h-1' })), ['/hubs/h-1/pages', '/trash', '/containers$']);
-  assert.deepEqual(pathsFor(record({ op: 'DELETE', entity: 'page', entity_id: 'p-1', container_id: 'h-1' })), ['/hubs/h-1/pages', '/trash', '/containers$', '/pages/p-1$']);
+  assert.deepEqual(pathsFor(record({ entity: 'page', entity_id: 'p-1', container_id: 'h-1' })), ['/hubs/h-1/pages', '/trash']);
+  assert.deepEqual(pathsFor(record({ op: 'DELETE', entity: 'page', entity_id: 'p-1', container_id: 'h-1' })), ['/hubs/h-1/pages', '/trash', '/pages/p-1$']);
   assert.ok(pathsFor(record({ entity: 'page', container_id: 'h-1' })).some((name) => matchesPath(name, '/hubs/h-1/pages?templates=true')));
   assert.deepEqual(pathsFor(record({ entity: 'whiteboard', entity_id: 'w-1', container_id: 'h-1' })), ['/hubs/h-1/whiteboards', '/trash']);
   assert.deepEqual(pathsFor(record({ op: 'DELETE', entity: 'whiteboard', entity_id: 'w-1', container_id: 'h-1' })), ['/hubs/h-1/whiteboards', '/trash', '/whiteboards/w-1$']);

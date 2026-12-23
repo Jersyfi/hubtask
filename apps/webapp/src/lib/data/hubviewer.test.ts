@@ -49,7 +49,6 @@ for (const [what, names] of [
   ["a group's record", recordOf('group', null)],
   ["a hub's setting", recordOf('setting', 'h-1')],
   ["the workspace's setting", recordOf('setting', null)],
-  ["a page's record", recordOf('page', 'h-1')],
   ["a hub's record", recordOf('container', null)],
 ] as const) {
   test(`the hub list is read again for ${what}, and no hub's options with it`, () => {
@@ -58,8 +57,8 @@ for (const [what, names] of [
   });
 }
 
-test('a title changed and a board drawn on read no hub list again', () => {
-  for (const names of [changeTouches(page, { title: 'New' }), pageTouches('h-1', 'p-1'), recordOf('whiteboard', 'h-1')]) {
+test('a title changed, a board drawn on and a page\'s record read no hub list again at once', () => {
+  for (const names of [changeTouches(page, { title: 'New' }), pageTouches('h-1', 'p-1'), recordOf('whiteboard', 'h-1'), recordOf('page', 'h-1')]) {
     assert.equal(names.some((name) => matchesPath(name, HUBS)), false);
   }
 });

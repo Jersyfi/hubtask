@@ -28,6 +28,8 @@ import { engine, holdOfflineAccount } from './engine.ts';
 import { figures } from './figures.svelte.ts';
 import { LIVE_BATCH_MS, pathsFor, revokedContainerOf, unaffected } from './live.ts';
 import { fetchStructureAfresh, fileAfresh } from './replica.ts';
+import { ReviewCount } from './reviewcount.ts';
+import { HUB_LIST } from './touches.ts';
 
 /**
  * Where the connection stands, for the notice a reader sees.
@@ -41,6 +43,7 @@ import { fetchStructureAfresh, fileAfresh } from './replica.ts';
 export type LiveState = 'off' | 'live' | 'reconnecting' | 'paused' | 'offline';
 
 class Live {
+  readonly #reviewCount = new ReviewCount(() => engine.landed([HUB_LIST]));
   #state = $state<LiveState>('off');
   /**
    * Whether the device says it has no network.
@@ -174,6 +177,7 @@ class Live {
   stop(): void {
     this.#stop?.();
     this.#stop = undefined;
+    this.#reviewCount.stop();
     this.#state = 'off';
     this.#isDeviceOffline = false;
     this.#revoked = [];
@@ -194,6 +198,7 @@ class Live {
     // A collection's figure is counted from its entries; a change to them reads it again, gathered
     // rather than once per record (figures.svelte.ts).
     figures.note(record);
+    this.#reviewCount.note(record);
     const lost = revokedContainerOf(record);
     if (lost && !this.#revoked.includes(lost)) {
       this.#revoked = [...this.#revoked, lost];

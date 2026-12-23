@@ -6,7 +6,8 @@
 // reload - a board's comment written and resolved (UC-CNV-09 check 6), and a product switched off
 // leaving the navigation (UC-INS-21 check 12), the workspace's own name chosen for the header
 // reaching the other's header (UC-INS-22 check 7), and a guest of one hub, who may not read the
-// workspace's set-up, seeing its name and look all the same (UC-INS-22 checks 5 and 9). The
+// workspace's set-up, seeing its name and look all the same (UC-INS-22 checks 5 and 9), and
+// another person's page saves reaching the count beside *Waiting for your yes* at a bounded cost. The
 // stream is answered and closed with a short `retry`, so a client comes back for the records
 // written since, the way it does after a drain.
 // Chromium only.
@@ -44,7 +45,7 @@ const EMPTY_DRAWING = Buffer.from([0, 1, ...varUint(2), 0, 0]);
 /** The workspace both clients see: its modules, the board's comments, and the change log. */
 function workspace(modulesOn) {
   const state = {
-    modulesOn: [...modulesOn], comments: [], log: [],
+    modulesOn: [...modulesOn], comments: [], log: [], toReview: 0,
     branding: { header: 'PRODUCT', logo_light_media_id: null, logo_dark_media_id: null, symbol_media_id: null, allowed: true },
   };
   const record = (entity, id, container, payload) => state.log.push({ op: 'UPSERT', entity, entity_id: id, container_id: container, payload });
@@ -55,9 +56,12 @@ function workspace(modulesOn) {
    * One client: its own place in the log, and the routes the backend answers before the fixture.
    * `guest` is a member whose roles are all on one hub: no permission at the workspace, refused
    * its set-up as the server refuses it; `asked` holds every read of the set-up the client made.
+   * `drained` is how far into the log a stream ended whose records the client has taken: it came
+   * back for more. `hubLists` counts its reads of the hub list.
    */
   async function client(browser, { guest = false } = {}) {
     const asked = [];
+    const seen = { drained: 0, hubLists: 0 };
     const { page, context, failures } = await signedIn(browser, 1280, 860);
     await context.routeWebSocket(/\/realtime\/documents\/whiteboard\//, (ws) => {
       ws.onMessage(() => {});
@@ -70,10 +74,15 @@ function workspace(modulesOn) {
       const path = new URL(request.url()).pathname.replace(/^.*\/api\/v1/, '');
       const method = request.method();
       if (path === '/stream') {
+        seen.drained = delivered;
         const news = state.log.slice(delivered);
         delivered = state.log.length;
         const frames = news.map((each, i) => `id: c-${delivered - news.length + i + 1}\ndata: ${JSON.stringify(each)}\n\n`).join('');
         return route.fulfill({ status: 200, contentType: 'text/event-stream', body: `retry: 250\n\n${frames}` });
+      }
+      if (path === '/containers' && new URL(request.url()).searchParams.get('type') === 'HUB') {
+        seen.hubLists += 1;
+        return route.fulfill({ json: { data: [{ ...HUB, viewer: { role: 'OWNER', modules_on: state.modulesOn, pages_to_review: state.toReview } }], page: { next_cursor: null, has_more: false } } });
       }
       if (path === '/meta/capabilities') {
         return route.fulfill({ json: { ...MANIFEST, modules_on: state.modulesOn, ...(guest ? { workspace_permissions: [] } : {}) } });
@@ -125,9 +134,9 @@ function workspace(modulesOn) {
       }
       return stub(route);
     });
-    return { page, context, failures, asked };
+    return { page, context, failures, asked, seen };
   }
-  return { state, client };
+  return { state, client, record };
 }
 
 /** The board with its comments open beside it. */
@@ -247,4 +256,38 @@ test("chromium: a guest of one hub sees the workspace's name, and the choice sav
   await guest.page.getByRole('heading', { name: HUB.name, level: 1 }).waitFor({ timeout: 15_000 });
   assert.deepEqual(guest.asked, [], "the guest's client asked for the workspace's set-up");
   assert.deepEqual([...admin.failures, ...guest.failures], []);
+});
+
+// Every save of a page's body is a change record, and a record does not say whether a page to review
+// is among what moved: an open client reads the hub list again once per interval, not once per save.
+test("chromium: another person's page saves cost an open client one read of the hub list, and the page to review among them is counted", async (t) => {
+  const browser = await sharedChromium(t);
+  const shared = workspace(['PLANNING', 'KNOWLEDGE', 'WORKFLOWS']);
+  const reader = await shared.client(browser);
+  t.after(() => reader.context.close());
+  await reader.page.clock.install();
+  await reader.page.goto(`${served.origin}/`);
+  const row = reader.page.getByRole('list', { name: 'For you' }).getByRole('link', { name: /^Waiting for your yes/ });
+  await row.waitFor({ timeout: 15_000 });
+  const taken = async () => {
+    const deadline = Date.now() + 15_000;
+    while (reader.seen.drained < shared.state.log.length && Date.now() < deadline) await reader.page.waitForResponse(/\/stream/);
+    assert.equal(reader.seen.drained, shared.state.log.length, 'the client did not take the records');
+  };
+  await taken();
+  const before = reader.seen.hubLists;
+
+  // Five saves, each in a stream of its own, so that no batch gathers them.
+  for (let i = 0; i < 5; i += 1) {
+    shared.record('page', '01a0e2e0-0000-7000-8000-0000000000a1', HUB.id, null);
+    await taken();
+  }
+  shared.state.toReview = 2;
+  await reader.page.clock.runFor(1_000);
+  assert.equal(reader.seen.hubLists - before, 0, 'the saves read the hub list at once');
+
+  await reader.page.clock.runFor(30_000);
+  await row.locator('.figure', { hasText: /^2$/ }).waitFor({ timeout: 15_000 });
+  assert.equal(reader.seen.hubLists - before, 1, 'the saves read the hub list more than once');
+  assert.deepEqual(reader.failures, []);
 });
