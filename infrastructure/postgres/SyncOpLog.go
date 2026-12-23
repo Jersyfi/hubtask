@@ -66,8 +66,9 @@ func (SyncOpLog) Find(ctx context.Context, opID shared.ID) (repository.OpRecord,
 	return record, true, nil
 }
 
-// Reserve holds the operation for the caller's transaction. A wait longer than the session's
-// lock_timeout is a dependency that could not answer, and the client pushes again.
+// Reserve holds the operation for the caller's transaction. The session's statement_timeout bounds
+// the wait (5 s on the API by default, shorter than its lock_timeout); one that reaches it is a
+// dependency that could not answer, and the client pushes again.
 func (SyncOpLog) Reserve(ctx context.Context, opID shared.ID) error {
 	queries, err := queriesFrom(ctx)
 	if err != nil {
