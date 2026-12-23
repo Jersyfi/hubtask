@@ -283,3 +283,27 @@ func (w liveWorkspace) head(ctx context.Context, t *testing.T, tenant shared.ID,
 	}
 	return head
 }
+
+// With generations or without, a replace brings no live document back whose page or board was
+// deleted for good since the archive, or went with its hub.
+func TestAReplaceKeepsADeletedPagesTextOutOnBothSidesOfTheGate(t *testing.T) {
+	ctx := context.Background()
+	for _, gate := range []int64{0, 489} {
+		w := newOwnedDocuments(ctx, t)
+		w.deleteSinceTheArchive(ctx, t)
+		docs, _, _ := liveService(ctx, t, postgres.NewRealtimeRepository(), "Text")
+		docs.GateMigration = gate
+
+		w.restore(ctx, t, w.tenant, domain.RestoreReplaceTenant, func(applier *backupservice.Applier) {
+			applier.Live, applier.Import = docs, postgres.BackupImportRepository{Generations: docs}
+		})
+
+		if n := unownedRows(ctx, t, w.tenant); n != 0 {
+			t.Errorf("gate at %d: %d live-document rows no page or board owns", gate, n)
+		}
+		if n := countIn(ctx, t, `SELECT count(*) FROM realtime_document WHERE tenant_id = $1 AND (generation <> 0) = $2`,
+			w.tenant.String(), gate != 0); n != 2 {
+			t.Errorf("gate at %d: %d documents came back as the gate has them, want the page's and the board's", gate, n)
+		}
+	}
+}
