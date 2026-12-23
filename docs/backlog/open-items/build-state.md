@@ -66,7 +66,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | 2 Files, erasure and privacy | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959) | `stages/s2.md` |
 | 3 Audit trail, managed database, restore, recovery doors | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: the single mode's words, the read across gone workspaces, a guest as owner | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | closed (2026-12-21): CI by hand green on `0e09aa482` (run 50759855037, the Android shell job on its second attempt: the package server had refused a download); open with the owner: `:reorder` of a collection asks at its hub, queued edits after a restore that replaces a workspace | `stages/s4.md` |
-| 5 Live documents and the sync engine | in progress (2026-12-21): cut; 5a built and its review answered; 5b steps 4 to 7 built, their review and its second review answered, the paths of a kept change held by tests; steps 8 to 11 built with their walks; the review of step 8 and 9 answered whole; the fifth review answered; steps 12 and 13 (part 5d) built; the sixth review answered; step 14 built (reads still owed per hub for the owner); the seventh review answered; steps 15, 16 and 17 done; the eighth and the ninth review answered; next the checkpoint's CI result | `stages/s5.md` |
+| 5 Live documents and the sync engine | in progress (2026-12-21): cut; 5a built and its review answered; 5b steps 4 to 7 built, their review and its second review answered, the paths of a kept change held by tests; steps 8 to 11 built with their walks; the review of step 8 and 9 answered whole; the fifth review answered; steps 12 and 13 (part 5d) built; the sixth review answered; step 14 built (reads still owed per hub for the owner); the seventh review answered; steps 15, 16 and 17 done; the eighth, the ninth and the tenth review answered; next the checkpoint's CI result | `stages/s5.md` |
 | 5p1 Page restore, Part 1 | open | `stages/s5.md` |
 | 5p2 Page restore, Part 2, after its own review | open | `stages/s5.md` |
 | 6 Design system, accessibility, phone, messages, tour | open | `stages/s6.md` |
@@ -133,14 +133,18 @@ State on 2026-12-23:
   *Reviews*): another person's page saves read the hub list at most twice a minute (C-159), the
   phone's account sheet no longer asks without end which workspaces answer (`a4569e118`; `main`
   has that loop too), a first read awaited behind a write is answered (C-160).
-  Next, exactly: the checkpoint's CI result (`50a8aca4e` was red in the job fixed since; the new
-  head has not run), the double-apply fix carried to `main` (`d41224501`, `aabdc3659`, `334f279f5`,
-  in this order), then page restore Part 1 from its step p1. Open under *Not done*: the
-  focus and the glyph on the import's *Try again* (stage 6), a reservation whose process died, the
-  store rewritten per offline keystroke, the server storing an update it cannot apply. For the
-  owner (`s5.md`): an awareness identifier is unique per process only, a refused claim is not
-  told to its client, live words a tab closes on, sign-out deleting kept words unasked, and a
-  file whose staging the server would not delete holding back what follows it.
+  The seventeenth worker: the tenth review whole (`s5.md`, *Reviews*): the question which
+  workspaces answer is not asked again after a refusal, the review count is not read offline, a
+  `refresh` behind a failed write or push held by tests.
+  Next, exactly: the checkpoint's CI result (`50a8aca4e` was red in the job fixed since); the two
+  pull requests to `main`, each merged once its CI is green: `fix/sync-operation-applied-once`
+  (`d41224501`, `aabdc3659`, `334f279f5`, in this order) and `fix/webapp-account-sheet-asks-once`
+  (`a4569e118`, then `324b00428`); then page restore Part 1 from its step p1. Open under *Not done*:
+  the focus and the glyph on the import's *Try again* (stage 6), a reservation whose process died,
+  the store rewritten per offline keystroke, the server storing an update it cannot apply. For the
+  owner (`s5.md`): an awareness identifier is unique per process only, a refused claim is not told
+  to its client, live words a tab closes on, sign-out deleting kept words unasked, and a file whose
+  staging the server would not delete holding back what follows it.
 
 - Stage 4 (`stages/s4.md`): steps 1 to 9 built, P-S4-21 fixed, the interim review of steps 1 to 7
   and checkpoint 4's review of steps 8 and 9 answered, and the re-review of its fixes (*Reviews*).
