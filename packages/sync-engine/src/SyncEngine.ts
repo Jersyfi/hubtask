@@ -797,11 +797,19 @@ export class SyncEngine {
         this.#invalidate(options.invalidates);
         throw cause;
       }
-      const queued = queue && this.#mutationFor ? await this.#enqueue(method, path, body, options) : undefined;
-      if (queued) return queued.prediction as T;
       // Neither sent nor queued: the reads it held back are the truth as far as anyone knows, and
       // one that timed out may have been applied, so what it names is asked once more.
-      this.#unhold(flight, cause.kind === 'timeout' ? 'owed' : 'shown');
+      const release = () => this.#unhold(flight, cause.kind === 'timeout' ? 'owed' : 'shown');
+      let queued: { prediction: unknown } | undefined;
+      try {
+        queued = queue && this.#mutationFor ? await this.#enqueue(method, path, body, options) : undefined;
+      } catch (unkept) {
+        // A store that would not keep it, full or failing.
+        release();
+        throw unkept;
+      }
+      if (queued) return queued.prediction as T;
+      release();
       // Not kept on the device: named so, where the person made it (offline-sync.md §1).
       throw queue && this.#mutationFor ? this.#needsConnection(cause) : cause;
     }
@@ -1202,23 +1210,30 @@ export class SyncEngine {
       const results = new Map((answer.results ?? []).map((result) => [String(result.op_id), result]));
       const at = this.#clock.now();
       const stale: string[] = [];
-      for (const mutation of pending) {
-        const result = results.get(mutation.id);
-        // A mutation the server did not answer stays queued: the contract answers every one,
-        // so this is a truncated answer, and the next push asks again under the same op_id.
-        if (!result) continue;
-        await queue.settle(mutation, result, at);
-        stale.push(...(mutation.invalidates ?? []));
-        // An older server in a rolling update never moved the place and names no state; no pull
-        // brings it back, so the copy is read again whole.
-        // An ended session's answer asks nothing of the copy the next session holds.
-        if (result.result === 'REJECTED' && placeOf(mutation.kind) && unknownKind(result) && !session.aborted) {
-          await this.#askSnapshot('place', true);
+      try {
+        for (const mutation of pending) {
+          const result = results.get(mutation.id);
+          // A mutation the server did not answer stays queued: the contract answers every one,
+          // so this is a truncated answer, and the next push asks again under the same op_id.
+          if (!result) continue;
+          await queue.settle(mutation, result, at);
+          stale.push(...(mutation.invalidates ?? []));
+          // An older server in a rolling update never moved the place and names no state; no pull
+          // brings it back, so the copy is read again whole.
+          // An ended session's answer asks nothing of the copy the next session holds.
+          if (result.result === 'REJECTED' && placeOf(mutation.kind) && unknownKind(result) && !session.aborted) {
+            await this.#askSnapshot('place', true);
+          }
         }
+        // After a release the store holds no copy: a cursor alone would make the next sign-in
+        // pull only a delta.
+        if (answer.cursor && !session.aborted) await replica.hold({ ...(await replica.position()), cursor: answer.cursor });
+      } catch (cause) {
+        // The server has the writes and the store failed on their answers: what they name is read
+        // again all the same, or a read held behind the push would wait for good.
+        if (!session.aborted) this.#invalidate(flight.invalidates);
+        throw cause;
       }
-      // After a release the store holds no copy: a cursor alone would make the next sign-in
-      // pull only a delta.
-      if (answer.cursor && !session.aborted) await replica.hold({ ...(await replica.position()), cursor: answer.cursor });
       // The answer is the ended session's: its resources and its queue are no longer the ones shown.
       if (session.aborted) return this.#pushEnded();
       await this.#publishQueue({ pushing: false }, session);

@@ -1189,3 +1189,60 @@ test('a queue listener that throws fails no write that was queued, and reaches o
   assert.equal(engine.queueState.count, 1);
   assert.ok(thrown.length >= 2 && thrown.every((each) => each === broken), 'the throws did not reach onListenerError');
 });
+
+/** A store the test tells to fail: `put` in the queue as a full one does, `delete` as a broken one. */
+class FailingStorage extends MemoryStorage {
+  failing: 'put' | 'delete' | undefined;
+  override async put<T>(collection: string, id: string, value: T): Promise<void> {
+    if (this.failing === 'put' && collection === QUEUE) throw new DOMException('full', 'QuotaExceededError');
+    return super.put(collection, id, value);
+  }
+  override async delete(collection: string, id: string): Promise<void> {
+    if (this.failing === 'delete') throw new Error('the store failed');
+    return super.delete(collection, id);
+  }
+}
+
+test('a first read held behind a write the full store would not queue is shown', async () => {
+  const storage = new FailingStorage();
+  const { transport, engine } = await synced(storage);
+  let fail!: (cause: Error) => void;
+  const send = transport.send.bind(transport);
+  (transport as { send: typeof transport.send }).send = (method, path, body, options) =>
+    method === 'PATCH' ? new Promise((_, reject) => { fail = reject; }) : send(method, path, body, options);
+  const writing = assert.rejects(engine.mutate('PATCH', `/items/${ITEM}`, { title: 'Edit' }, { invalidates: [`/items/${ITEM}$`] }), /full/u);
+  await settle();
+  const seen: string[] = [];
+  engine.subscribe<{ title: string }>({ path: `/items/${ITEM}` }, (state) => { seen.push(state.status === 'ready' ? state.data.title : state.status); });
+  await settle(20);
+  assert.equal(seen.at(-1), 'loading');
+
+  storage.failing = 'put';
+  fail(new TransportError('timeout'));
+  await writing;
+  await settle(20);
+  assert.equal(seen.at(-1), 'Buy milk', 'the screen was left at loading');
+});
+
+test('a first read held behind a push whose answer the store would not take is read again', async () => {
+  const storage = new FailingStorage();
+  const { transport, engine } = await synced(storage);
+  transport.down = true;
+  await engine.mutate('PATCH', `/items/${ITEM}`, { title: 'Offline edit' }, { invalidates: [`/items/${ITEM}$`] });
+  transport.down = false;
+  let release!: () => void;
+  transport.held = new Promise<void>((resolve) => { release = resolve; });
+  const pushing = assert.rejects(engine.push(), /the store failed/u);
+  await settle();
+  const seen: string[] = [];
+  engine.subscribe<{ title: string }>({ path: `/items/${ITEM}` }, (state) => { seen.push(state.status === 'ready' ? state.data.title : state.status); });
+  await settle(20);
+  assert.equal(seen.at(-1), 'loading');
+
+  storage.failing = 'delete';
+  transport.answer(`/items/${ITEM}`, { id: ITEM, title: 'Offline edit', version: 4 });
+  release();
+  await pushing;
+  await settle(20);
+  assert.equal(seen.at(-1), 'Offline edit', 'the screen was left at loading');
+});
