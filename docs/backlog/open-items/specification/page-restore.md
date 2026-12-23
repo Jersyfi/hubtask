@@ -288,7 +288,9 @@ VALUES (current_tenant_id(), sqlc.arg('kind'), sqlc.arg('document_id'), sqlc.arg
         sqlc.arg('owed'), sqlc.arg('at'), sqlc.arg('cause'), sqlc.arg('at'), sqlc.arg('at'))
 ON CONFLICT (tenant_id, kind, document_id) DO UPDATE SET
   generation = EXCLUDED.generation, base_seq = realtime_document.head_seq,
-  seed_owed = EXCLUDED.seed_owed, based_at = EXCLUDED.based_at,
+  seed_owed = EXCLUDED.seed_owed,
+  based_at = CASE WHEN realtime_document.head_seq = realtime_document.base_seq
+    THEN COALESCE(realtime_document.based_at, EXCLUDED.based_at) ELSE EXCLUDED.based_at END,
   generation_cause = EXCLUDED.generation_cause, updated_at = EXCLUDED.updated_at
 WHERE realtime_document.generation <> EXCLUDED.generation
 RETURNING base_seq;
@@ -329,9 +331,11 @@ cutoff and its `base_seq` where `based_at` is older than the cutoff:
   ) covered ON …
 ```
 
-So an earlier generation's text goes 30 days after its reset (`DOCUMENT_HISTORY`, under the same
-holds), whether or not the new generation is ever compacted; its snapshots were superseded at the
-reset and go by the same 30 days.
+A reset of a generation nothing was written in keeps `based_at`: it ends no history of its own, and
+a page restored again and again with no writer between would otherwise keep the first generation's
+rows for ever. So an earlier generation's text goes 30 days after its reset (`DOCUMENT_HISTORY`,
+under the same holds), whether or not the new generation is ever compacted; its snapshots were
+superseded at the reset and go by the same 30 days.
 
 **The archive** (`db/queries/BackupImport.sql`). The export writes the whole row, so the new
 columns travel. Where the importer says the gate is open, `ImportRealtimeDocument` names

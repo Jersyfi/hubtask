@@ -438,7 +438,9 @@ VALUES (current_tenant_id(), $1, $2, $3, $4,
   $5, $6::text, $5, $5)
 ON CONFLICT (tenant_id, kind, document_id) DO UPDATE SET
   generation = EXCLUDED.generation, base_seq = realtime_document.head_seq, seed_owed = EXCLUDED.seed_owed,
-  based_at = EXCLUDED.based_at, generation_cause = EXCLUDED.generation_cause, updated_at = EXCLUDED.updated_at
+  based_at = CASE WHEN realtime_document.head_seq = realtime_document.base_seq
+    THEN COALESCE(realtime_document.based_at, EXCLUDED.based_at) ELSE EXCLUDED.based_at END,
+  generation_cause = EXCLUDED.generation_cause, updated_at = EXCLUDED.updated_at
 WHERE realtime_document.generation <> EXCLUDED.generation
 RETURNING base_seq
 `
@@ -453,7 +455,8 @@ type ResetRealtimeDocumentParams struct {
 }
 
 // Starts a new generation after everything the log holds; no row is the generation drawn being the
-// one held.
+// one held. A generation nothing was written in ends without history of its own, and the rows before
+// it keep the date retention counts from.
 func (q *Queries) ResetRealtimeDocument(ctx context.Context, arg ResetRealtimeDocumentParams) (int64, error) {
 	row := q.db.QueryRow(ctx, resetRealtimeDocument,
 		arg.Kind,

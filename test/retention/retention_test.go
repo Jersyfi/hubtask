@@ -128,6 +128,8 @@ func (s *suite) engineAt(at time.Time) lifecycle.RunRetention {
 		Inbox: postgres.NewJumbleRepository(security.NewCursorCodec(installationSecret)),
 		// The webhook delivery log, as the server wires it.
 		Deliveries: postgres.NewWebhookDeliveryRepository(),
+		// The live documents' ended history, as the server wires it.
+		DocumentHistory: postgres.NewRealtimeRepository(),
 		// Requests' stored answers, as the server wires them.
 		IdempotencyKeys: postgres.NewIdempotencyStore(),
 		// The templates a legal hold kept after their deletion, as the server wires it.

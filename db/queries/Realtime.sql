@@ -19,14 +19,17 @@ RETURNING head_seq;
 
 -- name: ResetRealtimeDocument :one
 -- Starts a new generation after everything the log holds; no row is the generation drawn being the
--- one held.
+-- one held. A generation nothing was written in ends without history of its own, and the rows before
+-- it keep the date retention counts from.
 INSERT INTO realtime_document (tenant_id, kind, document_id, generation, seed_owed, based_at, generation_cause,
   created_at, updated_at)
 VALUES (current_tenant_id(), sqlc.arg('kind'), sqlc.arg('document_id'), sqlc.arg('generation'), sqlc.arg('owed'),
   sqlc.arg('at'), sqlc.arg('cause')::text, sqlc.arg('at'), sqlc.arg('at'))
 ON CONFLICT (tenant_id, kind, document_id) DO UPDATE SET
   generation = EXCLUDED.generation, base_seq = realtime_document.head_seq, seed_owed = EXCLUDED.seed_owed,
-  based_at = EXCLUDED.based_at, generation_cause = EXCLUDED.generation_cause, updated_at = EXCLUDED.updated_at
+  based_at = CASE WHEN realtime_document.head_seq = realtime_document.base_seq
+    THEN COALESCE(realtime_document.based_at, EXCLUDED.based_at) ELSE EXCLUDED.based_at END,
+  generation_cause = EXCLUDED.generation_cause, updated_at = EXCLUDED.updated_at
 WHERE realtime_document.generation <> EXCLUDED.generation
 RETURNING base_seq;
 
