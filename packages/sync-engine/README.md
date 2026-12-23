@@ -82,7 +82,8 @@ const stop = engine.subscribe<Account>({ path: '/accounts/me' }, (state) => {
   stops it, the path is read again and the held answer dropped. A write that did not reach the
   server and was not queued shows the held answer and reads nothing again; one that timed out may
   have been applied, so what it names is read once more when a call is answered. A push of queued
-  writes holds reads the same way; a byte transfer holds none.
+  writes holds reads the same way; a byte transfer holds none. A `refresh` that awaits a first read
+  held so answers once the write has ended, never `loading`.
 * **A listener that throws** harms nobody else: each is called in its own guard, the other
   listeners and the write that published are untouched, and the throw reaches
   `SyncEngineOptions.onListenerError`, by default thrown again in a microtask.
